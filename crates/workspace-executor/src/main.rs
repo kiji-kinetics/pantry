@@ -70,11 +70,6 @@ async fn handle_request(request: Request<Incoming>) -> Result<Response<Full<Byte
     Ok(response)
 }
 
-/// The binary path: an 8-byte JSON length, the JSON request, then raw bytes.
-///
-/// Bytes stay out of the JSON deliberately. Base64 inside a document inflates
-/// by a third and forces both ends to hold the whole thing as a string, which
-/// is what keeps attachment inspection off the JSON entry point entirely.
 async fn execute_envelope_request(
     request: Request<Incoming>,
     trace: &mut RequestTrace,

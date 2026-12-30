@@ -14,31 +14,18 @@ import { ok, type Result } from "./result.ts";
 import type { RunState } from "./state.ts";
 import type { LogicalTime } from "./time.ts";
 
-/**
- * The replay driver of a host session: the inputs of a save of another
- * build, which run again on this build before the caller's own time applies.
- */
-
 export type Replay = {
   readonly plan: ReplayPlan;
   cursor: ReplayCursor;
-  /** Set when the replay ends. From then on the run takes commands. */
   report: ReplayReport | null;
 };
 
-/** What one drive of physics did. */
 export type Turned = Readonly<{ yielded: boolean; performed: number }>;
 
-/** The report of a replay now: the final one, or its progress. */
 export function replayProgress(replay: Replay, run: RunState): ReplayReport {
   return replay.report ?? replayReport(replay.plan, replay.cursor, run, false);
 }
 
-/**
- * Applies the next inputs of the save, for at most `turns` needs of physics.
- * It returns the turns that are left. `turn` drives physics and changes
- * `state.run`; its fault ends the replay.
- */
 export async function driveReplay<Fault>(
   state: { run: RunState },
   replay: Replay,

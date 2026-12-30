@@ -17,20 +17,10 @@ import { listBakeStockLevels } from "@kiji-kinetics/area-kitchen/server/bakes/re
 
 const ORGANISATION_KEY = "organisationId";
 
-/**
- * The deadline card of the bake plan (Plan 106 D11): one Actor for each
- * Organisation, with one alarm at the next card time. It stores only the
- * Organisation id. A save of a level with a deadline, or a read of the bake
- * plan, arms it; each run arms the next card. Without a deadline, shop hours
- * or a sale in the last 7 days it deletes its alarm, and it writes nothing
- * more. Idle cost: one alarm a day for a shop that uses deadlines, none for
- * any other.
- */
 export class BakePlanActor
   extends DurableObject<Env>
   implements BakePlanAlarmRpc
 {
-  /** Sets the alarm at the next card time; writes only when it changes. */
   async arm(input: Readonly<{ organisationId: string }>): Promise<void> {
     const organisationId = parseOrganisationId(input.organisationId);
     if (!organisationId.ok) return;
@@ -73,8 +63,6 @@ export class BakePlanActor
         organisationId: scope.organisationId,
         error: error instanceof Error ? error.message : String(error),
       });
-      // The alarm stops; the next save of a level or read of the plan arms
-      // it again, so a lasting fault cannot run the alarm without end.
       next = null;
     }
     await this.#setAlarm(next);

@@ -22,16 +22,11 @@ const CONSENT_TEXT = defineMessages({
   },
 });
 
-/**
- * The checkbox beside Turn on. The person confirms that new emails go to the
- * workspace's selected AI provider and model under that provider's terms.
- */
 export function MailboxModelConsent(props: {
   readonly review: MailboxModelReview;
   readonly accepted: boolean;
   readonly disabled: boolean;
   readonly onChange: (accepted: boolean) => void;
-  /** The caller passes `useLanguage()`: a contract reads no Portal state. */
   readonly language: Language;
 }): React.ReactNode {
   const { review } = props;
@@ -56,17 +51,11 @@ export function MailboxModelConsent(props: {
 }
 
 type MailboxModelConsentControl = Readonly<{
-  /** The review that the setup asks the person to accept, if any. */
   review: MailboxModelReview | null;
-  /** The review that the checkbox accepted. Null while it is clear. */
   accepted: MailboxModelReview | null;
   setAccepted: (accepted: boolean) => void;
 }>;
 
-/**
- * The checkbox's state for one setup. A new review, or a new model, clears
- * the checkbox: the person accepts only the terms that the page shows.
- */
 export function useMailboxModelConsent(
   plan: MailboxSetupPlan | null,
 ): MailboxModelConsentControl {

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
 import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
@@ -7,12 +6,6 @@ import type { DurableObjectStorage } from "@cloudflare/workers-types";
 
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Case-actor admission needs a live CaseDO namespace and workspace archive,
- * which this fixture deliberately does not build: these tests are about
- * Connector admission and the D1 projection. The Case trigger itself is
- * covered by the gateway test and by the contracts type model.
- */
 vi.mock("@kiji-kinetics/area-inbox/server/actors/whatsapp-case-admission", () => ({
   admitWhatsAppSupportCase: async () => ({
     ok: true,
@@ -87,13 +80,6 @@ import { FIXTURE_PHONE_NUMBER_ID, FIXTURE_WABA_ID } from "./whatsapp/fixtures";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
-/**
- * Revocation, erasure, and the operator surface the portal drives. These are
- * the paths that end a WhatsApp connection, and the evidence that ending it
- * both fences work already in flight and releases the global phone-number
- * claim so the number can be connected again.
- */
-
 const NOW = WHATSAPP_TEST_NOW;
 
 describe("whatsapp lifecycle", whatsappLifecycleSuite);
@@ -128,13 +114,6 @@ function whatsappLifecycleSuite(): void {
   );
 }
 
-/**
- * Disabling closes the Connector's Cases. If D1 kept its conversationWindow open, the
- * next message would mint Connector conversationWindow 2 while D1 joined conversationWindow 1, and
- * every later reply for that customer would be refused `case_missing` with no
- * operator action able to clear it. D1 follows the Connector's decision, so a
- * stale open conversationWindow is closed rather than joined.
- */
 async function conversationWindowAgreementTest(): Promise<void> {
   const fixture = await createLifecycleFixture();
   await admitOne(fixture, "wamid.EP1", "first question");
@@ -145,7 +124,6 @@ async function conversationWindowAgreementTest(): Promise<void> {
   });
   expect(first?.closedAt).toBeNull();
 
-  // Disable closes the Connector's Case while D1's conversationWindow is still open.
   const disabled = disableWhatsAppRuntime(fixture.sql, { now: NOW + 1_000 });
   expect(disabled.ok).toBe(true);
   activateWhatsAppRuntime(fixture.sql, {
@@ -159,7 +137,6 @@ async function conversationWindowAgreementTest(): Promise<void> {
     now: NOW + 2_000,
   });
 
-  // The next message from the same customer opens Connector conversationWindow 2.
   const readmitted = await acceptWhatsAppEvent(
     fixture.deps,
     {
@@ -176,7 +153,6 @@ async function conversationWindowAgreementTest(): Promise<void> {
   const secondCaseId = readmitted.value.caseId;
   expect(secondCaseId).not.toBe(fixture.world.caseId);
 
-  // D1 followed: the stale conversationWindow is closed and the new Case has its own row.
   const stale = await readWhatsAppCaseConversationWindowByCaseId({
     db: fixture.world.db,
     organisationId: fixture.world.organisationId,
@@ -190,7 +166,6 @@ async function conversationWindowAgreementTest(): Promise<void> {
   });
   expect(current).toMatchObject({ caseId: secondCaseId, closedAt: null });
 
-  // And the send path can therefore still authorize a reply on it.
   const authority = await readWhatsAppSendAuthority({
     db: fixture.world.db,
     organisationId: fixture.world.organisationId,
@@ -241,7 +216,6 @@ async function reconcilerTest(): Promise<void> {
     }>();
   expect(account).toEqual({ lifecycle: "active", reasonCode: null });
 
-  // Ingress still routes after the reconciler has run.
   const routed = await routeWhatsAppWebhookAccount({
     db: world.db,
     wabaId: FIXTURE_WABA_ID,
@@ -274,7 +248,6 @@ function limits(): WhatsAppIngressLimits {
   };
 }
 
-/** The Durable Object storage surface these call paths actually use. */
 function testStorage(sql: ReturnType<typeof sqlStorage>): DurableObjectStorage {
   return {
     sql,
@@ -316,7 +289,6 @@ async function createLifecycleFixture(): Promise<LifecycleFixture> {
       storage: testStorage(sql),
       env,
       scope: await requireOrganisationExecutionScope(env, world.organisationId),
-      // The Connector arms its alarm with the due work of each channel.
       armAlarm: armConnectorAlarm.bind(null, testStorage(sql), [
         emailAlarmDue,
         whatsAppAlarmDue,
@@ -400,7 +372,6 @@ async function revokeTest(): Promise<void> {
     generation: 1,
   });
 
-  // A revoked connection can no longer route inbound traffic.
   expect(
     await routeWhatsAppWebhookAccount({
       db: world.db,
@@ -409,7 +380,6 @@ async function revokeTest(): Promise<void> {
     }),
   ).toBeNull();
 
-  // Revoking twice converges on the same credential generation.
   const repeat = await revokeWhatsAppConnection({
     db: world.db,
     organisationId: world.organisationId,
@@ -477,8 +447,6 @@ async function revokeFencesSendTest(): Promise<void> {
     now: NOW + 1_000,
     fetcher: graph.fetcher,
   });
-  // Revocation revokes the accounts with the grant, so the account check is
-  // the first gate the send ladder fails; either way nothing reaches Meta.
   expect(dispatched.ok && dispatched.value).toEqual({
     kind: "refused",
     reason: "account_inactive",
@@ -516,7 +484,6 @@ async function erasureTest(): Promise<void> {
     }),
   ).toBeNull();
 
-  // The global claim is released, so the number can be connected again.
   expect(
     await readWhatsAppPhoneNumberClaimant({
       db: world.db,
@@ -594,8 +561,6 @@ async function eventRpcTest(): Promise<void> {
     kind: "unsupported",
     messageType: "image",
   });
-  // Plan 32 pauses that ITEM, not the number: one photo must not stop text
-  // support for every other customer on this phone number.
   expect(readWhatsAppRuntime(fixture.sql)?.processing.kind).not.toBe("paused");
   const skipped = fixture.sql
     .exec<Record<string, SqlStorageValue>>(
@@ -605,7 +570,6 @@ async function eventRpcTest(): Promise<void> {
     .toArray()[0];
   expect(skipped?.disposition).toBe("skipped");
 
-  // Text from the same customer is still admitted afterwards.
   const stillWorks = await acceptWhatsAppEvent(
     fixture.deps,
     {
@@ -620,12 +584,6 @@ async function eventRpcTest(): Promise<void> {
   expect(stillWorks.ok && stillWorks.value.kind).toBe("admitted");
 }
 
-/**
- * Overflow is the account-scoped pause. Plan 32 requires durable admission
- * before Meta is told the delivery succeeded, and there is no inbox to refetch
- * from, so a message that arrives while an account is paused — and the message
- * that trips the limit — must still be recorded rather than dropped.
- */
 async function pausedAdmissionTest(): Promise<void> {
   const fixture = await createLifecycleFixture();
   pauseWhatsAppRuntime(fixture.sql, {
@@ -652,7 +610,6 @@ async function pausedAdmissionTest(): Promise<void> {
   );
   expect(admitted.ok && admitted.value.kind).toBe("admitted");
 
-  // The message is durable and its text is in the encrypted envelope.
   const stored = fixture.sql
     .exec<Record<string, SqlStorageValue>>(
       "SELECT disposition FROM connector_whatsapp_message WHERE provider_message_id = ?",
@@ -664,15 +621,10 @@ async function pausedAdmissionTest(): Promise<void> {
     requireParsed(readWhatsAppEnvelope(fixture.sql, fixture.world.caseId)),
   ).toHaveLength(1);
 
-  // The account is still paused: admission is storage, not agent work.
   expect(readWhatsAppRuntime(fixture.sql)?.processing.kind).toBe("paused");
   expect(claimDueWhatsAppCase(fixture.sql, NOW + 60_000).kind).toBe("idle");
 }
 
-/**
- * The message that trips a published limit is recorded `deferred` rather than
- * lost: Meta has already been told the delivery succeeded.
- */
 async function deferredAdmissionTest(): Promise<void> {
   const fixture = await createLifecycleFixture();
   const runtime = readWhatsAppRuntime(fixture.sql);
@@ -706,7 +658,6 @@ async function deferredAdmissionTest(): Promise<void> {
     )
     .toArray()[0];
   expect(stored?.disposition).toBe("deferred");
-  // Deferred means recorded, not readable: no envelope entry holds its text.
   expect(
     requireParsed(readWhatsAppEnvelope(fixture.sql, fixture.world.caseId)),
   ).toEqual([]);
@@ -744,7 +695,6 @@ async function ownershipRpcTest(): Promise<void> {
     integrationAccountId: fixture.world.integrationAccountId,
     caseId: fixture.world.caseId,
   });
-  // Taking over after an agent handoff records why the human owns the Case.
   expect(owned.kind === "authorized" && owned.ownership).toEqual({
     kind: "human_owned",
     ownerId: fixture.world.userId,
@@ -762,8 +712,6 @@ async function ownershipRpcTest(): Promise<void> {
   });
   expect(composed.ok).toBe(true);
   if (!composed.ok) return;
-  // A human reply the operator confirmed must actually leave: composing alone
-  // would leave a draft they were told had been sent.
   const humanGraph = createFakeGraph({
     sendOutcomes: [{ kind: "accepted", whatsappMessageId: "wamid.HUMANOUT" }],
   });
@@ -809,8 +757,6 @@ async function ownershipRpcTest(): Promise<void> {
   expect(
     requireParsed(readWhatsAppEnvelope(fixture.sql, fixture.world.caseId)),
   ).toEqual([]);
-  // A reply that was actually sent stays sent through the close; only its
-  // stored body goes.
   expect(
     latestWhatsAppProposal(fixture.sql, "proposal_human_lifecycle"),
   ).toMatchObject({ state: "sent", ciphertextB64: null, nonceB64: null });

@@ -1,36 +1,3 @@
-/**
- * What the purge does with each regional table (Refactor 15, refactor 5).
- * Every table of the regional baseline has one entry; `pnpm
- * lint:purge-catalogue` (scripts/check-purge-catalogue.mjs) refuses a table
- * with no entry, an entry for a table that does not exist, and an order in
- * which a row would be erased before a row that refers to it.
- *
- * The owner of each table gives its entries from a `purge-entries.ts` file
- * of its own (Refactor 17), so that only the owner names an erase of its
- * table. The Worker joins the lists (`joinPurgeCatalogue`) and gives the
- * catalogue to tenancy through the lifecycle port. Tenancy keeps the entry
- * type, the order rule, the erase statement (`organisation-purge.ts`) and
- * the entries of its own tables.
- *
- * - `erase`: the purge deletes every row of the Organisation. `statement`
- *   is the DELETE of the entry's own table. `where` selects the rows of a
- *   table with no `organisation_id` column; its one `?` is the Organisation
- *   id.
- * - `pseudonymize`: the row stays, because other rows refer to it, but it
- *   loses what identifies a person or a provider account. The owner gives a
- *   rewrite for each such table.
- * - `keep`: the row stays as it is. It is a receipt of the purge, or the
- *   placement owns it. The reason says which.
- *
- * The order rule: the purge runs the entries in the order of `order`, so a
- * table comes before every table that it refers to. Each entry has its own
- * number; a new entry takes a free number between its neighbours.
- */
-/**
- * The statement of an erase entry: the DELETE of one table, before its
- * WHERE. It is a type, not a write: the purge runs the literal statement of
- * each entry.
- */
 type EraseStatement<Table extends string> = `${"DELETE FROM"} ${Table}`;
 
 type EraseEntry = Readonly<{
@@ -50,13 +17,11 @@ export type PurgeCatalogueEntry =
       reason: string;
     }>;
 
-/** The tables of a list of entries that the purge pseudonymizes. */
 export type PseudonymizedTable<Entry extends PurgeCatalogueEntry> = Extract<
   Entry,
   Readonly<{ action: "pseudonymize" }>
 >["table"];
 
-/** An erase entry must delete from its own table. */
 type OwnTableEntry<Entry> =
   Entry extends Readonly<{ action: "erase"; table: infer Table extends string }>
     ? Entry & Readonly<{ statement: EraseStatement<Table> }>
@@ -69,11 +34,6 @@ type OwnTableLists<Lists extends readonly (readonly PurgeCatalogueEntry[])[]> =
     };
   };
 
-/**
- * The catalogue: the entries of each table owner in the order of `order`.
- * Two entries with one number, or two entries for one table, are a
- * programmer error.
- */
 export function joinPurgeCatalogue<
   const Lists extends readonly (readonly PurgeCatalogueEntry[])[],
 >(...lists: Lists & OwnTableLists<Lists>): readonly Lists[number][number][] {
@@ -94,7 +54,6 @@ export function joinPurgeCatalogue<
   return entries;
 }
 
-/** The entries of the tables of tenancy. */
 export const TENANCY_PURGE_ENTRIES = [
   {
     order: 480,
@@ -188,24 +147,12 @@ export const TENANCY_PURGE_ENTRIES = [
   },
 ] as const satisfies readonly PurgeCatalogueEntry[];
 
-/** The rows of the Organisation that an erase entry selects. */
 export function eraseEntryWhere(
   entry: Readonly<{ action: "erase"; where?: string }>,
 ): string {
   return entry.where ?? "organisation_id = ?";
 }
 
-/**
- * What the purge deletes in R2 (the `ARCHIVE` bucket). Each key that the
- * Worker writes for an Organisation starts with `<root>/<Organisation id>/`;
- * `encoded` says that the writer passes the id through encodeURIComponent.
- * The purge deletes each object under each prefix, after the Session erasure
- * and before the D1 rows go. It keeps an export that a relocation or restore
- * journal of the global database still names.
- * `pnpm lint:purge-catalogue` refuses a key root, in a template that puts an
- * Organisation id after it, that this list does not name. A new kind of
- * object gets one entry here.
- */
 type PurgeR2Prefix = Readonly<{
   root: string;
   encoded: boolean;
@@ -303,7 +250,6 @@ export const PURGE_R2_PREFIXES = [
   },
 ] as const satisfies readonly PurgeR2Prefix[];
 
-/** The R2 prefix of one entry for one Organisation. */
 export function purgeR2Prefix(
   entry: Readonly<{ root: string; encoded: boolean }>,
   organisationId: string,

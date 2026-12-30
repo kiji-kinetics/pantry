@@ -1,5 +1,3 @@
-// The stock movements of kitchen work: ingredients that a preparation ticket
-// uses, and the inputs and output of a production batch.
 import type { CommerceInventoryMovementV1 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../../database.ts";

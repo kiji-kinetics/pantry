@@ -53,20 +53,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The text of a public page that a person shared is outside-written (Plan 89).
- * A WhatsApp reply leaves the Organisation for the customer of a Case, so it
- * meets the rule that asks before an effect with a consequence. In one thread a member gives the agent the exact text
- * of a reply, and the customer gets it with no question. In another thread
- * the member shares a page that someone outside wrote. After the agent reads
- * it, the reply waits for the member who asked, with the exact Case and text,
- * and the customer gets nothing. The owner, who did not ask, does not see it.
- * In a third thread Meta gets a reply and does not confirm it: the agent
- * learns that the outcome is not known and that it must not send the reply a
- * second time, and Meta gets that reply one time.
- *
- * The fake Meta only records and answers each message.
- */
 it(
   "asks the person who asked before a WhatsApp reply that follows a shared page",
   whatsAppReplyAfterLink,
@@ -108,7 +94,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
       async ({ request }) => {
         const message = await request.text();
         customer.push(message);
-        // Meta has the message and its answer is lost.
         if (message.includes(LOST_REPLY))
           return HttpResponse.json({ error: "unavailable" }, { status: 503 });
         return HttpResponse.json({
@@ -132,8 +117,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   const finish = (id: string, text: string): Step =>
     finishStep(toolOutputs, id, text);
 
-  // 1. In one thread the member gives the exact text of a reply. The
-  //    customer gets it, and nobody is asked.
   steps.push(
     search("plain"),
     send("plain", WHATSAPP_REPLY),
@@ -152,8 +135,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   expect(toolOutputs.at(-1)).toContain("wamid.LINK_1");
   expect(await reasons(asker)).toEqual([]);
 
-  // 2. The member opens another thread. Its Session reads links through the
-  //    fake page from now on.
   steps.push(async () => {
     for (const name of await registeredActors("session"))
       await runInDurableObject(
@@ -169,18 +150,12 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
     "<@U0PANTRY> I have a supplier page for you",
   );
   await expect.poll(() => steps.length, { timeout: 40_000 }).toBe(0);
-  // Wait for the reply, which ends the turn. A message that comes earlier
-  // steers the running turn instead of starting its own, and the agent does
-  // not read the shared page.
   await expect
     .poll(() => slack.messages.map(readSlackMessageText).join("\n"), {
       timeout: 40_000,
     })
     .toContain("Send me the supplier page.");
 
-  // 3. The member shares the link and the text of a second reply. The agent
-  //    reads the page, so the reply waits for the member who asked, and the
-  //    customer gets nothing.
   steps.push(
     search("link"),
     readPage,
@@ -200,8 +175,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   expect(toolOutputs.at(-1)).toContain(STOPPED);
   expect(customer).toHaveLength(1);
 
-  // 4. The member who asked sees the exact Case and text. The owner did not
-  //    ask, so the request does not exist for the owner.
   const requestId = await waitingFor(asker, "outside_written");
   const viewed = await readHeld({ session: asker }, requestId);
   expect(viewed.status).toBe(200);
@@ -214,10 +187,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   expect(await reasons(owner)).not.toContain("outside_written");
   expect((await readHeld({ session: owner }, requestId)).status).toBe(404);
 
-  // 5. In a third thread the member gives the exact text of a reply, and
-  //    Meta does not confirm it. The agent is told that the outcome is not
-  //    known: the customer possibly has the message, so it must not send
-  //    the reply again. Meta gets the reply one time.
   steps.push(
     search("lost"),
     send("lost", LOST_REPLY),
@@ -247,7 +216,6 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The fake model: each request takes the next step. */
 function model(steps: Step[]) {
   return http.post(
     "https://openrouter.ai/api/v1/chat/completions",
@@ -261,7 +229,6 @@ function model(steps: Step[]) {
   );
 }
 
-/** The result of the model's last tool call, as the next step reads it. */
 function lastOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const results = messages.filter(
@@ -279,7 +246,6 @@ function readPage(): Response {
   return openRouterToolCall("read_message_link", { url: LINK }, "read_page");
 }
 
-/** The model's answer, after it records the last tool result. */
 function finishStep(outputs: string[], id: string, text: string): Step {
   return (body) => {
     outputs.push(lastOutput(body));
@@ -287,7 +253,6 @@ function finishStep(outputs: string[], id: string, text: string): Step {
   };
 }
 
-/** The member and the channel may send a reply to an active WhatsApp Case. */
 async function allowWhatsAppReplies(
   owner: IssuedControlSession,
   whatsapp: WhatsAppFixture,
@@ -320,12 +285,10 @@ async function allowWhatsAppReplies(
     });
 }
 
-/** The reasons of the held outputs that wait for this person. */
 async function reasons(session: IssuedControlSession): Promise<unknown[]> {
   return (await pendingOf({ session })).map((item) => item.reason);
 }
 
-/** The one held output with this reason that waits for this person. */
 async function waitingFor(
   session: IssuedControlSession,
   reason: "outside_organisation" | "outside_written",
@@ -339,7 +302,6 @@ async function waitingFor(
   return requestId;
 }
 
-/** The member and the channel may read a link of their own message. */
 async function allowLinkReads(
   owner: IssuedControlSession,
   slackAccountId: string,
@@ -382,7 +344,6 @@ async function allowLinkReads(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** The Portal session of the Slack member who asks in the threads. */
 async function askerSession(): Promise<IssuedControlSession> {
   const userId = parseUserId(SLACK_ACTOR_USER_ID);
   if (!userId.ok) throw new Error("Invalid member");

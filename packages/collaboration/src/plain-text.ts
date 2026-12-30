@@ -2,11 +2,6 @@ import type { Text } from "yjs";
 
 export type TextInputRange = Readonly<{ start: number; end: number }>;
 
-/**
- * The place of the one passage that a caller replaces in a text, and the text
- * after it. Null: the passage is not in the text exactly one time, or the new
- * text is the passage itself. An empty passage names an empty text.
- */
 export function replaceUniquePassage(
   text: string,
   oldText: string,

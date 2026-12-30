@@ -32,20 +32,17 @@ import type { RecordedCellFrame } from "./recorded-cell-scene";
 
 type Parts = Readonly<{ robot: THREE.Group }>;
 
-/** A frame replaces the frame before it: the player owns the time. */
 const PLAYBACK: StationPlayback<RecordedCellFrame> = {
   durationMs: 1,
   interpolate: null,
 };
 
-/** A carrier below the floor is parked: its slot holds no carrier now. */
 const PARKED_BELOW_M = -1;
 
 const DOOR_PARTS: ReadonlySet<string> = new Set(
   WORKCELL_PARTS.door.map((part) => part.name),
 );
 
-/** The robot that a layout names by its pack, as the display models know it. */
 function robotOf(layout: WorkcellLayout): RobotModel {
   const slug = layout.robot.pack.id.slice("robot/".length);
   const robot = ROBOT_IDS.find((id) => id === slug);
@@ -54,7 +51,6 @@ function robotOf(layout: WorkcellLayout): RobotModel {
   return robot;
 }
 
-/** The parts of a presentation, as the solids that the scene draws. */
 function solids(
   parts: NonNullable<ReturnType<typeof workcellPresentation>>["geometry"],
 ): readonly PhysicsGeometry[] {
@@ -74,20 +70,11 @@ function solids(
   return drawn;
 }
 
-/**
- * One workcell that the engine composes at runtime (Plan 107, Phase 5). The
- * scene places each fixed part from the layout, with `workcellPresentation`:
- * the rule that gives the poses of the MuJoCo bodies. So a part of the scene
- * and its body in the engine have one pose. Before a recording exists the
- * cell rests: the first carrier is on the table. A frame of a recording
- * moves the arm, the gripper, each carrier and the door. It runs no engine.
- */
 export class ComposedCellScene extends StationScene<
   RecordedCellFrame,
   "cell",
   Parts
 > {
-  /** Only this root converts Z-up physics into Three.js Y-up. */
   private readonly root = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly tool: THREE.Group;
@@ -126,7 +113,6 @@ export class ComposedCellScene extends StationScene<
     setPhysicsPose(this.robot, presentation.robotBase);
     this.tool = group("composed_tool", (part) => part.body === "tool");
     this.jaw = group("composed_jaw", (part) => part.body === "jaw");
-    // The gripper has a pose only in a sample of a recording.
     this.tool.visible = false;
     this.jaw.visible = false;
     this.root.add(
@@ -143,7 +129,6 @@ export class ComposedCellScene extends StationScene<
       presentation.fixture.kind === "rack" ? null : presentation.fixture.pose;
     if (presentation.fixture.kind === "rack") this.door = null;
     else {
-      // The parts of the door have their poses in the frame of its hinge.
       this.door = buildSpannerGroup(
         solids(WORKCELL_PARTS.door),
         () => true,
@@ -162,7 +147,6 @@ export class ComposedCellScene extends StationScene<
         `composed_carrier_${slot + 1}`,
         (part) => part.body === "tray",
       );
-      // At rest the first carrier is on the table; each other slot is parked.
       if (slot === 0 && table !== undefined) setPhysicsPose(carrier, table);
       else carrier.visible = false;
       carriers.push(carrier);
@@ -186,12 +170,6 @@ export class ComposedCellScene extends StationScene<
     this.host.moveCameraTo(this.camera, 420, "smooth");
   }
 
-  /**
-   * The pose of a part as the scene draws it, in the frame of the physics
-   * (Z up, metres; the quaternion is w, x, y, z). A part is a solid by its
-   * name, `carrier/<slot>`, `tool`, `jaw`, `door` or `robot`. Null for no such part
-   * and for a part that the scene does not show now.
-   */
   partPose(name: string): PhysicsPose | null {
     const object = this.partOf(name);
     if (object === null) return null;
@@ -220,18 +198,14 @@ export class ComposedCellScene extends StationScene<
     ];
   }
 
-  /** The angle of the oven door as the scene draws it, in radians. */
   doorAngle(): number | null {
     const pose = this.door === null ? null : this.partPose("door");
     if (pose === null || this.oven === null) return null;
     const turn = relativePose(this.oven, pose);
-    // The hinge turns the door by −angle about the oven's z axis. A rotation
-    // has two quaternions, q and −q: the one with a positive w gives the angle.
     const sign = turn[3] < 0 ? -1 : 1;
     return -2 * Math.atan2(sign * turn[6], sign * turn[3]);
   }
 
-  /** Where the carrier of the operation is now, in the frame of the physics. */
   carrierPosition(): readonly [number, number, number] {
     const pose = this.partPose(`carrier/${this.handled + 1}`);
     return pose === null ? [0, 0, 0] : [pose[0], pose[1], pose[2]];
@@ -264,14 +238,12 @@ export class ComposedCellScene extends StationScene<
       carrier.visible = pose !== undefined && pose[2] > PARKED_BELOW_M;
       if (pose !== undefined) setPhysicsPose(carrier, pose);
     }
-    // `tray` is the carrier that the operation handles.
     const handled = poses.findIndex((pose) =>
       pose.every((value, index) => value === sample.tray[index]),
     );
     if (handled >= 0) this.handled = handled;
   }
 
-  /** The door turns about the oven's −z axis, at its hinge. */
   private turnDoor(angle: number): void {
     if (this.door === null || this.oven === null) return;
     setPhysicsPose(
@@ -290,7 +262,6 @@ export class ComposedCellScene extends StationScene<
     return this.root.getObjectByName(`${name}_visual`) ?? null;
   }
 
-  /** A camera that sees the robot, the table, the rack and the oven. */
   private frameOf(layout: WorkcellLayout) {
     const points = [
       layout.robot.base,
@@ -310,7 +281,6 @@ export class ComposedCellScene extends StationScene<
       Math.max(...xs) - Math.min(...xs),
       Math.max(...ys) - Math.min(...ys),
     );
-    // Physics (x, y, z) is Three.js (x, z, −y).
     return {
       position: [centreX + reach * 1.1, 2.2, -centreY + reach * 1.6],
       target: [centreX, 0.7, -centreY],

@@ -1,6 +1,3 @@
-// The shop's own clock (Plan 40B phase 3): the repeating time slots of a menu
-// and the end of a "sold out today" mark. Commerce stores instants in UTC, so
-// each rule names the IANA time zone that it reads the clock in.
 import type { MenuValidity } from "@kiji-kinetics/commerce-contracts";
 import { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -15,7 +12,6 @@ const DAY_MINUTES = 1_440;
 
 type LocalClock = Readonly<{ weekday: string; minutes: number }>;
 
-/** A slot ends on the day it starts: a slot past midnight is two slots. */
 export function menuScheduleIsValid(schedule: MenuSchedule): boolean {
   return (
     isKnownTimeZone(schedule.timeZone) &&
@@ -45,24 +41,19 @@ export function menuScheduleIsOpen(
   );
 }
 
-/** The next midnight on the shop's clock, also across a clock change. */
 export function nextLocalMidnight(instant: number, timeZone: string): number {
   const wholeMinute = instant - (instant % MINUTE);
   const left = DAY_MINUTES - localClock(instant, timeZone).minutes;
   const estimate = wholeMinute + left * MINUTE;
-  // A clock change that day moves the estimate away from midnight.
   return estimate - clockDrift(estimate, 0, timeZone) * MINUTE;
 }
 
-/** The start of the day on the shop's clock that holds the instant. */
 export function localDayStart(instant: number, timeZone: string): number {
   const wholeMinute = instant - (instant % MINUTE);
   const estimate = wholeMinute - localClock(instant, timeZone).minutes * MINUTE;
-  // A clock change earlier that day moves the estimate away from midnight.
   return estimate - clockDrift(estimate, 0, timeZone) * MINUTE;
 }
 
-/** The instant of a time of the day, on the day that starts at `dayStart`. */
 export function localInstant(
   dayStart: number,
   minutes: number,
@@ -72,7 +63,6 @@ export function localInstant(
   return estimate - clockDrift(estimate, minutes, timeZone) * MINUTE;
 }
 
-/** The date on the shop's clock, `2026-12-05`. */
 export function localDate(instant: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -82,11 +72,6 @@ export function localDate(instant: number, timeZone: string): string {
   }).format(instant);
 }
 
-/**
- * The serving times of one day of the shop, as minutes of the day. `noon` is
- * an instant in the middle of that day, so a clock change does not move it to
- * the day before or after.
- */
 export function menuScheduleSlotsOn(
   schedule: MenuSchedule,
   noon: number,
@@ -100,7 +85,6 @@ export function menuScheduleSlotsOn(
     }));
 }
 
-/** The next start of the serving hours after the instant, within a week. */
 export function menuScheduleNextStart(
   schedule: MenuSchedule,
   instant: number,
@@ -124,7 +108,6 @@ export function clockMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 }
 
-/** The minutes that the shop's clock at `instant` is past `minutes`. */
 function clockDrift(
   instant: number,
   minutes: number,

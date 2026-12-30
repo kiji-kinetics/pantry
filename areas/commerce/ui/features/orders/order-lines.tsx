@@ -5,15 +5,10 @@ import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { ORDERS_MESSAGES } from "./orders-messages";
 
-/**
- * The products of one order, on its packing slip and on its page: what, how
- * many, and the prices. The packing slip of a gift has no prices.
- */
 export function OrderLines(
   props: Readonly<{
     className: string;
     slip: OrderPackingSlip;
-    /** The words over the table, or null when a heading of the page has them. */
     caption: string | null;
     labelledBy?: string;
   }>,

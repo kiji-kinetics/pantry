@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
@@ -19,10 +18,6 @@ import { schemaDatabase } from "./split-topology";
 
 const NOW = 1_791_470_000_000;
 
-// The deployed topology: the Slack connection directory is in the global
-// database and an Organisation's accounts are in its regional one. The other
-// unit suites run on one database with both schemas, where a statement sent to the wrong
-// database still finds its table.
 it("finishes a Slack connection on the regional database and keeps its directory record in the global one", async function splitTopology() {
   const regional = schemaDatabase("migrations-regional");
   const global = schemaDatabase("migrations-global");

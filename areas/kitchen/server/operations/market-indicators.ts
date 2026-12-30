@@ -23,14 +23,6 @@ import {
 } from "../market-indicators/store";
 import { PLACE_LABELS, RECORD_ID, written } from "./stock-parts";
 
-/**
- * The market price of a stock item (KIT-04, Plan 140), as an operation
- * (FND-12). A stock item with no pack price can take its cost from one entry
- * of the price catalogue of Pantry. The link names that entry; Costs &
- * margins then shows the cost as an estimate.
- */
-
-/** The id of a catalogue entry, such as jp.flour.bread_strong. */
 const INDICATOR_ID = "^[a-z0-9][a-z0-9._-]{2,119}$";
 
 const NONE: Words = { en: "None", ja: "なし" };
@@ -87,11 +79,9 @@ type LinkInput = Readonly<{
 type LinkOutcome = Readonly<{
   inventoryItemId: string;
   indicatorId: string | null;
-  /** The indicator before the call: the undo gives it back. */
   before: string | null;
 }>;
 
-/** The item, the entry and the link of now. Null: Commerce gave no answer. */
 async function planLink(
   context: OperationCardContext<Env>,
   { inventoryItemId, indicatorId }: LinkInput,
@@ -115,7 +105,6 @@ async function planLink(
   const entry = (id: string | null) =>
     catalogue.find((each) => each.indicatorId === id) ?? null;
   const next = entry(indicatorId);
-  // An unlink of a finished good, or of an entry that left the catalogue, passes.
   if (indicatorId !== null) {
     if (item.category === "finished_good")
       return refused("market_item_not_linkable");
@@ -160,17 +149,14 @@ export const marketIndicatorLink = defineOperation({
   }),
   authority: {
     capability: CAPABILITY_KEYS.commerceSupplyCostSave,
-    // The page lets an operator choose the market price.
     role: "operator",
     readRole: "viewer",
   },
-  // Two ids: the input holds no text.
   content: {
     scope: "kitchen:market-indicator",
     reaches: "organisation",
     readers: "asker",
   },
-  // An estimate on one page: the link of before takes it back.
   level: 1,
   repeat: "value",
   undo: {
@@ -195,7 +181,6 @@ export const marketIndicatorLink = defineOperation({
         written(LABELS.item, plan.item.name),
         {
           label: LABELS.indicator,
-          // The names of the catalogue are words of Pantry.
           before: entryWords(plan.was) ?? plan.before ?? NONE,
           after: entryWords(plan.next) ?? NONE,
         },
@@ -225,7 +210,6 @@ export const marketIndicatorLink = defineOperation({
     if (plan.kind === "refused") return plan;
     const { inventoryItemId, indicatorId } = input;
     const outcome = { inventoryItemId, indicatorId, before: plan.before };
-    // The item has this link already: nothing is written.
     if (indicatorId === plan.before) return { kind: "done", outcome };
     const { database, organisationId } = context.scope;
     if (indicatorId === null) {
@@ -249,7 +233,6 @@ export const marketIndicatorLink = defineOperation({
       );
       if (!saved.ok) return linkRefused(saved.error.code);
     }
-    // Each open Costs page reads the estimate again.
     await costsSheetChanged(context.env, context.scope);
     return { kind: "done", outcome };
   },

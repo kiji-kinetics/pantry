@@ -1,12 +1,3 @@
-// Plan 108 phase 2: options for menu items. The owner's café menu is in
-// Japanese with English. In the Menu items sheet the owner adds the option
-// group ミルクの種類 with オーツミルク +¥100 and 豆乳 +¥80 and links it to
-// the milk tea. Sous Chef translates the names in one call and asks for the
-// publication. Its card names the new option prices, and the owner allows it. An
-// English guest reads "Oat milk" and orders the milk tea with it, and the
-// kitchen screen shows オーツミルク. The owner raises oat milk to ¥120: the
-// publication answer names "¥100 → ¥120", and the next order costs ¥20 more
-// before tax, while the first order keeps its price.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -117,8 +108,6 @@ it(
     );
     if (tea === undefined) throw new Error("No milk tea");
 
-    // 1. The owner writes the menu in Japanese with English, and adds the
-    //    milk choice to the milk tea in the Menu items sheet.
     const socket = await openSocket(
       `${BASE}/collaboration/menu-draft/socket`,
       session,
@@ -161,8 +150,6 @@ it(
       );
       await submitMenuDraft(socket, "link", draft.setItemOptionGroups(TEA, [GROUP]));
 
-      // 2. Sous Chef translates the names in one call and asks for the
-      //    publication; its card names the new option prices.
       await sendListingMessage(
         "app_mention",
         "EvPiMenuOptions",
@@ -184,8 +171,6 @@ it(
         ["豆乳", { text: "Soy milk", sourceDigest: expect.any(String), by: "agent" }],
       ]);
 
-      // 3. The owner allows the card of that draft. Commerce has the group
-      //    with its English names, and the menu pins its first revision.
       const shop = { organisationId: ORGANISATION_ID };
       const [card] = await waitingOperations(shop, { session });
       if (card === undefined) throw new Error("No card of the publication");
@@ -209,15 +194,11 @@ it(
         ],
       });
 
-      // 4. The English guest orders the milk tea with "Oat milk"; the
-      //    kitchen screen shows the shop's own name.
       const oat = english.options.find((option) => option.name === "Oat milk");
       if (oat === undefined) throw new Error("The guest sees no oat milk");
       const first = await orderTea(oat.id, "options-first");
       expect(await kitchenModifiers(session, first.orderId)).toEqual([["オーツミルク"]]);
 
-      // 5. The owner raises oat milk to ¥120 and publishes. The answer
-      //    names the change, and Commerce has revision 2.
       await submitMenuDraft(socket, "raise", draft.editOption(GROUP, OAT, { price: 120 }));
       const raised = await readMenuDraftAs(BASE, session);
       const published = await publishMenuDraftAs(BASE, session, raised.revision);
@@ -229,7 +210,6 @@ it(
       expect(after.revision).toBe(2);
       expect(after.options.find((option) => option.id === OAT)?.price).toBe(120);
 
-      // 6. The next order costs ¥20 more before tax; the first keeps its price.
       const second = await orderTea(OAT, "options-second");
       const orders = await admin.readSnapshot(MERCHANT);
       if (!orders.ok) throw new Error(JSON.stringify(orders.error));
@@ -284,7 +264,6 @@ async function respond(
     case 2:
       return openRouterToolCall("menu_draft_read", {}, "pi_menu_options_read");
     case 3: {
-      // The read gives the group, its options and their English state.
       const read: unknown = JSON.parse(last);
       if (!isRecord(read) || !isRecord(read.draft) || !Array.isArray(read.texts))
         throw new Error(`No options in ${last}`);
@@ -328,7 +307,6 @@ async function respond(
       );
     }
     case 5:
-      // The names of the options are text of a person: they stay on the card.
       expect(last).toContain("operation_staged");
       expect(last).not.toContain("オーツミルク");
       return openRouterText("PI_MENU_OPTIONS_WAITING", "pi_menu_options_done");
@@ -337,7 +315,6 @@ async function respond(
   }
 }
 
-/** One paid QR order of the milk tea with one option. */
 function orderTea(optionId: string, key: string) {
   return placePickupOrder(
     MERCHANT,
@@ -355,7 +332,6 @@ function orderTea(optionId: string, key: string) {
   );
 }
 
-/** The option names of an order's lines on the kitchen screen. */
 async function kitchenModifiers(
   session: IssuedControlSession,
   orderId: string,
@@ -371,7 +347,6 @@ async function kitchenModifiers(
     ?.lines.map((line) => line.modifiers);
 }
 
-/** The milk tea's option group as a guest reads it in one language. */
 function drinkAsShown(menu: ReturnType<typeof localizeBuyerMenu>) {
   const group = menu.entries.find((entry) => entry.menuEntryId === TEA)
     ?.modifierGroups[0];

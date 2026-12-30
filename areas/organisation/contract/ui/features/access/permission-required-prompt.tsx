@@ -1,10 +1,3 @@
-/**
- * Shown in place when an action is refused for a permission that the person
- * lacks. An owner or admin allows it here, through the same Access mutations
- * as the Access page: Allow switches the capability on when it is off and
- * adds the grant that the refusal named. The action then runs again. A
- * member who cannot change Access sees who must allow it.
- */
 import React from "react";
 import { UserRound } from "lucide-react";
 import {
@@ -74,26 +67,16 @@ type Messages = (typeof MESSAGES)["en"];
 type Props = Readonly<{
   organisationId: string;
   permission: PermissionRequired;
-  /** The refused action, as on its button: "Send for approval". */
   action: string;
-  /**
-   * What a grant covers, as "for this product only". In Japanese it leads
-   * the verb: "この商品だけを対象に".
-   */
   grantScope: string;
   onAllowed: () => void;
   onClose: () => void;
   access?: Pick<AccessRouteTransport, "read" | "mutate">;
-  /**
-   * The language of the text, with `action` and `grantScope` in it: the
-   * caller passes `useLanguage()`. A contract reads no Portal state.
-   */
   language: Language;
 }>;
 
 type Authority = "loading" | "grant" | "explain";
 
-/** The permission that a refused control request names, if any. */
 export function permissionRequiredOf(
   caught: unknown,
 ): PermissionRequired | null {
@@ -116,7 +99,6 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   const [authority, setAuthority] = React.useState<Authority>("loading");
   const [pending, setPending] = React.useState<"allow" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  // The caller removes the prompt when it closes: it fades out first.
   const [open, setOpen] = React.useState(true);
   const leave = setOpen.bind(null, false);
 
@@ -165,7 +147,6 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
     }
   }, [access, organisationId, permission, onAllowed, language]);
 
-  // English reads the label inside its sentence; Japanese quotes it.
   const itemLabel = CAPABILITY_TEXTS.in(language, permission.label);
   const label = language === "en" ? lowerFirst(itemLabel) : itemLabel;
   const decision: PermissionRequestDecision =
@@ -241,6 +222,4 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-function ignoreSelection(): void {
-  // The single item is required, so the selection cannot change.
-}
+function ignoreSelection(): void {}

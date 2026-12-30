@@ -1,5 +1,3 @@
-// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
-// The dedicated previews provide data. Real components produce every outcome.
 async function verifyPortalInterface(page) {
   const origin = new URL(page.url()).origin;
   const evidence = "output/playwright/ui-inventory";
@@ -9,8 +7,6 @@ async function verifyPortalInterface(page) {
       throw new Error(`The page is too wide: ${state}.`);
   };
 
-  // The previews of Today and Bakes build their day from the clock. In the
-  // afternoon the shop has sales, and no bake crosses midnight.
   const afternoon = new Date();
   afternoon.setHours(15, 0, 0, 0);
   await page.clock.install({ time: afternoon });
@@ -111,7 +107,6 @@ async function verifyPortalInterface(page) {
     .getByRole("navigation", { name: "Knowledge views", exact: true })
     .waitFor();
   await page.screenshot({ path: `${evidence}/brain-narrow-after.png` });
-  // The count of the records that wait opens those records and no others.
   const waiting = page.getByRole("link", { name: /^Waiting for review/ });
   await waiting.focus();
   await page.keyboard.press("Enter");
@@ -135,8 +130,6 @@ async function verifyPortalInterface(page) {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // Today: the preview answers each read. A started bake is the one write,
-  // and only an approval of that proposal changes its row.
   await page.goto(`${origin}/home-preview.html?scenario=late`);
   const todo = page.getByRole("region", { name: "To do", exact: true });
   const todoRow = (text) =>
@@ -144,7 +137,6 @@ async function verifyPortalInterface(page) {
   const card = (name) => page.getByRole("region", { name, exact: true });
   const brownButter = todoRow("Brown butter financier");
   await brownButter.getByText("48", { exact: true }).waitFor();
-  // The counter card shows the same product from the same read.
   const counter = card("On the counter");
   const counterItem = (name) =>
     counter.getByRole("listitem").filter({ hasText: name });
@@ -172,7 +164,6 @@ async function verifyPortalInterface(page) {
   ) {
     throw new Error("A started bake changed the row of another product.");
   }
-  // Two items to order are one row with their names, and it opens Purchasing.
   const toOrder = todoRow("2 items to order");
   await toOrder.getByText(/Almond flour \(kg\)/).waitFor();
   const purchasing = await toOrder
@@ -186,13 +177,11 @@ async function verifyPortalInterface(page) {
   if (failedPayments === null || !failedPayments.endsWith("/payments")) {
     throw new Error("The failed payments row does not open Payments.");
   }
-  // Each row says its kind, and the page counts the rows.
   await todoRow("Refund for order #1042")
     .getByText("Approve", { exact: true })
     .waitFor();
   const rows = await todo.getByRole("listitem").count();
   await page.getByText(`${rows} things need you.`).waitFor();
-  // The read answers newest first; the row names the order that waits longest.
   const pack = todoRow("2 orders to pack");
   await pack.getByText(/The oldest is Order #1048/).waitFor();
   const orders = await pack
@@ -200,8 +189,6 @@ async function verifyPortalInterface(page) {
     .getAttribute("href");
   if (orders === null || !orders.endsWith("/orders"))
     throw new Error("The row of two open orders does not open Orders.");
-  // A low product with no proposal is work to look at, not "nothing to bake";
-  // a product at its level is no work, so it has no row.
   await todoRow("Sesame financier")
     .getByText(/No bake is proposed/)
     .waitFor();
@@ -213,7 +200,6 @@ async function verifyPortalInterface(page) {
   await counterItem("Pineapple financier")
     .getByText("Full", { exact: true })
     .waitFor();
-  // The cards say their facts in words, so no fact is only in a chart.
   await card("Sales today")
     .getByText(/so far from \d+ orders?/)
     .waitFor();
@@ -251,7 +237,6 @@ async function verifyPortalInterface(page) {
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await fits("Today at 320 pixels");
-  // In shadow mode an approval sends nothing, so no text may say that it bakes.
   await page.goto(`${origin}/home-preview.html?scenario=shadow`);
   const shadowRow = page
     .getByRole("region", { name: "To do", exact: true })
@@ -284,9 +269,6 @@ async function verifyPortalInterface(page) {
     "Today starts one bake by keyboard from the To do list, and the counter card follows; each row says its kind and opens its page; the cards say their facts in words; a quiet day shows no work, and the page fits 320 pixels.",
   );
 
-  // Today stays open in the kitchen. With no connection the page keeps its
-  // numbers and says that they are old; the connection makes them new again;
-  // and the page moves to the new day at midnight.
   await page.goto(`${origin}/home-preview.html?scenario=late`);
   const tiles = page.getByRole("list", { name: "The shop now", exact: true });
   const tile = (name) => tiles.getByRole("listitem").filter({ hasText: name });
@@ -300,7 +282,6 @@ async function verifyPortalInterface(page) {
         : () => Promise.reject(new TypeError("Failed to fetch"));
       if (connected) globalThis.dispatchEvent(new Event("online"));
     }, on);
-  // Each timed read needs its answer before the next one starts.
   const minutes = async (count) => {
     for (let minute = 0; minute < count; minute += 1) {
       await page.clock.runFor(60_000);
@@ -340,7 +321,6 @@ async function verifyPortalInterface(page) {
     "With no connection Today says that its numbers are old, in each tile and above the day; they are new again when the connection comes back; and at midnight the sales move to the new day.",
   );
 
-  // A shop with no robots: Today shows how many to bake and opens Bakes.
   await page.goto(`${origin}/home-preview.html?scenario=hand`);
   const handRow = page
     .getByRole("region", { name: "To do", exact: true })
@@ -351,7 +331,6 @@ async function verifyPortalInterface(page) {
   if (await handRow.getByRole("button").count())
     throw new Error("Today records a bake by itself.");
 
-  // The Today tab: a person records a bake with one press, by keyboard.
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
   const productRow = (name) =>
@@ -380,7 +359,6 @@ async function verifyPortalInterface(page) {
   )
     throw new Error("A shop with no robot kitchen shows Robot bakes.");
 
-  // Nothing says that the bake is saved before the Platform says so.
   await setMode("hold");
   await press(`Baked 48 ${butterName}`);
   await page.waitForFunction(() => window.bakePreview.writes.length === 1);
@@ -400,7 +378,6 @@ async function verifyPortalInterface(page) {
   if (!(await focusIn(butterName)))
     throw new Error("The focus left the row after the write.");
 
-  // Two presses on − make one correction, with the revision that was read.
   await press(`One less ${butterName}`);
   await page.keyboard.press("Enter");
   if ((await detailOf(butterName)) !== "Not saved yet, 2 to waste")
@@ -421,7 +398,6 @@ async function verifyPortalInterface(page) {
     .getAttribute("aria-live");
   if (live !== "polite") throw new Error("The count is not announced.");
 
-  // A count that waits goes out at once when the page hides.
   await press(`One more ${butterName}`);
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
@@ -440,8 +416,6 @@ async function verifyPortalInterface(page) {
     throw new Error("The count did not go out when the page hid.");
   await productRow(butterName).getByText("Baked, 1 to waste").waitFor();
 
-  // Another person corrects the bake while a count waits. The page reads the
-  // new revision, and still sends the one of the press: it overwrites nothing.
   await press(`One less ${butterName}`);
   await page.evaluate((name) => window.bakePreview.other(name, 47), butterName);
   await press("Bake one tray of Pineapple financier");
@@ -473,7 +447,6 @@ async function verifyPortalInterface(page) {
     })
     .waitFor();
 
-  // A refused count shows the reason, and the row keeps the saved count.
   await setMode("sold");
   await press(`One less ${butterName}`);
   await productRow(butterName)
@@ -494,7 +467,6 @@ async function verifyPortalInterface(page) {
   if (!(await focusIn(butterName)))
     throw new Error("The focus left the row after the undo.");
 
-  // A save that fails stays in its row. Try again sends the same bake.
   await setMode("offline");
   await press(`Baked 24 ${oolongName}`);
   await productRow(oolongName).getByRole("alert").waitFor();
@@ -527,8 +499,6 @@ async function verifyPortalInterface(page) {
   if (!(await focusIn(oolongName)))
     throw new Error("The focus left the row after Try again.");
 
-  // A minute later a product below its level asks again, and its bake is in
-  // the list of today with Undo. A product at its level offers one tray.
   await press(`Baked 12 Sesame financier`);
   await page.getByRole("button", { name: "Undo Sesame financier" }).waitFor();
   for (let pieces = 0; pieces < 6; pieces += 1)
@@ -544,8 +514,6 @@ async function verifyPortalInterface(page) {
     name: "Baked today",
     exact: true,
   });
-  // A bake is counted when it is cool. The list of today has − and + too, and
-  // the record stays in the list while the person counts.
   const sesameToday = todayList
     .getByRole("listitem")
     .filter({ hasText: "Sesame financier" });
@@ -584,7 +552,6 @@ async function verifyPortalInterface(page) {
     .getByText(/Enough\./)
     .waitFor();
 
-  // When Pantry does not answer, the page says how old its numbers are.
   await setMode("down");
   await press("Baked 12 Sesame financier");
   await page
@@ -593,7 +560,6 @@ async function verifyPortalInterface(page) {
     .waitFor();
   await setMode("answer");
 
-  // A phone, and a viewer who reads the numbers and has no control.
   await page.setViewportSize({ width: 390, height: 844 });
   await fits("390 pixels, after bakes");
   await page.goto(`${origin}/kitchen-preview.html?page=bakes&scenario=hand`);
@@ -616,7 +582,6 @@ async function verifyPortalInterface(page) {
   await page.getByText(/Your role reads the bakes/).waitFor();
   if (await productRow(butterName).locator(".bake-row-controls button").count())
     throw new Error("A viewer has a control on the Today tab.");
-  // The name opens the level for every member; a viewer reads it there.
   await productRow(butterName)
     .getByRole("button", { name: `Level of ${butterName}`, exact: true })
     .click();
@@ -627,7 +592,6 @@ async function verifyPortalInterface(page) {
     throw new Error("A viewer can save a level.");
   await page.keyboard.press("Escape");
 
-  // A shop with a robot kitchen keeps its proposals and its authority.
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${origin}/kitchen-preview.html?page=bakes`);
   await productRow(butterName)
@@ -645,9 +609,6 @@ async function verifyPortalInterface(page) {
     "The Today tab records a bake by keyboard, corrects it once after the last press or when the page hides, undoes it, overwrites no count of another person, counts again later in the list of today, keeps a failed save in its row and sends the same bake again, says nothing is saved before the answer and how old its numbers are when Pantry does not answer, and fits 390 pixels; a viewer has no control, and a robot shop keeps its proposals and its authority.",
   );
 
-  // The sidebar: each entry opens its page, and the pages of an entry are tabs
-  // under its name. A shop that loses one of these cannot reach that work. A
-  // new entry or tab needs no change here.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${origin}/shell-preview.html`);
   const sidebar = page.getByRole("navigation", {
@@ -688,7 +649,6 @@ async function verifyPortalInterface(page) {
     for (const tab of needed[name] ?? [])
       if (!tabs.includes(tab))
         throw new Error(`${name} has no tab ${tab}: ${tabs.join(", ")}.`);
-    // Each tab opens its page, and the entry stays the active one.
     for (const tab of tabs) {
       await strip.getByRole("link", { name: tab, exact: true }).click();
       const openTabOf = strip.locator('a[aria-current="page"]');
@@ -697,7 +657,6 @@ async function verifyPortalInterface(page) {
         throw new Error(`The tab ${tab} moved the active entry from ${name}.`);
     }
   }
-  // A tab opens its page by keyboard, and its entry stays the active one.
   await sidebar.getByRole("link", { name: "Orders", exact: true }).click();
   const orderPages = page.getByRole("navigation", {
     name: "Orders pages",
@@ -714,8 +673,6 @@ async function verifyPortalInterface(page) {
   )
     throw new Error("The Payouts tab moved the active entry from Orders.");
   await page.screenshot({ path: `${evidence}/sidebar-entries-after.png` });
-  // On a narrow screen the Settings tabs are one row that scrolls, and
-  // the open tab is in view.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/shell-preview.html?page=settings`);
   const settingsPages = page.getByRole("navigation", {

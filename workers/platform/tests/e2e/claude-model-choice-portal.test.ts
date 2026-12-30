@@ -14,16 +14,6 @@ import {
   sendMessage,
 } from "./chat-model-choice-support";
 
-/**
- * An owner chats in Portal on the organisation's own Anthropic API key. The
- * model menu offers Claude Opus 5.5, Sonnet 5.5 and Sonnet 4.6, and a new
- * chat starts on Sonnet 5.5. Each model offers Anthropic's own effort tiers:
- * Opus 5.5 and Sonnet 5.5 go from low to max, and Sonnet 4.6 has no xhigh. A
- * message that names no effort runs at medium. A chat on Opus 5.5 at max
- * effort reaches Anthropic with that model and effort, and keeps Opus 5.5 in
- * its menu. A tier that the chosen model does not offer, and a model that
- * the menu does not offer, are refused before any request leaves.
- */
 it(
   "offers Claude Opus 5.5 and Sonnet 5.5 in Portal chat and sends the chosen model and effort to Anthropic",
   claudeModelChoiceJourney,
@@ -45,7 +35,6 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
     JSON.stringify({ kind: "reply", text: REPLY }),
   );
   anthropic.install();
-  // The chat fixture starts on the Pantry-funded OpenRouter route.
   await connectAnthropicApiKey(ANTHROPIC_KEY);
 
   const menu = (await readChat(session, null)).model;
@@ -66,8 +55,6 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
     "claude-sonnet-4-6": ["low", "medium", "high", "max"],
   });
 
-  // A new chat on the model that the menu selects. The message names no
-  // effort, so the chat takes the default.
   expect(
     await sendMessage(session, {
       conversationId: DEFAULT_CHAT,
@@ -86,7 +73,6 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   expect(anthropic.requests[0]?.model).toBe("claude-sonnet-5-5");
   expect(anthropicTurnEffort(anthropic.requests[0])).toBe("medium");
 
-  // The owner picks Opus 5.5 and its deepest tier for a new chat.
   expect(
     await sendMessage(session, {
       conversationId: OPUS_CHAT,
@@ -110,7 +96,6 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   expect(anthropicTurnEffort(anthropic.requests[1])).toBe("max");
   expect(opusChat.conversation).toMatchObject({ effort: "max" });
 
-  // Sonnet 4.6 has no xhigh tier.
   const unofferedTier = await sendMessage(session, {
     conversationId: UNOFFERED_TIER_CHAT,
     requestId: "request_claude_unoffered_tier",
@@ -124,7 +109,6 @@ async function claudeModelChoiceJourney(test: TestContext): Promise<void> {
   });
   expect(anthropic.requests).toHaveLength(2);
 
-  // A Claude model that the menu does not offer.
   const unoffered = await sendMessage(session, {
     conversationId: UNOFFERED_CHAT,
     requestId: "request_claude_unoffered",

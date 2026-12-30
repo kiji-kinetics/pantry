@@ -44,24 +44,10 @@ import {
 } from "../counter-register";
 import { readShopTimeZone } from "../data/shop-hours";
 
-/**
- * A sale at the counter (Plan 90), as operations (FND-12): the Register opens
- * a sale, takes its cash, checks or cancels its card payment, refunds it in
- * cash and prints its receipt. The page and the agent run the same commands.
- *
- * A press on the Register is the decision of the person at the counter. An
- * agent only asks: a person answers one card before a sale opens, before the
- * drawer opens and before paper prints.
- *
- * Commerce gets the key of each command from the sale, not from the caller:
- * a second run of one step replays it, whoever asks.
- */
-
 const CHECKOUT_ID = "^checkout_counter_[A-Za-z0-9_-]{4,64}$";
 const SALE_ID = Type.String({ pattern: "^[A-Za-z0-9_:.-]{1,128}$" });
 const QUOTE_DIGEST = Type.String({ pattern: "^quote_[a-f0-9]{64}$" });
 const CURRENCY = Type.String({ pattern: "^[A-Za-z]{3}$" });
-/** A word of Commerce or of a payment provider: a code, a reference, a time. */
 const REFERENCE = Type.String({ pattern: "^[ -~]{0,255}$" });
 const AMOUNT = Type.Integer({ minimum: 1, maximum: 1_000_000_000_000 });
 
@@ -85,7 +71,6 @@ const saleRecord = Type.Object(
   { additionalProperties: false },
 );
 
-/** The sale as the Register reads it: ids, states, numbers and times. */
 const saleFacts = Type.Object(
   {
     schemaVersion: Type.Literal("pantry.counter-sale.v1"),
@@ -158,7 +143,6 @@ const printerJob = Type.Object(
   { additionalProperties: false },
 );
 
-/** The sale after a step, with the task of the cash drawer when it opened. */
 const saleOutcome = Type.Object(
   { counterSale: saleFacts, drawer: orNull(printerJob) },
   { additionalProperties: false },
@@ -166,7 +150,6 @@ const saleOutcome = Type.Object(
 
 type SaleOutcome = Static<typeof saleOutcome>;
 
-/** A word of a provider, cut to what an outcome holds. */
 function reference(value: string): string {
   return value.replace(/[^ -~]/gu, "?").slice(0, 255);
 }
@@ -348,7 +331,6 @@ const REFUSALS = {
 
 type SaleRefusal = keyof typeof REFUSALS;
 
-/** The refusals of a step, by their codes. */
 function refusalsOf<const Codes extends readonly SaleRefusal[]>(
   codes: Codes,
 ): Readonly<{ [Code in Codes[number]]: (typeof REFUSALS)[Code] }> {
@@ -357,7 +339,6 @@ function refusalsOf<const Codes extends readonly SaleRefusal[]>(
   ) as Readonly<{ [Code in Codes[number]]: (typeof REFUSALS)[Code] }>;
 }
 
-/** The codes of the counter functions, as the refusals of the operations. */
 const FAILURE_CODES: Readonly<Record<string, SaleRefusal>> = {
   counter_sale_not_found: "counter_sale_not_found",
   counter_policy_not_found: "counter_not_set_up",
@@ -368,7 +349,6 @@ const FAILURE_CODES: Readonly<Record<string, SaleRefusal>> = {
   counter_sale_not_complete: "counter_sale_not_paid",
 };
 
-/** The code that Commerce gave with a rejection, when it gave one. */
 function rejectionCode(value: unknown): string | null {
   if (typeof value !== "object" || value === null) return null;
   const { code, error } = value as Readonly<{
@@ -379,10 +359,6 @@ function rejectionCode(value: unknown): string | null {
   return rejectionCode(error);
 }
 
-/**
- * True when Commerce knows the key of the command from an earlier run, and
- * a revision of the shop moved since. That run made the change.
- */
 function sameCommandAgain(failure: CounterRegisterFailure): boolean {
   const rejection =
     failure.kind === "commerce"
@@ -391,11 +367,6 @@ function sameCommandAgain(failure: CounterRegisterFailure): boolean {
   return rejectionCode(rejection) === "idempotency_conflict";
 }
 
-/**
- * What a failed counter function means for the step. A command with no
- * certain answer is "not known": the gate records it, and the next run of
- * the step has the same key at Commerce.
- */
 function failed<Refusal extends SaleRefusal>(
   failure: CounterRegisterFailure,
   may: readonly Refusal[],
@@ -423,7 +394,6 @@ function failed<Refusal extends SaleRefusal>(
 
 type StepContext = OperationCardContext<Env>;
 
-/** The merchant of the shop, as each counter function takes it. */
 async function counterDeps(
   context: StepContext,
 ): Promise<CounterRegisterDeps | null> {
@@ -439,14 +409,12 @@ async function counterDeps(
       };
 }
 
-/** The counter for a card. An error: a card with no read shows nothing. */
 async function cardDeps(context: StepContext): Promise<CounterRegisterDeps> {
   const deps = await counterDeps(context);
   if (deps === null) throw new Error("Commerce gave no counter of the shop");
   return deps;
 }
 
-/** The sale for a card, or its refusal. An error: Commerce gave no answer. */
 async function cardSale(
   context: StepContext,
   checkoutId: string,
@@ -487,7 +455,6 @@ function fact(label: Words, value: OperationFact["after"]): OperationFact {
   return { label, before: null, after: value };
 }
 
-/** The line of a card that names the sale: its pickup code, or its total. */
 function saleFact(sale: CounterSaleView): OperationFact {
   return typeof sale.pickupCode === "string"
     ? fact(LABELS.order, sale.pickupCode)
@@ -505,7 +472,6 @@ const SALE_STEP = {
     type: "counter_sale",
     id: checkoutId,
   }),
-  // Ids, a count and an amount: the input holds no text.
   content: {
     scope: "counter-sale:cafe",
     reaches: "organisation",
@@ -521,18 +487,12 @@ const TAKE = {
   readRole: "operator",
 } as const;
 
-// ---------------------------------------------------------------------------
-// counter_sale.open
-// ---------------------------------------------------------------------------
-
 const QUANTITY = Type.Integer({ minimum: 1, maximum: 999 });
 
 const openInput = Type.Object(
   {
-    /** Null: the main counter of the café. */
     pantryLocationId: orNull(SALE_ID),
     checkoutId: Type.String({ pattern: CHECKOUT_ID }),
-    /** Null: the terminal of the counter, or cash where it has none. */
     tender: orNull(oneOf(["terminal", "cash"])),
     lines: Type.Array(
       Type.Union([
@@ -574,15 +534,9 @@ type OpenRefusal =
 
 type Counter = Readonly<{
   pantryLocationId: string;
-  /** The keys of the Register at this counter. Null: it sells no menu. */
   entries: readonly (CounterRegisterMenuEntry & { menuId: string })[] | null;
 }>;
 
-/**
- * The counter of a sale with the keys of its Register. Null: Commerce gave no
- * answer. Only a sale that names an item by its variant, or no counter, needs
- * this read: the Register names each key itself.
- */
 async function counterOf(
   deps: CounterRegisterDeps,
   pantryLocationId: string | null,
@@ -606,11 +560,6 @@ type Placed = Readonly<{
   lines: readonly OpenLine[];
 }>;
 
-/**
- * The lines as the counter sells them. A counter with a published menu sells
- * its keys only, so an item that a caller names by its variant becomes the
- * key of that item.
- */
 async function placeLines(
   deps: CounterRegisterDeps,
   input: OpenInput,
@@ -619,7 +568,6 @@ async function placeLines(
   if (pantryLocationId !== null) {
     if (lines.every((line) => line.kind === "menu"))
       return { pantryLocationId, lines };
-    // A counter that sells catalog items takes the lines as they are.
     const configuration = await deps.client.readPointOfSaleConfiguration(
       deps.merchantId,
       pantryLocationId,
@@ -658,7 +606,6 @@ async function placeLines(
   return { pantryLocationId: counter.pantryLocationId, lines: placed };
 }
 
-/** The ids of the lines come from the sale, so a second run names the same. */
 async function checkoutLines(
   checkoutId: string,
   lines: readonly OpenLine[],
@@ -711,8 +658,6 @@ export const counterSaleOpen = defineOperation({
   ]),
   ...SALE_STEP,
   authority: TAKE,
-  // An open sale holds stock for its customer until it is paid or expires,
-  // and no step takes it back.
   level: 2,
   repeat: "value",
   card: async (
@@ -742,7 +687,6 @@ export const counterSaleOpen = defineOperation({
     return {
       kind: "card",
       facts: [
-        // The title of a product is text of a person: it is the value.
         { ...fact(LABELS.items, names.join(", ")), written: true },
         fact(LABELS.payment, TENDER[input.tender ?? "counter"]),
       ],
@@ -776,8 +720,6 @@ export const counterSaleOpen = defineOperation({
     });
     const sale = await readCounterSaleView(deps, input.checkoutId);
     if (!opened.ok) {
-      // Commerce has this sale from an earlier run of the step, and the shop
-      // changed since: the answer is the sale, as for the first run.
       return sale.ok && sameCommandAgain(opened.failure)
         ? { kind: "done", outcome: outcomeOf(sale.value, null) }
         : failed(opened.failure, [
@@ -786,15 +728,10 @@ export const counterSaleOpen = defineOperation({
             "counter_terminal_missing",
           ]);
     }
-    // The sale is open: only its read failed.
     if (!sale.ok) throw new Error("Commerce gave no sale after it opened it");
     return { kind: "done", outcome: outcomeOf(sale.value, null) };
   },
 });
-
-// ---------------------------------------------------------------------------
-// counter_sale.cash
-// ---------------------------------------------------------------------------
 
 type CashRefusal =
   | "counter_sale_not_found"
@@ -807,9 +744,7 @@ type CashRefusal =
 const cashInput = Type.Object(
   {
     checkoutId: RECORD_ID,
-    /** The cash of the customer, in the minor unit of the sale's currency. */
     cashReceivedMinor: AMOUNT,
-    /** The total that the person saw. Null: the total of now. */
     quoteDigest: orNull(QUOTE_DIGEST),
   },
   { additionalProperties: false },
@@ -819,7 +754,6 @@ type CashInput = Static<typeof cashInput>;
 
 type Quote = NonNullable<CounterSaleView["quote"]>;
 
-/** The total that the cash settles, or the refusal of today. */
 function cashQuote(
   sale: CounterSaleView | null,
   { cashReceivedMinor, quoteDigest }: CashInput,
@@ -855,7 +789,6 @@ export const counterSaleCash = defineOperation({
   ]),
   ...SALE_STEP,
   authority: TAKE,
-  // Money moves and the drawer opens.
   level: 2,
   repeat: "value",
   card: async (
@@ -863,8 +796,6 @@ export const counterSaleCash = defineOperation({
     input,
   ): Promise<OperationCard<CashRefusal>> => {
     const sale = await cardSale(context, input.checkoutId);
-    // Nobody decides a second payment of a sale. The run itself takes a
-    // second press of the same sale: Commerce answers it with the first one.
     if (sale?.state === "complete") return refused("counter_sale_paid");
     const quote = cashQuote(sale, input);
     if ("kind" in quote) return quote;
@@ -900,8 +831,6 @@ export const counterSaleCash = defineOperation({
     const quote = cashQuote(sale.ok ? sale.value : null, input);
     if ("kind" in quote) return quote;
     if (sale.ok && sale.value.state === "complete") {
-      // A second run of the step, from any till: the sale is as the first
-      // run left it. The drawer task of the sale is read, and opens nothing.
       if ((sale.value.manualTender ?? null) === null)
         return refused("counter_sale_paid");
       return {
@@ -954,10 +883,6 @@ function cashSentence(
     : `現金で会計しました。お釣りは${moneyText(change, currency)}です。`;
 }
 
-// ---------------------------------------------------------------------------
-// counter_sale.cancel, counter_sale.reconcile
-// ---------------------------------------------------------------------------
-
 type PaymentRefusal =
   | "counter_sale_not_found"
   | "counter_sale_rejected"
@@ -968,7 +893,6 @@ const saleInput = Type.Object(
   { additionalProperties: false },
 );
 
-/** The card of a step on the card payment of a sale that is not placed. */
 async function paymentCard(
   context: StepContext,
   checkoutId: string,
@@ -997,18 +921,10 @@ function stateSentence(
     : `会計は「${STATE[counterSale.state].ja}」です。`;
 }
 
-/**
- * The key of a step that each press asks for anew: the gate gives a second
- * run of one call the key of its first run.
- */
 function callKey(action: string, checkoutId: string, key: string) {
   return counterRequestKey(action, checkoutId, key);
 }
 
-/**
- * What the two steps on the card payment of a sale share: they name the
- * sale, and the answer is the sale as the payment provider leaves it.
- */
 const PAYMENT_STEP = {
   input: saleInput,
   outcome: saleOutcome,
@@ -1053,7 +969,6 @@ export const counterSaleCancel = defineOperation({
   },
   description:
     "Cancel the card payment that waits on the terminal for one counter sale, as Cancel does on the Register. Give the checkoutId of the sale. The terminal stops, and Pantry then reads what the payment provider says: a payment that the customer finished stays paid. It refunds nothing. A paid sale has another path: the person cancels it on the Register, and an owner or admin approves.",
-  // The terminal stops for the customer who stands there.
   ...PAYMENT_STEP,
   card: (context: StepContext, { checkoutId }) =>
     paymentCard(context, checkoutId, {
@@ -1072,7 +987,6 @@ export const counterSaleReconcile = defineOperation({
   },
   description:
     "Ask the payment provider what became of the card payment of one counter sale, as Check terminal does on the Register. Give the checkoutId of the sale. When the customer has paid, Pantry places the order. It takes no new payment and refunds nothing.",
-  // A payment that the provider confirms places the order of the customer.
   ...PAYMENT_STEP,
   card: (context: StepContext, { checkoutId }) =>
     paymentCard(context, checkoutId, {
@@ -1082,10 +996,6 @@ export const counterSaleReconcile = defineOperation({
   run: (context: OperationContext<Env>, { checkoutId }) =>
     runPaymentStep(context, "reconcile", checkoutId),
 });
-
-// ---------------------------------------------------------------------------
-// counter_sale.manual_cash_refund
-// ---------------------------------------------------------------------------
 
 type RefundRefusal =
   | "counter_sale_not_found"
@@ -1115,7 +1025,6 @@ export const counterSaleManualCashRefund = defineOperation({
     role: "admin",
     readRole: "operator",
   },
-  // Money leaves the drawer: each owner and admin sees the card.
   level: 3,
   repeat: "value",
   card: async (
@@ -1153,7 +1062,6 @@ export const counterSaleManualCashRefund = defineOperation({
     const deps = await counterDeps(context);
     if (deps === null) return { kind: "unavailable" };
     const before = await readCounterSaleView(deps, checkoutId);
-    // A second run of the step: one refund, and the drawer stays shut.
     if (before.ok && before.value.afterSale?.refundState === "completed")
       return { kind: "done", outcome: outcomeOf(before.value, null) };
     const refundedSale = await runCounterAfterSaleWithDrawer(deps, {
@@ -1176,10 +1084,6 @@ export const counterSaleManualCashRefund = defineOperation({
   },
 });
 
-// ---------------------------------------------------------------------------
-// counter_receipt.print
-// ---------------------------------------------------------------------------
-
 type PrintRefusal =
   "counter_sale_not_found" | "counter_sale_rejected" | "counter_sale_not_paid";
 
@@ -1201,7 +1105,6 @@ export const counterReceiptPrint = defineOperation({
     {
       checkoutId: RECORD_ID,
       copy: oneOf(["original", "reprint"]),
-      /** The zone of the page's device. Null: the zone of the shop. */
       timeZone: orNull(Type.String({ pattern: "^[A-Za-z0-9_+/-]{1,64}$" })),
     },
     { additionalProperties: false },
@@ -1217,7 +1120,6 @@ export const counterReceiptPrint = defineOperation({
   undo: SALE_STEP.undo,
   readBack: "sale_receipt_read",
   authority: TAKE,
-  // Paper for the customer at the counter: nobody takes a print back.
   level: 2,
   repeat: "key",
   card: async (

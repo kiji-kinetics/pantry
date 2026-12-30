@@ -50,7 +50,6 @@ import { readVoiceVocabulary } from "./vocabulary";
 import { readBoundedBytes } from "@kiji-kinetics/kernel/http";
 import { readVoiceWav, VOICE_BODY_BYTE_LIMIT } from "./wav";
 
-/** The fallback does not wait longer than this for the shop vocabulary. */
 const VOCABULARY_WAIT_MS = 800;
 const DEVICE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/u;
 
@@ -70,16 +69,6 @@ type VoiceRoute = Readonly<{
     | Readonly<{ kind: "macRevoke" | "macEngine"; macId: string }>;
 }>;
 
-/**
- *   POST /v1/control/organisations/:id/voice/grants
- *   POST /v1/control/organisations/:id/voice/transcriptions
- *   GET /v1/control/organisations/:id/voice/vocabulary
- *   GET, POST /v1/control/organisations/:id/voice/macs
- *   POST /v1/control/organisations/:id/voice/macs/:macId/revoke
- *   POST /v1/control/organisations/:id/voice/macs/:macId/engine
- *   GET, POST /v1/control/organisations/:id/voice/confirmations
- *   POST /v1/control/organisations/:id/voice/confirmations/check
- */
 export function matchVoiceRoute(pathname: string): VoiceRoute | null {
   const match =
     /^\/v1\/control\/organisations\/([^/]+)\/voice\/(grants|transcriptions|vocabulary|macs|confirmations|confirmations\/check|macs\/(vmac_[a-f0-9]{24})\/(revoke|engine))$/u.exec(
@@ -114,14 +103,6 @@ export function matchVoiceRoute(pathname: string): VoiceRoute | null {
   };
 }
 
-/**
- * An operator may turn speech into text: a grant, a transcription and the
- * vocabulary. The Portal runs a short command of the bench from that text
- * with the request of the page's own button, which asks for the operator
- * role too. Every other voice route needs the admin role, as the chat does:
- * a spoken approval goes into the chat, and the chat refuses an operator, so
- * an operator's speech that is no short command goes nowhere.
- */
 function voiceRouteRole(target: VoiceRoute["target"]): "operator" | "admin" {
   switch (target.kind) {
     case "grants":
@@ -240,7 +221,6 @@ async function transcribe(
   const deviceId = request.headers.get(VOICE_DEVICE_HEADER);
   if (deviceId === null || !DEVICE_PATTERN.test(deviceId))
     return controlError("voice_device_invalid", 400);
-  // The device names the language of its commands. No header means English.
   const language = parseVoiceLanguage(
     request.headers.get(VOICE_LANGUAGE_HEADER),
   );
@@ -286,14 +266,6 @@ async function transcribe(
   } satisfies VoiceTranscription);
 }
 
-/**
- * The shop vocabulary for the Portal's text check (Plan 82C D1), which drops
- * the list that an engine reads back on noise. The names are the ones that a
- * member reads from the viewer role up (`vocabulary.ts`), and this route asks
- * for the operator role, as the grant does. So a member gets no name that their
- * pages do not show. The Portal only compares a transcript with the names; it
- * shows them nowhere.
- */
 async function readVocabulary(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
@@ -307,7 +279,6 @@ async function readVocabulary(
     : controlJson({ terms: [...terms] } satisfies VoiceVocabulary);
 }
 
-/** The phrase of one approval card, for this member in this chat. */
 async function issueConfirmation(
   request: Request,
   authorized: AuthorizedOrganisationRequest,
@@ -331,11 +302,6 @@ async function issueConfirmation(
   );
 }
 
-/**
- * A spoken confirmation. Only an exact match after normalization gives the
- * Portal the card to confirm, through the same route and authority as a click.
- * The transcript of a refusal is not stored.
- */
 async function checkConfirmation(
   request: Request,
   authorized: AuthorizedOrganisationRequest,
@@ -402,7 +368,6 @@ async function startEnrollment(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
 ): Promise<Response> {
-  // A Mac cannot get a name when this deployment has no voice zone.
   if (voiceMacHostname(env, "check") === null)
     return controlError("voice_dns_unavailable", 503);
   const started = await startVoiceMacEnrollment(
@@ -422,11 +387,6 @@ async function startEnrollment(
   );
 }
 
-/**
- * A manager chooses a Mac's speech engine (Plan 82C D2). The agent has no tool
- * for it: a change downloads up to 4.1 GB onto shop hardware and changes the
- * model that hears spoken approvals, so a person decides.
- */
 async function chooseEngine(
   request: Request,
   authorized: AuthorizedOrganisationRequest,
@@ -462,7 +422,6 @@ async function revoke(
     now: Date.now(),
   });
   if (revoked === null) return controlError("voice_mac_not_found", 404);
-  // A name that stays in DNS is tried again by the 15-minute run.
   const dnsRemoved = await removeRevokedVoiceMacName(
     env,
     authorized.executionScope.database,

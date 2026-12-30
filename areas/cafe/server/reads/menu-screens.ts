@@ -21,7 +21,6 @@ import { Type } from "typebox";
 
 const SCREENS = 60;
 
-/** The paired menu screens, as Menu Designer lists them. */
 export const menuScreensRead = defineRead({
   id: "menu_screens.read",
   title: { en: "Menu screens", ja: "メニュー画面" },
@@ -48,7 +47,6 @@ export const menuScreensRead = defineRead({
         pairedAt: ISO_TIME,
         publishedAt: orNull(ISO_TIME),
         newerDraft: Type.Boolean(),
-        /** Empty: the source language of the menu. */
         languages: Type.Array(CODE_WORD, { maxItems: 4 }),
       }),
       SCREENS,
@@ -60,7 +58,6 @@ export const menuScreensRead = defineRead({
         scope,
         namespace: env.ORGANISATION,
       });
-    // No Organisation Actor: nobody paired a screen here.
     if (organisation === null)
       return { kind: "found", view: { screens: [], more: false } };
     const ask = async <Command extends MenuBoardCommand>(command: Command) =>

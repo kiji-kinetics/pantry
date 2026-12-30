@@ -42,7 +42,6 @@ export const SALES_CHANNEL = "channel_pi_online";
 export async function installEffectAuthority(
   slackAccountId: string,
   scenario: "listing" | "price" | "report_denial" | "plugin",
-  /** False leaves proposals off and ungranted, for an agent to ask. */
   proposals = true,
 ): Promise<IssuedControlSession> {
   const now = Date.now();
@@ -289,10 +288,6 @@ async function seedProviderProduct(loseFirstPublish = true): Promise<void> {
   expect(prepared).toMatchObject({ ok: true, value: { outcome: "applied" } });
 }
 
-/**
- * Commerce's fixture Worker loses the response of the first committed
- * publish for this merchant and counts mutations and receipt reads.
- */
 async function armLostPublish(): Promise<void> {
   const armed = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${MERCHANT}/test-fixture`,
@@ -308,17 +303,8 @@ async function armLostPublish(): Promise<void> {
   if (!armed.ok) throw new Error(await armed.text());
 }
 
-/** The agent's answer to the follow-up turn of an approval card. */
 export const LISTING_OUTCOME_REPLY = "PI_LISTING_OUTCOME_KNOWN";
 
-/**
- * The text of the follow-up turn that Pantry starts when an approval card is
- * decided or expires, or null for the request of any other turn. A person did
- * not write it. The last message of a request holds earlier lines of the
- * chat before its current request, so only the current request counts: the
- * part after the last heading of the prompt, and in a Portal chat after the
- * heading of the person's request inside it.
- */
 export function approvalFollowUpInput(
   body: Record<string, unknown>,
 ): string | null {
@@ -338,12 +324,6 @@ function afterLast(text: string, heading: string): string {
   return at === -1 ? text : text.slice(at);
 }
 
-/**
- * The model of a journey whose subject is not the follow-up turn of an
- * approval card. It answers each follow-up turn itself, in one sentence, and
- * gives every other request to the journey's own model. `followUps` gets the
- * input of each follow-up turn.
- */
 export function answeringApprovalFollowUps(
   respond: HttpResponseResolver,
   followUps: string[] = [],
@@ -362,7 +342,6 @@ export function answeringApprovalFollowUps(
 
 export class ListingProvider {
   readonly requests: Record<string, unknown>[] = [];
-  /** The input of each follow-up turn of an approval card, in order. */
   readonly followUps: string[] = [];
 
   constructor(
@@ -430,7 +409,6 @@ export class ListingProvider {
   }
 }
 
-/** One read request for each record of the prepared listing. */
 export function listingReadRequests() {
   const requests = [];
   for (const [typeId, entityId] of [
@@ -547,7 +525,6 @@ export async function postControl(
   );
 }
 
-/** A POST to the commerce actions route of one Organisation. */
 export async function postCommerceAction(
   organisationId: string,
   session: IssuedControlSession,
@@ -572,10 +549,6 @@ export async function postCommerceAction(
   );
 }
 
-/**
- * The owner's step-up approval of one waiting commerce action. `name` names
- * the keys.
- */
 export async function approveAsOwner(
   session: IssuedControlSession,
   nonce: string,
@@ -591,10 +564,6 @@ export async function approveAsOwner(
   expect(approved.status, await approved.clone().text()).toBe(200);
 }
 
-/**
- * A member's step-up approval of one waiting commerce action of an
- * Organisation; the answer of the approval route. `name` names the keys.
- */
 export async function approveCommerceAction(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -637,10 +606,6 @@ export async function approveCommerceAction(
   );
 }
 
-/**
- * The owner's step-up approval of one waiting commerce action, then its
- * execution; the answer of the execute route.
- */
 export async function approveAndExecuteAsOwner(
   session: IssuedControlSession,
   nonce: string,
@@ -657,10 +622,6 @@ export async function approveAndExecuteAsOwner(
   return executed.json();
 }
 
-/**
- * The tools reach an operator as they reach the owner, so that the role
- * check of the tools, not a missing grant, refuses the operator.
- */
 export async function grantOperatorProposals(): Promise<void> {
   const now = Date.now();
   await createRequiredGrant({

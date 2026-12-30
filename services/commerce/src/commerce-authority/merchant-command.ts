@@ -1,8 +1,3 @@
-// The start that every merchant command shares, in the core and in the
-// plugins: parse the raw command, check the merchant, answer a replay of the
-// idempotency key, and refuse a missing merchant, a stale merchant revision
-// or a missing snapshot. The checks run in this order, and the order decides
-// which refusal a request gets.
 import type {
   CommerceMerchantSnapshotV1,
   CommerceMutationErrorV1,
@@ -11,7 +6,6 @@ import type {
 
 import type { MerchantRow } from "./ledger.ts";
 
-/** What every command authority takes from the ledger. */
 export type MerchantCommandPorts<TCommand> = Readonly<{
   readMerchant: (merchantId: string) => MerchantRow | undefined;
   readReplay: (
@@ -34,20 +28,14 @@ type SnapshotReader = Readonly<{
 
 type KeyedCommand = Readonly<{ merchantId: string; idempotencyKey: string }>;
 
-/** A command planned against one merchant revision. */
 type RevisionedCommand = Readonly<{ expectedMerchantRevision: number }>;
 
 type MerchantCommandChecks<TCommand> = Readonly<{
-  /** Refuses the command when the merchant is not at its expected revision. */
   merchantRevision?: [TCommand] extends [RevisionedCommand] ? boolean : never;
 }>;
 
 type SnapshotState = Readonly<{ snapshot: CommerceMerchantSnapshotV1 }>;
 
-/**
- * Where the start of a command ended: refused, replayed with the result that
- * its idempotency key stored, or ready to plan.
- */
 type MerchantCommandStart<TCommand, TReady = unknown> =
   | Readonly<{ kind: "refused"; result: CommerceMutationResultV1 }>
   | Readonly<{
@@ -58,7 +46,6 @@ type MerchantCommandStart<TCommand, TReady = unknown> =
   | (Readonly<{ kind: "ready"; command: TCommand; merchant: MerchantRow }> &
       TReady);
 
-/** Parses a raw command and admits it (`admitMerchantCommand`). */
 export function beginMerchantCommand<TCommand extends KeyedCommand>(
   ports: MerchantCommandPorts<NoInfer<TCommand>>,
   rawCommand: unknown,
@@ -74,7 +61,6 @@ export function beginMerchantCommand<TCommand extends KeyedCommand>(
   return admitMerchantCommand(ports, command, checks);
 }
 
-/** Begins a command, and then reads the merchant's snapshot. */
 export function beginSnapshotCommand<TCommand extends KeyedCommand>(
   ports: MerchantCommandPorts<NoInfer<TCommand>> & SnapshotReader,
   rawCommand: unknown,
@@ -87,11 +73,6 @@ export function beginSnapshotCommand<TCommand extends KeyedCommand>(
   );
 }
 
-/**
- * Checks a parsed command against its merchant. The merchant's own check
- * comes first, then a replay of the idempotency key, then a missing merchant
- * and, when asked, a stale merchant revision.
- */
 export function admitMerchantCommand<TCommand extends KeyedCommand>(
   ports: MerchantCommandPorts<NoInfer<TCommand>>,
   command: TCommand,
@@ -123,7 +104,6 @@ export function admitMerchantCommand<TCommand extends KeyedCommand>(
   return { kind: "ready", command, merchant };
 }
 
-/** Admits a parsed command, and then reads the merchant's snapshot. */
 export function admitSnapshotCommand<TCommand extends KeyedCommand>(
   ports: MerchantCommandPorts<NoInfer<TCommand>> & SnapshotReader,
   command: TCommand,
@@ -132,10 +112,6 @@ export function admitSnapshotCommand<TCommand extends KeyedCommand>(
   return withSnapshot(ports, admitMerchantCommand(ports, command, checks));
 }
 
-/**
- * Begins a command, plans it, and commits the plan with the command and its
- * merchant; a plan that is a refusal is refused.
- */
 export function commitPlannedCommand<
   TCommand extends KeyedCommand,
   TPlanned extends object,
@@ -166,7 +142,6 @@ export function commitPlannedCommand<
   });
 }
 
-/** The refusal of a command planned against another merchant revision. */
 export function staleMerchantRevision(
   merchant: MerchantRow,
   command: RevisionedCommand,
@@ -207,7 +182,6 @@ function isRefusal(value: object): value is CommerceMutationErrorV1 {
   return "code" in value;
 }
 
-// `merchantRevision` is only true for a command type with the field.
 function revisioned(
   command: KeyedCommand,
 ): command is KeyedCommand & RevisionedCommand {

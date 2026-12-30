@@ -29,11 +29,9 @@ export type RecordingReplayActions = Readonly<{
   changeSpeed(speed: number): void;
   loaded(recording: PhysicsReplay): void;
   navigate(navigation: RecordingNavigation): void;
-  // Opens the recording as a rehearsal tray; resolves with why it could not.
   rehearse(recording: PhysicsReplay): Promise<string | null>;
 }>;
 
-// Browser MuJoCo runs of the open production or rehearsal run.
 export type BrowserRunActions = Readonly<{
   runProductionInBrowser(): void;
   stopSimulation(): void;
@@ -81,7 +79,6 @@ export type WorkflowSimulatorActions = Readonly<{
   seekInterval(interval: Interval): void;
   seekStation(station: StationId, time: number): void;
   goTo(time: number): void;
-  /** Opens or closes a view of the page. */
   page(action: SimulatorPageAction): void;
 }>;
 

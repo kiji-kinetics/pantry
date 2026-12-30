@@ -72,10 +72,6 @@ export async function authorizeQueuedCueDelivery(
   return { kind: "authorized" };
 }
 
-/**
- * A commerce cue that the queue is done with leaves Commerce recovery, which
- * otherwise sends it again (`readRecoverableCommerceCues`).
- */
 export async function settleQueuedCue(
   env: Env,
   message: CueQueueMessage,
@@ -331,8 +327,6 @@ async function deliverClaimedCueToCase(
       });
   if (!processed.ok) {
     if (processed.error.code === "request_authority_superseded") {
-      // The subscription revision that this cue carries was replaced, so no
-      // retry can pass: the cue ends as failed and the queue lets it go.
       traceWarn("integration_gateway.cue.case_refused", {
         requestId: message.requestId,
         organisationId: event.organisationId,

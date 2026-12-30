@@ -1,5 +1,3 @@
-// The routes of the discounts built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -31,14 +29,9 @@ export const DISCOUNTS_ROUTES: readonly RouteDefinition<DiscountsRoute>[] = [
   ),
 ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const DISCOUNTS_BUYER_ROUTE_KINDS =
   [] as const satisfies readonly DiscountsRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const DISCOUNTS_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

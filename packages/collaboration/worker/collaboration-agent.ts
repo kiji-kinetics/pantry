@@ -7,21 +7,14 @@ import {
 import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The assignment of the agent: of a turn (`CaseAssignment`), or as the gate
- * of an operation gives it (FND-12).
- */
 type AgentAssignment = Readonly<{
   sessionId: string;
   assignmentId: string;
   caseId: string;
 }>;
 
-/** The name of an agent with no pinned definition, and of an operation. */
 export const DEFAULT_COLLABORATION_AGENT_NAME = "Sous Chef";
 
-/** Names come from the admitted assignment, never from a tool argument. */
-/** The agent's name, as the label of its command on a page shows it. */
 export async function collaborationAgentLabel(
   scope: OrganisationExecutionScope,
   assignment: AgentAssignment,
@@ -37,11 +30,6 @@ export async function resolveCollaborationAgent(
   return { sessionId: assignment.sessionId, displayName: pinned.displayName };
 }
 
-/**
- * The agent as a canvas draws it (Plan 40B phase 7): with the colour of its
- * agent definition. Sous Chef, the default agent, has the first colour; another
- * definition takes a colour from its ID, so it keeps it in every room.
- */
 export async function resolveCanvasCollaborationAgent(
   scope: OrganisationExecutionScope,
   assignment: AgentAssignment,

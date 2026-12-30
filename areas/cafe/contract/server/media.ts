@@ -1,8 +1,3 @@
-// The café shop's media library on boards (Plan 40B, the image element). A
-// board's image names a media ID of the library. The shop serves an image
-// only while a listed product shows it, so the Platform serves a board's
-// image itself: to the board editor under the person's session, and to a
-// TV only while a published board names it.
 import { storefrontMediaBase } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
@@ -21,7 +16,6 @@ import type {
 import { CAFE_STOREFRONT_ID } from "./menu-publication";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The café storefront's media address for a merchant, ending in "/". */
 export function cafeMediaBaseFor(
   commerceBase: string,
   merchantId: string,
@@ -29,23 +23,16 @@ export function cafeMediaBaseFor(
   return `${storefrontMediaBase(commerceBase, merchantId, CAFE_STOREFRONT_ID)}/`;
 }
 
-/**
- * Where a TV reads a board's images: the Platform's screen media route, as
- * a path on the Portal's own origin, ending in "/". It serves an image only
- * while a published board of the Organisation names it.
- */
 export function screenMediaBase(organisationId: OrganisationId): string {
   return `/v1/screens/media/${encodeURIComponent(String(organisationId))}/`;
 }
 
-/** Where the board editor reads the shop's images, with the person's session. */
 export function controlMediaBase(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/media/content/`;
 }
 
 type CafeImageContent = Readonly<{ bytes: Uint8Array; contentType: string; etag: string | null }>;
 
-/** One library image's bytes, read for the Organisation's shop; null when absent. */
 export async function readCafeImageContent(
   env: Env,
   organisationId: OrganisationId,
@@ -55,11 +42,6 @@ export async function readCafeImageContent(
   return images.get(mediaId) ?? null;
 }
 
-/**
- * The bytes of some library images, by media ID. An image that is absent, or
- * that goes over `maximumBytes` for all of them, has no entry. It reads one
- * image at a time, so that large images do not fill the memory together.
- */
 export async function readCafeImageContents(
   env: Env,
   organisationId: OrganisationId,
@@ -104,13 +86,8 @@ async function cafeShopClient(
   }
 }
 
-/** One image of the shop's media library, as an agent names it. */
 type CafeImage = Readonly<{ mediaId: string; altText: string }>;
 
-/**
- * The images of an Organisation's shop library, for an agent that places
- * one on a board; null when the shop or Commerce does not answer.
- */
 export async function readCafeImages(
   env: Env,
   organisationId: OrganisationId,
@@ -137,12 +114,6 @@ type CafeImageDeletion = Result<
     }>
 >;
 
-/**
- * Deletes one image of the shop's library (Plan 40B, image removal). A
- * board that shows it, in its draft or its newest release, keeps it: a
- * person takes it off the board first. Commerce keeps an image that a
- * product shows. The deletion cannot be undone.
- */
 export async function deleteCafeImage(
   env: Env,
   input: Readonly<{

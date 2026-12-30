@@ -28,11 +28,6 @@ export type PlanClientMessage = SyncClientMessage<
   ProductionPlanStateVector,
   ProductionPlanUpdate
 >;
-/**
- * `generation` changes when the room replaces a grown document with a compact
- * copy. A client that held the earlier generation discards its copy, because
- * merging old history into the new copy could bring back old quantities.
- */
 export type PlanRoomMetadata = Readonly<{
   documentRevision: number;
   generation: number;

@@ -41,7 +41,6 @@ const ACTIVITY_MESSAGES = defineMessages({
   },
 });
 
-/** The activity text in the Portal's language. */
 function activityText(): (typeof ACTIVITY_MESSAGES)["en"] {
   return ACTIVITY_MESSAGES[portalLanguage()];
 }
@@ -147,13 +146,6 @@ function renderResponseIndicator(
   }
 }
 
-/**
- * Renders the timeline. The work of each turn is one line above its answer,
- * in the place of the turn's first folded event. Each insert, such as a
- * drafted message card, goes in before the first event that came after it,
- * so it shows where the agent made it. Inserts newer than every event follow
- * the timeline.
- */
 export function renderChatTimeline(
   events: readonly ChatTimelineView[],
   work: ChatWork,

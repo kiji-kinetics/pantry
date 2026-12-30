@@ -105,11 +105,6 @@ import {
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
-/**
- * The Connector Actor of one Inbox channel at the placement of the turn, and
- * its identity. `channel` names the channel in the error of an invalid
- * identity and of an Actor that does not resolve.
- */
 async function requireInboxConnector(
   env: Env,
   organisationId: OrganisationId,
@@ -358,11 +353,6 @@ async function commitEmailMailboxObservation(
   }
 }
 
-/**
- * Plan 40D: the agent's read of a Gmail reply's shared draft. The draft is
- * mailbox content, so the read needs the mailbox read and records a mailbox
- * observation, as a mailbox search does.
- */
 export async function readEmailReplyDraftForEmbeddedHarness(
   context: SessionToolContext,
   request: HarnessEmailReplyDraftRead,
@@ -429,12 +419,6 @@ export async function readEmailReplyDraftForEmbeddedHarness(
   return draft;
 }
 
-/**
- * Plan 40D: an agent edit of a Gmail reply's shared draft, with its named
- * cursor. It needs the authority of a reply proposal in that mailbox and an
- * owner or admin requester, as a reviewed edit does; the edit never saves to
- * Gmail and never sends.
- */
 export async function editEmailReplyDraftForEmbeddedHarness(
   context: SessionToolContext,
   request: HarnessEmailReplyDraftEdit,
@@ -513,8 +497,6 @@ export async function editEmailReplyDraftForEmbeddedHarness(
         integrationAccountId,
         request.proposalId,
       );
-      // The reply's review covers what this chat read before its words reach
-      // the shared draft, so a person who may not read them is refused first.
       await requireSessionExecution(execution, lease);
       const recorded = await chat.connector.recordEmailReplyEditProvenance({
         identity: chat.identity,
@@ -587,12 +569,6 @@ export async function editEmailReplyDraftForEmbeddedHarness(
   );
 }
 
-/**
- * Plan 40D: a reply's shared draft is read and edited only from a Portal
- * chat whose requester may review the reply, and only when this chat read
- * every source and context record that the reply rests on. The draft then
- * adds no source to the Session beyond the mailbox.
- */
 async function authorizeEmailReplyDraftChat(
   env: Env,
   storage: DurableObjectStorage,
@@ -693,7 +669,6 @@ function chatCoversReply(
   );
 }
 
-/** The reply's mailbox account, when the reply belongs to the named mailbox. */
 async function requireEmailReplyInMailbox(
   execution: SessionExecutionAdmission,
   request: HarnessEmailReplyDraftRead,
@@ -784,8 +759,6 @@ export async function proposeEmailReplyForEmbeddedHarness(
       resourceScope: EMAIL_MAILBOX_RESOURCE_SCOPE,
     },
     async () => {
-      // The model's citations prove nothing alone: this Session's accepted reads
-      // decide which ones the reply keeps.
       const provenance = await readChatReplyProvenance(storage.sql, {
         organisationId,
         sessionId: lease.session.sessionId,
@@ -820,7 +793,6 @@ export async function proposeEmailReplyForEmbeddedHarness(
       if (!created.ok) {
         throw new Error(`Email reply proposal failed: ${created.error.code}`);
       }
-      // The count of refused citations is part of the turn's trace.
       traceLog("email_reply.sources", {
         requestId: newRequestId(),
         proposalId,
@@ -1226,10 +1198,6 @@ export async function sendWhatsAppSupportReplyForEmbeddedHarness(
       receiptId: sent.value.whatsappMessageId,
     };
   };
-  // The reply leaves the Organisation for the Case's customer. The turn's
-  // label meets the exit check of a send to an outside person, and a turn
-  // that read text of another outside person asks the requester first, with
-  // the exact Case and body (Plan 89).
   return {
     kind: "effect",
     label: {

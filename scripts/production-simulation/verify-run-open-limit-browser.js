@@ -1,24 +1,5 @@
-// Review of Refactor 18 (2026-12-07): the open of a run session has the time
-// limit of a job. Run through scripts/bakery-robots/browser-acceptance.mjs on
-// workflow-preview.html.
-//
-// A production run starts its engine worker, boots it and begins the run.
-// Before this fix the open had no limit: a worker that did not answer left
-// the page on "Opening factory…" with no way to run again, and the worker
-// stayed until the tab closed, also after the person left the run.
-//
-// The page drops one request on its way to the engine worker, so the worker
-// never answers it. The journey has three cases on one page, with a fake page
-// clock:
-//  1. the boot gets no answer: after the limit the run fails with a message,
-//     its worker ends, and "Run again" is there;
-//  2. a person leaves a run whose boot gets no answer: its worker ends at
-//     once;
-//  3. the begin gets no answer: the same failure, and "Run again" then runs
-//     the production.
 const OPEN_FAILED = "The engine did not open in time. Run it again.";
 
-/** The footer of the run names its last notice. */
 function openFailure(page) {
   return page.getByRole("button", { name: new RegExp(`^${OPEN_FAILED}`, "u") });
 }
@@ -27,7 +8,6 @@ function engineWorkers(page) {
   return page.evaluate(() => ({ ...globalThis.engineWorkerWatch }));
 }
 
-/** The next request of this kind gets no answer. */
 async function dropNext(page, kind) {
   await page.evaluate((request) => {
     globalThis.engineWorkerWatch.hang = request;
@@ -41,7 +21,6 @@ async function waitForDrop(page, count) {
   );
 }
 
-/** The two-cell route, ready to start: every worker of the preparation ended. */
 async function prepareTwoCellRoute(page) {
   await page
     .getByRole("button", { name: "Prepare two-cell route", exact: true })
@@ -54,7 +33,6 @@ async function prepareTwoCellRoute(page) {
   return start;
 }
 
-/** The run fails at the limit, and not before it. */
 async function passOpenLimit(page) {
   const opening = page.getByRole("button", {
     name: "Opening factory…",
@@ -72,15 +50,10 @@ async function passOpenLimit(page) {
   return again;
 }
 
-/**
- * An init script: the person answers OK when the page asks to stop a run.
- * The browser command loses the result of a journey after a native dialog.
- */
 function acceptStopQuestion() {
   globalThis.confirm = () => true;
 }
 
-/** A person leaves the run: each engine worker of the page ends. */
 async function leaveRun(page) {
   await page
     .getByRole("button", { name: "Back to recipes", exact: true })
@@ -107,7 +80,6 @@ async function verifyRunOpenLimitBrowser(page) {
       `The preparation kept a worker: ${JSON.stringify(prepared)}`,
     );
 
-  // 1. The boot gets no answer.
   await dropNext(page, "boot");
   await start.click();
   await waitForDrop(page, 1);
@@ -122,13 +94,11 @@ async function verifyRunOpenLimitBrowser(page) {
     );
   await page.screenshot({ path: "run-open-limit-boot.png" });
 
-  // 2. A person leaves a run whose boot gets no answer.
   await dropNext(page, "boot");
   await again.click();
   await waitForDrop(page, 2);
   const left = await leaveRun(page);
 
-  // 3. The begin gets no answer. Then the run starts again and runs.
   await openRecipeAuthors(page);
   const startAgain = await prepareTwoCellRoute(page);
   const preparedAgain = await engineWorkers(page);
@@ -150,7 +120,6 @@ async function verifyRunOpenLimitBrowser(page) {
     exact: true,
   });
   await pause.waitFor({ timeout: 125000 });
-  // The limit of the open does not end a run that opened.
   await page.clock.fastForward(126000);
   await page.clock.runFor(2000);
   const failedLater = await openFailure(page).count();

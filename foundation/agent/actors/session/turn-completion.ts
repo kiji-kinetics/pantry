@@ -70,11 +70,6 @@ type EmbeddedHarnessCompletion = DeadlineOutcome<
   Awaited<ReturnType<EmbeddedHarnessActiveTurn["cancel"]>>
 >;
 
-/**
- * At its time limit a turn stops before its next model call and completes
- * with the time notice, so its history is saved and the thread goes on. A
- * turn that is still running a grace period later is cancelled.
- */
 export async function completeEmbeddedHarnessTurnWithinBudget(
   turn: EmbeddedHarnessActiveTurn,
   activeWallMs: number,
@@ -149,7 +144,6 @@ export function settleTransientHarnessTurn(
   execution.state = { kind: "settling" };
 }
 
-/** Each recipient a label binds its content to, once. */
 export function boundRecipients(
   label: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel,
 ): readonly import("@kiji-kinetics/authority/policy/information-flow/types").FlowRecipient[] {
@@ -185,7 +179,6 @@ export function transientResultModelUsage(
   return result.ok ? result.value.modelUsage : result.error.modelUsage;
 }
 
-/** A Pi turn keeps nothing outside the Actor, so it has nothing to tear down. */
 export function startNoTransientTeardown(
   _outcome: TransientTeardownOutcome,
 ): CancellableTask<

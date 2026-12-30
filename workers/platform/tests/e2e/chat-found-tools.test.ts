@@ -1,10 +1,3 @@
-// One question needs three reads that no turn lists: the money of the card
-// sales, the closed day and a recipe (FND-09). The agent searches three times.
-// The provider charges a small part of the price for a request that starts
-// like the one before, so the tool list stays the same during the answer, each
-// definition goes out once, and each request only adds to the end. The found
-// tools work through one fixed tool. The artifact has the size of each request
-// and the part of it that is new.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -16,7 +9,6 @@ import { createConversation, installMemoryFixture } from "./memory-support";
 import { listedToolNames } from "./model-request-support";
 import { openRouterToolCall } from "./slack-journey-support";
 
-/** Calls a found tool as the search result says. */
 function useFound(
   steps: ChatSteps,
   name: string,
@@ -33,7 +25,6 @@ function useFound(
   };
 }
 
-/** A search in the words of a person, with the matches that it gives. */
 function search(steps: ChatSteps, query: string): Step {
   return () =>
     openRouterToolCall(
@@ -44,7 +35,6 @@ function search(steps: ChatSteps, query: string): Step {
 }
 
 type Sent = Readonly<{
-  /** The tool list, then the messages: the order that a provider reads. */
   text: string;
   tools: string;
   messages: readonly string[];
@@ -65,7 +55,6 @@ function commonStart(before: string, after: string): number {
   return index;
 }
 
-/** The size of each request, and the part that the one before did not hold. */
 function sizes(requests: readonly Sent[]) {
   return requests.map(({ text }, index) => ({
     characters: text.length,
@@ -103,13 +92,11 @@ it(
     const answer = steps.requests.map(sent);
     expect(answer).toHaveLength(7);
 
-    // The agent got the facts of the shop from each found tool.
     const last = steps.requests.at(-1) ?? "";
     expect(last).toContain(String(SENT.gross - SENT.fee));
     expect(last).toContain(CLOSED_ON);
     expect(last).toMatch(/cookie/iu);
 
-    // One list for the whole answer, and each request adds to the end.
     for (const [index, request] of answer.entries()) {
       const before = answer[index - 1];
       if (before === undefined) continue;

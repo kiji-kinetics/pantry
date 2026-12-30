@@ -12,7 +12,6 @@ import type {
 type BankField =
   "bankName" | "branchName" | "accountType" | "accountNumber" | "accountHolder";
 
-/** Each text of the frame. The fields of the providers get the same locale. */
 export type Texts = Readonly<{
   title: string;
   close: string;

@@ -17,7 +17,6 @@ import type {
   StorefrontConfiguration,
 } from "./storefront-types.ts";
 
-/** Where the payment frame is. Only a local run or a journey changes it. */
 const CHECKOUT_ORIGIN: unknown = import.meta.env.VITE_CHECKOUT_ORIGIN;
 
 const COPY: Readonly<
@@ -26,7 +25,6 @@ const COPY: Readonly<
     Readonly<{
       card: string;
       edit: string;
-      /** While a payment waits, both end it. */
       cardInstead: string;
       editInstead: string;
     }>
@@ -53,17 +51,14 @@ type PaymentViewProps = Readonly<{
   collection: PaymentCollection;
   language: Language;
   design: CheckoutDesign;
-  /** A payment waits for the buyer: each way back cancels it. */
   pending: boolean;
   onPending: (pending: boolean) => void;
   onResult: (result: CheckoutResult) => void;
-  /** Square takes the card of this shop. */
   onSquareCard: () => void;
   onSquareToken: (sourceToken: string) => void;
   onEdit: () => void;
 }>;
 
-/** The payment step: the payment frame of Kiji, or Square's card. */
 export class PaymentView extends React.Component<PaymentViewProps> {
   readonly #checkout = createCheckout({
     merchantId: this.props.config.merchantId,
@@ -136,7 +131,6 @@ function payerOf(context: BuyerContext) {
   };
 }
 
-/** The shop's own look: the colour and the font of its buttons. */
 function frameTheme(design: CheckoutDesign) {
   const button = document.createElement("button");
   button.className = "primary-button";
@@ -147,7 +141,6 @@ function frameTheme(design: CheckoutDesign) {
   const pen = document.createElement("canvas").getContext("2d");
   const look = { ...checkoutFrameDesign(design), buttonHeight: 52 };
   if (pen === null) return look;
-  // The theme has colours of another form than the frame takes.
   pen.fillStyle = backgroundColor;
   pen.fillRect(0, 0, 1, 1);
   const accent = [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)]

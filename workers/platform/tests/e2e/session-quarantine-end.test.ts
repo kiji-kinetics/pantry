@@ -27,20 +27,6 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 
-/**
- * A refused Code Mode settlement settles from the Organisation's record, and
- * its quarantine ends (Refactor 15).
- *
- * Two commands run a script each, and a late call of each execution is in
- * flight when the Organisation answers its settlement, so each Session
- * quarantines, its turn fails and its Case settles the assignment as
- * failed. The first reservation then passes its lease: the Organisation's
- * record shows that the settlement never happened. The second reservation
- * moved to the lease of the next runtime generation, so no record decides
- * that Session's receipt. Two days pass, the idle Sessions stop, and they
- * wake. The first settlement settles and its quarantine ends. The second
- * Session stays quarantined.
- */
 it(
   "settles a refused Code Mode settlement from the Organisation's record",
   refusedSettlementJourney,
@@ -58,7 +44,6 @@ const REFUSED_SETTLEMENT = {
 };
 const DAY_MS = 24 * 60 * 60_000;
 
-/** Each settlement waits at the Organisation until the journey releases it. */
 type SettleGate = { readonly calls: string[]; held: Promise<void> };
 
 async function refusedSettlementJourney(test: TestContext): Promise<void> {
@@ -104,8 +89,6 @@ async function refusedSettlementJourney(test: TestContext): Promise<void> {
   for (const sessionId of [settled.sessionId, undecided.sessionId])
     expect(await unknownEffects(sessionId)).toEqual(REFUSED_SETTLEMENT);
 
-  // The first reservation passes its lease, and two days pass for both
-  // Sessions. Their processes end, as idle Actors do, and they wake.
   await scheduler.wait(Math.max(0, settled.leaseExpiresAt - Date.now() + 500));
   for (const sessionId of [settled.sessionId, undecided.sessionId]) {
     const actor = await sessionOf(sessionId);
@@ -135,12 +118,6 @@ async function refusedSettlementJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * Runs a command whose script ends while a late call of its execution is in
- * flight, so the Organisation refuses the settlement and the Session
- * quarantines. The turn then fails, and its Case settles the assignment as
- * failed.
- */
 async function refuseSettlement(
   session: IssuedControlSession,
   organisation: Awaited<ReturnType<typeof organisationActor>>,
@@ -150,7 +127,6 @@ async function refuseSettlement(
   const released = Promise.withResolvers<void>();
   gate.held = released.promise;
   const before = gate.calls.length;
-  // The command answers only after the turn; its result is the failed turn.
   void dispatchCommand(session, key, INSTRUCTION).catch(ignoreAnswer);
   await expect
     .poll(() => gate.calls.length, { timeout: 30_000 })
@@ -198,7 +174,6 @@ async function refuseSettlement(
   };
 }
 
-/** The model runs one script, then answers. */
 async function answerWithScript(
   model: Model,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -210,7 +185,6 @@ async function answerWithScript(
   return openRouterText("Counted.", id);
 }
 
-/** Puts the gate between the Sessions and the Organisation's settlement. */
 function holdSettlements(
   test: TestContext,
   gate: SettleGate,
@@ -237,7 +211,6 @@ function holdSettlements(
   test.onTestFinished(() => void define(original));
 }
 
-/** Two days pass for the refused settlement and the lease of the failed turn. */
 function letTwoDaysPass(_actor: unknown, state: DurableObjectState): void {
   state.storage.sql.exec(
     "UPDATE actor_outbox SET updated_at = updated_at - ? WHERE state_kind = 'indeterminate'",
@@ -255,7 +228,6 @@ function endProcess(_actor: unknown, state: DurableObjectState): void {
 
 function ignoreEndedProcess(): void {}
 
-/** The Session census entry of effects whose result nobody knows. */
 async function unknownEffects(
   sessionId: Parameters<typeof sessionOf>[0],
 ): Promise<Readonly<Record<string, number>> | undefined> {

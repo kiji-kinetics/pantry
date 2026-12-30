@@ -1,15 +1,12 @@
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The hobs of the FR10 recipe benches: the same four in each recipe model. */
 export type InductionHob =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 
-/** The word for a gas hob, after its power (Plan 101). */
 function gas(): string {
   return portalLanguage() === "ja" ? "ガス" : "gas";
 }
 
-/** The hob choices of a scenario form. */
 export function inductionHobItems(): readonly Readonly<{
   value: InductionHob;
   label: string;
@@ -25,7 +22,6 @@ export function inductionHobItems(): readonly Readonly<{
   ];
 }
 
-/** The hob of a chosen value; Maruzen when the value names none. */
 export function inductionHob(value: string): InductionHob {
   return value === "vollrath" ||
     value === "panasonic-kz-ck1402" ||
@@ -34,7 +30,6 @@ export function inductionHob(value: string): InductionHob {
     : "maruzen";
 }
 
-/** The hob's name in a station readout. */
 export function inductionHobTitle(hob: InductionHob): string {
   return hob === "maruzen"
     ? "Maruzen MIH-02C (2.0 kW)"

@@ -30,10 +30,6 @@ async function taught(author: Member, body: MemoryCommand): Promise<string> {
   return receiptMemoryId(answer);
 }
 
-/**
- * The author teaches two facts from a private note, and Pantry opens a test
- * of an agent from the same note.
- */
 export async function teachBrain(fixture: MemoryFixture): Promise<
   Readonly<{
     cutoffId: string;
@@ -48,8 +44,6 @@ export async function teachBrain(fixture: MemoryFixture): Promise<
   await instruct(author, noteId, "reads_brain_note");
   const { evidence, inputLabel } = await instructionEntry(author, noteId);
 
-  // The author teaches a cutoff and corrects it: the first version is in
-  // use and the new one waits. The flour preference is still to review.
   const fact = (statement: string): MemoryContent => ({
     memoryKind: "fact",
     statement,

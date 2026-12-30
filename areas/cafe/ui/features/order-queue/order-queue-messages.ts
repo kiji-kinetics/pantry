@@ -1,10 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The text of the order queue and the kitchen screen (Plan 101). Order codes,
- * product names and options are the shop's data.
- */
 export const ORDER_QUEUE_MESSAGES = defineMessages({
   en: {
     kitchenScreen: "Kitchen screen",
@@ -27,7 +23,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     noneInStock: "None in stock",
     backOnSale: "Put back on sale",
     didNotChange: (title: string) => `${title} did not change. Try again.`,
-    /** Where each order was sold. */
     channels: {
       online: "QR order",
       counter: "Counter",
@@ -128,7 +123,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
 
 export type OrderQueueMessages = (typeof ORDER_QUEUE_MESSAGES)["en"];
 
-/** The messages for code outside a component: a refusal, a time label. */
 export function orderQueueMessages(): OrderQueueMessages {
   return ORDER_QUEUE_MESSAGES[portalLanguage()];
 }

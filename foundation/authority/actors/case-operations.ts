@@ -32,7 +32,6 @@ type ActiveCaseOperationsView = {
   };
 };
 
-/** The fields of a Case snapshot that the operations view reads. */
 type CaseOperationsSnapshot = Readonly<{
   identity: Readonly<{ caseId: string }>;
   purpose: string;

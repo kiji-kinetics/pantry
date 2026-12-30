@@ -1,7 +1,3 @@
-// The queue message that dispatches one window of an agent schedule.
-// This file holds its type, its constructor and its parser.
-// `ingress-queue.ts` calls the parser when it reads the event queue.
-
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
 import {

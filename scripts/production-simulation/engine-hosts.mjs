@@ -1,8 +1,3 @@
-// The engine's persistent host, through the native `serve` command or the
-// Wasm module of a runtime bundle, for the Node journeys. Each host answers
-// one command per call (`send`). The native host also runs the engine's
-// command line (`cli`), so a journey can compare the two; the Wasm module has
-// no command line (Refactor 16, step 11).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -11,7 +6,6 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 export class NativeHost {
-  /** `output` holds the command line's input and output files. */
   constructor(root, binary, output) {
     this.root = root;
     this.binary = binary;
@@ -29,7 +23,6 @@ export class NativeHost {
     this.child.stdin.write(`${JSON.stringify(command)}\n`);
     return JSON.parse((await this.lines.next()).value);
   }
-  /** The command line of the same runner, writing to a new file. */
   cli(command, files) {
     const paths = files.map((text, index) => {
       const path = join(
@@ -80,14 +73,12 @@ export class WasmHost {
   async close() {}
 }
 
-/** One command of the host's program namespace; its reply. */
 export async function program(host, command) {
   const reply = await host.send({ op: "program", command });
   assert.equal(reply.kind, "program", JSON.stringify(reply).slice(0, 400));
   return reply.reply;
 }
 
-/** Runs one program to its end in calls of `steps`. */
 export async function runProgram(host, job, value, steps) {
   let reply = await program(host, { op: "open", job, program: value });
   let calls = 0;
@@ -102,16 +93,10 @@ export async function runProgram(host, job, value, steps) {
   return { output: reply.output, calls, lastStep };
 }
 
-/**
- * A stored cell checkpoint ({ content, digest }, as `export` and the native
- * command line's `cell` output give it) as the checkpoint's fields: the
- * payload of its envelope with its digest.
- */
 export function checkpointFields(stored) {
   return { ...JSON.parse(stored.content).payload, digest: stored.digest };
 }
 
-/** The host's reply to `command`, which must be of `kind`. */
 export async function expectReply(host, command, kind) {
   const reply = await host.send(command);
   if (reply.kind !== kind)
@@ -119,18 +104,6 @@ export async function expectReply(host, command, kind) {
   return reply;
 }
 
-/**
- * One request of the command line's `cell` mode ({ initial, actions }),
- * through the host commands: the cell opens new or restored, takes its
- * actions, and is exported. The reply has the fields of the command line's
- * output that a journey reads: `results` (admitted, removed, started,
- * refused, advanced, terminal), `checkpoint` (its fields, see
- * `checkpointFields`), `stored`, `sequence`, `observation`, and `hold`, the
- * hold that the last advance offered. A refused change or start throws, as
- * the command line fails the whole request. A `start` names a `task` of a
- * baked cell or the `intents` of a skill of a composed cell. With `record`,
- * each terminal result also holds the `segments` of its operation.
- */
 export async function cellRequest(host, { initial, actions, record = false }) {
   const opened =
     initial.kind === "create"
@@ -168,8 +141,6 @@ export async function cellRequest(host, { initial, actions, record = false }) {
     );
     results.push({ kind, observation: prepared.observation });
   };
-  // Advances the running operation, or the idle cell, by at most `steps`;
-  // true when the operation ended.
   const advance = async (steps) => {
     let left = steps;
     while (left > 0) {

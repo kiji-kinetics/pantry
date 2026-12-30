@@ -1,6 +1,3 @@
-// One payment of one checkout, with no screen: the calls in the order of the
-// buyer, and what the provider said. Both the drawn frame and the headless
-// frame run it, so there is one place that decides about money.
 import type { CheckoutMethod, NextStep, Payer } from "../shared/methods.ts";
 import type { CheckoutStatus } from "../shared/protocol.ts";
 import {
@@ -13,30 +10,17 @@ import {
   type Session,
 } from "./engine.ts";
 
-/** How often the frame reads a payment that was just made. */
 const CONFIRM_MS = 1_500;
-/** Each nth read of a watch asks the provider too. */
 const ASK_EVERY = 3;
-/**
- * A provider that says "no payment" this often after a submit has none: its
- * first answer can be older than the card.
- */
 const NO_PAYMENT_ANSWERS = 2;
-/** A payment that takes longer than this is `pending` for the page. */
 const PENDING_AFTER_MS = 60_000;
 
-/** What became of a payment that was submitted. */
 export type Outcome =
-  /** The checkout is placed, or it cannot be paid any more. */
   | Readonly<{ kind: "closed"; payment: Payment }>
-  /** No card was charged: the same payment takes the next card. */
   | Readonly<{ kind: "refused" }>
-  /** The payment can bring no money: the buyer chooses again. */
   | Readonly<{ kind: "ended"; payment: Payment }>
-  /** Another tab pays with another payment. */
   | Readonly<{ kind: "moved"; payment: Payable }>;
 
-/** A watch that the caller stops, and that stops after its outcome. */
 export type Watch = Readonly<{ stop(): void }>;
 
 export type Started = Readonly<{
@@ -44,12 +28,8 @@ export type Started = Readonly<{
   session: Session;
 }>;
 
-/** Why a start started nothing. */
 type NotStarted =
-  /** The checkout was paid or ended first, or the provider has the money. */
-  | Readonly<{ closed: Payment }>
-  /** The order is not the one that the buyer saw. */
-  | Readonly<{ changed: Payable }>;
+  Readonly<{ closed: Payment }> | Readonly<{ changed: Payable }>;
 
 export type Controller = ReturnType<typeof createController>;
 
@@ -57,7 +37,6 @@ export function isClosed(payment: Payment): boolean {
   return payment.state === "placed" || payment.state === "ended";
 }
 
-/** The status that a closed checkout has for the page. */
 export function closedStatus(
   payment: Extract<Payment, { state: "placed" | "ended" }>,
 ): CheckoutStatus {
@@ -73,7 +52,6 @@ export function closedStatus(
     : { kind: "failed", reason: payment.reason };
 }
 
-/** The next step of a session with no card fields, as the page draws it. */
 export function nextStepOf(session: Session): NextStep | null {
   switch (session.kind) {
     case "embedded_public_session":
@@ -102,10 +80,8 @@ export function nextStepOf(session: Session): NextStep | null {
 }
 
 export function createController(engine: Engine) {
-  /** Starts reach the engine one at a time, and the newest one counts. */
   let newest = 0;
   let last: Promise<unknown> = Promise.resolve();
-  /** The payment that this frame started last, with its method and details. */
   let asked: Readonly<{ paymentAttemptId: string; asks: string }> | null = null;
 
   async function startNow(
@@ -119,8 +95,6 @@ export function createController(engine: Engine) {
     if (contentOf(payment) !== seen) return { changed: payment };
     const wanted = method;
     const details = payerOf(wanted, payer);
-    // A voucher for other details is another payment, such as for another
-    // store. The details of a payment that another tab started are not known.
     const asks = JSON.stringify([wanted, details]);
     const isOther = (paymentAttemptId: string): boolean =>
       Object.keys(details).length > 0 &&
@@ -138,7 +112,6 @@ export function createController(engine: Engine) {
         isOther(payment.paymentAttemptId))
     ) {
       if (payment.received) return { closed: payment };
-      // The old payment ends at its provider before the new one starts.
       await engine.end(payment.paymentAttemptId);
       payment = await engine.read();
     }
@@ -147,7 +120,6 @@ export function createController(engine: Engine) {
     try {
       return await start(payment);
     } catch (error) {
-      // An open payment of the same method that this frame did not start.
       if (
         payment.state !== "paying" ||
         !(error instanceof EngineError) ||
@@ -163,11 +135,6 @@ export function createController(engine: Engine) {
   return {
     read: (): Promise<Payment> => engine.read(),
 
-    /**
-     * Starts a method for the buyer, who saw `seen` (`contentOf`). A payment
-     * of another method, or with other details, ends before this one starts.
-     * Null: a newer start, or `drop`, replaced this one.
-     */
     async start(
       method: CheckoutMethod,
       payer: Payer,
@@ -188,17 +155,14 @@ export function createController(engine: Engine) {
       }
     },
 
-    /** What the last start waits for counts no more. */
     drop(): void {
       newest += 1;
     },
 
-    /** The session of the payment that is open, for a reload. */
     async resume(payment: Payable & { state: "paying" }): Promise<Started> {
       return engine.start(payment, payment.method, {});
     },
 
-    /** Asks the provider one time, for example after a refused card. */
     async ask(paymentAttemptId: string): Promise<Outcome | null> {
       const { answer, payment } = await engine.refresh(paymentAttemptId);
       switch (answer) {
@@ -216,18 +180,12 @@ export function createController(engine: Engine) {
       }
     },
 
-    /**
-     * Follows a payment until it has an outcome. `submitted`: the browser says
-     * that the buyer paid, so the provider is asked at once. `waiting`: the
-     * buyer pays at a store, a bank or in an app.
-     */
     follow(
       paymentAttemptId: string,
       mode: "submitted" | "waiting",
       handlers: Readonly<{
         everyMs?: number;
         onOutcome(outcome: Outcome): void;
-        /** The payment takes longer than the buyer should wait for. */
         onPending?(): void;
       }>,
     ): Watch {
@@ -247,7 +205,6 @@ export function createController(engine: Engine) {
             : settled(await engine.read(), paymentAttemptId);
           if (outcome?.kind === "refused") {
             refusals += 1;
-            // A store or an app has no card that could be refused.
             if (mode === "waiting" || refusals < NO_PAYMENT_ANSWERS)
               return null;
           }
@@ -261,12 +218,6 @@ export function createController(engine: Engine) {
       );
     },
 
-    /**
-     * Watches the checkout while the buyer chooses: another tab, or a late
-     * webhook, can pay or end it at any time. `mark` names what the buyer does
-     * now: a read that was asked before it says nothing about it. `onGone`:
-     * the engine answers this buyer no more, so nothing can be paid here.
-     */
     watch(
       everyMs: number,
       mark: () => unknown,
@@ -282,7 +233,6 @@ export function createController(engine: Engine) {
   };
 }
 
-/** What a read says of the payment that is followed; null: it still waits. */
 function settled(payment: Payment, paymentAttemptId: string): Outcome | null {
   if (payment.state === "placed" || payment.state === "ended")
     return { kind: "closed", payment };
@@ -293,10 +243,6 @@ function settled(payment: Payment, paymentAttemptId: string): Outcome | null {
   return { kind: "ended", payment };
 }
 
-/**
- * Runs `work` again and again until it gives an end, or until `stop`. A page
- * in the background does not ask, and a call that fails is tried again.
- */
 function repeat(
   everyMs: number,
   atOnce: boolean,
@@ -315,7 +261,6 @@ function repeat(
       try {
         end = await work(round);
       } catch (error) {
-        // The engine does not answer this buyer any more: nothing to follow.
         if (error instanceof EngineError && error.kind === "gone" && !stopped) {
           stopped = true;
           onGone();

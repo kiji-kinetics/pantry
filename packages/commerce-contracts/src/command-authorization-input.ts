@@ -7,7 +7,6 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { cursorRefusal } from "./cursor-values.ts";
 
-// The request admits an unknown authority; the selected authority parser checks it next.
 export const authorityValidationRequestSchema = StrictObject({
   authority: Type.Unknown(),
   now: Type.String(),
@@ -27,7 +26,6 @@ type CommandAuthorizationInput = {
   commandId: string;
   now: string;
 };
-/** Preserve the byte export's missing-field and scalar-type refusal order. */
 export function parseCommandAuthorizationInput(
   input: unknown,
 ): ContractDecodeResult<CommandAuthorizationInput> {

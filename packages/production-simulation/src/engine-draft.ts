@@ -43,14 +43,6 @@ import type {
 import { advance, repeat, type LogicalTime } from "./time.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * One advance works on a draft: the run's records keyed by identity. Records
- * themselves stay immutable and are replaced, so the state an operation was
- * given is never changed. Maps keep creation order, which is saved order.
- * The event history is shared with the state the draft came from, and
- * `emit` copies it before its first append, so a call that emits nothing
- * copies no history.
- */
 export type Draft = {
   readonly definition: AdmittedScenario;
   readonly identity: ExecutionIdentity;
@@ -70,9 +62,7 @@ export type Draft = {
   readonly cells: Map<CellId, CellState>;
   scheduled: ScheduledEvent[];
   readonly commands: RunState["commands"][number][];
-  /** Append only through `emit`. */
   events: readonly AcceptedEvent[];
-  /** Whether `events` is still the array of a frozen state. */
   eventsShared: boolean;
 };
 
@@ -102,7 +92,6 @@ function byId<Value extends Readonly<{ id: string }>>(
   return result;
 }
 
-// An admitted scenario is immutable, so its index is built once.
 const indexes = new WeakMap<AdmittedScenario, ScenarioIndex>();
 
 function indexScenario(definition: AdmittedScenario): ScenarioIndex {
@@ -154,10 +143,6 @@ export function thaw(run: RunState): Draft {
   };
 }
 
-/**
- * The run state the draft holds now. The draft stays usable: the state keeps
- * its own copy of every collection that the draft can still change.
- */
 export function freeze(draft: Draft): RunState {
   return {
     identity: draft.identity,
@@ -188,7 +173,6 @@ function shareEvents(draft: Draft): readonly AcceptedEvent[] {
   return draft.events;
 }
 
-/** Appends one accepted event at `time`, numbered from one. */
 export function emit(
   draft: Draft,
   time: LogicalTime,
@@ -207,7 +191,6 @@ export function emit(
   draft.eventsShared = false;
 }
 
-/** A record the run must hold. Its absence is an engine fault, not input. */
 export function held<Key, Value>(
   records: ReadonlyMap<Key, Value>,
   id: Key,
@@ -219,10 +202,6 @@ export function held<Key, Value>(
   return value;
 }
 
-/**
- * Applies one cell event in the draft. The engine checks evidence before it
- * names an event, so a refused step is an engine fault, not input.
- */
 export function stepCell(
   draft: Draft,
   cell: CellState,
@@ -237,7 +216,6 @@ export function stepCell(
   return stepped.value;
 }
 
-/** The definition a workflow task was instantiated from. */
 export function taskDefinition(
   draft: Draft,
   instance: WorkflowInstanceState,
@@ -250,16 +228,13 @@ export function taskDefinition(
   );
 }
 
-/** The arrival order a task dispatches and settles by. */
 export function arrivalOf(draft: Draft, task: TaskState): ArrivalOrder {
   const subject = task.subject;
   if (subject.kind === "workflow")
     return held(draft.instances, subject.instance, "instance").arrival;
-  // A changeover serves the task that needs it and takes its place in order.
   return arrivalOf(draft, held(draft.tasks, subject.cause, "task"));
 }
 
-/** When a source creates its instance numbered `sequence`, or null if never. */
 export function arrivalTime(
   source: ArrivalSource,
   sequence: number,

@@ -9,11 +9,6 @@ import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
-/**
- * Plan 40D: a reply draft request the model can correct, such as a read from
- * a chat that did not read the reply's sources. Its message reaches the
- * model, so it names no source, Project, person or reply text.
- */
 export class EmailReplyDraftRequestError extends ToolRequestError {}
 
 export type HarnessWhatsAppSupportRead = Readonly<{
@@ -49,7 +44,6 @@ export type HarnessEmailReplyPropose = Readonly<{
   readonly messageId: string;
   readonly threadId: string;
   readonly body: string;
-  /** What the model claims supports the body. Nothing here is verified. */
   readonly citations: readonly EmailReplyCitation[];
   readonly malformedCitations: number;
 }>;
@@ -113,7 +107,6 @@ type EmailReplyPropose = (
   request: HarnessEmailReplyPropose,
 ) => Promise<PreparedEffect>;
 
-/** Plan 40D: one Gmail reply's shared draft, which people may edit too. */
 export type HarnessEmailReplyDraftRead = Readonly<{
   readonly integrationAccountId: string;
   readonly proposalId: string;
@@ -125,9 +118,7 @@ export type HarnessEmailReplyDraftEdit = HarnessEmailReplyDraftRead &
 export type HarnessEmailReplyDraft = Readonly<{
   readonly proposalId: string;
   readonly body: string;
-  /** The Gmail version that the text started from or was last saved as. */
   readonly savedVersion: number;
-  /** True when the text differs from that version. */
   readonly unsaved: boolean;
 }>;
 
@@ -155,7 +146,6 @@ type WhatsAppSupportReplySend = (
 
 type EmailDraftReadTool = () => Promise<EmailDraftRead>;
 
-/** What a turn gives to the mail and WhatsApp tools. */
 export type ChannelToolServices = {
   readonly searchEmailMailbox: EmailMailboxSearch;
   readonly proposeEmailReply: EmailReplyPropose;

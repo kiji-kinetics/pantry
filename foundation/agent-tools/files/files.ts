@@ -12,7 +12,6 @@ import type {
 } from "../catalog/types";
 import { defineToolFamily, jsonSchema } from "../define-tool";
 
-/** What a turn gives to the file and workspace tools. */
 export type FileToolServices = {
   readonly searchFiles: FileSearch;
   readonly readFile: FileRead;

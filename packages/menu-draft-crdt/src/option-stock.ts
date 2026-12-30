@@ -1,20 +1,8 @@
-// The stock effect of an option (Plan 108 phase 3). An option's `stock` key
-// holds a plain array of the changes that a guest's choice makes to the
-// item's stock, in the shape and key order of Commerce's requirement
-// adjustments: "reduce" whole milk 210 ml and "add" oat milk 210 ml. An
-// option without the key publishes the adjustments of the latest Commerce
-// revision (D8).
-//
-// The menu map gets `optionStockInDraft: true` when every option's stock
-// effect is in the draft: the import of the live options, the first option
-// of a new draft, or the one-time fill of a draft of phase 2.
 import { isRecord } from "@kiji-kinetics/std";
 import * as Y from "yjs";
 import { validId } from "./values.ts";
 
-/** The most stock changes of one option. */
 export const MENU_OPTION_STOCK_LIMIT = 8;
-/** The largest scale of a quantity: 0.000001 of the unit. */
 const MENU_STOCK_SCALE_LIMIT = 6;
 export const MENU_STOCK_UNITS = [
   "each",
@@ -25,7 +13,6 @@ export const MENU_STOCK_UNITS = [
 ] as const;
 export type MenuStockUnit = (typeof MENU_STOCK_UNITS)[number];
 
-/** One change of the stock: `amount` × 10^-`scale` of `unit`, the item's base unit. */
 export type MenuOptionStockChange = Readonly<{
   kind: "add" | "reduce";
   inventoryItemId: string;
@@ -33,14 +20,12 @@ export type MenuOptionStockChange = Readonly<{
 }>;
 
 const STOCK_FLAG = "optionStockInDraft";
-/** The key of the stock flag on the menu map. */
 export const MENU_OPTION_STOCK_FLAG = STOCK_FLAG;
 
 export function optionStockInDraft(menu: Y.Map<unknown>): boolean {
   return menu.get(STOCK_FLAG) === true;
 }
 
-/** The check of the stored stock flag on the menu map. */
 export function validOptionStockFlag(menu: Y.Map<unknown>): boolean {
   const flag = menu.get(STOCK_FLAG);
   return flag === undefined || flag === true;
@@ -50,12 +35,6 @@ export function markOptionStock(menu: Y.Map<unknown>): void {
   if (!optionStockInDraft(menu)) menu.set(STOCK_FLAG, true);
 }
 
-/**
- * The stock changes of a value, as new plain records in Commerce's key
- * order, or null when the value breaks a rule: at most eight changes, each
- * with a positive whole amount, a scale from 0 to 6 and a known unit, and no
- * two changes with the same kind and item.
- */
 export function parseOptionStock(
   value: unknown,
 ): readonly MenuOptionStockChange[] | null {
@@ -74,7 +53,6 @@ export function parseOptionStock(
   return changes;
 }
 
-/** The stored stock of an option, or undefined without the key. */
 export function readOptionStock(
   option: Y.Map<unknown>,
 ): readonly MenuOptionStockChange[] | undefined {
@@ -82,16 +60,10 @@ export function readOptionStock(
   return stored === undefined ? undefined : (parseOptionStock(stored) ?? []);
 }
 
-/** The check of a stored `stock` key. */
 export function validStoredOptionStock(value: unknown): boolean {
   return value === undefined || parseOptionStock(value) !== null;
 }
 
-/**
- * A decimal text in the item's base unit, such as "210" or "0.5", as a
- * quantity: "0.5" is amount 5 and scale 1. Null for a text that is not a
- * positive number with at most six decimals.
- */
 export function parseStockQuantity(
   text: string,
   unit: MenuStockUnit,
@@ -105,7 +77,6 @@ export function parseStockQuantity(
     : null;
 }
 
-/** A quantity as a decimal text without a unit: amount 5 at scale 1 is "0.5". */
 export function stockQuantityText(
   quantity: MenuOptionStockChange["quantity"],
 ): string {

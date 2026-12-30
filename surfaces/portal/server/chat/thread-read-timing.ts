@@ -2,22 +2,15 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceLog } from "@kiji-kinetics/kernel/observability";
 
-/** One database step of a thread read: start and duration in ms, and its label. */
 type TimedStep = readonly [startMs: number, durationMs: number, label: string];
 
 const MOST_STEPS = 120;
 
 type ThreadReadTiming = Readonly<{
-  /** `env` with each database timed. The read uses it in place of `env`. */
   env: Env;
   finish(status: number): void;
 }>;
 
-/**
- * Times the database steps of one Portal thread read. A gap between two steps
- * is an account call or an Actor call, which have their own Workers Logs spans.
- * A label names a statement's verb and table, and holds no bound value.
- */
 export function timeThreadRead(
   request: Request,
   env: Env,
@@ -35,7 +28,6 @@ export function timeThreadRead(
   const timed: { -readonly [Name in keyof Env]: Env[Name] } = { ...env };
   for (const name of DATABASE_BINDINGS) {
     const database = env[name];
-    // Each binding keeps its own handle type: the proxy wraps that binding.
     if (database !== undefined)
       (timed as Record<typeof name, D1Database>)[name] = timeDatabase(
         database,
@@ -58,12 +50,6 @@ export function timeThreadRead(
 
 type RecordStep = (label: string, at: number) => void;
 
-/**
- * The D1 bindings of `env`, by name. A shape test cannot find them: an RPC
- * binding, such as a service or a Secrets Store secret, answers every
- * property name, and the timing proxy would then call `bind` on its methods
- * as a remote method.
- */
 const DATABASE_BINDINGS = [
   "DB",
   "ORGANISATION_DB_WNAM",
@@ -75,7 +61,6 @@ function timeDatabase<Database extends D1Database>(
   database: Database,
   record: RecordStep,
 ): Database {
-  // `batch` needs the statements that the database itself made.
   const originals = new WeakMap<object, D1PreparedStatement>();
   const labels = new WeakMap<object, string>();
   const timeStatement = (

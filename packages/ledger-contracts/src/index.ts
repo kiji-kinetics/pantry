@@ -1,5 +1,3 @@
-// The public names of the package. Each one has an importer;
-// `pnpm lint:entry-exports` keeps this list to them.
 export {
   ledgerCodeSchema,
   ledgerDateSchema,

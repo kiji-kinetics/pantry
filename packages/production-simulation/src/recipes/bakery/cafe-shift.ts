@@ -25,7 +25,6 @@ export function parseCafeShiftRecipe(raw: unknown): CafeShiftRecipe {
   return { espresso: parseEspressoRecipe(input.espresso), financierLoads };
 }
 
-/** A bakery worker and a dedicated barista share one persistent logical clock. */
 export async function compileCafeShift(
   input: CafeShiftRecipe,
   cell: NativeCell,

@@ -12,14 +12,6 @@ import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import { restoreBoardVersion, saveBoardVersion, type BoardChangeEnd } from "./menu-board-requests";
 import "./board-history.css";
 
-/**
- * The version history of a board (Plan 40B phase 5, slice 7). A person
- * names the board as it is, or restores a saved version. A restore is one
- * edit of the shared draft that every open editor sees at once; it first
- * saves the draft as "Before a restore", so restoring that undoes it.
- * Screens change only when a person publishes.
- */
-
 const VERSION_LABEL_LIMIT = 80;
 
 const MESSAGES = defineMessages({
@@ -34,7 +26,6 @@ const MESSAGES = defineMessages({
       `Restored “${name}”. To undo it, restore “${beforeRestore}” at the top. Screens change when you publish.`,
     restoring: "Restoring…",
     published: (label: string) => `Published: ${label}`,
-    /** The names of the versions that Pantry saves itself. */
     created: "Menu made",
     beforeRestore: "Before a restore",
     auto: "Saved automatically",
@@ -77,7 +68,6 @@ export function BoardHistoryPanel(props: Readonly<{
   organisationId: string;
   boardId: string;
   editable: boolean;
-  /** The draft revision that the editor shows; a new one reads the list again. */
   documentRevision: number | null;
   onClose: () => void;
 }>): React.ReactNode {
@@ -100,7 +90,6 @@ export function BoardHistoryPanel(props: Readonly<{
   const run = async (key: string, change: Promise<BoardChangeEnd>, done: string): Promise<boolean> => {
     setBusy(key);
     const changed = await change;
-    // The list after the change, with the version that the board kept.
     const read = changed.ok ? await readVersions(path) : null;
     setBusy(null);
     if (changed.ok) {

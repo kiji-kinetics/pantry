@@ -16,26 +16,18 @@ import {
 } from "./recipe-method-text";
 import type { RecipesText } from "./recipes-messages";
 
-/** A flavour that a step can be for. */
 type StepFlavour = Readonly<{ id: string; name: string }>;
 
 type Props = Readonly<{
   words: RecipesText["sheet"];
   steps: readonly DraftStep[];
-  /** The ingredients that a step can name. */
   ingredients: readonly StepIngredient[];
-  /**
-   * The quantity of an ingredient as a step shows it: for one flavour, or
-   * for a step that all flavours share (null). Null with no quantity.
-   */
   quantityOf(itemId: string, flavour: string | null): string | null;
-  /** The flavours of a set; a recipe alone has none. */
   flavours?: readonly StepFlavour[];
   editable: boolean;
   change(steps: readonly DraftStep[]): void;
 }>;
 
-/** The ingredients of the lines of a recipe, as a step names them. */
 export function stepIngredients(
   lines: readonly Pick<DraftLine, "itemId">[],
   items: RecipeCollection["items"],
@@ -49,7 +41,6 @@ export function stepIngredients(
   return ingredients;
 }
 
-/** The quantity of a line as a step shows it: "180 g". */
 export function lineQuantityText(
   line: DraftLine | undefined,
   unitNames: Readonly<Record<CostUnit, string>>,
@@ -59,11 +50,9 @@ export function lineQuantityText(
     : `${line.amount.trim()} ${unitNames[line.unit]}`;
 }
 
-/** The text of a step as a person reads it: each ingredient with its quantity. */
 export function StepText(
   props: Readonly<{
     text: string;
-    /** The name of an ingredient; undefined for an item that is gone. */
     nameOf(itemId: string): string | undefined;
     quantityOf(itemId: string): string | null;
     unknown: string;
@@ -86,13 +75,6 @@ export function StepText(
   );
 }
 
-/**
- * The method of a recipe: its steps, in order. A step names an ingredient
- * with `@`, and shows the quantity of that ingredient from the grid. A press
- * on a step opens it for an edit. In a set of flavours, a step can be for
- * one flavour: it shows under the step before it, with the name of the
- * flavour.
- */
 export function RecipeMethod(props: Props): React.ReactNode {
   const { words, steps, ingredients } = props;
   const flavours = props.flavours ?? [];
@@ -123,7 +105,6 @@ export function RecipeMethod(props: Props): React.ReactNode {
     { value: "", label: words.allFlavours },
     ...flavours.map((flavour) => ({ value: flavour.id, label: flavour.name })),
   ];
-  // A step for one flavour has no number: it belongs to the step before it.
   let shared = 0;
 
   return (
@@ -175,7 +156,6 @@ export function RecipeMethod(props: Props): React.ReactNode {
                   <div className="recipe-step-edit">
                     <textarea
                       autoFocus
-                      // A person goes on at the end of the step.
                       onFocus={(event) =>
                         event.currentTarget.setSelectionRange(
                           event.currentTarget.value.length,

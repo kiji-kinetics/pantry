@@ -1,9 +1,4 @@
-// Plan 42F F1c: chat drives a rehearsal on the production scheduler through
-// the real mounted route, effect bridge and browser MuJoCo, over a controlled
-// HTTP transport. A signed-in run repeats this with a real agent (Plan 42C).
 async function verifyScheduledChatParity(page) {
-  // This journey mounts its own connected workspace. Do not leave a second
-  // React root and its WebGL resources alive behind the fixture.
   await page.route("**/src/dev/workflow-preview.tsx", serveWorkspaceStyles, {
     times: 1,
   });
@@ -33,9 +28,6 @@ async function verifyScheduledChatParity(page) {
       effects: [],
       receipts: [],
       deadlines: [],
-      // When each effect was made, and the longest time in ms from there to
-      // the receipt of an effect that is no simulation. A slow machine gets
-      // more time to start an effect (see `enqueue`).
       enqueuedAt: new Map(),
       deadlineByEffectId: new Map(),
       settledAtByEffectId: new Map(),
@@ -132,12 +124,6 @@ async function verifyScheduledChatParity(page) {
         .context;
     }
     async function enqueue(command) {
-      // The deadline is a limit of this harness, not a product check: the
-      // page must start the effect before it. On the CI runner one frame of
-      // the Kitchen scene took up to 25 s, and an effect with 30 s expired
-      // before the page ran it (CI run 45096966722). So the deadline grows
-      // with the slowest receipt so far, and stays near 30 s on a fast
-      // machine, where a longer deadline only keeps the ledger full.
       const slack = Math.min(120000, 4 * fixture.slowestReceiptMs);
       const context = await capture();
       const effect = await createBakerySurfaceEffect({
@@ -240,7 +226,6 @@ async function verifyScheduledChatParity(page) {
     );
   }
   async function deliver(command) {
-    // Pace this long journey within the real duplicate-delivery retention limit.
     await page.waitForFunction(scheduledLedgerHasRoom, null, {
       timeout: 160000,
     });
@@ -262,16 +247,7 @@ async function verifyScheduledChatParity(page) {
   }
   async function run(command) {
     let delivery = await deliver(command);
-    // "effect_expired" says that the page did not start the effect before
-    // the deadline of this harness. If the bridge starts right before the
-    // deadline and the clock crosses it during `surfaceEffectIsPending`, the
-    // route rejects before applying any change with `stale_surface` and
-    // "Workspace access could not be verified." (CI run 46392232323). Neither
-    // says anything about the product. A slow machine then sends the same
-    // command again, as a new effect with the longest deadline.
     for (let again = 0; again < 2 && expiredBeforeApply(delivery); again++) {
-      // The expired receipt is no result of the journey, so it leaves the
-      // record that the evidence reads.
       await page.evaluate(function allowSlowStart(expiredId) {
         const fixture = window.chatParityAcceptance;
         fixture.slowestReceiptMs = 30000;
@@ -292,7 +268,6 @@ async function verifyScheduledChatParity(page) {
       return window.chatParityAcceptance.capture();
     });
   }
-  // Simulate the awaited step in the browser, then accept its candidate.
   async function simulateAndAccept(acceptance = "chat") {
     const before = await capture();
     const pending = before.active.pendingOperation;
@@ -358,7 +333,6 @@ async function verifyScheduledChatParity(page) {
     };
   }
 
-  // Chat prepares a one-tray rehearsal from the table-to-rack example.
   await run({
     kind: "prepare_workcell",
     preparation: {
@@ -375,7 +349,6 @@ async function verifyScheduledChatParity(page) {
     throw new Error(JSON.stringify(prepared.active));
   await waitForProductionScene(page);
 
-  // The bundled rack and oven examples use different arms in separate cells.
   await run({
     kind: "edit_rehearsal",
     planFingerprint: prepared.active.planFingerprint,
@@ -384,7 +357,6 @@ async function verifyScheduledChatParity(page) {
   await page
     .getByRole("button", { name: "Apply rehearsal change", exact: true })
     .click();
-  // Chat prepares a rack move; the operator applies it.
   const layout = (await capture()).active.rackLayout;
   await run({
     schemaVersion: 2,
@@ -407,8 +379,6 @@ async function verifyScheduledChatParity(page) {
     throw new Error("The applied rack placement is not in the context");
   const steps = [await simulateAndAccept()];
 
-  // Chat adds a browser chain as tray B, makes it wait for tray A and gives it
-  // the second baker. Edit trays shows each edit; chat then runs B's steps.
   async function edit(change) {
     const before = await capture();
     await run({
@@ -455,7 +425,6 @@ async function verifyScheduledChatParity(page) {
     throw new Error(JSON.stringify(trayB));
   await editInputs(page);
   const trayFieldset = page.getByRole("group", { name: /^Tray B · / });
-  // The baker select is the fieldset's first control.
   if (
     (await selectValue(
       trayFieldset.locator(".pantry-select-trigger").first(),
@@ -479,7 +448,6 @@ async function verifyScheduledChatParity(page) {
     JSON.stringify(finished.comparison.current)
   )
     throw new Error("Chat did not pin the displayed run");
-  // Chat and clicks share fault edits, including preserved accepted recordings.
   const faults = {
     outage: { resource: "human-2", start: 0, end: 120 },
     failure: { bakeryTaskId: "batch:B:handoff:1-stage", afterSeconds: 10 },
@@ -630,8 +598,6 @@ async function verifyScheduledChatParity(page) {
 
   const files = await verifyScheduledFiles(page, run, capture, evidence);
 
-  // Chat prepares a save; the operator confirms it; a lost acknowledgement
-  // recovers by exact readback.
   const proposal = await run({
     kind: "prepare_run_save",
     name: "42F scheduled rehearsal",
@@ -763,7 +729,6 @@ async function verifyScheduledChatParity(page) {
     replaced.surfaceEpoch !== removed.surfaceEpoch + 1
   )
     throw new Error("Preset confirmation failed");
-  // The same review is prepared by the operator's Clear tray results button.
   await page
     .getByRole("button", { name: "Clear tray A results", exact: true })
     .first()
@@ -820,7 +785,6 @@ async function verifyScheduledChatParity(page) {
       saveRequests: saved.saveRequests,
     },
     savedDocumentBytes: new TextEncoder().encode(saved.document).length,
-    // A duplicate delivery replays its stored receipt; count each effect once.
     settledCommands: await page.evaluate(function commands() {
       const receipts = window.chatParityAcceptance.receipts;
       return receipts
@@ -1263,7 +1227,6 @@ async function verifyHumanTransfer(
     .getByRole("button", { name: "Apply rehearsal change", exact: true })
     .click();
   const results = [await simulateAndAccept("canvas")];
-  // Repeat from a cleared source to exercise binding after fresh browser evidence.
   await run({
     kind: "edit_rehearsal",
     planFingerprint: (await capture()).active.planFingerprint,
@@ -1283,9 +1246,6 @@ async function verifyHumanTransfer(
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   const text = Buffer.concat(chunks).toString();
-  // The Portal runs its schedule on the live floor plan's walk routes (since
-  // Refactor 16 step 15A an input of each run); the check builds that layout
-  // with the Portal's own module instances and gives it to each run.
   const portalSource = `${portalSimulationSource()}/recipes/bakery`;
   const inspection = await page.evaluate(inspectHumanTransfer, {
     text,

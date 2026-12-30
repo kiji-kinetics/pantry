@@ -1,4 +1,3 @@
-// Offline coordination study. No commands go to physical devices.
 import assert from "node:assert/strict";
 import { timeFromSeconds } from "../../../packages/production-simulation/src/time.ts";
 import {
@@ -32,8 +31,6 @@ function assemblyArm(key) {
   throw Error("No arm assignment for " + key);
 }
 
-// Use the recipe's own steps, stock, tray carriers, scale and durations.
-// Only the second tray's start may be independent. Both must finish before load.
 async function study(mode, fillingSeconds) {
   const recipe = pieRecipeInput({
     stage: "assembly",

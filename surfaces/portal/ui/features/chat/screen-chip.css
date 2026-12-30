@@ -1,4 +1,3 @@
-/* Above the composer rule that makes each of its buttons a round icon. */
 .chat-composer .chat-screen-chip {
   display: inline-flex;
   align-items: center;
@@ -46,7 +45,6 @@
   cursor: default;
   white-space: normal;
 }
-/* The Jev suggestion beside the off chip (Plan 87 section 3A). */
 .chat-composer .chat-screen-suggestion {
   display: flex;
   flex-wrap: wrap;
@@ -62,8 +60,6 @@
   color: var(--ink-2);
   font-size: 12px;
 }
-/* The question takes its own line under the off chip, which shows the state,
-   so it needs no box of its own. */
 .chat-composer .chat-screen-question {
   display: flex;
   flex-direction: column;

@@ -15,14 +15,6 @@ import {
   type StaffShift,
 } from "@kiji-kinetics/control-api";
 
-/**
- * The changes of the roster before a save (Plan 102 phase 2). Each change
- * keeps the value that the page read, so the save is refused when another
- * person or the agent changed the same record after the read. A change back
- * to the value that the page read is no change. A change of the shifts is
- * the list of the shifts of one person on one date: none, one, or two that do
- * not overlap (a split shift).
- */
 export type RosterDraft = Readonly<{
   people: ReadonlyMap<
     string,
@@ -48,9 +40,7 @@ export function hasRosterChanges(draft: RosterDraft): boolean {
   return draft.people.size > 0 || draft.shifts.size > 0;
 }
 
-/** The roster that the page shows: the read with the changes on it. */
 export type ShownRoster = Readonly<{
-  /** The people of the read, then the people that the draft adds. */
   people: readonly StaffPerson[];
   shifts: readonly StaffShift[];
   previousWeek: readonly StaffShift[];
@@ -96,7 +86,6 @@ export function shownRoster(
   };
 }
 
-/** The shifts of a person on a date, in the order of the day. */
 export function dayShifts(
   shifts: readonly StaffShift[],
   personId: string,
@@ -109,7 +98,6 @@ export function dayShifts(
   );
 }
 
-/** Sets the shifts of a person on a date of the read; an empty list removes them. */
 export function changeShifts(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -128,10 +116,6 @@ export function changeShifts(
   return { ...draft, shifts };
 }
 
-/**
- * The earliest start and the latest end of a shift, beside the other shift
- * of the day: two shifts of a person do not overlap.
- */
 export function shiftRoom(
   shifts: DayShifts,
   index: number,
@@ -142,11 +126,6 @@ export function shiftRoom(
   };
 }
 
-/**
- * A second shift in the free part of the day: to the close of the shop, or
- * else from its opening, or else after the first shift. Null when the day has
- * two shifts or no room of two hours.
- */
 export function secondShift(
   shifts: DayShifts,
   day: Pick<ShopDay, "closed" | "opensAtMinute" | "closesAtMinute">,
@@ -177,14 +156,8 @@ export function secondShift(
   return null;
 }
 
-/** The shift that a click on an empty cell of a closed day adds. */
 const CLOSED_DAY_SHIFT = { startsAtMinute: 9 * 60, endsAtMinute: 17 * 60 };
 
-/**
- * The shift that a click on an empty cell adds: the one shift that the person
- * works most often in the two weeks that the page read, or else the open
- * hours of the day.
- */
 export function usualShift(
   shown: ShownRoster,
   personId: string,
@@ -218,7 +191,6 @@ function detailsOf(person: StaffPerson): StaffDetails {
   return { name: person.name, role: person.role, archived: person.archived };
 }
 
-/** Renames a person, changes the role, or archives the person. */
 export function changePerson(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -234,7 +206,6 @@ export function changePerson(
         : detailsOf(read)
       : changed.before;
   const people = new Map(draft.people);
-  // A person that the draft added and archived again never existed.
   if (sameStaffDetails(before, after) || (before === null && after.archived))
     people.delete(personId);
   else people.set(personId, { before, after });
@@ -254,13 +225,6 @@ export function addPerson(
   return { ...draft, people };
 }
 
-/**
- * Archives a person, and removes the person's shifts from a date on: the
- * shifts that the page shows and the changed shifts of each week, so that
- * the gaps of those dates show at once and the save adds no shift to an
- * archived person. A person that the draft added loses each shift of the
- * draft, because the save adds no such person.
- */
 export function archivePerson(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -290,7 +254,6 @@ export function archivePerson(
   );
 }
 
-/** Puts an archived person back on the roster. The past shifts stay. */
 export function restorePerson(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -302,7 +265,6 @@ export function restorePerson(
   });
 }
 
-/** The cells of this week that **Copy last week** fills. */
 function copyTargets(
   shown: ShownRoster,
 ): readonly Readonly<{
@@ -338,15 +300,10 @@ function copyTargets(
   return [...targets.values()];
 }
 
-/** True when the week before has a shift for an empty cell of this week. */
 export function canCopyLastWeek(shown: ShownRoster): boolean {
   return copyTargets(shown).length > 0;
 }
 
-/**
- * Gives the shifts of the week before to the same weekday of this week, for
- * each person who is not archived. A cell that has a shift keeps it.
- */
 export function copyLastWeek(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -358,7 +315,6 @@ export function copyLastWeek(
   );
 }
 
-/** Gives the shifts of a person on a date to each of the dates. */
 export function copyShiftsToDates(
   draft: RosterDraft,
   view: StaffRosterView,
@@ -373,7 +329,6 @@ export function copyShiftsToDates(
   );
 }
 
-/** True when each person of the draft has a name. */
 export function rosterDraftValid(draft: RosterDraft): boolean {
   return [...draft.people.values()].every(
     (change) => change.after.name.trim().length > 0,

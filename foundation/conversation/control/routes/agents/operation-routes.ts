@@ -11,7 +11,6 @@ import {
   handleAgentOperations,
 } from "./operations";
 
-/** The control routes of the agent operations and of the Case commands. */
 export type AgentOperationRoute =
   | Readonly<{ kind: "agentOperations"; organisationIdRaw: string }>
   | Readonly<{

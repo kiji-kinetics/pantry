@@ -196,10 +196,6 @@ type Props = Readonly<{
   onVerifyInBrowser?: () => void;
 }>;
 
-/**
- * Plan 107 Phase 1B: "Import from Pantry data" panel + side drawer in the
- * Workflow Simulator's Scenarios dock.
- */
 export function AnalyticsImportTrigger(props: Props): React.ReactNode {
   const text = useMessages(MESSAGES);
   const [open, setOpen] = React.useState(false);
@@ -365,7 +361,6 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
     ],
   );
 
-  // A server job verifies one workflow: the first with a step of assumed timing.
   const unverifiedWorkflowId =
     runResult?.linkedRuns.find((entry) => entry.unverifiedNativeTasks > 0)
       ?.workflowId ?? null;

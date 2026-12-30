@@ -1,4 +1,3 @@
-// Bundles the photos, their truth and the recorded answers of one model.
 import { readFileSync, writeFileSync } from "node:fs";
 const [, , dir, answers, model, out] = process.argv;
 const truth = JSON.parse(readFileSync(`${dir}/truth.json`, "utf8"));

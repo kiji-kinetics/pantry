@@ -89,12 +89,6 @@ const MESSAGES = defineMessages({
 
 type BillingMessages = (typeof MESSAGES)["en"];
 
-/**
- * Settings › Billing (BIL-01): the balance of Kiji AI with the credits, the
- * plans, the use of Kiji AI, and Jev with its own payment. Each payment opens
- * a Stripe page: Pantry shows no card form and keeps no card data. The owner
- * and an admin read the page. Another member reads their own use of Kiji AI.
- */
 type LoadState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed"; message: string }>
@@ -103,11 +97,8 @@ type LoadState =
 export function BillingRoute(props: {
   readonly organisationId: string;
   readonly isOwner: boolean;
-  /** The owner or an admin. Another member cannot read billing. */
   readonly canRead: boolean;
-  /** Settings › Jev, where the owner turns paid use on. */
   readonly jevHref: string;
-  /** The AI account of the shop, where an admin connects their own provider. */
   readonly aiAccountHref: string;
 }): React.ReactNode {
   const { organisationId, canRead } = props;
@@ -178,10 +169,6 @@ export function BillingRoute(props: {
   );
 }
 
-/**
- * The payment of paid Jev use. The owner gets "Set up payment" before payment
- * is set up, and "Manage payment" after it. Stripe returns the owner here.
- */
 function jevPaymentFact(
   messages: BillingMessages,
   view: BillingView,
@@ -223,7 +210,6 @@ function jevPaymentFact(
   };
 }
 
-/** The use of Jev in the month and its payment. */
 function JevUse(
   props: Readonly<{
     organisationId: string;
@@ -248,7 +234,6 @@ function JevUse(
               view,
               props.paidUseHref,
             ),
-            // An Organisation on its own key pays TypeSafe, and needs no payment here.
             ...(view.freeUse === null && view.paymentState === "none"
               ? []
               : [jevPaymentFact(messages, view, props.isOwner, stripe)]),
@@ -260,7 +245,6 @@ function JevUse(
   );
 }
 
-/** The free use, paid use and the charge of the month. */
 function jevRows(
   messages: BillingMessages,
   jev: (typeof JEV_MESSAGES)["en"],

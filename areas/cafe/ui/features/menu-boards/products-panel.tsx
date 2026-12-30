@@ -10,15 +10,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./products-panel.css";
 
-/**
- * The Products panel of the board editor (Plan 40B). It lists the menu's
- * items with their live prices, and the shop's other products. A person
- * drags one onto the board, or presses its +, and the board shows it as a
- * product in a look that the inspector changes. A product that is not on
- * the menu yet goes into the menu draft first; it shows a price after a
- * person publishes the menu.
- */
-
 const MESSAGES = defineMessages({
   en: {
     search: "Search products",
@@ -42,7 +33,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** What a product drag carries. */
 export const PRODUCT_DRAG_TYPE = "application/x-pantry-board-product";
 
 export type BoardProduct =
@@ -84,7 +74,6 @@ export function ProductsPanel(props: Readonly<{
     }))
     .filter((group) => group.items.length > 0);
   const others = products.filter((product) => !onMenu.has(product.productId) && matches(product.title));
-  // A product's photo: the published entry's, else the shop product's.
   const photos = new Map(products.map((product) => [product.productId, product.image]));
   const row = (
     product: BoardProduct,
@@ -160,11 +149,6 @@ export function ProductsPanel(props: Readonly<{
   </section>;
 }
 
-/**
- * Adds a product to the menu draft, in its first section, through the
- * draft's own room, and gives the new item's ID. The room connects only
- * when a person first adds a product that is not on the menu.
- */
 export function useMenuDraftAdder(
   organisationId: string,
   onMenu: (draft: MenuDraftSnapshot) => void,
@@ -173,7 +157,6 @@ export function useMenuDraftAdder(
   const ready = React.useRef<Promise<MenuDraftClient | null> | null>(null);
   const notify = React.useRef(onMenu);
   notify.current = onMenu;
-  // The draft that the room showed last.
   const latest = React.useRef<MenuDraftSnapshot | null>(null);
   React.useEffect(() => () => {
     client.current?.dispose();

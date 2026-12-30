@@ -14,32 +14,16 @@ import {
 import type { ResolvedSlackThreadRoute } from "./organisation-routing";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-/** What a Worker needs to hand a Slack message to its Connector. */
 export type ConnectorSlackIngressBindings = OrganisationPlacementBindings &
   CredentialVaultBindings & {
     readonly CONNECTOR: Env["CONNECTOR"];
   };
 
-/**
- * The Connector's decision on one Slack message, with the bot credential
- * that resolved beside it. An authorized decision and a decision that answers
- * the person use the credential. It never rejects.
- */
 type ConnectorSlackDecision = {
   readonly outcome: ConnectorSlackIngressOutcome;
   readonly slackCredential: PendingSlackIngressCredential;
 };
 
-/**
- * Hand a routed Slack message to its Connector for admission and
- * acceptance. The Connector decides beside the organisation's records and
- * accepts the Case work in the same call.
- *
- * Null means that no Connector serves the published placement, or that the
- * Connector did not decide the message. The caller then decides the message
- * and activates a Connector. The platform Worker and the Slack ingress Worker
- * both make this call, so it lives in one place.
- */
 export async function decideSlackCaseAtConnector(
   env: ConnectorSlackIngressBindings,
   event: SlackMessageEvent,
@@ -48,8 +32,6 @@ export async function decideSlackCaseAtConnector(
   route: ResolvedSlackThreadRoute,
 ): Promise<ConnectorSlackDecision | null> {
   const placement = route.placement;
-  // A credential held by another organisation keeps that organisation's
-  // placement fence on the decision, which only the Worker path applies.
   if (
     placement === null ||
     route.credentialOrganisationId !== route.organisationId
@@ -72,8 +54,6 @@ export async function decideSlackCaseAtConnector(
     ),
     placement,
   );
-  // The bot credential resolves while the Connector decides, so the progress
-  // status can follow the acknowledgement at once.
   const slackCredential = resolveSlackIngressCredentialAtPlacement({
     env,
     keys: env,

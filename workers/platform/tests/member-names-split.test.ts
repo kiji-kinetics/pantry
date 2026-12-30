@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { expect, it } from "vitest";
 import { handleControlRequest } from "../src/control-router";
@@ -11,16 +10,12 @@ import {
   splitUser,
 } from "./split-topology";
 
-// The sign-in identity (`app_user`) is in the global database. Project access
-// and the access-control subject list read an Organisation's regional database,
-// so the names they show come from its own person records.
 it("names project members and access subjects on the regional database", async function memberNames() {
   const now = Date.now();
   const topology = createSplitTopology();
   const organisation = await onboardSplitOrganisation(topology, now);
   const colleague = await splitUser(topology, "colleague", now);
   const colleaguePersonId = newPersonId();
-  // A member of the Organisation who has not joined the project.
   await topology.regional.db.batch([
     topology.regional.db
       .prepare(

@@ -13,30 +13,19 @@ import type { BooksYearCheck } from "@kiji-kinetics/area-books-contract/ui/year-
 import { booksRefusalText } from "@kiji-kinetics/area-books-contract/ui/refusals";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/**
- * The facts of one item of a year-end check, in words: the count of its
- * rows, its amount and the limit that it compares with.
- */
 type YearCheckFacts = Readonly<{
   count: number;
   amount: string | null;
   limit: string | null;
 }>;
 
-/** The words of one check: its title names the item, its detail the facts. */
 type YearCheckText = Readonly<{
   title: (name: string) => string;
   detail: (facts: YearCheckFacts) => string;
 }>;
 
-/** Why a return has no forms, for a case outside what Pantry calculates. */
 type ReturnStop = Exclude<NonNullable<BooksReturnView["reason"]>, "exempt">;
 
-/*
- * The text of the Books page (Plan 110). An account shows its name in the
- * language of the Portal, from the chart. Amounts, dates and months come from
- * `Intl` in the same language.
- */
 export const BOOKS_MESSAGES = defineMessages({
   en: {
     page: "Books",
@@ -478,9 +467,7 @@ export const BOOKS_MESSAGES = defineMessages({
       fillIn:
         "Fill in the memo, the account, the tax and the amounts, then confirm.",
       readReceipt: "Sous Chef read the receipt. Look at it, then confirm.",
-      /** Between two sentences of the reason of a row. */
       sentenceGap: " ",
-      /** Each check of a read receipt, with the T-number that it read. */
       readChecks: {
         tax: () => "The tax of a rate was not read.",
         amounts: () =>

@@ -18,7 +18,6 @@ export type ModifierDrawerSelection = Readonly<{
 export function RegisterModifierDrawer(
   props: Readonly<{
     entry: CounterRegisterMenuEntry | null;
-    /** The most of one basket line. */
     most: number;
     close: () => void;
     onAdd: (selection: ModifierDrawerSelection) => void;

@@ -18,12 +18,10 @@ type CounterSaleReadTool = (
 
 type SoldOutReadTool = () => Promise<SoldOutToolRead>;
 
-/** What a turn gives to the order queue and Register tools. */
 export type CafeToolServices = {
   readonly readCounterSale?: CounterSaleReadTool;
   readonly readSoldOut: SoldOutReadTool;
   readonly readOrderAhead: () => Promise<OrderAheadToolRead>;
-  /** Stages items in the basket of Café › Register on the person's screen. */
   readonly executeRegisterViewCommand?: PageViewExecute;
 };
 

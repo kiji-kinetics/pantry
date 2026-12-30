@@ -209,8 +209,6 @@ export class EntityMutationHandler {
     );
   }
 
-  // The active entity that a patch or an archive names, at its expected
-  // revision.
   #activeEntity(
     merchantId: string,
     command: Readonly<{

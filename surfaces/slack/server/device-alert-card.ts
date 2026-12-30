@@ -1,12 +1,6 @@
 import { workspacePortalUrl } from "./portal-links";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-/**
- * One Slack card for one device incident (Plan 85). A reconnect updates the
- * same card. The text holds only names that a person confirmed and closed fault
- * codes, as plain text, so that a device cannot write to the channel.
- */
-
 export function deviceAlertCardBlocks(
   text: string,
   devicesUrl: string | null,

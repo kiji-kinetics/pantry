@@ -621,7 +621,6 @@ function parseDisposition(
   if (disposition === null) return null;
   if (disposition.kind !== "rejected")
     return { kind: disposition.kind, revision: disposition.revision };
-  // A stored reason is read with String(), as the first parser read it.
   const reason = String(disposition.reason);
   return reason === "assignment_missing" ||
     reason === "assignment_mismatch" ||

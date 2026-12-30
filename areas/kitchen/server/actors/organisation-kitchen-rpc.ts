@@ -34,7 +34,6 @@ import type {
   ProductionPlanChanged,
 } from "./production-plan";
 
-/** A change of a shared draft that its room refused. */
 type RoomChangeFailure = Readonly<{
   code:
     | "organisation_placement_conflict"
@@ -43,13 +42,6 @@ type RoomChangeFailure = Readonly<{
     | "stored_access_ended";
 }>;
 
-/**
- * The RPC methods of the Organisation Actor that Kitchen calls: the bake
- * board and its commands, the shared costs sheet, the shared production plan
- * and the shared workflow draft. `OrganisationDO`, the class of the Worker,
- * implements this interface, and Kitchen names it, not the class. The class
- * gives the comment of each method.
- */
 export interface OrganisationKitchenRpc {
   readBakeBoard(
     input: Readonly<{ organisationId: OrganisationId }>,
@@ -160,5 +152,4 @@ export interface OrganisationKitchenRpc {
   >;
 }
 
-/** The Organisation Actor as Kitchen sees it: its placement and its RPC. */
 export type KitchenOrganisationActor = PlacedActorRpc & OrganisationKitchenRpc;

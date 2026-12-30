@@ -1,14 +1,7 @@
 import React from "react";
 
-/**
- * What this browser has opened on the Brain page, so that a row can say that
- * its record changed since. It is a convenience of one browser: nothing
- * depends on it, and the page works when the browser keeps nothing.
- */
 export type SeenRecords = Readonly<{
-  /** When this browser first opened the list. Older changes are not new. */
   baseline: number;
-  /** For each record, the time of the change that was on screen last. */
   opened: Readonly<Record<string, number>>;
 }>;
 
@@ -37,9 +30,7 @@ function readSeen(organisationId: string, now: number): SeenRecords {
         if (typeof at === "number") opened[key] = at;
       return { baseline: raw.baseline, opened };
     }
-  } catch {
-    // A browser that keeps nothing starts from now on each visit.
-  }
+  } catch {}
   return { baseline: now, opened: {} };
 }
 
@@ -49,12 +40,9 @@ function writeSeen(organisationId: string, seen: SeenRecords): void {
       storageKey(organisationId),
       JSON.stringify(seen),
     );
-  } catch {
-    // The mark is kept for this visit only.
-  }
+  } catch {}
 }
 
-/** Whether a record changed after this browser last had it on screen. */
 export function isNewRecord(
   seen: SeenRecords,
   key: string,
@@ -69,7 +57,6 @@ export function isNewRecord(
 
 type SeenStore = Readonly<{
   seen: SeenRecords;
-  /** Records that a record is on screen with its change of `changedAt`. */
   markOpened: (key: string, changedAt: number | null) => void;
 }>;
 
@@ -85,7 +72,6 @@ export function useSeenRecords(organisationId: string): SeenStore {
       setSeen((current) => {
         if ((current.opened[key] ?? 0) >= changedAt) return current;
         const entries = Object.entries({ ...current.opened, [key]: changedAt });
-        // The oldest marks go first when a browser holds very many.
         const kept = entries
           .sort((left, right) => right[1] - left[1])
           .slice(0, MAX_OPENED);

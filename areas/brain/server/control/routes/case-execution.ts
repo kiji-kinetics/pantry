@@ -131,13 +131,6 @@ export function matchCaseExecutionRoute(
   }
 }
 
-/**
- * The read-only execution projection of a Case. No route here changes a
- * record. Reading needs no management role: the live context capability, the
- * access of the chat that presents the Case (any other Case belongs to the
- * whole Organisation, whatever its Project) and each record's stored label
- * decide what is returned.
- */
 export async function handleCaseExecutionRoute(
   request: Request,
   env: Env,
@@ -166,8 +159,6 @@ export async function handleCaseExecutionRoute(
       }
       case "timeline":
       case "schedule_runs": {
-        // A window of at most 32 days (MAX_CASE_TIMELINE_WINDOW), in epoch
-        // milliseconds.
         const query = new URL(request.url).searchParams;
         const from = Number(query.get("from"));
         const to = Number(query.get("to"));

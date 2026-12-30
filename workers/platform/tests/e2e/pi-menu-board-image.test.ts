@@ -1,12 +1,3 @@
-// Plan 40B, the image element: an image of the shop's library on a board.
-// The owner uploads an image to the shop's library from the board editor's
-// Images panel, and a viewer's upload is refused. Sous Chef reads the shop's
-// images with menu_board_read, an image that is not in the library is
-// refused in words that it can act on, and Sous Chef places the image on a blank
-// free canvas and sets it to fit inside its rect. The owner's editor reads
-// the image under the owner's session. While only the draft names it, the
-// public screen route answers 404; once the board is published, the
-// release names that route and a TV loads the same bytes with no session.
 import { exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt";
@@ -41,7 +32,6 @@ declare module "vitest" {
 }
 
 const ALT = "Morning bake on the counter";
-/** PNG bytes that Commerce's type check accepts. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x7e]);
 const RECT = { x: 820, y: 120, width: 640, height: 480 };
 const UNKNOWN = "media_00000000000000000000000000000000";
@@ -61,14 +51,10 @@ it(
     const script: Script = { boardId: "", mediaId: "", elementId: "", outputs: [], steps: 0 };
     const journey = await installBoardJourney("image", (body) => respond(script, body));
 
-    // The owner uploads an image to the library; a viewer cannot.
-    // The Platform answers a role refusal as 404, so that a viewer learns
-    // nothing; the body names the refusal, not a missing route.
     const refused = await upload(journey.viewer);
     const refusal = await refused.clone().text();
     expect(refused.status, refusal).toBe(404);
     expect(refusal).toContain("organisation_");
-    // A member of staff uploads it too: the same bytes keep one record.
     const byStaff = await upload(journey.staff);
     expect(byStaff.status, await byStaff.clone().text()).toBe(200);
     const uploaded = await upload(journey.owner);
@@ -78,7 +64,6 @@ it(
     const library = imagesOf(listed.body);
     expect(library.map((image) => image.altText)).toContain(ALT);
 
-    // The owner makes a blank board and pairs a TV.
     const created = await createBoard(BASE, journey.owner, {
       title: "Window",
       layout: "canvas_landscape",
@@ -89,9 +74,6 @@ it(
     const token = await pairScreen(journey.owner, script.boardId);
     const ownerPeer = await BoardPeer.open(`${BASE}/menu-boards/${script.boardId}/socket`, journey.owner);
     try {
-      // Sous Chef places the image and sets it to fit inside its rect, half
-      // see-through with round corners. It adds a text, which starts in
-      // front, and then brings the image to the front.
       await sendListingMessage("app_mention", "EvImageBoard", ROOT_TS, "<@U0PANTRY> Put the morning bake photo on the Window board.");
       await expect.poll(delivered.bind(null, journey.slack), { timeout: 45_000 }).toContain("IM_DONE");
       await expect
@@ -101,19 +83,16 @@ it(
           { kind: "image", mediaId: script.mediaId, altText: ALT, fit: "contain", rect: RECT, opacity: "50", radius: "24", order: 1 },
         ]);
 
-      // The editor reads the image under the owner's session.
       const editor = await exports.default.fetch(`${BASE}/commerce/media/content/${script.mediaId}`, {
         headers: readHeaders(journey.owner),
       });
       expect(editor.status).toBe(200);
       expect(new Uint8Array(await editor.arrayBuffer())).toEqual(PNG);
 
-      // While only the draft names the image, a TV cannot read it.
       const screenPath = `${ORIGIN}/v1/screens/media/${encodeURIComponent(ORGANISATION_ID)}/${script.mediaId}`;
       const draftOnly = await exports.default.fetch(screenPath);
       expect(draftOnly.status).toBe(404);
 
-      // The release names the screen route; a TV loads the same bytes.
       const release = await publishBoard(journey.owner, script.boardId, null);
       const screen = await feed(token);
       expect(screen.release?.elements).toEqual(ownerPeer.read().elements);
@@ -123,7 +102,6 @@ it(
       expect(bytes.status).toBe(200);
       expect(bytes.headers.get("cache-control")).toBe("public, max-age=300");
       expect(new Uint8Array(await bytes.arrayBuffer())).toEqual(PNG);
-      // Another image of the library stays private.
       const other = await exports.default.fetch(`${ORIGIN}/v1/screens/media/${encodeURIComponent(ORGANISATION_ID)}/${UNKNOWN}`);
       expect(other.status).toBe(404);
       task.meta.menuBoardImage = {
@@ -198,7 +176,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       expect(last).toContain("That image is not in the shop's library");
       return openRouterToolCall("menu_board_edit", edit(script, { kind: "add_image", itemId: script.mediaId, text: ALT, ...RECT }), "im_add");
     case 5: {
-      // The answer names the new element of the change.
       script.elementId = boardEditElements(last)[0] ?? "";
       expect(script.elementId).not.toBe("");
       return openRouterToolCall("menu_board_edit", edit(script, { kind: "set_fit", elementId: script.elementId, text: "contain" }), "im_fit");

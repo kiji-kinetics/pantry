@@ -13,7 +13,6 @@ import { isUserId, type UserId } from "./ids.ts";
 
 export type PreferenceArea =
   "appearance" | "chat" | "kitchen" | "language" | "recipes";
-/** Each palette is a data-pantry-theme value in packages/frontend-themes. */
 const PORTAL_PALETTES = ["paper", "slate-coral", "espresso"] as const;
 export type PortalPalette = (typeof PORTAL_PALETTES)[number];
 export type AppearancePreferences = Readonly<{
@@ -34,9 +33,7 @@ export type PreferenceValues = Readonly<{
     appearance: AppearanceOverride;
     scene: Readonly<{ labels: "auto" | "all" | "off"; minimap: boolean }>;
   }>;
-  /** The language of the Portal and of Sous Chef's answers (Plan 101). */
   language: LanguagePreferences;
-  /** The view of the Recipes page: whether each recipe shows its method. */
   recipes: Readonly<{ methodShown: boolean }>;
 }>;
 type PreferenceDocument<A extends PreferenceArea> = Readonly<{
@@ -89,8 +86,6 @@ export type PreferenceSaveResult =
   | Readonly<{ kind: "saved"; document: UserPreferenceDocument }>
   | Readonly<{ kind: "conflict"; document: UserPreferenceDocument }>;
 
-/** Paper is the default theme. The startup script of the Portal
- * (apps/portal/index.html) paints it before the account preferences load. */
 export const DEFAULT_APPEARANCE: AppearancePreferences = {
   mode: "system",
   palette: "paper",
@@ -106,12 +101,9 @@ const DEFAULT_BAKERY_PREFERENCES: PreferenceValues["kitchen"] = {
 const DEFAULT_LANGUAGE_PREFERENCES: LanguagePreferences = {
   language: DEFAULT_LANGUAGE,
 };
-/** The Recipes page is mostly for costs and margins: the method stays hidden
- * until the person asks for it. */
 const DEFAULT_RECIPES_PREFERENCES: PreferenceValues["recipes"] = {
   methodShown: false,
 };
-/** What a person has before they choose anything. */
 export const DEFAULT_PREFERENCES: PreferenceValues = {
   appearance: DEFAULT_APPEARANCE,
   chat: DEFAULT_CHAT_PREFERENCES,
@@ -149,9 +141,6 @@ function parseAppearance(raw: unknown): AppearancePreferences | null {
     (raw.mode !== "system" && raw.mode !== "light" && raw.mode !== "dark")
   )
     return null;
-  // "sage" was the only palette before themes could be chosen; stored
-  // preferences and older clients still send it, and it always meant Slate,
-  // the default theme of that time. "porcelain" was Espresso's first name.
   const palette =
     raw.palette === "sage"
       ? "slate-coral"
@@ -176,8 +165,6 @@ export function resolveSurfaceAppearance(
   switch (override.kind) {
     case "inherit":
       return account;
-    // A surface chooses its own light or dark mode; the theme stays the
-    // account's.
     case "custom":
       return { mode: override.value.mode, palette: account.palette };
     default:

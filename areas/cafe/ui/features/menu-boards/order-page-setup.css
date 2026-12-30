@@ -1,13 +1,9 @@
-/* The setup of a place that opens the order page: its code, the steps and
-   the address, then the way back. */
-
 .order-page-setup {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-/* The code beside its steps; the address and its actions below them. */
 .order-page-setup-body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

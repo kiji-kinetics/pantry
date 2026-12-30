@@ -1,4 +1,3 @@
-// Test tax and duty rules for shipping from Japan (Plan 76 phase 5).
 import type { DutyIncoterm } from "@kiji-kinetics/commerce-contracts";
 
 import {
@@ -86,9 +85,6 @@ const TAX_ACCOUNTS: readonly TaxAccount[] = [
     destinationCountries: ["SG"],
     basisPoints: 900,
   },
-  // Export storefronts: Japanese consumption tax at home, Singapore and
-  // Australian GST, no consumption tax collected for the United States, and
-  // the standard VAT of each EU country under the import one-stop shop.
   {
     providerAccountReference: "tax_account_export_test",
     destinationCountries: ["JP"],
@@ -137,9 +133,6 @@ const DUTY_ACCOUNTS: readonly DutyAccount[] = [
     incoterm: "dap",
     basisPoints: 0,
   },
-  // Australia: no duty on goods up to AUD 1,000. United States: duty on
-  // every import since the end of de minimis, at the 15% rate for Japan.
-  // European Union: no duty on goods up to EUR 150.
   {
     providerAccountReference: "australia_duty_test",
     destinationCountries: ["AU"],

@@ -1,8 +1,3 @@
-// "What needs me?" in Slack (FND-12). An operator asks in a channel that other
-// people read. The answer has what each member's pages show, such as an item
-// that runs low. The orders of customers and the operator's own chats are not
-// in it, and the answer says so with no count. In a direct message the same
-// person gets the orders too. The agent needs no Portal sign-in for it.
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -69,7 +64,6 @@ it(
         )
         .toBe(1);
 
-    // 1. In the channel: the low stock, and one sentence for what stays out.
     const inChannel = agent.expectQuestion({
       question: "what needs me today?",
       tool: TOOL,
@@ -91,7 +85,6 @@ it(
       notShownHere: expect.stringContaining("other people read this chat"),
     });
 
-    // 2. In a direct message only the operator reads, so the order is there.
     const inMessage = agent.expectQuestion({
       question: "and what waits for me now?",
       tool: TOOL,

@@ -57,27 +57,19 @@ import type { ToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-regis
 import type { SessionPageEffects } from "./session/tool-wiring";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/** An unfinished Pi turn that the Session resumes. */
 export type SavedRecovery = {
   continuation: HarnessTurnContinuation;
   lease: HarnessTurnLease;
   cursor: AcceptedHarnessEventCursor | null;
 };
 
-/**
- * Whether the reservation of the unfinished Code Mode execution holds the
- * lease of the runtime generation that a resume will commit.
- */
 export type PiRecoveryLeaseRebind = StrictUnion<
-  /** No admitted execution continues under a new lease. */
   | { readonly kind: "not_required" }
   | {
       readonly kind: "confirmed";
       readonly rebind: ConfirmedCodeModeLeaseRebind;
     }
-  /** An owner cannot confirm now. The recovery repeats the same rebind. */
   | { readonly kind: "deferred"; readonly reason: string }
-  /** No owner will confirm. The execution cannot continue. */
   | { readonly kind: "refused"; readonly reason: string }
 >;
 
@@ -98,9 +90,6 @@ export function beginPiDurableRecovery(
   const current = nativeLifecycle(sql);
   if (current?.kind !== "recovering" && current?.kind !== "processing")
     return false;
-  // Every read of Pi's tables below, and in the recovery that follows, expects
-  // the schema of this build. A Session with no unfinished turn writes
-  // nothing here: its next turn makes the tables again.
   migratePiDurableTables(sql);
   if (current.kind === "recovering")
     return current.state.continuation.kind === "pi";
@@ -236,14 +225,6 @@ export function readPiDurableRecovery(sql: SqlStorage): SavedRecovery | null {
   return { continuation, lease, cursor: deliveryCursor(sql, lease) };
 }
 
-/**
- * Binds the reservation of the unfinished Code Mode execution to the lease
- * of the next runtime generation, before that generation is committed.
- *
- * The intended lease is stored first, then each owner is asked. A recovery
- * that stops between two owners repeats the same rebind: the generation that
- * follows the fenced one is fixed, so the intended lease is the same.
- */
 export async function rebindPiRecoveryCodeModeLease(input: {
   readonly env: Env;
   readonly storage: DurableObjectStorage;
@@ -314,7 +295,6 @@ export function resumePiDurableRecovery(
     case "confirmed":
       break;
     case "deferred":
-      // Nothing changes. The next recovery repeats the same rebind.
       traceWarn("code_mode.lease_rebind_deferred", {
         requestId: saved.continuation.requestId,
         session_id: saved.lease.session.sessionId,
@@ -323,8 +303,6 @@ export function resumePiDurableRecovery(
       });
       return null;
     case "refused":
-      // The reservation cannot hold a new lease, so no VM may start again.
-      // The Session Actor ends the turn.
       traceWarn("code_mode.lease_rebind_refused", {
         requestId: saved.continuation.requestId,
         session_id: saved.lease.session.sessionId,
@@ -366,8 +344,6 @@ export function resumePiDurableRecovery(
     return null;
   }
   required(commitExecutionResumedSession(storage, commit));
-  // The lease that the owners confirmed becomes the accepted one in the same
-  // transaction that commits its runtime generation.
   if (rebind.kind === "confirmed")
     adoptCodeModeLeaseRebind(storage.sql, {
       rebind: rebind.rebind,
@@ -443,10 +419,6 @@ function deliveryCursor(
         lastEventDigest: row.event_digest,
       };
 }
-/**
- * The action that keeps the harness task stopped until evidence arrives, or
- * `null` when the task may run again.
- */
 function evidenceRequiredAction(
   registry: ToolRegistry,
   sql: SqlStorage,
@@ -461,14 +433,6 @@ function evidenceRequiredAction(
   return action.kind === "resume_task" ? null : action;
 }
 
-/**
- * A tool call whose effect may have happened and that may not run again.
- *
- * Pi runs an interrupted call again when the replay rule that it stored and
- * the rule of the tool are both `safe`. Otherwise it gives the caller a
- * failure that the call never produced. This guard stops the turn before Pi
- * does either for a call that its caller may not repeat.
- */
 function hasUncertainTool(registry: ToolRegistry, sql: SqlStorage): boolean {
   for (const task of unfinishedToolTasks(sql)) {
     if (
@@ -486,7 +450,6 @@ function hasUncertainTool(registry: ToolRegistry, sql: SqlStorage): boolean {
   return false;
 }
 
-/** The records of Pi's tool tasks that have not ended. */
 function unfinishedToolTasks(sql: SqlStorage): unknown[] {
   return sql
     .exec<{ record: string }>(
@@ -499,12 +462,6 @@ function taskRecord(row: { record: string }): unknown {
   return parseJsonOrNull(row.record);
 }
 
-/**
- * Whether Pi holds a model's Code Mode call that has not ended. A completed
- * call removes the tool from the agent before Pi ends its task, so a Session
- * lost between the two commits must offer the tool again: Pi reruns a call
- * only with a tool that the agent offers, and the rerun returns the receipt.
- */
 export function hasUnfinishedCodeModeCall(sql: SqlStorage): boolean {
   for (const task of unfinishedToolTasks(sql)) {
     if (!isRecord(task)) continue;
@@ -514,7 +471,6 @@ export function hasUnfinishedCodeModeCall(sql: SqlStorage): boolean {
   return false;
 }
 
-/** The tool and the caller of a Pi tool task, from Pi's own records. */
 function interruptedCall(
   sql: SqlStorage,
   input: unknown,
@@ -530,7 +486,6 @@ function interruptedCall(
     typeof input.callId !== "string"
   )
     return null;
-  // A model call holds no tool name. Its assistant entry does.
   const row = sql
     .exec<{ record: string }>(
       "SELECT record FROM entries WHERE id = ?",

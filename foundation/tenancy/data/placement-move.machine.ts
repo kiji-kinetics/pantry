@@ -1,23 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One move of an Organisation from one placement epoch to the next
- * (Refactor 15, refactor 5). A relocation copies the Organisation's Actors
- * and regional rows to a new cell; a restore imports Actors from the exports
- * of a retained relocation. Both are the same move: the source freezes, the
- * target is filled, and a publication retires the source and activates the
- * target. An Organisation has one open move at a time, of either kind.
- *
- * A move that cannot finish is abandoned. The abandon never reopens a frozen
- * source epoch: it releases the target and reserves a recovery epoch in the
- * source's cell, and a recovery relocation publishes it. So each state from
- * `frozen` or `quarantined` leads back to an active placement.
- *
- * A relocation uses `copy`, `retain` and `clean`; a restore uses `import` and
- * completes at publication. The operator acts on each open state through the
- * admin routes `/v1/admin/state-object-relocation` and
- * `/v1/admin/state-object-restore`.
- */
 const OPERATOR = {
   kind: "person",
   surface: "admin_state_object_move",
@@ -156,7 +138,6 @@ const PLACEMENT_MOVE_TRANSITIONS = [
   },
 ] as const;
 
-/** The relocation journal, `state_object_relocation`. */
 export const PLACEMENT_MOVE_MACHINE = {
   name: "placement_move",
   owner: "foundation/tenancy/data/placement-move.ts",

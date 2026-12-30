@@ -1,12 +1,3 @@
-/**
- * Small runtime helpers shared by the Worker, the portal, Commerce and the
- * packages they use. Every function is pure and dependency-free, and runs
- * unchanged in Workers, browsers and Node.
- */
-
-// The runtime globals used below, declared here so the package compiles under
-// any consumer's lib: DOM for the portal, Workers types for the Worker, ES only
-// for contracts.
 declare const crypto: {
   readonly subtle: {
     digest(algorithm: "SHA-256", data: Uint8Array): Promise<ArrayBuffer>;
@@ -20,30 +11,20 @@ declare function setTimeout(
   milliseconds: number,
 ): unknown;
 
-// The liveness frames of a socket that an Actor accepts through the
-// hibernation API. The Actor's runtime answers the ping without waking the
-// Actor, so a client checks its connection without a charge for the Actor's
-// time. A socket that is silent for longer than the expiry lost its client.
 export const SOCKET_PING = "pantry.ping";
 export const SOCKET_PONG = "pantry.pong";
 export const SOCKET_PRESENCE_EXPIRY_MS = 90_000;
 
-// Rust-compatible text rules. Validate Unicode scalar values at the boundary.
-
-/** UTF-8 bytes, matching Rust String::len() for valid Unicode text. */
 export function utf8ByteLength(value: string): number {
   return new TextEncoder().encode(value).length;
 }
 
-/** Unicode scalar count, matching Rust str::chars().count(). */
 export function codePointCount(value: string): number {
   let count = 0;
   for (const _character of value) count++;
   return count;
 }
 
-// Unicode White_Space, the set of Rust char::is_whitespace and str::trim. It
-// has U+0085 and lacks U+FEFF, unlike JavaScript String.prototype.trim.
 const RUST_WHITESPACE =
   "\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 const RUST_TRIM = new RegExp(
@@ -51,34 +32,24 @@ const RUST_TRIM = new RegExp(
   "gu",
 );
 const RUST_WHITESPACE_CHARACTER = new RegExp(`[${RUST_WHITESPACE}]`, "u");
-// General category Cc, the set of Rust char::is_control.
 const RUST_CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/u;
 
-/** Rust str::trim: removes leading and trailing Unicode White_Space. */
 export function rustTrim(value: string): string {
   return value.replace(RUST_TRIM, "");
 }
 
-/** True when the text holds a character for which Rust char::is_whitespace is true. */
 export function hasRustWhitespace(value: string): boolean {
   return RUST_WHITESPACE_CHARACTER.test(value);
 }
 
-/** True when the text holds a character for which Rust char::is_control is true. */
 export function hasRustControl(value: string): boolean {
   return RUST_CONTROL_CHARACTER.test(value);
 }
 
-/**
- * True when the text has an unpaired surrogate. Rust strings cannot hold one,
- * and serde_json refuses its JSON escape.
- */
 export function hasLoneSurrogate(value: string): boolean {
-  // With the u flag a surrogate pair is one code point, so only a lone half matches.
   return /[\ud800-\udfff]/u.test(value);
 }
 
-/** Lexicographic scalar order, matching Rust strings and BTreeMap string keys. */
 export function compareCodePoints(left: string, right: string): number {
   const leftCharacters = left[Symbol.iterator]();
   const rightCharacters = right[Symbol.iterator]();
@@ -92,9 +63,6 @@ export function compareCodePoints(left: string, right: string): number {
   }
 }
 
-// Value guards
-
-/** Whether `value` is a non-null, non-array object. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -103,12 +71,10 @@ export function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
-/** Whether `value` is a string with at least one character. */
 export function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
-/** Whether `value` is a string of 1 to `maxLength` characters. */
 export function isBoundedText(
   value: unknown,
   maxLength: number,
@@ -118,25 +84,18 @@ export function isBoundedText(
   );
 }
 
-/** Whether `value` is a string with at least one non-whitespace character. */
 export function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** Whether `value` is a safe integer greater than zero. */
 export function isPositiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-/** Whether `value` is a safe integer of zero or more. */
 export function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-/**
- * Whether `value` is text with nothing to trim: non-empty, without leading or
- * trailing whitespace, and at most `maxLength` characters.
- */
 export function isNormalizedText(
   value: unknown,
   maxLength = Number.POSITIVE_INFINITY,
@@ -149,17 +108,14 @@ export function isNormalizedText(
   );
 }
 
-/** `value` when it is a safe integer greater than zero, otherwise null. */
 export function positiveIntegerOrNull(value: unknown): number | null {
   return isPositiveInteger(value) ? value : null;
 }
 
-/** `value` when it is a safe integer of zero or more, otherwise null. */
 export function nonNegativeIntegerOrNull(value: unknown): number | null {
   return isNonNegativeInteger(value) ? value : null;
 }
 
-/** Whether `value` has exactly the own keys `keys`: none missing, none extra. */
 export function hasExactKeys(value: object, keys: readonly string[]): boolean {
   return (
     Object.keys(value).length === keys.length &&
@@ -167,27 +123,15 @@ export function hasExactKeys(value: object, keys: readonly string[]): boolean {
   );
 }
 
-/** Whether every own key of `value` is one of `keys`. Keys may be missing. */
 export function hasOnlyKeys(value: object, keys: readonly string[]): boolean {
   return Object.keys(value).every((key) => keys.includes(key));
 }
 
-/**
- * The message of an `Error`. Anything else becomes `fallback` when one is
- * given, such as text for a person to read, and is stringified otherwise.
- */
 export function errorMessage(error: unknown, fallback?: string): string {
   if (error instanceof Error) return error.message;
   return fallback ?? String(error);
 }
 
-// Exhaustiveness
-
-/**
- * A literal list of every member of the union `U`, checked at compile time:
- * `exhaustiveList<Kind>()(["a", "b"])` fails to compile when the list misses a
- * member of `Kind` or names something else, so it cannot drift from `U`.
- */
 export function exhaustiveList<U extends string | number>() {
   return function listing<const L extends readonly U[]>(
     list: L &
@@ -199,11 +143,6 @@ export function exhaustiveList<U extends string | number>() {
   };
 }
 
-/**
- * Marks a branch the type checker has proven unreachable. Reaching it at
- * runtime means a value arrived that its type does not allow, so the error
- * names the value: `${subject}: ${value}`.
- */
 export function assertNever(value: never, subject = "Unhandled value"): never {
   throw new Error(`${subject}: ${describeUnexpected(value)}`);
 }
@@ -217,12 +156,6 @@ function describeUnexpected(value: unknown): string {
   }
 }
 
-// Versions
-
-/**
- * Whether a dotted version such as "0.6.0" is at least `minimum`, comparing
- * each number. A version with a part that is no number is older.
- */
 export function versionIsAtLeast(version: string, minimum: string): boolean {
   const have = version.split(".").map(Number);
   const want = minimum.split(".").map(Number);
@@ -234,8 +167,6 @@ export function versionIsAtLeast(version: string, minimum: string): boolean {
   }
   return true;
 }
-
-// Time
 
 export function settledValue<Value>(
   result: PromiseSettledResult<Value>,
@@ -259,17 +190,12 @@ export async function mapInGroups<Item, Value>(
   return values;
 }
 
-/** Resolves after `milliseconds`. */
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
 }
 
-/**
- * Exponential backoff: `baseMs` for retry 0, doubled for each later retry and
- * capped at `maxMs`. A negative retry counts as retry 0.
- */
 export function backoffDelay(
   retry: number,
   baseMs: number,
@@ -278,11 +204,6 @@ export function backoffDelay(
   return Math.min(baseMs * 2 ** Math.max(0, retry), maxMs);
 }
 
-/**
- * The wait that an HTTP `Retry-After` header names in seconds, in
- * milliseconds. A missing header, or one that is not a positive number of
- * seconds, gives `fallbackMs`.
- */
 export function retryAfterMs(raw: string | null, fallbackMs: number): number {
   const seconds = raw === null ? Number.NaN : Number(raw);
   return Number.isFinite(seconds) && seconds > 0
@@ -290,16 +211,12 @@ export function retryAfterMs(raw: string | null, fallbackMs: number): number {
     : fallbackMs;
 }
 
-// Encoding
-
-/** Lowercase hexadecimal, two digits per byte. */
 export function bytesToHex(bytes: Uint8Array): string {
   let hex = "";
   for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
   return hex;
 }
 
-/** Standard, padded base64. */
 export function encodeBase64(bytes: Uint8Array): string {
   const chunkSize = 0x8000;
   let binary = "";
@@ -311,7 +228,6 @@ export function encodeBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** URL-safe base64 without padding. */
 export function encodeBase64Url(bytes: Uint8Array): string {
   return encodeBase64(bytes)
     .replaceAll("+", "-")
@@ -319,10 +235,6 @@ export function encodeBase64Url(bytes: Uint8Array): string {
     .replace(/=+$/u, "");
 }
 
-/**
- * Decodes standard base64, or returns null when `atob` rejects the input.
- * As lenient as `atob`: callers that need canonical input must check it.
- */
 export function decodeBase64(value: string): Uint8Array | null {
   let binary: string;
   try {
@@ -337,23 +249,12 @@ export function decodeBase64(value: string): Uint8Array | null {
   return bytes;
 }
 
-/**
- * Decodes URL-safe base64 without padding, or returns null when `value` is
- * empty, holds a character outside the URL-safe alphabet (padding included),
- * or is not base64.
- */
 export function decodeBase64Url(value: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]+$/u.test(value)) return null;
   const standard = value.replaceAll("-", "+").replaceAll("_", "/");
   return decodeBase64(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
 }
 
-/**
- * Decodes canonical, padded base64 of at most `maxBytes` bytes, or returns
- * null. Canonical means that re-encoding the bytes reproduces `value`, so the
- * whitespace and alternative spellings `atob` tolerates are rejected, and
- * oversized input is refused before it is decoded.
- */
 export function decodeCanonicalBase64(
   value: string,
   maxBytes = Number.POSITIVE_INFINITY,
@@ -366,17 +267,10 @@ export function decodeCanonicalBase64(
   return encodeBase64(bytes) === value ? bytes : null;
 }
 
-// JSON
-
-/** `JSON.parse`, typed as `unknown` so the result must be checked. */
 export function parseJson(text: string): unknown {
   return JSON.parse(text);
 }
 
-/**
- * The parsed value, or null when `text` is not JSON. The literal `null` also
- * parses to null, so use this only where null is not a valid value.
- */
 export function parseJsonOrNull(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -385,14 +279,10 @@ export function parseJsonOrNull(text: string): unknown {
   }
 }
 
-// Digests
-
-/** Whether `value` is a SHA-256 digest as 64 lowercase hex digits. */
 export function isSha256Hex(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/u.test(value);
 }
 
-/** The SHA-256 digest of a UTF-8 string or of bytes, as lowercase hex. */
 export async function sha256Hex(
   input: string | Uint8Array | ArrayBuffer,
 ): Promise<string> {
@@ -405,11 +295,6 @@ export async function sha256Hex(
   );
 }
 
-/**
- * The same digest as {@link sha256Hex}, computed in JavaScript. Use it only
- * where a caller must stay synchronous, such as a Durable Object SQL
- * transaction; WebCrypto is faster for large inputs.
- */
 export function sha256HexSync(
   input: string | Uint8Array | ArrayBuffer,
 ): string {
@@ -553,21 +438,10 @@ const SHA256_ROUND = Uint32Array.of(
   0xc67178f2,
 );
 
-// Canonical JSON
-
-/**
- * Deterministic JSON for digests and comparisons: object keys are sorted,
- * everything else is written as `JSON.stringify` writes it. Object members
- * that `JSON.stringify` omits (undefined, functions, symbols) are omitted and
- * become `null` inside arrays. A safe-integer bigint is written as a number.
- * Non-finite numbers, unsafe bigints and a top-level value with no JSON form
- * throw, because a digest over them would not mean what it claims.
- */
 export function canonicalJson(value: unknown): string {
   return encodeCanonicalRoot(value, compareUtf16);
 }
 
-/** Rust serde_json map order. Existing JavaScript digest formats keep canonicalJson. */
 export function canonicalJsonByCodePoint(value: unknown): string {
   return encodeCanonicalRoot(value, compareCodePoints);
 }
@@ -583,7 +457,6 @@ function encodeCanonicalRoot(
   return encoded;
 }
 
-/** Whether two values have the same canonical JSON. */
 export function sameJson(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right);
 }
@@ -636,18 +509,12 @@ function compareUtf16(left: string, right: string): number {
   return 0;
 }
 
-/** The part of a Web Storage object that `moveStoredValue` uses. */
 export type KeyValueStorage = Readonly<{
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }>;
 
-/**
- * Moves the value of a renamed storage key, one time. When `from` holds a
- * value and `to` holds none, the value goes to `to`. Then `from` is removed,
- * so a second call changes nothing.
- */
 export function moveStoredValue(
   storage: KeyValueStorage,
   from: string,
@@ -659,7 +526,6 @@ export function moveStoredValue(
   storage.removeItem(from);
 }
 
-/** The first millisecond of the UTC month of `now`, and of the month after it. */
 export function utcMonth(
   now: number,
 ): Readonly<{ start: number; next: number }> {
@@ -670,7 +536,6 @@ export function utcMonth(
   };
 }
 
-/** A text as HTML, for the text of an element and for an attribute in quotes. */
 export function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")

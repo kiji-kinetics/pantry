@@ -9,22 +9,13 @@ export type GeminiRequest = Readonly<{
   body: Record<string, unknown>;
 }>;
 
-/** The parts of the model's answer to one request. */
 export type GeminiAnswer = (request: GeminiRequest) => readonly unknown[];
 
-/**
- * A fake Gemini API for the organisation's own key. It records each request
- * and answers with the next prepared answer. Like the Gemini API, it refuses
- * a key that it did not issue, and it refuses each request that did not leave
- * through the model exit Worker: the Gemini API refuses Hong Kong.
- */
 export class FakeGemini {
   readonly requests: GeminiRequest[] = [];
   readonly answers: GeminiAnswer[] = [];
-  /** Google refuses each request while the prepaid credit is spent. */
   creditSpent = false;
   refusals = 0;
-  /** The key of each recorded request, in the same order. */
   readonly requestKeys: string[] = [];
   readonly #issued = new Set<string>();
 
@@ -32,7 +23,6 @@ export class FakeGemini {
     this.#issued.add(apiKey);
   }
 
-  /** Google issues one more key to the organisation. */
   issue(apiKey: string): void {
     this.#issued.add(apiKey);
   }

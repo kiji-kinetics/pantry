@@ -1,13 +1,3 @@
-// The sentences that the server words (Plan 101), on the dev previews of the
-// Portal: the name of a capability on the Access page (`CAPABILITY_TEXTS`), a
-// failed chat turn (`CHAT_TEXTS`), a refused bake (`BAKE_TEXTS`) and the
-// activity of a device (`DEVICE_TEXTS`). Each preview answers with the
-// server's own English sentences. A person who chose 日本語 reads each
-// sentence in Japanese; a person who chose English reads it as the server
-// sent it. A preview takes the language of the device (the Access, Bakes and
-// Devices previews) or of the account preference (the chat, with
-// `?preferenceUser`). The screenshots are the evidence, in
-// output/portal-japanese.
 async function serverTextPreviewJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -40,7 +30,6 @@ async function serverTextPreviewJourney(page) {
       path: `${artifacts}/desktop-ja-${name}.png`,
       animations: "disabled",
     });
-  // A new document in the language of the device.
   const open = async (url, language) => {
     await page.goto(`${origin}${url}`);
     await page.evaluate((value) => {
@@ -77,7 +66,6 @@ async function serverTextPreviewJourney(page) {
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
 
-    // The name of a capability, as the approval card and Access show it.
     const capability = {
       ja: "販売の変更を提案する",
       en: "Propose governed commerce actions",
@@ -104,7 +92,6 @@ async function serverTextPreviewJourney(page) {
       }
     }
 
-    // A failed chat turn, in the language of the account preference.
     const failure = {
       ja: "選択した AI はこの回答を完了できませんでした。接続と予算を確認してから、もう一度お試しください。",
       en: "The selected AI could not finish this response. Check its connection and budget, then retry.",
@@ -123,7 +110,6 @@ async function serverTextPreviewJourney(page) {
       if (language === "ja") await screenshot("chat-failed-turn");
     }
 
-    // A bake that Commerce refuses, because some pieces are sold.
     const product = "Brown butter financier";
     const bake = {
       ja: {
@@ -167,7 +153,6 @@ async function serverTextPreviewJourney(page) {
       if (language === "ja") await screenshot("bakes-refusal");
     }
 
-    // The activity of a device, in its drawer.
     const activity = {
       ja: [
         "担当者が確定しました。",

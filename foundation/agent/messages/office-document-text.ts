@@ -1,25 +1,8 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Bounded text extraction for the ZIP-backed office formats.
- *
- * DOCX and ODT are ZIP archives holding XML. Both can be read here without a
- * decoder library and without leaving the Worker: the central directory gives
- * exact entry offsets and sizes, and `DecompressionStream` inflates the one
- * entry that holds the document body.
- *
- * Extraction is deliberately conservative. Anything this reader cannot parse
- * with certainty returns a typed refusal so the caller can state a limitation,
- * because a silently partial transcript of a quote or contract is worse than an
- * honest "not read".
- */
-
 export const OFFICE_EXTRACTION_LIMITS = {
-  /** Archive bytes accepted for inspection. */
   maxArchiveBytes: 1024 * 1024,
-  /** Inflated body bytes accepted from the single document entry. */
   maxEntryBytes: 4 * 1024 * 1024,
-  /** Entries scanned before the archive is treated as hostile. */
   maxEntries: 512,
 } as const;
 
@@ -31,7 +14,6 @@ type OfficeExtractionFailure =
   | { readonly code: "unsupported_compression"; readonly method: number }
   | { readonly code: "decompression_failed" };
 
-/** The entry each format keeps its body in. */
 const DOCUMENT_ENTRIES: Readonly<Record<string, string>> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "word/document.xml",
@@ -81,13 +63,6 @@ type ZipEntry = {
   readonly localHeaderOffset: number;
 };
 
-/**
- * Locates one entry through the central directory.
- *
- * The central directory is authoritative: local headers may omit sizes when the
- * writer streams, and a hostile archive can disagree with itself between the
- * two. Reading the directory avoids trusting the stream.
- */
 function findZipEntry(
   bytes: Uint8Array,
   entryName: string,
@@ -166,7 +141,6 @@ function findEndOfCentralDirectory(bytes: Uint8Array): number | null {
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  // The record is last, after a comment of at most 64 KiB.
   const earliest = Math.max(0, bytes.byteLength - 22 - 0xffff);
 
   for (let offset = bytes.byteLength - 22; offset >= earliest; offset -= 1) {
@@ -209,8 +183,6 @@ async function readEntryBytes(
 
   const compressed = bytes.slice(dataStart, dataEnd);
 
-  // 0 is stored, 8 is deflate. Anything else needs a codec this reader does not
-  // have, and guessing is not an option.
   if (entry.compressionMethod === 0) {
     return { ok: true, value: compressed };
   }
@@ -235,7 +207,6 @@ async function readEntryBytes(
     const stream = source.pipeThrough(new DecompressionStream("deflate-raw"));
     const inflated = new Uint8Array(await new Response(stream).arrayBuffer());
 
-    // A declared size cannot be trusted to bound the real one.
     return inflated.byteLength > OFFICE_EXTRACTION_LIMITS.maxEntryBytes
       ? { ok: false, error: { code: "entry_too_large" } }
       : { ok: true, value: inflated };
@@ -244,13 +215,6 @@ async function readEntryBytes(
   }
 }
 
-/**
- * Reduces the document body to readable prose.
- *
- * Paragraph and line-break elements become newlines so the extracted text keeps
- * the shape a reader would see; every other element is dropped rather than
- * interpreted.
- */
 export function officeXmlToText(xml: string): string {
   const withBreaks = xml
     .replace(/<\/(w:p|text:p|text:h)>/gu, "\n")

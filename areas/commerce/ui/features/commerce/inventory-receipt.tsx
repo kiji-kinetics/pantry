@@ -62,7 +62,6 @@ type State =
 export class InventoryReceiptForm extends React.Component<Props, State> {
   state: State = { kind: "loading" };
   private readonly receivedAt = new Date().toISOString();
-  /** Names the delivery and its lot when the person types no number. */
   private readonly deliveryNumber = newDeliveryNumber(new Date());
   private active = true;
   private dirty = false;
@@ -109,7 +108,6 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
       return;
     }
     const { context, draft } = this.state;
-    // An amount that the person typed stays; an amount that Pantry gave changes.
     const quantity =
       draft.quantity === amountToCome(context, draft.purchase)
         ? amountToCome(context, purchase)
@@ -186,7 +184,6 @@ export class InventoryReceiptForm extends React.Component<Props, State> {
         this.receivedAt,
         unanswered?.number ?? (draft.slipNumber.trim() || this.deliveryNumber),
       );
-      // The same change again keeps its key, so Pantry makes it one time.
       const change = JSON.stringify(input);
       key =
         unanswered?.change === change
@@ -374,7 +371,6 @@ function stockText(): StockText {
   return STOCK_MESSAGES[portalLanguage()];
 }
 
-/** The only open purchase request is the delivery that most likely arrived. */
 function firstDraft(context: InventoryReceiptContext): Draft {
   const { purchases } = context;
   const purchase =
@@ -399,7 +395,6 @@ function purchaseEntry(
     : undefined;
 }
 
-/** What a purchase request still waits for, as the amount field takes it. */
 function amountToCome(context: InventoryReceiptContext, id: string): string {
   const entry = purchaseEntry(context, id);
   if (entry === undefined) return "";
@@ -410,11 +405,9 @@ function amountToCome(context: InventoryReceiptContext, id: string): string {
 function amountLeft(entry: PurchaseEntry): number {
   const rest =
     stockQuantity(entry.required).value - stockQuantity(entry.received).value;
-  // The engine writes at most six decimals.
   return Number(rest.toFixed(6));
 }
 
-/** A typed amount replaces the amount that Pantry gave. */
 function selectAmount(event: React.FocusEvent<HTMLInputElement>): void {
   event.currentTarget.select();
 }
@@ -457,10 +450,6 @@ function lotFields(
   );
 }
 
-/**
- * What the form sends: the delivery in the words of the person. Pantry reads
- * the position, the lot and each revision from the stock of that moment.
- */
 function receiptInput(
   context: InventoryReceiptContext,
   draft: Draft,
@@ -484,7 +473,6 @@ function receiptInput(
     inventoryItemId: context.inventoryItemId,
     locationId: context.locationId,
     quantity,
-    // With no code, the delivery number names the lot.
     lotCode: lots === null ? null : draft.lotCode.trim() || null,
     lotExpiresAt:
       lots === null || draft.expiry === ""
@@ -498,7 +486,6 @@ function receiptInput(
 
 type CommerceText = (typeof COMMERCE_MESSAGES)["en"];
 
-/** The open purchase requests of the item. Without one there is no choice. */
 function purchaseField(
   words: ReceiptText,
   commerce: CommerceText,

@@ -14,7 +14,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { chatText } from "./chat-messages";
 
-/** The text of a setup change card and of the answers to its actions. */
 export const CONFIGURATION_MESSAGES = defineMessages({
   en: {
     changeToConfirm: "Change to confirm",
@@ -173,10 +172,6 @@ function configurationRefusalText(code: unknown): string {
   );
 }
 
-/**
- * The reason of a card that settled with a refusal, or null for a code with
- * no sentence of its own: the card then shows only "Not changed".
- */
 export function settledRefusalText(code: string | null): string | null {
   return knownRefusalText(code);
 }

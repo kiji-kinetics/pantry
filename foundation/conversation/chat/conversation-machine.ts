@@ -16,19 +16,11 @@ import {
 
 type WorkMachine = typeof CONVERSATION_WORK_MACHINE;
 
-/**
- * The checks of the guarded moves. `now` dates the permission wait, and
- * `modelRouteAvailable` is what the caller read of the conversation's route.
- */
 type ConversationTransitionFacts = Readonly<{
   now: number;
   modelRouteAvailable: boolean;
 }>;
 
-/**
- * Whether `event` may move the work (Refactor 15, refactor 9). Every writer
- * of a guarded move asks this before it saves the conversation.
- */
 export function conversationTransition(
   work: ConversationWork,
   event: "expire_permission" | "block",
@@ -45,10 +37,6 @@ export function conversationTransition(
       });
 }
 
-/**
- * Whether the work waits for a person, so the Case's wake has nothing to
- * do: a chat with no queued message, a failed turn, or a permission wait.
- */
 export function conversationWorkAtRest(conversation: Conversation): boolean {
   switch (conversation.work.kind) {
     case "ready":
@@ -62,7 +50,6 @@ export function conversationWorkAtRest(conversation: Conversation): boolean {
   }
 }
 
-// The chat shows this sentence in the reader's language (`CHAT_TEXTS`, Plan 101).
 export const PERMISSION_EXPIRED_MESSAGE = CHAT_TEXTS.text(
   "The permission request expired after 24 hours. Retry to ask again.",
 );
@@ -70,11 +57,6 @@ export const PERMISSION_EXPIRED_MESSAGE = CHAT_TEXTS.text(
 export const MODEL_ROUTE_UNAVAILABLE_MESSAGE =
   "This conversation's AI connection is unavailable. Restore its connection, then retry.";
 
-/**
- * A permission wait that is 24 hours old reads as a failed turn. The read
- * moves it, so every reader sees the same expiry and a retry asks again;
- * the next save stores it. The failure is dated when the wait ended.
- */
 export function expirePermissionWait(
   conversation: Conversation,
   now: number,
@@ -96,7 +78,6 @@ export function expirePermissionWait(
   );
 }
 
-/** The failed work of `requestId`, with its failure in the timeline. */
 export function failConversationWork(
   conversation: Conversation,
   requestId: string,

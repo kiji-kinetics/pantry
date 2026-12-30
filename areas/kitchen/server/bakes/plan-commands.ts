@@ -1,6 +1,3 @@
-// The bake plan's reads and writes (Plan 106 phase 2). The Bakes page, the
-// agent's tools and the deadline card call these functions; each checks its
-// input and returns a Result. The rule itself is `bake-plan.ts`.
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -27,9 +24,7 @@ import {
 import { readBakeStockLevel, listBakeStockLevels } from "./records";
 import { readSellOutFacts, type SellOutBoardError } from "./sell-outs";
 
-/** The steps that the paid-off line reads: the last 16 weeks. */
 const STEP_WINDOW_MS = 16 * 7 * 86_400_000;
-/** The rule reads the last 4 same weekdays; the product curve, the last 8. */
 const PLAN_WINDOW_DAYS = 56;
 
 export async function readBakePlan(
@@ -47,10 +42,6 @@ type BakePlanReadInput = Readonly<{
   now: number;
 }>;
 
-/**
- * The bake plan with the last local date on which the café sold anything,
- * which the deadline card reads to stop for a quiet shop (D11).
- */
 export async function readBakePlanFacts(
   input: BakePlanReadInput,
 ): Promise<
@@ -85,7 +76,6 @@ export async function readBakePlanFacts(
     report,
     levels,
     money,
-    // Without the snapshot the plan has no shelf life and no price step.
     snapshot: snapshot.ok ? snapshot.value : null,
     hours,
     steps,
@@ -104,23 +94,16 @@ export type BakePlanWriteError = Readonly<{
   message: string;
 }>;
 
-// Each refusal of a plan write has its Japanese in `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
 function invalid(message: string): Result<never, BakePlanWriteError> {
   return { ok: false, error: { code: "bake_plan_invalid", message } };
 }
 
-/** A step id from the request's idempotency key, so that a repeat writes once. */
 export function planStepId(idempotencyKey: string, suffix = ""): string {
   return `step_${idempotencyKey.replace(/[^A-Za-z0-9_-]/gu, "").slice(0, 52)}${suffix}`;
 }
 
-/**
- * A person accepts a suggested level: the weekday's level changes from the
- * first date, and the step keeps its receipt. With `lower`, a second product
- * on the same oven gives oven time (D10) in the same answer.
- */
 export async function acceptBakePlanStep(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -178,7 +161,6 @@ export async function acceptBakePlanStep(
   return { ok: true, value: accepted };
 }
 
-/** A person dismisses a suggestion; it comes back after 4 more weeks. */
 export async function dismissBakePlanSuggestion(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -215,11 +197,6 @@ export async function dismissBakePlanSuggestion(
   return { ok: true, value: { until: until.toISOString().slice(0, 10) } };
 }
 
-/**
- * Keeps the receipt of a price step (D12) after the person opened the
- * Commerce price action; the owner or an admin approves that action on its
- * card. The paid-off line counts the step once the new price holds.
- */
 export async function recordBakePlanPriceStep(
   input: Readonly<{
     scope: OrganisationExecutionScope;

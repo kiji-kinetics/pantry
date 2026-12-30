@@ -111,11 +111,6 @@ function seed(lifecycle = "approved", inFlight = 0, settled = 0): void {
     .run(ORGANISATION);
 }
 
-/**
- * Evidence that the rail can carry this payout. Approval says a person agreed
- * to the economics; certification says Pantry has proof the rail works for this
- * account, currency and amount. Both are required to send.
- */
 function certify(maximumMinor = 100_000): void {
   database
     .prepare(
@@ -309,7 +304,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       ORGANISATION,
       "supplier_payable_1",
     );
-    // Held, so a second proposal cannot spend the same remaining balance.
     expect(payable?.inFlightMinor).toBe(10_000);
     expect(payable?.revision).toBe(2);
     const payout = await readSupplierPayout(
@@ -318,7 +312,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       "supplier_payout_1",
     );
     expect(payout?.stateKind).toBe("approval_pending");
-    // Nothing has been approved, so there is no digest to record yet.
     expect(payout?.approvalDigest).toBeNull();
   });
 
@@ -396,7 +389,6 @@ describe("supplier payout service", function payoutServiceSuite() {
     expect(again.ok === false && again.existing?.payoutId).toBe(
       "supplier_payout_1",
     );
-    // And it did not hold the money a second time.
     expect(
       (await readSupplierPayable(db, ORGANISATION, "supplier_payable_1"))
         ?.inFlightMinor,
@@ -433,7 +425,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       organisationId: ORGANISATION,
       payoutId: "supplier_payout_1",
       plan: PLAN,
-      // The same operator who proposed the destination.
       approverId: "operator_maker",
       approvalReceiptId: "receipt_1",
       executionDeadline: "2026-09-07T00:00:00Z",
@@ -516,8 +507,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       store,
       validate: VALID,
     });
-    // An interruption at the provider leaves a payout recovery can ask
-    // about, not one that still looks ready to send.
     expect(stateAtCallTime).toBe("submitting");
     expect(submitted.ok).toBe(true);
     expect(
@@ -604,7 +593,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       },
       validate: VALID,
     });
-    // An approval is a person agreeing; it is not evidence the rail works.
     expect(submitted).toEqual({ ok: false, error: "uncertified_rail" });
     expect(
       (await readSupplierPayout(db, ORGANISATION, "supplier_payout_1"))
@@ -656,7 +644,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       },
       validate: VALID,
     });
-    // The payout is 10,000; the rail was only proved to 5,000.
     expect(submitted).toEqual({ ok: false, error: "uncertified_rail" });
   });
 

@@ -1,6 +1,3 @@
-// The commerce parts of the responsibility scope of an agent area
-// (Refactor 17). The port is data/agent-operations/scope-commerce.ts, and
-// the Worker registers this implementation.
 import {
   parseCommerceListEntryRef,
   parseCommerceRelationshipRef,

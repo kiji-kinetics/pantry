@@ -25,17 +25,11 @@ import {
 } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
-/**
- * The steps that every café counter route shares (Plan 90): the merchant
- * context, the mutation boundary and its receipt, and the error answers.
- */
-
 type CommerceClientError = Extract<
   CounterRegisterFailure,
   Readonly<{ kind: "commerce" }>
 >["error"];
 
-/** The merchant context of a read, after the role check. */
 export async function beginRead(
   request: Request,
   env: Env,

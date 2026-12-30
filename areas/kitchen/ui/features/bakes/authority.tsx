@@ -10,14 +10,6 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { BAKES_MESSAGES } from "./bakes-messages";
 import { refusalText, saveBakeAuthority } from "./requests";
 
-/**
- * The authority of the bake runs at each kitchen location (Plan 24 S5). In
- * shadow mode, the default, an approved bake only watches the cobots: the
- * controller runs the bake from its own script, and the run shows the planned
- * and the observed times. In approval mode an approved bake sends its tasks.
- * An admin or the owner changes the mode; every other member reads it.
- */
-
 const MODES: readonly BakeAuthorityMode[] = ["shadow", "approval"];
 
 export function BakeAuthorityList(

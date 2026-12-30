@@ -25,7 +25,6 @@ type SessionCutoverWork = {
   readonly scheduledTasks: number;
   readonly activeHarnessLeases: number;
   readonly expiredHarnessLeases: number;
-  /** Checkpoints whose payload the archive does not hold yet. */
   readonly unpublishedCheckpoints: number;
 };
 

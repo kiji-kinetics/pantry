@@ -13,17 +13,6 @@ import { parseNativeContinuation } from "@kiji-kinetics/production-simulation/re
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The one-shot jobs of the engine worker (Refactor 16, step 5): a robot
- * comparison, a workcell transfer, an oven loading or cycle, and a
- * continuation from a handoff. Each one is a host program in the persistent
- * module, advanced in bounded calls, so the job reports its step and stops
- * at a step boundary. The worker and its module stay for the next job.
- *
- * This code runs inside the execution worker. It prepares a job as the
- * earlier one-shot worker did, so each job keeps its requests and results.
- */
-
 type JobMode =
   "transfer" | "oven-cycle" | "rack-cycle" | "loading" | "oven-handoff";
 
@@ -48,7 +37,6 @@ export type JobTask =
       rackCase: "nominal" | "slip";
     }>;
 
-/** The host protocol as text, and the module's file system. */
 export type ProgramHost = Readonly<{
   exchange(command: string): Promise<string>;
   readFile(path: string): Uint8Array;
@@ -57,11 +45,8 @@ export type ProgramHost = Readonly<{
 type Program = Readonly<Record<string, unknown>>;
 
 type Job = {
-  /** The request the job's first recording must carry. */
   request: PhysicsRequest;
-  /** Waits for `start`; null after it. */
   program: Program | null;
-  /** A reply that arrived with the opening (a comparison opens at once). */
   opened: unknown;
   startedAt: number;
 };
@@ -79,12 +64,6 @@ export type JobReply =
       kind: "job-completed";
       job: string;
       attemptId: string;
-      /**
-       * The recording as parsePhysicsReplay accepted it in this worker, so
-       * the page neither hashes nor parses it (Refactor 16, step 11). A
-       * handoff job sends the handoff file instead: its parsed form carries
-       * a brand that a structured clone drops, so the page parses it.
-       */
       recording: PhysicsReplay | null;
       handoffText: string | null;
       recordingDigest: string;
@@ -100,10 +79,8 @@ function refused(reason: string, detail: unknown): JobReply {
   return { kind: "refused", reason, detail };
 }
 
-/** The module itself failed (a Wasm trap). Its worlds can be damaged. */
 class HostFault extends Error {}
 
-/** A refusal; after a host fault the page starts a new module. */
 function refusal(error: unknown): JobReply {
   return error instanceof HostFault
     ? refused("host_fault", error.message)
@@ -143,7 +120,6 @@ export class EnginePrograms {
     return raw.reply;
   }
 
-  /** Prepares a job. Its request goes to the page before any step runs. */
   async open(job: string, input: unknown): Promise<JobReply> {
     if (this.jobs.has(job)) return refused("job_open", null);
     try {
@@ -156,7 +132,6 @@ export class EnginePrograms {
     }
   }
 
-  /** Runs the job's first call after the page accepted its request. */
   async start(job: string): Promise<JobReply> {
     const found = this.jobs.get(job);
     if (found === undefined) return refused("unknown_job", null);
@@ -182,7 +157,6 @@ export class EnginePrograms {
     );
   }
 
-  /** Ends a job at its present step boundary. The module stays. */
   async close(job: string): Promise<JobReply> {
     this.jobs.delete(job);
     await this.program({ op: "close", job }).catch(discard);
@@ -258,7 +232,6 @@ export class EnginePrograms {
     });
     if (generated.kind !== "prepared" || !isRecord(generated.request))
       throw new Error("The browser controller returned an invalid request.");
-    // A cross-cell human boundary already binds this request to accepted evidence.
     const executable = {
       ...generated.request,
       runId: source.runId,
@@ -281,7 +254,6 @@ export class EnginePrograms {
     };
   }
 
-  /** A comparison opens its cell at once: the cell builds the request. */
   private async selection(
     job: string,
     task: Variant<JobTask, "selection">,
@@ -360,10 +332,6 @@ export class EnginePrograms {
     };
   }
 
-  /**
-   * The cell that the controller prepares, from the model that the request
-   * names in the assets of this bundle. The browser has no pan staging cell.
-   */
   private async cellFor(source: PhysicsRequest): Promise<string> {
     this.manifestHash ??= await sha256Hex(this.host.readFile(MANIFEST));
     const cell = await physicsCellOf(source, this.manifestHash);
@@ -373,7 +341,6 @@ export class EnginePrograms {
       throw new Error(
         "The request model does not match the pinned browser assets.",
       );
-    // The controller names the fault cells without their "combined-" / "oven-" stem.
     return cell
       .replace(/^combined-/u, "")
       .replace(/^spanner-oven-(blocked|unreachable)-rack$/u, "spanner-$1-rack");
@@ -382,7 +349,6 @@ export class EnginePrograms {
 
 function discard(): void {}
 
-/** A failed program call, as a reply: a fault stays a fault. */
 function fault(error: unknown): unknown {
   return error instanceof HostFault
     ? error
@@ -475,7 +441,6 @@ function continuation(task: Variant<JobTask, "continuation">): Job {
   };
 }
 
-/** The checked result of a finished program, as the page reads it. */
 async function completed(
   job: string,
   found: Job,

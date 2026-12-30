@@ -1,6 +1,3 @@
-// The messages between the page and the payment frame. The frame takes a
-// message only in exactly the form below. The page takes what it needs of it,
-// because the frame can be newer. transport.ts checks who sent it.
 import {
   atLeast,
   exactly,
@@ -24,7 +21,6 @@ import {
 } from "./methods.ts";
 import { parseTheme, type CheckoutTheme } from "./theme.ts";
 
-/** The width that the frame is designed for. A narrow page gives it less. */
 export const FRAME_WIDTH = 440;
 
 const LAYOUTS = ["list", "accordion", "tabs"] as const;
@@ -39,20 +35,15 @@ export type CheckoutLocale = (typeof LOCALES)[number];
 export type OpenMessage = {
   readonly type: "open";
   readonly checkoutId: string;
-  /** The buyer session's token. The frame sends it to the engine only. */
   readonly token: string;
-  /** `headless`: the page draws the list and each next step. */
   readonly presentation: Presentation;
   readonly layout: CheckoutLayout;
-  /** The order of the methods and a subset of them, or null for all. */
   readonly methods: readonly CheckoutMethod[] | null;
   readonly theme: CheckoutTheme;
   readonly locale: CheckoutLocale;
-  /** What the page knows of the buyer, for the fields of a method. */
   readonly payer: Payer;
 };
 
-/** What the page asks of a headless frame. */
 export type PageCommand =
   | {
       readonly type: "select";
@@ -61,7 +52,6 @@ export type PageCommand =
     }
   | { readonly type: "pay" };
 
-/** The placed order, with the token that reads it. */
 export type PlacedOrder = {
   readonly orderId: string;
   readonly recoveryToken: string;
@@ -74,17 +64,8 @@ const FAIL_REASONS = [
   "payment_received",
   "unavailable",
 ] as const;
-/**
- * Why the checkout cannot be paid. `payment_received`: the shop has the
- * money, and its staff look at it, so the buyer must not pay again.
- */
 export type FailReason = (typeof FAIL_REASONS)[number];
 
-/**
- * Where the checkout stands. `submitting`: the provider takes the payment
- * now. `confirming`: the frame waits for the provider's answer. `pending`: the
- * payment waits for longer, for example at a store.
- */
 export type CheckoutStatus =
   | { readonly kind: "open" | "submitting" | "confirming" | "pending" }
   | { readonly kind: "paid"; readonly order: PlacedOrder }
@@ -103,7 +84,6 @@ export type CheckoutSummary = {
     readonly quantity: number;
     readonly lineTotalMinor: number;
   }[];
-  /** What is added to the lines; `stored_value` is what pays a part of them. */
   readonly charges: readonly {
     readonly kind: ChargeKind;
     readonly amountMinor: number;
@@ -113,28 +93,23 @@ export type CheckoutSummary = {
 export type FrameMessage =
   | { readonly type: "size"; readonly height: number }
   | { readonly type: "status"; readonly status: CheckoutStatus }
-  /** The buyer pressed the close button or the done button. */
   | { readonly type: "close" }
-  /** Headless: the checkout and its methods, after the frame read them. */
   | {
       readonly type: "methods";
       readonly summary: CheckoutSummary;
       readonly methods: readonly MethodOption[];
     }
-  /** Headless: a next step that the page draws. */
   | {
       readonly type: "next_step";
       readonly method: CheckoutMethod;
       readonly step: NextStep;
     }
-  /** Headless: the last command did not work. */
   | {
       readonly type: "error";
       readonly code: string;
       readonly message: string | null;
     };
 
-/** A buyer session's token is a signed text: longer than the other fields. */
 const MAX_TOKEN = 8192;
 
 function oneOf<T extends string>(
@@ -144,7 +119,6 @@ function oneOf<T extends string>(
   return values.some((known) => known === value);
 }
 
-/** The known fields of a payer, as short texts. Everything else is dropped. */
 function parsePayer(input: unknown): Payer {
   if (typeof input !== "object" || input === null) return {};
   const known = input as Readonly<Record<string, unknown>>;
@@ -205,11 +179,6 @@ export function parseCommand(value: unknown): PageCommand | null {
     : null;
 }
 
-/**
- * A message of the frame, as the page accepts it. The frame can be newer than
- * the page: an unknown field, method or charge is left out, and an unknown
- * reason is `unavailable`.
- */
 export function parseFrameMessage(value: unknown): FrameMessage | null {
   const message = atLeast(value, ["type"]);
   switch (message?.type) {
@@ -336,7 +305,6 @@ function isPayerField(value: unknown): value is PayerField {
   return oneOf(PAYER_FIELDS, value);
 }
 
-/** A method that needs an unknown detail is left out: nobody could give it. */
 function parseMethodOption(value: unknown): MethodOption | null {
   const option = atLeast(value, ["method", "fields"]);
   return isCheckoutMethod(option?.method) && listOf(option.fields, isPayerField)

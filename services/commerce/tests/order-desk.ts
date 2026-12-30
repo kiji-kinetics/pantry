@@ -1,6 +1,3 @@
-// The staff and buyer helpers that the state machine conformance journeys
-// share (Plan 77 step 1): orders placed at the storefront, and the staff
-// commands that move them.
 import type {
   CommerceAdminClient,
   CommerceStorefrontClient,
@@ -24,7 +21,6 @@ export type PlacedOrder = Readonly<{
   recoveryToken: string;
 }>;
 
-/** A buyer pays at the storefront and keeps the order link. */
 export async function placeAtStorefront(
   client: CommerceStorefrontClient,
   name: string,
@@ -36,7 +32,6 @@ export async function placeAtStorefront(
   return { ...placement, orderId };
 }
 
-/** Staff commands on orders, with the revisions read from the snapshot. */
 export class OrderDesk extends StaffDesk {
   constructor(admin: CommerceAdminClient, prefix: string) {
     super(admin, prefix);
@@ -80,7 +75,6 @@ export class OrderDesk extends StaffDesk {
     return required(this.admin.readOrderChanges(merchantId, orderId));
   }
 
-  /** The order's first payment: the one its checkout took. */
   async #firstPayment(orderId: string) {
     const later = new Set(
       (await this.changes(orderId)).changes.flatMap((change) =>
@@ -128,7 +122,6 @@ export class OrderDesk extends StaffDesk {
     );
   }
 
-  /** Cancels an order; `none` closes one that is refunded in full. */
   async cancel(orderId: string, refund?: "none") {
     const payment = await this.#firstPayment(orderId);
     return this.edit(
@@ -178,7 +171,6 @@ export class OrderDesk extends StaffDesk {
     );
   }
 
-  /** A refund of the named line amounts, with no tax, duty or shipping. */
   async refundLines(
     orderId: string,
     refundAttemptId: string,
@@ -211,7 +203,6 @@ export class OrderDesk extends StaffDesk {
     );
   }
 
-  /** A refund of one line amount and its tax named separately. */
   async refundWithTax(
     orderId: string,
     orderLineId: string,
@@ -270,7 +261,6 @@ export class OrderDesk extends StaffDesk {
     );
   }
 
-  /** Refunds the whole first payment of an order: each line and its tax. */
   async refundAll(orderId: string, refundAttemptId: string) {
     const order = await this.order(orderId);
     const payment = await this.#firstPayment(orderId);

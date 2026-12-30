@@ -68,32 +68,23 @@ import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/acto
 
 const EMAIL_DRAFT_ID = "active";
 
-/**
- * The changes of the draft by an operation (FND-12): a list of passages that
- * the room replaces as one change, or the undo of one such change.
- */
 export type EmailDraftChange = Readonly<{
   change:
     | Readonly<{ kind: "edit"; edits: readonly EmailDraftPassage[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the room names it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
-/** `index`: the change of the list that the draft refused. */
 type EmailDraftChangeError = Readonly<{
   code: EmailDraftFailureCode | "passage_conflict" | "edit_missing";
   index?: number;
 }>;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
-/** The one email draft of an Organisation, as the records of its changes name it. */
 const EMAIL_DRAFT = { kind: "email_draft", key: "active" } as const;
 
 export type EmailDraftRead =
@@ -134,7 +125,6 @@ type EmailDraftRoom = CollaborationRoom<
   EmailDraftDoc
 >;
 type StoredEmailDraft = Readonly<{ document: EmailDraftDoc; revision: number }>;
-/** The stored form of the whole draft. */
 type EmailDraftState = Extract<
   ReturnType<EmailDraftDoc["state"]>,
   { ok: true }
@@ -153,7 +143,6 @@ export class EmailDraftRooms {
     createEmailDraftSchema(ctx.storage.sql);
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -201,7 +190,6 @@ export class EmailDraftRooms {
         reviewedAt: Date.now(),
         draft: stored.value.document.read(),
       };
-      // Only the latest review snapshot stays.
       this.#storage.sql.exec("DELETE FROM email_draft_review");
       this.#storage.sql.exec(
         `INSERT INTO email_draft_review
@@ -336,13 +324,6 @@ export class EmailDraftRooms {
     return readEmailDraftSnapshot(this.#storage.sql);
   }
 
-  /**
-   * A change by an operation (FND-12): the room replaces each passage of the
-   * list, or none. Open pages show it at once, with the agent at the field of
-   * the last change. Each change that writes has a record, which its undo
-   * reads. The same list a second time, with nothing changed after the first,
-   * writes nothing.
-   */
   async change(
     organisationId: OrganisationId,
     input: EmailDraftChange,
@@ -360,8 +341,6 @@ export class EmailDraftRooms {
     >
   > {
     const { change } = input;
-    // An undo starts no draft: an Organisation with none has no change to
-    // take back.
     if (change.kind === "edit") {
       const created = this.#storage.transactionSync(
         initializeEmailDraft.bind(null, this.#storage.sql, input.userId),
@@ -682,10 +661,6 @@ function readEmailDraftSnapshot(
   }
 }
 
-/**
- * One change of an operation, inside the room: the passages of a list as one
- * update, or the undo of the change that a record names.
- */
 function applyEmailChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -727,9 +702,6 @@ function applyEmailChange(
                 EmailDraftUpdate | null,
                 EmailDraftChangeError
               > => {
-                // The same list, and nobody changed the draft after it: the
-                // call wrote already. A passage that its new text holds
-                // would be replaced a second time.
                 const repeated = repeatedDraftEdit(sql, {
                   document: EMAIL_DRAFT,
                   inputDigest,

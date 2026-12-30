@@ -15,7 +15,6 @@ import type {
   MailboxSetupRequest,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
-/** The results of the mailbox and email review actions. */
 const MESSAGES = defineMessages({
   en: {
     nowReads: (agent: string, address: string) =>
@@ -66,16 +65,10 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The result text in the Portal's language at the time of the action. */
 function mailboxActionMessages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/**
- * The Gmail and Google Drive cards state what the sign-in allows, as
- * the consent sheet does, so their buttons open the provider without the
- * consent sheet in between.
- */
 export async function connectGmail(
   context: IntegrationsRouteMutationContext,
 ): Promise<void> {
@@ -119,11 +112,6 @@ export async function connectWhatsApp(
   );
 }
 
-/**
- * Makes each change that the mailbox's setup names, and records the
- * acceptance of the model's terms. With `turnOn`, it then turns the mailbox
- * on with the server's default limits.
- */
 export async function setUpMailbox(
   context: IntegrationsRouteMutationContext,
   request: MailboxSetupRequest,

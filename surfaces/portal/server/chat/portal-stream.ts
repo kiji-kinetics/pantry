@@ -38,7 +38,6 @@ import { parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { authorizeSessionTurnOrigin } from "@kiji-kinetics/conversation/chat/turn-access";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
 type StreamInput = {
@@ -175,8 +174,6 @@ async function runPortalChatStream(
         return;
       }
       if (work.kind === "awaiting_permission") {
-        // The run waits for a person, which can take longer than a stream
-        // lives. The Portal resumes it and then follows the new stream.
         await writeRecord(writer, input.afterSequence, {
           kind: "paused",
           sequence: terminalSequence(input.afterSequence, step),
@@ -347,9 +344,7 @@ async function cancelTurnReplayReader(
 ): Promise<void> {
   try {
     await reader.cancel();
-  } catch {
-    // An interrupted Actor may already have rejected its stream.
-  }
+  } catch {}
 }
 
 async function openTurnReplay(
@@ -715,7 +710,5 @@ async function writeRecord(
 async function closeWriter(writer: Writer): Promise<void> {
   try {
     await writer.close();
-  } catch {
-    // The browser may close a stream after navigation or reconnection.
-  }
+  } catch {}
 }

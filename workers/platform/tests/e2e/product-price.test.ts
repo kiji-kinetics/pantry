@@ -1,13 +1,3 @@
-// The price of a product (Plan 200 wave 3) on the production Worker and
-// Commerce. Staff read the price and cannot change it. The owner changes it on
-// the Products page, and the same price again writes nothing. A page that read
-// an older price, a product that the shop does not sell and a wrong variant
-// are refused in words. The Portal chat agent asks for the right one time and
-// then stages the change: nobody pays the new price before an owner or an
-// admin confirms the card, and the second admin can be that person. A card
-// whose price changed in between runs nothing and shows the price of now.
-// The activity tells each change one time. Only the model answers from a
-// script. The artifact is `output/operations/product-price.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -74,7 +64,6 @@ async function productPriceJourney(): Promise<void> {
     ),
   );
 
-  /** The products as the Products page reads them, for this person. */
   const products = async (person: Member): Promise<readonly Product[]> => {
     const read = await send(
       `${controlBase(fixture.organisationId)}/reads/inventory.read`,
@@ -106,7 +95,6 @@ async function productPriceJourney(): Promise<void> {
     );
   };
   const all = await products(owner);
-  // A product with one variant, so that the page and the agent name no variant.
   const product = all.find(
     (each) =>
       all.filter(({ productId }) => productId === each.productId).length === 1,
@@ -130,7 +118,6 @@ async function productPriceJourney(): Promise<void> {
   const change = (person: Member, body: Record<string, unknown>) =>
     operate(fixture, person, OPERATION, body);
 
-  // 1. Staff read the price. Staff and a viewer cannot change it.
   expect(await priceOf(staff)).toBe(first);
   for (const person of [staff, viewer])
     expect((await change(person, input(first + 10))).body).toMatchObject({
@@ -138,8 +125,6 @@ async function productPriceJourney(): Promise<void> {
     });
   expect(await priceOf(staff)).toBe(first);
 
-  // 2. The owner changes it on the page, and staff see the new price. The
-  //    same price again is no second change.
   const raised = await change(owner, input(first + 40));
   expect(raised.status, JSON.stringify(raised.body)).toBe(200);
   expect(raised.body).toMatchObject({
@@ -156,8 +141,6 @@ async function productPriceJourney(): Promise<void> {
     outcome: { changed: false, amountMinor: first + 40 },
   });
 
-  // 3. A page that read an older price, a product that the shop does not
-  //    sell and a wrong variant are refused, and nothing changes.
   const stale = await change(
     owner,
     input(first + 90, { expectedOfferRevision: 999_999 }),
@@ -178,9 +161,6 @@ async function productPriceJourney(): Promise<void> {
   expect(JSON.stringify(wrongVariant.body)).toContain(product.variantId);
   expect(await priceOf(staff)).toBe(first + 40);
 
-  // 4. The agent has no right to change a price. It asks once, the owner
-  //    allows it, and the change waits on a card. Staff get no card, and
-  //    nobody pays the new price before the second admin confirms it.
   scripts.REPRICE = {
     tool: "product_price_change",
     args: input(first + 100),
@@ -225,9 +205,6 @@ async function productPriceJourney(): Promise<void> {
   await agentKnowsTheEnd(owner, firstChat);
   expect(await priceOf(staff)).toBe(first + 100);
 
-  // 5. The agent stages a second price. Before the answer, the admin changes
-  //    the price on the page. The card then runs nothing: it shows the price
-  //    of now, and the owner answers again.
   scripts.SECONDPRICE = {
     tool: "product_price_change",
     args: input(first + 200),
@@ -258,9 +235,6 @@ async function productPriceJourney(): Promise<void> {
   await agentKnowsTheEnd(owner, secondChat);
   expect(await priceOf(staff)).toBe(first + 200);
 
-  // 6. Each change has one line, and a refused step says that nothing
-  //    changed. The history of the prices tells each change one time: the
-  //    receipt of the shop for the same change is no second entry.
   const lines = {
     page: await activityCounts(fixture, "page"),
     agent: await activityCounts(fixture, "agent"),
@@ -287,7 +261,6 @@ async function productPriceJourney(): Promise<void> {
     },
   };
   await chatDirect(fixture, owner, "HISTORY");
-  // The shop made the offer before the journey changed its price.
   const history = linesIn(journey.outputs.HISTORY ?? "").filter(
     (line) => Date.parse(String(line.at)) >= opened,
   );
@@ -298,7 +271,6 @@ async function productPriceJourney(): Promise<void> {
     ["page", OPERATION],
     ["page", OPERATION],
   ]);
-  // The agent got one turn for each of its two cards.
   expect(followUps).toEqual(
     Array.from({ length: 2 }, () =>
       expect.stringContaining("the change happened"),

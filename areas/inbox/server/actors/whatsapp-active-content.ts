@@ -1,17 +1,6 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { decodeBase64, encodeBase64 } from "@kiji-kinetics/std";
 
-/**
- * Application encryption for the temporary WhatsApp active envelope and
- * proposal bodies. The key is derived per organisation and phone-number account
- * from the deployment data-encryption root, and every ciphertext is bound by
- * AAD to its Case and its exact slot, so a row cannot be replayed into a
- * different Case, message, or proposal version.
- *
- * This is the only place WhatsApp customer text is turned into bytes at rest.
- * Deleting the row deletes the content; there is no second copy.
- */
-
 type WhatsAppContentSlot =
   | { readonly kind: "message"; readonly providerMessageId: string }
   | {
@@ -42,12 +31,6 @@ export type WhatsAppContentCipher = {
     slot: WhatsAppContentSlot,
     sealed: Readonly<{ nonceB64: string; ciphertextB64: string }>,
   ): Promise<Result<string, WhatsAppContentError>>;
-  /**
-   * A keyed digest of message text, for the durable metadata record. A bare
-   * SHA-256 of a short customer message is trivially recoverable by guessing,
-   * so the durable record would become a way back to content the envelope
-   * had already deleted. Plan 32 asks for keyed digests for exactly this.
-   */
   digest(plaintext: string): Promise<string>;
 };
 

@@ -34,7 +34,6 @@ const PAYOUTS = 50;
 const EVENTS = 40;
 const ATTEMPTS = 20;
 
-/** The page shows the figures only to a person with a payout read grant. */
 const NO_GRANT = {
   kind: "closed",
   capability: CAPABILITY_KEYS.commerceSupplierPayoutRead,
@@ -43,9 +42,7 @@ const NO_GRANT = {
 const PAYOUT = {
   payoutId: RECORD_ID,
   supplierId: RECORD_ID,
-  /** What the shop owes, which this payout pays. */
   payableId: RECORD_ID,
-  /** The bank service that sends the money. */
   rail: oneOf(["gmo_aozora_private", "wise_enterprise_payouts"]),
   currency: CODE_WORD,
   amountMinor: Type.Integer(),
@@ -55,7 +52,6 @@ const PAYOUT = {
 };
 
 const EVENT = Type.Object({
-  /** What the bank service reported. */
   reported: CODE_WORD,
   status: oneOf(["pending", "applied", "conflict"]),
   rail: PAYOUT.rail,
@@ -65,7 +61,6 @@ const EVENT = Type.Object({
   receivedAt: ISO_TIME,
 });
 
-/** The payouts to suppliers, as the Payouts page lists them. */
 export const supplierPayoutsRead = defineRead({
   id: "supplier_payouts.read",
   title: { en: "Payouts to suppliers", ja: "仕入先への支払い" },
@@ -130,7 +125,6 @@ export const supplierPayoutsRead = defineRead({
   },
 });
 
-/** One payout with the record that its page shows and exports. */
 export const supplierPayoutRead = defineRead({
   id: "supplier_payout.read",
   title: { en: "One payout to a supplier", ja: "仕入先への支払いの詳細" },
@@ -149,7 +143,6 @@ export const supplierPayoutRead = defineRead({
   subject: ({ payoutId }) => ({ type: "supplier_payouts", id: payoutId }),
   view: Type.Object({
     payout: Type.Object(PAYOUT),
-    /** Only the last characters of the account. */
     maskedDestination: orNull(writtenText("member", 120)),
     sent: Type.Object(
       boundedList(

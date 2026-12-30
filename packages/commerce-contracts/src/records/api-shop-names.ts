@@ -1,7 +1,3 @@
-// Shop names (Plan 40B phase 2). A storefront may hold one short name, such
-// as `nuki`, and a shop site serves it at `nuki.menu.<domain>`. A name
-// belongs to one storefront for good: a storefront that takes a new name
-// keeps its earlier ones, so a printed QR code never opens another shop.
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 import { normalizedTextSchema } from "./fields.ts";
@@ -13,13 +9,8 @@ import {
 
 const text = normalizedTextSchema;
 
-/** The most names one storefront may ever hold, its current one included. */
 export const COMMERCE_SHOP_NAME_LIMIT = 5;
 
-/**
- * Names that a shop may not take: the hosts of the services themselves and
- * the names that a person would take for one of them.
- */
 const COMMERCE_RESERVED_SHOP_NAMES: ReadonlySet<string> = new Set([
   "about",
   "abuse",
@@ -77,12 +68,6 @@ const COMMERCE_RESERVED_SHOP_NAMES: ReadonlySet<string> = new Set([
   "www",
 ]);
 
-/**
- * Why a name is refused, or undefined for a name that a shop may take: 3 to
- * 30 lowercase letters, digits and single hyphens, starting with a letter
- * and ending with a letter or digit. "xn--" names cannot occur, because two
- * hyphens in a row are refused.
- */
 export function commerceShopNameProblem(
   name: string,
 ): "format" | "reserved" | undefined {
@@ -94,10 +79,6 @@ function shopNameError(): string {
   return "is not a shop name";
 }
 
-/**
- * A name in a record. The reserved list may grow, so a record accepts a
- * name of the right form that a later list reserves.
- */
 const commerceShopNameSchema = Type.Refine(
   Type.String(),
   isShopNameForm,
@@ -108,29 +89,21 @@ function isShopNameForm(value: string): boolean {
   return commerceShopNameProblem(value) !== "format";
 }
 
-/** A storefront's shop names, for its merchant. */
 const commerceStorefrontShopNameV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.storefront-shop-name.v1"),
   merchantId: text,
   storefrontId: text,
   name: Type.Union([commerceShopNameSchema, Type.Null()]),
-  /** The names that the storefront held before, oldest first. */
   previousNames: ImmutableArray(commerceShopNameSchema),
 });
 export type CommerceStorefrontShopNameV1 = Static<
   typeof commerceStorefrontShopNameV1Schema
 >;
 
-/** The body of `PUT .../storefronts/:storefrontId/shop-name`. */
 const setCommerceStorefrontShopNameV1Schema = ReadonlyStrictObject({
   name: textLimit(Type.String({ maxLength: 64 })),
 });
 
-/**
- * What a change answers. A refusal is an answer, not an error: the name is
- * of the wrong form, reserved, another shop's, or one more than the
- * storefront may hold.
- */
 const commerceStorefrontShopNameChangeV1Schema = Type.Union([
   ReadonlyStrictObject({
     schemaVersion: Type.Literal("commerce.storefront-shop-name-change.v1"),
@@ -152,13 +125,11 @@ export type CommerceStorefrontShopNameChangeV1 = Static<
   typeof commerceStorefrontShopNameChangeV1Schema
 >;
 
-/** The public answer for one name: the storefront that a shop site opens. */
 const commerceShopNameV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.shop-name.v1"),
   name: commerceShopNameSchema,
   merchantId: text,
   storefrontId: text,
-  /** False for an earlier name; a shop site then moves to `currentName`. */
   current: Type.Boolean(),
   currentName: commerceShopNameSchema,
 });

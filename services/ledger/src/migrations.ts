@@ -1,16 +1,3 @@
-// The migrations of a set of books (Plan 110). Each books object holds its
-// own SQLite, so each object migrates by itself, on its first call after a
-// release. The steps run in the order of their versions, each in one
-// transaction with the new version: a step that fails leaves the books at the
-// version before it, and the call fails. A call on current books reads the
-// version and writes nothing.
-//
-// A step only adds: a table, a column with a default, an index, a trigger.
-// So a Worker rolled back to an older release still reads newer books. The
-// triggers refuse each change of a posted row, so the one way to fill a new
-// column of an immutable table is `backfill`: it drops the triggers of that
-// table, runs one statement and makes them again, inside the transaction of
-// the step. No other code drops a trigger.
 import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
 import { LEDGER_CLOSE_OWNER_COLUMNS } from "./close-owner.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
@@ -26,7 +13,6 @@ import { sqlNumber, sqlRows } from "./sql.ts";
 import { LEDGER_YEAR_TABLE } from "./years.ts";
 
 type LedgerMigrationTools = Readonly<{
-  /** Runs `statement` on posted rows of `table`, in this step only. */
   backfill(
     table: LedgerImmutableTable,
     statement: string,
@@ -40,7 +26,6 @@ export type LedgerMigration = Readonly<{
   run(sql: SqlStorage, tools: LedgerMigrationTools): void;
 }>;
 
-/** The released steps, in order. The first has the version after the baseline. */
 export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [
   {
     version: 2,
@@ -50,8 +35,6 @@ export const LEDGER_MIGRATIONS: readonly LedgerMigration[] = [
     },
   },
   {
-    // The counterparty of an entry, for the account of a known supplier and
-    // the document search; the pixel count of a photo, for the mark `copy`.
     version: 3,
     name: "receipts",
     run(sql) {
@@ -65,18 +48,12 @@ CREATE INDEX ledger_entry_counterparty ON ledger_entry (counterparty, book_date)
     version: 4,
     name: "revision",
     run(sql) {
-      // The count of the changes of the books: a page of an export checks
-      // that the books did not change since its first page.
       sql.exec(
         "ALTER TABLE ledger_life ADD COLUMN revision INTEGER NOT NULL DEFAULT 0",
       );
     },
   },
   {
-    // The registration number of the counterparty (a T-number in Japan),
-    // as its document prints it: an app finds a known supplier by it when
-    // the name on a receipt is spelled another way. Null for each entry
-    // and draft before this step.
     version: 5,
     name: "registration",
     run(sql) {
@@ -87,10 +64,6 @@ CREATE INDEX ledger_entry_registration ON ledger_entry (registration_number, boo
     },
   },
   {
-    // The open items (Plan 110, 1A point 1): the append-only links of a
-    // clearing line to the line that it clears. And the document versions:
-    // the document that a new file replaces, one replacement for each
-    // document. A nullable column needs no backfill.
     version: 6,
     name: "open_items",
     run(sql) {
@@ -102,10 +75,6 @@ CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces
     },
   },
   {
-    // The fixed entries (Plan 110 phase 6): a contract that posts the same
-    // entry each month, and the rows of a loan's repayment schedule. The
-    // terms and the rows never change; only the end of a fixed entry
-    // writes its state, one time. New tables need no backfill.
     version: 7,
     name: "fixed_entries",
     run(sql) {
@@ -113,10 +82,6 @@ CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces
     },
   },
   {
-    // The month close (Plan 110 phase 7): the source kinds that a closing
-    // month takes, and the proof that a closed month keeps (the figures
-    // that the app checked). A month row is not immutable, and a nullable
-    // column needs no backfill.
     version: 8,
     name: "month_close",
     run(sql) {
@@ -126,10 +91,6 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
     },
   },
   {
-    // The statements (Plan 110 phase 7, part 2): the accounts with
-    // statements, each statement line one time (a unique index), the files
-    // that the books read, and the matches of a line to its entries. New
-    // tables need no backfill.
     version: 9,
     name: "statements",
     run(sql) {
@@ -137,11 +98,6 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
     },
   },
   {
-    // The year end (Plan 113 phase 2): the fixed assets with the terms of
-    // their write-off, and the closed business years with their proof. The
-    // terms of an asset never change; only its retirement writes its
-    // state, one time. A year row comes with the close and never changes.
-    // New tables need no backfill.
     version: 10,
     name: "year_end",
     run(sql) {
@@ -151,11 +107,6 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
     },
   },
   {
-    // The fixes of Plan 113: the month that the business began, when it is
-    // before the books (a business year counts its months from it; books of
-    // before have none, so their years count from the first month of the
-    // books, as before), and the 改定取得価額 of an asset from before the
-    // books, a term that never changes like the others.
     version: 11,
     name: "business_start",
     run(sql) {
@@ -169,10 +120,6 @@ BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`);
     },
   },
   {
-    // The owner of a month close (Plan 110 phase 7, close-owner.ts): the
-    // key of the attempt that holds a closing month and the time it began.
-    // A month row is not immutable, and a nullable column needs no backfill:
-    // a month that closes from before this step takes the next attempt.
     version: 12,
     name: "close_owner",
     run(sql) {
@@ -187,7 +134,6 @@ type LedgerMigrationResult = Readonly<{
   applied: readonly number[];
 }>;
 
-/** Brings the books to the last version of `migrations`. */
 export function migrateBooks(
   storage: DurableObjectStorage,
   migrations: readonly LedgerMigration[],

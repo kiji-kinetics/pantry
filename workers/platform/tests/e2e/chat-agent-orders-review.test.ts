@@ -1,10 +1,3 @@
-// Plan 98 Slice 3, item 7 (FND-09): Sous Chef works Orders › Needs review
-// as staff do. In a Slack thread it reads the review list and proposes the
-// resolution of a payment that placed no order; in another it reads a
-// konbini order and proposes the record of a refund that staff made in
-// KOMOJU. Each change waits for the owner's step-up approval, and the owner's
-// approval applies it. When the person is only a viewer, the agent reads no
-// review list and proposes nothing. Only the model answers from a script.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -48,7 +41,6 @@ type Script = {
   captureRevision: number;
   orderId: string;
   orderRevision: number;
-  /** The output of each tool call, in order. */
   outputs: string[];
 };
 
@@ -66,7 +58,6 @@ it(
       orderRevision: 0,
       outputs: [],
     };
-    // Slack's private refusal to a person whom Pantry does not admit.
     const refusals: string[] = [];
     network.use(
       http.post(
@@ -99,7 +90,6 @@ it(
       orderRevision: order.revision,
     });
 
-    // 1. The agent reads the review list and proposes the resolution.
     await sendListingMessage(
       "app_mention",
       "EvReviewResolve",
@@ -120,7 +110,6 @@ it(
       lifecycle: { state: "resolved", resolution: "refunded" },
     });
 
-    // 2. The agent reads the order and proposes the KOMOJU refund record.
     await sendListingMessage(
       "app_mention",
       "EvReviewRefund",
@@ -141,8 +130,6 @@ it(
       refundedAmount: { amountMinor: 100 },
     });
 
-    // 3. The person is now a viewer: Pantry refuses the request before the
-    //    agent, so it reads no review list and proposes nothing.
     const modelSteps = requests.length;
     await fixtureDatabase()
       .prepare(
@@ -222,7 +209,6 @@ function readOrder(orderId: string, callId: string) {
   );
 }
 
-/** The model: one scripted step for each request, in order. */
 async function respond(
   requests: Record<string, unknown>[],
   script: Script,

@@ -23,22 +23,8 @@ import type {
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * A sender of one mailbox that a person links to a supplier from the Inbox.
- *
- * The link is the two records that mail admission already reads: an active
- * supplier contact with the sender's address, and a verification of that
- * address for the mailbox. Admission binds each message it admits from the
- * address to the verification as it stands then, so a link applies to mail
- * that arrives after it. Mail admitted before keeps the binding it got.
- *
- * The Inbox keeps one verification for each mailbox and address. A link to
- * another supplier is a new revision of it, which supersedes the earlier one.
- */
 type SenderSupplierLinkState = Readonly<{
-  /** The supplier that new mail from the address is bound to, or null. */
   supplierId: string | null;
-  /** The revision of the Inbox's verification for the address, 0 if none. */
   revision: number;
 }>;
 
@@ -49,10 +35,8 @@ type SenderSupplierLinkError = Readonly<{
     | "mailbox_sender_link_unavailable";
 }>;
 
-/** What the Portal Inbox action names as the evidence of each link. */
 const SENDER_LINK_EVIDENCE = "portal:inbox:link_sender_to_supplier";
 
-/** A sender address as a link names it, or null when it is not one. */
 export function senderLinkAddress(raw: string): string | null {
   const address = raw.trim().toLowerCase();
   return address.length >= 3 &&
@@ -62,7 +46,6 @@ export function senderLinkAddress(raw: string): string | null {
     : null;
 }
 
-/** The verification that the Inbox keeps for one sender of one mailbox. */
 async function senderLinkVerificationId(
   integrationAccountId: IntegrationAccountId,
   address: string,
@@ -70,10 +53,6 @@ async function senderLinkVerificationId(
   return `mailbox_sender:${await sha256Hex(`${integrationAccountId}\u0000${address}`)}`;
 }
 
-/**
- * The supplier contact that a link makes for an address. It is the same for
- * each supplier, so a link back to an earlier supplier finds its contact.
- */
 async function senderContactTarget(
   supplierId: string,
   address: string,
@@ -86,11 +65,6 @@ async function senderContactTarget(
   };
 }
 
-/**
- * The supplier of one sender, for a member who may read the mailbox. The
- * sender of a message is mail content: only a person who may read the mailbox
- * learns how its senders are linked.
- */
 export async function readSenderSupplier(
   env: Env,
   reader: MemberReader,
@@ -114,11 +88,6 @@ export async function readSenderSupplier(
   return link.ok ? { kind: "read", link: link.value } : { kind: "unavailable" };
 }
 
-/**
- * The supplier that mail admitted now from the address would be bound to:
- * the one current verification of the address for this mailbox, whoever made
- * it.
- */
 async function readSenderSupplierLink(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -159,16 +128,6 @@ async function readSenderSupplierLink(
   }
 }
 
-/**
- * Links the address to the supplier for this mailbox. The supplier and the
- * mailbox are checked by the caller.
- *
- * The contact is written first and the verification second. A contact with
- * no verification binds no mail, so a failure between the two leaves nothing
- * that admission reads, and the same command again completes the link: the
- * contact write is idempotent and the verification answers a repeated
- * command from its first result.
- */
 export async function linkSenderToSupplier(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -178,7 +137,6 @@ export async function linkSenderToSupplier(
     address: string;
     supplierId: string;
     expectedRevision: number;
-    /** Stable for one request, so that a retry is the same command. */
     commandId: string;
     now: number;
   }>,
@@ -195,8 +153,6 @@ export async function linkSenderToSupplier(
   );
   const target = await senderContactTarget(input.supplierId, input.address);
   try {
-    // A verification that the Inbox did not make would leave the address
-    // with two current verifications, which binds no mail at all.
     const current = await listCurrentEndpointVerificationIds({
       db: input.db,
       organisationId: input.organisationId,
@@ -222,7 +178,6 @@ export async function linkSenderToSupplier(
         verificationId,
         expectedRevision: latest.revision,
       });
-      // The address is linked to this supplier already.
       if (standing.kind === "verified")
         return {
           ok: true,

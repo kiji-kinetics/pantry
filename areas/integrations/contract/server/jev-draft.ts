@@ -8,14 +8,8 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * A change to a Jev switch that the chat agent proposed (Plan 88 section 6).
- * It is the `JevFeatureCommand` of Settings › Jev, so a card cannot express a
- * change that the page could not.
- */
 export type JevDraftCommand = JevFeatureCommand;
 
-/** Why a confirmed switch did not turn on, as Settings › Jev names it. */
 export type JevDraftRefusal =
   | Readonly<{ code: "jev_key_unavailable" }>
   | Readonly<{ code: "jev_feature_source_unavailable" }>
@@ -31,7 +25,6 @@ const FEATURE_NAME: Readonly<Record<JevFeatureCommand["feature"], string>> = {
   screen_relevance: "Screen relevance",
 };
 
-/** The words of the card. Each field names the change, never "Confirm". */
 export function presentJevDraftCommand(command: JevDraftCommand): Readonly<{
   summary: string;
   actionLabel: string;
@@ -58,16 +51,10 @@ export function presentJevDraftCommand(command: JevDraftCommand): Readonly<{
       };
 }
 
-/** The receipt scope of one switch change. */
 export function jevDraftOperation(command: JevDraftCommand): string {
   return `jev.${command.feature}.${command.enabled ? "on" : "off"}`;
 }
 
-/**
- * Applies a confirmed change through the Organisation Actor, the same method
- * that the Settings › Jev route calls. The person who confirms is the actor.
- * A switch that is already in that state stays as it is, so a repeat is safe.
- */
 export async function applyJevDraftCommand(
   env: Env,
   organisationId: OrganisationId,

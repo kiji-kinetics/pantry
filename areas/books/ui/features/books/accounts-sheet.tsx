@@ -32,16 +32,6 @@ import { OpenBills } from "./open-bills";
 import { readAccountLedger } from "./requests";
 import { amountColumn } from "./sheet-columns";
 
-/*
- * The Accounts sheet of the Books workbook: the trial balance of the month
- * (残高試算表) with the bills to pay and the fixed entries under it, and the
- * ledger of one account (総勘定元帳) when the person opens an account. Nobody
- * types in the grids: an entry changes in the journal. Each cell has a key
- * that is the same on each screen, for the other people (Plan 111): the
- * account and the column in the trial balance; the account, the entry, the
- * place of the line among the lines of that entry and the column in a ledger.
- */
-
 type TrialRow = LedgerTrialBalance["rows"][number];
 type LedgerRow = LedgerAccountLedger["rows"][number] &
   Readonly<{ index: number; key: string }>;
@@ -51,7 +41,6 @@ function trialKey(row: TrialRow): string {
   return `trial:${row.accountCode}`;
 }
 
-/** The rows of a ledger, each with the key of its line. */
 function ledgerRows(ledger: LedgerAccountLedger): LedgerRow[] {
   const seen = new Map<string, number>();
   return ledger.rows.map((row, index) => {
@@ -65,7 +54,6 @@ function ledgerRows(ledger: LedgerAccountLedger): LedgerRow[] {
   });
 }
 
-/** Reads the selected cell when a cell of the frame takes the focus. */
 function trackSelection(
   set: (selected: Selected) => void,
 ): React.FocusEventHandler<HTMLDivElement> {
@@ -89,9 +77,7 @@ export function AccountsSheet(
     trialBalance: LedgerTrialBalance;
     account: string | null;
     openAccount: (code: string | null) => void;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** A count that grows with each change of the books. */
     changes: number;
   }>,
 ): React.ReactNode {
@@ -272,7 +258,6 @@ function AccountLedgerSheet(
     month: string;
     accountCode: string;
     back: () => void;
-    /** A count that grows with each change of the books: read again. */
     changes: number;
   }>,
 ): React.ReactNode {
@@ -341,7 +326,6 @@ function AccountLedgerSheet(
       label: text.memo,
       minWidth: 220,
       kind: "display",
-      // The other accounts of the entry go after its memo.
       render: (row, index) =>
         readonlySheetCell(
           index,
@@ -444,10 +428,6 @@ function AccountLedgerSheet(
   );
 }
 
-/**
- * The formula of a closing balance on the normal side of its account: a
- * debit-normal account adds its debits, a credit-normal account its credits.
- */
 function closingFormula(
   view: SetUpBooks,
   row: Readonly<{

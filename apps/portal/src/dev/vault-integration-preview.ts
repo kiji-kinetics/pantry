@@ -1,10 +1,5 @@
 import type { VaultEvent, VaultStoreView } from "@kiji-kinetics/control-api";
 
-/**
- * The Vault store routes for the integrations preview (Plan 79). The token
- * "ops_preview" connects; "ops_two" reaches two vaults and asks to choose.
- * The preview Vault holds no items, so a move has nothing to move.
- */
 export function installVaultIntegrationPreview(organisationId: string): void {
   document.cookie = `pantry_csrf=preview; path=${window.location.pathname}; SameSite=Strict`;
   const base = `/v1/control/organisations/${organisationId}/vault`;

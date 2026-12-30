@@ -34,14 +34,7 @@ import { ORGANISATION_ID } from "./slack-journey-support";
 import { moveTarget } from "./placement-move-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-// Plan 50A, Phase D. These journeys run through the Slack Actor path with
-// the real Session, Organisation, and governor Actors, the Pi harness, and
-// the sandbox Worker. They prove what a Session keeps of its scripts across
-// a relocation, and what its deletion removes. The model replies are
-// controlled.
-
 const FOLLOW_UP_TS = "1787500000.000003";
-/** A script that keeps a name from a read in the store. */
 const KEEP_NAMES_SCRIPT =
   "const list = JSON.parse(await tools.integration_list({})); store('names', list.accounts.map((account) => account.displayName)); text({ kept: list.accounts.length });";
 const READ_NAMES_SCRIPT = "text({ names: load('names') });";
@@ -73,8 +66,6 @@ it("relocates a Session with the values, the receipt, and the accounting of its 
   const targetName = (await sessionObjectName()).name;
   expect(targetName).not.toBe(journey.sessionName);
   const target = env.SESSION.getByName(targetName);
-  // The Session of the target holds the same contract and the receipt of
-  // the script. The ledger of the target holds the same accounting.
   const moved = await runInDurableObject(target, readCheckpoint);
   expect(moved.sessionId).toBe(source.sessionId);
   expect(moved.modelRoute).toEqual(source.modelRoute);
@@ -89,7 +80,6 @@ it("relocates a Session with the values, the receipt, and the accounting of its 
     await runInDurableObject(journey.governor, readGovernorLedger),
   ).toEqual(governorLedger);
 
-  // A script of the next turn reads the stored values at the target.
   await sendThreadMessage(
     "message",
     "EvDurableCodemodeRelocatedNext",
@@ -126,7 +116,6 @@ it("relocates a Session with the values, the receipt, and the accounting of its 
 }, 60_000);
 
 it("releases a script that the freeze of a relocation ended, and completes the relocation", async (test) => {
-  // The script waits on its first read when the relocation starts.
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeFrozenScript",
     completions: ["held"],
@@ -147,7 +136,6 @@ it("releases a script that the freeze of a relocation ended, and completes the r
     now: Date.now(),
   });
   if (!started.ok) throw new Error(started.error.code);
-  // The freeze waits for the read that the Tool Host still runs.
   const resuming = resumeActorRelocation({
     env,
     relocationId: started.value.relocationId,
@@ -160,8 +148,6 @@ it("releases a script that the freeze of a relocation ended, and completes the r
   const relocation = await resuming;
   expect(relocation).toMatchObject({ ok: true, value: { status: "retained" } });
 
-  // The freeze ended the turn. The frozen Session released the execution at
-  // both owners, so the relocation had no open work to wait for.
   const targetName = (await sessionObjectName()).name;
   expect(targetName).not.toBe(journey.sessionName);
   const target = env.SESSION.getByName(targetName);
@@ -185,13 +171,10 @@ it("releases a script that the freeze of a relocation ended, and completes the r
     (await runInDurableObject(journey.governor, readGovernorLedger))
       .reservations,
   ).toMatchObject([{ execution_id: executionId, state: "cancelled" }]);
-  // The script made no second read, and the model was not asked again.
   expect(journey.completed).toHaveLength(1);
   expect(journey.requests).toHaveLength(2);
   const ended = await runInDurableObject(target, readTurnStreams);
   expect(ended).toMatchObject([{ state: "failed" }]);
-  // The Connector of the target reads the ended turn at its next attempt,
-  // and tells the operator.
   const connector = await connectorActor();
   await runInDurableObject(connector, makeCaseWorkDue);
   await runAlarmHandler(connector);
@@ -227,9 +210,6 @@ it("erases the reads and the stored values of scripts with their Session", async
     .poll(journey.slack.visibleMessageCount, { timeout: 20_000 })
     .toBe(1);
   const session = journey.session;
-  // The Session holds the stored names in Pi's store document, and the
-  // reads in the receipt of the script: in Pi's entries and in the accepted
-  // history. Its sealed checkpoint holds the same tables of Pi.
   const before = await runInDurableObject(session, readStoredContent);
   expect(before.tablesWithReadData).toEqual(
     expect.arrayContaining([
@@ -261,7 +241,6 @@ it("erases the reads and the stored values of scripts with their Session", async
   expect(after.tablesWithReadData).toEqual([]);
   expect(after.rows).toBe(0);
   expect(await env.ARCHIVE.head(checkpoint.blob.objectKey)).toBeNull();
-  // The budget owners keep their counters. A counter holds no read.
   const ledger = await readOrganisationLedger(journey.organisation);
   expect(ledger.reservations).toMatchObject([{ state: "settled" }]);
   expect(JSON.stringify(ledger)).not.toContain(READ_DATA);
@@ -283,7 +262,6 @@ it("erases the reads and the stored values of scripts with their Session", async
   });
 }, 60_000);
 
-/** Moves the Organisation and its Actors to another placement. */
 async function relocateOrganisation() {
   const started = await startActorRelocation({
     env,
@@ -318,7 +296,6 @@ function requiredOrganisationId() {
   return organisationId.value;
 }
 
-/** The latest accepted checkpoint of the Session, and its pinned contract. */
 function readCheckpoint(_actor: unknown, state: DurableObjectState) {
   const session = readImportedCanonicalSession(
     state.storage.sql,
@@ -342,7 +319,6 @@ function readCheckpoint(_actor: unknown, state: DurableObjectState) {
   };
 }
 
-/** Every content row of the Session, and the tables whose rows hold a read. */
 function readStoredContent(_actor: unknown, state: DurableObjectState) {
   const sql = state.storage.sql;
   const tables = sql

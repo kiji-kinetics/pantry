@@ -36,27 +36,10 @@ import { waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 import { useTodayShopClock } from "./today-sales";
 
-/**
- * The "Money" card of the Today page: where the sales go, and what arrives
- * in the bank.
- *
- * The first part is the plan of Costs & margins: of the planned sales of a
- * day, the share of ingredients, of packaging, of waste, of fees and tax, and
- * the margin that is left. It is the same calculation as the Costs & margins
- * page, with no workbook open.
- *
- * The second part is the payouts of Square that arrive today and in the six
- * days after.
- *
- * Each part reads one time when the page opens. A part whose read fails says
- * so, and the other part stays.
- */
-
 const DAYS = 7;
 
 type PlanPart = keyof TodayText["money"]["parts"];
 
-/** The planned sales of a day, and the minor units of each part of them. */
 type MarginPlan = Readonly<{
   marginPercent: number;
   sales: number;
@@ -74,7 +57,6 @@ async function readMarginPlan(
   const ingredients = Math.max(0, summary.dailyIngredientSpendMinor);
   const packaging = Math.max(0, summary.dailyPackagingSpendMinor);
   const waste = Math.max(0, summary.dailyWasteSpendMinor);
-  // What is left of the sales is the fees of the channels and the tax.
   const feesAndTax = Math.max(
     0,
     sales - margin - ingredients - packaging - waste,
@@ -86,7 +68,6 @@ async function readMarginPlan(
   };
 }
 
-/** The parts in the order of the bar. */
 const PLAN_PARTS: readonly PlanPart[] = [
   "ingredients",
   "packaging",
@@ -95,7 +76,6 @@ const PLAN_PARTS: readonly PlanPart[] = [
   "margin",
 ];
 
-/** The bar of the plan; the margin is the part that the bar is about. */
 function shareParts(
   plan: MarginPlan,
   text: TodayText["money"],
@@ -114,7 +94,6 @@ type Arrivals = Readonly<{
   currency: string | null;
 }>;
 
-/** The money that arrives on each of the next days of the shop, from the payouts. */
 function arrivals(window: BankPayoutsWindow, clock: ShopClock): Arrivals {
   const byDay = new Map<string, number>();
   let currency: string | null = null;

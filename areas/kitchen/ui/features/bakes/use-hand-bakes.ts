@@ -7,32 +7,19 @@ import { BAKES_MESSAGES } from "./bakes-messages";
 import { newestRecords, type HandBakeWrite } from "./hand-bake-rows";
 import { endIsUnknown, refusalText, saveHandBake } from "./requests";
 
-/**
- * The hand bakes of the Bake tab: one write for each record at a time. A
- * write whose end nobody knows is kept, so that "Try again" sends the same
- * record and the same revision. A count that the person changes goes out as
- * one correction, a moment after the last press, or when the page hides.
- */
-
-/** A correction waits this long after the last press on − or +. */
 const COUNT_PAUSE_MS = 1_500;
 const MAX_PIECES = 10_000;
 
-/** A count that the person gives, and the revision that they saw. */
 type Count = Readonly<{ pieces: number; revision: number }>;
 
 export type HandBakes = Readonly<{
-  /** Each record in its newest form. */
   records: readonly BakeHandRecordView[];
   unknown: ReadonlyMap<string, HandBakeWrite>;
   running: (recordId: string) => boolean;
-  /** Why the last write of the record failed. */
   problem: (
     recordId: string,
   ) => Readonly<{ text: string; unknown: boolean }> | null;
-  /** Sends a write. The record, when the Platform took it. */
   send: (write: HandBakeWrite) => Promise<BakeHandRecordView | null>;
-  /** The count that the person gives now, before it is sent. */
   counts: ReadonlyMap<string, Count>;
   count: (record: BakeHandRecordView, by: 1 | -1) => void;
   undo: (record: BakeHandRecordView) => void;
@@ -43,7 +30,6 @@ export function useHandBakes(
   boardRecords: readonly BakeHandRecordView[],
   reload: () => Promise<void>,
 ): HandBakes {
-  // The words for a write that got no answer. It is not known as not saved.
   const unknownEnd = useMessages(BAKES_MESSAGES).unknownEnd;
   const language = useLanguage();
   const [answers, setAnswers] = React.useState<
@@ -67,7 +53,6 @@ export function useHandBakes(
         return record;
       }),
     () => {
-      // The answer is on screen already, so the row does not wait for this.
       void reload();
     },
   );
@@ -75,7 +60,6 @@ export function useHandBakes(
     () => newestRecords(boardRecords, answers),
     [boardRecords, answers],
   );
-  // What the timers and the page events read, as it is when they run.
   const now = React.useRef({ records, counts, save });
   now.current = { records, counts, save };
   const timers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -112,14 +96,11 @@ export function useHandBakes(
         (item) => item.recordId === recordId,
       );
       if (count === undefined || record === undefined) return;
-      // A write of this record runs. Its end sends the count that is here then.
       if (now.current.save.state(recordId).kind === "running") return;
       if (count.pieces === record.goodPieces) {
         setCount(recordId, null);
         return;
       }
-      // The revision of the first press: if another person changed the bake
-      // since then, the Platform refuses this count and it overwrites nothing.
       const taken = await send({
         recordId,
         input: {
@@ -134,11 +115,9 @@ export function useHandBakes(
         latest === undefined ||
         latest.pieces === count.pieces
       ) {
-        // Saved, or the row shows the reason with the count of the Platform.
         setCount(recordId, null);
         return;
       }
-      // The person pressed again during the write, and saw its count.
       setCount(recordId, { pieces: latest.pieces, revision: taken.revision });
       timers.current.set(
         recordId,
@@ -183,7 +162,6 @@ export function useHandBakes(
     [send, setCount],
   );
 
-  // A count that waits goes out when the page hides or closes.
   React.useEffect(() => {
     const sendAll = (): void => {
       for (const recordId of [...timers.current.keys()])

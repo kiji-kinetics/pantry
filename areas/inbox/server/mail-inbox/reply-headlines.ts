@@ -23,14 +23,9 @@ import {
 } from "@kiji-kinetics/control/worker/authorization";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The most threads that one read of the queue names. Each costs a Gmail
- * thread read, and Gmail limits the reads of one mailbox each second.
- */
 const EMAIL_REPLY_HEADLINE_LIMIT = 10;
 
 type ControlAuthority = Variant<RequestAuthority, "control">;
-/** The waiting drafts of one mailbox, by the Gmail thread that they answer. */
 type MailboxThreads = Readonly<{
   accountId: IntegrationAccountId;
   threads: ReadonlyMap<string, readonly string[]>;
@@ -38,18 +33,9 @@ type MailboxThreads = Readonly<{
 type MailboxHeadlines = Readonly<{
   accountId: IntegrationAccountId;
   sourcePin: string;
-  /** By proposal. */
   headlines: ReadonlyMap<string, EmailReplyHeadline>;
 }>;
 
-/**
- * The headline of each reply draft that waits, for the person who reads the
- * queue: the sender, subject and time of the mail that it answers. The
- * mailbox read boundary of the Inbox decides it for each mailbox, as for a
- * page of mail. Gmail holds the mail, and each read asks it again and keeps
- * nothing. A mailbox that the person may not read, or whose access changes
- * during the read, names none of its drafts.
- */
 export async function readEmailReplyHeadlines(
   env: Env,
   reader: MemberReader,
@@ -64,7 +50,6 @@ export async function readEmailReplyHeadlines(
       readMailboxHeadlines.bind(null, env, reader.organisationId, authority),
     ),
   );
-  // Provider reads may outlive a grant or connection change.
   const current = await currentMemberReader(reader);
   if (current === null) return new Map();
   const liveAuthority = await memberControlAuthority(current);
@@ -80,7 +65,6 @@ export async function readEmailReplyHeadlines(
   return headlines;
 }
 
-/** The queue is newest first, so the newest drafts are named first. */
 function waitingThreads(
   reviews: readonly EmailReviewProjection[],
 ): readonly MailboxThreads[] {
@@ -146,7 +130,6 @@ async function readMailboxHeadlines(
   };
 }
 
-/** A thread that cannot be read now has no headline. Its row still shows. */
 async function readThreadHeadline(
   accessToken: string,
   [threadId]: readonly [string, readonly string[]],
@@ -169,7 +152,6 @@ async function mailboxStillReadable(
   return live !== null && live.sourcePin === mailbox.sourcePin ? mailbox : null;
 }
 
-/** A message without a sender has no headline. */
 function replyHeadline(message: MailInboxMessage): EmailReplyHeadline | null {
   const senderName = displayName(message.from).slice(
     0,
@@ -183,7 +165,6 @@ function replyHeadline(message: MailInboxMessage): EmailReplyHeadline | null {
   };
 }
 
-/** The name of a `From` header, as Gmail shows it, or its address. */
 function displayName(from: string): string {
   const bracketed = /^(.*?)\s*<([^<>]+)>\s*$/u.exec(from);
   if (bracketed === null) return from.trim();

@@ -5,11 +5,6 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { modelRouteSchema } from "./model-route.ts";
 
-// Session lifecycle contracts (Plan 78 Step 5). Each object lists its fields
-// in Rust declaration order, which is serde's output order. A `rule` names
-// the Rust parser that the boundary applies after the JSON shape passes.
-
-/** The Rust parser that a boundary applies to a string or an integer. */
 type SessionFieldRule =
   | "actor_identity"
   | "bounded_identity"
@@ -427,10 +422,6 @@ export const sessionCommandSchema = Type.Union([
     input: acceptedInputRefSchema,
     turnId: actorId(),
     runtimeGeneration: positive(),
-    /**
-     * The route that the Session takes from this turn on, when its pinned
-     * model left its list. The turn then starts a new lineage.
-     */
     modelRoute: Type.Optional(modelRouteSchema),
   }),
   variant("activate_runtime", {
@@ -528,7 +519,6 @@ export const sessionTransitionSchema = Type.Union([
 ]);
 
 export const harnessCheckpointRecordSchema = StrictObject({
-  // serde reads any string here; the parser after the version check maps it.
   backendId: Type.Union(
     [Type.Literal("picocodex"), Type.Literal("pi"), Type.Literal("codex")],
     { rule: "backend_id" },

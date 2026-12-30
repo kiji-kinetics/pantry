@@ -1,12 +1,6 @@
 import React from "react";
 import "./product-thumb.css";
 
-/*
- * The picture of one product in a Portal list: its photo, or a gradient from
- * its name when the product has no photo or the photo does not load. Costs &
- * margins and the recipe list show the same picture for the same product.
- */
-
 const ORB_GRADIENTS: readonly string[] = [
   "linear-gradient(135deg, #f59e0b, #fbbf24 58%, #fde68a)",
   "linear-gradient(135deg, #78350f, #b45309 60%, #fcd34d)",
@@ -79,7 +73,6 @@ export function ProductThumb(
   props: Readonly<{
     title: string;
     imageUrl?: string | null;
-    /** `row` is the size for a list row; the default fits a table cell. */
     size?: "cell" | "row";
   }>,
 ): React.ReactNode {

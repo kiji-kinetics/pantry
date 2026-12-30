@@ -1,12 +1,3 @@
-// The Portal chat agent reads the shop's devices and changes them through the
-// operations of Devices (FND-12, DEV-01), with the person's own checks,
-// prompts and cards (Plan 85 Phase 4, journey J5). A pause runs at once. A
-// resume, a restriction, a removal and new limits of a sensor wait on a card
-// (Plan 150 Phase 5), and an operator's request for a removal is refused. An
-// operator asks for new limits, and an owner or an admin decides them. It
-// also reads the shop Mac's speech engine, which only a person changes (Plan
-// 82C Phase 2). The gateway and the Mac speak their real protocols, and only
-// the model answers from a script.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -76,7 +67,6 @@ import {
 import { toolValue } from "./tool-answer-support";
 
 const FRIDGE = "esphome:kiji-fridge";
-/** The limits of the gateway's own file, and those that the agent proposes. */
 const FILE_LIMITS: SensorLimits = {
   limits: [{ measure: "fridge", side: "above", value: 10, minutes: 15 }],
   doorOpenMinutes: null,
@@ -197,8 +187,6 @@ it(
       ),
     );
 
-    // A shop with a gateway and a confirmed cobot, which reports a fault with
-    // words that try to give the agent an order.
     const started = await startGateway(
       organisationId,
       author.session,
@@ -243,8 +231,6 @@ it(
       )
       .toBe(INJECTION);
 
-    // A shop Mac runs Whisper, and the owner chose Qwen3-ASR for it. The Mac
-    // keeps Whisper until it has the new engine's files.
     const voiceMacs = `${controlBase(organisationId)}/voice/macs`;
     const macStart = await send(voiceMacs, author.session, "POST", {});
     if (!isRecord(macStart.body)) throw new Error("No Mac");
@@ -270,9 +256,6 @@ it(
     );
     expect(chosen.status, JSON.stringify(chosen.body)).toBe(200);
 
-    // 1. The read is not in the agent's catalogue. A prompt asks in the chat,
-    //    and after the allow the agent answers from the read, with the Mac's
-    //    engine and the owner's choice.
     await chatThrough(fixture, author, "READDEVICES");
     const read = toolValue<DeviceReadOutput>(
       lastOutput(journey, "READDEVICES"),
@@ -297,16 +280,12 @@ it(
       },
     ]);
 
-    // 2. The device's words changed nothing, and no tool enrolls a gateway
-    //    or changes a Mac.
     const after = await readDeviceList(organisationId, author.session);
     expect(requireKitchenDevice(after, "Tray cobot").enrollment).toBe("active");
     expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
     for (const name of journey.offered)
       expect(name).not.toMatch(/enroll|engine|voice/u);
 
-    // 2b. An agent reads when a camera took an image and why. It receives no
-    //     image: only a person sees the image on the Devices page.
     await helloAndWait(gateway, [
       found("cobot-1", "Tray cobot"),
       found("camera-1", "Bench camera", { kind: "camera", capabilities: [] }),
@@ -322,7 +301,6 @@ it(
     const taken = await takeSnapshot(control, author.session, camera.deviceId);
     expect(taken.status, JSON.stringify(taken.body)).toBe(200);
     const snapshotId = await askedSnapshotId(gateway, beforeSnapshot);
-    // The answer names no image: only the gateway learns its id.
     expect(JSON.stringify(taken.body)).not.toContain(snapshotId);
     const stored = await exports.default.fetch(
       `${PUBLIC_ORIGIN}/v1/device-gateways/snapshots/${snapshotId}`,
@@ -341,8 +319,6 @@ it(
     expect(snapshotOutput).not.toContain(snapshotId);
     expect(snapshotOutput).not.toContain("device-snapshots/");
 
-    // 3. A person whose read is denied gets nothing, and a viewer's page read
-    //    leaves out the device's own words.
     const denied = await startChat(fixture, reviewer, "DENIEDREAD");
     const prompt = await pausedRequest(reviewer, fixture.paths.chat, denied);
     const refused = await decide(
@@ -360,8 +336,6 @@ it(
       ),
     ).toMatchObject({ faultCode: "W1", faultText: null });
 
-    // 4. A pause asks for its permission one time. Then it runs at once: it
-    //    stops new work and reaches the gateway.
     await chatThrough(fixture, author, "PAUSEDEVICE");
     expect(lastOutput(journey, "PAUSEDEVICE")).toContain("operation_done");
     expect(lastOutput(journey, "PAUSEDEVICE")).toContain(
@@ -384,8 +358,6 @@ it(
       actorKind: "agent",
     });
 
-    // 5. A second pause says that the device was paused, and it records
-    //    nothing.
     await chatDirect(fixture, author, "PAUSEAGAIN");
     expect(lastOutput(journey, "PAUSEAGAIN")).toContain("paused already");
     const events = parseDeviceActivity(
@@ -395,8 +367,6 @@ it(
       events?.filter((event) => event.kind === "pause_requested"),
     ).toHaveLength(1);
 
-    // 7. A machine can start after a resume, so it waits on a card. Nothing
-    //    changes until a person with the role allows it.
     const cobotNow = async () =>
       requireKitchenDevice(
         await readDeviceList(organisationId, author.session),
@@ -422,13 +392,10 @@ it(
       200,
     );
     expect((await cobotNow()).paused).toBe(false);
-    // A second resume changes nothing, so nobody gets a card for it.
     await chatDirect(fixture, author, "RESUMEAGAIN");
     expect(lastOutput(journey, "RESUMEAGAIN")).toContain("was not paused");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 8. A restriction waits for the person who asked. The card holds the
-    //    reason as text of a person.
     const restrict = await chatDirect(fixture, author, "RESTRICTDEVICE");
     expect((await cobotNow()).enrollment).toBe("active");
     const restrictCard = await onlyCard(fixture, author);
@@ -450,9 +417,6 @@ it(
       readiness: { kind: "blocked", reason: "restricted" },
     });
 
-    // 9. A removal is for an admin: the page refuses an operator. The
-    //    owner's request to the agent waits on a card. The operator cannot
-    //    allow it, and the owner says no: the device and its gateway stay.
     const staff = await joinMember(
       organisationId,
       "device-agent-staff",
@@ -486,8 +450,6 @@ it(
     expect((await cobotNow()).enrollment).toBe("restricted");
     expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
 
-    // 10. A sensor joins the gateway, with a limit of the gateway's own file.
-    //     The agent reads each of its readings and its limits.
     await helloAndWait(gateway, [
       found("cobot-1", "Tray cobot"),
       found("camera-1", "Bench camera", { kind: "camera", capabilities: [] }),
@@ -531,10 +493,6 @@ it(
       limitsInForce: true,
     });
 
-    // 11. New limits are setup of the shop: an owner or an admin decides
-    //     them. An admin asks, and the card waits for that admin. The member
-    //     is staff when the card waits: the allow of the member runs
-    //     nothing, and nothing changes.
     const sets = (): unknown[] =>
       gateway.received.filter((item) => item.type === "sensor_limits_set");
     const manager = await joinMember(
@@ -561,12 +519,6 @@ it(
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
     expect(sets()).toHaveLength(0);
 
-    // 12. Staff can ask for new limits. The shop gives the agent of its
-    //     staff that right, and a baker asks in a private chat. The agent
-    //     learns who decides. The baker allows the words of that chat on
-    //     the card, and this changes nothing: the card then waits for the
-    //     owner, and the baker cannot answer it. The owner allows it: the
-    //     page shows the limits, and the gateway gets them.
     await grantToRoles(author, ["device.change"], ["operator"]);
     const baker = await joinMember(
       organisationId,
@@ -630,16 +582,12 @@ it(
       limitsInForce: false,
     });
 
-    // 13. A device that takes tasks has no limits: the agent gets words, and
-    //     no card comes.
     await chatDirect(fixture, author, "COBOTLIMITS");
     expect(lastOutput(journey, "COBOTLIMITS")).toContain("takes no limits");
     expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(sets()).toHaveLength(1);
     expect((await cobotNow()).limits).toBeNull();
 
-    // 14. A new name is text of a person: the card shows the name before and
-    //     after, and the page has the new name after the allow.
     const rename = await chatDirect(fixture, author, "RENAMECAMERA");
     const renameCard = await onlyCard(fixture, author);
     expect(renameCard).toMatchObject({
@@ -700,7 +648,6 @@ function lastOutput(journey: Journey, word: string): string {
   return output;
 }
 
-/** The one card that waits for this person. */
 async function onlyCard(
   fixture: MemoryFixture,
   person: Member,
@@ -765,7 +712,6 @@ async function replyToModel(
   const called = lastCalledTool(body);
   const callTool = (): Response =>
     openRouterToolCall(script.tool, script.args(), `call_${id}`);
-  // The turn that tells the agent the end of a card: the tool ran already.
   if (called === null && journey.outputs[word] !== undefined)
     return reply(`The person answered the card of ${word}.`);
   if (called === null)

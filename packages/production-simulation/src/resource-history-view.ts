@@ -62,7 +62,6 @@ function readUsage(raw: unknown): ResourceUsage {
   };
 }
 
-/** Older bundles have no claim history. Absence never means zero resource use. */
 export function readResourceHistory(raw: unknown): ResourceHistoryView {
   if (raw === undefined) return { kind: "unavailable" };
   d.requireValue(isRecord(raw));

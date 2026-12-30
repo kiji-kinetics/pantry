@@ -35,17 +35,6 @@ import {
   WHATSAPP_SEND_ATTEMPT_LEASE_MS,
 } from "./whatsapp-reply-proposal-transition";
 
-/**
- * The WhatsApp proposal store and the immutable send ladder.
- *
- * WhatsApp has no provider draft object, so the proposal body lives
- * application-encrypted beside the Case until it is sent, rejected, replaced,
- * expired, taken over, or revoked. Sending revalidates every frozen fact,
- * makes exactly one provider attempt, and settles only on a WhatsApp message
- * id. An ambiguous attempt becomes `send_indeterminate`, fences the Case, and
- * is never retried automatically.
- */
-
 type WhatsAppProposalError = { readonly code: string };
 
 type WhatsAppProposalPreview = {
@@ -156,7 +145,6 @@ type WhatsAppProposalEditOutcome =
   | { readonly kind: "proposal_missing" }
   | { readonly kind: "expired" };
 
-/** Editing never mutates a version: it freezes a new one for a new approval. */
 export async function editWhatsAppProposal(
   input: Readonly<{
     sql: SqlStorage;
@@ -174,8 +162,6 @@ export async function editWhatsAppProposal(
       error: { code: "session_execution_authority_inactive" },
     };
   const proposal = latestWhatsAppProposal(input.sql, input.proposalId);
-  // A version that is being sent cannot change: its attempt sends the body
-  // that was approved.
   if (proposal === null || proposal.state !== "awaiting_approval") {
     return { ok: true, value: { kind: "proposal_missing" } };
   }
@@ -196,11 +182,6 @@ export async function editWhatsAppProposal(
     return { ok: false, error: { code: "whatsapp_proposal_body_invalid" } };
   }
   const version = proposal.version + 1;
-  // Keyed, like the receipt digest. Reply text is the most guessable content
-  // in the system — "Your order has shipped" — so an unkeyed digest surviving
-  // in Actor storage after the ciphertext is dropped would be a confirmation
-  // oracle for anyone holding it. Approvers echo this value back opaquely;
-  // nothing outside the Actor recomputes it.
   const bodyDigest = await input.cipher.digest(body);
   const sealed = await input.cipher.seal(
     proposal.caseId,
@@ -253,16 +234,6 @@ export type WhatsAppDispatchOutcome =
   | { readonly kind: "rejected"; readonly providerCode: string | null }
   | { readonly kind: "send_indeterminate"; readonly reason: string };
 
-/**
- * The send ladder. Order matters: nothing contacts Meta until every durable
- * fact the proposal froze still holds, and nothing is recorded as delivered
- * until Meta returns a WhatsApp message id.
- *
- * The claim stores the version as `sending` with a new attempt id before the
- * call, and only that attempt records the outcome. If the Actor stops during
- * the call, the stored attempt stays; when its lease has passed, the alarm or
- * the next approval fences the Case as `send_indeterminate`.
- */
 export async function dispatchWhatsAppReply(
   input: Readonly<{
     sql: SqlStorage;
@@ -276,7 +247,6 @@ export async function dispatchWhatsAppReply(
     approvedBy: string;
     now: number;
     fetcher: typeof fetch;
-    /** Sets the alarm after the claim, so a lost attempt's lease is swept. */
     armAlarm?: () => Promise<unknown>;
   }>,
 ): Promise<Result<WhatsAppDispatchOutcome, WhatsAppProposalError>> {
@@ -328,9 +298,6 @@ export async function dispatchWhatsAppReply(
     return { ok: true, value: { kind: "expired" } };
   }
   if (proposal.state === "sending") {
-    // A version left in `sending` past its lease belongs to an attempt that
-    // stopped before it recorded its outcome. Pantry cannot prove whether Meta
-    // took that message, so the Case is fenced rather than sent again.
     if (abandonSendAttempt(input.sql, proposal, input.now))
       return fencedIndeterminate(
         input.sql,
@@ -338,9 +305,6 @@ export async function dispatchWhatsAppReply(
         "whatsapp_send_attempt_unfinished",
         input.now,
       );
-    // The attempt that claimed this version is still inside its lease and
-    // records its own outcome. This approval lost the race that the claim
-    // settles, so it gets the same answer.
     return {
       ok: true,
       value: {
@@ -460,9 +424,6 @@ export async function dispatchWhatsAppReply(
   }
   if (!(await isActorExecutionActive(input.sql, input.scope)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // Everything above this line is a gate that can refuse without contacting
-  // Meta. This claim is the point of no return, and it is atomic: a second
-  // approval that raced through the same gates finds the proposal taken.
   if (!(await input.authorizeExecution()))
     return {
       ok: false,
@@ -496,9 +457,6 @@ export async function dispatchWhatsAppReply(
     };
   }
   const attempt = claim.proposal;
-  // The stored attempt is the fence; the alarm only brings its sweep sooner.
-  // A failed arm does not stop the send: the next arm of the Connector
-  // covers the attempt's lease.
   try {
     await input.armAlarm?.();
   } catch {
@@ -530,9 +488,6 @@ export async function dispatchWhatsAppReply(
     return fencedIndeterminate(input.sql, attempt, outcome.reason, input.now);
   }
   if (outcome.kind === "rejected") {
-    // Meta refused the message, so it was not sent. The version waits for a
-    // new decision only while its deadlines hold; a version that another
-    // writer moved during the call keeps that move.
     const current = latestWhatsAppProposal(input.sql, attempt.proposalId);
     const deadlinesOpen =
       current !== null &&
@@ -566,8 +521,6 @@ export async function dispatchWhatsAppReply(
     { kind: "message", providerMessageId: outcome.whatsappMessageId },
     opened.value,
   );
-  // No `await` separates the move from the envelope entry, so a purge or a
-  // close that came first leaves no entry behind.
   if (
     !advanceWhatsAppProposal(
       input.sql,
@@ -616,11 +569,6 @@ export async function dispatchWhatsAppReply(
   };
 }
 
-/**
- * The answer for an attempt whose version another writer moved during the
- * call to Meta: a revoke, a purge on disable, or the alarm's fence. That move
- * stays, and the attempt records nothing.
- */
 function settledElsewhere(
   sql: SqlStorage,
   attempt: WhatsAppProposalRow,
@@ -662,10 +610,6 @@ function settledElsewhere(
   }
 }
 
-/**
- * Ends an attempt whose lease has passed as `send_indeterminate`. Returns
- * false while the attempt still holds its lease, or when the row moved.
- */
 function abandonSendAttempt(
   sql: SqlStorage,
   attempt: WhatsAppProposalRow,
@@ -680,11 +624,6 @@ function abandonSendAttempt(
   );
 }
 
-/**
- * Records the one outcome Pantry cannot prove. The proposal body is already
- * deleted by the move; the account stops taking new agent work, and only an
- * explicit operator resolution moves the Case forward.
- */
 function fencedIndeterminate(
   sql: SqlStorage,
   proposal: WhatsAppProposalRow,
@@ -702,13 +641,6 @@ function fencedIndeterminate(
   return { ok: true, value: { kind: "send_indeterminate", reason } };
 }
 
-/**
- * The alarm's exit for `sending` (Refactor 15): every attempt whose lease has
- * passed stopped with an Actor instance before it recorded its outcome. Each
- * becomes `send_indeterminate` and fences its account, never `expired`, so no
- * later reply goes out until a person states what the customer received.
- * Returns the operator notices to deliver.
- */
 export function fenceAbandonedWhatsAppSends(
   sql: SqlStorage,
   now: number,
@@ -738,12 +670,6 @@ type WhatsAppDisposalOutcome =
   | { readonly kind: "disposed"; readonly state: WhatsAppProposalRow["state"] }
   | { readonly kind: "proposal_missing" };
 
-/**
- * Terminal disposal for reject, takeover, and revoke. The stored body is
- * deleted in the same statement, so no path can leave a readable draft. A
- * version that is being sent can only be revoked; its attempt then records
- * nothing.
- */
 export function disposeWhatsAppProposal(
   input: Readonly<{
     sql: SqlStorage;
@@ -768,11 +694,6 @@ export function disposeWhatsAppProposal(
     : { kind: "proposal_missing" };
 }
 
-/**
- * Operator resolution of a fenced Case. Pantry cannot prove the outcome, so
- * the operator states it: `delivered` records the message id they observed in
- * WhatsApp, `not_delivered` returns the proposal for a fresh decision.
- */
 export type WhatsAppIndeterminateResolution =
   | { readonly kind: "delivered"; readonly whatsappMessageId: string }
   | { readonly kind: "not_delivered" };
@@ -820,16 +741,6 @@ export function resolveWhatsAppIndeterminateSend(
   return { ok: true, value: { kind: "resolved", state: resolved.value } };
 }
 
-/**
- * Takeover invalidates and deletes any open proposal for the Case before the
- * operator can compose their own reply. A close revokes a version that is
- * being sent as well; a takeover and a new draft leave it to its attempt.
- */
-/**
- * A human-authored reply. It still goes through the same send ladder, so the
- * service window, organisation credential, account state, and ownership gates apply;
- * it needs no second-person approval because the human is the author.
- */
 export async function composeWhatsAppHumanReply(
   input: Readonly<{
     sql: SqlStorage;
@@ -874,11 +785,6 @@ export async function composeWhatsAppHumanReply(
   if (body.length === 0 || body.length > input.maxReplyChars) {
     return { ok: false, error: { code: "whatsapp_proposal_body_invalid" } };
   }
-  // Keyed, like the receipt digest. Reply text is the most guessable content
-  // in the system — "Your order has shipped" — so an unkeyed digest surviving
-  // in Actor storage after the ciphertext is dropped would be a confirmation
-  // oracle for anyone holding it. Approvers echo this value back opaquely;
-  // nothing outside the Actor recomputes it.
   const bodyDigest = await input.cipher.digest(body);
   const sealed = await input.cipher.seal(
     input.caseId,

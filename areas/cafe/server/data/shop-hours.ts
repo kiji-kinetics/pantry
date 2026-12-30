@@ -16,13 +16,6 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The opening hours of the shop of an Organisation (Plan 102): one row with
- * the time zone and the week, and one row for each special day. The device
- * alerts, the Hours page, the QR order page and the agent read them here, so
- * the shop has one set of hours.
- */
-
 type SpecialDayRow = Readonly<{
   date: string;
   closed: number;
@@ -64,7 +57,6 @@ async function readWeek(
     .first<{ time_zone: string; week_json: string }>();
   if (row === null) return null;
   const week = parseWeek(row.week_json);
-  // A week that does not parse is a programmer error: only this module writes it.
   if (week === null) throw new Error("The stored shop week is not valid.");
   return { timeZone: row.time_zone, week: [...week] };
 }
@@ -86,10 +78,6 @@ async function readSpecialDays(
   return rows.results.map(specialDayOf);
 }
 
-/**
- * The time zone of the shop hours, whose midnight starts the shop's day.
- * Null until a person saves the hours.
- */
 export async function readShopTimeZone(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -101,10 +89,6 @@ export async function readShopTimeZone(
   return row?.time_zone ?? null;
 }
 
-/**
- * The hours with the special days from a date on. Null until a person saves
- * the hours.
- */
 export async function readShopHoursFrom(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -119,10 +103,6 @@ export async function readShopHoursFrom(
       };
 }
 
-/**
- * The hours that matter at an instant: the week, and the special days from
- * the date of that instant in the shop. `shopOpenState` reads them.
- */
 export async function readShopHoursAt(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -137,7 +117,6 @@ export async function readShopHoursAt(
   };
 }
 
-/** The date of now in the shop, or in UTC before a person saves the hours. */
 function todayOf(
   stored: Pick<ShopHours, "timeZone"> | null,
   now: number,
@@ -145,7 +124,6 @@ function todayOf(
   return shopLocalTime(stored?.timeZone ?? "UTC", now).date;
 }
 
-/** The date of now in the shop: an archived person loses the shifts from it on. */
 export async function readShopToday(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -154,12 +132,6 @@ export async function readShopToday(
   return todayOf(await readWeek(db, organisationId), now);
 }
 
-/**
- * The hours of one week: the week, and the special days from its Monday on.
- * `week` is a date of the week, or null for this week in the shop. The
- * roster reads them for the gaps of its dates. `hours` is null until a person
- * saves the hours.
- */
 export async function readShopHoursOfWeek(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -180,11 +152,6 @@ export async function readShopHoursOfWeek(
   };
 }
 
-/**
- * What the Hours page shows: the hours with the special days from the start
- * of last week. A save replaces the special days from that date on, so an
- * older special day stays as it is.
- */
 export async function readShopHoursView(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -221,11 +188,6 @@ function sameDay(left: ShopSpecialDay, right: ShopSpecialDay): boolean {
   );
 }
 
-/**
- * Saves the week, the time zone and the special days from `specialDaysFrom`
- * on. It writes only the rows that change: a save of the stored hours writes
- * nothing. `changed` says if a row changed.
- */
 export async function saveShopHours(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -312,10 +274,6 @@ export async function saveShopHours(
   return { ok: true, value: { hours, changed: statements.length > 0 } };
 }
 
-/**
- * The save that one change makes: the stored hours with the change, and the
- * special days from the shop's today on. An agent's card saves it.
- */
 export async function shopHoursSaveOf(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

@@ -1,10 +1,3 @@
-// The row reads and the small helpers of the books store (books.ts): an
-// entry and its lines, the cursor of the entry pages, the change kinds,
-// a month and its state, and the revision of the books.
-// The domain of one set of books (Plan 110). One function posts an entry. It
-// refuses an entry whose debits and credits differ, an entry in a closed
-// period and a second first entry for one source. A correction is a reversal
-// and a new entry that names the entry that it replaces.
 import {
   type AddLedgerAccount,
   type LedgerBooks,
@@ -25,14 +18,12 @@ import {
   sqlOptionalText,
 } from "./sql.ts";
 
-/** The registration number of a post input, when there is one. */
 export function registration(
   value: string | null | undefined,
 ): Readonly<{ registrationNumber?: string }> {
   return value == null ? {} : { registrationNumber: value };
 }
 
-/** The stored facts of an entry row with its lines: the read and the export share them. */
 export function entryFacts(sql: SqlStorage, row: SqlRow) {
   const entryId = sqlText(row, "entry_id");
   return {
@@ -55,7 +46,6 @@ export function entryFacts(sql: SqlStorage, row: SqlRow) {
   };
 }
 
-/** The lines of one entry, in their order. */
 function entryLines(sql: SqlStorage, entryId: string): LedgerLine[] {
   return sqlRows(
     sql,
@@ -74,10 +64,8 @@ function entryLines(sql: SqlStorage, entryId: string): LedgerLine[] {
   }));
 }
 
-/** The entries of one page of the entry list. */
 export const ENTRY_PAGE_SIZE = 500;
 
-/** The book date and the sequence of the last entry of a page. */
 export function parseEntryCursor(
   cursor: string | undefined,
 ): Readonly<{ bookDate: string; seq: number }> | undefined {
@@ -113,10 +101,6 @@ export function normalSideOf(
   return kind === "asset" || kind === "expense" ? "debit" : "credit";
 }
 
-/**
- * The statements of a pack with no layout: one line for each kind of
- * account, and the profit of the year in the equity line.
- */
 export const KIND_STATEMENTS: LedgerStatementLayout = {
   balanceSheet: [
     {
@@ -194,17 +178,14 @@ export const KIND_STATEMENTS: LedgerStatementLayout = {
   totalAssetsLine: "assets",
 };
 
-/** The source kind of the entries that the engine's own close posts. */
 export const PERIOD_CLOSE_SOURCE = "period_close";
 
-/** The month that the business began, only when the books have one. */
 export function optionalMonth(
   value: string | null,
 ): Pick<LedgerBooks, "businessStartMonth"> {
   return value === null ? {} : { businessStartMonth: value };
 }
 
-/** A row of `ledger_period` with its close and its proof. */
 export function periodDetail(row: SqlRow): LedgerPeriodDetail {
   const kinds = sqlOptionalText(row, "close_source_kinds");
   const proof = sqlOptionalText(row, "proof");
@@ -226,7 +207,6 @@ export function periodState(value: string): "open" | "closing" | "closed" {
       : "open";
 }
 
-/** Each month from `first` to `last`, both included. */
 export function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];
   for (
@@ -238,15 +218,10 @@ export function monthsBetween(first: string, last: string): string[] {
   return months;
 }
 
-/**
- * Counts one change of live books in their revision, inside the change's
- * transaction. An export reads it to learn that the books changed.
- */
 export function countChange(sql: SqlStorage): void {
   sql.exec("UPDATE ledger_life SET revision = revision + 1");
 }
 
-/** The count of the changes of the books. */
 export function booksRevision(sql: SqlStorage): number {
   return sqlNumber(
     sqlRows(sql, "SELECT revision FROM ledger_life")[0]!,

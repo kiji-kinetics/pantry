@@ -1,7 +1,6 @@
 import type { BankPayout } from "@kiji-kinetics/control-api";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The longest local month, in calendar days and with one day to spare. */
 const MAX_WINDOW_DAYS = 32;
 
 function dayStart(day: string | null): number | null {
@@ -10,10 +9,6 @@ function dayStart(day: string | null): number | null {
   return Number.isNaN(at) ? null : at;
 }
 
-/**
- * The window of a bank payouts read: two calendar days as `YYYY-MM-DD`, the
- * start first, and 32 days at most. Null when the days are not such a window.
- */
 export function bankPayoutWindow(
   start: string | null,
   end: string | null,
@@ -30,7 +25,6 @@ export function bankPayoutWindow(
     : { start, end };
 }
 
-/** What the payouts of one status add up to, one total for each currency. */
 export function bankPayoutTotals(
   payouts: readonly BankPayout[],
   status: BankPayout["status"],

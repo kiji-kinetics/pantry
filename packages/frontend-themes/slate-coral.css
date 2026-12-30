@@ -1,9 +1,5 @@
-/* Slate & coral: the theme of a page with no data-pantry-theme, such as the
-   shop. It was the Portal default before Paper. Slate carries surfaces, text,
-   actions, and selection; coral marks links, focus, and small accents. */
 :root:not([data-pantry-theme]),
 :root[data-pantry-theme="slate-coral"] {
-  /* Anchors: slate 450 #8b9ba7, 500 #778899, 700 #3c4552. */
   --pantry-slate-50: oklch(0.978 0.004 248);
   --pantry-slate-100: oklch(0.95 0.007 248);
   --pantry-slate-150: oklch(0.922 0.009 248);
@@ -21,7 +17,6 @@
   --pantry-slate-750: oklch(0.332 0.023 258);
   --pantry-slate-800: oklch(0.278 0.021 258);
 
-  /* Anchors: coral 100 #f6e8e3, 300 #f0b1a1, 500 #c96357. */
   --pantry-coral-50: oklch(0.973 0.008 42);
   --pantry-coral-100: oklch(0.941 0.017 40.8);
   --pantry-coral-150: oklch(0.91 0.032 39.3);
@@ -79,8 +74,6 @@
   --pantry-category-neutral-text: var(--pantry-slate-800);
   --pantry-category-neutral-surface: var(--pantry-slate-200);
 
-  /* With chat open, the workspace floats on the chat surface. Keep the chat
-     surface darkest, then the workspace canvas, then the sidebar. */
   --pantry-sidebar: var(--pantry-slate-50);
   --pantry-sidebar-hover: var(--pantry-slate-100);
   --pantry-sidebar-selected: var(--pantry-selected);

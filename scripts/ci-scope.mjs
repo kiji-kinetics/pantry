@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-// Decides what one CI run of .github/workflows/pantry.yml tests. A release
-// does not need every journey (owner's decision, 30 November 2026), so a run
-// has a tier:
-//
-//   quick     the checks, the smoke set and the journeys of each changed area.
-//             The Kitchen sets ci-* run only for a change of the Kitchen
-//             physics or of a file that the Kitchen browser journeys load.
-//   affected  as quick, but a core change runs every Platform journey, and a
-//             Kitchen change also runs the long Kitchen sets.
-//   full      every Platform journey and the Kitchen sets ci-*. The long
-//             Kitchen sets run for a Kitchen change, or with no base.
-//   none      a nightly run with no commit in the last day.
-//
-// quick and affected compare HEAD with a base commit: the commit that
-// production runs. With no base that git can read, the run is full.
-// workers/platform/tests/e2e-journeys.json holds the smoke set and the groups.
-//
-// The chosen Platform journeys run in two lanes. The robot lane runs the
-// journeys that start MuJoCo (the controller simulator or the native runner,
-// the list "robots" of the index); only its jobs install the MuJoCo SDK and
-// build the cobot controller. The edge lane runs every other journey.
-//
-//   node scripts/ci-scope.mjs --tier quick --base <commit>   decide and report
-//   node scripts/ci-scope.mjs --check                        check the index
-//   node scripts/ci-scope.mjs --explain <path>               classify one path
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -43,24 +18,14 @@ const groups = Object.entries(index.groups).filter(
 const noJourney = index.noJourney.expressions.map(
   (source) => new RegExp(source, "u"),
 );
-/** A change of only these needs no build, no type check and no journey. */
 const DOCUMENT = /^(?:docs|recipes|output|\.agents|\.codex|\.claude)\/|\.md$/u;
-/** A change of these compiles the Emscripten WASM physics bundle from source. */
 const WASM_BUILD =
   /^(?:crates\/bakery-native\/|scripts\/bakery-robots\/(?:build-browser|build-paths|model-packs|check-asset-sizes)\.mjs$|Cargo\.lock$)/u;
 const TIERS = ["quick", "affected", "full"];
-/** One shard gets about this many seconds of journeys, or its longest file. */
 const SHARD_SECONDS = 100;
 const MAX_SHARDS = 8;
-/** Each robot shard builds the controller; the longest robot file sets the time. */
 const MAX_ROBOT_SHARDS = 3;
-/**
- * A file of tests/e2e that starts a MuJoCo program: the cobot session of the
- * shop gateway adapters (`cobot/...` of cobot-gateway-support.ts), or the
- * simulation container adapters.
- */
 const MUJOCO_MARKER = /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\/|`cobot\//u;
-/** As in tests/e2e-shards.ts: the start of a file, and a file with no time. */
 const FILE_START_SECONDS = 5;
 const OTHER_FILE_SECONDS = 4;
 
@@ -82,7 +47,6 @@ function journeysOf(patterns) {
   );
 }
 
-/** The faults of the index. A journey in no group would run in no short tier. */
 function indexFaults() {
   const faults = [];
   const patterns = [
@@ -127,7 +91,6 @@ function indexFaults() {
 }
 
 let sources = null;
-/** The text of each .ts file of tests/e2e, read once. */
 function e2eSources() {
   sources ??= new Map(
     readdirSync(join(root, E2E))
@@ -137,7 +100,6 @@ function e2eSources() {
   return sources;
 }
 
-/** The journeys that load a support file of tests/e2e, directly or not. */
 function journeysThatLoad(file) {
   const loaders = new Map();
   for (const [name, text] of e2eSources())
@@ -153,7 +115,6 @@ function journeysThatLoad(file) {
     .map((name) => name.slice(0, -".test.ts".length));
 }
 
-/** The journeys that need the MuJoCo SDK: they load a file with the marker. */
 function journeysThatStartMujoco() {
   const found = new Set();
   for (const [name, text] of e2eSources())
@@ -162,17 +123,12 @@ function journeysThatStartMujoco() {
   return found;
 }
 
-/**
- * What one changed path selects: { all } for every journey, { core } for a
- * change that no list names, or { names, group } for the journeys of an area.
- */
 function select({ path, deleted }) {
   if (path.startsWith(E2E)) {
     const file = path.slice(E2E.length);
     if (file.endsWith(".test.ts"))
       return { names: deleted ? [] : [file.slice(0, -".test.ts".length)] };
     const names = deleted || file.includes("/") ? [] : journeysThatLoad(file);
-    // setup.ts, the Worker profile and a file that no journey names.
     return names.length > 0 ? { names } : { all: true };
   }
   if (index.everyJourney.paths.some((prefix) => path.startsWith(prefix)))
@@ -209,17 +165,12 @@ function seconds(names) {
   return total;
 }
 
-/** A shard is never shorter than its longest file, so that size sets the count. */
 function shardsFor(names, max) {
   const size = Math.max(SHARD_SECONDS, ...names.map((name) => seconds([name])));
   const count = Math.min(max, Math.max(1, Math.ceil(seconds(names) / size)));
   return Array.from({ length: count }, (_, at) => at + 1);
 }
 
-/**
- * The files and the shards of one lane. With every journey of the lane the
- * shard takes no file names, and the lane of the Vitest config chooses them.
- */
 function lane(names, all, max) {
   return {
     count: names.length,
@@ -240,7 +191,6 @@ function recentCommit() {
   );
 }
 
-/** The tier that the run asks for, before the base is read. */
 function requestedTier({ event, tier, base }) {
   if (event === "schedule") return recentCommit() ? "full" : "none";
   if (event !== "workflow_dispatch") return "full";
@@ -274,7 +224,6 @@ async function decide(options) {
     }
   }
   if (changes === null) {
-    // The base only steers the long Kitchen sets, as before the tiers.
     const kitchen = await decideKitchen(options.base);
     notes.push(`Long Kitchen journeys: ${kitchen.reason}.`);
     return {
@@ -434,7 +383,6 @@ if (values.check) {
   );
 } else {
   const faults = indexFaults();
-  // A wrong index must not make a release run test less.
   const options = {
     base: values.base ?? "",
     event: values.event ?? "workflow_dispatch",

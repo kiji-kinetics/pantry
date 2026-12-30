@@ -23,13 +23,6 @@ import {
 } from "./sheet-presence";
 import "./sheet-presence.css";
 
-/*
- * A sheet page in a room of presence only (Plan 111), such as the Books and
- * the recipe sheets: the page's socket, the person's place, the chips of the
- * other people, and their pointers and cell marks. The page says where the
- * person is and what an event of the room means; this file does the rest.
- */
-
 const MESSAGES = defineMessages({
   en: { failed: "The live view of the other people stopped." },
   ja: { failed: "ほかの人の表示が止まりました。" },
@@ -37,15 +30,11 @@ const MESSAGES = defineMessages({
 
 export type SheetRoom<Selection> = Readonly<{
   state: PresenceState<Selection>;
-  /** The `data-sheet-key` of the focused cell of the surface, or null. */
   cellKey: string | null;
   surface: React.RefObject<HTMLElement | null>;
   retry(): void;
-  /** Takes the page to the place of a selection and shows its cell. */
   jump(selection: Selection): void;
-  /** Whom the page follows (Plan 111, phase 4). */
   follower: SheetFollower;
-  /** Takes the page to the sheet of a selection. */
   go(selection: Selection): void;
 }>;
 
@@ -56,13 +45,6 @@ const INITIAL: PresenceState<never> = {
   participants: [],
 };
 
-/**
- * The page's place in its room. `path` is the path of the socket. The room
- * gets `selection(cellKey)` again after each render that changes it; `event`
- * and `joined` get the events of the room and each join of the socket. `go`
- * takes the page to the sheet of another person's selection, for a jump and
- * a follow.
- */
 export function useSheetRoom<
   Selection extends SheetSelection,
   Event extends Readonly<{ kind: string }>,
@@ -120,9 +102,6 @@ export function useSheetRoom<
     };
   }, [path, protocol, surface]);
 
-  // The room hears of each change of the person's place; the client sends
-  // only a change. A focused cell that left the page sends no `focusout`:
-  // its key goes when the focus is no longer on the surface.
   React.useEffect(() => {
     if (
       cellKey !== null &&
@@ -149,17 +128,12 @@ export function useSheetRoom<
   };
 }
 
-/** The other people of a room, by cell and by sheet, and their colours. */
 export function sheetRoomPresence<Selection extends SheetSelection>(
   room: SheetRoom<Selection>,
 ): SheetPresence {
   return buildSheetPresence(room.state.participants, [], () => null);
 }
 
-/**
- * The chips of the people in the room, for the heading of the page. A chip
- * offers to go to the place of that person, and to follow that person.
- */
 export function SheetRoomPeople<Selection extends SheetSelection>(
   props: Readonly<{
     room: SheetRoom<Selection>;
@@ -198,11 +172,6 @@ export function SheetRoomPeople<Selection extends SheetSelection>(
   );
 }
 
-/**
- * The pointers of the other people on `sheet` and the marks of the cells
- * that they selected there, with the page's own `marks`, and the line of a
- * follow. Its parent is the surface of the room.
- */
 export function SheetRoomLayer<Selection extends SheetSelection>(
   props: Readonly<{
     room: SheetRoom<Selection>;

@@ -1,6 +1,3 @@
-// The archive (Plan 76A step 5). Finished orders and old events move from
-// the merchant DO to files in R2 that never change. An order reads the same
-// from either place; the record says which.
 import type { RefundAttempt } from "@kiji-kinetics/commerce-contracts";
 
 import {
@@ -38,11 +35,9 @@ export type CommerceOrderRecordV1 = Readonly<{
   changes: readonly CommerceOrderChangeV1[];
 }>;
 
-/** The live orders of one code, or the newest live orders, newest first. */
 export type CommerceOrderListV1 = Readonly<{
   schemaVersion: "commerce.order-list.v1";
   merchantId: string;
-  /** True when the merchant has more such orders than this read returns. */
   truncated: boolean;
   records: readonly CommerceOrderRecordV1[];
 }>;
@@ -54,7 +49,6 @@ export type CommerceArchiveFileV1 = Readonly<{
   records: number;
   size: number;
   sha256: string;
-  /** False when the same file was already in R2 from an interrupted run. */
   written: boolean;
 }>;
 

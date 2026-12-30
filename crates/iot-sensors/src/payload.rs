@@ -1,25 +1,3 @@
-//! The uplink payload decoders of the LoRaWAN sensors that Pantry supports.
-//!
-//! Each decoder follows the maker's own decoder, so that the network server
-//! needs no codec:
-//!
-//! - SenseCAP S2101 (air temperature and humidity): the S210x frame format of
-//!   `Seeed-Solution/SenseCAP-Decoder` (`S210X/TTN`). 7-byte frames of channel,
-//!   measurement id (u16 LE) and value (i32 LE / 1000), then a CRC-16/KERMIT
-//!   (u16 LE) of the frames. Id 4097 is the temperature (°C), 4098 the
-//!   humidity (%RH), and id 7 holds the battery (%) in its low 16 bits.
-//! - SenseCAP S2107 (three PT1000 probes): the packets of `S2107/TTN`. `0x47`
-//!   holds three i16 BE / 100 (°C, `0x8000` for a closed channel), `0x49` the
-//!   battery (%), `0x48` the channel states, and `0x7F` + length opens the
-//!   stored readings (`0x46`, each with its own time).
-//! - Milesight EM300-TH and EM300-MCS: the channel pairs of
-//!   `Milesight-IoT/SensorDecoders` (`em-series`). `01 75` battery (%), `03 67`
-//!   temperature (i16 LE / 10, °C), `04 68` humidity (u8 / 2, %RH) and, on the
-//!   MCS, `06 00` the door contact (1 open). `20 CE` is a stored reading.
-//!
-//! A decoder skips the stored readings, which carry their own time: each
-//! reading here is a reading of now.
-
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -51,8 +29,6 @@ const HUMIDITY: &str = "humidity";
 
 #[derive(Debug, PartialEq)]
 pub struct Reading {
-    /// The measure's name, or the probe channel (from 0) of a multi-probe
-    /// sensor, which `sensors.json` names.
     pub name: &'static str,
     pub channel: Option<usize>,
     pub value: f64,
@@ -62,9 +38,7 @@ pub struct Reading {
 #[derive(Debug, Default, PartialEq)]
 pub struct Decoded {
     pub readings: Vec<Reading>,
-    /// The battery in percent, when this uplink reports it.
     pub battery: Option<f64>,
-    /// The door contact, when this uplink reports it.
     pub door_open: Option<bool>,
 }
 
@@ -143,7 +117,6 @@ fn decode_s2107(bytes: &[u8]) -> Result<Decoded, String> {
             0x47 => 6,
             0x49 => 7,
             0x46 | 0x48 => 10,
-            // The stored readings: a length byte, then `0x46` packets.
             0x7f => 1,
             other if decoded == Decoded::default() => {
                 return Err(format!("an S2107 packet 0x{other:02x}"));
@@ -185,12 +158,10 @@ fn decode_em300(bytes: &[u8]) -> Result<Decoded, String> {
             (0x01, 0x75) | (0x04, 0x68) | (0x06, 0x00) => 1,
             (0x03, 0x67) => 2,
             (0x20, 0xce) => 8,
-            // The device's own facts, sent after it joins.
             (0xff, 0x01 | 0x0f | 0xfe | 0x0b) => 1,
             (0xff, 0x09 | 0x0a | 0xff | 0xe7) => 2,
             (0xff, 0xe8) => 4,
             (0xff, 0x16) => 8,
-            // The maker's decoder stops at a pair that it does not know.
             _ => break,
         };
         let value = bytes

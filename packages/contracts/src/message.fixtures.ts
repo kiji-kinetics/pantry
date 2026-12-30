@@ -1,14 +1,3 @@
-// Type-level fixtures for the Plan 37 message contract.
-//
-// The positive fixtures pin the shapes a boundary parser must be able to build.
-// The negative fixtures pin what the compiler must refuse: an empty message, a
-// cross-class media type, an unvalidated string standing in for a brand, and a
-// descriptor branch wearing another branch's fields.
-//
-// Brands are unforgeable on purpose — only a boundary parser mints one. The
-// `mint*` helpers below stand in for those parsers with one narrow cast each,
-// so a fixture never launders a raw string into a domain value implicitly.
-
 import type { IntegrationAccountId } from "@kiji-kinetics/contract-schema";
 import type {
   AttachmentId,
@@ -83,8 +72,6 @@ function storedAttachment(
   };
 }
 
-// --- Positive: every media class has one valid representation ---------------
-
 export const verifiedImage = {
   kind: "image",
   media: {
@@ -121,8 +108,6 @@ export const verifiedVideo = {
   },
 } satisfies AttachmentDescriptor;
 
-// An unfamiliar CAD format is admitted, not rejected. The provider's claim
-// survives as a diagnostic hint; the established type stays octet-stream.
 export const unidentifiedCad = {
   kind: "opaque",
   media: { kind: "unknown", mediaType: "application/octet-stream" },
@@ -138,8 +123,6 @@ export const declaredArchive = {
   },
   formatHint: { declaredMediaType: mintMediaType("application/zip") },
 } satisfies AttachmentDescriptor;
-
-// --- Positive: message shapes ----------------------------------------------
 
 export const textOnlyMessage = {
   firstPart: { kind: "text", text: mintText("price this for export") },
@@ -188,8 +171,6 @@ export const mixedMessage = {
     },
   ],
 } satisfies UserMessage;
-
-// --- Negative: the compiler must refuse these -------------------------------
 
 // @ts-expect-error A message cannot be empty: the first part is required.
 export const emptyMessage: UserMessage = { remainingParts: [] };

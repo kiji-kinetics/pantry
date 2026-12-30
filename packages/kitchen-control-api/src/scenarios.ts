@@ -7,11 +7,6 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { nullableParser } from "./nullable-parser.ts";
 
-/**
- * Plan 107 (Phase 1B): Kitchen product-workflow bindings and analytics-driven
- * Tier-1 simulation runs shared between the platform control routes and Portal.
- */
-
 const locationId = textLimit(Type.String({ minLength: 1, maxLength: 128 }));
 const inventoryItemId = textLimit(
   Type.String({ minLength: 1, maxLength: 255 }),
@@ -140,36 +135,28 @@ const analyticsScenarioRunRequestSchema = Type.Object(
     locationId,
     timeZone: shortText,
     mode: analyticsDemandModeSchema,
-    /** Required for historical_day (YYYY-MM-DD in location timeZone). */
     localDate: Type.Union([dateString, Type.Null()]),
-    /** Target weekday (0=Sun..6=Sat) for weekday_curve. */
     targetWeekday: Type.Union([
       Type.Integer({ minimum: 0, maximum: 6 }),
       Type.Null(),
     ]),
-    /** History lookback in days for weekday_curve (14..56, default 28). */
     lookbackDays: Type.Union([
       Type.Integer({ minimum: 7, maximum: 56 }),
       Type.Null(),
     ]),
-    /** Demand scale percentage (10..500, default 100). */
     demandScalePct: Type.Union([
       Type.Integer({ minimum: 10, maximum: 500 }),
       Type.Null(),
     ]),
-    /** Shift start minute of local day (0..1439, default 360 = 06:00). */
     shiftStartMinute: Type.Union([
       Type.Integer({ minimum: 0, maximum: 1439 }),
       Type.Null(),
     ]),
-    /** Shift horizon in seconds (600..86400, default 28800 = 8h). */
     shiftHorizonSeconds: Type.Union([
       Type.Integer({ minimum: 600, maximum: 86_400 }),
       Type.Null(),
     ]),
-    /** Plan 107 D3 opt-in toggle: include Plan 106 lost demand after sell-outs. */
     includeUncensoredDemand: Type.Boolean(),
-    /** Optional deterministic seed for calibrated reject schedule. */
     seed: Type.Union([
       Type.Integer({ minimum: 0, maximum: 2_147_483_647 }),
       Type.Null(),
@@ -280,8 +267,6 @@ export type AnalyticsScenarioRunResponse = Static<
 export const parseAnalyticsScenarioRunResponse = nullableParser(
   recordParser(analyticsScenarioRunResponseSchema),
 );
-
-// --- Plan 107 Phase 2: Floor layouts, customer scenarios, and multi-variant sweeps ---
 
 const digestHex = Type.String({ pattern: "^[0-9a-f]{64}$" });
 const demandKindSchema = Type.Union([

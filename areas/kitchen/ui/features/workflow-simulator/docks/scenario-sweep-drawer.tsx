@@ -204,10 +204,6 @@ type TriggerProps = Readonly<{
   connection: SimulatorConnection;
 }>;
 
-/**
- * Plan 107 Phase 2: Custom floor layouts & multi-variant Compare Scenarios
- * drawer mounted in the Scenarios dock.
- */
 export function ScenarioSweepTrigger(props: TriggerProps): React.ReactNode {
   const text = useMessages(MESSAGES);
   const [open, setOpen] = React.useState(false);
@@ -673,7 +669,6 @@ function ScenarioSweepDrawer(props: DrawerProps): React.ReactNode {
       })),
     [layouts],
   );
-  // The newest layout, until the person chooses one.
   const reachLayout =
     layouts.find((layout) => layout.layoutId === reachLayoutId)?.layoutId ??
     layouts[0]?.layoutId ??

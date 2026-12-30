@@ -1,4 +1,3 @@
-// The mutations of returns and order edits, as the ledger commits them.
 import {
   orderChangeAllocationWrite,
   writeInventoryAllocation,
@@ -90,8 +89,6 @@ export function orderExchangeMutation(
   );
 }
 
-// An edit or an exchange writes the order, its fulfillment, the stock it
-// moves, and then its own change record.
 function orderChangeMutation(
   request: OrderEditCommitRequest | OrderExchangeCommitRequest,
   committedAt: string,

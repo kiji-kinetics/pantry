@@ -39,7 +39,6 @@ export type VerifiedContactEndpoint = Readonly<{
   endpoint: ContactEndpoint;
 }>;
 
-/** The mailbox whose verified contacts a list reads. */
 export type VerifiedContactQuery = Readonly<{
   db: OrganisationDatabase;
   organisationId: OrganisationId;
@@ -50,14 +49,7 @@ type ListVerifiedContactEndpoints = (
   input: VerifiedContactQuery,
 ) => Promise<readonly VerifiedContactEndpoint[] | null>;
 
-/**
- * The verified contacts of a mailbox, as a service interface of the Inbox
- * contract. An Eval names a verified sender as the sender of its scenario.
- * The Inbox owns the verification record, and the Worker registers the
- * implementation (`worker-ports.ts`).
- */
 export type VerifiedContacts = Readonly<{
-  /** The verified contact endpoints of one mailbox, or null on a failed read. */
   listVerifiedContactEndpoints: ListVerifiedContactEndpoints;
 }>;
 

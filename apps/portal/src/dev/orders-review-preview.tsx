@@ -6,12 +6,6 @@ import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { OrdersDisplay } from "@kiji-kinetics/area-commerce/ui/features/orders/order-time-lanes";
 import { OrderPaymentsSection } from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/order-payments";
 
-// Orders › Needs review and the Payment section of a konbini order (Plan 98
-// Slice 3), for the browser journey `scripts/plan-98/run-browser-orders-review.py`.
-// The page answers the control routes with the shapes of the Pantry Worker;
-// the E2E journeys komoju-orders-review and chat-agent-orders-review prove the
-// server side. `?view=review|order` picks the part, and `?role=operator`
-// shows the review list with no action.
 const ORGANISATION = "organisation_preview";
 const ORDER = "order_preview_konbini";
 const params = new URL(window.location.href).searchParams;
@@ -100,7 +94,6 @@ function orderPayments(): Response {
   });
 }
 
-/** The waiting action, as the Worker answers a proposal. */
 function proposed(body: Record<string, unknown>): Response {
   const capture = body.kind === "resolve_unplaced_capture";
   return Response.json({

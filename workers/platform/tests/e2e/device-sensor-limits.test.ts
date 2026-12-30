@@ -23,26 +23,13 @@ import {
   startGateway,
 } from "./device-fleet-support";
 
-/**
- * Plan 150, Phase 5: the limits of a sensor on the Devices page. A simulated
- * gateway speaks the real protocol over the real socket route, and it only
- * reports and records. Product code produces each outcome: what the page
- * shows of a sensor's limits, who may change them, and what the gateway gets.
- *
- * The journeys `device-wifi-sensors` and `device-lorawan-sensors` prove the
- * same path through the real gateway. The artifact is
- * output/plan-150/device-sensor-limits.json.
- */
-
 const FRIDGE = "esphome:kiji-fridge";
 const BENCH = "esphome:kiji-bench";
 
-/** The limits of the gateway's own `sensors.json`. */
 const FILE_LIMITS: SensorLimits = {
   limits: [{ measure: "fridge", side: "above", value: 10, minutes: 15 }],
   doorOpenMinutes: null,
 };
-/** The limits that the owner sets on the page. */
 const PAGE_LIMITS: SensorLimits = {
   limits: [
     { measure: "fridge", side: "above", value: 8, minutes: 10 },
@@ -94,7 +81,6 @@ it(
     ];
     let gateway = await connectGateway(credential);
 
-    // 1. Pantry asks a gateway with a sensor for the limits that it uses.
     await helloAndWait(gateway, devices);
     await expect
       .poll(() => gateway.received.map((message) => message.type))
@@ -123,9 +109,6 @@ it(
       limitsInForce: false,
     });
 
-    // 2. The gateway uses the limits of its own file. The page shows them,
-    //    so no limit holds that a person cannot see. A viewer reads none: a
-    //    limit names a measure in the gateway's words.
     report(gateway, "read", FRIDGE, FILE_LIMITS);
     await expect
       .poll(() => device("Fridge"))
@@ -133,9 +116,6 @@ it(
     expect((await device("Fridge", viewer.session)).limits).toBeNull();
     expect((await device("Fridge", staff.session)).limits).toEqual(FILE_LIMITS);
 
-    // 3. A staff member cannot change the limits. The owner changes them: the
-    //    gateway gets them at once, and the page says that they are not in
-    //    force until the gateway reports them.
     const setLimits = (name: string, person: typeof owner, limits: unknown) =>
       deviceCommand(
         base,
@@ -144,8 +124,6 @@ it(
         "limits",
         limits as Readonly<Record<string, unknown>>,
       );
-    // A press of staff asks an owner or an admin (FND-12, a decide role), and
-    // the gateway gets nothing before that answer.
     const asked = await setLimits("Fridge", staff, PAGE_LIMITS);
     expect(asked.status, JSON.stringify(asked.body)).toBe(202);
     expect(setsOf(gateway)).toHaveLength(0);
@@ -165,8 +143,6 @@ it(
       .poll(() => device("Fridge"))
       .toMatchObject({ limits: PAGE_LIMITS, limitsInForce: true });
 
-    // 4. Limits that cannot hold are refused, and so are limits for a device
-    //    that takes tasks. Nothing reaches the gateway.
     for (const wrong of [
       {
         limits: [
@@ -204,8 +180,6 @@ it(
     expect(setsOf(gateway)).toHaveLength(1);
     expect((await device("Fridge")).limits).toEqual(PAGE_LIMITS);
 
-    // 5. A gateway's file can give more limits than the page takes. Such a
-    //    report is not taken, and it does not end the connection.
     gateway.send({
       type: "sensor_limits",
       after: "read",
@@ -227,10 +201,6 @@ it(
     expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
     expect((await device("Bench")).limits).toBeNull();
 
-    // 6. The shop replaces the gateway's computer: the new one connects with
-    //    only the limits of its file. Pantry sends the owner's limits again,
-    //    and the page says that they are not in force until the gateway
-    //    reports them.
     await gateway.close();
     gateway = await connectGateway(credential);
     await helloAndWait(gateway, devices);
@@ -244,8 +214,6 @@ it(
       limits: PAGE_LIMITS,
       limitsInForce: false,
     });
-    // A gateway that answers a set with other limits gets no second set:
-    // the two sides do not send to each other without end.
     report(gateway, "set", FRIDGE, FILE_LIMITS);
     gateway.send({ type: "heartbeat" });
     await new Promise((done) => setTimeout(done, 500));
@@ -256,8 +224,6 @@ it(
       .poll(async () => (await device("Fridge")).limitsInForce)
       .toBe(true);
 
-    // 7. The owner removes every limit. The gateway gets the empty list, so
-    //    the limits of its file do not come back.
     const removed = await setLimits("Fridge", owner, NO_LIMITS);
     expect(removed.status, JSON.stringify(removed.body)).toBe(200);
     await expect
@@ -268,7 +234,6 @@ it(
       .poll(() => device("Fridge"))
       .toMatchObject({ limits: NO_LIMITS, limitsInForce: true });
 
-    // 8. The sensor's activity names each change and who made it.
     const read = await send(
       `${base}/devices/${ids.Fridge}/activity`,
       owner.session,

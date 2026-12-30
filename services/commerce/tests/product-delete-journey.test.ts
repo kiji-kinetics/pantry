@@ -1,7 +1,3 @@
-// Staff delete products while buyers shop. A product with an order keeps its
-// history; a never-sold product leaves no row behind, so its SKU can return.
-// Set PRODUCT_DELETE_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte on every run of the same commit.
 import type {
   CommerceAdminClient,
   CommerceMutationResultV1,
@@ -42,7 +38,6 @@ it(
   keepProductWithArchivedOrder,
 );
 
-/** An in-memory R2: it only stores bytes. */
 class MemoryArchive implements ArchiveStore {
   readonly objects = new Map<
     string,
@@ -100,7 +95,6 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
     const staff = new Staff(admin);
     await staff.createTea();
 
-    // Cocoa shares the tea tin and has a tin of its own stock nowhere else.
     await staff.listProduct("cocoa", "inventory_tea_tin");
     await staff.createItem("inventory_mint_tin");
     await staff.listProduct("mint", "inventory_mint_tin");
@@ -122,7 +116,6 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
       }),
     );
 
-    // A quote that can still be paid holds the product.
     const bea = await Buyer.start(buyer, "bea");
     const quote = await bea.quote([catalogLine("variant_cocoa")]);
     expect(await staff.deleteProduct("product_cocoa", 1)).toMatchObject(
@@ -132,7 +125,6 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
       rejectedWith({ code: "stale_resource_revision" }),
     );
 
-    // Once the quote has lapsed, the product goes and the cart line with it.
     clock = new Date(Date.parse(NOW) + 660_000).toISOString();
     await backend.runDueWork();
     const deleted = await staff.deleteProduct("product_cocoa", 1, "cocoa");
@@ -165,11 +157,9 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
     expect(listed(await catalogFor(buyer))).not.toContain("variant_cocoa");
     await expect(bea.tryPay(quote)).resolves.toBeDefined();
 
-    // The SKU and the ids are free again: no row of the product stayed.
     await staff.listProduct("cocoa", "inventory_tea_tin");
     expect(listed(await catalogFor(buyer))).toContain("variant_cocoa");
 
-    // A product alone on its stock retires the stock with it.
     expect(await staff.deleteProduct("product_mint", 1)).toMatchObject({
       outcome: "applied",
     });
@@ -177,8 +167,6 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
       "inactive",
     );
 
-    // A sold product stays, also after staff archive it, and its order keeps
-    // what the buyer agreed to.
     const dana = await Buyer.start(buyer, "dana");
     const order = await dana.buyLines([
       catalogLine("variant_tea_large_sencha"),
@@ -197,7 +185,6 @@ async function deleteProductsWhileBuyersShop(): Promise<void> {
     );
     expect(danaOrder?.lineItems[0]?.title).toBe("Large sencha");
 
-    // A product on the published menu stays until it leaves the menu.
     const onMenu = await staff.menuProduct();
     expect(await staff.deleteProduct(onMenu.id, onMenu.revision)).toMatchObject(
       rejectedWith({ code: "product_delete_refused", reason: "on_menu" }),

@@ -1,12 +1,3 @@
-// Plan 76A step 2C, exchanges: Ana collects two small sencha tins and a
-// hojicha tin, returns one small tin and exchanges it for a large one. The
-// order gets a second pickup fulfillment for the large tin, waits for the
-// 660 yen difference, which Ana pays with her order link, and is fulfilled
-// when she collects it. Bo exchanges a large tin for a cheaper hojicha tin;
-// staff refund the 660 yen difference against the line that left the order.
-// An exchange needs a received return, closes it, and cannot run twice.
-// Set EXCHANGE_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommerceMutationResultV1,
@@ -48,7 +39,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     const staff = new ExchangeStaff(admin);
     await staff.createTea();
 
-    // Ana collects two small sencha tins and a hojicha tin: 3,960 yen.
     const ana = await Buyer.start(buyer, "ana");
     const anaOrder = await ana.buyLines([
       { ...catalogLine(SMALL_SENCHA), quantity: 2 },
@@ -59,7 +49,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     await staff.collect(anaOrder);
     expect(await staff.stock()).toEqual({ onHand: 37, available: 37 });
 
-    // She returns one small tin. Until it is received, no exchange.
     const small = await staff.lineId(anaOrder, "TEA-S-SENCHA");
     await staff.returnUnits("return_ana", anaOrder, small, 1);
     expect(await staff.exchange("ana_early", anaOrder, "return_ana", LARGE_SENCHA)).toMatchObject(
@@ -73,7 +62,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     await staff.receive("return_ana");
     expect(await staff.stock()).toEqual({ onHand: 38, available: 38 });
 
-    // The exchange: one small tin out, one large tin in. 4,620 yen now.
     expect(await staff.exchange("ana_large", anaOrder, "return_ana", LARGE_SENCHA)).toMatchObject({
       outcome: "applied",
       receipt: { commandKind: "exchange_order_lines", resource: { kind: "commerce_order" } },
@@ -96,10 +84,7 @@ async function exchangeReturnedUnits(): Promise<void> {
       total: jpy(4_620),
       outstanding: jpy(660),
     });
-    // The large tin is held for Ana.
     expect(await staff.stock()).toEqual({ onHand: 38, available: 37 });
-    // Nothing more changes until the large tin is handed over: no second
-    // exchange and no edit.
     expect(await staff.exchange("ana_again", anaOrder, "return_ana", SMALL_HOJICHA)).toMatchObject(
       rejectedWith({
         code: "invalid_transition",
@@ -111,7 +96,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     expect(await staff.editOrder(anaOrder)).toMatchObject(
       rejectedWith({ field: "orderEdit.fulfillment" }),
     );
-    // No handover while she owes 660 yen; she pays it with her order link.
     expect(await staff.markReady(anaOrder)).toMatchObject(
       rejectedWith({ field: "pickupFulfillment.balance" }),
     );
@@ -131,7 +115,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     expect(await staff.stock()).toEqual({ onHand: 37, available: 37 });
     const anaChanges = await staff.changes(anaOrder);
     expect(anaChanges.changes.map((change) => change.kind)).toEqual(["exchange", "payment"]);
-    // The closed return cannot settle a second exchange.
     expect(await staff.exchange("ana_again", anaOrder, "return_ana", SMALL_HOJICHA)).toMatchObject(
       rejectedWith({
         code: "invalid_transition",
@@ -141,7 +124,6 @@ async function exchangeReturnedUnits(): Promise<void> {
       }),
     );
 
-    // Bo exchanges a large tin for a hojicha tin; staff refund the 660 yen.
     const bo = await Buyer.start(buyer, "bo");
     const boOrder = await bo.buyLines([catalogLine(LARGE_SENCHA)]);
     await staff.collect(boOrder);
@@ -163,7 +145,6 @@ async function exchangeReturnedUnits(): Promise<void> {
     });
     await staff.collect(boOrder);
     expect((await staff.order(boOrder)).lifecycle.state).toBe("fulfilled");
-    // Bo took a large tin, gave it back and took a hojicha tin: one tin less.
     expect(await staff.stock()).toEqual({ onHand: 36, available: 36 });
 
     Object.assign(evidence, {
@@ -193,7 +174,6 @@ class ExchangeStaff extends StaffDesk {
     return order;
   }
 
-  /** Each line: SKU, quantity, quantity handed over, line total. */
   async lines(orderId: string) {
     return (await this.order(orderId)).lineItems.map((line) => [
       line.sku,
@@ -203,10 +183,6 @@ class ExchangeStaff extends StaffDesk {
     ]);
   }
 
-  /**
-   * Each fulfillment of the order with its state and SKUs, ordered by the
-   * order's first line in it (the clock does not move in this journey).
-   */
   async fulfillments(orderId: string) {
     const resources = await this.snapshot();
     const order = resources.orders.find((item) => item.id === orderId);
@@ -265,7 +241,6 @@ class ExchangeStaff extends StaffDesk {
     throw new Error(`${returnId} is missing`);
   }
 
-  /** A staff return of some units of one line, authorized at once. */
   async returnUnits(returnId: string, orderId: string, orderLineId: string, quantity: number) {
     await this.apply(
       this.admin.requestReturn({
@@ -364,7 +339,6 @@ class ExchangeStaff extends StaffDesk {
     return this.edit(this.admin.markPickupReady(target.base));
   }
 
-  /** Staff hand over the order's open pickup fulfillment: ready, then collected. */
   async collect(orderId: string): Promise<void> {
     const ready = await this.markReady(orderId);
     if (ready.outcome === "rejected") throw new Error(JSON.stringify(ready));

@@ -1,31 +1,20 @@
 #!/usr/bin/env node
-// Plan 100: the name Purin becomes Kiji (the company: Kiji Kinetics).
-//
-//   node scripts/rename/plan-100-kiji-names.mjs           # dry run: report only
-//   node scripts/rename/plan-100-kiji-names.mjs --write   # change the tree
-//
-// Run it from the repository root, after plan-99-kiji-hosts.mjs and again after
-// each rebase on dev. A second run changes nothing. After --write, run
-// `pnpm install --prefer-offline` (the package scope is in the lock file).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { dirname, parse } from "node:path";
 
 const WRITE = process.argv.includes("--write");
 
-/** Records keep the names of their time. */
 const EXCLUDED_PATHS = [
   /^docs\/(?:history|handoffs|evidence|brand)\//,
   /^docs\/(?:plan|refactor)-[^/]*\.md$/,
   /^docs\/specs\/engineering\/(?:01-decision-log|03-names)\.md$/,
   /^scripts\/rename\//,
-  // The tools that draw the marks of docs/brand read and write its file names.
   /^scripts\/brand\/(?:(?:trace|brush)-purin-[\w-]+|build-purin-crow|eyes)\.(?:py|mjs)$/,
   /^workers\/platform\/scripts\/.*-d1-patch\.sql$/,
   /^pnpm-lock\.yaml$/,
 ];
 
-/** A line that tells what happened under the old name is a record. */
 const RECORD_LINES = [
   [/new-organisation-first-chat\.test\.ts$/, /used 71,114 tokens/],
   [/template-payment-follow-journey\.test\.ts$/, /25 November 2026/],
@@ -34,37 +23,24 @@ const RECORD_LINES = [
     /specs\/areas\/cafe\/01-/,
     /since 2026-11-25|on 2026-11-24|after one redirect \(checked in/,
   ],
-  // Plan 94 moved the repository to the organisation of that time.
   [/specs\/engineering\/02-/, /the move to `purin-labs`/],
-  // The mark that was traced is the Purin mark.
   [/^AGENTS\.md$/, /as the Purin mark did/],
 ];
 
-/** Text that no rule may touch. */
 const PROTECTED = [
-  // A Google Cloud project id cannot change.
   /(?:projects\/|@|project[ =`"']+)purin-pantry\b/g,
   /`purin-pantry`/g,
-  // The OAuth client at Google has this name until a person renames it there.
   /Purin Pantry web/g,
-  // The brand folder and the plan file are records.
   /docs\/brand\/purin-(?:logo|crow|ram)[\w./-]*/g,
   /brand\/purin-(?:logo|crow|ram)\b[\w./-]*/g,
   /plan-94-purin-labs-organisation/g,
   /plan-98-seams-checkout-joins-purin-checkout/g,
-  // Plan 100, decision N2: the owner confirms the legal name first.
   /Purin Heavy Industries/g,
-  // The old hosts in records and in the Plan 99 redirect rules.
   /\b(?:[a-z]+\.)*purin\.io\b/g,
 ];
 
 const PRODUCT = "(?:Pantry|Checkout|Vault|Gantry|AI)\\b";
 const LEGAL_PAGE = /^surfaces\/portal\/ui\/public-docs\.tsx$/;
-/**
- * Plan 100, decision N6: a page that people outside read names the company in
- * full at its first use. The text of the Portal has no fixed first place, so
- * it uses the short form.
- */
 const COMPANY_PAGE =
   /^(?:README\.md|packages\/checkout\/README\.md|apps\/docs\/src\/.*\.md|apps\/storefront\/index\.html)$/;
 const COMPANY_NAME = new RegExp(
@@ -74,7 +50,6 @@ const COMPANY_NAME = new RegExp(
 const RULES = [
   ["package scope", /@purin-labs(?=\\?\/)/g, "@kiji-kinetics"],
   ["GitHub organisation", /\bpurin-labs\b/g, "kiji-kinetics"],
-  // Plan 100, decision N5.
   ["Pages project", /\bpurin-app(?=(?:-staging)?(?![\w-]))/g, "kiji-site"],
   ["launchd label", /\bio\.purin\.pantry\b/g, "sh.kiji.pantry"],
   ["product name", new RegExp(`\\bPurin (?=${PRODUCT})`, "g"), "Kiji "],
@@ -103,7 +78,6 @@ const allFiles = git("ls-files", "-z")
   .filter((file) => fs.existsSync(file) && fs.lstatSync(file).isFile());
 const tracked = allFiles.filter((file) => !keepsNames(file));
 
-/** A link or a command that names a record keeps the name of that file. */
 const RECORD_NAMES = allFiles
   .filter((file) => keepsNames(file) && !file.startsWith("docs/brand/"))
   .map((file) => parse(file).name)
@@ -122,7 +96,6 @@ for (const file of tracked) {
   const records = RECORD_LINES.filter(([path]) => path.test(file)).map(
     ([, line]) => line,
   );
-  // A product name that a line break splits is a product name, not the company.
   const joined = text
     .replace(new RegExp(`\\bPurin(?=\\s*\\n\\s*${PRODUCT})`, "g"), "Kiji")
     .replace(

@@ -21,20 +21,11 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The top row of a canvas page, where the Portal draws no rail and no top
- * bar: a menu with the way home, and the console's tools (search, appearance,
- * Ask and the account). The page places the two containers; this file owns
- * their look. The Menu Designer editor and the Simulator share it.
- */
 export function CanvasMenu(
   props: Readonly<{
     chrome: CanvasChrome;
-    /** The name of the page, on the menu's button. */
     label: string;
-    /** The open record's name, as the file name in a design tool. */
     title?: string | null;
-    /** The page's own menu items, under the way home and the search. */
     sections?: readonly ActionMenuSection[];
     className?: string;
   }>,

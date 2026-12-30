@@ -1,13 +1,3 @@
-// The owner of a month close (Plan 110 phase 7): the attempt whose key the
-// closing month holds (`close_id`). A begin of another attempt is refused
-// while the first runs, so two people never run one close, and only the
-// attempt that holds the month finishes or stops it. An attempt that began
-// more than CLOSE_STALE_MS ago (its Worker stopped between its calls) gives
-// the month to the next begin, which goes on from the entries that posted:
-// each has its source. Such an attempt also no longer holds the other
-// entries of the month: a post of another kind stops it and opens the
-// month. A finish is refused while a draft of the month waits,
-// because a draft can start while the month is closing.
 import type {
   LedgerErrorCode,
   LedgerRefusal,
@@ -15,15 +5,8 @@ import type {
 
 import { sqlNumber, sqlOptionalText, sqlRows } from "./sql.ts";
 
-/**
- * An attempt that began this long ago no longer holds its month. A close
- * takes seconds; a person whose close stopped half way waits no longer than
- * this before the next close takes the month, and the entries of the month
- * wait no longer.
- */
 const CLOSE_STALE_MS = 3 * 60_000;
 
-/** The columns of the owner: migration step 11 (migrations.ts). */
 export const LEDGER_CLOSE_OWNER_COLUMNS = `
 ALTER TABLE ledger_period ADD COLUMN close_id TEXT;
 ALTER TABLE ledger_period ADD COLUMN close_began_at TEXT;`;
@@ -53,10 +36,6 @@ function ownerOf(
       };
 }
 
-/**
- * Whether no live attempt holds a closing month: none holds it (a close
- * from before the owner), or its attempt is stale.
- */
 export function closeIsStale(
   sql: SqlStorage,
   month: string,
@@ -70,10 +49,6 @@ export function closeIsStale(
   );
 }
 
-/**
- * What a begin does on a closing month: `repeat` for the attempt that holds
- * it; `take_over` when no live attempt holds it; else `close_running`.
- */
 export function beginOnClosing(
   sql: SqlStorage,
   month: string,
@@ -89,11 +64,6 @@ export function beginOnClosing(
   );
 }
 
-/**
- * The refusal of a finish or a stop of a closing month, else undefined: an
- * attempt that does not hold the month, or, for a finish, a draft of the
- * month that waits. A month that no attempt holds takes each attempt.
- */
 export function closeEndRefusal(
   sql: SqlStorage,
   month: string,

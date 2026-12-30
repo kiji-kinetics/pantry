@@ -6,12 +6,10 @@ async function verifyChatTraceJourney(page) {
   await page.setViewportSize({ width: 1512, height: 1100 });
   await page.getByRole("link", { name: "Ask", exact: true }).click();
   await page.getByText("Inspecting shipment tools", { exact: true }).waitFor();
-  // An approval that waits for a decision stays open in the chat.
   await page
     .getByLabel("Action approval", { exact: true })
     .getByText("JPY 8400", { exact: true })
     .waitFor();
-  // So does a receipt whose outcome is unknown, with its receipt to reconcile.
   await page
     .getByLabel("Action receipt", { exact: true })
     .getByText("chat_receipt_preview_refund", { exact: true })
@@ -23,7 +21,6 @@ async function verifyChatTraceJourney(page) {
       .count()
   )
     throw new Error("An uncertain receipt was shown as active work.");
-  // The turn's work is one line above its answer, closed until opened.
   const turn = page.locator(".chat-turn-activity");
   if ((await turn.count()) !== 1)
     throw new Error("A turn did not show exactly one activity line.");
@@ -39,7 +36,6 @@ async function verifyChatTraceJourney(page) {
   await turn
     .getByRole("button", { name: /^Read shipping documentation/ })
     .click();
-  // The run record with its IDs is gone; Run details opens it on its page.
   if (await page.getByText("Tools and agent runs").count())
     throw new Error("The chat still shows the run record panel.");
   if (await page.getByText(/session_trace_preview|turn_trace_preview/).count())
@@ -52,7 +48,6 @@ async function verifyChatTraceJourney(page) {
     !(await details.getAttribute("href"))?.includes("case=case_trace_preview")
   )
     throw new Error("Run details does not open the chat's Case.");
-  // Usage shows when a person points at the time of an answer.
   if (await page.getByText(/^Usage · /).count())
     throw new Error("Usage shows as text under an answer.");
   const usage = await page
@@ -81,7 +76,6 @@ async function verifyChatTraceJourney(page) {
     fullPage: true,
     animations: "disabled",
   });
-  // The queue: its header closes the list to one line and opens it again.
   const queue = page.getByRole("region", { name: "Queued messages" });
   const queueHead = queue.getByRole("button", { name: /^2 queued/ });
   if ((await queueHead.getAttribute("aria-expanded")) !== "true")
@@ -99,7 +93,6 @@ async function verifyChatTraceJourney(page) {
     path: "output/playwright/trace-runtime/queue.png",
     animations: "disabled",
   });
-  // Edit takes a message out of the queue and into the message box.
   await queue
     .getByRole("button", {
       name: "Edit: Prepare the kitchen handoff after the report.",
@@ -114,7 +107,6 @@ async function verifyChatTraceJourney(page) {
   )
     throw new Error("Edit did not move the message into the message box.");
   await composer.fill("");
-  // Remove takes the last message away, and the queue with it.
   await queue.getByRole("button", { name: /^Remove from the queue: / }).click();
   await queue.waitFor({ state: "detached" });
   await page.setViewportSize({ width: 390, height: 844 });

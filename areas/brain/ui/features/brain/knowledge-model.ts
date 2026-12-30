@@ -23,7 +23,6 @@ const MESSAGES = defineMessages({
     kind: {
       memory: "Memory",
       evals: "Evals",
-      // Playbooks are the skills of the agents: one name, as on the Skills tab.
       playbooks: "Skills",
       agents: "Agents",
     },
@@ -54,7 +53,6 @@ function messages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/** The kinds of record that the Knowledge view lists, in the rail's order. */
 export type KnowledgeKind = "memory" | "evals" | "playbooks" | "agents";
 
 export const KNOWLEDGE_KINDS: readonly KnowledgeKind[] = [
@@ -68,17 +66,13 @@ export function knowledgeKindLabel(kind: KnowledgeKind): string {
   return messages().kind[kind];
 }
 
-/** One record of the Knowledge list, whatever its kind. */
 export type KnowledgeRow = Readonly<{
   kind: KnowledgeKind;
   id: string;
   title: string;
-  /** Where it applies, in words. */
   scope: string;
-  /** The time of its last change, when its record holds one. */
   changedAt: number | null;
   statuses: readonly StatusChipStatus[];
-  /** What the record is doing now. One in use can also have a candidate. */
   states: readonly KnowledgeState[];
 }>;
 
@@ -137,7 +131,6 @@ export function playbookRow(skill: Skill): KnowledgeRow {
         ? messages().sensitiveSkill
         : messages().skill,
     changedAt: null,
-    // A published skill is the normal state, as on the Skills tab.
     statuses: published
       ? []
       : [{ kind: "neutral", label: formatLifecycle("archived") }],
@@ -153,7 +146,6 @@ export function agentRow(agent: AgentDefinition): KnowledgeRow {
     title: agent.displayName,
     scope: agent.purpose.length > 0 ? agent.purpose : messages().anAgent,
     changedAt: null,
-    // An active agent is the normal state, as on the Agents page.
     statuses: active
       ? []
       : [{ kind: "neutral", label: formatLifecycle("archived") }],
@@ -161,11 +153,6 @@ export function agentRow(agent: AgentDefinition): KnowledgeRow {
   };
 }
 
-/**
- * The order of one kind: what waits for a decision first, then the rest.
- * Each group has its most recent change first. Records with no time keep the
- * order of their read.
- */
 export function rowsForReview(
   rows: readonly KnowledgeRow[],
 ): readonly KnowledgeRow[] {
@@ -177,7 +164,6 @@ export function rowsForReview(
   );
 }
 
-/** The rows that a state filter and a search leave. */
 export function filterRows(
   rows: readonly KnowledgeRow[],
   state: KnowledgeState | null,

@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Makes the objects of Kiji's own Stripe account that Settings › Billing sells
-// with (BIL-01): one product and price for each plan and currency, the
-// Customer Portal, and the webhook. The amounts come from the price list of
-// the code. A second run changes only what differs.
-//
-//   PANTRY_STRIPE_BILLING_SECRET_KEY=… node scripts/stripe-billing/set-up.mjs \
-//     --origin https://<public origin> [--secret-file <new file>] [--apply]
-//
-// Without --apply it only reads Stripe and says what it would do. Stripe gives
-// the signing secret of a new webhook one time. The script writes it to
-// --secret-file, which only the user can read, and prints no secret.
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { STRIPE_API_VERSION } from "../../areas/billing/contract/server/stripe-account.ts";
@@ -55,7 +44,6 @@ for (const [plan, { price }] of Object.entries(PAID_PLANS))
 await ensurePortal(products);
 await ensureWebhook();
 
-/** A product has one currency, because a portal product takes one monthly price. */
 async function ensurePlanPrice(plan, currency, amount) {
   const id = planPriceKey(plan, currency);
   const name = `Kiji Pantry ${plan[0].toUpperCase()}${plan.slice(1)}`;
@@ -76,7 +64,6 @@ async function ensurePlanPrice(plan, currency, amount) {
       "recurring[interval]": "month",
       tax_behavior: "exclusive",
       lookup_key: id,
-      // A shop with the old price keeps it until the shop changes its plan.
       transfer_lookup_key: "true",
       [`metadata[${PLAN_KEY}]`]: plan,
     },
@@ -84,7 +71,6 @@ async function ensurePlanPrice(plan, currency, amount) {
   return { id, price: made?.id ?? "(new)" };
 }
 
-/** The owner changes the card and the plan, and ends the plan, on this page. */
 async function ensurePortal(plans) {
   const configurations = await read(
     "/v1/billing_portal/configurations?active=true&limit=100",
@@ -107,7 +93,6 @@ async function ensurePortal(plans) {
       "features[subscription_cancel][mode]": "at_period_end",
       "features[subscription_update][enabled]": "true",
       "features[subscription_update][default_allowed_updates][0]": "price",
-      // A larger plan starts now and is paid now. A smaller one waits.
       "features[subscription_update][proration_behavior]": "always_invoice",
       "features[subscription_update][schedule_at_period_end][conditions][0][type]":
         "decreasing_item_amount",
@@ -156,14 +141,12 @@ async function ensureWebhook() {
   console.log(`  The signing secret is in ${file}`);
 }
 
-/** Null: Stripe has no such object. */
 async function read(path) {
   const response = await stripe(path, {});
   if (response.status === 404) return null;
   return body(path, response);
 }
 
-/** Null without --apply. */
 async function change(what, path, form) {
   console.log(`${options.apply ? "+" : "would make:"} ${what}`);
   if (!options.apply) return null;

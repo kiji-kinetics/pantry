@@ -30,21 +30,14 @@ export type ConnectorEvalTask = EvalTaskKey & Readonly<{ position: number }>;
 export type ClaimedEvalTask = Readonly<{
   run: ConnectorEvalRun;
   task: ConnectorEvalTask;
-  /** How many times this task has been claimed, this claim included. */
   attempt: number;
 }>;
 
-/** What one task ended with, and the label of what its turn observed. */
 export type SettledEvalTask = Readonly<{
   result: Omit<EvalTaskResult, keyof EvalTaskKey>;
   flowLabel: unknown;
 }>;
 
-/**
- * How one claim of a task ended. `settled` is recorded already. `deferred`
- * leaves the task claimed for another try, and names what it ends with if no
- * tries are left.
- */
 export type EvalTaskEnd =
   | Readonly<{ kind: "settled"; outcome: EvalTaskOutcome }>
   | Readonly<{
@@ -52,17 +45,14 @@ export type EvalTaskEnd =
       retryAt: number;
       exhausted: EvalTaskOutcome;
     }>
-  /** The Connector stopped being the active instance. Nothing was changed. */
   | Readonly<{ kind: "inactive" }>;
 
-/** One scenario of one Eval revision as a run reads it, with its label. */
 type EvalRunFixture = Readonly<{
   subject: EvalContent["subject"];
   scenario: EvalContent["scenarios"][number];
   flowLabel: FlowLabel;
 }>;
 
-/** The exact Eval revision and scenario that one eval task tries. */
 export type EvalRunFixtureRequest = Readonly<{
   env: Env;
   execution: OrganisationExecutionScope;
@@ -87,19 +77,11 @@ type SettleEvalTask = (
 
 type EvalRunTokensUsed = (sql: SqlStorage, runId: string) => number;
 
-/**
- * What the Eval level of the Connector gives the agent turn of one eval
- * task: the scenario fixture, the Memory of the turn, and the record of the
- * run in the Connector. The agent that an eval tries runs the turn, and the
- * Eval level keeps the run.
- */
 export type EvalTaskServices = Readonly<{
   readEvalRunFixture: ReadEvalRunFixture;
   createEvalTurnMemoryReader: CreateEvalTurnMemoryReader;
   settleEvalTask: SettleEvalTask;
   evalRunTokensUsed: EvalRunTokensUsed;
-  /** The tokens of one run, for all its tasks. */
   runTokenBudget: number;
-  /** The most tokens that one task may use. */
   taskTokenAllowance: number;
 }>;

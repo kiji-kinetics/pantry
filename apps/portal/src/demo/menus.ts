@@ -44,8 +44,6 @@ import { DEMO_MEDIA_BASE, demoMediaId } from "./media-id";
 import { documentRoom, ROOM_SESSION, type Room } from "./rooms";
 import { DEMO_PERSON } from "./shop";
 
-/* The menu draft, the boards and the costs sheet: the shared documents. */
-
 const LAYOUT = "canvas_landscape";
 const ORDER_URL = "https://demo.example/";
 
@@ -53,7 +51,6 @@ const BOARDS: readonly Readonly<{
   boardId: string;
   title: string;
   design: MenuBoardDesign;
-  /** The sections of the menu that the board shows. */
   sections: readonly string[];
   screens: number;
   published: boolean;
@@ -104,10 +101,6 @@ function menuDocument(): MenuDraftDoc {
   return created.value;
 }
 
-/**
- * The fixed words of the board templates, in Japanese. The templates write
- * English and give the words no ID, so this list keys them by the English.
- */
 const TEMPLATE_WORDS: Readonly<Record<string, string>> = {
   "Prices include tax": "価格はすべて税込です",
   "Scan to order": "スキャンしてご注文ください",
@@ -123,7 +116,6 @@ function word(text: string): string {
   return localText(text, TEMPLATE_WORDS[text]);
 }
 
-/** A template element with the shop's words in the demo person's language. */
 function localElement(element: MenuBoardElement): MenuBoardElement {
   switch (element.kind) {
     case "heading":
@@ -175,7 +167,6 @@ function boardDocument(boardId: string): MenuBoardDoc | null {
   return created.value;
 }
 
-/** The demo person, as each room of the demo names them. */
 export function participant() {
   return {
     sessionId: ROOM_SESSION,
@@ -203,10 +194,6 @@ function menuRoom(): Room {
   });
 }
 
-/**
- * The agents on a board: each works through its own share of the elements,
- * and styles or moves the one that it is at.
- */
 function boardAgents(document: MenuBoardDoc) {
   const ids = document
     .read()
@@ -241,11 +228,6 @@ function boardRoom(boardId: string): Room | null {
       });
 }
 
-/**
- * The cells of the margins tab that each agent works through, in the first
- * rows: Sous Chef the units of a day, the menu agent the prices, and the
- * purchasing agent the cost of goods.
- */
 const COSTS_TARGETS: readonly (readonly string[])[] = [
   ITEMS.slice(0, 5).map((item) => productDailyCellKey(item.productId)),
   ITEMS.slice(2, 7).map((item) => productPriceCellKey(item.productId)),
@@ -275,7 +257,6 @@ function costsRoom(): Room {
   });
 }
 
-/** The screens that show a board; the Devices page lists them too. */
 export const MENU_SCREENS = [
   {
     screenId: "screen_counter",
@@ -294,7 +275,6 @@ export const MENU_SCREENS = [
   },
 ] as const;
 
-/** The room behind a socket address of the demo, or none. */
 export function demoRoom(path: string): Room | null {
   if (path.endsWith("/collaboration/menu-draft/socket")) return menuRoom();
   if (path.endsWith("/commerce/costs/sheet/socket")) return costsRoom();
@@ -318,7 +298,6 @@ function picture(boardId: string): object | null {
 
 function googleProfile(): Omit<GoogleProfilePage, "ok"> {
   const open = [{ opens: "08:00", closes: "18:00" }];
-  // The profile still has last year's hours: six days, no holiday.
   const onGoogle: GoogleProfileWeekHours = {
     mon: open,
     tue: open,
@@ -379,7 +358,6 @@ function googleProfile(): Omit<GoogleProfilePage, "ok"> {
 }
 
 export const menusArea: DemoArea = ({ path, ...request }) => {
-  // Each image of the demo is the photo of a product, so the shop keeps it.
   if (path === "/commerce/media/delete" && request.method === "POST")
     return refused(
       "media_on_product",
@@ -441,7 +419,6 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
     case "/collaboration/menu-draft":
       return ok({ value: { revision: 7, draft: theMenu().read() } });
     case "/commerce/media":
-      // The library holds the photo of each product, as in a real shop.
       return ok({
         mediaBase: DEMO_MEDIA_BASE,
         images: ITEMS.map((item) => {
@@ -480,8 +457,6 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
         paused: false,
       });
     case "/google-profile":
-      // The Google Maps sheet (Plan 105): a connected profile whose hours
-      // are set and whose order link is still missing.
       return ok(googleProfile());
     default: {
       const board = /^\/menu-boards\/([^/]+)\/(picture|comments)$/u.exec(path);

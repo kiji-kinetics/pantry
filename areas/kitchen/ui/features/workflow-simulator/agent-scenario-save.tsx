@@ -53,7 +53,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The dialog where a person confirms a scenario copy that the agent prepared. */
 export function AgentScenarioSave(
   props: Readonly<{
     proposal: Proposal;

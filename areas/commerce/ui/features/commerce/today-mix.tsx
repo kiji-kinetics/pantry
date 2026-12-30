@@ -9,19 +9,7 @@ import { waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
 import { useTodayShopClock } from "./today-sales";
 
-/**
- * The "What sold today" card of the Today page: the pieces that the shop sold
- * today, as one tile for each product with the size of its pieces. It counts
- * the lines of the orders of the day that are not cancelled, from the read of
- * the Orders page; that read returns the 200 newest orders at most, and the
- * card says so when the day has more. The day is the shop's, as Sales today
- * counts it: the card reads when that day is known.
- *
- * The card reads again each five minutes while the page is on screen.
- */
-
 const REFRESH_MS = 5 * 60_000;
-/** The card shows this many products; the others are one tile. */
 const SHOWN_PRODUCTS = 11;
 
 export function TodayProductMix(

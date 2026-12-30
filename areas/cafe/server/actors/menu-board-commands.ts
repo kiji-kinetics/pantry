@@ -26,7 +26,6 @@ type Parts = Readonly<{
   boards: MenuBoardRooms;
   screens: MenuScreens;
   drafts: MenuDraftRooms;
-  /** The shop's media address, read only when a board with an image publishes. */
   mediaBase: () => Promise<string | null>;
 }>;
 

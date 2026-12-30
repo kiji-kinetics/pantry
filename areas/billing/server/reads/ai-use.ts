@@ -44,11 +44,6 @@ const PART = {
   sharePercent: Type.Integer({ minimum: 0, maximum: 100 }),
 };
 
-/**
- * Who used Kiji AI, for what and in which project. The owner and an admin see
- * the whole shop. Another member sees their own use, so the answer belongs to
- * the person who asked.
- */
 export const aiUseRead = defineRead({
   id: "ai_use.read",
   title: { en: "Use of Kiji AI", ja: "Kiji AI の利用状況" },
@@ -157,7 +152,6 @@ export const aiUseRead = defineRead({
   },
 });
 
-/** The people who left are one part: the use stays with the shop. */
 function userOf(names: ReadonlyMap<string, string>, personId: string | null) {
   if (personId === null)
     return { kind: "automatic" as const, personId: null, name: null };
@@ -167,7 +161,6 @@ function userOf(names: ReadonlyMap<string, string>, personId: string | null) {
     : { kind: "member" as const, personId, name };
 }
 
-/** The projects that the reader may not open are one part with no name. */
 function projectOf(project: CaseProjectName | undefined) {
   if (project === undefined)
     return { kind: "none" as const, projectId: null, name: null };
@@ -176,11 +169,6 @@ function projectOf(project: CaseProjectName | undefined) {
     : { kind: "project" as const, ...project };
 }
 
-/**
- * The money of the sums: what the wallet paid, or the price while the shop has
- * no wallet. `by` adds up the sums that name the same part. The largest amount
- * comes first.
- */
 function partsOf(sums: readonly AiUseSum[], walletCurrency: AiCurrency | null) {
   const currency = walletCurrency ?? CURRENCY_WITH_NO_WALLET;
   const amountOf = (sum: AiUseSum) =>

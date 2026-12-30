@@ -1,8 +1,3 @@
-// The options of the menu draft (Plan 108 D5): one flat list after the
-// sections. Each group is a row with its name, "Choose up to", "Required" and
-// Remove, and its options follow as rows with a name and a price change, each
-// with its stock changes under it (phase 3, `menu-option-stock.tsx`). Each
-// item row has one Options field. No nested drawer and no expander.
 import React from "react";
 import { Button, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -74,12 +69,10 @@ const MESSAGES = defineMessages({
 
 type Client = React.RefObject<MenuDraftClient | null>;
 
-/** The option groups of the menu and their options, in one flat list. */
 export function MenuOptionsPanel(props: Readonly<{
   draft: MenuDraftSnapshot;
   readOnly: boolean;
   client: Client;
-  /** The shop's stock items, which a stock change of an option names. */
   stockItems: readonly MenuStockItem[];
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -259,7 +252,6 @@ function MenuOptionRow(props: Readonly<{
   );
 }
 
-/** The Options field of an item row: the item's groups, in order. */
 export function MenuItemOptionsField(props: Readonly<{
   item: MenuItem;
   draft: MenuDraftSnapshot;
@@ -274,7 +266,6 @@ export function MenuItemOptionsField(props: Readonly<{
   const choose = (next: string[] | null): void => {
     const chosen = next ?? [];
     if (chosen.length > MENU_ITEM_OPTION_GROUP_LIMIT) return;
-    // A new choice goes last, so the order is the order of the person's picks.
     const ordered = [
       ...value.filter((id) => chosen.includes(id)),
       ...chosen.filter((id) => !value.includes(id)),
@@ -307,10 +298,6 @@ export function MenuItemOptionsField(props: Readonly<{
   );
 }
 
-/**
- * A whole number that the draft keeps. The field holds what the person
- * types; a valid number goes to the draft at once.
- */
 function DraftNumber(props: Readonly<{
   value: number;
   minimum: number;

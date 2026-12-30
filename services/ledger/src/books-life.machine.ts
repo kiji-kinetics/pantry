@@ -1,14 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * The life of a set of books (Plan 110). The provision makes the books in
- * `provisioned`; the setup of the app adds the chart and the opening entry.
- * The erase is outside I/O, so it is two steps: `begin_erase` writes
- * `erasing` first, and from then each other route answers `books_erasing`;
- * the files go page by page; `finish_erase` drops each table in one
- * transaction and keeps this row as the tombstone. An erased id is never
- * used again.
- */
 export const LEDGER_BOOKS_LIFE_MACHINE = {
   name: "ledger_books_life",
   owner: "services/ledger/src/books.ts",

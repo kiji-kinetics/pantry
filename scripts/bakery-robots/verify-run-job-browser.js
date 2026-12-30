@@ -1,9 +1,3 @@
-// Refactor 18, step 5B: the browser production run has one job. Run makes it
-// "starting" at once, so Stop shows before the engine reports anything.
-// While a job holds the page, a file cannot open and a reload asks first.
-// The journey holds the run in the reset of a rerun (the browser digest
-// waits), presses Stop there, and checks that the stopped run changed
-// nothing. A second Run reaches the engine and completes.
 const jobBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 const jobEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/refactor-18-run-job";
@@ -32,10 +26,6 @@ function waitForJob(page, kind) {
     { timeout: 240000 },
   );
 }
-/**
- * Records each job kind that the page shows from now on. On a CI runner one
- * frame of the scene takes seconds, so a poll can miss a short "running".
- */
 function recordJobs(page) {
   return page.evaluate(() => {
     const kindNow = () =>
@@ -71,7 +61,6 @@ function fileInput(page) {
     exact: true,
   });
 }
-/** True when the page asks the browser to confirm a reload. */
 function reloadWarns(page) {
   return page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -79,7 +68,6 @@ function reloadWarns(page) {
     return event.defaultPrevented;
   });
 }
-/** Saves the run as evidence and returns the text of the file. */
 async function saveJobRun(page, name) {
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const [download] = await Promise.all([
@@ -148,8 +136,6 @@ async function verifyRunJobBrowser(page) {
   if (!idle.runShown || idle.warns)
     throw new Error(`An idle page must hold no job: ${JSON.stringify(idle)}`);
 
-  // 1. A rerun first clears the recorded result; the digest of that reset
-  // waits, so the engine reports nothing yet.
   await holdDigests(page);
   await runButton(page).click();
   const starting = {
@@ -171,14 +157,11 @@ async function verifyRunJobBrowser(page) {
   if (!starting.reloadWarns)
     throw new Error("A reload during a run must ask first.");
 
-  // 2. No file candidate opens while the job holds the page.
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const fileRefused = await fileInput(page).isDisabled();
   if (!fileRefused)
     throw new Error("The file input must be disabled during a run.");
 
-  // 3. Stop during the reset: the job stops when the run leaves the reset,
-  // and the run keeps its recorded result.
   await stopButton(page).click();
   const stopping = {
     job: await jobKind(page),
@@ -204,7 +187,6 @@ async function verifyRunJobBrowser(page) {
   if (!unchanged)
     throw new Error("A run stopped in its reset must not change the run.");
 
-  // 4. A second Run reaches the engine: it shows its steps, then completes.
   await recordJobs(page);
   await runButton(page).click();
   await jobShown(page, "running");

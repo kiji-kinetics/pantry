@@ -6,20 +6,17 @@ import type {
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/** The mailbox that a Gmail push names by its address. */
 type EmailMailboxRoute = {
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;
 };
 
-/** The WhatsApp number account that a Meta webhook event names. */
 export type WhatsAppWebhookRoute = {
   readonly organisationId: string;
   readonly integrationAccountId: string;
   readonly credentialGeneration: number;
 };
 
-/** One parsed Meta webhook event, as the Connector admits it. */
 export type WhatsAppAdmissionRequest =
   | {
       readonly kind: "text_message";
@@ -53,12 +50,6 @@ type RouteWhatsAppWebhookAccount = (input: {
   readonly phoneNumberId: string;
 }) => Promise<WhatsAppWebhookRoute | null>;
 
-/**
- * The Inbox reads that route a provider push to its Connector: the Gmail
- * push of the email surface and the Meta webhook of the WhatsApp surface.
- * The Inbox owns the account tables, and the Worker registers the
- * implementation (`worker-ports.ts`).
- */
 export type ChannelIngress = Readonly<{
   findEmailMailboxByAddress: FindEmailMailboxByAddress;
   routeWhatsAppWebhookAccount: RouteWhatsAppWebhookAccount;

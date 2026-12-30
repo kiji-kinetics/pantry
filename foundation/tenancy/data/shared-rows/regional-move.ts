@@ -20,7 +20,6 @@ const ORGANISATION_COLUMNS = [
   "plan_changed_by_user_id",
 ] as const;
 
-/** Provision only the target root and fence. This does not certify data transfer. */
 export async function provisionRegionalMoveTarget(input: {
   readonly sourceDatabase: OrganisationDatabase;
   readonly targetDatabase: OrganisationDatabase;
@@ -134,7 +133,6 @@ function organisationColumnPlaceholder(): string {
   return "?";
 }
 
-/** Preserve the persistence row exactly; target schema constraints validate its values. */
 function organisationPersistenceValues(
   raw: unknown,
 ): readonly (string | number | null)[] | null {

@@ -15,21 +15,6 @@ import {
 } from "./run-records";
 import type { BakeRunDevice } from "./run-lifecycle";
 
-/**
- * The start of an approved proposal's bake run (Plan 24 S4, D1: one approval
- * covers the run, its load and its unload). The run compiles from the
- * proposal: its mould groups, its recipe revision, the oven program of the
- * recipe, and the active enrolled devices at the kitchen: two cobots that
- * move mould groups and one oven that bakes. If a device is missing or not
- * ready, the run does not start, and the proposal shows the reason. A person
- * starts it again when the devices are ready; the approval stands.
- *
- * S5: the run takes the authority of its kitchen location when it starts. A
- * shadow run compiles the same plan and only watches; it reserves and sends
- * nothing.
- */
-
-/** A device at the kitchen as the Devices page has it now. */
 type BakeKitchenDevice = Readonly<{
   deviceId: string;
   gatewayId: string;
@@ -42,40 +27,22 @@ type BakeKitchenDevice = Readonly<{
 
 export type BakeRunLaunchPorts = Readonly<{
   kitchenDevices(location: string): Promise<readonly BakeKitchenDevice[]>;
-  /**
-   * The bake time of the proposal's recipe revision, and the time of its
-   * step between the bake and the unload, in seconds; null without a bake.
-   */
   recipeTimes(proposal: BakeProposal): Promise<Readonly<{
     bakeSeconds: number;
     unloadGraceSeconds: number | null;
   }> | null>;
-  /** Starts the run's Durable Object, which sends the first task. */
   launch(start: BakeRunStart): Promise<Result<null, BakeRunError>>;
 }>;
 
 export type BakeRunStartError = Readonly<{ code: string; message: string }>;
 
 const MOVE_CAPABILITY = "move_mould_group";
-/** The oven capability that a gateway reports for a bake device. */
 export const BAKE_CAPABILITY = "bake";
-/** The oven of the simulation phase has four shelves. */
 const OVEN_SHELVES = 4;
-/**
- * The nominal seconds of a load and an unload, from the FR10 table-to-oven
- * and oven-to-table physics cases (Plan 24 S2). The plan uses them; the
- * receipts give the observed times.
- */
 const MOVE_SECONDS = { load: 38.5, unload: 40 } as const;
-/** The recipe revision holds no oven temperature yet; Kitchen's default. */
 const OVEN_TEMPERATURE_C = 180;
-/**
- * S6: the over-bake grace of a recipe with no step between its bake and its
- * unload. The financier recipe's `examine-bake` step gives 30 s.
- */
 const UNLOAD_GRACE_SECONDS = 60;
 
-// Why a run did not start has its Japanese in `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
 function problem(
@@ -85,7 +52,6 @@ function problem(
   return { ok: false, error: { code, message } };
 }
 
-/** The words of a device that takes no task now, a value of its problem. */
 const NOT_READY = {
   busy: bakeText("busy with another task"),
   not_applicable: bakeText("not applicable"),
@@ -106,7 +72,6 @@ function describe(
   ];
 }
 
-/** Chooses the run's devices and builds its engine input from the proposal. */
 async function planRun(
   proposal: BakeProposal,
   ports: BakeRunLaunchPorts,
@@ -129,7 +94,6 @@ async function planRun(
       ),
     );
   const found = await ports.kitchenDevices(proposal.kitchenLocation);
-  // The first two by name: a load prefers the first, an unload the second.
   const cobots = found
     .filter((device) => device.capabilities.includes(MOVE_CAPABILITY))
     .sort(
@@ -226,10 +190,6 @@ function plain(device: BakeKitchenDevice): Omit<BakeRunDevice, "role"> {
   };
 }
 
-/**
- * Starts the run of an approved proposal, once. A run that did not start
- * keeps its reason on the proposal; a second call tries again.
- */
 export async function startProposalRun(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

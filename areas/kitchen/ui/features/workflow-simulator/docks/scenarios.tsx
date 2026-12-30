@@ -78,7 +78,6 @@ type Props = Readonly<{
   state: ScenarioState;
   actions: ScenarioActions;
   open: boolean;
-  /** The run that real shift data is compared with. */
   run: Run;
   stageMeasuredSettings: WorkflowSimulatorActions["stageMeasuredSettings"];
   onVerifyInBrowser?: () => void;

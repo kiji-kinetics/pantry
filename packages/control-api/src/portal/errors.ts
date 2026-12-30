@@ -69,11 +69,6 @@ type ControlApiProblem = {
   readonly supportReference: string | null;
 };
 
-/**
- * The kind of a refused control request and its sentence in the person's
- * language. The server's own words never reach the page: a code that the
- * Portal does not know gets a general sentence.
- */
 export function parseControlApiProblem(
   raw: unknown,
   language: Language,
@@ -239,8 +234,6 @@ function controlErrorKind(code: string | null): ControlErrorKind {
     case "terminal_collection_unverifiable":
       return code;
     default:
-      // A refusal for access that no prompt resolved still says so, rather
-      // than asking the person to try again.
       return code !== null &&
         (code.endsWith("_forbidden") || code.endsWith("_permission_required"))
         ? "forbidden"
@@ -249,21 +242,12 @@ function controlErrorKind(code: string | null): ControlErrorKind {
 }
 
 type ControlErrorTexts = Readonly<{
-  /** The sentence of each kind of refusal. */
   kinds: Readonly<Record<ControlErrorKind, string>>;
-  /** A sentence with the reference that support can look up. */
   withSupportReference: (message: string, reference: string) => string;
-  /** A write with no session cookie: it does not go out. */
   sessionExpired: string;
-  /** An accepted response with no JSON body. */
   unexpectedResponse: string;
 }>;
 
-/**
- * The Portal's words for a refused control request, in each language (Plan
- * 101). A new kind without its English and its Japanese sentence stops the
- * build. The control client words its own two failures with this list too.
- */
 export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
   en: {
     kinds: {

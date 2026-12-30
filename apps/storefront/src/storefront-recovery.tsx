@@ -47,12 +47,10 @@ import type {
 import { initialBasket } from "./storefront-basket.tsx";
 
 export const storefrontRecovery = {
-  /** Opens the shop. `kept`: the basket of a session that ended meanwhile. */
   async bootstrap(this: StorefrontApp, kept?: BuyerBasket): Promise<void> {
     this.cafeContactSubmitted = false;
     this.shippingFormSubmitted = false;
     this.checkoutOpen = false;
-    // A new start reads the design again, so it forgets what a shop refused.
     this.giftLimit = "message_and_noshi";
     this.setState({ kind: "booting" });
     const config = this.props.config;
@@ -187,7 +185,6 @@ export const storefrontRecovery = {
       return;
     }
     if (recovered.kind === "recovered_order") {
-      // The page opens the order as its private link would.
       const access = createOrderAccess(recovered.checkoutId, recovered.token);
       window.history.replaceState(null, "", access.returnUrl);
       clearStoredCheckoutContext(config);
@@ -495,8 +492,6 @@ export const storefrontRecovery = {
     );
     if (!payment.ok)
       return { kind: "failed", message: buyerClientError(payment.error) };
-    // The frame shows each payment that it can take, at the point where the
-    // buyer left it.
     if (!waitsForSquareCard(payment.value)) {
       const squareCard = squareTakesCard(payment.value);
       const collection = { kind: "frame", squareCard } as const;
@@ -511,7 +506,6 @@ export const storefrontRecovery = {
     );
   },
 
-  /** Square's card after a reload: the fields again, or a question to Square. */
   recoverSquareCard(
     this: StorefrontApp,
     context: BuyerContext,

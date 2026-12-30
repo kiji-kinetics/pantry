@@ -2,8 +2,6 @@ import { fileURLToPath } from "node:url";
 import portalConfig from "../../apps/portal/vite.config";
 import { safariProbe } from "./safari-probe.mjs";
 
-// The Portal from source, for the voice journey (Plan 82 Phase 2). Requests go to
-// the journey's own Worker, under the browser's own session.
 const worker = "http://127.0.0.1:8891";
 
 export default {

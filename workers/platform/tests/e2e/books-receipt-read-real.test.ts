@@ -1,11 +1,3 @@
-// Plan 110, phase 5: receipt photos that a real model read, through the
-// product path. A run outside the journey (output/plan-110/receipt-read-real)
-// makes receipt photos with a known truth and asks a real model to read each
-// one with the product's instructions and prompt; it writes `bundle.json`.
-// This journey adds each photo with Add a receipt, and the model of the read
-// answers with that recorded answer, so the product code alone fills each row
-// and decides each post. The artifact lists each wrong field and each post.
-// With no bundle the journey does not run.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { decodeBase64, encodeBase64, isRecord } from "@kiji-kinetics/std";
@@ -33,7 +25,6 @@ type Truth = Readonly<{
 type Bundle = Readonly<{
   model: string;
   today: string;
-  /** Shops that the café bought from before, with the account of that expense. */
   knownShops: readonly Readonly<{ name: string; accountCode: string }>[];
   receipts: readonly Readonly<{
     truth: Truth;
@@ -78,8 +69,6 @@ it.skipIf(bundle === undefined)(
       ],
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-    // The café bought from these shops before, on the first day of the
-    // books, so their names are known and no amount repeats.
     for (const [index, shop] of bundle.knownShops.entries()) {
       const earlier = await books(fixture, owner, "POST", "/no-receipt", {
         bookDate: `${today.slice(0, 7)}-01`,
@@ -113,8 +102,6 @@ it.skipIf(bundle === undefined)(
       const bytes = decodeBase64(receipt.photo);
       if (bytes === null) throw new Error("Not a photo");
       expect(encodeBase64(bytes)).toBe(receipt.photo);
-      // The member adds the photo on the day of the run, paid from the
-      // drawer; the read moves the row to the date that it read.
       const added = draftOf(
         (
           await addReceipt(
@@ -141,7 +128,6 @@ it.skipIf(bundle === undefined)(
       });
     }
 
-    /** The entry or the filled row of a receipt, in one of its months. */
     async function settled(added: LedgerDraft, dates: readonly string[]) {
       const documentId = added.documentIds[0]!;
       const find = async () => {
@@ -185,7 +171,6 @@ it.skipIf(bundle === undefined)(
   },
 );
 
-/** The fields of an answer that differ from the truth of the receipt. */
 function wrongFields(truth: Truth, answer: string): string[] {
   let read: unknown;
   try {
@@ -217,7 +202,6 @@ function wrongFields(truth: Truth, answer: string): string[] {
   return wrong;
 }
 
-/** The date of an answer, when it has one. */
 function readDate(answer: string): string | null {
   try {
     const read: unknown = JSON.parse(answer);
@@ -229,7 +213,6 @@ function readDate(answer: string): string | null {
   }
 }
 
-/** A name without spaces and in one width, for the comparison only. */
 function squeeze(value: string): string {
   return value.normalize("NFKC").replaceAll(/\s/gu, "");
 }

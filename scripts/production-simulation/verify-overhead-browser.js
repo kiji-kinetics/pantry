@@ -36,7 +36,6 @@ async function verifyOverheadBrowser(page) {
   await viewer.getByRole("button", { name: "Overview" }).click();
   await viewer.getByRole("button", { name: "Follow" }).click();
   await page.screenshot({ path: "overhead-exchange.png" });
-  // Resume just before the rack shot, then inspect the landed tray.
   await seek.fill("18.9");
   await viewer.getByRole("button", { name: "Quarter speed" }).click();
   await viewer.getByRole("button", { name: "Play", exact: true }).click();

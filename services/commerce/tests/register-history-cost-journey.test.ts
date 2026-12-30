@@ -1,17 +1,3 @@
-// A café rings up Register sales and takes online pickup orders, first with a
-// short history and then with 4,000 past sales. Each command reads only the
-// records that it names, so each step takes about as long with the long
-// history as with the short one. Before, each command read and checked every
-// order, payment and fulfillment of the shop, and each write rebuilt the
-// relationships of every order: at 4,000 past sales a cash payment took more
-// than 10 s, and a start of the shop's Durable Object took 8 s. The start now
-// reads no history, and the relationship index that each sale keeps is the
-// same as one rebuilt from every record.
-//
-// The history is copies of one real Register sale (see `copyPastSales`). Set
-// REGISTER_HISTORY_ARTIFACT_DIR to keep the evidence: the outcome file repeats
-// byte for byte for the same commit; the times file has the milliseconds of
-// this run.
 import { expect, it } from "vitest";
 
 import type { CommerceDatabase } from "../src/database.ts";
@@ -37,7 +23,6 @@ import {
 const COOKIE = "menu_entry_matcha_cookie";
 const SENCHA = "variant_tea_small_sencha";
 const PAST_SALES = 4_000;
-/** Sales and online orders that each history size times. */
 const ROUNDS = 3;
 const START = Date.parse(NOW);
 
@@ -89,7 +74,6 @@ it(
       const registerSales: RegisterSale[] = [];
       const onlineOrders: string[] = [];
       const serve = async (times: Times, round: string): Promise<void> => {
-        // What a Register reads for a command and for its screen.
         await timed(times, "readRevision", () =>
           required(admin.readMerchantRevision(merchantId)),
         );
@@ -122,8 +106,6 @@ it(
         return times;
       };
 
-      // The first sale and order warm the shop up; the first sale is also
-      // the model of the past sales.
       await serve(emptyTimes(), "warm");
       const few = await measure("few");
       const startWithFew = timeStart(database, now());
@@ -137,9 +119,6 @@ it(
       const many = await measure("many");
       const startWithMany = timeStart(database, now());
 
-      // Each step with 4,000 past sales takes at most twice its time with a
-      // few, and 25 ms more for a slow machine. Before, the cash payment took
-      // 600 times as long.
       const medians = (times: Times) =>
         Object.fromEntries(
           Object.entries(times).map(([step, values]) => [step, median(values)]),
@@ -159,7 +138,6 @@ it(
         );
       expect(slowSteps).toEqual([]);
 
-      // Every sale and every online order ended collected and paid.
       const outcome = async (orderId: string) => {
         const record = await desk.record(orderId);
         return {
@@ -186,8 +164,6 @@ it(
           fulfillments: ["completed"],
         });
 
-      // The relationship index that the sales kept is the one that a rebuild
-      // from every order, fulfillment and shipment gives.
       const kept = relationRows(database);
       refreshCommerceRelationshipRelation(database, merchantId);
       expect(relationRows(database)).toEqual(kept);
@@ -242,7 +218,6 @@ function rounded(values: Record<Step, number>): Record<string, number> {
   );
 }
 
-/** What a start of the shop's Durable Object does to its database. */
 function timeStart(database: CommerceDatabase, now: string): number {
   const started = performance.now();
   initializeCommerceSchema(database, now);

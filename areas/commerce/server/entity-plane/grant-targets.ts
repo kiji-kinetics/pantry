@@ -1,8 +1,3 @@
-// The parsers of the commerce parts of a stored grant target (Refactor 17).
-// The grant store asks them through the port
-// authorization/access-grants/commerce-grant-targets.ts, and the Worker
-// registers this implementation. The checks and the refused fields do not
-// change.
 import type {
   CommerceAuthorityScope,
   CommerceMutationTarget,

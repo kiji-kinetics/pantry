@@ -5,7 +5,6 @@ import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import { PhysicsModel } from "./physics-model";
 import { loadWorkcellVisuals } from "./physics-workcell-visuals";
 
-/** One moment of a recorded operation: its samples and the time from its start. */
 export type RecordedCellFrame = Readonly<{
   motion: PersistentPhysicsMotion;
   seconds: number;
@@ -17,7 +16,6 @@ type Parts = Readonly<{
   ur5eTooling?: THREE.Group;
 }>;
 
-/** A frame replaces the frame before it: the player owns the time. */
 const PLAYBACK: StationPlayback<RecordedCellFrame> = {
   durationMs: 1,
   interpolate: null,
@@ -28,12 +26,6 @@ const CAMERA = {
   target: [0.9, 0.85, 0],
 } as const;
 
-/**
- * One robot cell that plays the recorded samples of an operation (Plan 107,
- * Phase 4: the recording of a server job). It draws the cell from the scene
- * of the recording with the model of the workcell scenes, and it runs no
- * engine: a frame is a time in the samples.
- */
 export class RecordedCellScene extends StationScene<
   RecordedCellFrame,
   "cell",
@@ -69,7 +61,6 @@ export class RecordedCellScene extends StationScene<
     this.host.moveCameraTo(CAMERA, 420, "smooth");
   }
 
-  /** Where the carrier is now, in the frame of the physics (Z up), in metres. */
   carrierPosition(): readonly [number, number, number] {
     const { x, y, z } = this.model.tray.position;
     return [x, y, z];
@@ -98,7 +89,6 @@ export class RecordedCellScene extends StationScene<
 
   protected show(frame: RecordedCellFrame): void {
     if (frame.motion !== this.motion) {
-      // Each operation of one cell has the scene of that cell.
       this.model.setPersistentMotion(frame.motion);
       this.motion = frame.motion;
     }

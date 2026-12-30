@@ -12,15 +12,9 @@ import { recordReadUse } from "../store";
 import type { OutsideAppCall } from "./call";
 import { toolsOfRole, type OutsideAppTool } from "./tools";
 
-/** The most characters of one answer: Claude reads about 150,000. */
 const MAX_ANSWER_CHARACTERS = 140_000;
-/** A call holds the name of a tool and a small input. */
 const MAX_REQUEST_BYTES = 64 * 1024;
 
-/**
- * Answers one HTTP request of the Model Context Protocol. The server keeps no
- * session: each request brings its token, and `call` is the check of it.
- */
 export async function answerMcpRequest(
   request: Request,
   call: OutsideAppCall,
@@ -74,14 +68,12 @@ export async function answerMcpRequest(
       return server;
     },
     {
-      // The list of the tools changes only with the role, so nobody listens.
       maxSubscriptions: 0,
       onerror: failed,
     },
   );
   if (request.method !== "POST") return handler.fetch(request);
   const body = await readBoundedText(request, MAX_REQUEST_BYTES);
-  // The limit counts requests, so a request holds one message and no list.
   if (body === null || Array.isArray(parseJsonOrNull(body)))
     return Response.json(
       {
@@ -114,7 +106,6 @@ function refusal(text: string): CallToolResult {
   return { content: [{ type: "text", text }], isError: true };
 }
 
-/** Codex reads the first 512 characters, so the rules come first. */
 function instructions({ shopName, reader }: OutsideAppCall): string {
   return (
     `Kiji Pantry holds the records of one bakery: ${JSON.stringify(shopName)}. The person is ${reader.member.role} there. You can read, and you can change nothing. ` +

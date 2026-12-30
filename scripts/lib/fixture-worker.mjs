@@ -1,6 +1,3 @@
-// The local fixture Worker of a browser journey (Plans 42J, 74, 81 and the
-// shop Mac journeys), started by the journey's provider process. Pantry keeps
-// its own members (Plan 95), so the Worker needs no outside account authority.
 import { unstable_startWorker } from "../../workers/platform/node_modules/wrangler/wrangler-dist/cli.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, openSync, closeSync } from "node:fs";
@@ -9,13 +6,6 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/**
- * Prepares the empty local state `persistence` of the fixture Worker of
- * `config`: the one-database schema in its D1 database, and the two fixture
- * secrets of its secrets store. Wrangler writes its output to `log`. The
- * Python runners of Plans 42J, 74 and 81 do the same before they start the
- * provider process.
- */
 export function prepareFixtureState({ config, persistence, log }) {
   const schema = join(persistence, "schema.sql");
   execFileSync("node", [
@@ -64,9 +54,6 @@ export function prepareFixtureState({ config, persistence, log }) {
   }
 }
 
-// The Platform source imports two workspace packages that a build makes. A
-// fresh clone or worktree has neither; Wrangler then writes its bundle error
-// to the provider log and waits, and the journey stops at its readiness wait.
 const BUILT_PACKAGES = [
   ["packages/async-control/dist/deadline.js", "pnpm async-control:build"],
   [
@@ -86,7 +73,6 @@ export function json(body, status = 200) {
   });
 }
 
-/** A model provider's server-sent event stream of `chunks`. */
 export function stream(chunks) {
   return new Response(
     chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("") +
@@ -95,11 +81,6 @@ export function stream(chunks) {
   );
 }
 
-/**
- * Every chat turn binds the Commerce service when it starts (the Costs
- * tools). A fixture shop has no commerce backend, so a call is refused, as
- * in a shop with Commerce down.
- */
 function unavailableCommerce(request) {
   return Response.json(
     { error: "commerce_unavailable", url: request.url },
@@ -107,11 +88,6 @@ function unavailableCommerce(request) {
   );
 }
 
-/**
- * Starts the fixture Worker of `config` on `port`. COMMERCE refuses each
- * call, `bindings` adds others or replaces it, and `respond` answers every
- * request that the Worker sends out.
- */
 export async function startFixtureWorker({
   config,
   persistence,
@@ -146,11 +122,6 @@ export async function startFixtureWorker({
   return worker;
 }
 
-/**
- * Starts a second Worker of a fixture from its own Wrangler config, such as
- * a service that the fixture Worker reaches through a binding. It runs
- * locally, with its state in `persistence`.
- */
 export async function startServiceWorker({
   config,
   env,
@@ -174,7 +145,6 @@ export async function startServiceWorker({
   return worker;
 }
 
-/** On SIGTERM or SIGINT, disposes of the Worker and exits. */
 export function stopOnSignal(worker) {
   async function stop() {
     await worker.dispose();

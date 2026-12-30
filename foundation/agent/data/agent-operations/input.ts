@@ -197,11 +197,6 @@ export function parseSkillRevisionInput(
   };
 }
 
-/**
- * Decodes the complete skill set a definition revision attaches. Each entry
- * names one skill and the exact revision to run, so publication is the only
- * way to attach, replace, or remove a skill.
- */
 function skillRefArray(raw: unknown): readonly AgentSkillRef[] | null {
   if (!Array.isArray(raw) || raw.length > 32) {
     return null;
@@ -575,10 +570,6 @@ export function parseBindingUpdateInput(
   };
 }
 
-/**
- * Optional trigger instruction body. Null (or absent) preserves the derived
- * objective; a present body must be a bounded non-empty string.
- */
 function parseInstructionBody(
   raw: unknown,
 ): Result<string | null, AgentOperationsError> {

@@ -145,7 +145,6 @@ export function ScenarioWorkflowDagEditor(
     [props.steps],
   );
 
-  // Count how many steps share each prerequisite so we can show a quiet "parallel" badge.
   const childCountByParent = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const step of props.steps) {
@@ -172,7 +171,6 @@ export function ScenarioWorkflowDagEditor(
     [props.staffItems, text.anyoneAvailable],
   );
 
-  // Lay out compact horizontal SVG DAG grouped by topological depth.
   const dagLayout = React.useMemo(() => {
     const columns = new Map<number, DraftStepRow[]>();
     for (const step of props.steps) {
@@ -306,7 +304,6 @@ export function ScenarioWorkflowDagEditor(
         )}
       </p>
 
-      {/* Compact, quiet SVG Mini-DAG Strip */}
       <div className="scenario-dag-strip">
         <div className="scenario-dag-scroll">
           <svg
@@ -317,7 +314,6 @@ export function ScenarioWorkflowDagEditor(
             role="img"
             aria-label={text.dagAriaLabel(props.productName)}
           >
-            {/* Directed curved edges */}
             {props.steps.map((step) => {
               const target = dagLayout.positions.get(step.stepKey);
               if (target === undefined) return null;
@@ -346,7 +342,6 @@ export function ScenarioWorkflowDagEditor(
               });
             })}
 
-            {/* Clickable step nodes */}
             {props.steps.map((step) => {
               const pos = dagLayout.positions.get(step.stepKey);
               if (pos === undefined) return null;
@@ -423,7 +418,6 @@ export function ScenarioWorkflowDagEditor(
         </div>
       </div>
 
-      {/* Layer 1: Calm collapsed rows -> Layer 2: 3 basics -> Layer 3: More options */}
       <div className="scenario-step-list">
         {props.steps.map((step, index) => {
           const isOpen = openStepKey === step.stepKey;
@@ -485,7 +479,6 @@ export function ScenarioWorkflowDagEditor(
 
               {isOpen && (
                 <div className="scenario-step-editor">
-                  {/* Layer 2: Only the 3 basics */}
                   <div className="scenario-step-basics-grid">
                     <div className="custom-scenario-field">
                       <label
@@ -560,7 +553,6 @@ export function ScenarioWorkflowDagEditor(
                     </div>
                   </div>
 
-                  {/* Layer 2 footer: More options toggle + step ActionMenu */}
                   <div className="scenario-step-editor-bar">
                     <button
                       type="button"
@@ -623,7 +615,6 @@ export function ScenarioWorkflowDagEditor(
                     />
                   </div>
 
-                  {/* Layer 3: Step type, Assigned staff, & cycle-safe Starts after chips */}
                   {isMoreOpen && (
                     <div className="scenario-step-advanced">
                       <div className="custom-scenario-grid">
@@ -767,7 +758,6 @@ export function ScenarioWorkflowDagEditor(
         })}
       </div>
 
-      {/* Single quiet Add step action */}
       <div className="scenario-dag-footer">
         <Button
           type="button"

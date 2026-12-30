@@ -5,9 +5,6 @@ import type { SessionId } from "./types/SessionId";
 import type { SessionProposalId } from "./types/SessionProposalId";
 import type { TurnId } from "./types/TurnId";
 
-// What produced a Case output.
-
-/** Where a Case output came from. */
 export type CaseContributionSource =
   | { kind: "operator_command"; commandId: string; requestDigest: string }
   | {
@@ -18,7 +15,6 @@ export type CaseContributionSource =
       proposalId: SessionProposalId;
     }
   | { kind: "commerce_outcome"; proposalId: string; actionNonce: string }
-  /** The fixed notice that an agent's commerce proposal waits for approval. */
   | {
       kind: "commerce_approval_notice";
       proposalId: string;

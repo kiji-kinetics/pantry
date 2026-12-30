@@ -1,9 +1,3 @@
-// The default and clean passes of the record parsers (Plan 78 step 2).
-// TypeBox's `Value.Default` and `Value.Clean` try each union variant on a
-// fresh clone and evaluate each intersection on every call, which costs tens
-// of milliseconds on a merchant snapshot. These passes do the same work for
-// the record shapes: objects, arrays, unions and intersections of objects.
-// Other shapes go to TypeBox.
 import { IsArray, IsIntersect, IsObject, IsUnion, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { cleanValue } from "./sorted-unions.ts";
@@ -11,11 +5,6 @@ import { isRecord } from "@kiji-kinetics/std";
 
 type Schema = TSchema & Readonly<Record<string, unknown>>;
 
-/**
- * Fill each missing field that has a default, as `Value.Default` does. Only
- * the parts of the schema that hold a `default` are visited. The value is
- * changed in place; pass a copy.
- */
 export function fillRecordDefaults(schema: TSchema, value: unknown): unknown {
   const node = schema as Schema;
   if (!holdsDefault(node)) return value;
@@ -36,7 +25,6 @@ export function fillRecordDefaults(schema: TSchema, value: unknown): unknown {
     return value;
   }
   if (IsUnion(node)) {
-    // As in TypeBox: the first variant that checks once it is filled.
     for (const variant of node.anyOf) {
       const filled = fillRecordDefaults(variant, Value.Clone(value));
       if (Value.Check(variant, filled)) return filled;
@@ -46,11 +34,6 @@ export function fillRecordDefaults(schema: TSchema, value: unknown): unknown {
   return Value.Default(schema, value);
 }
 
-/**
- * Keep only the fields that the schema names, as `Value.Clean` does, for a
- * value that already passed `Value.Check`. A union keeps the first variant
- * that checks the value. The value is changed in place.
- */
 export function cleanCheckedRecord(schema: TSchema, value: unknown): unknown {
   const node = schema as Schema;
   if (IsObject(node) && isSchemaValue(node.additionalProperties))
@@ -78,11 +61,6 @@ export function cleanCheckedRecord(schema: TSchema, value: unknown): unknown {
   return cleanValue(schema, value);
 }
 
-/**
- * The variant that a checked value matched. A union whose variants each fix a
- * different literal in one field, such as `kind` or `state`, is read by that
- * field; any other union checks each variant in turn.
- */
 function checkedVariant(union: Schema, value: unknown): TSchema | undefined {
   const variants = union.anyOf as TSchema[];
   const tag = unionTag(union);
@@ -129,7 +107,6 @@ function isTaggable(schema: Schema): boolean {
   return IsObject(schema) || isObjectIntersection(schema);
 }
 
-/** Whether some part of the schema holds a `default`. */
 export function recordHoldsDefault(schema: TSchema): boolean {
   return holdsDefault(schema as Schema);
 }
@@ -158,10 +135,6 @@ const intersectionProperties = new WeakMap<
   Readonly<Record<string, TSchema>>
 >();
 
-/**
- * The fields of an object, or of an intersection of objects that allows
- * other fields. An intersection that refuses other fields goes to TypeBox.
- */
 function objectProperties(schema: Schema): Readonly<Record<string, TSchema>> {
   if (IsObject(schema)) return schema.properties;
   let properties = intersectionProperties.get(schema);

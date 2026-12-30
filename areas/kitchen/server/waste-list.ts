@@ -1,9 +1,3 @@
-// The waste list of the month pack (Plan 110, section 2, "No waste entry").
-// It lists each `waste` and `damage` stock movement of a window, with the
-// cost that Kitchen knows now: the invoice cost of its lots, or else the
-// standing pack price of the item, or else the recipe cost of an item that a
-// recipe makes. The Worker wires this read to the Books port. It writes
-// nothing.
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -20,20 +14,14 @@ import {
   type StockRates,
 } from "./stock-costs";
 
-/** One `waste` or `damage` movement with its cost: a row of `waste.csv`. */
 type KitchenWasteRow = Readonly<{
-  /** The instant of the movement, ISO 8601 in UTC. */
   occurredAt: string;
   itemName: string;
-  /** The quantity in the base unit of the item. */
   quantity: number;
-  /** The base unit code of the item ("gram", "milliliter", "each"). */
   unit: string;
   reason: "waste" | "damage";
-  /** The cost in the minor unit of the shop currency, or null when unknown. */
   costMinor: number | null;
   costBasis: "lot" | "standing" | "recipe" | null;
-  /** The explanation of the movement. */
   note: string;
 }>;
 
@@ -46,7 +34,6 @@ export async function readKitchenWasteList(
     env: Env;
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    /** The window `[from, to)` as ISO 8601 instants in UTC. */
     from: string;
     to: string;
   }>,
@@ -60,7 +47,6 @@ export async function readKitchenWasteList(
   if (!read.ok) {
     return read;
   }
-  // A shop with no merchant has no stock, so it has no waste.
   if (read.value === null) {
     return { ok: true, value: [] };
   }
@@ -86,7 +72,6 @@ export async function readKitchenWasteList(
   return { ok: true, value: rows };
 }
 
-/** The row of a `waste` or `damage` movement; null for any other movement. */
 function wasteRow(
   movement: Movement,
   item: SupplyCostItem | undefined,
@@ -108,7 +93,6 @@ function wasteRow(
   const quantity =
     item === undefined ? null : inBaseUnit(change.quantity, item);
   if (item === undefined || quantity === null) {
-    // The engine names an item or a unit that Kitchen does not know.
     return {
       ...described,
       quantity: scaledQuantityAmount(change.quantity),
@@ -116,8 +100,6 @@ function wasteRow(
       ...UNKNOWN_COST,
     };
   }
-  // Each allocated lot is a part at its own invoice cost; a part with no lot
-  // cost, or a movement with no lots, takes the rate of the item.
   const parts =
     change.lotAllocation.kind === "allocated"
       ? change.lotAllocation.lots.map((lot) => ({

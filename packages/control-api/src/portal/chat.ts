@@ -79,7 +79,6 @@ export type ChatAttachmentView = {
   readonly preparation: "ready";
 };
 
-/** The page that went with a message, as its mark names it. */
 type ChatSentFrom = Readonly<{
   area: SurfaceArea;
   title: string;
@@ -91,15 +90,10 @@ export type ChatTimelineView =
       readonly kind: "user";
       readonly text: string;
       readonly attachments: readonly ChatAttachmentView[];
-      /**
-       * The way a spoken command was transcribed. A typed message has none, and
-       * a message from before Plan 82C names no engine.
-       */
       readonly spoken?: Readonly<{
         path: ChatTranscriptionPath;
         engine: VoiceEngineId | null;
       }>;
-      /** The page that went with the message (Plan 87). A message with no page has none. */
       readonly sentFrom?: ChatSentFrom;
     })
   | (ChatTimelineBase & {
@@ -191,11 +185,8 @@ export type ChatConversationSummary = Readonly<{
   activity: ChatThreadActivity;
   placement: ChatPlacement;
   updatedAt: number;
-  /** The chat that proposed this side Case; null for any other chat. */
   parentConversationId: ConversationId | null;
-  /** Where the chat started (Plan 87); null when its first message carried no page. */
   origin: ChatOrigin | null;
-  /** When the expiry deletes this old chat (Plan 112); null for a chat that stays. */
   deleteAt: number | null;
 }> &
   ChatMetadata;
@@ -203,7 +194,6 @@ export type ChatConversationSummary = Readonly<{
 export type Chat = Readonly<{
   readonly sharing: ChatSharing | null;
   readonly lineage: ChatThreadLineage;
-  /** Where the chat started (Plan 87); null when its first message carried no page. */
   readonly origin: ChatOrigin | null;
   readonly forkableResponseIds: readonly string[];
   readonly projectContext: ProjectSnapshot | null;
@@ -226,7 +216,6 @@ export type Chat = Readonly<{
 }> &
   ChatMetadata;
 
-/** A chat in the chat list of the chat page. */
 type ChatListEntry = Readonly<
   Pick<
     ChatConversationSummary,
@@ -245,7 +234,6 @@ type ChatListEntry = Readonly<
   >
 >;
 
-/** The read model of the Portal chat page. */
 export type ChatPageData = {
   readonly derivedThreads: readonly ChatDerivedThread[];
   readonly pinnedConversations: readonly ChatConversationSummary[];
@@ -261,10 +249,6 @@ export type ChatPageData = {
         readonly agent: "Pi" | "Claude";
         readonly name: string;
         readonly options: readonly ChatModelOption[];
-        /**
-         * The ChatGPT plan's allowance, when the chat runs on the
-         * Organisation's ChatGPT sign-in. Other routes report none.
-         */
         readonly chatGptAllowance: CodexAllowance | null;
       }
     | { readonly kind: "unavailable"; readonly message: string };
@@ -274,30 +258,19 @@ export type ChatPageData = {
     ActiveConversationMetadata)[];
   readonly archivedConversations: readonly (ChatListEntry &
     ArchivedConversationMetadata)[];
-  /** The old chats that the expiry deletes, soonest first (Plan 112). */
   readonly oldConversations: readonly (ChatListEntry &
     ActiveConversationMetadata)[];
-  /** The expiry rule of the Organisation's plan; null keeps each chat. */
   readonly chatHistory: ChatHistoryRule | null;
-  /**
-   * The delete date of the open chat when it is old, for its notice and
-   * Keep (Plan 112). It does not depend on a list, so a search or an
-   * operator's page shows it too.
-   */
   readonly conversationDeleteAt: number | null;
   readonly conversation: Chat | null;
   readonly emailReview: EmailReviewQueue;
   readonly slackDrafts: readonly SlackDraftView[];
   readonly configurationDrafts: readonly ConfigurationDraftView[];
-  /** The operations that the agent asked for in the open chat, newest first. */
   readonly operationDecisions: readonly OperationDecisionView[];
-  /** The side Case cards of the open chat, newest first. */
   readonly sideCases: readonly ChatSideCaseView[];
-  /** Where the open chat came from, when it is a side Case. */
   readonly sideCaseSource: ChatSideCaseSource | null;
 };
 
-/** Days with no message before a chat is old, then days until its delete. */
 export type ChatHistoryRule = Readonly<{ listDays: number; oldDays: number }>;
 
 export function parseChatHistoryRule(raw: unknown): ChatHistoryRule | null {

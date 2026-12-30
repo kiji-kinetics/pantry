@@ -1,5 +1,3 @@
-// One request to a payment provider's JSON API (KOMOJU). The request
-// holds a secret in its headers, so no error and no log names it.
 import { isRecord } from "@kiji-kinetics/std";
 
 export type ProviderResponse =
@@ -7,11 +5,6 @@ export type ProviderResponse =
   | Readonly<{ kind: "refused"; status: number; code: string | null }>
   | Readonly<{ kind: "unavailable" }>;
 
-/**
- * A lost answer, a body that is not JSON, a server error, a timeout and a
- * rate limit are `unavailable`: the same request may pass later. Any other
- * refusal keeps its status and the provider's `error.code`.
- */
 export async function providerRequest(
   fetcher: typeof fetch,
   url: string,
@@ -47,7 +40,6 @@ export async function providerRequest(
   return { kind: "refused", status: response.status, code };
 }
 
-/** A payment binding id that an admin names: 1 to 128 letters, digits, - or _. */
 export function isReference(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value);
 }

@@ -1,6 +1,3 @@
-// What the KOMOJU journeys share (Plan 98): a café with tea that connects its
-// own KOMOJU account, buyers who start a payment with a method, staff reads,
-// and KOMOJU's webhook through the Worker's own route.
 import type {
   CommerceBuyerPayerV1,
   CommerceBuyerPaymentSessionV1,
@@ -46,9 +43,7 @@ type Backend = Awaited<ReturnType<typeof startBackend>>;
 export type KomojuCafe = Readonly<{
   backend: Backend;
   komoju: FakeKomoju;
-  /** The binding of the café's KOMOJU account. */
   komojuBinding: string;
-  /** Moves the journey's clock forward. */
   advance: (ms: number) => void;
   now: () => string;
 }>;
@@ -58,12 +53,6 @@ export type CafeCalls = Readonly<{
   now: () => string;
 }>;
 
-/**
- * A café whose storefront takes KOMOJU with these methods. Staff route each
- * method to the KOMOJU binding on the Checkout page. With `testCard`, KOMOJU
- * has its own binding, the test gateway keeps `payment_binding_primary_online`
- * for cards, and staff route nothing: the journey routes the methods.
- */
 export async function startKomojuCafe(
   methods: readonly CommercePaymentMethodV1[],
   offlinePaymentDays = 3,
@@ -112,16 +101,10 @@ export async function startKomojuCafe(
   return cafe;
 }
 
-/** KOMOJU's binding when the test gateway keeps the template's binding. */
 export const KOMOJU_BINDING = "payment_binding_komoju";
 
 type Answer = Readonly<{ status: number; body: unknown }>;
 
-/**
- * Staff route each method to a binding on the Checkout page: a new profile
- * from the active one, published, then active on the storefront when the
- * publication passes.
- */
 export function routeMethods(
   cafe: CafeCalls,
   name: string,
@@ -142,7 +125,6 @@ export function routeMethods(
   );
 }
 
-/** A new profile from the active one with this payment policy. */
 export function publishPaymentPolicy(
   cafe: CafeCalls,
   name: string,
@@ -152,10 +134,6 @@ export function publishPaymentPolicy(
   return publishProfile(cafe, name, { paymentPolicy }, storefrontId);
 }
 
-/**
- * A new profile from the active one with this change, published, then active
- * on the storefront when the publication passes.
- */
 export async function publishProfile(
   cafe: CafeCalls,
   name: string,
@@ -211,12 +189,10 @@ export async function publishProfile(
   return { published, activated };
 }
 
-/** The journey's time `ms` from now. */
 export function later(cafe: Pick<KomojuCafe, "now">, ms: number): string {
   return new Date(Date.parse(cafe.now()) + ms).toISOString();
 }
 
-/** A buyer's pickup checkout of sencha tins, ready at `pickupAt` if given. */
 export async function quoteTins(
   cafe: KomojuCafe,
   name: string,
@@ -229,7 +205,6 @@ export async function quoteTins(
   return { buyer, checkout };
 }
 
-/** The buyer ends a payment that is not paid, to pay another way. */
 export function cancelPayment(
   cafe: KomojuCafe,
   buyer: Buyer,
@@ -270,7 +245,6 @@ export function startPayment(
   );
 }
 
-/** The ready session of a payment start, or an error. */
 export async function readySession(
   pending: ReturnType<typeof startPayment>,
 ): Promise<Extract<CommerceBuyerPaymentSessionV1, { state: "ready" }>> {
@@ -303,7 +277,6 @@ export function reconcile(
   );
 }
 
-/** KOMOJU posts a webhook to the Worker's route for the café's binding. */
 export async function notify(
   cafe: KomojuCafe,
   event: Readonly<{ body: string; signature: string }>,
@@ -329,7 +302,6 @@ export async function notify(
   return { status: response.status, body: await response.json() };
 }
 
-/** The tins that a buyer can still buy. */
 export async function available(cafe: KomojuCafe): Promise<number> {
   const snapshot = await required(cafe.backend.admin.readSnapshot(merchantId));
   const position = snapshot.resources.inventoryPositions.find(
@@ -339,7 +311,6 @@ export async function available(cafe: KomojuCafe): Promise<number> {
   return position.balance.available.amount;
 }
 
-/** The orders and payments that staff see. */
 export async function sales(cafe: CafeCalls): Promise<
   Readonly<{
     orders: readonly CommerceOrderV1[];
@@ -355,7 +326,6 @@ export async function sales(cafe: CafeCalls): Promise<
   };
 }
 
-/** A staff refund of part of an order's first line: the first order by default. */
 export async function refundCommand(
   cafe: CafeCalls,
   key: string,
@@ -403,7 +373,6 @@ export function refundOf(
   };
 }
 
-/** Staff record a refund that they made in KOMOJU's dashboard (Plan 98). */
 export async function providerRefundCommand(
   cafe: CafeCalls,
   key: string,

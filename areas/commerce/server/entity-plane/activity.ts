@@ -164,10 +164,6 @@ type CommerceActivityOrganisationReader = Pick<
   "readActionActivity"
 >;
 
-/**
- * The live events of one engine record, newest first. The id is the
- * engine's id of the record, or Pantry's `commerce:<merchant>:<id>`.
- */
 export type CommerceRecordEventReader = (
   record: Readonly<{ kind: SystemCommerceEntityKind; id: string }>,
   limit: number,
@@ -195,7 +191,6 @@ type CommerceActivityReadError = Readonly<{
   source: "commerce_events" | "action_ledger";
 }>;
 
-/** Reads retained operational sources and composes them by exact resource reference. */
 export async function readCommerceActivity(
   input: CommerceActivityReadInput,
 ): Promise<Result<CommerceActivityReadResult, CommerceActivityReadError>> {
@@ -312,11 +307,6 @@ export async function readCommerceActivity(
   };
 }
 
-/**
- * Composes operational records beside a commerce resource. Every source is
- * filtered by the parsed reference before sorting, so a caller cannot receive
- * activity belonging to a neighboring entity or list entry.
- */
 export function composeCommerceActivity(
   input: Readonly<{
     resource: CommerceActivityResource;
@@ -395,7 +385,6 @@ function approvalActivities(
   );
 }
 
-/** The record that each governed action names in its resource key. */
 const ACTION_RECORD_TYPES = [
   ["commerce:cancel_order:", "order"],
   ["commerce:publish_catalog_listing:", "offer"],
@@ -452,8 +441,6 @@ function actionResource(
 ): CommerceActivityResource | null {
   if (!resourceKey.startsWith(prefix)) return null;
   const named = resourceKey.slice(prefix.length);
-  // A proposal names the canonical id `commerce:<merchant>:<id>`; the record
-  // page names the engine's own id.
   const entityId = /^commerce:[^:]+:([^:]+)$/u.exec(named)?.[1] ?? named;
   if (entityId.length === 0 || entityId.includes(":")) return null;
   try {
@@ -626,10 +613,6 @@ function timestampMillis(value: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-/**
- * Reads the record events of the Organisation's own shop: the engine's index
- * of its live events (Refactor 19 step 4).
- */
 export function commerceRecordEventReader(
   env: Env,
   scope: OrganisationExecutionScope,

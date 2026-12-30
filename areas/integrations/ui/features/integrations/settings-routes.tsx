@@ -85,7 +85,6 @@ import { providerAttemptDiagnostics } from "./setup";
 import { WorkspaceSettingsPage } from "./workspace";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// The platform tests import these through this JSX module.
 export { autoSyncCommerce } from "./commerce-system";
 export { IntegrationsPage } from "./integrations-page";
 export { executeIntegrationsCommand } from "./page-actions";
@@ -109,11 +108,6 @@ export type {
   WorkspaceSettingsPageActions,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
-/**
- * The state, loads and mutations of the Integrations route. The Integrations
- * page and the Inbox's mailbox settings page both read it, so a mailbox
- * changes through the same actions in both.
- */
 function useIntegrationsRouteState(
   props: IntegrationsRouteProps,
   requestedIntegration: IntegrationRouteSelection,
@@ -312,17 +306,10 @@ export function IntegrationsRoute(
 
 type MailboxSettingsRouteProps = IntegrationsRouteProps &
   Readonly<{
-    /** The Gmail connection whose settings the page shows. */
     accountId: string;
-    /** The page that the back link returns to. */
     back: Readonly<{ href: string; label: string }>;
   }>;
 
-/**
- * One mailbox's settings as a page of its own, for the Inbox. It shows the
- * same mailbox view as the Email dialog of the Integrations page, through the
- * same route state, so each change takes the same checks and approvals.
- */
 export function MailboxSettingsRoute(
   props: MailboxSettingsRouteProps,
 ): React.ReactNode {
@@ -388,7 +375,6 @@ export function MailboxSettingsRoute(
 
 type IntegrationsRouteState = ReturnType<typeof useIntegrationsRouteState>;
 
-/** The consent sheet before a provider sign-in, on each route that starts one. */
 function RouteConnectConsentDialog(props: {
   readonly route: IntegrationsRouteState;
   readonly signedInAs: string | null;
@@ -468,11 +454,6 @@ function mailboxSettingsBody(
   );
 }
 
-/**
- * Builds the WhatsApp panel's actions from the route transport. Every mutating
- * action reloads the route so an approval, takeover, or policy change is read
- * back from the control plane rather than assumed locally.
- */
 function createWhatsAppPanelActions(
   props: IntegrationsRouteProps,
   refresh: () => void,
@@ -809,7 +790,6 @@ export function IntegrationsRouteView(props: {
   }
 }
 
-/** Workspace membership, invitations, and their mutations stay inside this route. */
 export function WorkspaceSettingsRoute(
   props: WorkspaceSettingsRouteProps,
 ): React.ReactNode {

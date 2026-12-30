@@ -6,13 +6,6 @@ import {
   type ResultFiles,
 } from "@kiji-kinetics/production-simulation/execution-entry";
 
-/**
- * The physics result cache of one execution worker (Refactor 16, step 4):
- * memory for the session, then packs in the origin's private file system,
- * which every worker of this Portal shares. Keys name the engine build, so
- * all builds share one directory and one limit. A browser without OPFS keeps
- * the memory level only.
- */
 const DIRECTORY = "satyr-physics-results";
 const ORG_PARTITION = /^[A-Za-z0-9_-]{1,128}$/u;
 const MEMORY_BYTES = 256 * 1024 * 1024;
@@ -25,7 +18,6 @@ async function opfsResultFiles(
     return null;
   const root = await navigator.storage.getDirectory();
   const base = await root.getDirectoryHandle(DIRECTORY, { create: true });
-  // Partition OPFS result packs by organisation so separate orgs never share cache entries.
   const directory =
     organisationId !== undefined && ORG_PARTITION.test(organisationId)
       ? await base.getDirectoryHandle(organisationId, { create: true })
@@ -78,7 +70,6 @@ export async function workerResultStore(
       await packedResultStore(files, DISK_BYTES),
     ]);
   } catch {
-    // A file system that does not open leaves the memory level.
     return memory;
   }
 }

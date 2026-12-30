@@ -20,10 +20,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * The control routes of the WhatsApp accounts, the reply queue and the
- * WhatsApp Cases. The handlers are in `agents/whatsapp.ts`.
- */
 export type WhatsAppControlRoute =
   | Readonly<{ kind: "whatsappAccounts"; organisationIdRaw: string }>
   | Readonly<{

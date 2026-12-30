@@ -17,11 +17,6 @@ import type { SquarePosHandoffAnswer } from "@kiji-kinetics/area-cafe-contract/u
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * What the till says about a counter sale (Plan 101): the guidance line of a
- * sale and the failures of its calls. The Register and the counter sale on
- * Counters & payments show them.
- */
 const COUNTER_SALE_MESSAGES = defineMessages({
   en: {
     noQuoteToCollect: "This sale has no quote to collect.",
@@ -89,11 +84,6 @@ export type CounterSaleMutationTransport = (
 
 export type CounterSaleReadTransport = (path: string) => Promise<unknown>;
 
-/**
- * How a step of a sale that is an operation (FND-12) reaches the Platform:
- * `requestOperation` on a page, or the stand-in of a preview or a journey.
- * This module names no transport itself, so a journey can call its functions.
- */
 export type CounterSaleOperationTransport = (
   organisationId: string,
   operation: string,
@@ -112,13 +102,6 @@ export async function readCounterSale(
   return parseEnvelope(raw);
 }
 
-/**
- * Present the sale on the terminal.
- *
- * The platform refuses when the sale is not collectable, and that refusal
- * carries the sale's state so the till can show why rather than only that it
- * failed. It is surfaced, never retried.
- */
 export async function collectCounterSale(
   organisationId: string,
   sale: CounterSale,
@@ -138,8 +121,6 @@ export async function collectCounterSale(
       amount,
       ...(paymentMethod === undefined ? {} : { paymentMethod }),
     },
-    // The intent binds the collection to this exact quote: a re-presented sale
-    // whose quote has moved is a different attempt, not a retry of this one.
     await counterRequestKey("collect", sale.checkoutId, sale.quote.quoteDigest),
   );
   const envelope = requireObject(raw, "counter sale collection response");
@@ -162,10 +143,6 @@ export async function collectCounterSale(
   };
 }
 
-/**
- * Send the Square Point of Sale app's answer for the sale. Kiji Pantry reads
- * the payment from Square before it places the order.
- */
 export async function recordCounterSaleHandoffResult(
   organisationId: string,
   answer: SquarePosHandoffAnswer,
@@ -208,7 +185,6 @@ export async function readCounterRegister(
   return envelope.register as CounterRegisterSnapshot;
 }
 
-/** Rings up the basket of the Register: one sale with its total. */
 export function openRegisterMenuSale(
   organisationId: string,
   request: Readonly<{
@@ -240,10 +216,6 @@ export function openRegisterMenuSale(
   );
 }
 
-/**
- * Takes the cash of a sale, through the operation `counter_sale.cash`. The
- * digest binds the cash to the total that the person saw.
- */
 export async function recordCounterSaleCash(
   organisationId: string,
   sale: CounterSale,
@@ -267,7 +239,6 @@ export async function recordCounterSaleCash(
   );
 }
 
-/** Stops the card payment that waits on the terminal. */
 export function cancelCounterSaleCollection(
   organisationId: string,
   checkoutId: string,
@@ -276,10 +247,6 @@ export function cancelCounterSaleCollection(
   return saleStep(organisationId, "cancel", checkoutId, operate);
 }
 
-/**
- * One step on the card payment of a sale, through its operation. Each press
- * is a step of its own.
- */
 async function saleStep(
   organisationId: string,
   step: "cancel" | "reconcile",
@@ -308,7 +275,6 @@ export function defaultCounterSaleMutate(
   });
 }
 
-/** Asks the payment provider what became of the card payment of a sale. */
 export function reconcileCounterSale(
   organisationId: string,
   checkoutId: string,
@@ -356,11 +322,6 @@ export function refundCounterSale(
   );
 }
 
-/**
- * Sends the cancellation of a paid counter sale for approval (Plan 90
- * Phase 6): the governed action that the order page sends. Nothing changes
- * before an owner or admin approves it. The approval card names the refund.
- */
 export async function proposeCounterSaleCancellation(
   organisationId: string,
   order: Readonly<{ id: string; revision: number }>,
@@ -398,10 +359,6 @@ async function mutateCounterSaleAfterSale(
   return parseEnvelope(raw);
 }
 
-/**
- * Opens one sale through the operation `counter_sale.open`. The id of the
- * sale comes from this press, and the answer holds the sale with its total.
- */
 async function openSale(
   organisationId: string,
   sale: Readonly<{
@@ -422,7 +379,6 @@ async function openSale(
   );
 }
 
-/** What the till may offer for a sale in this state. */
 export function counterSaleGuidance(sale: CounterSale): string {
   const guidance = counterSaleMessages().guidance;
   switch (sale.afterSale?.refundState) {
@@ -437,7 +393,6 @@ export function counterSaleGuidance(sale: CounterSale): string {
   }
 }
 
-/** The guidance of a refund, for the toast after a refund step. */
 export function counterRefundGuidance(
   refundState: "completed" | "pending" | "failed",
 ): string {

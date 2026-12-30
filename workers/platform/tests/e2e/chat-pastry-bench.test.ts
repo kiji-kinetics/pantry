@@ -1,7 +1,3 @@
-// Portal chat agent control of the Kitchen Pie Pastry Bench. The agent's
-// `pastry_bench_configure` call reaches the owner's Pastry Bench page as a
-// `configure_pastry_bench` page command. `chat-costs-commands` proves the
-// shared page command path: the receipt, and the refusal without the page.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import {
@@ -30,11 +26,6 @@ import { offeredToolNames } from "./model-request-support";
 const BROWSER = "browser-pastry-owner";
 const SESSION_ID = "pastry-bench-session-1";
 
-/**
- * The Pastry Bench page as the owner's browser sends it: its own view, its
- * two commands and its own page session, with no Kitchen state, also while
- * the Kitchen workspace is mounted behind it (`screen-send.ts`).
- */
 function observation(pieType: string): SurfaceObservationV2 {
   return {
     kind: "surface-observation",
@@ -112,7 +103,6 @@ it(
       binding: { browserInstanceId: BROWSER, conversationId },
     });
 
-    // The page answers, so the turn ends.
     const receipt = await createBakerySurfaceReceipt(effect, {
       kind: "page_completed",
       observation: observation("beef-and-carotte"),
@@ -127,7 +117,6 @@ it(
   },
 );
 
-/** The scripted model: it finds the configure tool, calls it, and answers. */
 async function configureBench({
   request,
 }: Parameters<HttpResponseResolver>[0]): Promise<Response> {

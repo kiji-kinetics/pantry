@@ -129,11 +129,6 @@ function commerceBoardListRows(
   );
 }
 
-/**
- * One entry of a board view as a list row. A purchase request shows its
- * supplier, amount, due day and owner; another board shows its first card
- * fact under the name and the next three as columns.
- */
 function commerceBoardListRow(
   model: CommercePublishedCollectionModel,
   resourceHref: CommerceEntityPlaneRouteProps["resourceHref"],
@@ -236,7 +231,6 @@ function renderCommerceBoardEntryDrawer(
   );
 }
 
-/** A lane change closes the drawer, so its outcome shows above the list. */
 function moveCommerceBoardEntryFromDrawer(
   close: () => void,
   model: CommercePublishedCollectionModel,
@@ -645,7 +639,6 @@ export function renderCommerceListEntryStatusIntent(
   );
 }
 
-/** The two buttons of a change that did not apply: try it again, or drop it. */
 export function renderCommerceIntentActions(
   retryLabel: string,
   retry: () => void,
@@ -700,7 +693,6 @@ function discardCommerceListEntryStatus(
   interaction.setIntent({ kind: "idle" });
 }
 
-/** Keeps the failed move, so that Retry change stays, without the prompt. */
 function closeCommerceListEntryPermission(
   interaction: CommerceBoardInteraction,
   intent: Variant<CommerceBoardMoveIntent, "failed">,

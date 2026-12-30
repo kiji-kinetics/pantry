@@ -1,4 +1,3 @@
-// Japan Post and Yamato test rates from Tokyo (Plan 76 phase 5).
 import {
   allocateJpyAcrossCheckoutLines,
   type CheckoutLineAllocationInput,
@@ -26,7 +25,6 @@ type JapanCarrierRate = Readonly<{
   dates?: CarrierDelivery["dates"];
 }>;
 
-/** Yamato's slots, and its last date: 7 days after the ship day. */
 const YAMATO_DATES: CarrierDelivery["dates"] = {
   slots: ["morning", "14_16", "16_18", "18_20", "19_21"],
   daysAfterShipping: 7,
@@ -188,7 +186,6 @@ function findJapanCarrierRate(
   );
 }
 
-/** The days and the delivery dates of a service. */
 export function japanCarrierDelivery(
   service: Parameters<typeof findJapanCarrierRate>[0],
 ): CarrierDelivery | undefined {

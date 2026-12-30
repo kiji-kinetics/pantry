@@ -2,13 +2,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineBillingTool } from "./services";
 
-/**
- * Settings › Billing for the Portal chat agent (Plan 95, "Agent access"). The
- * agent only reads. It has no tool that starts payment setup, opens the
- * payment page, buys something, turns paid use on or changes the spending limit: each of
- * these changes what the Organisation pays, so the owner does it on the page
- * (Plan 88 D11).
- */
 export const billingAccountRead = defineBillingTool({
   name: "billing_account_read",
   description:

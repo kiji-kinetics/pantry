@@ -19,12 +19,6 @@ import {
   parseEmailCommerceEvidence,
 } from "../mail-inbox/supplier-context";
 
-/**
- * The records that a reply's draft cites, kept with the reply its turn
- * drafted. They are identities, read evidence and fingerprints of the cited
- * words, never the words: the body stays in Gmail. The count of refused
- * citations is kept beside them for the trace of the turn.
- */
 export function createEmailProposalSourceSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS email_proposal_source (
     proposal_id TEXT NOT NULL,
@@ -48,19 +42,11 @@ export function createEmailProposalSourceSchema(sql: SqlStorage): void {
   )`);
 }
 
-/** The most sources that one chat-drafted reply keeps. */
 export const MAX_CHAT_SOURCES = 32;
-/** The most Memories and Projects together that one chat-drafted reply keeps. */
 export const MAX_CHAT_CONTEXT_RECORDS = 64;
 
 const NO_CHAT_CONTEXT: EmailChatContext = { memory: [], projects: [] };
 
-/**
- * Keeps what a Portal chat cited, every source that the chat read and the
- * Memories and Projects that its context showed, for a reply that has no
- * draft yet. A later attempt of the same turn replaces them all: it read at
- * least what the earlier one read.
- */
 export function recordChatReplyProvenance(
   sql: SqlStorage,
   proposalId: string,
@@ -84,12 +70,6 @@ export function recordChatReplyProvenance(
   );
 }
 
-/**
- * Plan 40D: adds what a Portal chat that edits a reply's shared draft read
- * to the reply's chat sources and context. The reply's review then needs the
- * reader to read them too. False when the reply would keep more than the
- * limits allow; nothing changes then.
- */
 export function recordChatEditProvenance(
   sql: SqlStorage,
   proposalId: string,
@@ -138,11 +118,6 @@ export function recordChatEditProvenance(
   return true;
 }
 
-/**
- * The Memories and Projects that the context of the chat which drafted a
- * reply showed. A mailbox reply has none: its turn admitted only what the
- * mailbox's readers may receive.
- */
 export function readEmailProposalChatContext(
   sql: SqlStorage,
   proposalId: string,
@@ -159,7 +134,6 @@ export function readEmailProposalChatContext(
   return parsed;
 }
 
-/** A Session's record of a chat's context, or null when malformed. */
 export function parseEmailChatContext(raw: unknown): EmailChatContext | null {
   if (
     !isRecord(raw) ||
@@ -188,10 +162,6 @@ export function parseEmailChatContext(raw: unknown): EmailChatContext | null {
   return { memory, projects };
 }
 
-/**
- * The sources that the chat which drafted a reply read. A mailbox reply has
- * none: its own commerce evidence covers it.
- */
 export function readEmailProposalChatSources(
   sql: SqlStorage,
   proposalId: string,
@@ -208,7 +178,6 @@ export function readEmailProposalChatSources(
   return parsed;
 }
 
-/** A Session's list of a chat's sources, or null when malformed. */
 export function parseEmailChatSources(
   raw: unknown,
 ): readonly EmailChatSource[] | null {
@@ -230,7 +199,6 @@ export function parseEmailChatSources(
   return sources;
 }
 
-/** A Session's verified sources of a draft, or null when malformed. */
 export function parseEmailReplySources(raw: unknown): EmailReplySources | null {
   if (
     !isRecord(raw) ||
@@ -260,7 +228,6 @@ export function parseEmailReplySources(raw: unknown): EmailReplySources | null {
   }
 }
 
-/** Keeps what the turn cited. A repeat of the same turn keeps the first. */
 export function recordEmailProposalSources(
   sql: SqlStorage,
   proposalId: string,
@@ -307,7 +274,6 @@ export function readEmailProposalSources(
     }));
 }
 
-/** How many citations the turn made that were refused, or null if none were recorded. */
 export function readEmailProposalSourceOutcome(
   sql: SqlStorage,
   proposalId: string,
@@ -323,10 +289,6 @@ export function readEmailProposalSourceOutcome(
     : { accepted: row.accepted, dropped: row.dropped };
 }
 
-/**
- * A corrected purchasing link replaces the purchase request the reply rests
- * on, so the agent's citation of the earlier one no longer stands.
- */
 export function dropEmailProposalPurchaseRequestSources(
   sql: SqlStorage,
   proposalId: string,
@@ -337,7 +299,6 @@ export function dropEmailProposalPurchaseRequestSources(
   );
 }
 
-/** Removes the record of a proposal whose turn is to run afresh. */
 export function clearEmailProposalSources(
   sql: SqlStorage,
   proposalId: string,

@@ -20,7 +20,6 @@ export class MobileCheckoutBar extends React.Component<
     count: number;
     label: string;
     total: string;
-    /** Opens the cart drawer instead of scrolling to the basket. */
     onOpen?: () => void;
   }>,
   Readonly<{ basketVisible: boolean }>
@@ -81,7 +80,6 @@ export class MobileCheckoutBar extends React.Component<
 export function CafeFlavorMenu(
   props: Readonly<{ copy: CafeFlavorMenuCopy; showcase: boolean }>,
 ): React.ReactNode {
-  // The menu art carries the Nuki Café name, so only the showcase shows it.
   return (
     <section
       className={
@@ -230,7 +228,6 @@ export function CafeModifierControls(
     selectedOptionIds: readonly string[];
     disabled: boolean;
     language: Language;
-    /** The demo presentation names its oat milk with its own text. */
     demo: boolean;
     label: string;
     onChange: React.ChangeEventHandler<HTMLInputElement>;

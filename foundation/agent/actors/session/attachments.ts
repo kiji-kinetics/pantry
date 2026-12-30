@@ -123,7 +123,6 @@ export function sessionReachableAttachmentObjectKeys(
   return [...keys];
 }
 
-/** Link values are stored as written; anything else is treated as absent. */
 function parseTurnLinks(raw: string): readonly string[] {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -204,9 +203,6 @@ export async function materializeEmbeddedHarnessUserInput(input: {
       text: "",
     },
   ];
-  // The attachments of one group are prepared together. Each preparation has
-  // its own record, its own flight and its own result object. The results are
-  // taken in message order, so the first failure in that order is reported.
   for (const group of attachmentPreparationGroups(input.input.attachments)) {
     const prepared = await Promise.allSettled(
       group.map(materializeGroupedAttachment.bind(null, input)),
@@ -224,12 +220,10 @@ export async function materializeEmbeddedHarnessUserInput(input: {
     content: content.map(toHistoryContent),
     acceptedAt: Number.MAX_SAFE_INTEGER,
   });
-  // Replace the empty JSON string, including its two quote bytes.
   const availableTextBytes =
     MAX_HARNESS_HISTORY_ENTRY_BYTES -
     new TextEncoder().encode(emptyEntry).byteLength +
     2;
-  // Each Memory line names the reference by which a reply cites it.
   content[0] = {
     kind: "text",
     text: renderModelContext(
@@ -258,16 +252,8 @@ export async function materializeEmbeddedHarnessUserInput(input: {
   return { ok: true, value: content };
 }
 
-/** The bytes that one group of attachments may hold in memory together. */
 const CONCURRENT_PREPARATION_BYTES = 16 * 1024 * 1024;
 
-/**
- * The attachments of a message in groups that are prepared together. The
- * executor serves one preparation at a time, and a preparation's deadline
- * starts when the preparation begins. An attachment whose inspection can call
- * the executor is therefore a group of its own. The bytes of a group are
- * bounded, because a group holds them in memory at the same time.
- */
 function attachmentPreparationGroups(
   attachments: readonly StoredMessageAttachment[],
 ): StoredMessageAttachment[][] {
@@ -563,15 +549,6 @@ async function readPreparedDocument(
     : null;
 }
 
-/**
- * Chooses the model-visible representations for one verified attachment.
- *
- * A verified image becomes native image input. A document becomes its extracted
- * text. Audio and video become deterministic container facts, and sampled video
- * frames become further native image inputs. Anything no handler could read is
- * described rather than interpreted, so the agent is never told a file was read
- * when it was not.
- */
 async function harnessInputsForAttachment(input: {
   readonly execution: SessionExecutionAdmission;
   readonly attempt: MessagePreparationAttempt;
@@ -603,8 +580,6 @@ async function harnessInputsForAttachment(input: {
     ];
   }
 
-  // The bytes are verified already, so the inspection reads the archive for
-  // nothing but stills an earlier turn decoded.
   const prepared = await inspectMessageAttachment({
     archive: input.archive,
     organisationId: input.organisationId,
@@ -652,8 +627,6 @@ async function harnessInputsForAttachment(input: {
     ];
 
     if (frames !== null && frames.kind === "sampled") {
-      // Sampled stills are images, so they reach the model as image input
-      // rather than as a description of an image.
       for (const frame of frames.frames) {
         const frameBytes = frameBytesFor(bytes, frame);
 
@@ -668,8 +641,6 @@ async function harnessInputsForAttachment(input: {
       }
     }
 
-    // Stills the executor decoded carry their own bytes; there is no source
-    // offset to slice, because the pixels never existed in the container.
     for (const still of prepared.value.decodedStills ?? []) {
       inputs.push({
         kind: "image",
@@ -691,7 +662,6 @@ async function harnessInputsForAttachment(input: {
   ];
 }
 
-/** A one-line technical summary. No claim is made about content. */
 function describeMediaMetadata(
   metadata: MediaMetadata,
   frames: FrameSamplingOutcome | null,
@@ -725,13 +695,11 @@ function describeMediaMetadata(
   if (decodedStills !== null && decodedStills.length > 0) {
     parts.push(`decodedStills=${decodedStills.length}`);
   }
-  // Said plainly, because a technical summary is not a description of content.
   parts.push("contents not interpreted");
 
   return parts.join(" ");
 }
 
-/** Slices a sampled frame out of the verified source bytes. */
 function frameBytesFor(
   bytes: Uint8Array,
   frame: { readonly byteOffset: number; readonly byteLength: number },

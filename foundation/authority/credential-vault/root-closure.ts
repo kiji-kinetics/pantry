@@ -16,11 +16,6 @@ import {
 } from "./keyring";
 import { validateVaultPlaintext } from "./service";
 
-/**
- * The check reads the rows of each database in pages of this size, in the
- * order of their key, and keeps only counts. So the whole Vault fits in one
- * check, however many rows it has.
- */
 const RETAINED_VAULT_PAGE_ROWS = 500;
 
 type RetainedVaultCiphertextRow = {
@@ -152,7 +147,6 @@ type RetainedVaultRowKey = Readonly<{
   vaultHandle: string;
 }>;
 
-/** Decrypts one row with the root of its version and counts the outcome. */
 async function checkRetainedVaultRow(
   keyRing: VaultKeyRing,
   row: ParsedRetainedVaultCiphertextRow,
@@ -198,7 +192,6 @@ async function checkRetainedVaultRow(
   return { ok: true, value: null };
 }
 
-/** One page of rows, in key order, after the key of the last row read. */
 async function readRetainedVaultCiphertextPage(
   db: OrganisationDatabase,
   after: RetainedVaultRowKey | null,

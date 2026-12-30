@@ -13,7 +13,6 @@ export type PurchaseRequestUpdate = Readonly<{
   notes: string | null;
 }>;
 
-/** The Replenishment Queue entry's values after a person or agent updates it. */
 export function purchaseRequestAttributeValues(
   list: CommerceList,
   entry: CommerceListEntry,

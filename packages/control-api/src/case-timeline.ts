@@ -12,31 +12,16 @@ import {
   type CaseExecutionAssignmentState,
 } from "./case-execution.ts";
 
-/**
- * One Case as an event on the day's timeline: its title, who held it and
- * when, the context it used and what came of it. Each part is a summary of
- * the Case's execution projection as one reader may see it, so a record
- * withheld from that reader adds to `withheld` and to nothing else.
- */
 export type CaseTimelineOutcomeKind =
-  /** A person has not decided an approval yet. */
   | "waiting"
   | "approved"
   | "rejected"
-  /** A governed effect was confirmed with a provider receipt. */
   | "receipt"
-  /** A reply reached its destination. */
   | "delivered"
   | "failed"
-  /** The agent's work has not settled. */
   | "running"
-  /** The agent finished, and no approval, effect or delivery is recorded. */
   | "done";
 
-/**
- * A stretch of time in which an agent worked on the Case, or a person had
- * to decide. `to` is null while it lasts.
- */
 export type CaseTimelineSpan = Readonly<{
   holder: "agent" | "person";
   from: number;
@@ -45,16 +30,8 @@ export type CaseTimelineSpan = Readonly<{
 
 export type CaseTimelineCase = Readonly<{
   caseId: string;
-  /** The Case origin kind, as the Case list carries it. */
   origin: string;
-  /**
-   * The title this reader may see: a side Case's title when the reader may
-   * receive the turn that proposed it, else the title of a chat the reader
-   * can open, else the title an open trigger or commerce proposal of the
-   * Case shows. Null when none applies.
-   */
   title: string | null;
-  /** The earliest time any visible record of the Case carries. */
   startedAt: number;
   source: Readonly<{ at: number; trigger: TimelineTrigger | null }>;
   agent: Readonly<{
@@ -64,22 +41,13 @@ export type CaseTimelineCase = Readonly<{
   }> | null;
   context: Readonly<{
     at: number;
-    /** Memory revisions the visible turns were given. */
     memories: number;
-    /** Tool calls with read authority. */
     reads: number;
   }> | null;
-  /** Who held the Case and when, in time order. */
   spans: readonly CaseTimelineSpan[];
   outcome: Readonly<{ kind: CaseTimelineOutcomeKind; at: number }> | null;
-  /** True when a governed effect of the Case holds a provider receipt. */
   receipt: boolean;
-  /** Records of the Case that this reader may not see. */
   withheld: number;
-  /**
-   * The Case that proposed this one as a side Case, when the reader may
-   * receive the proposing turn and may know of that Case.
-   */
   sideCaseOf: string | null;
 }>;
 
@@ -87,18 +55,12 @@ export type CaseTimelineDay = Readonly<{
   from: number;
   to: number;
   cases: readonly CaseTimelineCase[];
-  /** True when more Cases fell in the window than one read carries. */
   truncated: boolean;
 }>;
 
-/**
- * One run of an agent's schedule: the window it ran for and the Case it
- * opened, as this reader may see that Case on the timeline.
- */
 export type ScheduleRun = Readonly<{
   bindingId: string;
   installationId: string;
-  /** The schedule window, as the dispatcher keys it. */
   windowKey: string;
   dispatchedAt: number;
   case: CaseTimelineCase;
@@ -108,15 +70,11 @@ export type ScheduleRunsDay = Readonly<{
   from: number;
   to: number;
   runs: readonly ScheduleRun[];
-  /** Runs in the window whose Case this reader may not read. */
   withheld: number;
-  /** True when more runs fell in the window than one read carries. */
   truncated: boolean;
 }>;
 
-/** The longest window one read covers. */
 export const MAX_CASE_TIMELINE_WINDOW = 32 * 86_400_000;
-/** The most spans one Case carries. */
 export const MAX_CASE_TIMELINE_SPANS = 32;
 
 const OUTCOMES: Record<CaseTimelineOutcomeKind, true> = {

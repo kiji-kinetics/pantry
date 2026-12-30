@@ -1,8 +1,6 @@
 .stock-page {
   margin-top: 28px;
 }
-/* Lots, movements and reservations: the amount and what it is on one line,
-   and the date at its end. */
 .stock-linked-records {
   display: grid;
   margin: 0;
@@ -182,9 +180,6 @@
   text-align: center;
   color: var(--ink-2);
 }
-/* A stock form in the drawer of its item, or the edit form of a product in a
-   modal. The panel gives the header, the body and the footer; the fields have
-   the style of the other shop forms (shop-form.css). */
 .stock-form {
   display: flex;
   flex: 1 0 auto;
@@ -362,7 +357,6 @@
   }
 }
 
-/* The production requests: one framed list of rows. */
 .stock-production-requests {
   margin: 0;
   padding: 0 20px;

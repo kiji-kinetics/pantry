@@ -77,7 +77,6 @@ type CommerceGraphRouteInput = Readonly<{
   now: string;
 }>;
 
-/** Parses the shared entity-plane query grammar at the Platform boundary. */
 export function parseCommerceGraphQuery(
   value: unknown,
 ): Result<CommerceGraphQuery, CommerceEntityPlaneError> {

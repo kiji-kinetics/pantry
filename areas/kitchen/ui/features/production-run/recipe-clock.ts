@@ -9,19 +9,11 @@ import {
 } from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import type { StageBinding } from "./recipe-graph";
 
-/**
- * Plan 84 D2: the fixed animations stay, and they show a draft as far as they can.
- * A changed duration stretches its stage, and an added step holds the scene. A
- * removed or reordered step has no matching animation, so the view says so. The
- * engine's comparison stays the record of the draft's result: the animation is a
- * view, and it takes its proportions from the draft's durations.
- */
 type AnimationSegment = Readonly<{
   modelStartS: number;
   modelEndS: number;
   runStartS: number;
   runEndS: number;
-  /** An added step that the scene holds for. */
   hold: string | null;
 }>;
 
@@ -36,7 +28,6 @@ type Stage = Readonly<{ id: string; startS: number; endS: number }>;
 
 export type AnimationPlanBuilder = (stages: readonly Stage[]) => AnimationPlan;
 
-/** The longest hold, in animation seconds. An added step can be hours long. */
 const MAX_HOLD_S = 10;
 
 function nodeOf(snapshot: DraftSnapshot, key: string): DraftNode | null {
@@ -49,7 +40,6 @@ export function animationPlan(
   binding: StageBinding,
   base: DraftSnapshot,
   current: DraftSnapshot,
-  /** Task keys that the run's decision skipped. Their stage takes no time. */
   skipped: ReadonlySet<string> = new Set(),
 ): AnimationPlan {
   const diff = workflowDiff(base, current);
@@ -64,7 +54,6 @@ export function animationPlan(
   for (const removed of diff.removed)
     if (bound.has(removed.id.slice(removed.id.indexOf("/") + 1)))
       return { kind: "mismatch" };
-  // An edge that this view can see must not ask a later stage to come first.
   for (const edge of current.edges) {
     const from = firstStage.get(edge.from);
     const to = firstStage.get(edge.to);
@@ -133,12 +122,10 @@ export function animationPlan(
   return { kind: "warped", segments };
 }
 
-/** 0.2 s is a whole number of steps of each model, so a seek lands on a boundary. */
 function onGrid(seconds: number): number {
   return Math.round(seconds * 5) / 5;
 }
 
-/** The run clock adds decimal steps. This keeps it on them. */
 export function steppedRun(runS: number, stepS: number, endS: number): number {
   return Math.min(endS, Number((runS + stepS).toFixed(3)));
 }
@@ -151,7 +138,6 @@ function nodeHasId(id: string, node: DraftNode): boolean {
   return draftNodeId(node.workflow, node.key) === id;
 }
 
-/** Animation seconds for each recipe second of the stage. */
 function stageScale(
   stage: Stage,
   binding: StageBinding,
@@ -165,7 +151,6 @@ function stageScale(
   return recipe > 0 ? (stage.endS - stage.startS) / recipe : 1;
 }
 
-/** An added step holds after the last stage that it needs, or else after the first. */
 function stageOfAdded(
   stages: readonly Stage[],
   firstStage: ReadonlyMap<string, number>,
@@ -211,7 +196,6 @@ export function holdAt(plan: AnimationPlan, runS: number): string | null {
   return null;
 }
 
-/** The stage windows on the run's clock. */
 export function warpedStages<S extends Stage>(
   stages: readonly S[],
   plan: AnimationPlan,
@@ -238,12 +222,6 @@ export type RecipeEngine<Sample> = Readonly<{
   stepBatch(steps: number): readonly Sample[];
 }>;
 
-/**
- * The engine that a view drives, on the run's clock. It advances the model as far
- * as the plan allows, and it repeats the last sample during a hold. A sample keeps
- * its model state and carries the run's time, so the view's history and seek work
- * unchanged. Without a warped plan the view drives the model's own engine.
- */
 export function warpedEngine<Sample extends Readonly<{ timeS: number }>>(
   engine: RecipeEngine<Sample>,
   plan: AnimationPlan,
@@ -263,7 +241,6 @@ export function warpedEngine<Sample extends Readonly<{ timeS: number }>>(
       for (let index = 0; index < steps; index++) {
         runS = steppedRun(runS, stepS, finalRun);
         const wanted = Math.round(modelTime(plan, runS) / stepS);
-        // The final model steps also run, so the model reports its own outcome.
         const count =
           runS >= finalRun
             ? Math.max(wanted - modelSteps, 1)

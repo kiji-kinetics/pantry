@@ -21,17 +21,6 @@ import type {
 import { demoText } from "./language";
 import { DEMO_BAKER, DEMO_PERSON } from "./shop";
 
-/*
- * The bank and card statements of the demo books (Plan 110 phase 7, part
- * 2): one bank account, 三井住友銀行 普通, and one card, 三井住友カード, which
- * closes on the 15th and which the baker holds. Each has the statement of
- * the month that has ended, read on the first day after it. Most lines
- * prove an entry of the books; the phone line posts at the month close; a
- * KOMOJU payout waits for its fee; a linen debit and one card purchase have
- * no receipt, and Sous Chef asked the admins and the baker for them. So the
- * bank and the card differ from their statements until those rows post.
- */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -66,7 +55,6 @@ function sub(code: string, name: string, role: SubAccount["role"]): SubAccount {
   return { code, nameJa: name, nameEn: name, role, defaultTaxCategory: null };
 }
 
-/** The sub-accounts that the bank account, the card and KOMOJU add to the chart. */
 export const STATEMENT_SUB_ACCOUNTS: Readonly<
   Record<string, readonly SubAccount[]>
 > = {
@@ -76,7 +64,6 @@ export const STATEMENT_SUB_ACCOUNTS: Readonly<
   fees: [sub(KOMOJU, "KOMOJU", "payment_provider")],
 };
 
-/** A purchase on the shop card that the books have, with the text of the card. */
 type CardPurchase = Readonly<{
   date: string;
   text: string;
@@ -85,10 +72,6 @@ type CardPurchase = Readonly<{
   counterparty: string;
 }>;
 
-/**
- * The purchases on the card in the statement of `month`: from the 16th of
- * the month before to the closing day. Each has its receipt in the books.
- */
 export function demoCardPurchases(month: string): readonly CardPurchase[] {
   const before = ledgerPreviousMonth(month);
   return [
@@ -116,10 +99,8 @@ export function demoCardPurchases(month: string): readonly CardPurchase[] {
   ];
 }
 
-/** The source kind of a card purchase entry of the demo. */
 export const CARD_PURCHASE_SOURCE = "card_purchase";
 
-/** The text of the bank for the entries of the demo, by their source. */
 const BANK_TEXT: Readonly<Record<string, string>> = {
   "manual:rent": "振込 サクラフドウサン（カ",
   "manual:flour": "振込 コトブキセイフン（カ",
@@ -138,7 +119,6 @@ const BANK_TEXT: Readonly<Record<string, string>> = {
   "manual:insurance": "口座振替 ネンキンジムシヨ",
 };
 
-/** A line of the month close that a fixed entry posts. */
 export type AtClose = Readonly<{ bookDate: string; amount: number }>;
 
 type Waiting = Readonly<{
@@ -151,11 +131,6 @@ type Waiting = Readonly<{
   ask: BooksReceiptAsk | null;
 }>;
 
-/**
- * The lines with no entry of the statements of `month`: the KOMOJU payout,
- * the linen debit (Sous Chef asked the admins after the bank file), and
- * the card purchase (Sous Chef asked the baker after the card file).
- */
 function waitingLines(month: string): readonly Waiting[] {
   const asked = (name: string | null, at: string): BooksReceiptAsk => ({
     kind: "asked",
@@ -200,7 +175,6 @@ function waitingLines(month: string): readonly Waiting[] {
 const lineIdOf = (number: number) => `stl_${String(number).padStart(32, "0")}`;
 const draftIdOf = (number: number) => `drf_${String(number).padStart(32, "0")}`;
 
-/** A line of a row that waits, with no tax read yet. */
 export function draftLine(
   side: "debit" | "credit",
   accountCode: string | null,
@@ -223,12 +197,10 @@ export function draftLine(
   };
 }
 
-/** The row in the journal of each statement line with no entry. */
 export function demoStatementDrafts(month: string): LedgerDraft[] {
   return waitingLines(month).map((line) => {
     const bank = line.subAccountCode === DEMO_BANK;
     const amount = Math.abs(line.amount);
-    // The bank grows on the debit side, the card on the credit side.
     const own = draftLine(
       bank === line.amount > 0 ? "debit" : "credit",
       bank ? "ordinary_deposits" : "other_payables",
@@ -297,7 +269,6 @@ function account(code: string): BooksStatementAccount {
   };
 }
 
-/** The bank account and the card, and the members who may hold a card. */
 export function demoStatementAccounts(): BooksStatementAccounts {
   return {
     accounts: [account(DEMO_BANK), account(DEMO_CARD)],
@@ -305,7 +276,6 @@ export function demoStatementAccounts(): BooksStatementAccounts {
       userId: member.userId,
       name: member.displayName,
     })),
-    // One bank account: the payouts reach it with no choice.
     payoutBanks: [{ provider: "square", subAccountCode: null }],
   };
 }
@@ -314,7 +284,6 @@ function live(entry: LedgerEntry): boolean {
   return entry.reversesEntryId === null && entry.reversedByEntryId === null;
 }
 
-/** The change that an entry makes to the bank or to what the card owes. */
 function change(entry: LedgerEntry, code: string): number {
   return entry.lines.reduce((sum, line) => {
     if (code === DEMO_BANK && line.accountCode === "ordinary_deposits")
@@ -338,7 +307,6 @@ function periodOf(
   };
 }
 
-/** The text of the statement line of an entry of the books. */
 function textOf(
   entry: LedgerEntry,
   purchases: readonly CardPurchase[],
@@ -356,10 +324,6 @@ function textOf(
 
 type Unrun = Omit<BooksStatementLine, "balance">;
 
-/**
- * The statement of an account for `month`. Only the month that has ended
- * (`ended`) has its file; another month has no line.
- */
 export function demoStatement(
   input: Readonly<{
     entries: readonly LedgerEntry[];
@@ -463,10 +427,6 @@ export function demoStatement(
   };
 }
 
-/**
- * The bank and card checks of the close of `month`: the books after the
- * close posts against the closing balance of each statement.
- */
 export function demoStatementChecks(
   input: Readonly<{
     entries: readonly LedgerEntry[];

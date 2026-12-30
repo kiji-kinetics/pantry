@@ -24,22 +24,6 @@ import { listBakerySurfaceTimelineEvents } from "@kiji-kinetics/area-kitchen/ser
 import { requireOrganisationId } from "../test-ids";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 
-/**
- * Refactor 15: damaged Kitchen effects do not hold the Session's
- * recovery.
- *
- * A person asks Pantry a question in Slack, and the Session answers. Its
- * storage then holds 33 Kitchen effects that recovery cannot read: a
- * settled or uncertain effect whose request is damaged. Before the fix such a
- * row stayed a recovery candidate for good, and a full page of them armed
- * the Session's alarm every second. Now recovery ends each of them as
- * quarantined, one page for each pass, and then reads none of them again.
- *
- * One of them was published to the page: its delivery waits as dispatching,
- * with a started event on the chat's timeline. Its quarantine ends that
- * delivery as uncertain, so the timeline shows its end and the page is not
- * offered it again.
- */
 it(
   "quarantines damaged Kitchen effects so that Session recovery stops reading them",
   damagedSurfaceEffectJourney,
@@ -81,7 +65,6 @@ async function damagedSurfaceEffectJourney(test: TestContext): Promise<void> {
   if (registry === null) throw new Error("Session Actor missing");
   const session = env.SESSION.getByName(registry.name);
 
-  // The fault: damaged effect rows, more than one recovery page.
   await runInDurableObject(
     session,
     seedDamagedSurfaceEffects(ORGANISATION_ID, DAMAGED_EFFECTS),
@@ -92,8 +75,6 @@ async function damagedSurfaceEffectJourney(test: TestContext): Promise<void> {
     quarantined: 0,
   });
 
-  // A recovery pass ends one full page of damaged effects and comes back for
-  // the rest; the next pass ends them and arms no retry for them.
   await runArmedAlarm(session);
   expect(await runInDurableObject(session, readDamagedSurfaceEffects)).toEqual({
     candidates: 1,
@@ -105,14 +86,11 @@ async function damagedSurfaceEffectJourney(test: TestContext): Promise<void> {
   const alarmAt = await runInDurableObject(session, readAlarm);
   expect(alarmAt === null || alarmAt > Date.now() + 5_000).toBe(true);
 
-  // A later pass reads none of them again.
   await runAlarmHandler(session);
   expect(await runInDurableObject(session, readDamagedSurfaceEffects)).toEqual(
     settled,
   );
 
-  // The published effect ends as uncertain on the chat's timeline, and its
-  // delivery no longer waits for the page.
   const timeline = await listBakerySurfaceTimelineEvents({
     db: fixtureDatabase(),
     organisationId: requireOrganisationId(ORGANISATION_ID),
@@ -141,10 +119,6 @@ async function damagedSurfaceEffectJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * The page delivery of one damaged effect, as the Session published it: a
- * valid effect that waits as dispatching, with its started timeline event.
- */
 async function publishedDelivery(effectId: string): Promise<{
   effectId: string;
   userId: string;

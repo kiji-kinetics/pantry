@@ -5,11 +5,6 @@ import {
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/**
- * Plan 106: the Register's calls for the customers who ask for a sold-out
- * product. The count is the asks of today in the shop's time zone.
- */
-
 export async function readAsksToday(
   organisationId: string,
   variantId: string,
@@ -24,11 +19,6 @@ export async function readAsksToday(
   );
 }
 
-/**
- * One tap is one ask, through the operation `sell_out_ask.record` (FND-12).
- * The ask id comes from the idempotency key of the tap, so that a retry of
- * the same tap counts once.
- */
 export async function recordAsk(
   organisationId: string,
   variantId: string,
@@ -44,7 +34,6 @@ export async function recordAsk(
   return askId;
 }
 
-/** Undo takes one ask back. */
 export async function withdrawAsk(
   organisationId: string,
   variantId: string,
@@ -59,7 +48,6 @@ export async function withdrawAsk(
   );
 }
 
-/** True when the shop refused the ask because the product is on sale. */
 export function askOnSale(error: unknown): boolean {
   return controlRefusalCode(error) === "sell_out_ask_on_sale";
 }

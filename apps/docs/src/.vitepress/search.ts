@@ -1,13 +1,5 @@
 import type { DefaultTheme } from "vitepress";
 
-/**
- * Splits a text into the terms of the search. Japanese has no space between
- * words, so each run of Japanese letters gives its pairs of letters: 注文画面
- * gives 注文, 文画 and 画面. The index and the query use the same split.
- *
- * VitePress sends this function to the browser as text, so it reads nothing
- * outside its own body.
- */
 function searchTerms(text: string): string[] {
   const japanese =
     /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+)/u;

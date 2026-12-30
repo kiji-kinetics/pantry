@@ -1,7 +1,3 @@
-// Order changes (Plan 76A step 2.0). The order record is the current order.
-// An edit or a later payment writes an order change in the same transaction,
-// so the after-sale checks can compare the order with what was accepted: the
-// checkout quote for an order that never changed, else the last edit.
 import {
   orderOriginCheckoutId,
   parseOrder,
@@ -29,7 +25,6 @@ type AcceptedOrderLine = Readonly<{
   allocationIds: readonly string[];
 }>;
 
-/** The lines and totals that the order's last accepted change agreed. */
 export type AcceptedOrder = Readonly<{
   lines: readonly AcceptedOrderLine[];
   subtotal: Money;
@@ -37,7 +32,6 @@ export type AcceptedOrder = Readonly<{
   duty: Money;
   shipping: Money;
   total: Money;
-  /** True when an edit or an exchange, not the checkout quote, set the lines. */
   edited: boolean;
 }>;
 
@@ -98,7 +92,6 @@ export function insertOrderChange(
     );
 }
 
-/** Writes the order only if no other write moved it since it was read. */
 export function writeOrderAfterRevision(
   database: CommerceDatabase,
   merchantId: string,
@@ -170,7 +163,6 @@ export function readAcceptedOrder(
   };
 }
 
-/** Whether the order record still shows what its last change accepted. */
 export function orderMatchesAccepted(
   order: CommerceOrderV1,
   accepted: AcceptedOrder,
@@ -200,10 +192,6 @@ export function orderMatchesAccepted(
   return true;
 }
 
-/**
- * The most each line and each total has ever been. A refund after an edit may
- * name a line that the edit removed or made smaller.
- */
 export type RefundCeilings = Readonly<{
   lineTotals: ReadonlyMap<string, number>;
   lineTaxes: ReadonlyMap<string, number>;
@@ -241,7 +229,6 @@ export function refundCeilings(
   return { lineTotals, lineTaxes, subtotal, tax };
 }
 
-/** The order one revision later, as a payment added to it leaves it. */
 export function orderWithAddedPayment(
   order: CommerceOrderV1,
   occurredAt: string,
@@ -249,7 +236,6 @@ export function orderWithAddedPayment(
   return parseOrder({ ...order, revision: order.revision + 1, occurredAt });
 }
 
-/** The order a balance checkout pays, or undefined for any other checkout. */
 export function balanceCheckoutOrder(
   checkout: Checkout,
 ): Readonly<{ orderId: string; orderRevision: number }> | undefined {
@@ -260,7 +246,6 @@ export function balanceCheckoutOrder(
     : undefined;
 }
 
-// The last change that set the lines: an edit or an exchange.
 function lastEdit(
   changes: readonly CommerceOrderChangeV1[],
 ): CommerceOrderEditV1 | CommerceOrderExchangeV1 | undefined {

@@ -6,12 +6,6 @@ import {
   readOrganisationLogoDigest,
 } from "@kiji-kinetics/tenancy/data/organisation-logo-row";
 
-/**
- * The logo of an organisation or of one of its workspaces. The bytes are in
- * R2 under their SHA-256, and the row keeps only the digest, so a logo
- * address with the digest in it never changes its bytes. SVG is refused:
- * it can carry script.
- */
 export const LOGO_CONTENT_TYPES = [
   "image/png",
   "image/jpeg",
@@ -19,7 +13,6 @@ export const LOGO_CONTENT_TYPES = [
 ] as const;
 type LogoContentType = (typeof LOGO_CONTENT_TYPES)[number];
 
-/** The largest logo: 1 MB, more than a 512px square image needs. */
 export const LOGO_MAX_BYTES = 1024 * 1024;
 
 export type LogoSubject =
@@ -33,11 +26,8 @@ export type LogoImage = Readonly<{
 }>;
 
 export type LogoError =
-  /** The workspace is not an active workspace of the organisation. */
   | Readonly<{ code: "logo_subject_not_found" }>
-  /** The subject has no logo, or its bytes are gone. */
   | Readonly<{ code: "logo_not_found" }>
-  /** Another request changed the logo between the read and the write. */
   | Readonly<{ code: "logo_changed" }>;
 
 type LogoStore = Readonly<{
@@ -53,7 +43,6 @@ export type StoredLogo = Readonly<{
   body: ReadableStream;
 }>;
 
-/** The bytes of the current logo of the subject. */
 export async function readLogo(
   input: LogoStore,
 ): Promise<Result<StoredLogo, LogoError>> {
@@ -74,11 +63,6 @@ export async function readLogo(
   };
 }
 
-/**
- * Makes `image` the subject's logo. The same image again writes nothing.
- * The bytes go to R2 before the row names them, and the old bytes go only
- * after the row stops naming them.
- */
 export async function setLogo(
   input: LogoStore & Readonly<{ image: LogoImage }>,
 ): Promise<Result<Readonly<{ sha256: string }>, LogoError>> {
@@ -102,7 +86,6 @@ export async function setLogo(
   return { ok: true, value: { sha256: input.image.sha256 } };
 }
 
-/** Takes the subject's logo away, so its tile shows the gradient again. */
 export async function removeLogo(
   input: LogoStore,
 ): Promise<Result<Readonly<{ removed: boolean }>, LogoError>> {
@@ -152,7 +135,6 @@ async function readLogoDigest(
   };
 }
 
-/** Moves the digest from `from` to `to`; false when another write came first. */
 async function writeLogoDigest(
   input: LogoStore,
   from: string | null,

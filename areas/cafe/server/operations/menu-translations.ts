@@ -24,14 +24,6 @@ import {
   notChanged,
 } from "./menu-draft";
 
-/**
- * The translations of the shared menu (Plan 103 D10), as an operation
- * (FND-12). One call writes many translations as one change of the draft, in
- * the room that people edit (FND-10): it has a record, and
- * `menu_draft.edit_undo` takes it back. It never changes a source text, and
- * it never publishes. `menu_board_translation.write` translates a board.
- */
-
 const TARGETS = [
   "menu_title",
   "section_title",
@@ -42,7 +34,6 @@ const TARGETS = [
 ] as const;
 
 const ID = /^[A-Za-z0-9_:-]{1,128}$/u;
-/** The id of a text; the id of an option is `<groupId>/<optionId>` (Plan 108). */
 const TEXT_ID = "^[A-Za-z0-9_:-]{1,128}(?:/[A-Za-z0-9_:-]{1,128})?$";
 const TRANSLATION_LIMIT = 200;
 
@@ -88,7 +79,6 @@ export const menuTranslationWrite = defineOperation({
   ),
   outcome: Type.Object(
     {
-      /** The record of the change: menu_draft_edit_undo takes it. */
       edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
       changed: Type.Boolean(),
       revision: Type.Integer({ minimum: 1 }),
@@ -184,7 +174,6 @@ function translationRefusal(
   }
 }
 
-/** The text that a translation names, or null when its id does not fit. */
 function textTarget({ target, id }: Translation): MenuTextTarget | null {
   if (target === "menu_title") return id === null ? { kind: target } : null;
   if (id === null) return null;

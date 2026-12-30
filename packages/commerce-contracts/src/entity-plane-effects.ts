@@ -297,7 +297,6 @@ function parseCommerceEntityPlaneEffect(
       return assertNever(effect);
   }
 }
-/** Platform records an effect only when it has delivery evidence and a valid proposal. */
 export function parseRecordedCommerceEntityPlaneEffect(
   input: unknown,
 ): ContractDecodeResult<CommerceEntityPlaneEffect> {

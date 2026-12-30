@@ -9,12 +9,6 @@ import { Value } from "typebox/value";
 
 import { strict } from "./device-shapes.ts";
 
-/**
- * The opening hours of the shop (Plan 102). The shapes and the clock are in
- * `@kiji-kinetics/contract-schema/shop-hours`, because the commerce engine
- * reads the same hours for the QR order page. This file adds what the Portal
- * and the Platform exchange: the view of the Hours page and its save.
- */
 export {
   addShopDays,
   isShopDate,
@@ -31,12 +25,6 @@ export {
   type ShopWeekdayHours,
 } from "@kiji-kinetics/contract-schema/shop-hours";
 
-/**
- * What a save of the hours did to the QR order page: the engine took the
- * hours, it had them already, the Organisation has no shop, or the engine
- * did not answer. A failed update keeps the saved hours; a save again tries
- * again.
- */
 const shopHoursOrderPageSchema = Type.Union([
   Type.Literal("updated"),
   Type.Literal("unchanged"),
@@ -48,11 +36,8 @@ export type ShopHoursOrderPage = Static<typeof shopHoursOrderPageSchema>;
 const shopHoursViewSchema = Type.Object(
   {
     ok: Type.Literal(true),
-    /** Null until a person saves the hours. */
     hours: Type.Union([shopHoursSchema, Type.Null()]),
-    /** A save replaces the special days from this date on. */
     specialDaysFrom: shopDateSchema,
-    /** Only in the answer of a save. */
     orderPage: Type.Optional(shopHoursOrderPageSchema),
   },
   strict,

@@ -136,7 +136,6 @@ type BakeryWorkspaceIdentity = Readonly<{
   surfaceSessionId: string;
   surfaceEpoch: number;
   production: ProductionSession;
-  // The other procedure's session, kept while the operator switches examples.
   parkedProduction: ProductionSession | null;
   runSaves: Readonly<Record<RunSnapshotKind, WorkspaceRunSaveStatus>>;
   runSaveProposal:
@@ -267,19 +266,15 @@ export type BakeryWorkspaceAction =
       financierPreset?: FinancierPreset;
     }>
   | Readonly<{ kind: "closeProduction" }>
-  // Opens a prepared rehearsal run; an open financier run is kept parked.
   | Readonly<{
       kind: "openRehearsalRun";
       plan: ProductionWorkcells;
       notice: string;
     }>
-  // Refactor 18, step 6: typed changes of the production session. The
-  // reducer builds each change from the session that it changes.
   | Readonly<{ kind: "productionNoticeShown"; notice: string }>
   | Readonly<{ kind: "productionSceneChanged"; scene: SceneLife }>
   | Readonly<{ kind: "financierPresetChosen"; preset: FinancierPreset }>
   | Readonly<{ kind: "manualTaskSelected"; id: string }>
-  // A compiled production or rehearsal plan replaces the run.
   | Readonly<{
       kind: "productionPrepared";
       plan: ProductionWorkcells;
@@ -293,7 +288,6 @@ export type BakeryWorkspaceAction =
       readOnly: readonly string[];
     }>
   | Readonly<{ kind: "productionPreparationFailed"; notice: string }>
-  /** The person asks again for a production that did not prepare. */
   | Readonly<{ kind: "productionPreparationRetried" }>
   | Readonly<{
       kind: "productionDefinitionOpened";
@@ -302,7 +296,6 @@ export type BakeryWorkspaceAction =
       plan: ProductionWorkcells;
       notice: string;
     }>
-  // A verified save. `data` is the attached run when the run is the saved one.
   | Readonly<{
       kind: "productionSaveVerified";
       definition: ProductionScenario;
@@ -310,7 +303,6 @@ export type BakeryWorkspaceAction =
       data: ProductionWorkcells | null;
       notice: string;
     }>
-  // Any other save outcome: the draft identity follows the session's own.
   | Readonly<{
       kind: "productionSaveReported";
       draftId: string;
@@ -318,7 +310,6 @@ export type BakeryWorkspaceAction =
       notice: string;
     }>
   | Readonly<{ kind: "productionConversionStarted"; notice: string }>
-  // A file result, a run result or a rack layout opens as the one review.
   | Readonly<{
       kind: "productionReviewOpened";
       review: ResultReview | Variant<ProductionReview, "layout">;
@@ -330,9 +321,6 @@ export type BakeryWorkspaceAction =
       kinds: readonly ProductionReview["kind"][];
       notice?: string;
     }>
-  // Refactor 18, step 6: a session activity starts and ends by its token,
-  // so an older operation cannot end or change a newer one. The end comes
-  // first, then its result, as the guards of the result refuse a busy session.
   | Readonly<{
       kind: "productionActivityStarted";
       activity: Readonly<{ kind: ProductionActivityKind; token: string }>;
@@ -347,7 +335,6 @@ export type BakeryWorkspaceAction =
       kind: "productionActivityCancelled";
       kinds: readonly ProductionActivityKind[];
     }>
-  // A prepared tray edit, applied only to the plan it was prepared from.
   | Readonly<{
       kind: "productionBaselineChanged";
       action: "pin" | "clear";
@@ -374,8 +361,6 @@ export type BakeryWorkspaceAction =
       panel: ProductionSession["panel"];
     }>
   | Readonly<{ kind: "rehearsalEdited"; edit: PreparedRehearsalEdit }>
-  // Financier production authoring: a draft edit, a compiled preview of the
-  // draft it was prepared from, and applying that preview as a fresh run.
   | Readonly<{ kind: "productionDraftEdited"; edit: ProductionDraftEdit }>
   | Readonly<{
       kind: "productionPreviewed";
@@ -501,7 +486,6 @@ export type SimulatorConnection =
       organisationId: string;
       canManage: boolean;
       mutate: CommerceMutationTransport;
-      /** The chat page, where Ask the agent starts. */
       chatPath?: string;
     }>
   | Readonly<{
@@ -521,17 +505,14 @@ export type SimulatorShift =
 
 export type SimulatorDock = BakeryShiftDock;
 
-/** The floor runs that the page shows, and the layout that they ran on. */
 export type RunSourceState = Readonly<{
   baseline: Run;
   shift: SimulatorShift;
   variant: ScheduleVariant;
-  /** The floor layout of every run of this state; null is the built-in one. */
   layout: ScheduleSpatialLayout | null;
 }>;
 
 export type SceneLoadState = Readonly<{
-  /** The life of the shift scene; its scene controller writes it. */
   status: SceneLife;
 }>;
 
@@ -556,23 +537,16 @@ export type SimulatorViewState = Readonly<{
   dock: SimulatorDock;
   selection: Selection;
   camera: BakeryRecordingCameraView["camera"];
-  /** The 3D camera has left its home view, so Recenter has work to do. */
   cameraMoved: boolean;
   cameraResetRevision: number;
   labels: SceneLabelMode;
-  /** The corner floor-plan overview, shown while no panel covers it. */
   minimap: boolean;
-  /** The scene reports whether its layout has room for the overview. */
   overviewFits: boolean;
-  /** Hidden chrome leaves only the playback bar over the 3D view. */
   chrome: "shown" | "hidden";
-  /** The open recipe view, in the place of the floor or the production. */
   recipe: RecipeView | null;
-  /** The section of the Recipes list that a production opens on. */
   catalogSection: CatalogSection | null;
 }>;
 
-/** View choices a person keeps between visits. */
 export type SimulatorViewPreferences = Pick<
   SimulatorViewState,
   "labels" | "minimap"
@@ -591,12 +565,7 @@ export type SimulatorState = Readonly<{
   procedureLoad: ProcedureLoadState;
   scenario: ScenarioDraftState;
   view: SimulatorViewState;
-  // Browser MuJoCo runs of the open production or rehearsal run.
   workcellNotice: string;
-  /**
-   * The job of the page's browser production run. Only the route writes it,
-   * from the runner's job (Refactor 18, step 5B); reducers read it.
-   */
   browserJob: RunJob;
 }>;
 
@@ -637,7 +606,6 @@ export type SceneControlsView = Pick<
   Readonly<{
     top: boolean;
     scene: SceneLoadState["status"];
-    /** The overview fits and no panel covers its corner. */
     overviewAvailable: boolean;
   }>;
 
@@ -656,7 +624,6 @@ export type SimulatorShellView = Readonly<{
   playback: PlaybackView;
   sceneView: SceneControlsView;
   recording: RecordingReplayView;
-  /** The open recipe view and the Recipes section of a production. */
   recipe: SimulatorViewState["recipe"];
   catalogSection: SimulatorViewState["catalogSection"];
   workcellNotice: string;
@@ -724,14 +691,11 @@ export type SimulatorExperimentAction =
       notice: string;
     }>
   | Readonly<{
-      // An undo of a shown shift: the runs of kept inputs and the scenario of
-      // that time. The draft revision and the epoch move on.
       kind: "shiftRestored";
       run: RunSourceState;
       scenario: ScenarioDraftState;
     }>
   | Readonly<{
-      // The layout moved without a change of walk times; runs stay.
       kind: "spatialLayoutChanged";
       layout: ScheduleSpatialLayout | null;
     }>
@@ -770,10 +734,6 @@ type SimulatorWorkspaceAction =
     }>
   | Readonly<{ kind: "noticeChanged"; notice: string }>;
 
-/**
- * The first state of the Simulator. `shift` is the sample shift as the engine
- * ran it on `layout` (`sampleSimulatorState` in `floor-shift.ts` runs it).
- */
 export function initialSimulatorState(
   dock: SimulatorDock,
   shift: Variant<SimulatorShift, "sample">,
@@ -852,7 +812,6 @@ export function activeRun(state: SimulatorState): Run {
   return state.run.variant === "normal" ? normalRun(state) : outageRun(state);
 }
 
-/** The compiled procedure of the shift; null for the local sample. */
 export function shiftProcedure(
   state: SimulatorState,
 ): ProcedureRun["source"] | null {
@@ -962,7 +921,6 @@ export function applyBakeryWorkspaceAction(
           kind: "shift",
           surfaceSessionId: state.workspace.surfaceSessionId,
           surfaceEpoch: state.workspace.surfaceEpoch + 1,
-          // The way back from a production comes here too.
           production: leftProductionSession(state.workspace.production),
           parkedProduction: state.workspace.parkedProduction,
           runSaves: state.workspace.runSaves,
@@ -1011,7 +969,6 @@ export function applyBakeryWorkspaceAction(
       if (state.workspace.kind !== "production") return state;
       return {
         ...state,
-        // A recipe view takes the place of the production and ends with it.
         view: { ...state.view, recipe: null },
         workspace: {
           kind: "rehearsal",
@@ -1167,7 +1124,6 @@ export function applyBakeryWorkspaceAction(
       return changeProduction(state, { readOnly: [], notice: action.notice });
     case "productionReviewOpened": {
       if (state.workspace.kind !== "production") return state;
-      // A rack layout waits while a candidate, a run or a change waits.
       if (
         action.review.kind === "layout" &&
         reviewBlocks(state.workspace.production)
@@ -1481,7 +1437,6 @@ export function applyBakeryWorkspaceAction(
       });
     }
     case "productionBrowserCommitted": {
-      // Run in browser authorizes its own results. A changed run rejects them.
       if (state.workspace.kind !== "production") return state;
       const session = state.workspace.production;
       if (
@@ -1501,8 +1456,6 @@ export function applyBakeryWorkspaceAction(
       };
       return changeProduction(state, {
         data: committed,
-        // Only a preview of the running plan follows its results. A draft
-        // stays unchanged; applying it replaces this run.
         preview:
           session.preview !== null && session.preview.plan === action.previous
             ? committed
@@ -1891,7 +1844,6 @@ function unknownWorkspaceRunSave(
   };
 }
 
-// A recording opened in the rehearsal workspace replaces what chat observed.
 function activateRehearsalRun(
   previous: SimulatorState,
   next: SimulatorState,
@@ -2131,10 +2083,6 @@ export function applySimulatorViewAction(
   }
 }
 
-/**
- * The corner overview can show while the interface is up, the layout has room
- * and no panel covers the corner.
- */
 function overviewAvailable(view: SimulatorViewState): boolean {
   return (
     view.chrome === "shown" && view.overviewFits && leavesCornerClear(view.dock)
@@ -2145,7 +2093,6 @@ export function overviewShown(view: SimulatorViewState): boolean {
   return view.minimap && overviewAvailable(view);
 }
 
-/** Panels on the right or along the bottom cover the corner overview. */
 function leavesCornerClear(dock: SimulatorDock): boolean {
   switch (dock) {
     case "closed":
@@ -2451,8 +2398,6 @@ function resetForNewExperiment(
   };
 }
 
-// Financier + robot reopens an existing financier run with the preset chosen,
-// so the operator replaces the run explicitly.
 function presetSession(
   session: ProductionSession,
   preset: FinancierPreset | undefined,
@@ -2547,14 +2492,12 @@ export function applySimulatorBrowserStop(
   state: SimulatorState,
 ): SimulatorState {
   const message = wasRunning ? simulatorNotices().browserStopped : "";
-  // The runner moves the job; the page only says that the run stopped.
   const stopped: SimulatorState = { ...state, workcellNotice: message };
   return wasRunning && state.workspace.kind === "production"
     ? changeProduction(stopped, { notice: message })
     : stopped;
 }
 
-/** True while the open production session runs the activity of this token. */
 function activityHolds(state: SimulatorState, token: string): boolean {
   return (
     state.workspace.kind === "production" &&
@@ -2562,12 +2505,6 @@ function activityHolds(state: SimulatorState, token: string): boolean {
   );
 }
 
-/**
- * The review that stays after a session change. A replacement or a saved run
- * that no longer matches the session closes. A rehearsal change or a rack
- * layout belongs to the plan it was prepared from, so a new plan closes it,
- * unless the change itself opens the layout review.
- */
 function currentReview(
   previous: ProductionSession,
   next: ProductionSession,
@@ -2587,10 +2524,6 @@ function currentReview(
   return review;
 }
 
-/**
- * The one change of the production session. Each typed action builds its
- * patch from the session it changes; no component sends a patch.
- */
 function changeProduction(
   state: SimulatorState,
   patch: Partial<ProductionSession>,

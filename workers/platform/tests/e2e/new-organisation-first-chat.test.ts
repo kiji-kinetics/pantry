@@ -24,23 +24,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A new Organisation's first Portal chat turn with tool calls gets an answer
- * under the AI budget that the Organisation gets when it is created.
- *
- * On 22 November 2026 the first chat turn of a new Organisation on
- * pantry.purin.io used 71,114 tokens: three model calls on the route that
- * Kiji pays for, each with the instructions and the tool catalogue, and two
- * tool calls between them. The default budget of 64,000 tokens stopped the
- * turn with "This session reached its token limit". Here the model reports
- * the same usage, and the journey does not change the budget. The owner asks
- * what the agent can do; the agent finds the integration tool, lists the
- * connected apps, and answers.
- *
- * The composer's context menu then shows how full the context window is: the
- * size of the last model call, not the 71,114 tokens of the whole turn, which
- * the menu counts for the chat.
- */
 it(
   "answers the first chat turn with tool calls of a new Organisation",
   { timeout: 120_000 },
@@ -50,7 +33,6 @@ it(
 const ANSWER =
   "I can help with products, menus, recipes, orders and stock. Slack is connected.";
 
-/** The model calls of the turn, in order: 71,114 tokens in all. */
 const USAGE: readonly OpenRouterUsage[] = [
   openRouterUsage(22_840, 0, 412),
   openRouterUsage(23_310, 22_528, 286),
@@ -80,8 +62,6 @@ async function firstChatJourney({ task }: TestContext): Promise<void> {
     .poll(turnOutcome.bind(null, session), { timeout: 60_000, interval: 250 })
     .toBe("answered");
 
-  // The turn ran both tools: each later model call holds the result of the
-  // tool before it, and the integration list names the Slack workspace.
   expect(model.requests).toHaveLength(USAGE.length);
   expect(model.requests.map(requestedModel)).toEqual(
     USAGE.map(() => PLATFORM_DEFAULT_PI_MODEL),
@@ -90,8 +70,6 @@ async function firstChatJourney({ task }: TestContext): Promise<void> {
   expect(outputs[1]).toContain("integration_list");
   expect(outputs[2]?.toLowerCase()).toContain("slack");
 
-  // The context window holds the last call: its prompt and its answer. The
-  // instructions and the tool catalogue are part of it.
   const page = await readChat(session, CONVERSATION_ID);
   const usage = answerUsage(page.conversation);
   const lastCall = USAGE[USAGE.length - 1]!;
@@ -99,7 +77,6 @@ async function firstChatJourney({ task }: TestContext): Promise<void> {
   expect(usage.contextTokens).toBe(lastCall.total_tokens);
   expect(usage.instructionTokens).toBeGreaterThan(0);
   expect(usage.instructionTokens).toBeLessThanOrEqual(lastCall.total_tokens);
-  // The route that Kiji pays for reports no plan allowance.
   expect(page.model.chatGptAllowance).toBeNull();
 
   Object.assign(task.meta, {
@@ -149,10 +126,6 @@ async function answerModel(
   }
 }
 
-/**
- * "answered" when the chat is at rest with the answer. A failed turn gives
- * its message, so that a stopped turn shows the limit that stopped it.
- */
 async function turnOutcome(session: IssuedControlSession): Promise<string> {
   const { conversation } = await readChat(session, CONVERSATION_ID);
   const work = conversation.work;
@@ -164,7 +137,6 @@ async function turnOutcome(session: IssuedControlSession): Promise<string> {
     : String(work.kind);
 }
 
-/** The usage on the answer, as the chat page serves it. */
 function answerUsage(conversation: Record<string, unknown>): {
   readonly totalTokens: unknown;
   readonly contextTokens: unknown;

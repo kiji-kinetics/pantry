@@ -178,7 +178,6 @@ export function parseAttributeDefinition(
     invalidShape,
   );
   if (!typed.ok) return typed;
-  // Value.Clean removes fields that serde ignores inside definition kinds.
   const cleanKind = cleanValue(
     attributeDefinitionKindSchema,
     Value.Clone(typed.value.kind),

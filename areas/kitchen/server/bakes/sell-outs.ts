@@ -1,10 +1,3 @@
-// Sell-outs on the Bakes page (Plan 106): what the sell-outs of the last days
-// cost and what the leftovers cost, in pieces and in money, side by side.
-// The engine gives the facts of each day (the sales, the periods off sale,
-// the asks and the waste); this module estimates the pieces lost after a
-// sell-out and prices them with the unit cost and the price of Costs &
-// margins. The Bakes page and the agent's sell_out_report_read both read it.
-// It writes nothing.
 import type {
   CommerceOrderCurveV1,
   CommerceSellOutDayV1,
@@ -31,7 +24,6 @@ import { readCostsOverview } from "../cost-commands";
 export type SellOutBoardError =
   "commerce_not_connected" | "commerce_unavailable" | "cafe_menu_missing";
 
-/** The unit price and cost of a product, with where the cost came from. */
 type ProductMoney = Readonly<{
   priceMinor: number;
   costMinor: number;
@@ -47,20 +39,13 @@ export type SellOutReads = Readonly<{
   merchantId: string;
   client: NonNullable<ReturnType<typeof createCommerceClient>>;
   report: CommerceSellOutReportV1;
-  /** Null without Costs & margins: then the page shows pieces and no money. */
   money: Money | null;
 }>;
 
-/**
- * The reads that the sell-outs and the bake plan share: the engine's report
- * of the last `days` days at the café's location, and the price and cost of
- * each product from Costs & margins.
- */
 export async function readSellOutFacts(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
-    /** The person or agent the engine records as the caller. */
     actor: string;
     timeZone: string;
     days: number;
@@ -129,7 +114,6 @@ export async function readSellOutBoard(
   };
 }
 
-/** The price and the unit cost of each product, ex tax, from Costs & margins. */
 function productMoney(
   overview: Parameters<typeof calculateBakeryCostsAndMargins>[0]["overview"],
 ): Money | null {
@@ -142,7 +126,6 @@ function productMoney(
       product.missingCostItemIds.length === 0 &&
       product.effectiveCogsUnitMinor > 0,
   );
-  // A product with no recipe cost takes the shop's average cost share.
   const averageShare =
     costed.length === 0
       ? null
@@ -155,8 +138,6 @@ function productMoney(
   for (const product of priced) {
     const hasCost = costed.includes(product);
     if (!hasCost && averageShare === null) continue;
-    // Costs & margins keeps fractions of a minor unit; the page shows whole
-    // ones, and the sums use the same whole numbers.
     products.set(product.productId, {
       priceMinor: Math.round(product.netExTaxPriceMinor),
       costMinor: Math.round(
@@ -276,15 +257,6 @@ function sellOutBoard(
   };
 }
 
-/**
- * The pieces a day lost after its sell-outs (Plan 106, "Lost pieces"). The
- * product sold `soldBefore` pieces in the share `s(first)` of the day's
- * customers, so each share of customers buys `soldBefore / s(first)` pieces.
- * It missed the shares of its periods off sale; a period that stayed open
- * ends at the close, or now on today. The estimate is at most `soldBefore`,
- * so a day never counts more than twice its sales before the sell-out. The
- * customers who asked are a floor.
- */
 export function lostPiecesOf(
   day: Pick<
     CommerceSellOutDayV1,
@@ -323,7 +295,6 @@ export function lostPiecesOf(
   return Math.max(day.asks, byTraffic);
 }
 
-/** The share of a weekday's orders that come before an instant's local time. */
 function curveShare(
   curve: CommerceOrderCurveV1,
   instant: number,

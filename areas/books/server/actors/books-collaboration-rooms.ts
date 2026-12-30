@@ -18,21 +18,11 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-room";
 import type { BooksRoomEnv } from "@kiji-kinetics/area-books-contract/server/books-entries";
 
-/*
- * The room of the Books page in the Organisation actor (Plan 111): one room
- * for each Organisation, of the kind `books`. It is a room of presence only:
- * it stores nothing. Only an admin and the owner join it, as only they read
- * the books. After each change of the books, the room tells each open page
- * the month that changed; the page reads it again through its route.
- */
-
 export type BooksRooms = PresenceRooms<BooksSelection, BooksRoomEvent>;
 
-/** The path of the socket of the Books room. */
 const BOOKS_SOCKET_PATH =
   /^\/v1\/control\/organisations\/([^/]+)\/books\/socket$/u;
 
-/** An admin or the owner reads the books; any other role is refused. */
 function booksReader(
   participant: CollaborationParticipantCheck,
 ): Promise<CollaborationParticipantAccess> {
@@ -42,7 +32,6 @@ function booksReader(
   );
 }
 
-/** The Books rooms of the Organisation actor. */
 export function booksRooms(ctx: DurableObjectState, env: Env): BooksRooms {
   return new PresenceRooms({
     ctx,
@@ -59,14 +48,12 @@ export function booksRooms(ctx: DurableObjectState, env: Env): BooksRooms {
   });
 }
 
-/** The Organisation actor as the Books tell it of a change. */
 type BooksRoomActor = PlacedActorRpc & {
   booksChanged(
     input: Readonly<{ organisationId: OrganisationId; month: string | null }>,
   ): Promise<Result<null, never>>;
 };
 
-/** Tells the open Books pages of an Organisation that `month` changed. */
 export function booksChanged(
   env: BooksRoomEnv,
   at: OrganisationExecutionScope | OrganisationId,

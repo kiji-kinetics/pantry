@@ -20,12 +20,6 @@ export {
   COSTS_SHEET_UPDATE_LIMIT,
 } from "./limits.ts";
 
-/**
- * Plan 86 Phase 3: the shared multiplayer Costs & margins workbook of one
- * Organisation. Each entry in `cells` is a sparse cell override over the
- * saved Commerce and regional D1 baseline; concurrent edits to distinct
- * cells merge without conflict, while edits to one cell keep the later value.
- */
 export const COSTS_SHEET_SCHEMA = "costs_sheet_crdt.v1";
 
 export const META_SAVED_AT_CELL_KEY = "meta:savedAt";
@@ -47,11 +41,6 @@ export const FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY =
   "forecast:extra_shift_minor";
 export const FORECAST_CAPEX_MINOR_CELL_KEY = "forecast:capex_minor";
 
-/**
- * The sheets of the workbook (Plan 109): `supplies` is the Ingredients stage,
- * `recipes` the Recipes stage, `margins`, `weekly` and `pricing` the Prices
- * stage, and `actuals` and `forecast` the Profit stage.
- */
 export const COSTS_SHEET_TABS = [
   "margins",
   "weekly",
@@ -82,7 +71,6 @@ export type CostsSheetCell = Readonly<{
 
 export type CostsSheetCellChange = Readonly<{
   cellKey: string;
-  /** `null` removes the cell override so the baseline value shows again. */
   value: string | null;
 }>;
 
@@ -90,17 +78,11 @@ type CostsSheetSnapshot = Readonly<{
   cells: readonly CostsSheetCell[];
 }>;
 
-/** The active sheet tab and focused cell that a participant works on. */
 export type CostsSheetSelection = Readonly<{
   sheet: CostsSheetTab;
   cellKey: string | null;
 }>;
 
-/**
- * The document's own failures, beside the failures of an encoding. No call
- * gives `record_conflict` today: an edit that changes nothing gives null.
- * The failure frame of the room keeps the code.
- */
 const FAILURES = [
   "invalid_document_shape",
   "collection_limit",
@@ -149,10 +131,6 @@ export function productPriceCellKey(productId: string): string {
   return `product:${productId}:price`;
 }
 
-/**
- * Plan 109: how much the sales of a product fall when its price rises:
- * `little`, `normal`, `a_lot`, or `default` for the saved level.
- */
 export function productSensitivityCellKey(productId: string): string {
   return `product:${productId}:sensitivity`;
 }
@@ -198,15 +176,10 @@ export function supplyFieldCellKey(
   return `supply:${itemId}:${field}`;
 }
 
-/**
- * The quantity of one input in one batch of a recipe (Plan 109), in the unit
- * of that recipe line.
- */
 export function recipeInputCellKey(recipeId: string, itemId: string): string {
   return `recipe:${recipeId}:input:${itemId}`;
 }
 
-/** The recipe and the item of a recipe input cell, or null for another key. */
 export function parseRecipeInputCellKey(
   cellKey: string,
 ): Readonly<{ recipeId: string; itemId: string }> | null {
@@ -244,7 +217,6 @@ export class CostsSheetDoc extends costsSheetDocument.Doc {
     return new CostsSheetDoc(costsSheetDocument.emptyDocument());
   }
 
-  /** A new document with the same cells and none of their edit history. */
   static compact(
     snapshot: CostsSheetSnapshot,
   ): CostsSheetCrdtResult<CostsSheetDoc> {
@@ -290,7 +262,6 @@ export class CostsSheetDoc extends costsSheetDocument.Doc {
     return typeof value === "string" ? value : null;
   }
 
-  /** Sets or deletes one or more cell overrides in a single Yjs transaction. */
   setCells(
     changes: readonly CostsSheetCellChange[],
   ): CostsSheetCrdtResult<CostsSheetUpdate | null> {
@@ -306,15 +277,10 @@ export class CostsSheetDoc extends costsSheetDocument.Doc {
     return this.#mutate(applyCellChanges.bind(null, changes));
   }
 
-  /** Clears all non-metadata draft cells so open pages return to the saved baseline. */
   clearAllDraftCells(): CostsSheetCrdtResult<CostsSheetUpdate | null> {
     return this.#mutate(clearDraftCells);
   }
 
-  /**
-   * Clears committed cell keys after `Save changes` or an agent save, and
-   * stamps `meta:savedAt` so open tabs refresh the saved baseline.
-   */
   settleSavedCells(
     cellKeys: readonly string[],
     savedAtMs: number,
@@ -333,7 +299,6 @@ export class CostsSheetDoc extends costsSheetDocument.Doc {
     );
   }
 
-  /** One Yjs transaction for the whole operation; null when nothing changed. */
   #mutate(
     operation: (doc: Y.Doc) => CostsSheetCrdtResult<boolean>,
   ): CostsSheetCrdtResult<CostsSheetUpdate | null> {
@@ -554,8 +519,6 @@ export function isCostsSheetCellEntry(
       return isIntegerStringInRange(value, 101, 400);
     case SCENARIO_PRESET_CELL_KEY:
       return PRESET_VALUES.has(value);
-    // The margin engine takes the same range (COST_SCENARIO_LIMITS of
-    // kitchen-control-api).
     case SCENARIO_BAKE_WASTE_CELL_KEY:
     case SCENARIO_PREP_REJECT_CELL_KEY:
       return isPctString(value, 95);
@@ -626,7 +589,6 @@ export function isCostsSheetCellEntry(
     return false;
   }
   if (cellKey.startsWith("recipe:")) {
-    // A quantity above zero, with at most six decimals, as a recipe line takes.
     return (
       value.length <= 20 &&
       /^[0-9]{1,9}(\.[0-9]{1,6})?$/u.test(value) &&
@@ -711,7 +673,6 @@ function applySettleSavedCells(
   return success(true);
 }
 
-/** The check of the content. The shared document checks the root first. */
 function validateDocument(doc: Y.Doc): CostsSheetCrdtResult<null> {
   const cells = doc.getMap("cells");
   if (cells.size > COSTS_SHEET_CELL_LIMIT) {

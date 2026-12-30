@@ -30,11 +30,6 @@ import { readOrderTimes } from "./requests";
 import { NeedsReview } from "./needs-review";
 import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 
-// How long each order took: a bar from when it was placed to when its stage
-// began, or to now for an order that is still preparing. An order is late only
-// against the time the shop itself promised, so late orders come first and no
-// target is made up here.
-
 function sections(text: OrdersText): readonly TimeLanesSection[] {
   const names = text.timeline.sections;
   return [
@@ -46,12 +41,10 @@ function sections(text: OrdersText): readonly TimeLanesSection[] {
   ];
 }
 
-/** When the order stopped being worked on; now for one still preparing. */
 function endOf(order: OrderTime, clock: number): number {
   return order.stageAt === null ? clock : Date.parse(order.stageAt);
 }
 
-/** The time the order ran past its promise, or zero. */
 function lateBy(order: OrderTime, clock: number): number {
   if (order.expectedBy === null || order.stage === "cancelled") return 0;
   return Math.max(endOf(order, clock) - Date.parse(order.expectedBy), 0);
@@ -132,7 +125,6 @@ function orderItem(
     avatar: {
       tone,
       letter: words.channelLetters[order.channel],
-      // The photo of the first line's product, when it has one.
       image: order.lines[0]?.image?.url,
     },
     waits: [],
@@ -234,10 +226,6 @@ function OrderTimeLanes(props: {
   );
 }
 
-/**
- * The channels of the key: online and the counter always, a marketplace or an
- * agent only when an order of the period came from one.
- */
 function legendChannels(
   orders: readonly OrderTime[],
 ): readonly OrderTime["channel"][] {
@@ -248,7 +236,6 @@ function legendChannels(
   );
 }
 
-/** The order times of a period. It reads when it opens and on each change. */
 function OrderTimes(props: {
   readonly organisationId: string;
   readonly onOpen: (orderId: string) => void;
@@ -289,15 +276,10 @@ function orderViews(
   return ORDER_VIEWS.map((view) => ({ view, name: text.views[view] }));
 }
 
-/**
- * The order list, its timeline and the items that need review, for staff who
- * work the orders.
- */
 export function OrdersDisplay(props: {
   readonly organisationId: string;
   readonly orderHref: (orderId: string) => string;
   readonly list: React.ReactNode;
-  /** An owner or admin may send a resolution for approval. */
   readonly canResolve: boolean;
 }): React.ReactNode {
   const text = useMessages(ORDERS_MESSAGES);

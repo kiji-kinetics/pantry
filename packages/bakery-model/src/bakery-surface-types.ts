@@ -208,14 +208,12 @@ export type BakerySurfaceRackLayout = Readonly<{
 
 export type BakerySimulationMode = "transfer" | "oven-cycle" | "rack-cycle";
 
-// The native step a scheduled rehearsal awaits and can run in the browser.
 export type BakerySurfacePendingOperation = Readonly<{
   operationId: string;
   label: string;
   mode: BakerySimulationMode;
 }>;
 
-// A scheduled rehearsal names the tray whose first request the layout moves.
 export type BakerySurfaceTrayLayout = BakerySurfaceRackLayout &
   Readonly<{ operationId: string }>;
 
@@ -272,7 +270,6 @@ export type BakerySurfaceContextV1 = Readonly<{
           lateBatches: number;
           unfinishedBatches: number;
         }>;
-        // Contexts saved before the floor plan was attached carry none.
         layout?: BakerySurfaceShiftLayout;
       }>
     | Readonly<{
@@ -293,8 +290,6 @@ export type BakerySurfaceContextV1 = Readonly<{
         planFingerprint?: never;
         pendingOperation?: never;
       }>
-    // A rehearsal on the production scheduler: tray chains whose native steps
-    // run one at a time, each result reviewed before it is accepted.
     | Readonly<{
         kind: "rehearsal";
         view: BakeryCameraView;
@@ -312,8 +307,6 @@ export type BakerySurfaceContextV1 = Readonly<{
         resources: readonly BakerySurfaceSummary[];
         faults: BakeryRehearsalFaults;
         editReview: BakeryRehearsalReview | null;
-        // Each tray's baker, prerequisites and earliest staging, and the
-        // bakers a tray may be given.
         trays: readonly BakerySurfaceRehearsalTray[];
         bakerCount: number;
         candidate: BakeryRecordingAcceptanceReference | null;
@@ -349,7 +342,6 @@ export type BakerySurfaceContextV1 = Readonly<{
         playback: BakerySurfacePlayback;
         candidate: BakeryRecordingAcceptanceReference | null;
         scenarioSaveProposal: BakerySurfaceScenarioSaveManifest | null;
-        // A financier run's draft; a rehearsal has none.
         draft: BakerySurfaceProductionDraft | null;
       }>;
 }>;
@@ -361,25 +353,20 @@ export type BakerySurfaceScheduledRehearsal = VariantBy<
 >;
 
 export type BakerySurfaceRehearsalTray = Readonly<{
-  // Display context can omit loads from older saved surface snapshots.
   ingredients?: IngredientLoad;
   batchId: string;
   cellId: "cold-cell-1" | "cold-cell-2";
   baker: number;
-  // Steps of other trays that must finish before this tray is staged.
   dependsOn: readonly string[];
   earliestStartSeconds: number;
 }>;
 
-// Simulation assumptions only; these never certify a physical failure or recovery.
 export type BakeryRehearsalFaults = Readonly<{
   outage: Readonly<{ resource: string; start: number; end: number }> | null;
   failure: Readonly<{ bakeryTaskId: string; afterSeconds: number }> | null;
   recovery: Readonly<{ bakeryTaskId: string; seconds: number }> | null;
 }>;
 
-// Direct edits preserve accepted results. Destructive changes prepare a review
-// that only the operator can apply.
 export type BakeryRehearsalPreset =
   | "two-trays"
   | "table-to-rack"
@@ -427,8 +414,6 @@ export type BakeryRehearsalEdit = StrictUnion<
     }>
 >;
 
-// A financier production draft as Edit production shows it. The digest
-// binds edits, previews and applies to the draft they were made against.
 export type BakeryProductionReplacementSource =
   "preview" | "procedure" | "one-batch";
 export type BakeryProductionReplacement = Readonly<{
@@ -455,12 +440,10 @@ export type BakerySurfaceProductionAssignment = Readonly<{
   batchId: string;
   tray: number;
   baker: number;
-  // Tasks that must finish before this tray is staged.
   dependsOn: readonly string[];
   earliestStartSeconds: number;
 }>;
 
-// A manual operation or transfer with a baker, prerequisites or a start.
 export type BakerySurfaceManualTask = Readonly<{
   bakeryTaskId: string;
   baker: number | null;
@@ -468,15 +451,12 @@ export type BakerySurfaceManualTask = Readonly<{
   earliestStartSeconds: number;
 }>;
 
-// The compiled draft. Applying it starts a run with this fingerprint.
 export type BakerySurfaceProductionPreview = Readonly<{
   planFingerprint: string;
   operationCount: number;
   run: BakerySurfaceRunPreview;
 }>;
 
-// Draft edits keep the applied run. Applying a preview replaces the run's
-// native requests and is its own command.
 export type BakeryProductionEdit = StrictUnion<
   | Readonly<{
       kind: "prepare_replacement";
@@ -680,7 +660,6 @@ export type BakerySurfaceCommandV1 =
       yMm: number;
       operationId?: never;
     }>
-  // Version 2 targets a scheduled rehearsal tray by its first operation.
   | Readonly<{
       schemaVersion: 2;
       kind: "prepare_layout";
@@ -723,8 +702,6 @@ export type BakerySurfaceCommandV1 =
       baseDraft: BakerySurfaceDraftReference;
       edits: readonly BakerySurfaceEditOperation[];
     }>
-  // Runs the shift as Apply changes does: the applied inputs with these
-  // edits, recalculated from 06:00 with playback reset. No edits re-runs it.
   | Readonly<{
       schemaVersion: 1;
       kind: "run_shift";
@@ -732,14 +709,12 @@ export type BakerySurfaceCommandV1 =
       baseDraft: BakerySurfaceDraftReference;
       edits: readonly BakerySurfaceEditOperation[];
     }>
-  // A Details chip or a 3D click: select an item, keep the playback time.
   | Readonly<{
       schemaVersion: 1;
       kind: "select_item";
       target: BakerySurfaceReference;
       selection: Exclude<BakerySurfaceSelectionTarget, { kind: "operation" }>;
     }>
-  // Rotate 90° (R) on the appliance, from the rotation the agent saw.
   | Readonly<{
       schemaVersion: 1;
       kind: "rotate_equipment";
@@ -747,7 +722,6 @@ export type BakerySurfaceCommandV1 =
       applianceId: string;
       rotationDegrees: number;
     }>
-  // Move one appliance on the open floor plan to (xMm, zMm) with collision resolution.
   | Readonly<{
       schemaVersion: 1;
       kind: "move_equipment";
@@ -756,7 +730,6 @@ export type BakerySurfaceCommandV1 =
       xMm: number;
       zMm: number;
     }>
-  // Open or close a door or window on the open floor plan.
   | Readonly<{
       schemaVersion: 1;
       kind: "toggle_opening";
@@ -764,14 +737,12 @@ export type BakerySurfaceCommandV1 =
       openingId: string;
       open: boolean;
     }>
-  // Switch the active floor plan room.
   | Readonly<{
       schemaVersion: 1;
       kind: "select_floor_plan";
       target: BakerySurfaceReference;
       floorPlan: string;
     }>
-  // Set one appliance's free yaw in whole degrees (-179..180) on the open floor plan.
   | Readonly<{
       schemaVersion: 1;
       kind: "set_equipment_angle";
@@ -779,28 +750,24 @@ export type BakerySurfaceCommandV1 =
       applianceId: string;
       yawDegrees: number;
     }>
-  // Configure the store interior preset, material palette, wall height or furnishings.
   | Readonly<{
       schemaVersion: 1;
       kind: "configure_interior";
       target: BakerySurfaceReference;
       action: BakeryStoreInteriorAction;
     }>
-  // Undo, redo, reset appliances on the active floor plan, or reset to the initial layout.
   | Readonly<{
       schemaVersion: 1;
       kind: "reset_floor_plan";
       target: BakerySurfaceReference;
       action: BakeryFloorPlanResetAction;
     }>
-  // Compare shifts: replay the normal shift or compare an oven outage.
   | Readonly<{
       schemaVersion: 1;
       kind: "compare_shift";
       target: BakerySurfaceReference;
       mode: "normal" | "outage";
     }>
-  // The recipe catalog's financier production run, opened from the shift.
   | Readonly<{
       schemaVersion: 1;
       kind: "start_production";
@@ -836,7 +803,6 @@ export type BakerySurfaceCommandV1 =
       operationId?: never;
       planFingerprint?: never;
     }>
-  // Version 2 runs the step a scheduled rehearsal awaits.
   | Readonly<{
       schemaVersion: 2;
       kind: "simulate_workcell";
@@ -858,7 +824,6 @@ export type BakerySurfaceCommandV1 =
       target: BakerySurfaceReference;
       candidate: Variant<BakeryRecordingAcceptanceReference, "production">;
     }>
-  // Edits the trays of the scheduled rehearsal the fingerprint names.
   | Readonly<{
       schemaVersion: 1;
       kind: "edit_rehearsal";
@@ -866,8 +831,6 @@ export type BakerySurfaceCommandV1 =
       planFingerprint: string;
       edit: BakeryRehearsalEdit;
     }>
-  // Financier production authoring against the draft the digest names:
-  // edit it, compile a preview, or apply the preview with that fingerprint.
   | Readonly<{
       schemaVersion: 1;
       kind: "edit_production";
@@ -1037,7 +1000,6 @@ export type BakerySurfaceEffectV1 = Readonly<{
   dispatchId: string;
   commandDigest: string;
   deadlineAt: number;
-  /** A `page_command` runs on another Portal page (Plan 87 phase 4). */
   command:
     | BakerySurfaceCommandV1
     | BakeryContextPreparationCommand
@@ -1057,7 +1019,6 @@ export type BakerySurfaceEffectOutcomeV1 =
       binding?: never;
       surface?: never;
     }>
-  /** A page command ran; the page now shows this observation. */
   | Readonly<{
       kind: "page_completed";
       observation: SurfaceObservationV2;
@@ -1065,7 +1026,6 @@ export type BakerySurfaceEffectOutcomeV1 =
       surface?: never;
       result?: never;
     }>
-  /** The page could not run the command, such as for a product it lacks. */
   | Readonly<{
       kind: "page_rejected";
       message: string;
@@ -1115,6 +1075,5 @@ export type BakerySurfaceParseResult =
   | Readonly<{ kind: "valid"; value: BakerySurfaceAttachmentV1 }>
   | Readonly<{ kind: "invalid"; message: string }>;
 
-/** An effect that a Portal page other than the Kitchen runs. */
 export type PageCommandEffectV1 = BakerySurfaceEffectV1 &
   Readonly<{ command: SurfacePageCommandV1 }>;

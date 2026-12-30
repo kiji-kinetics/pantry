@@ -8,7 +8,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 
 const CONVERSATION_EMAIL_REVIEW_LIMIT = 20;
 
-/** The email reviews of the Case of one chat, for the chat reader. */
 export async function readConversationEmailReviews(
   placement: OrganisationExecutionScope,
   scope: ConversationScope,

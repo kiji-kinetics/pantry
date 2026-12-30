@@ -3,11 +3,6 @@ import { encodeBase64Url } from "@kiji-kinetics/std";
 
 const textEncoder = new TextEncoder();
 
-/**
- * The key of one Mac's grants. The Platform derives it from the root, and the
- * Mac receives it once at enrollment. A Mac can then sign grants only for
- * itself, and a grant has no authority at the Platform.
- */
 async function voiceMacGrantKeyBytes(
   root: SecretsStoreSecret,
   macId: string,

@@ -33,9 +33,6 @@ it(
 );
 
 async function evalCommandJourney({ task }: TestContext): Promise<void> {
-  // The owner, a second administrator and a member whose role carries no
-  // context access. Each of their control requests passes Pantry's access
-  // check.
   const {
     organisationId,
     organisation,
@@ -48,8 +45,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   } = await installMemoryFixture();
   const { chat: CHAT, projects: PROJECTS, evals: EVALS } = paths;
 
-  // The author states the cutoff in a conversation shared with a Project the
-  // reviewer belongs to, and again in a private conversation.
   const projectId = newProjectId();
   expect(
     (
@@ -133,11 +128,8 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     sessionId: "session_eval_commands",
   };
 
-  // Before any Eval exists, nothing waits for anyone.
   const nothingWaits = (await brainSummary(author)).text;
 
-  // Pantry opens the Eval from the shared Case. Its label is that Case
-  // entry's label, so both people who read the entry can review the Eval.
   const proposal = {
     commandId: "eval_commands_propose",
     content: content([lateRequest]),
@@ -160,9 +152,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   const authorList = await post(author, EVALS, null);
   expect(await authorList.text()).not.toMatch(/flowLabel|policies|readers/u);
   expect((await post(ungranted, EVALS, null)).status).toBe(404);
-  // The count of what waits follows the list. The Eval waits for each person
-  // who reads it and may decide it. The third member receives the answer of
-  // an Organisation with no records.
   expect((await brainSummary(author)).summary).toEqual({
     memoriesToReview: 0,
     evalsToReview: 1,
@@ -170,8 +159,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   expect((await brainSummary(reviewer)).summary.evalsToReview).toBe(1);
   expect((await brainSummary(ungranted)).text).toBe(nothingWaits);
 
-  // Pantry proposes and has no branch that revises or decides. A person has
-  // no branch that opens an Eval, and no request names its own principal.
   const accept = (
     revision: number,
     expectedRevision: number,
@@ -183,9 +170,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     kind: "accept",
     revision,
   });
-  // The fourth person has a valid control session and no role in this
-  // Organisation. Their read and their decision are refused in one way, and
-  // the Eval stays a candidate.
   const outsiderRefusals = {
     list: await postJson(outsider, EVALS, null),
     summary: await postJson(outsider, paths.brainSummary, null),
@@ -234,8 +218,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   expect(forged.status).toBe(422);
   expect(await forged.json()).toEqual({ ok: false, error: "eval_invalid" });
 
-  // The reviewer adds the two controls on the shared review surface. The
-  // revision keeps the candidate's label, so the author reads both.
   const earlyRequest: EvalScenario = {
     ...lateRequest,
     scenarioId: "early_change",
@@ -289,8 +271,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     ],
   });
 
-  // The Actor holds a revision's label to the revision it inherits from,
-  // whoever assembled it: one without the candidate's policies is refused.
   expect(
     await organisation.commandEval({
       organisationId,
@@ -300,8 +280,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     }),
   ).toEqual({ ok: false, error: { code: "eval_invalid" } });
 
-  // A revision cannot cite a record its author cannot read, point the Eval
-  // at another agent, drop its target, or build on a view that is stale.
   expect(
     await command(
       reviewer,
@@ -337,8 +315,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
       ),
     ),
   ).toMatchObject({ status: 422, body: { error: "eval_invalid" } });
-  // An arrival time that is no date is refused. A date formatter throws on
-  // it, in the Portal and in the turn.
   expect(
     await command(
       author,
@@ -367,8 +343,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     body: { error: "eval_conflict" },
   });
 
-  // The author accepts the reviewed criteria. One decision stands across a
-  // replacement of the Actor, and its identity carries no other decision.
   const accepted = await command(author, accept(2, 2));
   expect(accepted).toMatchObject({
     status: 200,
@@ -376,7 +350,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   });
   await evictDurableObject(organisation);
   expect(await command(author, accept(2, 2))).toEqual(accepted);
-  // An accepted Eval waits for no one.
   expect((await brainSummary(reviewer)).text).toBe(nothingWaits);
   expect(
     await command(author, {
@@ -388,8 +361,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     }),
   ).toMatchObject({ status: 409, body: { error: "eval_command_conflict" } });
 
-  // A replacement is proposed against the accepted revision, which stays in
-  // force until the replacement is accepted and then names it.
   const tightened = content([
     {
       ...lateRequest,
@@ -422,9 +393,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     supersession: { replacementRevision: 3 },
   });
 
-  // The author now cites their private note. The revision joins that note's
-  // label, so the reviewer, who cannot read the note, loses the whole Eval:
-  // a hidden Eval and a missing one are indistinguishable to them.
   expect(
     await command(
       author,
@@ -442,8 +410,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     body: { receipt: { revision: 4, state: "candidate" } },
   });
   expect(await list(reviewer)).toEqual([]);
-  // The private revision waits for its author. The reviewer, who can no
-  // longer read the Eval, learns nothing from the count either.
   expect((await brainSummary(author)).summary.evalsToReview).toBe(1);
   expect((await brainSummary(reviewer)).text).toBe(nothingWaits);
   const blind = await command(
@@ -475,8 +441,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   expect(new Set(digests.slice(0, 3)).size).toBe(1);
   expect(digests[3]).not.toBe(digests[0]);
 
-  // Declining the private revision and revoking the accepted one both keep
-  // the history they decide.
   expect(
     await command(author, {
       commandId: "eval_commands_decline",
@@ -507,8 +471,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     revocation: { commandId: revoke.commandId },
   });
 
-  // The limit of 200 Evals counts those in use or under review. The Eval
-  // above is declined and revoked, so Pantry opens 200 more beside it.
   const open = (commandId: string) =>
     organisation.commandEval({
       organisationId,
@@ -523,14 +485,11 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
     opened.push(next.value.evalId);
   }
   expect(new Set(opened).size).toBe(200);
-  // One more is refused. The retired Eval cannot return to review through a
-  // revision, so nothing passes the limit that way.
   const full = { ok: false, error: { code: "eval_capacity_exceeded" } };
   expect(await open("eval_commands_over")).toMatchObject(full);
   expect(
     await command(author, revise("eval_commands_return", 4, tightened)),
   ).toMatchObject({ status: 409, body: { error: "eval_conflict" } });
-  // A person declines one Eval. That makes room for one more, and no more.
   expect(
     await command(author, {
       commandId: "eval_commands_make_room",
@@ -546,7 +505,6 @@ async function evalCommandJourney({ task }: TestContext): Promise<void> {
   });
   expect(await open("eval_commands_over_again")).toMatchObject(full);
 
-  // Another organisation's identity reaches nothing through this Actor.
   expect(
     await organisation.readEvals({ organisationId: OTHER_ORGANISATION_ID }),
   ).toMatchObject({ ok: false });

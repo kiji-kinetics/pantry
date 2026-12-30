@@ -1,27 +1,3 @@
-/**
- * Live Gemini key check (Plan 96, step B4).
- *
- * The E2E journey `gemini-key-portal.test.ts` answers the Gemini API with a
- * fake. This check proves what the fake cannot: a real Gemini API key runs a
- * tool loop of two calls on each model of the Gemini key route, through the
- * same Pi provider and catalog rows that Pantry uses, and Google accepts the
- * thought signatures that Pi sends back.
- *
- * It calls the Gemini API from this machine, so it does not prove the model
- * exit Worker. Run it before the production turn: a failure here is a fault
- * of the key, its Google Cloud project or a model id, not of Pantry's route.
- *
- * It refuses to run without a key. It prints and stores no part of the key.
- *
- *   GEMINI_LIVE_ENV_FILE=<the env file with GEMINI_API_KEY> \
- *   pnpm --filter @kiji-kinetics/platform gemini:live-key
- *
- * The key comes from GEMINI_API_KEY in the environment, or from that one name
- * in the file that GEMINI_LIVE_ENV_FILE names. GEMINI_LIVE_MODELS takes a
- * comma-separated list of model ids; GEMINI_LIVE_EVIDENCE names the evidence
- * file.
- */
-
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
@@ -119,7 +95,6 @@ async function main(): Promise<void> {
   if (failed.length > 0) process.exitCode = 1;
 }
 
-/** Only the key leaves the env file: its other secrets stay out of the process. */
 async function readApiKey(): Promise<string | undefined> {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
   const file = process.env.GEMINI_LIVE_ENV_FILE;
@@ -127,7 +102,6 @@ async function readApiKey(): Promise<string | undefined> {
   return parseEnv(await readFile(file, "utf8")).GEMINI_API_KEY;
 }
 
-/** One tool loop of two calls: the answer needs the result of the second. */
 async function checkModel(
   apiKey: string,
   modelId: string,
@@ -176,7 +150,6 @@ async function checkModel(
       costUsd += message.usage.cost.total;
       messages.push(message);
       if (message.stopReason === "error" || message.stopReason === "aborted") {
-        // The provider message can quote the request. Keep only its class.
         failures.push(`provider_${providerErrorClass(message.errorMessage)}`);
         break;
       }
@@ -226,7 +199,6 @@ async function checkModel(
   };
 }
 
-/** The receipt code comes only from a count that repeats the stock read. */
 function toolResult(call: ToolCall, pieces: number, receipt: string): string {
   if (call.name === "read_stock") return JSON.stringify({ pieces });
   if (call.name === "record_count" && call.arguments.pieces === pieces)

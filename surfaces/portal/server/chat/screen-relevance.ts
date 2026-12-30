@@ -31,18 +31,12 @@ import type {
   StoredConversation,
 } from "@kiji-kinetics/conversation/chat/store";
 
-/** The last answer of the chat that Jev reads, in characters. */
 const LAST_ANSWER_CHARACTERS = 1_000;
 
 type ScreenRelevanceError = Readonly<{
   code: "screen_relevance_label_unavailable";
 }>;
 
-/**
- * The RPC methods of the Organisation Actor that the composer's relevance
- * check calls: one check through Jev and the person's choice afterwards.
- * `OrganisationDO`, the class of the Worker, implements them.
- */
 export interface OrganisationScreenRelevanceRpc {
   checkScreenRelevance(
     input: Readonly<{
@@ -53,7 +47,6 @@ export interface OrganisationScreenRelevanceRpc {
       surface: string;
       authority: Variant<RequestAuthority, "control">;
       state: ScreenRelevanceState;
-      /** The joined label of the draft, the chat answer and the page. */
       label: SerializedFlowLabel;
     }>,
   ): Promise<
@@ -83,17 +76,9 @@ export interface OrganisationScreenRelevanceRpc {
   >;
 }
 
-/** The Organisation Actor as the relevance check calls it. */
 type ScreenRelevanceOrganisationActor = PlacedActorRpc &
   OrganisationScreenRelevanceRpc;
 
-/**
- * The Jev relevance check of the composer (Plan 87 section 3A). The audience
- * rule of section 4 runs first: a page that the chat's readers may not
- * receive sends no request to Jev. The Organisation Actor then checks the
- * Screen relevance switch and the TypeSafe authority, reserves the budget,
- * calls Jev and records a hint or a question. Jev only suggests a page.
- */
 export async function checkScreenRelevance(
   env: Env,
   input: Readonly<{
@@ -114,8 +99,6 @@ export async function checkScreenRelevance(
   );
   if (admission.kind === "withheld") return refused(admission.reason);
   const conversation = input.stored.conversation;
-  // Jev reads the last answer, so the sender must be a reader of the chat's
-  // history, as when they open it.
   const disclosure = await checkConversationDisclosure(
     env,
     input.placement,
@@ -126,8 +109,6 @@ export async function checkScreenRelevance(
   );
   if (disclosure.kind === "rejected")
     return refused("chat_history_unavailable");
-  // The draft, the page and the answer are what the sender typed, saw and
-  // may read, so each one carries the sender's own label.
   const label = await createCurrentSourceFlowLabel({
     kind: "ingress",
     db: input.placement.database,
@@ -171,7 +152,6 @@ function relevanceState(
       title: observation.title,
       area: surfaceAreaTitle(observation.area),
       record: observation.record?.label ?? null,
-      // Section titles only: no table row and no fact value.
       sections: observation.view.map(sectionTitle),
     },
   };
@@ -207,7 +187,6 @@ function refused(
   return { ok: true, value: { kind: "refused", reason } };
 }
 
-/** The person's choice for a hint or a question that they saw. */
 export async function recordScreenRelevanceChoice(
   env: Env,
   input: Readonly<{

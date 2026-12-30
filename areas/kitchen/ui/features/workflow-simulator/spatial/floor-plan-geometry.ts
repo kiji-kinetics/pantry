@@ -41,37 +41,24 @@ export type FloorPlanActor = Readonly<{
   carrying: boolean;
 }>;
 
-/** A convex outline on the floor in world metres, as [x, z] pairs. */
 export type PlanPolygon = readonly (readonly [number, number])[];
 
 export type FloorPlanItem<Selection> = Readonly<{
   id: string;
   label: string;
-  /** World-axis envelope used by fit checks; drawn only as an overlay. */
   bounds: THREE.Box3;
-  /** Top-view outline of the placed parts, from {@link planFootprint}. */
   footprint: readonly PlanPolygon[];
   originalBounds?: THREE.Box3;
-  /** Conservative opening-space envelope; never itself a confirmed collision. */
   sweepEnvelope?: THREE.Box3;
-  /** Null when the drawing has nothing to select, e.g. idle context. */
   selection: Selection | null;
-  /** Assumed surroundings shown for orientation and excluded from fit checks. */
   context?: true;
-  /** Stable reference number shared with 3D labels; defaults to list order. */
   number?: number;
-  /** Live operating state shown as a dot on the footprint. */
   state?: string;
   geometry:
     | Readonly<{ kind: "model-boxes"; boxes: readonly OBB[] }>
     | Readonly<{ kind: "visual-only" }>;
 }>;
 
-/**
- * The top view of placed geometry: each mesh's local bounds, moved by its
- * world transform and projected onto the floor. Rotations, open doors and
- * gaps between parts survive; the single world-axis envelope loses them.
- */
 export function planFootprint(
   objects: readonly THREE.Object3D[],
 ): readonly PlanPolygon[] {
@@ -101,7 +88,6 @@ export function planFootprint(
   return polygons;
 }
 
-/** Andrew's monotone chain; collinear points are dropped. */
 function convexHull(
   points: readonly (readonly [number, number])[],
 ): PlanPolygon {
@@ -114,7 +100,6 @@ function convexHull(
   return [...lower, ...upper];
 }
 
-/** The points of one hull chain, keeping only left turns. */
 function halfHull(
   points: readonly (readonly [number, number])[],
 ): (readonly [number, number])[] {
@@ -126,7 +111,6 @@ function halfHull(
   return chain;
 }
 
-/** Whether the chain's last two points turn right or run straight into point. */
 function bendsRight(
   chain: readonly (readonly [number, number])[],
   point: readonly [number, number],
@@ -140,10 +124,6 @@ function bendsRight(
   );
 }
 
-/**
- * Whether the outline already fills its world-axis envelope, sampled on an
- * 8 × 8 grid of cell centres. Only an envelope that adds space needs drawing.
- */
 export function fillsEnvelope(
   polygons: readonly PlanPolygon[],
   bounds: THREE.Box3,
@@ -161,7 +141,6 @@ export function fillsEnvelope(
 }
 
 function containsPoint(x: number, z: number, polygon: PlanPolygon): boolean {
-  // Each edge runs from the previous point, starting with the closing edge.
   let start = polygon[polygon.length - 1];
   if (polygon.length < 3 || start === undefined) return false;
   let sign = 0;
@@ -175,7 +154,6 @@ function containsPoint(x: number, z: number, polygon: PlanPolygon): boolean {
   return true;
 }
 
-/** A cheap change key for per-frame comparison, at millimetre resolution. */
 export function footprintKey(polygons: readonly PlanPolygon[]): number {
   let hash = 2166136261;
   for (const polygon of polygons) {
@@ -215,7 +193,6 @@ export function modelBoxes(objects: readonly THREE.Mesh[]): readonly OBB[] {
     const bounds = object.geometry.boundingBox;
     if (bounds === null) continue;
     const box = new OBB().fromBox3(bounds).applyMatrix4(object.matrixWorld);
-    // Ignore touching support surfaces and sub-millimetre simulation contact slop.
     box.halfSize.subScalar(0.0005).max(new THREE.Vector3());
     boxes.push(box);
   }
@@ -260,8 +237,6 @@ export function extrudeFloorPolygon(
     depth: height,
     bevelEnabled: false,
   });
-  // ExtrudeGeometry builds in XY with extrusion along +Z; rotateX(-PI/2) maps
-  // (px, -pz, t) -> (px, +t, +pz) so the floor sits flat in XZ and extrudes +Y.
   geometry.rotateX(-Math.PI / 2);
 
   return geometry;

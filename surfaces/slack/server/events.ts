@@ -31,14 +31,6 @@ export type SlackUserId = string & {
   readonly [slackUserIdBrand]: "SlackUserId";
 };
 
-/**
- * One element of the authored content, in the order Slack wrote it inside the
- * selected representation.
- *
- * Slack exposes `text`, `blocks`, and `files` as separate fields and defines no
- * order across them, so this covers authored text and links only. Files are
- * appended after authored content by the canonicalization rule below.
- */
 export type SlackAuthoredPart =
   | { readonly kind: "text"; readonly text: string }
   | {
@@ -55,14 +47,6 @@ export type SlackHostedFileMetadata = {
   readonly revision: string;
 };
 
-/**
- * A file reference as the message delivered it.
- *
- * `needs_info` keeps a placeholder that only `files.info` can complete — a
- * Slack Connect delivery, or metadata too incomplete to trust — instead of
- * rejecting the whole raw event. `remote_link` is a file Slack does not host;
- * it becomes a link part, never admitted bytes.
- */
 type SlackFileCandidate =
   | { readonly kind: "hosted"; readonly file: SlackHostedFileMetadata }
   | { readonly kind: "needs_info"; readonly fileId: string }
@@ -125,11 +109,6 @@ type SlackFieldError = VariantBy<SlackPayloadError, "code", "invalid_field">;
 
 const SLACK_SURFACE_KIND = "slack" as const;
 
-/**
- * `file_share` is an allowed subtype on the ordinary message path, not a
- * parallel lifecycle. Every other non-empty subtype stays out of agent
- * admission.
- */
 const ADMITTED_MESSAGE_SUBTYPES = new Set(["file_share"]);
 
 export function parseSlackEnvelope(
@@ -346,8 +325,6 @@ function parseSlackChangedMessageEvent(
     return { ok: true, value: { kind: "ignored", reason: "bot_message" } };
   }
 
-  // Slack puts `event_ts` on the outer change event; the edited message itself
-  // carries only its original `ts`.
   const eventTs = readRequiredString(event, "event_ts");
 
   if (!eventTs.ok) {
@@ -429,8 +406,6 @@ function parseSlackMessageEvent(
     };
   }
 
-  // A message must carry something. Text, a link, or a file each suffice; a
-  // delivery with none of them has nothing to admit.
   if (authored.value.parts.length === 0 && files.value.length === 0) {
     return { ok: true, value: { kind: "ignored", reason: "empty_message" } };
   }
@@ -479,23 +454,10 @@ function parseSlackMessageEvent(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Authored content canonicalization
-// ---------------------------------------------------------------------------
-
 type SlackAuthoredContent =
   | { readonly kind: "parsed"; readonly parts: readonly SlackAuthoredPart[] }
   | { readonly kind: "unsupported" };
 
-/**
- * Selects one authored representation and parses it.
- *
- * `rich_text` is what Slack's composer produces, so it wins when every block is
- * supported. Top-level `text` is the fallback and is never concatenated with
- * blocks — it commonly duplicates them. When neither representation can carry
- * the user-visible content, the caller refuses the message rather than
- * admitting a lossy version of it.
- */
 function parseSlackAuthoredContent(
   event: JsonObject,
 ): Result<SlackAuthoredContent, SlackPayloadError> {
@@ -518,7 +480,6 @@ function parseSlackAuthoredContent(
     };
   }
 
-  // Blocks existed but could not be represented, and there is no fallback text.
   if (richText.value.kind === "unsupported") {
     return { ok: true, value: { kind: "unsupported" } };
   }
@@ -616,7 +577,6 @@ function appendSlackRichTextContainer(
     }
   }
 
-  // Sections, quotes, and code blocks each end a visual line.
   collector.appendText("\n");
 
   return true;
@@ -701,17 +661,10 @@ function appendSlackRichTextLeaf(
       return true;
     }
     default:
-      // An unrecognized element is user-visible content this parser cannot
-      // reproduce. Refusing the representation is what forces the text
-      // fallback instead of silently dropping it.
       return false;
   }
 }
 
-/**
- * Accumulates ordered parts, merging adjacent text runs so a message never
- * carries two touching text parts.
- */
 class SlackPartCollector {
   private readonly parts: SlackAuthoredPart[] = [];
   private pendingText = "";
@@ -743,13 +696,6 @@ class SlackPartCollector {
 
 const SLACK_ANGLE_TOKEN = /<([^<>]*)>/gu;
 
-/**
- * Parses Slack's mrkdwn fallback text into ordered parts.
- *
- * Only `<http…>` and `<https…>` tokens become links. Every other angle
- * construct — user, channel, broadcast, mailto — stays literal text, matching
- * what the author sees.
- */
 function parseSlackMrkdwnParts(text: string): readonly SlackAuthoredPart[] {
   const collector = new SlackPartCollector();
   let cursor = 0;
@@ -791,12 +737,6 @@ function unescapeSlackText(value: string): string {
     .replaceAll("&amp;", "&");
 }
 
-/**
- * Reconstructs plain text from ordered authored parts.
- *
- * Callers that still consume a single text field use this until the canonical
- * `UserMessage` reaches them.
- */
 export function slackAuthoredText(parts: readonly SlackAuthoredPart[]): string {
   return parts
     .map((part) =>
@@ -805,10 +745,6 @@ export function slackAuthoredText(parts: readonly SlackAuthoredPart[]): string {
     .join(" ")
     .trim();
 }
-
-// ---------------------------------------------------------------------------
-// File candidates
-// ---------------------------------------------------------------------------
 
 function parseSlackFileCandidates(
   event: JsonObject,
@@ -859,8 +795,6 @@ function parseSlackFileCandidate(
     return { ok: false, error: { code: "invalid_field", field } };
   }
 
-  // A Slack Connect delivery hides everything but the identity until the app
-  // calls files.info.
   if (readOptionalStringMember(raw, "file_access") === "check_file_info") {
     return { ok: true, value: { kind: "needs_info", fileId: fileId.value } };
   }
@@ -885,8 +819,6 @@ function parseSlackFileCandidate(
     return { ok: false, error: { code: "invalid_field", field } };
   }
 
-  // Incomplete metadata is a placeholder, not a malformed event. files.info
-  // completes it rather than the whole delivery failing.
   if (
     !displayName.ok ||
     !declaredMediaType.ok ||
@@ -928,8 +860,6 @@ function parseRemoteSlackFile(
     readOptionalStringMember(raw, "permalink");
   const label = readOptionalStringMember(raw, "name") ?? fileId;
 
-  // A remote file Slack cannot address becomes a placeholder rather than a
-  // link to nowhere.
   if (url === undefined || !isHttpUrlCandidate(url)) {
     return { ok: true, value: { kind: "needs_info", fileId } };
   }

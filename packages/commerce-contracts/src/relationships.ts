@@ -107,7 +107,6 @@ export const relationshipDefinitionRecordWireSchema = Type.Union([
   systemRelationshipDefinitionRecordWireSchema,
   customRelationshipDefinitionRecordWireSchema,
 ]);
-/** The source and target type of each system relationship. */
 export const SYSTEM_RELATIONSHIP_ENDPOINTS = {
   order_shipment: { source: "order", target: "shipment" },
   order_fulfillment: { source: "order", target: "fulfillment" },
@@ -324,7 +323,6 @@ function parseRelationship(
   return finishRelationship(header.value, validation);
 }
 
-/** Observations validate their relationship before the accompanying definition. */
 export function parseObservedRelationship(
   relationship: Static<typeof commerceRelationshipWireSchema>,
   definition: Static<typeof relationshipDefinitionRecordWireSchema>,

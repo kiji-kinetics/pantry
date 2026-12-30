@@ -2,11 +2,6 @@ import type { ChannelAlarmDue } from "./connector/channel-adapter";
 import { nextConnectorCaseWorkAlarm } from "./connector-case-work";
 import type { AlarmReconciler } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 
-/**
- * The Connector's alarm reconcilers: its Case work and the work of each
- * channel. Each reads its own rows. `onCaseWorkRead` receives the number of
- * case work rows read.
- */
 export function connectorAlarmReconcilers(
   sql: SqlStorage,
   channels: readonly ChannelAlarmDue[],

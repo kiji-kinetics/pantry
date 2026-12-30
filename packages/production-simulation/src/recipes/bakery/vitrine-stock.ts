@@ -133,7 +133,6 @@ export function vitrineStockAt(
     };
   });
 
-  // Build chronological timeline of order arrivals and completed refill waves up to `time`
   let loosePieces: number = VITRINE_REFILL_YIELD.openingLoosePieces;
   let ballotinBoxes: number = VITRINE_REFILL_YIELD.openingBallotinBoxes;
   let soldLoosePieces = 0;

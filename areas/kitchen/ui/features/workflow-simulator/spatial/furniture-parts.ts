@@ -36,8 +36,6 @@ export function slab(
   return mesh;
 }
 
-/** Keep each building independently cullable. Its window frames and balcony
- * rails need one draw per finish, including in the six reflection views. */
 export function batchStaticBoxes(block: THREE.Group): void {
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   block.updateMatrixWorld(true);
@@ -83,7 +81,6 @@ export function cylinder(
   return mesh;
 }
 
-// Equal arc-length spacing keeps the joints even around curved counters.
 export function tiledFront(
   parent: THREE.Group,
   edge: THREE.Curve<THREE.Vector3>,
@@ -128,7 +125,6 @@ export function tiledFront(
       transform.scale(new THREE.Vector3(span / tileWidth, 1, 1));
       transform.setPosition(centre.x, base + rise * (row + 0.5), centre.z);
       tiles.setMatrixAt(index, transform);
-      // A repeatable variation in the fired glaze.
       const tone = 0.94 + 0.1 * Math.sin(17.31 * index + row);
       if (indigo) {
         const variation = Math.sin(137.3 * index + row * 31.7) * 0.5 + 0.5;
@@ -153,7 +149,6 @@ export function warmLightWash(geometry: THREE.PlaneGeometry, colors: number[]) {
       transparent: true,
       depthWrite: false,
       vertexColors: true,
-      // Linear light before tone mapping. Keep the falloff in the vertex alpha.
       color: new THREE.Color(6.7, 4.8, 3.1),
       blending: THREE.AdditiveBlending,
     }),

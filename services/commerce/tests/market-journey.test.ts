@@ -1,12 +1,3 @@
-// Plan 76A step 4A: a shop that prices in yen quotes to Singapore from a
-// fixed SGD price list and to the United States at a rate the merchant sets,
-// rounded to five cents. A new or refreshed checkout uses the new rate, and a
-// refresh keeps the buyer's market and code. No payment account takes a
-// currency other than yen (KOMOJU and Square settle in yen, Refactor 19), so
-// a payment in SGD is refused before any provider call, also on a Square
-// account.
-// Set MARKET_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import type {
   CreateCommerceMarketV1,
   CommerceCommandInput,
@@ -54,7 +45,6 @@ async function marketsAtCheckout(): Promise<void> {
     const { admin, buyer } = backend;
     const staff = new MarketStaff(admin);
     await staff.createTea();
-    // A price list may name only known variants.
     expect(
       await staff.create("market_bad", "Bad", ["SG"], "SGD", {
         kind: "price_list",
@@ -68,8 +58,6 @@ async function marketsAtCheckout(): Promise<void> {
     await staff.createUnitedStates("0.0067");
     await staff.createSaveTen();
 
-    // Ana in Singapore gets the list price in SGD. No account takes SGD, so
-    // her payment is refused before any provider call.
     const ana = await Buyer.start(buyer, "ana");
     ana.marketId = "market_sg";
     const anaQuote = await ana.quote([{ ...catalogLine(SMALL), quantity: 2 }]);
@@ -81,8 +69,6 @@ async function marketsAtCheckout(): Promise<void> {
     expect(await ana.tryPay(anaQuote)).toMatchObject({
       code: "checkout_quote_mismatch",
     });
-    // A variant without an SGD price cannot be sold there; nor can a buyer
-    // name a market that does not exist.
     const noPrice = await Buyer.start(buyer, "no_price");
     noPrice.marketId = "market_sg";
     await noPrice.fillCart([catalogLine("variant_tea_large_hojicha")]);
@@ -90,8 +76,6 @@ async function marketsAtCheckout(): Promise<void> {
     noPrice.marketId = "market_mars";
     expect(await noPrice.tryCheckout()).toMatchObject({ field: "checkout.market" });
 
-    // Bo in the United States: 1,200 yen is 8.04 dollars and rounds up to
-    // 8.05; 1,800 yen is 12.06 and rounds down to 12.05.
     const bo = await Buyer.start(buyer, "bo");
     bo.marketId = "market_us";
     const boQuote = await bo.quote([catalogLine(SMALL), catalogLine(LARGE)]);
@@ -106,7 +90,6 @@ async function marketsAtCheckout(): Promise<void> {
     eve.discountCodes = ["SAVE10"];
     const eveQuote = await eve.quote([catalogLine(SMALL)]);
 
-    // The merchant sets a new rate. A stale revision is refused.
     expect(await staff.setRate(5, "0.0070")).toMatchObject(
       rejectedWith({ code: "stale_resource_revision" }),
     );
@@ -115,7 +98,6 @@ async function marketsAtCheckout(): Promise<void> {
       receipt: { commandKind: "update_market" },
     });
 
-    // Cy's new checkout uses the new rate: 1,200 yen is 8.40 dollars.
     const cy = await Buyer.start(buyer, "cy");
     cy.marketId = "market_us";
     const cyQuote = await cy.quote([catalogLine(SMALL)]);
@@ -124,8 +106,6 @@ async function marketsAtCheckout(): Promise<void> {
       total: usd(924),
     });
 
-    // Dee refreshes: the new quote is still in dollars at the new rate, and
-    // still 10% off (840 + 1,260 less 210).
     const deeRefreshed = await dee.refresh(deeQuote, [catalogLine(SMALL), catalogLine(LARGE)]);
     expect(deeRefreshed.quote.totals).toEqual({
       subtotal: usd(1_890),
@@ -136,7 +116,6 @@ async function marketsAtCheckout(): Promise<void> {
       discount: usd(210),
     });
 
-    // The merchant ends SAVE10. Eve refreshes and gets the full price.
     await staff.endSaveTen();
     const eveRefreshed = await eve.refresh(eveQuote, [catalogLine(SMALL)]);
     expect(eveRefreshed.quote.totals).toMatchObject({ subtotal: usd(840), total: usd(924) });

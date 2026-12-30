@@ -1,9 +1,3 @@
-/**
- * The Worker's entry to the message and attachment parsers of
- * `@kiji-kinetics/contracts`. Each call sends the value through JSON first, so a
- * parser reads only plain data, and maps a refusal to
- * `message_contract_rejected` with its reason and field.
- */
 import type {
   MessageAttachmentPreparationReceipt,
   MessageAttachmentPreparationState,
@@ -19,14 +13,6 @@ import {
 import { parseMessageAttachmentPreparationState as contractParsePreparationState } from "@kiji-kinetics/contracts/attachment-preparation";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The untrusted claims a provider adapter collects, plus the facts the transfer
- * established.
- *
- * `header` carries only the leading bytes: identification happens in the
- * contracts, so the signature table has one authoritative definition, without
- * moving the file through the contract parser.
- */
 type StoredMessageAttachmentCandidate = {
   readonly attachmentId: string;
   readonly displayName: string;
@@ -63,13 +49,6 @@ export type MessageContractRejection = {
 const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder();
 
-/**
- * Mints a committed attachment through the constructors of the contracts.
- *
- * The Worker never assembles a `StoredMessageAttachment` itself: every branded
- * value, the media classification, and the trust order between signature and
- * provider claim live in the contracts package.
- */
 export function buildStoredMessageAttachment(
   candidate: StoredMessageAttachmentCandidate,
 ): Result<StoredMessageAttachment, MessageContractRejection> {
@@ -98,12 +77,10 @@ type MessageParser = (
   | { ok: false; error: Readonly<{ code: string; reason: string }> }
 >;
 
-/** The message parser's result on the JSON request bytes. */
 function decideMessage<TValue>(
   encoded: Uint8Array,
   parse: MessageParser,
 ): Result<TValue, MessageContractRejection> {
-  // Bytes that are not JSON refuse as invalid_request.
   const parsed = parse(decodeJson(encoded));
   return parsed.ok
     ? { ok: true, value: parsed.value as TValue }
@@ -118,7 +95,6 @@ function decodeJson(raw: Uint8Array): unknown {
   }
 }
 
-/** Revalidates the separate attachment-preparation lifecycle at the boundary. */
 export function validateMessageAttachmentPreparationState(
   raw: unknown,
 ): Result<MessageAttachmentPreparationState, MessageContractRejection> {
@@ -138,7 +114,6 @@ export function validateMessageAttachmentPreparationState(
   );
 }
 
-/** Revalidates one immutable attachment-preparation receipt. */
 export function validateMessageAttachmentPreparationReceipt(
   raw: unknown,
 ): Result<MessageAttachmentPreparationReceipt, MessageContractRejection> {
@@ -163,13 +138,6 @@ function rejection<TValue>(
   };
 }
 
-/**
- * Revalidates a persisted attachment.
- *
- * A durable row is untrusted input like any other: it re-enters through the
- * same constructors, so a row that no longer satisfies the contract is refused
- * rather than trusted because it was once written.
- */
 export function validateStoredMessageAttachment(
   raw: unknown,
 ): Result<StoredMessageAttachment, MessageContractRejection> {
@@ -189,13 +157,6 @@ export type DerivedUserMessage = {
   readonly views: UserMessageViews;
 };
 
-/**
- * Revalidates a message and derives every text view the Actor path needs.
- *
- * One call rather than four: the prompt, the purpose, the context query, and
- * the accepted digest come from a single traversal, so they cannot disagree
- * about what the message said or in what order.
- */
 export function deriveUserMessageViews(
   message: unknown,
 ): Result<DerivedUserMessage, MessageContractRejection> {

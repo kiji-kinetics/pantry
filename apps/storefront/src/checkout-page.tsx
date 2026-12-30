@@ -1,6 +1,3 @@
-// The parts of the full-screen checkout page and of the order page (Plan 170):
-// two columns, the steps on the left and the order on the right. On a phone
-// the order is a bar at the top that opens.
 import React from "react";
 import {
   isDiscountCode,
@@ -23,18 +20,15 @@ type Money = Readonly<{ amountMinor: number; currency: string }>;
 
 type QuoteTotals = CommerceBuyerQuotedCheckoutV1["quote"]["totals"];
 
-/** What the right column adds up. Before the quote only the items are known. */
 export type CheckoutTotals =
   | Readonly<{ kind: "basket"; subtotal: Money; shipping: boolean }>
   | Readonly<{ kind: "quote"; totals: QuoteTotals; shipping: boolean }>
   | Readonly<{ kind: "paid"; total: Money }>;
 
-/** The header, the two columns and the way back. */
 export function CheckoutLayout(
   props: Readonly<{
     shopName: string;
     homeHref: string;
-    /** Absent: an order page has its own heading. */
     title?: string | undefined;
     back?: Readonly<{ label: string; onBack: () => void }> | undefined;
     tools: React.ReactNode;
@@ -80,7 +74,6 @@ export function CheckoutLayout(
   );
 }
 
-/** One step of the left column, under its own heading. */
 export function CheckoutSection(
   props: Readonly<{
     id: string;
@@ -99,11 +92,9 @@ export function CheckoutSection(
 export type CheckoutAnswer = Readonly<{
   label: string;
   value: React.ReactNode;
-  /** Absent: the buyer cannot change it now. */
   onChange?: () => void;
 }>;
 
-/** The steps that the buyer completed, each with a way to change it. */
 export function CheckoutAnswers(
   props: Readonly<{
     copy: CheckoutPageCopy;
@@ -136,14 +127,12 @@ export function CheckoutAnswers(
   );
 }
 
-/** The right column: the lines and what they add up to. */
 export function CheckoutOrder(
   props: Readonly<{
     copy: CheckoutPageCopy;
     lines: readonly CheckoutReviewLine[];
     totals: CheckoutTotals;
     pictures: boolean;
-    /** The field of a discount code, above the totals. */
     code?: React.ReactNode;
     children?: React.ReactNode;
   }>,
@@ -183,15 +172,10 @@ export function CheckoutOrder(
   );
 }
 
-/**
- * One discount code: a field to apply it, then the code with a way to remove
- * it. It can be inside the form of a step, so it is no form of its own.
- */
 export function DiscountCodeField(
   props: Readonly<{
     copy: CheckoutPageCopy;
     code: string | undefined;
-    /** The quote does not exist yet, so nobody checked the code. */
     unchecked: boolean;
     disabled: boolean;
     place: "order" | "steps";
@@ -365,7 +349,6 @@ function CheckoutTotalsList(
           {duty.amountMinor === 0 ? null : (
             <TotalsRow label={copy.duty} value={money(duty)} />
           )}
-          {/* A tax that the listed prices include is a part of the total. */}
           {taxIncluded === true ? null : (
             <TotalsRow label={copy.tax} value={money(tax)} />
           )}
@@ -403,7 +386,6 @@ function TotalsRow(
   );
 }
 
-/** A step that waits for an answer of the shop or of the provider. */
 export function CheckoutWait(
   props: Readonly<{ heading: string; detail: string }>,
 ): React.ReactNode {

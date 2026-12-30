@@ -1,5 +1,3 @@
-// The returns built-in plugin (Plan 77 step 3). Code outside this
-// directory reaches the plugin only through this file.
 import type {
   CommerceReturnCommandV1,
   ExchangeCommerceOrderLinesV1,
@@ -16,6 +14,5 @@ export {
 export { RETURNS_COMMAND_EVENTS } from "./events.ts";
 export { RETURNS_SETTINGS } from "./settings.ts";
 
-/** The commands that this plugin commits through the ledger. */
 export type ReturnsCommand =
   CommerceReturnCommandV1 | ExchangeCommerceOrderLinesV1;

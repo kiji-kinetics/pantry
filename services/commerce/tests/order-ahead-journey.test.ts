@@ -1,11 +1,3 @@
-// Plan 104: order ahead and pick up. A café serves Monday to Saturday, 08:00
-// to 18:00 in Tokyo, and takes two orders in each 15 minutes. On Friday
-// evening the shop is closed and the orders for Saturday are closed too, so
-// the first day on offer is Monday. Two buyers take Monday 08:00, the third is
-// told that the time is full, and a latte that staff marked sold out today is
-// on sale for Monday. A pause stops every later time. Set
-// ORDER_AHEAD_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import type { CommercePickupAheadPolicyV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import { expect, it } from "vitest";
 
@@ -31,7 +23,6 @@ const LATTE = {
   modifierOptionIds: [],
   quantity: 1,
 };
-// Tokyo is nine hours ahead of UTC, with no clock change.
 const FRIDAY_2100 = "2026-08-14T12:00:00.000Z";
 const SATURDAY_0900 = "2026-08-15T00:00:00.000Z";
 const SATURDAY_1000 = "2026-08-15T01:00:00.000Z";
@@ -75,7 +66,6 @@ async function orderAheadJourney(): Promise<void> {
       }),
     );
   };
-  // Each buyer starts a session at the time of the shop's clock.
   const orderFor = async (name: string, pickupAt: string | undefined) => {
     const person = await Buyer.start(buyer, name);
     person.pickupAt = pickupAt;
@@ -105,7 +95,6 @@ async function orderAheadJourney(): Promise<void> {
     });
     expect(published).toMatchObject({ outcome: "applied" });
 
-    // The shop is closed, and it takes no order ahead yet.
     expect(await menuServing()).toBe("no menu");
     expect((await pickupTimes(buyer)).state).toBe("off");
     const unset = await required(
@@ -113,14 +102,12 @@ async function orderAheadJourney(): Promise<void> {
     );
     expect(unset).toMatchObject({ revision: 0, policy: { state: "off" } });
 
-    // The owner turns order ahead on. The menu is back on the page.
     expect(await setPolicy(TWO_IN_A_SLOT)).toMatchObject({
       outcome: "set",
       pickupAhead: { revision: 1 },
     });
     expect(await menuServing()).toBe("later");
 
-    // Friday 21:00: Saturday is past the cut-off and Sunday is closed.
     const fridayEvening = await pickupTimes(buyer);
     expect(fridayEvening).toMatchObject({
       state: "open",
@@ -146,7 +133,6 @@ async function orderAheadJourney(): Promise<void> {
       "Monday at closing time": "checkout.menu",
     });
 
-    // Staff marked the latte sold out today. It is on sale for Monday.
     const snapshot = await required(admin.readStockSnapshot(merchantId));
     await required(
       admin.markSoldOut({
@@ -177,7 +163,6 @@ async function orderAheadJourney(): Promise<void> {
       { at: MONDAY_0830, state: "open" },
     ]);
 
-    // The kitchen sees each order with the time that its buyer chose.
     const queue = (await required(admin.readPickupQueue(merchantId))).entries
       .map((entry) => ({
         pickupChosen: entry.pickupChosen,
@@ -192,7 +177,6 @@ async function orderAheadJourney(): Promise<void> {
       { pickupChosen: true, expectedBy: MONDAY_0815 },
     ]);
 
-    // A change that was read before another change is refused.
     const stale = await required(
       admin.setStorefrontPickupAhead(merchantId, STOREFRONT, {
         expectedRevision: 0,
@@ -205,7 +189,6 @@ async function orderAheadJourney(): Promise<void> {
       actualRevision: 1,
     });
 
-    // The owner pauses order ahead until Saturday midnight.
     await setPolicy({
       ...TWO_IN_A_SLOT,
       pausedUntil: "2026-08-15T15:00:00.000Z",
@@ -217,7 +200,6 @@ async function orderAheadJourney(): Promise<void> {
     expect(paused).toEqual({ state: "paused", order: "checkout.pickupAt" });
     await setPolicy(TWO_IN_A_SLOT);
 
-    // Saturday 10:00: the shop serves. Today, Monday and Tuesday are on offer.
     clock = Date.parse(SATURDAY_1000);
     expect(await menuServing()).toBe("now");
     const saturday = await pickupTimes(buyer);
@@ -226,11 +208,9 @@ async function orderAheadJourney(): Promise<void> {
       "2026-08-17",
       "2026-08-18",
     ]);
-    // The first time of today is after the lead time of 15 minutes.
     expect(saturday.days[0]?.slots[0]?.at).toBe("2026-08-15T01:15:00.000Z");
     expect(await orderFor("ivy_now", undefined)).toBe("paid");
 
-    // A buyer reviews an order for now, then moves it to Monday 08:30.
     const kai = await Buyer.start(buyer, "kai_moves");
     const forNow = await kai.tryQuote([LATTE]);
     if (forNow.kind === "refused") throw new Error("kai has no quote");
@@ -246,7 +226,6 @@ async function orderAheadJourney(): Promise<void> {
       paid: "paid",
     });
 
-    // With the policy off, the lead time is the only rule, as before.
     await setPolicy({ ...TWO_IN_A_SLOT, state: "off" });
     const off = {
       state: (await pickupTimes(buyer)).state,

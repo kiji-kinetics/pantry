@@ -28,7 +28,6 @@ function roleItems(labels: Readonly<Record<ProjectRole, string>>): RoleItem[] {
   return PROJECT_ROLES.map((value) => ({ value, label: labels[value] }));
 }
 
-/** What members read, for the owner who adds them and for each member. */
 function ProjectAccessNote(): React.ReactNode {
   return <p className="muted">{chatText().sharing.accessNote}</p>;
 }
@@ -59,7 +58,6 @@ export class ProjectSharing extends React.Component<
   private readonly dialog = React.createRef<HTMLDialogElement>();
   private requestVersion = 0;
   private readonly headingId = `project-sharing-${crypto.randomUUID()}`;
-  /** The panel that the dialog shows, kept while the dialog fades out. */
   private shown: LoadState = { kind: "closed" };
   private readonly closed = (): void => {
     this.shown = { kind: "closed" };

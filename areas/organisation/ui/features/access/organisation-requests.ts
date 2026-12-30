@@ -21,16 +21,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The calls of the setup dialog and the invitation page (Plan 95 step 2).
- * Each one fails with a `ControlApiError` when Pantry refuses, so the page
- * reads the kind of the refusal.
- */
-
-/**
- * Makes the organisation, or answers the organisation that an earlier
- * request with the same operation id made.
- */
 export async function createOrganisation(
   request: OrganisationCreationRequest,
 ): Promise<CreatedOrganisation> {
@@ -54,7 +44,6 @@ export type OrganisationInvitation = Readonly<{
   token: string;
 }>;
 
-/** Makes the signed-in person a member through the invitation link. */
 export async function acceptOrganisationInvitation(
   invitation: OrganisationInvitation,
 ): Promise<void> {

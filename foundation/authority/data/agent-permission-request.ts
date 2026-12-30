@@ -15,20 +15,12 @@ import {
   type RequestableEntityTypeRead,
 } from "../authorization/requestable-capabilities";
 
-/**
- * What an agent turn asked a person to allow. It holds no model text: only
- * the capabilities, the record-type reads, where it was asked and the
- * requester. An owner or admin decides it in the Portal. An allowed Slack
- * request continues in a new turn of the same thread; an allowed Portal chat
- * request lets the paused chat run its step again.
- */
 type AgentPermissionRequestStatus =
   | Readonly<{ status: "pending" }>
   | Readonly<{
       status: "allowed" | "denied";
       decidedByUserId: string;
       decidedAt: number;
-      /** When the decision reached the asking turn; null while it waits. */
       releasedAt: number | null;
     }>;
 
@@ -44,10 +36,8 @@ type AgentPermissionRequestFacts = Readonly<{
   requesterPersonId: string;
   requesterUserId: string | null;
   requesterRole: AgentPermissionRequesterRole;
-  /** The authority of the asking turn; an allow is checked against it. */
   requestAuthority: RequestAuthority;
   capabilityIds: readonly RequestableCapability[];
-  /** Record types that the requester's role must be able to read. */
   entityTypeReads: readonly RequestableEntityTypeRead[];
   createdAt: number;
 }>;
@@ -56,7 +46,6 @@ export type AgentPermissionRequest = AgentPermissionRequestFacts &
   Readonly<{ organisationId: string }> &
   AgentPermissionRequestStatus;
 
-/** Where an agent turn asked. */
 type AgentPermissionOrigin =
   | Readonly<{
       kind: "slack_thread";
@@ -67,7 +56,6 @@ type AgentPermissionOrigin =
     }>
   | Readonly<{ kind: "portal_chat" }>;
 
-/** A request older than this can no longer be decided. */
 export const AGENT_PERMISSION_REQUEST_LIFETIME_MS = 7 * 24 * 60 * 60_000;
 
 type StoreError = Readonly<{ code: "agent_permission_store_failed" }>;
@@ -100,11 +88,6 @@ function fenceBindings(
   ];
 }
 
-/**
- * Store a new request. A Case holds one request that waits: another pending
- * request of the same Case answers `case_busy`. The same request again answers
- * with the stored row.
- */
 export async function insertAgentPermissionRequest(
   scope: OrganisationExecutionScope,
   request: AgentPermissionRequestFacts,
@@ -179,7 +162,6 @@ export async function insertAgentPermissionRequest(
   }
 }
 
-/** The request that one Session's turns made and that waits for a person. */
 export async function readPendingSessionPermissionRequest(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   organisationId: string,
@@ -211,10 +193,6 @@ export async function readAgentPermissionRequest(
   return parseAgentPermissionRequest(row);
 }
 
-/**
- * The requests that wait and may still be decided, newest first, with the
- * requester's display name. A requester filter keeps one person's requests.
- */
 export async function listPendingAgentPermissionRequests(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   input: Readonly<{
@@ -265,10 +243,6 @@ export async function listPendingAgentPermissionRequests(
   return pending;
 }
 
-/**
- * Record a person's decision. Only a pending request changes; the stored row
- * is returned either way, so the caller sees the first decision.
- */
 export async function decideAgentPermissionRequest(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -309,7 +283,6 @@ export async function decideAgentPermissionRequest(
   }
 }
 
-/** Record that a decision reached the asking turn. */
 export async function markAgentPermissionRequestReleased(
   scope: OrganisationExecutionScope,
   requestId: string,
@@ -325,11 +298,6 @@ export async function markAgentPermissionRequestReleased(
     .run();
 }
 
-/**
- * Slack decisions that did not reach their thread yet, oldest first. A person
- * may decide on the last day of a request, so a decision stops being tried
- * after one more lifetime.
- */
 export async function listHeldAgentPermissionDecisions(
   db: OrganisationDatabase,
   organisationId: string,

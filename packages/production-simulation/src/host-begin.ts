@@ -42,13 +42,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 type BeginRequest = Variant<HostRequest, "begin">;
 
-/**
- * The `begin` request of the host protocol, in two parts. `prepareBegin`
- * reads the request and opens no cell. `openRun` opens the cells and starts,
- * continues or replays the run. If `openRun` refuses, the session closes each
- * cell that it opened.
- */
-
 function parseIdentity(
   raw: HostIdentity,
   bundle: Sha256Hex,
@@ -82,12 +75,6 @@ function sameBuild(cell: NativeCell, bundle: ExecutionBundle): boolean {
   );
 }
 
-/**
- * The cells as this build defines them. A definition names the build and the
- * model of the controller that made it. For a definition of another build,
- * this controller defines the same cell again from its configuration, and
- * the binding gives the scenario the model of the new definition.
- */
 async function presentCells(
   transport: CellTransport,
   bundle: ExecutionBundle,
@@ -142,7 +129,6 @@ async function presentCells(
   return ok({ cells: present, bindings });
 }
 
-/** The definitions for the caller, when this build defined a cell again. */
 function presentDefinitions(
   cells: readonly NativeCell[],
   bindings: ReadonlyMap<CellId, CellBinding>,
@@ -153,7 +139,6 @@ function presentDefinitions(
   return { cells: definitions };
 }
 
-/** Admits a scenario, creates the world of each cell and starts the run. */
 async function start(
   adapter: ExecutionAdapter,
   scenario: CompiledScenario,
@@ -176,22 +161,18 @@ async function start(
   return started.ok ? started : err(refused("run_not_started", started.error));
 }
 
-/** A `begin` request that was read. No cell is open yet. */
 export type PreparedBegin = Readonly<{
   bundle: ExecutionBundle;
   identity: ExecutionIdentity;
-  /** The cells as this build defines them, in the order of the request. */
   cells: readonly NativeCell[];
   bindings: ReadonlyMap<CellId, CellBinding>;
   origin: BeginRequest["origin"];
   adapter: ExecutionAdapter;
-  /** Each cell that the adapter can open. */
   cellIds: readonly CellId[];
 }>;
 
 export type Begun = Readonly<{ live: Live; reply: HostReply }>;
 
-/** Reads a `begin` request and builds the adapter. It opens no cell. */
 export async function prepareBegin(
   transport: CellTransport,
   request: BeginRequest,
@@ -207,8 +188,6 @@ export async function prepareBegin(
     cells.push(cell.value);
   }
   const origin = request.origin;
-  // A new run takes the cells of any build: this controller defines them
-  // again. A snapshot restores checkpoints, which only their build reads.
   let bindings: ReadonlyMap<CellId, CellBinding> = new Map();
   if (origin.kind === "scenario" || origin.kind === "replay") {
     const present = await presentCells(transport, bundle, cells);
@@ -247,17 +226,12 @@ function liveSession(
   };
 }
 
-/**
- * Opens the cells of a prepared `begin` and makes the run. A refusal can
- * leave cells open in the adapter: the caller closes them.
- */
 export async function openRun(
   prepared: PreparedBegin,
 ): Promise<Result<Begun, HostReply>> {
   const { bundle, identity, cells, bindings, origin, adapter } = prepared;
 
   if (origin.kind === "scenario") {
-    // The scenario is admitted here, by the engine that will run it.
     let scenario;
     try {
       scenario = readScenario(origin.scenario);
@@ -349,7 +323,6 @@ export async function openRun(
   const continued = continueRun(saved, identity);
   if (!continued.ok) return err(refused("run_not_continued", continued.error));
   const index: ArtifactEntry[] = [];
-  // Earlier recordings stay indexed; this host holds none of their bytes.
   for (const entry of document.value.artifacts)
     if (entry.role === "recording-segment") index.push(entry);
   return ok({

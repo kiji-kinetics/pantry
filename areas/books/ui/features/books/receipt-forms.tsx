@@ -21,21 +21,9 @@ import { accountLabel, money, type SetUpBooks } from "./books-format";
 import { accountName } from "./entry-draft";
 import { readBillSuppliers } from "./requests";
 
-/*
- * The forms of a receipt (Plan 110, phase 5): who paid, the file of a receipt
- * (the band of the Books page and the drawer of the Register share it), and
- * "No receipt" for an expense whose receipt is lost. Who paid names the
- * credit line of the entry; the server keeps the accounts.
- */
-
-/** Who paid for an expense with no bill: the drawer, a card or the person. */
 export const PAID_NOW = ["drawer", "card", "me"] as const;
 export type PaidNow = (typeof PAID_NOW)[number];
 
-/**
- * Who paid: from the drawer, with a card of the shop, or the person; or, in
- * the band of the Books page, a supplier's bill that the shop pays later.
- */
 export function PaidByChoice<Value extends BooksPaidBy>(
   props: Readonly<{
     options: readonly Value[];
@@ -65,13 +53,8 @@ export function PaidByChoice<Value extends BooksPaidBy>(
   );
 }
 
-/** The limits that the page offers; the agent may have set another. */
 const POST_LIMITS = [0, 5_000, 10_000] as const;
 
-/**
- * The limit of D4: a receipt that a member adds posts by itself under it,
- * when its shop is in earlier entries and the member said who paid.
- */
 export function ReceiptLimitChoice(
   props: Readonly<{
     view: SetUpBooks;
@@ -106,11 +89,9 @@ export function ReceiptLimitChoice(
   );
 }
 
-/** One file of a receipt: a photo or a PDF, chosen or dropped. */
 export function ReceiptPicker(
   props: Readonly<{
     busy: boolean;
-    /** What the person must do before they choose a file, or null. */
     waitsFor?: string | null;
     hint: string;
     choose: (file: File) => void;
@@ -155,26 +136,17 @@ export function ReceiptPicker(
   );
 }
 
-/** The amount that a person typed, in whole yen, or null. */
 function amountOf(typed: string): number | null {
   const digits = typed.replace(/[^0-9]/gu, "");
   const amount = digits === "" ? 0 : Number(digits);
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
-/**
- * "No receipt": the payee, the purpose, the amount, the expense account and
- * who paid. It posts with no document.
- */
 export function NoReceiptForm(
   props: Readonly<{
     view: SetUpBooks;
     bookDate: string;
     busy: boolean;
-    /**
-     * A bank or card line that the expense pays (phase 7): its amount and
-     * its date stay, and who paid is the line's account.
-     */
     line?: Readonly<{ amount: number }>;
     submit: (request: BooksNoReceiptRequest) => void;
     back: () => void;
@@ -313,7 +285,6 @@ export function NoReceiptForm(
   );
 }
 
-/** The cards of the shop: the sub-accounts of 未払金 with the role card. */
 function shopCards(view: SetUpBooks) {
   return (
     view.accounts
@@ -322,11 +293,6 @@ function shopCards(view: SetUpBooks) {
   );
 }
 
-/**
- * Whether "card" still needs its card: a shop with two cards or more must
- * name one, or the books post 未払金 of no card, which no card statement
- * matches.
- */
 export function cardMissing(
   view: SetUpBooks,
   paidBy: string | null,
@@ -335,10 +301,6 @@ export function cardMissing(
   return paidBy === "card" && cardCode === null && shopCards(view).length > 1;
 }
 
-/**
- * The card of the shop that paid, when the shop has more than one card
- * (sub-accounts of 未払金); with one card, the books take it.
- */
 export function CardChoice(
   props: Readonly<{
     view: SetUpBooks;
@@ -365,7 +327,6 @@ export function CardChoice(
   );
 }
 
-/** The supplier of a bill on account, from the Supplier Directory. */
 export function SupplierChoice(
   props: Readonly<{
     suppliers: BillSuppliers;
@@ -405,11 +366,6 @@ export function SupplierChoice(
   );
 }
 
-/**
- * The lots of a bill's supplier with no invoice cost: the person gives each
- * lot that the bill pays for its part of the bill, and the confirm writes
- * the lot's invoice cost in Kitchen.
- */
 export function BillLotsChoice(
   props: Readonly<{
     lots: BooksSupplierList["suppliers"][number]["lots"];
@@ -447,7 +403,6 @@ export function BillLotsChoice(
   );
 }
 
-/** The lots with a part of the bill, as the confirm sends them; else null. */
 export function billLotsOf(
   parts: Readonly<Record<string, string>>,
 ): BooksBillLots | undefined {
@@ -458,10 +413,6 @@ export function billLotsOf(
   return lots.length === 0 ? undefined : (lots as BooksBillLots);
 }
 
-/**
- * The suppliers of the shop with their open lots, read only while the band
- * needs them: the read goes to the stock of the shop.
- */
 export type BillSuppliers =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed" }>

@@ -1,10 +1,3 @@
-// Plan 77 step 2: the counter runs the same checkout stages as an online
-// pickup. A barista rings up two tins with the one-use code COUNTER10: the
-// quote takes 10% off and the tax is on what is paid, and the code is held,
-// so a second counter sale with it is refused. A basket with no code quotes
-// as before. Set
-// COUNTER_STAGES_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import { clientInput } from "./command-input.ts";
 import type {
   CreateCommerceInPersonCheckoutV1,
@@ -40,7 +33,6 @@ async function counterStages(): Promise<void> {
     await counter.createTea();
     await counter.publishPolicy();
 
-    // A basket with no code quotes as before.
     const plain = await counter.quote("plain", 2);
     expect(plain.totals).toEqual({
       subtotal: { amountMinor: 2_400, currency: "JPY" },
@@ -51,7 +43,6 @@ async function counterStages(): Promise<void> {
     });
     expect(plain).not.toHaveProperty("pluginRuns");
 
-    // The one-use code takes 10% off; tax is on what is paid.
     expect(await counter.createCode()).toMatchObject({ outcome: "applied" });
     const coded = await counter.quote("coded", 2, ["COUNTER10"]);
     expect(coded.totals).toMatchObject({
@@ -60,7 +51,6 @@ async function counterStages(): Promise<void> {
       tax: { amountMinor: 216 },
       total: { amountMinor: 2_376 },
     });
-    // The quoted sale holds the code's one use.
     const second = await counter.ring("coded_again", 1, ["COUNTER10"]);
     expect(second).toMatchObject(
       rejectedWith({ code: "resource_relationship_invalid" }),

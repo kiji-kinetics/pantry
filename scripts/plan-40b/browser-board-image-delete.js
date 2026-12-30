@@ -1,15 +1,4 @@
 async (page) => {
-  // Image delete in the board editor (Plan 40B), in a real browser against a
-  // local Worker with its own D1 (the Plan 74 harness). In the Images panel,
-  // a delete asks a second time and names the board that shows the image.
-  // browser-board-gallery.js covers the delete and the restore of a board.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-image-delete.js \
-  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-image-delete
-  //
-  // The harness Worker has no shop, so this browser answers the shop's image
-  // list and the image delete; pi-menu-board-archive.test.ts proves those
-  // routes against Commerce.
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -68,7 +57,6 @@ async (page) => {
   };
   await make("Window");
 
-  // An image delete asks a second time, and the refusal names the board.
   await page.getByRole("tab", { name: "Images", exact: true }).click();
   const panel = page.getByRole("region", { name: "Images" });
   await panel.getByRole("button", { name: "Delete Window bake from the shop", exact: true }).click();

@@ -1,77 +1,4 @@
 #!/usr/bin/env node
-// Holds the kinds of layer crossing that scripts/check-layers.mjs does not
-// count (Refactor 17, "The layer check: what it does not count").
-//
-// scripts/check-layers.mjs counts the imports between the files of the map,
-// the dependencies of each package.json and the D1 writes with a literal table
-// name. A crossing can take another form. This check counts each such form,
-// and scripts/layer-debts-ratchet.json holds the counts. A count may not grow,
-// and a new key is refused. The check fixes no crossing: it makes each kind
-// visible and stops its growth.
-//
-// The kinds:
-//   env-merge           a `declare module` block in a file of one module that
-//                       adds members to a file or a package of a module that
-//                       may not import it: a Worker or Actor class in `Env`,
-//                       the commerce types in a foundation record. `methods`
-//                       counts, by name, the methods of such a class that a
-//                       module below its declaration calls
-//   foundation-misfit   a foundation file whose imports and importers are
-//                       mostly in one area or one surface (`links`, the rule
-//                       of check-layers.mjs --misfits), and a foundation file
-//                       whose path names an area or a surface (`names`)
-//   table-read          a FROM or JOIN read of a D1 table whose owner module
-//                       the reader may not import
-//   surface-nonpublic   a surface import of an area file that is not public.
-//                       Two forms are wiring and do not count (the owner,
-//                       2026-11-27, `wiring` in the map): a page table loads
-//                       the page of an area with `import("…")`, and a preview
-//                       page imports what it shows. No file outside a preview
-//                       folder may import a preview file: the check refuses it,
-//                       but for a load in `developmentLoads` with its reason
-//   area-package        an import, from another area, of an area workspace
-//                       package that `contracts` does not list
-//   worker-logic        the files and the lines of a Worker module that are
-//                       not the entry (a default export), not a class shell
-//                       (a class declaration) and not wiring (no `if`, `for`,
-//                       `while` or `switch` statement)
-//   interpolated-table  a write to a D1 or Actor SQLite table whose name is
-//                       not a literal, so no check can read its owner
-//   portal-default      a file whose module comes only from the rule of a
-//                       whole covered folder, so a new file there is never
-//                       refused
-//   contract-runtime    an import at run time, from a public file of an area
-//                       (its contract), of a foundation module above
-//                       `contracts` in foundationOrder. The owner allows it
-//                       (2026-11-24, "Contracts may use foundation"); the
-//                       count may not grow
-//
-// Each count but contract-runtime reads the contract of an area as a part of
-// its area, so the move of a public file into the contract package keeps its
-// key.
-//
-// The check reads the files, the modules, the packages, the public files and
-// the tables only from scripts/layers.json, through scripts/lib/layers.mjs. It
-// names no source folder, and each key of the ratchet is a module or a package
-// name, not a path. An import by package name of a file under `covers` counts
-// as the same import by a relative path. So a move of files to another folder
-// or into a workspace package keeps each count, when the map moves with it.
-//
-// Each kind has a written reason and a fix in the ratchet file, and the check
-// refuses a kind with none. A count goes up only by hand in that file: the
-// review of that line is the decision to accept one more crossing.
-//
-// A kind can hold `accepted` groups: instances that stay by design, each
-// group with its reason and its sites (`path`, or `path table` for a read,
-// with the number of instances). The count of the kind still holds them, so
-// a new instance is refused as before. The check refuses a group with no
-// reason and a site that the tree has no more. --update keeps the groups.
-//
-//   node scripts/check-layer-debts.mjs                   check
-//   node scripts/check-layer-debts.mjs --update          lower counts, drop keys that are gone
-//   node scripts/check-layer-debts.mjs --init            write the counts of the current tree
-//   node scripts/check-layer-debts.mjs --report          print the totals and each key
-//   node scripts/check-layer-debts.mjs --report <kind>   print the instances of one kind
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -106,11 +33,6 @@ const KINDS = [
   "contract-runtime",
 ];
 
-/**
- * The module of a file for each count: the contract of an area counts as a
- * part of its area (`areaOf`), so a move of public files into the contract
- * package keeps each key. Only `contract-runtime` reads the contract itself.
- */
 function moduleOf(path) {
   return areaOf(moduleOfFile(path));
 }
@@ -121,12 +43,6 @@ if (!["check", "--update", "--init", "--report"].includes(mode)) {
   process.exit(2);
 }
 
-// --- The map -----------------------------------------------------------
-
-/**
- * True when `from` may not import `to`: the rule of scripts/check-layers.mjs
- * for an import between two modules.
- */
 function mayNotImport(from, to) {
   return crossingKind(from, to) !== null;
 }
@@ -138,11 +54,6 @@ const texts = new Map(
   tracked.map((path) => [path, readFileSync(join(root, path), "utf8")]),
 );
 
-/**
- * The target of an import: `file` when it is a file under `covers`, `package`
- * when the specifier names a workspace package, and its module. Null for an
- * import that the map does not hold.
- */
 function resolveImport(path, specifier) {
   if (specifier.startsWith(".")) {
     const file = resolveRelative(path, specifier);
@@ -160,7 +71,6 @@ function resolveImport(path, specifier) {
   };
 }
 
-/** file -> [{ specifier, target }] for the imports that the map holds */
 const imports = new Map();
 for (const path of tracked) {
   const list = [];
@@ -171,21 +81,15 @@ for (const path of tracked) {
   imports.set(path, list);
 }
 
-// The wiring of a surface (`wiring` in the map). A page table is the one
-// list of the pages of a surface: it loads the page of an area when the page
-// first renders. A preview folder holds pages that only a developer opens;
-// no production build has one as an input.
 const PAGE_TABLES = new Set(targets.wiring?.pageTables ?? []);
 const PREVIEWS = targets.wiring?.previews ?? [];
 const isPreview = (path) => PREVIEWS.some((folder) => path.startsWith(folder));
-/** A product file that loads a preview file only in development, with a reason in the map. */
 const DEVELOPMENT_LOADS = new Set(
   Object.entries(targets.wiring?.developmentLoads ?? {})
     .filter(([, reason]) => typeof reason === "string" && reason !== "")
     .map(([load]) => load),
 );
 
-/** Product files that import a preview file: preview code must not ship. */
 const previewLeaks = [];
 for (const [path, list] of imports) {
   if (isPreview(path)) continue;
@@ -196,9 +100,6 @@ for (const [path, list] of imports) {
   }
 }
 
-// --- The instances ----------------------------------------------------
-
-/** kind -> key -> { count, sites } */
 const found = new Map(KINDS.map((kind) => [kind, new Map()]));
 
 function record(kind, key, site, weight = 1) {
@@ -218,9 +119,7 @@ function lineOf(text, index) {
   return line;
 }
 
-// env-merge: a `declare module` block that adds members to a lower module.
 const MERGE = /^declare\s+module\s+["']([^"']+)["']\s*\{/gm;
-/** The classes that a counted merge binds: { name, file } */
 const mergedClasses = [];
 for (const path of tracked) {
   const text = texts.get(path);
@@ -243,16 +142,6 @@ for (const path of tracked) {
   }
 }
 
-// env-merge, methods: the methods of a merged class that a module below the
-// declaration calls. The check reads no types, so this count goes by name and
-// leaves out each doubtful name. A method counts when:
-//   - one file of the merged classes declares it, and no other;
-//   - no file outside those classes declares a member with its name. A module
-//     that declares the RPC interface of its part takes its methods out of
-//     the count, and that is the fix;
-//   - a file of a module that may not import the declaring file holds
-//     `.name(`.
-// One method counts one time for each caller module.
 const HANDLERS = new Set([
   "constructor",
   "fetch",
@@ -263,7 +152,6 @@ const HANDLERS = new Set([
 ]);
 const MEMBER = /^ {2}(?:async\s+)?([a-zA-Z_]\w*)\s*(?:<[^>\n]*>)?\(/gm;
 
-/** The body of the class `name` in `file`, and the class that it extends. */
 function classIn(file, name) {
   const text = texts.get(file);
   const start = new RegExp(
@@ -279,7 +167,6 @@ function classIn(file, name) {
   return { body, base: base === null ? null : base[1] };
 }
 
-/** The file that declares the class `name`, seen from `file`. */
 function declaringFile(file, name) {
   if (classIn(file, name) !== null) return file;
   const clause = new RegExp(
@@ -292,7 +179,6 @@ function declaringFile(file, name) {
     : null;
 }
 
-/** method name -> the files of the merged classes that declare it */
 const mergedMethods = new Map();
 const classFiles = new Set();
 for (const { name, file } of mergedClasses) {
@@ -313,7 +199,6 @@ for (const { name, file } of mergedClasses) {
     at = declaringFile(at, className);
   }
 }
-/** method name -> the module of the one file that declares it */
 const methodModule = new Map(
   [...mergedMethods]
     .filter(([, files]) => files.size === 1)
@@ -321,8 +206,6 @@ const methodModule = new Map(
 );
 if (methodModule.size > 0) {
   const names = [...methodModule.keys()].join("|");
-  // A member with the same name outside the classes: `name(…) {`, `name(…):`,
-  // `name:`, `name?:` or `name =` at the start of a line.
   const DECLARED = new RegExp(
     `^\\s+(?:readonly\\s+|async\\s+)*(${names})\\??\\s*(?:<[^>\\n]*>)?(?::|=[^=>]|\\([^)]*\\)\\s*(?::|\\{))`,
     "gm",
@@ -358,8 +241,6 @@ if (methodModule.size > 0) {
   }
 }
 
-// foundation-misfit, links: the rule of check-layers.mjs --misfits, for a
-// foundation file whose links are mostly in one area or one surface.
 const NEUTRAL = new Set([
   "foundation/std",
   "foundation/kernel",
@@ -367,7 +248,6 @@ const NEUTRAL = new Set([
 ]);
 const MISFIT_SHARE = 0.6;
 const MISFIT_LINKS = 4;
-/** file -> { module: count } for the files that it imports and that import it */
 const { links, link } = linkCounter();
 for (const [path, list] of imports) {
   const from = moduleOf(path);
@@ -396,12 +276,6 @@ for (const [path, entry] of [...links].sort()) {
   );
 }
 
-// foundation-misfit, names: a foundation file whose path holds a word for an
-// area or a surface. A list holds the name of the module in the map and the
-// names that the code uses for that module. A word with a second meaning in
-// the foundation is in no list: "organisation", "portal", "menu" and "order".
-// The path is read below its covered folder, so the folder of a package or of
-// a layer adds no word.
 const WORDS = {
   "areas/brain": ["brain", "memory", "evals"],
   "areas/cafe": ["cafe"],
@@ -423,7 +297,6 @@ const wordOwner = new Map(
     words.map((word) => [word, module]),
   ),
 );
-/** The path of a file below the covered folder that holds it. */
 function pathInCover(path) {
   const cover = targets.covers
     .filter((folder) => path.startsWith(folder))
@@ -445,8 +318,6 @@ for (const path of tracked) {
   );
 }
 
-// table-read: a read of a table that a module above the reader owns, or
-// another area. The keywords are in upper case, as in each SQL text.
 const READ = /(?<!DELETE\s+)\b(?:FROM|JOIN)\s+"?([a-z0-9_]+)"?/g;
 for (const path of tracked) {
   const from = moduleOf(path);
@@ -463,7 +334,6 @@ for (const path of tracked) {
   }
 }
 
-// surface-nonpublic and area-package.
 for (const [path, list] of imports) {
   const from = moduleOf(path);
   if (from === null) continue;
@@ -499,22 +369,19 @@ for (const [path, list] of imports) {
   }
 }
 
-// worker-logic: the files of a Worker module that hold logic.
 const BRANCH = /^\s*(?:\}\s*else\s+)?(?:if|for|while|switch)\s*\(/m;
 for (const path of tracked) {
   const module = moduleOf(path);
   if (module === null || layerOf(module) !== "workers") continue;
   const text = texts.get(path);
-  if (/^export\s+default\b/m.test(text)) continue; // the entry
-  if (/^(?:export\s+)?(?:abstract\s+)?class\s+\w/m.test(text)) continue; // a class shell
-  if (!BRANCH.test(text)) continue; // wiring
+  if (/^export\s+default\b/m.test(text)) continue;
+  if (/^(?:export\s+)?(?:abstract\s+)?class\s+\w/m.test(text)) continue;
+  if (!BRANCH.test(text)) continue;
   const lines = text.split("\n").length - 1;
   record("worker-logic", `files ${module}`, `${path}: ${lines} lines`);
   record("worker-logic", `lines ${module}`, `${path}: ${lines} lines`, lines);
 }
 
-// interpolated-table: a write whose table name is `${…}`. No rule tells a
-// D1 write from an Actor SQLite write, so the count holds both.
 const INTERPOLATED =
   /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+"?\$\{/g;
 for (const path of tracked) {
@@ -530,8 +397,6 @@ for (const path of tracked) {
   }
 }
 
-// portal-default: a file with no line of its own, under the rule of a whole
-// covered folder.
 const ruleKeys = Object.keys(targets.rules).sort((a, b) => b.length - a.length);
 for (const path of tracked) {
   if (targets.files[path] !== undefined) continue;
@@ -540,10 +405,6 @@ for (const path of tracked) {
   record("portal-default", `files ${targets.rules[rule]}`, path);
 }
 
-// contract-runtime: an import at run time (no `import type`) from a public
-// file of an area, the contract of the area, of a foundation module above
-// `contracts` in foundationOrder. The key names the area, so the move of a
-// public file into the contract package keeps it.
 const CONTRACTS_RANK = targets.foundationOrder.indexOf("contracts");
 for (const path of tracked) {
   const own = moduleOfFile(path);
@@ -562,9 +423,6 @@ for (const path of tracked) {
   }
 }
 
-// --- The ratchet ------------------------------------------------------
-
-/** kind -> { unit: sum } */
 function totalsOf(counts) {
   const totals = {};
   for (const [kind, keys] of Object.entries(counts)) {
@@ -651,7 +509,6 @@ function writeBaseline(counts) {
   );
 }
 
-/** The kinds of `counts` with no reason or no fix. */
 function unexplained(counts) {
   return keysWithoutReason(Object.keys(counts), storedKinds).map(
     (kind) =>
@@ -659,12 +516,10 @@ function unexplained(counts) {
   );
 }
 
-/** A site with no line number: `path` or `path table`. */
 function siteName(site) {
   return site.replace(/^(\S+?):\d+/, "$1");
 }
 
-/** kind -> the count of its accepted instances. It ends the run on a faulty group. */
 function acceptedCounts() {
   const faults = [];
   const totals = {};

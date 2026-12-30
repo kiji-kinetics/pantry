@@ -1,6 +1,3 @@
-// One Portal chat for each request, with the real model. A person asks while
-// a page is on their screen. The owner allows what the agent asks for, as the
-// Portal prompt does, and the journey notes each call of the model.
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import {
@@ -32,50 +29,27 @@ import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { pageOnScreen } from "./read-journey-support";
 
-/** The most Allow prompts of one request. */
 const MOST_PROMPTS = 6;
-/** The time that a person waits before they ask again after a provider fault. */
 const PROVIDER_PAUSE_MS = 15_000;
 
 export type LiveRequest = Readonly<{
-  /** The name of the request in the artifact, such as `orders.2`. */
   id: string;
-  /** What the person writes. Each text of a run is different. */
   text: string;
-  /** The page on the screen of the person. */
   from: PortalPage;
-  /**
-   * The person who asks. The owner allows what the agent asks for in a chat of
-   * the owner. Another person gets no Allow: their chat then rests on the
-   * request, as it does until an owner or an admin answers it.
-   */
   person?: Member;
 }>;
 
 export type LiveTurn = Readonly<{
   conversationId: ConversationId;
-  /** The last answer of the chat, or why its turn failed. */
   answer: string;
-  /** True when the last answer is a question to the person. */
   asksBack: boolean;
-  /**
-   * How the chat rests: `ready`, `failed` or `awaiting_permission`.
-   * `refused`: the chat did not take the message of this person.
-   */
   rest: string;
-  /** What the owner allowed. */
   allowed: readonly string[];
   calls: readonly LiveModelCall[];
-  /**
-   * The status of each model request that the provider refused, such as 429
-   * for its rate limit. Pantry then ends the turn and tells the person to try
-   * again, and the journey asks one more time.
-   */
   providerFaults: readonly number[];
   seconds: number;
 }>;
 
-/** What the calls of one request add up to. */
 export function liveUse(calls: readonly LiveModelCall[]) {
   return {
     called: calls.flatMap(({ called }) => called),
@@ -94,7 +68,6 @@ export class LiveChats {
   readonly #calls = new Map<string, LiveModelCall[]>();
   readonly #faults = new Map<string, number[]>();
   readonly #turns = new Turns();
-  /** What OpenRouter said when it refused a request. The run then ends. */
   #refused: string | null = null;
 
   constructor(fixture: MemoryFixture) {
@@ -115,7 +88,6 @@ export class LiveChats {
     return { ...turn, calls, providerFaults };
   }
 
-  /** One chat for the request, to its rest. */
   async #once({
     id,
     text,
@@ -137,7 +109,6 @@ export class LiveChats {
       `live_${id.replace(/\W/gu, "_")}`,
       pageOnScreen(from, null, `browser-${id}`),
     );
-    // The chat is not for each role. The owner always has it.
     if (taken.status !== 200 && asker !== owner) {
       this.#turns.end();
       return {
@@ -181,10 +152,6 @@ export class LiveChats {
     };
   }
 
-  /**
-   * Waits until the chat rests. With `allow`, the owner allows each request
-   * of the agent. Gives the names of what the owner allowed.
-   */
   async #allowUntilDone(
     asker: Member,
     conversationId: ConversationId,
@@ -210,8 +177,6 @@ export class LiveChats {
       );
       previous = pause.id;
       allowed.push(...namesOf(pause.permission));
-      // An Allow changes the access policy, and that ends each turn that runs
-      // under the old one. The owner clicks when no other chat runs.
       await this.#turns.alone(async () => {
         const decided = await allowAsPortal(
           organisationId,
@@ -247,7 +212,6 @@ export class LiveChats {
   }
 }
 
-/** The chats that run now. */
 class Turns {
   #running = 0;
   #gate: Promise<unknown> = Promise.resolve();
@@ -264,7 +228,6 @@ class Turns {
     this.#running -= 1;
   }
 
-  /** The chat of the caller waits. `work` runs when no other chat runs. */
   async alone(work: () => Promise<void>): Promise<void> {
     this.end();
     const turn = this.#gate.then(async () => {
@@ -288,7 +251,6 @@ function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-/** The requests of a run: all, or those that a list of names selects. */
 export function selected<Item extends Readonly<{ id: string }>>(
   items: readonly Item[],
   names: string,
@@ -301,12 +263,10 @@ export function selected<Item extends Readonly<{ id: string }>>(
       );
 }
 
-/** `orders` of `orders.2`. */
 function groupOf(id: string): string {
   return id.slice(0, id.lastIndexOf("."));
 }
 
-/** Runs the work of each item, four at the same time, in the order given. */
 export async function fourAtATime<Item>(
   items: readonly Item[],
   work: (item: Item) => Promise<void>,

@@ -258,7 +258,6 @@ export class FinancierPackScene extends StationScene<
       this.giftBoxLid,
     );
 
-    // Appliance root placements (Three.js Y-up)
     this.scaleRoot.position.set(0.36, 0, 0.14);
     this.coolingRackRoot.position.set(-1.18, -0.78, -0.25);
     this.model.add(this.scaleRoot, this.coolingRackRoot);
@@ -275,7 +274,6 @@ export class FinancierPackScene extends StationScene<
       roughness: 0.25,
       metalness: 0.86,
     });
-    // Benchtop cooling wire grid at [-0.46, 0, 0.14] in Three.js Y-up
     const gridGroup = new THREE.Group();
     gridGroup.position.set(-0.46, 0, 0.14);
 
@@ -302,7 +300,6 @@ export class FinancierPackScene extends StationScene<
       gridGroup.add(wire);
     }
 
-    // 8 demoulded golden financiers resting on the wire grid
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 2; col++) {
         const fin = buildFinancierIngotMesh(crustMat, bosseMat);
@@ -318,7 +315,6 @@ export class FinancierPackScene extends StationScene<
     }
     this.model.add(gridGroup);
 
-    // Manual-care warm soapy wash basin at rear-left [-0.52, 0, -0.22]
     const basinGroup = new THREE.Group();
     basinGroup.position.set(-0.52, 0, -0.22);
     const basinMat = new THREE.MeshStandardMaterial({
@@ -391,7 +387,6 @@ export class FinancierPackScene extends StationScene<
     crustMat: THREE.Material,
     bosseMat: THREE.Material,
   ): void {
-    // Porcelain crumb-check plate at [-0.06, 0, 0.22] in Three.js Y-up
     const plateGroup = new THREE.Group();
     plateGroup.position.set(-0.06, 0, 0.22);
     const porcelainMat = new THREE.MeshStandardMaterial({
@@ -408,7 +403,6 @@ export class FinancierPackScene extends StationScene<
     plateGroup.add(rim);
     this.model.add(plateGroup);
 
-    // Cut-open financier halves showing golden-ivory honeycombed interior crumb
     this.crumbCutGroup.position.set(-0.06, 0.014, 0.22);
     const crumbInteriorMat = new THREE.MeshStandardMaterial({
       color: 0xf2d282,
@@ -446,7 +440,6 @@ export class FinancierPackScene extends StationScene<
     crustMat: THREE.Material,
     bosseMat: THREE.Material,
   ): void {
-    // Positioned dead-center on the Ohaus Ranger 3000 weighing pan
     this.giftBoxRoot.position.set(
       FINANCIER_PACK_GEOMETRY.scalePanZUp[0],
       FINANCIER_PACK_GEOMETRY.scalePanZUp[2],
@@ -469,7 +462,6 @@ export class FinancierPackScene extends StationScene<
       metalness: 0.48,
     });
 
-    // Lower ballotin tray
     const trayBottom = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.006, 0.15),
       ivoryBoxMat,
@@ -501,7 +493,6 @@ export class FinancierPackScene extends StationScene<
       this.giftBoxRoot.add(w);
     }
 
-    // 8 visual financier slots inside the ballotin (4 cols x 2 rows)
     for (let row = 0; row < 2; row++) {
       for (let col = 0; col < 4; col++) {
         const fin = buildFinancierIngotMesh(crustMat, bosseMat);
@@ -518,7 +509,6 @@ export class FinancierPackScene extends StationScene<
       }
     }
 
-    // Embossed ivory patisserie lid (placed in world model space so cobot lifts it off the bench)
     const lidTop = new THREE.Mesh(
       new THREE.BoxGeometry(0.226, 0.012, 0.156),
       ivoryBoxMat,
@@ -530,7 +520,6 @@ export class FinancierPackScene extends StationScene<
     goldCrest.position.y = 0.0065;
     this.giftBoxLid.add(lidTop, goldCrest);
 
-    // Gold satin ribbon cross-bands & bow
     const ribbonLong = new THREE.Mesh(
       new THREE.BoxGeometry(0.232, 0.036, 0.024),
       satinRibbonMat,
@@ -590,10 +579,8 @@ export class FinancierPackScene extends StationScene<
   protected show(sample: FinancierPackSample): void {
     const { scale, coolingGrid, crumbCheck, giftBox, cobot } = sample;
 
-    // 1. Ohaus Ranger 3000 spring pan deflection
     this.scalePan.deflect(scale.panDeflectionM);
 
-    // 2. Matsunaga 8P mould & wire cooling grid financiers
     this.mouldGroup.position.set(
       coolingGrid.mouldPosZUp[0],
       coolingGrid.mouldPosZUp[2],
@@ -620,7 +607,6 @@ export class FinancierPackScene extends StationScene<
       }
     }
 
-    // 3. 23.5 g Crumb-check financier sample (whole in transit / on scale -> halved on plate)
     const showWholeSample =
       (cobot.holding === "crumb-piece" || crumbCheck.sampled) &&
       !crumbCheck.sampleCutOpen;
@@ -634,7 +620,6 @@ export class FinancierPackScene extends StationScene<
     }
     this.crumbCutGroup.visible = crumbCheck.sampleCutOpen;
 
-    // 4. Patisserie gift box on Ohaus scale + in-flight financier + lid + gold ribbon
     this.giftBoxRoot.position.y =
       FINANCIER_PACK_GEOMETRY.scalePanZUp[2] - scale.panDeflectionM;
     const filledSlots = Math.round(
@@ -658,7 +643,6 @@ export class FinancierPackScene extends StationScene<
       this.inFlightFinancier.visible = false;
     }
 
-    // Lid rests flat on bench behind scale until cobot lifts & seats it on the ballotin
     const lidDeflect =
       giftBox.lidClosedProgress > 0.95 ? scale.panDeflectionM : 0;
     this.giftBoxLid.position.set(
@@ -675,7 +659,6 @@ export class FinancierPackScene extends StationScene<
       );
     }
 
-    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
     reachFr10Pose(ARM, this.pivots, this.gripper, cobot);
     openFr10Fingers(this.leftFinger, this.rightFinger, cobot.fingerOpeningM);
   }

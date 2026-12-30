@@ -30,8 +30,6 @@ import { conversationStreamIdentity } from "./run";
 import { pendingInputHasRequestId } from "./steering";
 import { appendMessageTimelineEvents } from "./timeline";
 
-// A refusal of a chat request that has its Japanese in `CHAT_REQUEST_TEXTS`
-// (Plan 101).
 const requestText = CHAT_REQUEST_TEXTS.text;
 
 export function timelineEventIsCancellation(

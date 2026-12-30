@@ -1,8 +1,3 @@
-// Plan 87 J7: the Jev relevance suggestion of the composer (section 3A). A
-// fake TypeSafe only records each request and answers the next scores; product
-// code builds what Jev reads, refuses the requests that the journey asserts,
-// picks the band and keeps the page out of a message that the person sent
-// without it.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
@@ -37,7 +32,6 @@ declare module "vitest" {
   }
 }
 
-/** Costs & margins with its facts and one table row on screen. */
 const COSTS_OBSERVATION: SurfaceObservationV2 = {
   kind: "surface-observation",
   schemaVersion: 2,
@@ -73,7 +67,6 @@ const COSTS_OBSERVATION: SurfaceObservationV2 = {
   sources: [],
 };
 
-/** Orders with order #1042 open: the page where the chat starts. */
 const ORDER_OBSERVATION: SurfaceObservationV2 = {
   ...COSTS_OBSERVATION,
   surface: "orders",
@@ -110,7 +103,6 @@ it(
       ),
     );
 
-    // A chat that started on Orders, with one answer.
     const conversationId = newConversationId();
     await createConversation(author, conversationId, route);
     const first = await send(author, paths.chat, conversationId, route.model, {
@@ -121,7 +113,6 @@ it(
     expect(first.status, await first.clone().text()).toBe(200);
     await finished(author, conversationId);
 
-    // The switch is off: the check sends nothing to Jev.
     const switchedOff = await check(
       author,
       paths.chat,
@@ -134,8 +125,6 @@ it(
 
     await turnScreenRelevance(author, paths.organisation, true);
 
-    // On Costs, a question about the page: Jev reads the draft, the origin,
-    // the last answer and the section titles, and no fact value or row.
     typeSafe.answers.push({ about_screen: 0.92, fits_chat: 0.55 });
     const asked = await check(
       author,
@@ -163,7 +152,6 @@ it(
       expect(jevRequest).not.toContain(value);
     expect(jevRequest).toContain("untrusted data");
 
-    // "Send without": the message carries no page.
     await choose(author, paths.chat, conversationId, asked, "sent_without");
     const without = await send(
       author,
@@ -182,7 +170,6 @@ it(
       "The current request carries no page from the operator's screen",
     );
 
-    // A draft near the page gets the hint band and no question.
     typeSafe.answers.push({ about_screen: 0.6, fits_chat: 0.5 });
     const hinted = await check(
       author,
@@ -193,9 +180,6 @@ it(
     );
     expect(hinted).toMatchObject({ kind: "hint", offerNewChat: false });
 
-    // A page off the chat's topic also offers a new chat. The person picks
-    // "Send with this page", and the model learns where the person is. What
-    // the page shows stays in the browser until the agent asks for it.
     typeSafe.answers.push({ about_screen: 0.88, fits_chat: 0.1 });
     const offTopic = await check(
       author,
@@ -226,7 +210,6 @@ it(
     expect(attachedInput).not.toContain("Black sesame latte");
     expect(attachedInput).not.toContain("Shelf waste (spoil)");
 
-    // Quiet: a draft about the chat's own topic.
     typeSafe.answers.push({ about_screen: 0.1, fits_chat: 0.8 });
     const quiet = await check(
       author,
@@ -242,8 +225,6 @@ it(
     });
     const jevCallsBeforeShared = typeSafe.requests.length;
 
-    // A chat shared with a Project: Orders may not go to its readers, so the
-    // draft goes nowhere.
     const shared = await sharedConversation(
       author,
       route,
@@ -260,7 +241,6 @@ it(
     expect(sharedCheck).toEqual({ kind: "refused", reason: "page_not_shared" });
     expect(typeSafe.requests).toHaveLength(jevCallsBeforeShared);
 
-    // The switch off again: no request goes to Jev.
     await turnScreenRelevance(author, paths.organisation, false);
     const offAgain = await check(
       author,
@@ -272,8 +252,6 @@ it(
     expect(offAgain).toEqual({ kind: "unavailable" });
     expect(typeSafe.requests).toHaveLength(jevCallsBeforeShared);
 
-    // Each hint and question is a record with its scores and choice, and no
-    // draft text or page content.
     const records = await relevanceRecords(fixture);
     expect(records).toEqual([
       expect.objectContaining({
@@ -300,8 +278,6 @@ it(
     const ledger = await relevanceLedger(fixture);
     expect(ledger).toEqual({ evaluated: 4, funding: "pantry_platform" });
 
-    // 91 days after the hint, the daily pass of the Organisation deletes its
-    // record. The two newer records stay.
     await runInDurableObject(fixture.organisation, (_instance, state) => {
       state.storage.sql.exec(
         "UPDATE jev_screen_relevance_record SET created_at = created_at - ? WHERE organisation_id = ? AND band = 'hint'",
@@ -416,7 +392,6 @@ async function relevanceLedger(
   });
 }
 
-/** A new chat of the owner, shared with a Project that has a viewer. */
 async function sharedConversation(
   author: Member,
   route: Parameters<typeof createConversation>[2],

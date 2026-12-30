@@ -11,8 +11,6 @@ import { demoText } from "./language";
 import { MENU_SCREENS } from "./menus";
 import { DECK_OVEN, KITCHEN, type DemoShop } from "./shop";
 
-/* The Devices page of the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -156,7 +154,6 @@ function devices(shop: DemoShop): DeviceList {
         hardware: "servo",
         capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
       }),
-      // One oven has a fault, and a person paused the proofer.
       kitchenDevice("device_oven_2", TEXT.secondOven, "station_bakery", {
         hardware: "servo",
         capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
@@ -183,8 +180,6 @@ function devices(shop: DemoShop): DeviceList {
         capabilities: [],
         readiness: { kind: "not_applicable" },
       }),
-      // Two LoRaWAN sensors (Plan 150): they report readings and health, and
-      // take no task. The door sensor came 5 hours ago, with a low battery.
       kitchenDevice("device_cold_units", TEXT.coldUnits, "station_bakery", {
         hardware: "other",
         model: "SenseCAP S2107",
@@ -192,7 +187,6 @@ function devices(shop: DemoShop): DeviceList {
         firmwareVersion: null,
         capabilities: [],
         readiness: { kind: "not_applicable" },
-        // A person set the limits on this page, and the gateway uses them.
         limits: {
           limits: [
             { measure: TEXT.fridge, side: "above", value: 8, minutes: 15 },
@@ -219,7 +213,6 @@ function devices(shop: DemoShop): DeviceList {
         kind: "menu_screen" as const,
         deviceId: `screen_${String(index)}`,
         name,
-        // The window screen is offline since the morning.
         connection:
           index === 1
             ? { state: "offline" as const, lastHeardAt: now - 4 * HOUR }
@@ -244,33 +237,27 @@ function devices(shop: DemoShop): DeviceList {
   };
 }
 
-/** When the faulty oven lost its door sensor, and when a person paused the proofer. */
 const FAULT_AGO = 38 * MINUTE;
 const PAUSE_AGO = 25 * MINUTE;
-/** The fridge door sensor joined the shop so long ago. */
 const FRIDGE_DOOR = "device_fridge_door";
 const DOOR_ADDED_AGO = 5 * HOUR;
-/** The devices that only report, so no task appears in their activity. */
 const TAKES_NO_TASK: ReadonlySet<string> = new Set([
   "device_camera",
   "device_cold_units",
   FRIDGE_DOOR,
 ]);
-/** The gateway lost its network for a short time in the night. */
 const OFFLINE_FROM_AGO = 12 * HOUR + 10 * MINUTE;
 const OFFLINE_TO_AGO = 11 * HOUR + 25 * MINUTE;
 
 type DemoMeasure = Readonly<{
   name: string;
   unit: string;
-  /** The value that the device measured so many minutes ago. */
   value: (minutesAgo: number) => number;
 }>;
 
 const wave = (minutesAgo: number, size: number, speed: number): number =>
   Math.round(Math.sin(minutesAgo * speed) * size * 10) / 10;
 
-/** What each device measures. A cobot and a camera measure nothing. */
 function measures(deviceId: string): readonly DemoMeasure[] {
   switch (deviceId) {
     case "device_oven_1":
@@ -278,7 +265,6 @@ function measures(deviceId: string): readonly DemoMeasure[] {
         {
           name: TEXT.temperature,
           unit: "°C",
-          // The oven holds its temperature within a few degrees.
           value: (ago) => 220 + wave(ago, 3, 0.21),
         },
       ];
@@ -287,7 +273,6 @@ function measures(deviceId: string): readonly DemoMeasure[] {
         {
           name: TEXT.temperature,
           unit: "°C",
-          // The deck cools from the minute of the fault.
           value: (ago) =>
             ago * MINUTE >= FAULT_AGO
               ? 220 + wave(ago, 3, 0.17)
@@ -317,7 +302,6 @@ function measures(deviceId: string): readonly DemoMeasure[] {
           value: (ago) => 24 + wave(ago, 0.8, 0.05),
         },
       ];
-    // A gateway sends a sensor's most important reading first.
     case "device_cold_units":
       return [
         {
@@ -335,7 +319,6 @@ function measures(deviceId: string): readonly DemoMeasure[] {
       return [
         {
           name: TEXT.door,
-          // Open for three minutes at a delivery, closed again since.
           unit: "open",
           value: (ago) => (ago >= 41 && ago <= 43 ? 1 : 0),
         },
@@ -355,7 +338,6 @@ function deviceIdOf(path: string): string {
   return path.split("/")[2] ?? "";
 }
 
-/** The newest events of one device, and two hours of what it measured. */
 function activity(path: string): object {
   const now = Date.now();
   const deviceId = deviceIdOf(path);
@@ -427,12 +409,10 @@ function activity(path: string): object {
 
 type DemoSpan = DeviceHistory["devices"][number]["spans"][number];
 
-/** The last 24 hours of the gateway and of each device behind it. */
 function history(shop: DemoShop): DeviceHistory {
   const now = Date.now();
   const from = now - DAY;
   const offline = { from: now - OFFLINE_FROM_AGO, to: now - OFFLINE_TO_AGO };
-  /** A day with the lost connection, and one last state from `since`. */
   const day = (last: DemoSpan["state"] = "ok", sinceAgo = 0): DemoSpan[] => [
     { state: "ok", from, to: offline.from },
     { state: "offline", ...offline },
@@ -456,8 +436,7 @@ function history(shop: DemoShop): DeviceHistory {
               : device.deviceId === "device_proofer"
                 ? day("paused", PAUSE_AGO)
                 : device.deviceId === FRIDGE_DOOR
-                  ? // Its spans start at its record.
-                    [{ state: "ok", from: now - DOOR_ADDED_AGO, to: now }]
+                  ? [{ state: "ok", from: now - DOOR_ADDED_AGO, to: now }]
                   : day(),
           reading:
             measure === undefined
@@ -476,7 +455,6 @@ function history(shop: DemoShop): DeviceHistory {
   };
 }
 
-/** How many gateways and devices the Devices page marks for attention. */
 export function devicesThatNeedAttention(shop: DemoShop): number {
   return devices(shop).devices.filter(({ needsAttention }) => needsAttention)
     .length;

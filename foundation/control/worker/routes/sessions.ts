@@ -45,8 +45,6 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 
 const OIDC_STATE_COOKIE = "pantry_oidc_state";
-// A session lasts seven days from its last use and thirty from its sign-in.
-// The session read renews it at most once an hour, so most reads write nothing.
 const CONTROL_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CONTROL_SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CONTROL_SESSION_RENEWAL_STEP_MS = 60 * 60 * 1000;
@@ -77,10 +75,6 @@ export function matchSessionControlRoute(
   }
 }
 
-/**
- * What the Worker gives to the session routes: the support role of a
- * person, which the Organisation area keeps.
- */
 export type SessionControlParts = Readonly<{
   resolveSupportRole(
     input: Readonly<{ db: GlobalQuerySource; userId: UserId }>,
@@ -118,9 +112,6 @@ async function handleGoogleStart(
   if (request.method !== "GET") {
     return controlError("method_not_allowed", 405);
   }
-  // The state cookie must be set on the origin that receives the callback. A
-  // start on another host, such as a dev server that proxies /v1, would set it
-  // where the callback cannot read it.
   const publicOrigin = new URL(requirePublicOrigin(env.PANTRY_PUBLIC_ORIGIN));
   if (url.host !== publicOrigin.host) {
     const headers = controlHeaders();
@@ -318,7 +309,6 @@ async function handleSession(
   if (!authenticated.ok) {
     return controlSessionError(authenticated.error);
   }
-  // The three reads need only the session's user.
   const userId = authenticated.value.session.userId;
   const [identity, memberships, supportRole, renewal] = await Promise.all([
     resolveUser({ db: env.DB, userId }),
@@ -369,8 +359,6 @@ function controlSessionExpiry(
   );
 }
 
-// The cookies are set again with the new expiry, so the CSRF value must be the
-// session's own: a stale cookie from another path would replace it.
 async function renewSessionOnRead(
   request: Request,
   env: Env,

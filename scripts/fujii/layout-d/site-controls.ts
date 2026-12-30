@@ -7,7 +7,6 @@ const siteViews = {
   Storage: [[-1.57, 1.45, -0.13], [0.2, 1, -2.62], 73],
 };
 function lightPitInterior(s) {
-  // Aim the sun through the street glazing, below the overhead slab.
   const sun = s.lighting.sun;
   sun.position.set(8, 3.6, 2.4);
   sun.color.setHex(0xfff1dd);
@@ -33,7 +32,6 @@ function seatedGuests(shell) {
     .getObjectByName("decor:decor-bench")
     .getObjectsByProperty("name", "movable-chair");
   const guests = [];
-  // A pair in the rear corner and two single guests on the window bench.
   for (const i of [1, 3, 4]) {
     const chair = chairs[i];
     const diner = customer(i * 2, true, 0);
@@ -516,7 +514,6 @@ function positionLevelStudy(s) {
   basin.rotation.y = -0.0624;
 }
 
-// Static reach checks only. The door and tray do not animate between poses.
 function showPitReach(s, name) {
   const { carriage, tool, tray } = s.pitArm;
   s.transferLatch = 0;

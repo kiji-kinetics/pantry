@@ -25,7 +25,6 @@ const MESSAGES = defineMessages({
     runs: (count: number) => `${String(count)} runs`,
     oneOfRuns: (count: number, note: string) =>
       `One of ${String(count)} runs on this day. ${note}`.trim(),
-    /** The words around each bold number of the summary. */
     summary: {
       runs: { before: "", after: " runs" },
       waiting: (count: number) => ({
@@ -72,12 +71,6 @@ type LaneMessages = Readonly<{
   timeline: (typeof TIMELINE_MESSAGES)["en"];
 }>;
 
-// The day of each agent's scheduled runs: the runs that already went, the
-// one that runs now, and the ones still planned for the day. A run that
-// waits for a person is hatched, and a side Case that a run started joins
-// it with a line. The view only shows what the caller gives it; it reads
-// nothing.
-
 export type ScheduledAgent = Readonly<{
   agentId: string;
   name: string;
@@ -87,18 +80,12 @@ export type ScheduledAgent = Readonly<{
 export type ScheduleRun = Readonly<{
   runId: string;
   agentId: string;
-  /** "Daily at 07:00", or "Side Case" for work that a run started. */
   schedule: string;
   title: string;
-  /** When the window opened, or when a planned run will start. */
   at: number;
-  /** When the run ended; null while it runs, waits or is planned. */
   endedAt: number | null;
-  /** "ran" when the run's Case records are not shown to this reader. */
   state: "planned" | "running" | "waiting" | "done" | "failed" | "ran";
-  /** Since when a waiting run waits for a person. */
   waitsSince: number | null;
-  /** The run that started this one, for a side Case. */
   startedBy: string | null;
   caseId: string | null;
 }>;
@@ -135,8 +122,6 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
   const bounds = [period.from, period.to] as const;
   const now = props.now;
   const byAgent = new Map(props.agents.map((agent) => [agent.agentId, agent]));
-  // The first run of a series carries its title; the repeats show only
-  // their suffix, so an hourly schedule fits one lane.
   const seen = new Set<string>();
   const sorted = [...props.runs].sort((left, right) => left.at - right.at);
   const items = (
@@ -152,7 +137,6 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
     seen.add(series);
     const item = runItem(words, run, agent, now, props.onOpenCase);
     const joined = runs.length > 1;
-    // A planned repeat is a mark alone: the key says what grey means.
     return [
       {
         ...item,
@@ -243,8 +227,6 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
         now={now}
         range={range}
         onRange={setRange}
-        // Each lane is one agent and names it, and a run carries the badge of
-        // its lane's agent. The key names only what no lane says.
         legend={
           <TimeLanesKey
             owners={[
@@ -263,7 +245,6 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
   );
 }
 
-/** The run that speaks for its day: a fault before work in progress or done. */
 const STATE_WEIGHT: Record<ScheduleRun["state"], number> = {
   planned: 0,
   ran: 1,
@@ -273,11 +254,6 @@ const STATE_WEIGHT: Record<ScheduleRun["state"], number> = {
   failed: 4,
 };
 
-/**
- * In a week or a month an hourly schedule's marks would touch, so each series
- * joins into one bar for each day. Runs that have happened and planned runs
- * stay apart, because grey says that a run has not happened.
- */
 function runsByDay(runs: readonly ScheduleRun[]): readonly ScheduleRun[][] {
   const days = new Map<string, ScheduleRun[]>();
   for (const run of runs) {

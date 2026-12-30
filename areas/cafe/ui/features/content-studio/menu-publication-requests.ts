@@ -3,21 +3,16 @@ import type { MenuHours } from "@kiji-kinetics/control-api";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { isMenuLanguage, type MenuLanguage } from "@kiji-kinetics/std/language";
 
-/** The publication of the café menu from the Menu Designer (CAFE-01). */
-
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/** A changed or new option price. The draft of the page has the names. */
 export type PublishedOptionPrice = Readonly<{
   groupId: string;
   optionId: string;
-  /** Null for a new option. */
   before: Money | null;
   after: Money;
 }>;
 
 export type MenuPublicationEnd =
-  /** The role of the person asks: an owner or an admin gets the card. */
   | Readonly<{ kind: "asked" }>
   | Readonly<{
       kind: "published";
@@ -27,11 +22,6 @@ export type MenuPublicationEnd =
       priceChanges: readonly PublishedOptionPrice[];
     }>;
 
-/**
- * Publishes one saved revision of the menu draft through its operation
- * (FND-12). `hours` undefined keeps the serving hours of the menu, and null
- * makes the menu all day. A refusal is the error of the operation.
- */
 export async function publishMenuDraft(
   organisationId: string,
   documentRevision: number,

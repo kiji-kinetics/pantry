@@ -1,6 +1,3 @@
-// The parts of the Organisation actor that the actor runtime gives: the
-// admission of one command, the database of the stored placement and the
-// meta record of the Organisation.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {

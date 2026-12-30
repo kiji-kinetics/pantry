@@ -48,18 +48,10 @@ import {
   type StoredFloorLayout,
 } from "./floor-layouts";
 
-/**
- * Plan 107 (Phase 2): Named customer scenarios (`kitchen_scenario` +
- * `kitchen_scenario_revision` + R2 `bakery-scenarios/<orgId>/<digest>`),
- * legacy entity-plane scenario one-way import (D8), bounded Tier-1 sweeps
- * (up to 16 variants), and Plan 86 Costs & margins simulation projection.
- */
-
 const MAX_SCENARIO_BYTES = 1024 * 1024;
 const SCENARIO_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/u;
 const DEFAULT_HOURLY_LABOR_MINOR = 1_400;
 const DEFAULT_ELECTRICITY_RATE_MINOR = 32;
-// Each delete refusal has its Japanese in `KITCHEN_SCENARIO_TEXTS` (Plan 101).
 const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 function bakeryScenarioPrefix(organisationId: OrganisationId): string {
@@ -226,11 +218,6 @@ type CustomerScenarioRevisionList = Readonly<{
   revisions: readonly KitchenScenarioRevisionSummary[];
 }>;
 
-/**
- * Lists saved revisions of one customer scenario (newest first, up to
- * `limit`), enriched with compact summary metadata. Each one is a read of its
- * stored JSON snapshot.
- */
 export async function listCustomerScenarioRevisions(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -318,11 +305,6 @@ export async function listCustomerScenarioRevisions(
   };
 }
 
-/**
- * Restores a historical scenario revision by appending it as a new revision
- * (`current_revision + 1`) so history stays append-only. Refreshes
- * `floorLayoutDigest` to the current stored layout digest before admission.
- */
 export async function restoreCustomerScenarioRevision(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -429,7 +411,6 @@ export async function restoreCustomerScenarioRevision(
   );
 }
 
-/** A save. `changed` false: the store had this document, and no version is new. */
 export type SavedCustomerScenario = StoredCustomerScenario &
   Readonly<{ changed: boolean }>;
 
@@ -495,7 +476,6 @@ export async function saveCustomerScenario(
     };
   }
 
-  // Compile & admit before storing so invalid schedules never persist.
   const compiled = await compileCustomerScenario(
     document,
     storedLayout.document,
@@ -611,7 +591,6 @@ export async function saveCustomerScenario(
     };
   }
 
-  // The same document again writes nothing: no version is new.
   if (existing.current_digest === digest)
     return {
       ok: true,
@@ -707,10 +686,6 @@ export type CustomerScenarioDeleteError = Readonly<{
   message: string;
 }>;
 
-/**
- * Deletes one customer scenario and its revision rows at `expectedRevision`,
- * removing its stored JSON bodies from R2.
- */
 export async function deleteCustomerScenario(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -808,19 +783,12 @@ export async function deleteCustomerScenario(
     };
   }
   const prefix = bakeryScenarioPrefix(organisationId);
-  // Each body digest hashes the canonical document including scenarioId, so no
-  // other scenario shares these R2 keys.
   await Promise.all(
     [...digests].map((digest) => env.ARCHIVE.delete(prefix + digest)),
   );
   return { ok: true, value: { summary: mapScenarioSummary(row) } };
 }
 
-/**
- * Plan 107 D8: one-way importer converting a legacy `ScenarioCopy`
- * (`bakery_scenario` entity-plane shape) into a tenant `FloorLayoutDocument`
- * + `CustomerScenarioDocument` persisted in `kitchen_scenario`.
- */
 export async function importLegacyScenarioToKitchenScenario(
   input: Readonly<{
     env: Pick<Env, "ARCHIVE">;
@@ -1033,7 +1001,6 @@ type ScenarioCostOverview = Pick<
   "currency" | "products" | "costPlan"
 >;
 
-/** The overview of a shop with no prices: the projection takes its defaults. */
 const NO_COST_OVERVIEW: ScenarioCostOverview = {
   currency: "JPY",
   products: [],
@@ -1045,10 +1012,6 @@ const NO_COST_OVERVIEW: ScenarioCostOverview = {
   },
 };
 
-/**
- * The prices of the shop for a projection, and where they come from. `none`:
- * the shop has no commerce. `unavailable`: its commerce did not answer.
- */
 async function resolveOptionalCostOverview(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -1151,7 +1114,6 @@ function extractCostProjectionFromRun(
     }
   }
 
-  // Produced pieces per destination from report.reported.
   const producedByDestination = new Map<string, number>();
   for (const entry of report.reported) {
     const destId = String(entry.destination);
@@ -1161,7 +1123,6 @@ function extractCostProjectionFromRun(
     );
   }
 
-  // Demanded batches per workflow from demand.arrivals.
   const demandedBatchesByWf = new Map<string, number>();
   for (const arrival of scenarioDoc.demand.arrivals) {
     demandedBatchesByWf.set(
@@ -1192,7 +1153,6 @@ function extractCostProjectionFromRun(
       };
     });
 
-  // Compute late orders and max wait via semantic destinations + SLA.
   const lateFindings = lateOrders(
     report.view,
     report.scenario,
@@ -1324,10 +1284,6 @@ function refusedSweepVariant(
   };
 }
 
-/**
- * Plan 107 Phase 2: runs up to 16 scenario variants on the Tier-1 recorded
- * engine in one bounded request and returns a structured comparison matrix.
- */
 export async function runCustomerScenarioSweep(
   input: Readonly<{
     env: Env;
@@ -1468,10 +1424,6 @@ export async function runCustomerScenarioSweep(
   };
 }
 
-/**
- * Projects a saved customer scenario's baseline Tier-1 run directly into Plan 86
- * Costs & margins (for the Simulated scenario overlay). It writes nothing.
- */
 export async function projectCustomerScenarioToCosts(
   input: Readonly<{
     env: Env;
@@ -1484,7 +1436,6 @@ export async function projectCustomerScenarioToCosts(
   Result<
     Readonly<{
       projection: SimulationCostProjection;
-      /** `shop`: the prices of the shop. Else the projection has default prices. */
       prices: "shop" | "none" | "unavailable";
     }>,
     CustomerScenarioError

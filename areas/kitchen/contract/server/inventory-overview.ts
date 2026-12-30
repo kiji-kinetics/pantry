@@ -30,11 +30,6 @@ export function inventoryQuantity(quantity: Quantity): string {
 
 const NO_PHOTOS: ProductPhotos = { revision: 0, items: [] };
 
-/**
- * The public address where one storefront of a merchant serves its images,
- * with no "/" at the end. A buyer's browser reads an image there. This is
- * the one place that builds this address.
- */
 export function storefrontMediaBase(
   commerceBase: string,
   merchantId: string,
@@ -44,11 +39,6 @@ export function storefrontMediaBase(
   return `${base}/v1/public/merchants/${encodeURIComponent(merchantId)}/storefronts/${encodeURIComponent(storefrontId)}/media`;
 }
 
-/**
- * Each product's photos, at the address of the shop's first storefront.
- * Undefined when the engine's address is unknown, the shop has no storefront,
- * or a read fails: a list then shows its rows without photos.
- */
 export async function readShopProductPhotos(
   client: Pick<CommerceAdminClient, "listMedia" | "listStorefrontIds">,
   merchantId: string,
@@ -69,10 +59,6 @@ export async function readShopProductPhotos(
     : undefined;
 }
 
-/**
- * Each product's photos in the shop's order. A buyer reads the same public
- * address, so the Portal shows the bytes that the shop's catalog names.
- */
 export function productPhotos(
   library: CommerceMediaLibraryV1,
   publicImageBase: string,
@@ -208,8 +194,6 @@ export function connectedStockOverview(
         lots: stockLots(snapshot, row.inventoryItemId, row.locationId),
       });
     }
-    // Stock of an archived product is no longer a product on sale, and its
-    // link is not missing.
     if (!mapped && !archived)
       result.push({
         ...row,
@@ -314,10 +298,6 @@ function productEntry(
   return [product.id, product];
 }
 
-/**
- * The offer of each variant that a storefront can show: an active product and
- * variant with a listed offer on an ecommerce channel.
- */
 export function saleOffers(
   resources: Pick<
     CommerceResourcesV1,

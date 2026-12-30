@@ -18,7 +18,6 @@ export type FloorMeasurement3DInput = Readonly<{
 }>;
 
 function noopRaycast(): void {
-  /* Measurement overlays never intercept pointer selection or drag rays. */
 }
 
 type StyleBucket = "architecture" | "furniture" | "clearance" | "selected";
@@ -88,10 +87,8 @@ function appendDimensionGeometry(target: number[], dim: DimensionLine): void {
   const uz = dz / len;
   const y = dim.y;
 
-  // Main dimension line
   appendSegment(target, dim.p1x, y, dim.p1z, dim.p2x, y, dim.p2z);
 
-  // Witness / extension lines with architectural overshoot
   const ext1 = Math.hypot(dim.p1x - dim.ax, dim.p1z - dim.az);
   const overshoot = 0.045;
   if (ext1 > 0.015) {
@@ -117,7 +114,6 @@ function appendDimensionGeometry(target: number[], dim: DimensionLine): void {
       dim.p2z + ez * overshoot,
     );
   } else {
-    // Endpoint perpendicular caps for direct clearance gaps (no offset)
     const cap = 0.055;
     const nx = -uz;
     const nz = ux;
@@ -141,7 +137,6 @@ function appendDimensionGeometry(target: number[], dim: DimensionLine): void {
     );
   }
 
-  // 45° architectural diagonal slash ticks at both ends
   const tick = dim.kind === "room" ? 0.068 : 0.052;
   const nx = -uz;
   const nz = ux;
@@ -234,12 +229,6 @@ function createLabelTexture(
   return { texture, aspect: width / height };
 }
 
-/**
- * Renders architectural CAD-style dimension lines and crisp `mm` sprites
- * inside a Three.js bakery scene. Reuses cached label textures across updates
- * so dragging or rotating furniture updates smoothly with zero allocations
- * for unchanged dimensions.
- */
 export class FloorMeasurements3D {
   readonly root = new THREE.Group();
   private readonly textureCache = new Map<string, LabelTextureEntry>();
@@ -281,11 +270,6 @@ export class FloorMeasurements3D {
     };
   }
 
-  /**
-   * Disables depth testing on labels when looking near straight top-down so
-   * wall caps and counter overhangs never clip `mm` text, while restoring
-   * depth occlusion during angled 3D orbit so rear labels stay behind walls.
-   */
   syncCamera(camera: THREE.Camera): void {
     if (!this.root.visible) return;
     camera.getWorldDirection(this.cameraDir);

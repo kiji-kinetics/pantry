@@ -1,20 +1,3 @@
-// Who asks and who decides (FND-12) for the two changes of the café menu that
-// buyers pay by: the publication of the menu and the price of an item. An
-// operator asks, on the page and through the chat agent, and an owner or an
-// admin decides on a card. The press of an owner or an admin on the page is
-// the decision.
-//
-// The journey runs on the production Worker and Commerce. An operator
-// presses Publish: nothing goes live, a second press makes no second card,
-// and the card waits for the owner and the admin. The two operators and a
-// viewer have no card and cannot answer it. That operator then loses the
-// role: the admin's allow stops, and nothing goes live. A second operator
-// asks the chat agent, which tells that an owner or an admin decides. The
-// admin allows that card, and a guest of the shop reads the menu. An admin
-// who presses Publish publishes at once. The operator then asks the agent for
-// a new price of an item: buyers pay the old price until the owner allows
-// the card. Only the model answers from a script.
-// The artifact is `output/operations/cafe-menu-roles.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -106,7 +89,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
       hours: { kind: "keep" },
     });
 
-  // The owner puts two products of the shop on the menu draft.
   const stock = await providerClient().readStockSnapshot(MERCHANT_ID);
   if (!stock.ok) throw new Error(JSON.stringify(stock.error));
   const drafted = await operate(fixture, owner, "menu_draft.edit", {
@@ -125,16 +107,12 @@ async function cafeMenuRolesJourney(): Promise<void> {
   const { revision } = await readMenuDraftAs(base, owner.session);
   expect(await liveMenu()).toBeUndefined();
 
-  // 1. An operator presses Publish. The answer is a card that waits, and
-  //    nothing is live. A second press makes no second card.
   const asked = await publish(staff, revision);
   expect(asked.status, JSON.stringify(asked.body)).toBe(202);
   expect(asked.body).toMatchObject({ decision: { level: 3 } });
   expect((await publish(staff, revision)).status).toBe(202);
   expect(await liveMenu()).toBeUndefined();
 
-  // 2. The card waits for the owner and for the admin, with what goes on
-  //    the menu. The two operators and the viewer have no card.
   const [pageCard, ...others] = await waitingOperations(fixture, admin);
   expect(others).toEqual([]);
   expect(pageCard).toMatchObject({
@@ -156,7 +134,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   for (const person of [staff, barista, viewer])
     expect(await waitingOperations(fixture, person)).toEqual([]);
 
-  // 3. An operator, the operator who asked and a viewer cannot answer it.
   const refusedAnswers: number[] = [];
   for (const person of [barista, staff, viewer]) {
     const answer = await decideOperation(fixture, person, pageCard, "allow");
@@ -166,8 +143,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   }
   expect(await liveMenu()).toBeUndefined();
 
-  // 4. The operator who asked is a viewer now. The admin allows the card:
-  //    the step stops, and nothing is live.
   await setRole(fixture, staff, "viewer");
   const stopped = await decideOperation(fixture, admin, pageCard, "allow");
   expect(stopped.status, JSON.stringify(stopped.body)).toBe(409);
@@ -175,8 +150,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   expect(await liveMenu()).toBeUndefined();
   expect(await waitingOperations(fixture, owner)).toEqual([]);
 
-  // 5. The second operator asks the chat agent. The agent learns that the
-  //    step waits for an owner or an admin, and the operator has no card.
   scripts.PUBLISH = {
     tool: "cafe_menu_publish",
     args: { documentRevision: revision, hours: { kind: "keep" } },
@@ -199,8 +172,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   expect(await waitingOperations(fixture, barista)).toEqual([]);
   expect(await liveMenu()).toBeUndefined();
 
-  // 6. The admin allows the card of the agent. A guest of the shop reads the
-  //    menu.
   const [agentCard] = await waitingOperations(fixture, admin);
   if (agentCard === undefined) throw new Error("No card of the agent");
   expect(agentCard.id).not.toBe(pageCard.id);
@@ -215,17 +186,12 @@ async function cafeMenuRolesJourney(): Promise<void> {
     [...ITEMS].sort(),
   );
 
-  // 7. The admin presses Publish: the press is the decision, and the menu
-  //    has its next revision at once.
   const pressed = await publish(admin, revision);
   expect(pressed.status, JSON.stringify(pressed.body)).toBe(200);
   expect(pressed.body).toMatchObject({ outcome: { revision: 2, entries: 2 } });
   expect((await liveMenu())?.revision).toBe(2);
   expect(await waitingOperations(fixture, owner)).toEqual([]);
 
-  // 8. The operator asks the agent for a new price of an item. Buyers pay
-  //    the old price until the owner allows the card. An operator cannot
-  //    answer it.
   const tea = (await liveMenu())?.entries.find(
     (entry) => entry.menuEntryId !== "",
   );
@@ -278,8 +244,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   });
   expect(await priceNow()).toBe(NEW_PRICE);
 
-  // 9. The owner asks the agent for a deal on the same item, and allows the
-  //    own card: the boards keep the earlier price beside the new one.
   scripts.DEAL = {
     tool: "menu_item_price_change",
     args: {
@@ -349,7 +313,6 @@ async function cafeMenuRolesJourney(): Promise<void> {
   expect(artifact.status).toBe(200);
 }
 
-/** The role of a member from now on, as the Members page sets it. */
 async function setRole(
   { organisationId }: MemoryFixture,
   person: Member,

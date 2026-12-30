@@ -5,7 +5,6 @@ const MESSAGES = defineMessages({
   en: {
     archiveWorkspace: "Archive workspace",
     confirmation: "Archive workspace confirmation",
-    /** The text around the Organisation name that the person types. */
     typeName: { before: "Type ", after: " to confirm" },
     confirmArchive: "Confirm archive",
     cancel: "Cancel",
@@ -19,20 +18,11 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The "Archive workspace" button and its typed confirmation: the person types
- * the Organisation name before the archive button enables.
- */
 export function ArchiveConfirm(props: {
   readonly organisationName: string;
   readonly busy: boolean;
   readonly onArchive: () => Promise<void>;
-  /** The text of the button that archives. Default: "Confirm archive". */
   readonly confirmLabel?: string;
-  /**
-   * The language of the text: the caller passes `useLanguage()`. A contract
-   * reads no Portal state, so the component does not read it itself.
-   */
   readonly language: Language;
 }): React.ReactNode {
   const messages = MESSAGES[props.language];

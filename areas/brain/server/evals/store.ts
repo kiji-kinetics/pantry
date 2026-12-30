@@ -40,10 +40,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 
 declare const evalRevisionBrand: unique symbol;
 
-/**
- * One stored revision with the restrictions its evidence and author
- * contributed. Only this module's reads produce one.
- */
 export type EvalRevision = EvalRevisionView &
   Readonly<{
     flowLabel: FlowLabel;
@@ -57,11 +53,6 @@ export type Eval = Readonly<{
   revisions: readonly EvalRevision[];
 }>;
 
-/**
- * One command against the store. A proposal carries its author and the joined
- * label; a decision carries the person who made it. Pantry proposes a new
- * Eval, a person revises an existing one, and only a person decides.
- */
 export type EvalStoreCommand = Readonly<{
   commandId: string;
   expectedRevision: number;
@@ -70,7 +61,6 @@ export type EvalStoreCommand = Readonly<{
     | Readonly<{
         kind: "propose";
         evalId: string | null;
-        /** The identity a new Eval takes. Ignored when `evalId` is set. */
         newEvalId: string;
         content: EvalContent;
         author: EvalAuthor;
@@ -92,7 +82,6 @@ export type EvalStoreCommand = Readonly<{
 
 export type EvalCommandError = Readonly<{ code: EvalCommandErrorCode }>;
 
-/** An Eval as it crosses the Actor boundary, each label in canonical form. */
 export type SerializedEval = Readonly<{
   evalId: string;
   headRevision: number;
@@ -111,7 +100,6 @@ type EvalCommandInput = Readonly<{
   requestDigest: string;
   now: number;
   command: EvalStoreCommand;
-  /** The revision `checkEvalReviewLabel` held the command's label to. */
   inheritedRevision: number | null;
 }>;
 
@@ -125,27 +113,19 @@ type RevisionRow = Readonly<{
   state_json: string;
 }>;
 
-/**
- * One settled run with the restrictions of everything its tasks observed.
- * The label joins the Eval revision's label with each task's turn label.
- */
 export type StoredEvalRunResult = Readonly<{
   result: EvalRunResult;
   flowLabel: FlowLabel;
 }>;
 
-/** A settled run as it crosses the Actor boundary: its stored text. */
 export type SerializedEvalRunResult = Readonly<{
   resultJson: string;
   flowLabelJson: string;
 }>;
 
-/** How many Evals may be in use or wait for review at one time. */
 const MAX_EVALS = 200;
-/** How many Evals of any state one Organisation keeps. It bounds storage. */
 const MAX_EVAL_RECORDS = 2_000;
 const MAX_REVISIONS = 100;
-/** How many settled runs one Eval keeps. The oldest beyond it are dropped. */
 const MAX_RUN_RESULTS = 50;
 
 export function createEvalSchema(sql: SqlStorage): void {
@@ -164,7 +144,6 @@ export function createEvalSchema(sql: SqlStorage): void {
     state_json TEXT NOT NULL CHECK (json_valid(state_json) AND json_extract(state_json, '$.kind') = state),
     PRIMARY KEY (organisation_id, eval_id, revision)
   )`);
-  // An Eval has at most one accepted revision and one candidate under review.
   sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS eval_revision_accepted
     ON eval_revision (organisation_id, eval_id) WHERE state = 'accepted'`);
   sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS eval_revision_candidate
@@ -174,7 +153,6 @@ export function createEvalSchema(sql: SqlStorage): void {
     receipt_json TEXT NOT NULL CHECK (json_valid(receipt_json)),
     PRIMARY KEY (organisation_id, command_id)
   )`);
-  // Only a settled run is kept here. A run in progress lives with its Case.
   sql.exec(`CREATE TABLE IF NOT EXISTS eval_run_result (
     organisation_id TEXT NOT NULL, run_id TEXT NOT NULL, eval_id TEXT NOT NULL,
     eval_revision INTEGER NOT NULL CHECK (eval_revision > 0),
@@ -187,11 +165,6 @@ export function createEvalSchema(sql: SqlStorage): void {
     ON eval_run_result (organisation_id, eval_id, settled_at)`);
 }
 
-/**
- * Records one settled run against the exact Eval revision it tried. The same
- * result recorded again changes nothing, and a different result under the
- * same run identity is refused.
- */
 export async function settleEvalRunResult(
   input: Readonly<{
     sql: SqlStorage;
@@ -270,7 +243,6 @@ function recordRunResult(
   return { ok: true, value: { kind: "recorded" } };
 }
 
-/** The settled runs of one Eval, newest first, each with its label. */
 export function listEvalRunResults(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -292,7 +264,6 @@ export function listEvalRunResults(
     }));
 }
 
-/** Verifies a settled run read from its Actor. Null means it is not used. */
 export async function restoreSerializedEvalRunResult(
   raw: SerializedEvalRunResult,
 ): Promise<StoredEvalRunResult | null> {
@@ -303,24 +274,12 @@ export async function restoreSerializedEvalRunResult(
     : { result, flowLabel: flowLabel.value };
 }
 
-/**
- * Applies one command atomically. Repeating a command returns its first
- * receipt, and reusing its identity for a different request is a conflict.
- */
 export function applyEvalCommand(
   input: EvalCommandInput,
 ): Result<EvalCommandReceipt, EvalCommandError> {
   return input.transaction(applyCommand.bind(null, input));
 }
 
-/**
- * Turns one request into a store command. The caller has already
- * authenticated `principal` and, for a proposal or a revision, joined
- * `flowLabel` from the evidence and the revision it inherits from.
- *
- * An agent sends only a new Eval: `{ commandId, content }`. A person sends an
- * `EvalCommand` about an existing one.
- */
 export async function prepareEvalCommand(
   input: Readonly<{ principal: unknown; body: unknown; flowLabel: unknown }>,
 ): Promise<
@@ -332,7 +291,6 @@ export async function prepareEvalCommand(
   const principal = parseEvalAuthor(input.principal);
   if (principal === null) return failure("eval_invalid");
   if (principal.kind === "agent") {
-    // Revising and deciding belong to a person on the review surface.
     if (parseEvalCommand(input.body) !== null)
       return failure("eval_reviewer_required");
     const proposal = parseAgentProposal(input.body);
@@ -402,14 +360,6 @@ export async function prepareEvalCommand(
   };
 }
 
-/**
- * A person's revision keeps every restriction of the revision it inherits
- * from: the candidate under review, or the accepted revision it proposes to
- * replace. The store checks this itself: a label that drops one of that
- * revision's policies is refused whoever assembled it. The result names the
- * revision the label was held to, and the command applies only while that is
- * still the revision it inherits from.
- */
 export async function checkEvalReviewLabel(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -418,8 +368,6 @@ export async function checkEvalReviewLabel(
   const { command } = prepared;
   if (command.kind !== "propose" || command.evalId === null)
     return { ok: true, value: null };
-  // A command already applied is answered from its receipt. The Eval has
-  // moved on since, so there is no current revision to hold its label to.
   const replayed = replayEvalCommand({
     sql,
     organisationId,
@@ -461,7 +409,6 @@ export function serializeEval(stored: Eval): SerializedEval {
   };
 }
 
-/** Rebuilds an Eval from its Actor-boundary form, verifying every label. */
 export async function restoreSerializedEval(
   organisationId: OrganisationId,
   raw: unknown,
@@ -516,10 +463,6 @@ function replayEvalCommand(
   return { ok: true, value: receipt };
 }
 
-/**
- * The receipt an applied command left, whatever a later request under the
- * same identity carries. It lets a repeated run name the first result.
- */
 export function readEvalCommandReceipt(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -620,7 +563,6 @@ function propose(
 ): Result<EvalCommandReceipt, EvalCommandError> {
   const { sql, organisationId } = input;
   if (command.evalId === null) {
-    // Pantry opens an Eval. A person's words reach one only as a revision.
     if (command.author.kind !== "agent")
       return failure("eval_reviewer_required");
     if (command.expectedRevision !== 0) return failure("eval_invalid");
@@ -652,14 +594,12 @@ function propose(
   if (head === null) return failure("eval_unavailable");
   if (head !== command.expectedRevision) return failure("eval_conflict");
   if (head >= MAX_REVISIONS) return failure("eval_capacity_exceeded");
-  // The revision keeps the audience of the one its label was held to.
   if (
     input.inheritedRevision === null ||
     reviewBase(sql, organisationId, command.evalId, head) !==
       input.inheritedRevision
   )
     return failure("eval_conflict");
-  // A revision tries the same agent from the same origin as the one it edits.
   const inherited = readRevisionContent(
     sql,
     organisationId,
@@ -678,7 +618,6 @@ function propose(
     command.evalId,
     head,
   );
-  // The earlier candidate stays in history as revised.
   if (headState.kind === "candidate")
     writeRevisionState(sql, organisationId, command.evalId, head, {
       kind: "rejected",
@@ -698,12 +637,6 @@ function propose(
   return receipt(command, command.evalId, next, next, "candidate");
 }
 
-/**
- * The Evals that count against the limit: each has an accepted revision or a
- * candidate under review. A declined or revoked Eval keeps its history and
- * leaves room for another. It cannot return: a revision needs a candidate or
- * an accepted revision to build on.
- */
 function evalsInUse(sql: SqlStorage, organisationId: string): number {
   return (
     sql
@@ -732,7 +665,6 @@ function decide(
     case "accept": {
       if (state.kind !== "candidate") return failure("eval_conflict");
       const current = readAcceptedRevision(sql, organisationId, evalId);
-      // Supersede first: the store allows one accepted revision at a time.
       if (current !== null)
         writeRevisionState(sql, organisationId, evalId, current.revision, {
           kind: "superseded",
@@ -857,10 +789,6 @@ function readRevisionContent(
   return content;
 }
 
-/**
- * The revision a person's revision inherits its audience from: the candidate
- * under review, or else the accepted revision it proposes to replace.
- */
 function reviewBase(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -948,7 +876,6 @@ function parseRevisionRow(row: RevisionRow): EvalRevisionView | null {
       };
 }
 
-// A parsed view and its verified label are the only source of a stored revision.
 function storedRevision(
   view: EvalRevisionView,
   flowLabel: FlowLabel,
@@ -1004,12 +931,6 @@ function failure(code: EvalCommandErrorCode): Result<never, EvalCommandError> {
   return { ok: false, error: { code } };
 }
 
-/**
- * The Cases of `caseIds` that a revision of an Eval cites, as evidence or
- * as its source (Plan 112). Each revision counts: a reader sees the Eval
- * only while each Case that a revision cites opens. The erase of a chat
- * keeps such a Case.
- */
 export function readEvalCitedCaseIds(
   sql: SqlStorage,
   organisationId: OrganisationId,

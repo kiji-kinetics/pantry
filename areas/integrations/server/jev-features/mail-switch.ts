@@ -14,11 +14,6 @@ import {
   type TypeSafeAuthority,
 } from "@kiji-kinetics/agent/typesafe/authority";
 
-/**
- * The Mail classification switch writes `mail_classification_eligibility`, the
- * record that the classifier already checks (Plan 88 section 2). There is no
- * second record of the switch.
- */
 const SWITCH_REVIEW_MS = 10 * 365 * 24 * 60 * 60 * 1_000;
 
 type JevMailSource = Readonly<{
@@ -27,7 +22,6 @@ type JevMailSource = Readonly<{
   sourcePin: string;
 }>;
 
-/** Each active Gmail mailbox that Jev can sort. */
 async function listJevMailSources(
   input: Readonly<{ db: OrganisationDatabase; organisationId: OrganisationId }>,
 ): Promise<readonly JevMailSource[]> {
@@ -82,7 +76,6 @@ export async function jevMailCoverage(
   return covered;
 }
 
-/** Turns mail classification on for every current mailbox, under one authority. */
 export async function enableJevMailClassification(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -123,7 +116,6 @@ export async function enableJevMailClassification(
   return sources.length;
 }
 
-/** Turns mail classification off: no new call passes the eligibility check. */
 export async function disableJevMailClassification(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -140,10 +132,6 @@ export async function disableJevMailClassification(
     .run();
 }
 
-/**
- * Moves the switch to a new authority when the Organisation connects or
- * removes its own key: each mailbox that was on stays on.
- */
 export async function repinJevMailClassification(
   input: Readonly<{
     db: OrganisationDatabase;

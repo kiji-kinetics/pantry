@@ -1,12 +1,3 @@
-// Plan 77 step 2: staff take an edited order's balance outside a payment
-// provider. Rin's order grows by a large tin; Rin opens the balance link but
-// pays by bank transfer instead, and staff record it. The order owes
-// nothing, can be made ready, and Rin's open balance checkout can no longer
-// take a card payment. While Sora is paying a balance by card, staff cannot
-// record the same money. Tom pays his balance in cash and cancels: the card
-// payment goes back through the provider and staff return the cash. Set
-// ORDER_MANUAL_BALANCE_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type {
   RecordCommerceOrderManualPaymentV1,
   CommerceAdminClient,
@@ -47,7 +38,6 @@ async function manualBalances(): Promise<void> {
     const staff = new BalanceDesk(admin);
     await staff.createTea();
 
-    // Rin orders a small tin (1,320 yen); staff add a large tin by phone.
     const rin = await Buyer.start(buyer, "rin");
     const rinOrder = await rin.buyLines([catalogLine(SMALL_SENCHA)]);
     const rinPlacement = rin.lastPlacement;
@@ -56,7 +46,6 @@ async function manualBalances(): Promise<void> {
     expect((await staff.changes(rinOrder)).balance.outstanding).toEqual(
       jpy(1_980),
     );
-    // Rin opens the balance link, then pays by bank transfer instead.
     const link = await required(
       buyer.openOrderBalance(
         merchantId,
@@ -91,7 +80,6 @@ async function manualBalances(): Promise<void> {
         resource: { kind: "commerce_order", id: rinOrder, revision: 3 },
       },
     });
-    // The same request again answers with the same receipt.
     expect(
       await staff.record("rin_transfer", rinOrder, 2, 1_980, transfer),
     ).toMatchObject({ outcome: "replayed" });
@@ -103,8 +91,6 @@ async function manualBalances(): Promise<void> {
     const payment = rinChanges.changes.at(-1);
     expect(payment).toMatchObject({ kind: "payment", amount: jpy(1_980) });
     expect(payment).not.toHaveProperty("checkoutId");
-    // Rin's open balance checkout can no longer take a card payment, and the
-    // link has nothing left to pay.
     const linkPayment = await new Buyer(
       buyer,
       "rin_link",
@@ -125,7 +111,6 @@ async function manualBalances(): Promise<void> {
       outcome: "applied",
     });
 
-    // Sora is paying a balance by card; staff cannot record the same money.
     const sora = await Buyer.start(buyer, "sora");
     const soraOrder = await sora.buyLines([catalogLine(SMALL_SENCHA)]);
     const soraPlacement = sora.lastPlacement;
@@ -150,7 +135,6 @@ async function manualBalances(): Promise<void> {
       rejectedWith({ field: "orderBalance.paymentPending" }),
     );
 
-    // Tom pays his balance in cash, then cancels: both payments go back.
     const tom = await Buyer.start(buyer, "tom");
     const tomOrder = await tom.buyLines([catalogLine(SMALL_SENCHA)]);
     await staff.addLargeTin("tom", tomOrder);
@@ -275,7 +259,6 @@ class BalanceDesk extends StaffDesk {
     );
   }
 
-  /** Cancels the order, naming the payment that its checkout took. */
   async cancel(orderId: string): Promise<CommerceMutationResultV1> {
     const changes = await this.changes(orderId);
     const later = new Set(

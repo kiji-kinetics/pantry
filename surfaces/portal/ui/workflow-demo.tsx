@@ -23,13 +23,6 @@ import { showPhysicsEvidence } from "@kiji-kinetics/production-simulation/runs/p
 import "./styles.css";
 import "./workflow-demo.css";
 
-// The public workflow simulator: the Kitchen page in a sample Portal frame,
-// with no sign-in and no account data. The Worker serves it at
-// /workflow-simulator, /bakery, /floor-plans and ?demo=1 (bootstrap.tsx), and
-// the development fixture dev/workflow-preview.tsx mounts it at
-// /workflow-preview.html. Its chat pane links to /workflow-preview.html.
-
-/** Shows the physics diagnostics when the address asks for them (?evidence). */
 export function showRequestedPhysicsEvidence(search: string): void {
   if (new URLSearchParams(search).has("evidence")) showPhysicsEvidence();
 }

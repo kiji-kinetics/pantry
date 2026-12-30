@@ -1,10 +1,6 @@
 import { assertNever } from "@kiji-kinetics/std";
 import type { Read, ReadAnswer } from "./read";
 
-/**
- * Why a read gave nothing, in words for a model. `flow` is the sentence of
- * the caller for content that may not go where the answer goes.
- */
 export function readRefusal(
   read: Pick<Read, "role">,
   answer: Exclude<ReadAnswer, { kind: "found" }>,

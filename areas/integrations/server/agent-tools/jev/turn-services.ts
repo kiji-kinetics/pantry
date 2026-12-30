@@ -14,7 +14,6 @@ import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/sessi
 import { readJevFeaturesForEmbeddedHarness } from "./handlers";
 import type { JevToolServices } from "./services";
 
-/** What a turn gets for the Jev settings tools. */
 export function jevToolServices(
   turn: ToolTurnContext,
   stageConfigurationDraft: StageConfigurationDraft,
@@ -29,11 +28,6 @@ export function jevToolServices(
   };
 }
 
-/**
- * Plan 88: stages a change to one Jev switch, for the admin who asked to
- * approve on a card. Turning a switch on sends new data to TypeSafe, so a
- * person approves each change, and only an admin may, as on Settings › Jev.
- */
 async function proposeJevFeatureForEmbeddedHarness(
   context: SessionToolContext,
   stageConfigurationDraft: StageConfigurationDraft,

@@ -1,8 +1,3 @@
-// Plan 78 step 2: the payment dispute records that
-// packages/commerce-client reads in src/payment-dispute.ts. Each
-// schema follows its hand-written reader: exact keys, text of at most 255
-// characters, RFC 3339 timestamps kept as written, and a response due after
-// the dispute was observed, compared to the nanosecond.
 import { Type, type Static } from "typebox";
 import { boundedTextSchema } from "./fields.ts";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
@@ -44,7 +39,6 @@ function timestampNanoseconds(timestamp: string): bigint {
   );
 }
 
-/** Exact `{ amountMinor, currency }` with an amount above zero. */
 const disputeMoneySchema = Type.Unsafe<Money>(
   ReadonlyStrictObject({
     amountMinor: PositiveInteger,
@@ -52,7 +46,6 @@ const disputeMoneySchema = Type.Unsafe<Money>(
   }),
 );
 
-/** At most 2,048 characters each, each reference once. */
 const evidenceReferencesSchema = Type.Refine(
   Type.Array(boundedTextSchema(2_048)),
   hasDistinctReferences,
@@ -119,7 +112,6 @@ const observeCommercePaymentDisputeV1Schema = ReadonlyStrictObject({
   lifecycle: lifecycleSchema,
 });
 
-/** The command with its evidence references each named once. */
 const observePaymentDisputeSchema = Type.Refine(
   observeCommercePaymentDisputeV1Schema,
   hasDistinctEvidence,
@@ -149,14 +141,9 @@ const wirePaymentDisputeSchema = Type.Unsafe<PaymentDispute>(
   }),
 );
 
-/**
- * The merchant's disputes (Plan 98): those that need an answer or wait for
- * the card network first, then the closed ones, the newest first.
- */
 const commercePaymentDisputesV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.payment-disputes.v1"),
   merchantId: text,
-  /** True when the merchant has more disputes than this read returns. */
   truncated: Type.Boolean(),
   disputes: ImmutableArray(wirePaymentDisputeSchema),
 });
@@ -164,7 +151,6 @@ export type CommercePaymentDisputesV1 = Static<
   typeof commercePaymentDisputesV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCommercePaymentDisputesV1 = wireRecordParser(
   commercePaymentDisputesV1Schema,
 );

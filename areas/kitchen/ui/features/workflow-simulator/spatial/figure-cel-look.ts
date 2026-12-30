@@ -1,43 +1,21 @@
 import * as THREE from "three";
 
-/**
- * The drawn look of a figure: two cel tones with painted accents, one ink line
- * round each part, and a painted face.
- *
- * A figure file names its materials (`mat_skin`, `mat_face`, `mat_face_blink`,
- * `mat_ink`, …) and gives each mesh the width of its ink line as the glTF extra
- * `outline` (metres, 0 for none) and, when the line is not ink-coloured, its
- * colour as `outline_color`. Hair in a new colour gets a line in that colour
- * (`hairLineColor`). The look does not depend on the lights of the scene: a
- * figure has the same colours in each scene and at each time of day.
- */
-
-/** Toward the light of the drawn look, in world space. */
 const CEL_LIGHT = new THREE.Vector3(-0.6, 0.65, 0.46).normalize();
-/** The shadow tone of a colour is the colour times a warm tint. Skin has a lighter one. */
 const CLOTH_SHADE = new THREE.Color("#D3B5A5");
 const SKIN_SHADE = new THREE.Color("#ECC3B1");
 const INK_COLOR = "#4A362B";
 const DEFAULT_INK_WIDTH_M = 0.0028;
-/** Where the shadow starts, as the cosine between surface and light. Skin keeps its light tone longer. */
 const SKIN_STEP = -0.5;
 const CLOTH_STEP = 0.2;
-/** The line of the hair is its shadow tone, this much darker. */
 const HAIR_LINE_SHARE = 0.96;
 
 export type FigureTints = Readonly<{
   accent: THREE.ColorRepresentation;
   jacket?: THREE.ColorRepresentation;
   trim?: THREE.ColorRepresentation;
-  /** Hair in place of the hair of the file. */
   hair?: THREE.ColorRepresentation;
 }>;
 
-/**
- * The colour of the ink line of hair: the hair in its shadow tone, a little
- * darker. The figure build draws the line of the hair of a file in the same
- * way (in sRGB), so hair in a new colour keeps the soft lines of the file.
- */
 function hairLineColor(hair: THREE.ColorRepresentation): string {
   const own = new THREE.Color(hair).getRGB(
     { r: 0, g: 0, b: 0 },
@@ -64,7 +42,6 @@ function celMaterial(
     toneMapped: false,
   });
   material.name = source.name;
-  // The signed paint on the locks and apron folds follows the mesh and its tint.
   const painted = source.name === "mat_hair" || source.name === "mat_accent";
   material.onBeforeCompile = (shader) => {
     if (painted) shader.defines = { ...shader.defines, FIGURE_PAINT: 1 };
@@ -119,11 +96,6 @@ function celMaterial(
   return material;
 }
 
-/**
- * The ink line of one mesh: a shell of its back faces, a little larger than
- * the mesh. A figure file stores the direction to grow in as `_outline` (the
- * true surface direction: the normals of the mesh are made for the shading).
- */
 function inkShellMaterial(
   width: number,
   color: THREE.ColorRepresentation,
@@ -144,8 +116,6 @@ function inkShellMaterial(
         "#include <begin_vertex>",
         `vec3 transformed = position + normalize( ${direction} ) * inkWidth;`,
       );
-    // Keep the skin outline behind the painted lips and nose, even from above.
-    // Move it away from the camera by one line width in view space.
     if (skin) {
       shader.vertexShader = shader.vertexShader.replace(
         "#include <project_vertex>",
@@ -180,9 +150,7 @@ function drawnMaterial(
     skin ? SKIN_STEP : CLOTH_STEP,
   );
   if (faceDecal) {
-    // Keep the eyes and smile sharp at the overhead camera angle.
     if (material.map) material.map.anisotropy = 4;
-    // the painted face is a layer over the skin: clear where nothing is painted
     material.transparent = true;
     material.depthWrite = false;
   }
@@ -196,11 +164,6 @@ function drawnMaterial(
   return material;
 }
 
-/**
- * Gives each skinned mesh of a figure its drawn material. Returns the meshes
- * that get an ink line: call `addFigureInkLines` with them when the parts of
- * the figure have their final visibility.
- */
 export function applyFigureCelLook(
   armature: THREE.Object3D,
   tints: FigureTints,
@@ -218,7 +181,6 @@ export function applyFigureCelLook(
     }
     node.material = material;
     if (source.name === "mat_hair" && tints.hair !== undefined) {
-      // the ink line reads its colour from this extra (a clone has its own copy)
       node.userData["outline_color"] = hairLineColor(tints.hair);
     }
     if (!isFaceDecalMaterial(source.name)) lined.push(node);
@@ -228,7 +190,6 @@ export function applyFigureCelLook(
 }
 
 function inkExtra(mesh: THREE.SkinnedMesh, key: string): unknown {
-  // a mesh of several materials loads as a group: the extras are on the group
   return mesh.userData[key] ?? mesh.parent?.userData[key];
 }
 

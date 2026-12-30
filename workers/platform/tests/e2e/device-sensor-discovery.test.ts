@@ -22,27 +22,11 @@ import {
   type GatewayRelayPump,
 } from "./gateway-relay-support";
 
-/**
- * A Wi-Fi sensor with no entry in the gateway's `sensors.json` (Plan 150). The
- * real shop gateway runs with a `sensors.json` that holds only its broker's
- * user name and password. The node side plays ESPHome boards, as
- * `services/shop-gateway/esphome/` flashes them. A board that connects with
- * the broker's password waits on the Devices page for a person, with its
- * readings; a board with another password does not. The owner confirms it
- * under the shop's own name and sets its limit on the page, and Slack gets
- * the card of its fault. A start of the gateway keeps each found board and
- * its limit. A board that the owner removes is not read again, and it does
- * not return after the next start.
- *
- * The artifact is output/plan-150/device-sensor-discovery.json.
- */
-
 const HOME = "sensor-discovery";
 const FRIDGE = "kiji-fridge";
 const BENCH = "kiji-bench";
 const key = (node: string): string => `esphome:${node}`;
 
-/** The limit that the owner sets on the Devices page: each reading counts. */
 const FRIDGE_LIMITS = {
   limits: [{ measure: "fridge", side: "above", value: 8, minutes: 0 }],
   doorOpenMinutes: null,
@@ -66,14 +50,12 @@ async function state(
 
 type Hello = Extract<GatewayMessage, { type: "hello" }>;
 
-/** The source keys of each hello of the relay, in the order of the hellos. */
 function hellos(pump: GatewayRelayPump): readonly (readonly string[])[] {
   return pump.fromRelay
     .filter((message): message is Hello => message.type === "hello")
     .map((hello) => hello.devices.map((device) => device.sourceKey).sort());
 }
 
-/** Starts the gateway again, and returns the devices of its new hello. */
 async function startAgain(pump: GatewayRelayPump): Promise<readonly string[]> {
   const before = hellos(pump).length;
   await shopGatewayAdapter("relay/restart", HOME);
@@ -107,8 +89,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
         fields?: Readonly<Record<string, unknown>>,
       ) => deviceCommand(base, owner.session, deviceId, name, fields);
 
-      // 1. The gateway's sensors.json names no sensor: it holds only the
-      //    broker's user name and password. The page has no device.
       const { gateway, pump } = await startSensorGateway(
         organisationId,
         owner,
@@ -117,14 +97,10 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       );
       expect(await sensors()).toEqual([]);
 
-      // 2. A board with another password is refused, and the page stays empty.
       expect(await connect("kiji-stranger", "not-the-broker-password")).toBe(
         true,
       );
 
-      // 3. The fridge board connects with the broker's password and sends its
-      //    probe. It waits on the Devices page under its node name, with its
-      //    reading, so that a person can tell which board it is.
       expect(await connect(FRIDGE)).toBe(false);
       await state(FRIDGE, "fridge", 4.2);
       await expect
@@ -141,7 +117,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       const { latest } = sensorReads(organisationId, staff, {
         fridge: fridgeId,
       });
-      // The board's first update waits two seconds for its other measures.
       await expect
         .poll(() => latest("fridge"), { timeout: 15_000 })
         .toEqual({ fridge: "4.2 °C" });
@@ -150,9 +125,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       ]);
       evidence.found = await sensor(FRIDGE);
 
-      // 4. A member of staff cannot confirm it. The owner confirms it under
-      //    the shop's own name, and sets its limit on the page. The gateway
-      //    takes the limit and reports it in force.
       const staffConfirm = await deviceCommand(
         base,
         staff.session,
@@ -178,9 +150,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
           limitsInForce: true,
         });
 
-      // 5. The fridge warms past its limit: the page shows the fault, and the
-      //    shop's Slack channel gets its card under the owner's name for it.
-      //    It cools, and the card says so.
       await state(FRIDGE, "fridge", 9.5);
       await expect
         .poll(() => sensor(FRIDGE))
@@ -200,8 +169,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
         .poll(() => slack.cards())
         .toEqual(["Walk-in fridge no longer reports a fault."]);
 
-      // 6. A second board, with two measures, is found the same way. Its row
-      //    reads the measure that it sent first.
       expect(await connect(BENCH)).toBe(false);
       await state(BENCH, "temperature", 21.5);
       await state(BENCH, "humidity", 58);
@@ -225,14 +192,10 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
         name: "temperature",
         unit: "°C",
       });
-      // Pantry knew each board before its first reading: it refused none.
       expect(
         gateway.received.filter((message) => message.type === "refused"),
       ).toEqual([]);
 
-      // 7. The gateway starts again, as after a power cut. It still knows
-      //    both boards and the fridge's limit: the page has the same two rows,
-      //    and the fridge's first warm reading is a fault.
       expect(await startAgain(pump)).toEqual([key(BENCH), key(FRIDGE)]);
       expect(await connect(FRIDGE)).toBe(false);
       expect(await connect(BENCH)).toBe(false);
@@ -252,9 +215,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       await expect.poll(async () => (await sensor(FRIDGE))?.health).toBe("ok");
       evidence.afterStart = await sensors();
 
-      // 8. The owner removes the bench. Its board sends on, and the gateway
-      //    reads it no more: no sample of it reaches Pantry, though the
-      //    fridge's next reading does.
       const removed = await command(benchId, "revoke");
       expect(removed.status, JSON.stringify(removed.body)).toBe(200);
       await expect
@@ -266,7 +226,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
           ),
         )
         .toBe(true);
-      // The relay takes the message before the bench's next state.
       await pump.forwarded();
       await new Promise((done) => setTimeout(done, 500));
       const before = pump.fromRelay.length;
@@ -285,8 +244,6 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       expect(later.some((message) => message.type === "hello")).toBe(false);
       expect(await sensor(BENCH)).toMatchObject({ enrollment: "revoked" });
 
-      // 9. After the next start, the gateway names only the fridge, and the
-      //    bench's board is not found again.
       expect(await startAgain(pump)).toEqual([key(FRIDGE)]);
       expect(await connect(BENCH)).toBe(false);
       expect(await connect(FRIDGE)).toBe(false);

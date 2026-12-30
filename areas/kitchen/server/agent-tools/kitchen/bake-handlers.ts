@@ -12,12 +12,6 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readSellOutBoard } from "../../bakes/sell-outs";
 
-/**
- * Plan 24 S1: the Bakes page for the Portal chat agent. The read admits the
- * board through the information-flow boundary, as the Devices read does. A
- * proposal goes to the Organisation Actor for the person who asked, so the
- * same role check runs as on the page; the agent has no decision tool.
- */
 export function readBakesForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<unknown> {
@@ -46,10 +40,6 @@ export function readBakesForEmbeddedHarness(
   });
 }
 
-/**
- * Plan 106: the sell-outs of the Bakes page, through the same boundary as the
- * board. The engine records the person who asked as the reader.
- */
 export function readSellOutsForEmbeddedHarness(
   context: SessionToolContext,
   request: SellOutReadRequest,
@@ -147,7 +137,6 @@ export async function proposeBakeForEmbeddedHarness(
   };
 }
 
-/** Plan 24 S4: the one read of a bake run, under the bake board's label. */
 export function readBakeRunForEmbeddedHarness(
   context: SessionToolContext,
   request: BakeRunRequest,

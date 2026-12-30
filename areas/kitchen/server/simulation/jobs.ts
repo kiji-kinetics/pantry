@@ -13,31 +13,19 @@ import {
   SIMULATION_JOB_MACHINE,
 } from "./simulation-job.machine";
 
-/**
- * The server MuJoCo jobs of an Organisation (Plan 107, Phase 4): the one
- * writer of `kitchen_simulation_job` and of the monthly meter
- * `kitchen_simulation_quota_usage`. A submit reserves wall seconds, and each
- * end of a job releases the reservation and adds the seconds that the job
- * used. The two writes of a move are one D1 batch, with the placement fence.
- */
-
-/** The lease of the job table: a job with no stored chunk for this long is lost. */
 const SIMULATION_JOB_LEASE = {
   name: "kitchen_simulation_job_lease",
   leaseMs: SIMULATION_JOB_LEASE_MS,
 } as const;
 
-/** The limits of a shop that has no row in `kitchen_simulation_quota` (D6, D15). */
 const DEFAULT_SIMULATION_QUOTA = {
   maxConcurrentJobs: 1,
   maxJobWallSeconds: 300,
   monthlyWallSecondsLimit: 3_600,
 } as const;
 
-/** A job needs the wall time of one chunk at least. */
 const MIN_JOB_WALL_SECONDS = 20;
 
-/** Where the run document and the artifacts of one job live in R2. */
 export function simulationJobPrefix(
   organisationId: OrganisationId,
   jobId: string,
@@ -106,10 +94,6 @@ export function simulationJobView(row: SimulationJobRow): KitchenSimulationJob {
   };
 }
 
-/**
- * The state of a job at `now`. A job with no stored chunk for a lease is lost,
- * also before the next submit or page read writes that end in its row.
- */
 export function simulationJobStateAt(
   row: Pick<SimulationJobRow, "state" | "lease_expires_at">,
   now: number,
@@ -126,11 +110,6 @@ function changed(result: D1Result | undefined): boolean {
   return (result?.meta.changes ?? 0) > 0;
 }
 
-/**
- * The two statements that expire each job of the Organisation whose lease
- * ended before `now`: the meter first, while the rows still name their
- * state, then the rows.
- */
 function expireStatements(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -165,10 +144,6 @@ function expireStatements(
   ];
 }
 
-/**
- * Expires each lost job of the Organisation. It reads first, so an
- * Organisation with no lost job writes nothing.
- */
 export async function expireLostSimulationJobs(
   scope: OrganisationExecutionScope,
   now: number,
@@ -252,7 +227,6 @@ export async function readSimulationJob(
     .first<SimulationJobRow>();
 }
 
-/** The newest jobs of the Organisation. */
 export async function listSimulationJobs(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -270,10 +244,7 @@ export async function listSimulationJobs(
 }
 
 export type SimulationJobRefusal =
-  /** Another job of the Organisation waits or runs. */
-  | "simulation_job_running"
-  /** The wall seconds of this month are used or reserved. */
-  | "simulation_quota_exhausted";
+  "simulation_job_running" | "simulation_quota_exhausted";
 
 type NewJob = Readonly<{
   jobId: string;
@@ -283,12 +254,6 @@ type NewJob = Readonly<{
   requestedBy: string;
 }>;
 
-/**
- * Admits a job and reserves its wall seconds in one batch. The batch first
- * expires each lost job, so a lost job never holds the place of a new one.
- * A job reserves the limit of one job, or the rest of the month when that is
- * less.
- */
 export async function submitSimulationJob(
   scope: OrganisationExecutionScope,
   job: NewJob,
@@ -377,7 +342,6 @@ export async function submitSimulationJob(
   };
 }
 
-/** The first chunk starts: `queued` becomes `running`, with a new lease. */
 export async function startSimulationJob(
   scope: OrganisationExecutionScope,
   jobId: string,
@@ -403,10 +367,6 @@ type ChunkProgress = Readonly<{
   runStatus: string;
 }>;
 
-/**
- * One stored chunk: the progress, the seconds and a new lease. False when
- * the job does not run any more (cancelled or expired): the Actor stops.
- */
 export async function recordSimulationChunk(
   scope: OrganisationExecutionScope,
   jobId: string,
@@ -439,13 +399,11 @@ type JobEnd = Readonly<
   | {
       event: "complete";
       storedSummaries: number;
-      /** The first task of the run that failed; null when none did. */
       failedTask: string | null;
     }
   | {
       event: "fail";
       errorCode: string;
-      /** The words of the refusal, when the fault has some. */
       errorDetail: string | null;
       storedSummaries: number;
     }
@@ -453,7 +411,6 @@ type JobEnd = Readonly<
 > &
   Readonly<{ usedWallSeconds: number }>;
 
-/** A text of the job row within the length that its column takes. */
 function clip(text: string | null, length: number): string | null {
   return text === null || text.length === 0 ? null : text.slice(0, length);
 }
@@ -464,11 +421,6 @@ const END_STATE = {
   cancel: "cancelled",
 } as const;
 
-/**
- * Ends a job that waits or runs and settles its seconds: the reservation
- * leaves the meter and the used seconds enter it. False when the job already
- * ended: nothing changes, and the meter keeps one settlement for each job.
- */
 export async function endSimulationJob(
   scope: OrganisationExecutionScope,
   jobId: string,

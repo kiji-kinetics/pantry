@@ -12,15 +12,6 @@ import type {
   RuntimeFile,
 } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 
-/**
- * One appliance request on a retained previous-release runtime bundle (Plan 70B,
- * Refactor 16 step 8B / D7): a saved Linea or Eagle state from the previous
- * release continues on that release's runtime bundle. All retained runtime
- * bundles use model packs (descriptor schema 2): this worker mounts the packs
- * and sends the host's `appliance` command. The current engine runs appliance
- * requests in the engine worker (engine-jobs.ts).
- */
-
 type Packed = CellModule & Readonly<{ FS: PackFileSystem }>;
 
 const LIMIT = 25 * 1024 * 1024;
@@ -59,7 +50,6 @@ async function start(
   options: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const module = await fetchVerified(bundle, bundle.files.module);
-  // Import exactly the verified bytes; public files bypass Vite's module graph.
   const url = URL.createObjectURL(
     new Blob([module], { type: "text/javascript" }),
   );
@@ -91,7 +81,6 @@ async function run(bundle: ApplianceRuntimeBundle, file: string) {
   if (typeof runtime._bakery_cell_command !== "function")
     throw new Error("The retained runtime did not initialize.");
   const started = runtime as unknown as Packed;
-  // An appliance request may name any model; a rare old save loads them all.
   for (const pack of bytes) mountPack(started.FS, new Uint8Array(pack));
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();

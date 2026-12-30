@@ -1,4 +1,3 @@
-/* The money facts of a counter sale: a label and a value on each row. */
 .sale-facts {
   display: grid;
   gap: 6px;

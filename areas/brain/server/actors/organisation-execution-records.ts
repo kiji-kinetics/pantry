@@ -24,13 +24,6 @@ const EFFECT_STATES: readonly CaseExecutionEffectState[] = [
   "indeterminate",
 ];
 
-/**
- * The governed actions the ledger holds for one Case, as they stand. This
- * read changes nothing: an action past its expiry keeps its stored state
- * until a command expires it. The ledger keeps the latest state of an action
- * only, so each execution try is not recorded. The newest actions are kept
- * when the Case holds more than the bound, and the read says so.
- */
 export function readCaseEffectRecords(
   sql: SqlStorage,
   organisationId: string,
@@ -79,12 +72,6 @@ function effectRecord(row: Row): CaseExecutionEffectRecord[] {
   ];
 }
 
-/**
- * The receipt that the ledger keeps for a settled action: the provider's
- * receipt identity, its status and the time it was observed. The ledger
- * stores that time as the provider wrote it, an ISO text. A result of another
- * shape, such as the evidence of a failure, is no receipt.
- */
 function storedReceipt(result: unknown): CaseExecutionEffectRecord["receipt"] {
   if (
     !isRecord(result) ||

@@ -1,13 +1,3 @@
-// Refactor 18, step 9: every recipe station frees its GPU resources when it
-// is disposed, also during the load of its models. For each of the 12
-// stations the journey holds the parse of the models, lets the station draw
-// a frame, disposes it, then lets the held models arrive. A second scene of
-// the station loads, draws and is disposed. Each time the renderer's own
-// count of live textures (`renderer.info.memory.textures`) must return to
-// its start, zero, the WebGL context must be given back, and the late models
-// must not enter the disposed scene. One exception: for a glass material
-// (transmission), three.js keeps one render target inside the renderer, and
-// only the context loss frees it.
 async function verifyStationScenes(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
@@ -15,8 +5,6 @@ async function verifyStationScenes(page) {
     const { sourceUrl } = await import("/source-url.js");
     const station = (path) =>
       sourceUrl(`areas/kitchen/ui/features/production-run/${path}`);
-    // The loader must be the module that the stations import: the dev
-    // server gives another address to the same file by another path.
     const transformed = await (
       await fetch(station("financier-batter/financier-batter-scene.ts"))
     ).text();
@@ -89,7 +77,6 @@ async function verifyStationScenes(page) {
     function frames(scene) {
       return scene.host.renderer.info.render.frame;
     }
-    /** True when the scene holds a glass material, which three.js draws in a render target of its own. */
     function glass(scene) {
       let found = false;
       scene.host.scene.traverse((node) => {
@@ -109,7 +96,6 @@ async function verifyStationScenes(page) {
     const results = [];
     for (const [path, name, args] of stations) {
       const Scene = (await import(station(path)))[name];
-      // 1. Disposed while its models load.
       const first = view();
       gate.hold = true;
       gate.held = 0;
@@ -126,12 +112,10 @@ async function verifyStationScenes(page) {
       const duringReleased = released(during);
       release();
       const loadOutcome = await loading;
-      // The held models arrive after the dispose; give their parse time.
       await new Promise((resolve) => setTimeout(resolve, 300));
       const afterLateLoad = memory(during);
       const lateChildren = during.host.scene.children.length - children;
       first.remove();
-      // 2. Loaded, drawn, then disposed.
       const second = view();
       const ready = new Scene(second, ...args);
       await ready.load();
@@ -166,7 +150,6 @@ async function verifyStationScenes(page) {
     return results;
   });
   const failures = [];
-  // The textures that may stay live: the transmission target of a glass scene.
   const allowed = (run) => (run.glass ? 1 : 0);
   for (const result of results) {
     const { station, duringLoad, afterReady } = result;

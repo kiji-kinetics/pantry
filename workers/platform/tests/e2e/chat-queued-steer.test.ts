@@ -15,14 +15,6 @@ import {
   timelineOf,
 } from "./chat-queued-steer-support";
 
-/**
- * A person sends a message that waits in the queue now, with Steer.
- *
- * A message from another browser tab cannot join the turn, so it waits. Two
- * of them wait. The owner steers the second one: the running turn stops, its
- * answer never appears, the steered message runs first, and the other message
- * keeps its place behind it. A second click changes nothing.
- */
 it(
   "stops the running turn for a steered message that cannot join it",
   steerCancelsJourney,
@@ -41,7 +33,6 @@ async function steerCancelsJourney(test: TestContext): Promise<void> {
   );
   await send(owner, route, conversationId, "message", "first", QUESTION, TAB);
   await model.firstStarted.promise;
-  // A second tab: its browser is not the turn's browser, so these messages wait.
   await send(owner, route, conversationId, "next", "other", OTHER, OTHER_TAB);
   await send(owner, route, conversationId, "next", "urgent", URGENT, OTHER_TAB);
   expect(await queuedRequests(owner, conversationId)).toEqual([
@@ -61,7 +52,6 @@ async function steerCancelsJourney(test: TestContext): Promise<void> {
   const steered = await post(owner, path, command);
   const steerMs = Date.now() - steeredAt;
   expect(steered.status, await steered.clone().text()).toBe(200);
-  // A double click, and a retry after a lost response.
   const again = await post(owner, path, command);
   expect(again.status, await again.clone().text()).toBe(200);
   model.releaseFirst.resolve();
@@ -72,14 +62,12 @@ async function steerCancelsJourney(test: TestContext): Promise<void> {
   const timeline = await timelineOf(owner, conversationId);
   expect(textsOf("user", timeline)).toEqual([QUESTION, URGENT, OTHER]);
   const settledMs = Date.now() - steeredAt;
-  // Send now: no wait for the 15 s recovery alarm of the Case Actor.
   expect(settledMs).toBeLessThan(10_000);
   const answers = textsOf("assistant", timeline);
   expect(answers).toHaveLength(2);
   expect(answers).not.toContain(DROPPED_ANSWER);
   expect(timeline.filter(isCancellation)).toHaveLength(1);
 
-  // The message left the queue, so a late click finds nothing to do.
   const late = await post(owner, path, command);
   expect(late.status, await late.clone().text()).toBe(200);
   expect(textsOf("user", await timelineOf(owner, conversationId))).toEqual([

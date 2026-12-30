@@ -36,8 +36,6 @@ export type Batch = {
 
 export type BatchProcedure = Batch & Readonly<{ steps: readonly Step[] }>;
 
-// The cold workcell's supported first-skill requests. Continuations resume
-// their predecessor's state inside the same cell.
 export type WorkcellCapability = Readonly<{
   kind: "workcell-capability";
   id: CellInstance["id"];
@@ -57,14 +55,12 @@ type RunInputData = Readonly<{
   settings: Settings;
   variant: ScheduleVariant;
   faults: RunFaults;
-  // Rehearsal trays are batches of one tray; views name them as trays.
   unit: "batch" | "tray";
   manualTasks: readonly ProductionManualTask[];
   batches: readonly BatchProcedure[];
   resources: readonly HumanResource[];
   stationResources: readonly StationResource[];
   workcellResources: readonly WorkcellResource[];
-  /** The layout that the run used; absent on the built-in layout. */
   layout?: ResolvedScheduleLayout;
 }>;
 export type RunModel =
@@ -240,8 +236,6 @@ export type NativeHold = Readonly<{
         recoveredAt: number | null;
       }>
   );
-// An injected staging or clearance failure holds its baker and the cell until
-// an assumed recovery, if any, releases them.
 export type HandlingFailure = Readonly<{
   task: Handoff;
   failedAt: number;
@@ -413,7 +407,6 @@ export type OvenState =
   | { kind: "baking"; end: number }
   | { kind: "unloading" };
 
-// An assumed recovery releases a failed task's baker and cell at its time.
 export type Release = Readonly<{
   time: number;
   worker: HumanId | null;

@@ -1,6 +1,3 @@
-// Plan 78 step 2: the stock snapshot that packages/commerce-client
-// reads in src/commerce-resources.ts (`parseStockSnapshot`): the commerce and
-// food-service snapshots of one merchant revision, and its inventory records.
 import { Type, type Static } from "typebox";
 import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import {
@@ -27,7 +24,6 @@ const commerceUsableInventoryV1Schema = ReadonlyOpenObject({
   quantity: wireQuantitySchema,
 });
 
-/** Both snapshots must name the same merchant revision. */
 const commerceStockSnapshotV1Schema = Type.Refine(
   ReadonlyOpenObject({
     commerce: commerceMerchantSnapshotV1Schema,
@@ -68,11 +64,6 @@ export const parseCommerceStockSnapshotV1Record = wireRecordParser(
   commerceStockSnapshotV1Schema,
 );
 
-/**
- * `parseMerchantCatalog`: what the shop sells and how much of it it can sell
- * now. The catalog of the merchant snapshot with no order history, each
- * variant's consumption plans, and each position's usable quantity.
- */
 const commerceMerchantCatalogV1Schema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.merchant-catalog.v1"),
   merchantId: normalizedTextSchema,

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
@@ -119,11 +118,7 @@ async function mismatchedSlackIdentityFetcher(): Promise<Response> {
   return Response.json({ ok: true, team_id: "T87654321" });
 }
 
-// A grant that passes the scope check stops at the next completion step: the
-// fixture has no Vault key to store a Slack or WhatsApp credential.
 async function providerScopeTest(): Promise<void> {
-  // Google token responses grant "email" only as the canonical
-  // userinfo.email identifier, in Google's own order.
   expect(
     gmailProductFromScopes([
       "https://www.googleapis.com/auth/gmail.readonly",
@@ -184,7 +179,6 @@ async function providerScopeTest(): Promise<void> {
       createFakeGraph({ grantedScopes: [] }).fetcher,
     ),
   ).resolves.toBe("provider_scope_missing");
-  // No extra permission is demanded beyond the three the flow exercises.
   await expect(
     connectionFailure(
       { provider: "whatsapp" },

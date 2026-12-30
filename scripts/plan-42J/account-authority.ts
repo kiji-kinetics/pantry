@@ -1,6 +1,3 @@
-// The people and Organisations of a journey's fixture Worker (the Brain, side
-// Case and Kitchen journeys). Pantry keeps its own members (Plan 95), so the
-// fixture needs no outside account authority.
 import { newControlMutationIdentity } from "../../foundation/tenancy/data/control-mutation";
 import {
   bootstrapOrganisation,
@@ -14,7 +11,6 @@ import type { Env } from "../../foundation/kernel/env";
 import type { OrganisationId } from "../../foundation/kernel/ids";
 import { parseInitialOrganisationPlacement } from "../../foundation/tenancy/placement";
 
-/** A person with a role in one Organisation and a control session. */
 export type AccountPerson = Readonly<{
   user: User;
   personId: string;
@@ -25,14 +21,7 @@ function hasName(name: string | null, candidate: string): boolean {
   return name === candidate;
 }
 
-/**
- * The people and Organisations of a journey's fixture Worker (Plans 42J, 74
- * and 81). Each Google subject is `subjectPrefix` and the person's name;
- * `label` names the placement cell and the hashes of each Organisation that
- * the fixture creates.
- */
 export function fixturePeople(subjectPrefix: string, label: string) {
-  /** Each person signs in with a verified Google identity. */
   async function fixtureUser(env: Env, name: string) {
     const subject = `${subjectPrefix}${name.toLowerCase().replaceAll(" ", "-")}`;
     return upsertUser({
@@ -95,7 +84,6 @@ export function fixturePeople(subjectPrefix: string, label: string) {
     return created.value.organisationId;
   }
 
-  /** One person's role in an Organisation, with a control session of theirs. */
   async function fixturePerson(
     env: Env,
     organisationId: OrganisationId,
@@ -118,7 +106,6 @@ export function fixturePeople(subjectPrefix: string, label: string) {
     return { user, personId: grant.personId, session: issued.session };
   }
 
-  /** A person who owns a separate organisation. */
   async function auxiliaryOwner(env: Env, auxiliary: string) {
     const user = await fixtureUser(env, `Auxiliary ${auxiliary}`);
     const organisationId = await fixtureOrganisation(
@@ -132,10 +119,6 @@ export function fixturePeople(subjectPrefix: string, label: string) {
     };
   }
 
-  /**
-   * Signs in `name`, one of `names`, with the control session and CSRF
-   * cookies. With `withCsrfToken` the body also names the CSRF token.
-   */
   async function login(
     env: Env,
     names: readonly string[],
@@ -168,11 +151,6 @@ export function fixturePeople(subjectPrefix: string, label: string) {
     return response;
   }
 
-  /**
-   * One active Organisation `name` with Pantry's model route. "Owner" creates
-   * it and "Other" is its administrator; `member`, when given, has `role`.
-   * `label` names the activation.
-   */
   async function admittedOrganisation(
     env: Env,
     name: string,

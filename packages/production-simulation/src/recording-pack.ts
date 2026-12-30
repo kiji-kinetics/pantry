@@ -9,16 +9,12 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { parseSha256Hex, type Sha256Hex } from "./identity.ts";
 import { err, ok, type Result } from "./result.ts";
 
-/** Packs preserve exact native record bytes and their individual digests. */
 export const RECORDING_PACK_SCHEMA_VERSION = 2;
-/** Uncompressed record bytes per pack, before its bounded index is added. */
 export const RECORDING_PACK_TARGET_BYTES = 8 * 1024 * 1024;
-/** Bound stored bytes and the decoded allocation before reading a pack. */
 export const MAX_RECORDING_PACK_BYTES = 16 * 1024 * 1024;
 
 export type PackedRecord = Readonly<{
   digest: Sha256Hex;
-  /** Bytes from the start of the decoded record body. */
   offset: number;
   byteLength: number;
 }>;
@@ -49,7 +45,6 @@ export function packRecordings(
     });
     body += record.content;
   }
-  // Compress the index too: per-tick digests and offsets otherwise dominate it.
   const decoded = `${JSON.stringify({ records: index })}\n${body}`;
   if (decoded.length > MAX_RECORDING_PACK_BYTES)
     return err({ code: "pack_too_large" });
@@ -100,7 +95,6 @@ function readRecords(
   return ok({ records, body });
 }
 
-/** Decode one bounded pack for indexing or adjacent record inspection. */
 export function readRecordingPack(
   pack: string,
 ): Result<DecodedRecordingPack, PackProblem> {
@@ -110,7 +104,6 @@ export function readRecordingPack(
   const header = end < 0 ? null : parseJsonOrNull(pack.slice(0, end));
   if (!isRecord(header) || header.kind !== "recording-pack")
     return err({ code: "invalid_header" });
-  // Import old bytes only at this persistence boundary. Writers emit v2.
   if (header.schemaVersion === 1)
     return readRecords(header.records, pack.slice(end + 1));
   if (
@@ -128,7 +121,6 @@ export function readRecordingPack(
   if (compressed === null) return err({ code: "invalid_body" });
   let decoded: string;
   try {
-    // One extra byte detects overflow without an unbounded inflate allocation.
     const bytes = inflateSync(compressed, {
       out: new Uint8Array(header.decodedBytes + 1),
     });
@@ -145,7 +137,6 @@ export function readRecordingPack(
   return readRecords(index.records, decoded.slice(boundary + 1));
 }
 
-/** The records a pack holds, in stored order. Discard the decoded body. */
 export function packedRecords(
   pack: string,
 ): Result<readonly PackedRecord[], PackProblem> {
@@ -153,7 +144,6 @@ export function packedRecords(
   return decoded.ok ? ok(decoded.value.records) : decoded;
 }
 
-/** One record's exact bytes. The caller verifies its content digest. */
 export function readPackedRecording(
   pack: string,
   digest: Sha256Hex,
@@ -172,7 +162,6 @@ export function readPackedRecording(
   return err({ code: "unknown_record", digest });
 }
 
-/** Decode a pack once when inspecting several adjacent records. */
 export function unpackRecordings(
   pack: string,
 ): Result<

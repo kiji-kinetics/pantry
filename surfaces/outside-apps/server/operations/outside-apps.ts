@@ -17,13 +17,6 @@ import {
   type OutsideAppConnection,
 } from "../store";
 
-/**
- * Settings › Connected apps (MCP-01), as operations (FND-12). Both are for
- * people only: an agent that read a text from outside must not open a way out
- * of Pantry, and a connection is the sign-in of a person.
- */
-
-/** Who may allow outside apps, and end the connection of another person. */
 export const MANAGER_ROLE = "admin";
 
 const ALLOWED: Words = { en: "allowed", ja: "許可" };
@@ -150,10 +143,6 @@ export const outsideAppDisconnect = defineOperation({
   },
 });
 
-/**
- * The connection that this person may end. Null is also the answer for the
- * connection of another member, so nobody learns that it exists.
- */
 async function connectionToEnd(
   { scope, actor, now }: OperationCardContext<Env>,
   connectionId: string,

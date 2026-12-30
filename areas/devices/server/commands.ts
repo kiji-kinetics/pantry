@@ -25,16 +25,6 @@ import {
 
 export type { DeviceCommand } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 
-/**
- * What a person or an agent can do to a gateway or a device (Plan 85). The
- * operations of Devices (`operations/commands.ts`) and the bake runs share
- * these commands, so each one has the same checks, record and receipt. Each
- * operation states the role and who decides: an action that stops work is
- * easy, and one that starts work, widens access or changes a mapping needs
- * more authority.
- */
-
-/** The record of a command: a gateway (`dgw_…`) or a device behind one. */
 export type DeviceSubject =
   | Readonly<{ kind: "gateway"; gateway: GatewayRecord }>
   | Readonly<{ kind: "device"; device: DeviceRecord }>;
@@ -59,11 +49,6 @@ export async function readDeviceSubject(
   return device === null ? null : { kind: "device", device };
 }
 
-/**
- * Whether the record takes the command as it is now. The command path and
- * the card of an operation read this one answer, so nobody gets a card for a
- * step that the record refuses.
- */
 export function deviceCommandOpen(
   subject: DeviceSubject,
   command: DeviceCommand,
@@ -90,8 +75,6 @@ export function deviceCommandOpen(
       return device.paused;
     case "settle":
       return device.work.state === "result_unknown";
-    // Limits are for a confirmed device that only reports. A device that
-    // takes tasks has its own checks in each task.
     case "limits":
       return device.enrollment !== "pending" && !takesTasks(device);
     case "rename":
@@ -225,8 +208,6 @@ async function runKitchenDeviceCommand(
           stationId: command.stationId,
         }),
       ]);
-      // A fault that stood before the confirmation reaches Slack now, under
-      // the name that the person gave.
       if (device.health === "fault" || device.health === "warning")
         await syncDeviceHealthAlerts(
           run.env,
@@ -338,7 +319,6 @@ async function runKitchenDeviceCommand(
           limits: command.limits,
         }),
       ]);
-      // A gateway with no socket gets the limits at its next hello.
       const fleet = await fleetOfDevice(run, device);
       await fleet?.stub
         .sensorLimitsChanged(fleet.gatewayId, device.sourceKey, command.limits)
@@ -400,12 +380,9 @@ async function closeGatewaySocket(
   gateway: GatewayRecord,
 ): Promise<void> {
   const stub = deviceFleetStub(run.env, run.scope, gateway.locationId);
-  // The credential is refused now. An open socket also ends at its next
-  // summary, when the Actor reads the revocation.
   await stub?.closeGateway(gateway.gatewayId).catch(() => undefined);
 }
 
-/** The device fleet Actor of the device's gateway, or null. */
 async function fleetOfDevice(run: Run, device: DeviceRecord) {
   const gateway = await readGateway(
     run.scope.database,
@@ -417,10 +394,6 @@ async function fleetOfDevice(run: Run, device: DeviceRecord) {
   return stub === null ? null : { stub, gatewayId: gateway.gatewayId };
 }
 
-/**
- * A bake run that uses the device holds at once (Plan 24 S6). The gateway of
- * a device that only reports can forget it.
- */
 async function tellFleetOfRevoke(
   run: Run,
   device: DeviceRecord,
@@ -441,8 +414,6 @@ async function tellGateway(
   }>,
 ): Promise<void> {
   const fleet = await fleetOfDevice(run, device);
-  // Pantry already stopped its own dispatch. The Actor keeps the command until
-  // the gateway answers it, so a gateway with no socket gets it at its hello.
   await fleet?.stub
     .sendDeviceCommand({
       gatewayId: fleet.gatewayId,

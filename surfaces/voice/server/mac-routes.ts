@@ -31,16 +31,6 @@ import {
 } from "./store";
 import { readVoiceVocabulary } from "./vocabulary";
 
-/**
- * The routes of a shop Mac (Plan 82), with no Portal session:
- *
- *   POST /v1/voice-macs/enroll              the one-time code, for a credential
- *   POST /v1/voice-macs/heartbeat           address, version and model state
- *   GET  /v1/voice-macs/vocabulary          the shop vocabulary
- *   PUT, DELETE /v1/voice-macs/certificate-challenge   the DNS-01 record
- *
- * The credential can do only these things. The Platform never calls the Mac.
- */
 export async function handleVoiceMacRequest(
   request: Request,
   env: Env,
@@ -139,7 +129,6 @@ async function heartbeat(
 ): Promise<Response> {
   const body = parseVoiceMacHeartbeat(await request.json().catch(() => null));
   if (body === null) return controlError("voice_mac_heartbeat_invalid", 400);
-  // A public address here would point a Pantry name at any host.
   if (!isPrivateVoiceAddress(body.privateAddress))
     return controlError("voice_mac_address_refused", 400);
   const moved = body.privateAddress !== caller.mac.privateAddress;

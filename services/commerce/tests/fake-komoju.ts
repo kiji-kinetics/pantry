@@ -1,15 +1,8 @@
-// A stand-in for komoju.com/api/v1 in journeys (Plan 98). It only records
-// calls and answers them from its own state; the journey moves that state
-// where KOMOJU would (a buyer pays at a store, a voucher expires, a card
-// fails), and Commerce's code must produce every outcome that the journey
-// asserts. Like KOMOJU, it keeps an idempotency key for 24 hours and signs a
-// webhook's raw body with HMAC-SHA256.
 import { createHmac } from "node:crypto";
 
 export type RecordedKomojuCall = Readonly<{
   method: string;
   path: string;
-  /** Whether the call carried the merchant's secret key in Basic auth. */
   secretKey: string | null;
   idempotencyKey: string | null;
 }>;
@@ -40,7 +33,6 @@ type Session = {
 
 const DAY = 86_400_000;
 const IDEMPOTENCY_WINDOW = DAY;
-/** KOMOJU's fee of a store or a bank, which the buyer pays on top. */
 const OFFLINE_FEE = 190;
 const OFFLINE_TYPES = new Set(["konbini", "bank_transfer", "pay_easy"]);
 
@@ -50,31 +42,18 @@ export class FakeKomoju {
   readonly #payments = new Map<string, Payment>();
   readonly #sessions = new Map<string, Session>();
   readonly #answers = new Map<string, { at: number; body: unknown }>();
-  /** When set, the next POST to this path is done but its answer is lost. */
   loseNextAnswerOf: string | null = null;
-  /**
-   * When set, a cancel answers 404 and changes nothing, as KOMOJU answers
-   * for a payment that this account does not show.
-   */
   cancelFindsNothing = false;
 
-  /** KOMOJU refuses the details of the next payment, and makes nothing. */
   refuseNextPayment = false;
-  /** KOMOJU answers nothing that the engine can read. */
   down = false;
   losesAnswers = false;
-  /** The number of calls that KOMOJU still answers, or null for all. */
   downAfter: number | null = null;
-  /** The next cancels are not done, and their answers are lost. */
   loseCancels = 0;
-  /** What happens elsewhere before KOMOJU takes the next cancel. */
   beforeCancel: (() => void) | null = null;
-  /** KOMOJU does not answer the cancel of a card session. */
   sessionCancelDown = false;
-  /** What happens elsewhere before KOMOJU takes the next session cancel. */
   beforeSessionCancel: (() => void) | null = null;
 
-  /** What happens elsewhere while KOMOJU makes the next payment. */
   duringNextPayment: (() => Promise<void>) | null = null;
 
   constructor(now: () => string) {
@@ -99,14 +78,12 @@ export class FakeKomoju {
     return payment;
   }
 
-  /** The state of a card session: `pending`, `completed` or `cancelled`. */
   sessionStatus(id: string): string {
     const session = this.#sessions.get(id);
     if (session === undefined) throw new Error(`No KOMOJU session ${id}`);
     return session.status;
   }
 
-  /** Where KOMOJU sends the buyer after the card or the bank's check. */
   sessionReturn(id: string): string {
     const session = this.#sessions.get(id);
     if (session === undefined) throw new Error(`No KOMOJU session ${id}`);
@@ -121,7 +98,6 @@ export class FakeKomoju {
     );
   }
 
-  /** The buyer pays the voucher at the store, or approves in the app. */
   capture(paymentId: string): void {
     const payment = this.#mutable(paymentId);
     payment.status = "captured";
@@ -135,7 +111,6 @@ export class FakeKomoju {
     return this.#refund(payment, amount, "by hand").id;
   }
 
-  /** The buyer's app refuses the payment. */
   fail(paymentId: string): void {
     this.#mutable(paymentId).status = "failed";
   }
@@ -144,15 +119,10 @@ export class FakeKomoju {
     return [...this.#payments.values()];
   }
 
-  /** KOMOJU ends a voucher that nobody paid by its deadline. */
   expire(paymentId: string): void {
     this.#mutable(paymentId).status = "expired";
   }
 
-  /**
-   * The buyer submits a card in the session; the bank answers, or `pending`:
-   * the bank asks the buyer for a check first.
-   */
   cardPayment(
     sessionId: string,
     outcome: "captured" | "failed" | "pending",
@@ -176,7 +146,6 @@ export class FakeKomoju {
     return payment.id;
   }
 
-  /** A chargeback event as KOMOJU posts it, with its signature. */
   chargeback(
     type: string,
     disputeId: string,
@@ -201,7 +170,6 @@ export class FakeKomoju {
     });
   }
 
-  /** A webhook as KOMOJU posts it, with its signature. */
   webhook(
     type: string,
     paymentId: string,
@@ -324,8 +292,6 @@ export class FakeKomoju {
       const payment = this.#payments.get(segments[1] ?? "");
       if (payment === undefined || this.cancelFindsNothing)
         return error(404, "not_found");
-      // KOMOJU cancels only a payment that waits; a paid or ended payment
-      // is refused.
       if (payment.status !== "authorized" && payment.status !== "pending")
         return error(422, "invalid_payment_status");
       payment.status = "cancelled";

@@ -221,7 +221,6 @@ import {
   type ApprovalOutcome,
 } from "./approval-follow-up";
 
-/** What a Case did with the ledger entry of the action that it waits on. */
 type CommerceApprovalSync = Readonly<{
   kind: "waiting" | "decided" | "lapsed" | "not_waiting";
   revision: number;
@@ -235,7 +234,6 @@ export abstract class CaseActor
     CaseGoalRpc,
     CaseSteeringRpc
 {
-  /** State counts of this Actor's machines, for the census (Refactor 15, S5). */
   async machineCensus(): Promise<readonly MachineCensus[]> {
     const alarm = await this.ctx.storage.getAlarm();
     const now = Date.now();
@@ -248,10 +246,8 @@ export abstract class CaseActor
     return stale === null ? census : [...census, stale];
   }
 
-  /** The machines of the census. The Worker's class gives them. */
   protected abstract actorMachines(): readonly MachineDefinition[];
 
-  /** True after the quarantined Case discarded its state; the Case then reads nothing. */
   protected discarded = false;
   private projectionWork: Promise<void> | null = null;
   private readonly executions = new Set<
@@ -260,7 +256,6 @@ export abstract class CaseActor
   private conversationWork: Promise<Result<null, ActorExportError>> | null =
     null;
 
-  /** The parts of the product areas (`./parts.ts`). The Worker class gives them. */
   protected abstract areaParts(): CaseParts;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -277,7 +272,6 @@ export abstract class CaseActor
     });
   }
 
-  // Internal RPCs; operator authorization belongs to the control-plane caller.
   async acceptGoalMessage(raw: unknown): Promise<CaseResult<CaseOutput>> {
     if (this.discarded) return invalid("case_discarded");
     const input = parseGoalMessage(raw);
@@ -424,7 +418,6 @@ export abstract class CaseActor
     this.ctx.waitUntil(this.resumeConversation());
   }
 
-  /** Sets the alarm from the Case's stored work. */
   private rearm(): Promise<number | null> {
     return rearmActorAlarm(
       this.ctx.storage,
@@ -437,11 +430,7 @@ export abstract class CaseActor
     if (admission.kind !== "admitted")
       return this.logStaleSkip(`admission_${admission.kind}`);
     if (this.discarded) return this.logStaleSkip("discarded");
-    // The retry wakeup is set before the work runs, so a lost run is tried
-    // again while its work waits.
     if ((await this.rearm()) === null) return this.logStaleSkip("no_wakeup");
-    // Each step runs on its own (Refactor 15, S3). The wakeup set above
-    // brings a failed step back.
     await runAlarmStepsTogether("case", [
       {
         name: "context_projections",
@@ -467,7 +456,6 @@ export abstract class CaseActor
     ]);
   }
 
-  /** Drops the pending answers that nothing delivered within a day. */
   private dropUndeliveredOutputs(): void {
     const now = Date.now();
     const dropped = this.ctx.storage.transactionSync(() =>
@@ -480,11 +468,6 @@ export abstract class CaseActor
       });
   }
 
-  /**
-   * Ends each assignment that nothing moved for 30 minutes and whose Session
-   * runs no turn (Refactor 15, refactor 9). A delivery of the same work does
-   * this sooner; this step ends one that no delivery comes back to.
-   */
   private async abandonStoppedAssignments(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
@@ -492,8 +475,6 @@ export abstract class CaseActor
     if (!hasStaleAssignment(this.ctx.storage.sql, now)) return;
     const meta = readMeta(this.ctx.storage.sql);
     if (meta === null) return logAbandonSkipped({ reason: "no_meta" });
-    // A Case that waits, for an approval for one, keeps its assignments: its
-    // own wait ends them.
     if (!isOpen(meta.lifecycle_json))
       return logAbandonSkipped({ reason: "not_open", case_id: meta.case_id });
     const { recoverAbandonedAssignments, sessionQuiescenceProver } =
@@ -509,12 +490,10 @@ export abstract class CaseActor
         reason: `assignments:${recovered.error.code}`,
         case_id: meta.case_id,
       });
-    // The wakeup set before this step still counts the ended assignments.
     if (recovered.ok && recovered.value.abandoned.length > 0)
       await this.rearm();
   }
 
-  /** Logs an alarm that ends before its abandon step, for a stale Case. */
   private logStaleSkip(reason: string): void {
     try {
       if (!hasStaleAssignment(this.ctx.storage.sql, Date.now())) return;
@@ -523,7 +502,6 @@ export abstract class CaseActor
         case_id: readMeta(this.ctx.storage.sql)?.case_id ?? "no_meta",
       });
     } catch {
-      // A Case with no tables holds no assignment.
     }
   }
 
@@ -594,8 +572,6 @@ export abstract class CaseActor
     } finally {
       this.conversationWork = null;
     }
-    // A schedule that came during this run, such as a steered message while
-    // the stopped turn ended, does not wait for the recovery alarm.
     const next = readConversationExecution(this.ctx.storage.sql);
     if (next !== null && next.wakeId !== pending.wakeId)
       await this.resumeConversation();
@@ -686,10 +662,6 @@ export abstract class CaseActor
     return { scope: admission.scope, execution };
   }
 
-  /**
-   * Projects an accepted commerce proposal into the context. False when the
-   * mutation authority ended before or after the projection was queued.
-   */
   private async projectCommerceProposal(
     admission: Parameters<CaseActor["commerceMutationActive"]>[0],
     proposal: Readonly<{ caseId: string; proposalId: string }>,
@@ -785,17 +757,6 @@ export abstract class CaseActor
     };
   }
 
-  /**
-   * Plan 112: removes the whole database of the Case of an erased chat. The
-   * caller retired the registry row first, so no route wakes the Case
-   * again. A Case that a later call woke after the release has no
-   * activation: its constructor made empty tables, which go too.
-   */
-  /**
-   * Whether this Case waits for an approval that a person can still decide
-   * (Plan 112). The erase of a chat keeps such a Case. A wait whose action
-   * the ledger decided or expired ends here first.
-   */
   async holdsOpenApproval(
     activation: ActorActivationIdentity,
   ): Promise<Result<boolean, { readonly code: "case_release_conflict" }>> {
@@ -892,14 +853,6 @@ export abstract class CaseActor
     };
   }
 
-  /**
-   * Journal a steering input that an assignment's turn placed (Plan 71). The
-   * Session sends it when the turn ends, so the assignment can have left
-   * `running`. The entry copies the authority, visibility, label and replay
-   * scope of the turn's trigger: it comes from the same requester in the
-   * same conversation. It does not change the Case revision, so the turn's
-   * proposals and approvals stay valid. Later turns read it as context.
-   */
   async acceptSteeringInput(
     raw: unknown,
   ): Promise<CaseResult<{ readonly kind: "accepted" | "duplicate" }>> {
@@ -981,21 +934,12 @@ export abstract class CaseActor
     return result;
   }
 
-  /**
-   * A Case that waits for an approval refuses new triggers until the wait
-   * ends. The action ledger owns the decision (Refactor 15, refactor 1): this
-   * reads the ledger entry and moves the wait to what it shows, so a decision
-   * whose Case update failed, or an action that expired, ends the wait here.
-   * A read failure leaves the Case waiting for the next try.
-   */
   private async reconcileCommerceApprovalWait(
     organisationId: OrganisationId,
     followUp: ApprovalReadFollowUp = "none",
   ): Promise<void> {
     const meta = readMeta(this.ctx.storage.sql);
     if (meta === null) return;
-    // The wait of the Case, and each waiting approval that it no longer
-    // waits for, as after an archive during the wait.
     for (const actionNonce of commerceApprovalsToRead(this.ctx.storage.sql))
       await this.reconcileCommerceApprovalFromLedger(
         organisationId,
@@ -1055,9 +999,6 @@ export abstract class CaseActor
       });
       await this.rearm();
     }
-    // An expired card has no outcome report, and a rejection whose route was
-    // lost has none either, so the agent learns both from this read. An
-    // approved change reports its outcome when it ran.
     if (followUp === "tell_agent" && reconciled.ok) {
       if (reconciled.value.kind === "lapsed")
         await this.startApprovalFollowUp(organisationId, actionNonce, "expired");
@@ -1078,13 +1019,6 @@ export abstract class CaseActor
     };
   }
 
-  /**
-   * The agent that proposed a change learns what happened to its approval
-   * card: the chat of the Case gets one turn with the outcome, for the
-   * person who asked. A person's own proposal gets none. Each surface starts
-   * the turn once for a card, so a repeated call is safe. A failure here
-   * leaves the outcome as the Case holds it, and the agent does not learn it.
-   */
   private async startApprovalFollowUp(
     organisationId: string,
     actionNonce: string,
@@ -1172,11 +1106,6 @@ export abstract class CaseActor
     );
   }
 
-  /**
-   * Moves the Case's wait on `actionNonce` to what the action ledger shows.
-   * A route or a Slack click calls it after it decided an action; the Case
-   * reads the decision itself and does not take it from the caller.
-   */
   async syncCommerceApprovalWait(
     raw: unknown,
   ): Promise<CaseResult<CommerceApprovalSync>> {
@@ -1253,10 +1182,6 @@ export abstract class CaseActor
     };
   }
 
-  /**
-   * A call from the conversation residency Actor. It does no work: the call
-   * itself keeps this object in memory between the turns of a conversation.
-   */
   async keepResident(): Promise<void> {}
 
   async prepareOngoingTurn(raw: unknown): Promise<CaseResult<CaseSnapshot>> {
@@ -1265,9 +1190,6 @@ export abstract class CaseActor
     const input = parsePrepareOngoingCaseTurnRequest(raw);
     if (input === null) return invalid("case_request_invalid");
     const startedAt = Date.now();
-    // The label reads decide nothing by themselves. They start beside the
-    // admission, on the database this Case's activation pins, and the label
-    // is used only when the admission returns a scope on that database.
     const pinned = pinnedActorDatabase(
       this.env,
       this.ctx.storage.sql,
@@ -1296,7 +1218,6 @@ export abstract class CaseActor
         ));
     const labelledAt = Date.now();
     if (inputLabel === null) return invalid("case_request_invalid");
-    // A Slack thread's Case can wait on an expired card too.
     await this.reconcileCommerceApprovalWait(admission.scope.organisationId);
     const contentDigest = await sha256Hex(
       JSON.stringify(input.trigger.content),
@@ -1316,8 +1237,6 @@ export abstract class CaseActor
     const restored = await restoreCaseSnapshot(result.value);
     if (!restored.ok) return restored;
     await this.scheduleContextProjections();
-    // The waits of this admission, with the place where this Case runs. The
-    // time of each database read depends on that place.
     traceLog("case.turn_admission_timing", {
       requestId: newRequestId(),
       organisation_id: input.ensure.identity.organisationId,
@@ -1364,7 +1283,6 @@ export abstract class CaseActor
         Date.now(),
       ),
     );
-    // The abandoned-assignment step learns of the new assignment.
     if (result.ok && result.value.kind === "assigned") await this.rearm();
     return result;
   }
@@ -1397,10 +1315,6 @@ export abstract class CaseActor
     );
   }
 
-  /**
-   * Ends an assignment that no live turn will finish, on the Session's proof
-   * that it runs no turn (Refactor 15, refactor 9).
-   */
   async abandonAssignment(raw: unknown): Promise<
     CaseResult<{
       readonly kind: "abandoned" | "already_abandoned";
@@ -1426,10 +1340,6 @@ export abstract class CaseActor
         sha256Hex(JSON.stringify(entry.content)),
       ),
     );
-    // The projection of each accepted entry is retained in this Case's
-    // outbox with the acceptance, as for a trigger. It is published after
-    // this call returns, so the caller does not wait for the queue. The alarm
-    // publishes what an interrupted call leaves.
     const result = this.ctx.storage.transactionSync(
       acceptCaseProposalWithProjections.bind(
         null,
@@ -1608,7 +1518,6 @@ export abstract class CaseActor
     CaseResult<{
       readonly kind: "waiting" | "already_waiting" | "already_resolved";
       readonly revision: number;
-      /** The approval notice for the thread, when the caller gave one. */
       readonly notice: CaseOutputLifecycle | null;
     }>
   > {
@@ -1665,7 +1574,6 @@ export abstract class CaseActor
     };
   }
 
-  /** The card text of an action's approval notice, or null without one. */
   async readCommerceApprovalNotice(
     input: Readonly<{ caseId: string; actionNonce: string }>,
   ): Promise<string | null> {
@@ -1729,10 +1637,6 @@ export abstract class CaseActor
     };
   }
 
-  /**
-   * Records that an output waits for a person's decision (Refactor 15). No
-   * resume path sends a held output; only the decision moves it.
-   */
   async holdOutput(
     raw: unknown,
   ): Promise<
@@ -1755,7 +1659,6 @@ export abstract class CaseActor
     );
   }
 
-  /** Records that the provider refused an output's delivery for good. */
   async rejectOutput(
     raw: unknown,
   ): Promise<CaseResult<{ readonly kind: "rejected" | "not_open" }>> {
@@ -1776,11 +1679,6 @@ export abstract class CaseActor
     );
   }
 
-  /**
-   * Drop an output that waited for a person's approval. The Case journal
-   * says so in fixed text, so that the agent's next turn knows that the
-   * answer was not sent. A repeated call changes nothing.
-   */
   async dropHeldOutput(raw: unknown): Promise<
     CaseResult<{
       readonly kind: "dropped" | "already_dropped";
@@ -1822,11 +1720,6 @@ export abstract class CaseActor
     return result;
   }
 
-  /**
-   * Record that a tool effect did not happen, because a person denied it or
-   * nobody decided. The next turn reads this fixed text. A repeated call adds
-   * nothing.
-   */
   async noteRefusedEffect(raw: unknown): Promise<CaseResult<null>> {
     const input = parseNoteRefusedEffectRequest(raw);
     if (input === null) return invalid("case_effect_note_invalid");
@@ -1876,8 +1769,6 @@ export abstract class CaseActor
   ): Promise<CaseResult<CaseCommerceOutcomeAcceptance>> {
     const input = parseAcceptCommerceOutcomeRequest(raw);
     if (input === null) return invalid("case_commerce_outcome_invalid");
-    // An action ran, so the ledger decided it. A Case that still waits on it
-    // missed that decision; it reads it first, so the receipt is accepted.
     await this.syncWaitBeforeOutcome(input.actionNonce);
     const flowBinding = await readCommerceProposalFlowBinding(
       this.ctx.storage.sql,
@@ -1921,8 +1812,6 @@ export abstract class CaseActor
         `commerce_outcome:${input.actionNonce}`,
       );
     }
-    // Also for an outcome that the Case already holds: a call that was lost
-    // after the first acceptance starts the follow-up here.
     await this.startApprovalFollowUp(
       readMeta(this.ctx.storage.sql)?.organisation_id ?? "",
       input.actionNonce,
@@ -1944,11 +1833,6 @@ export abstract class CaseActor
     return inspectCase(this.ctx.storage.sql);
   }
 
-  /**
-   * The assignment lifecycles of this Case and nothing else. The abandon
-   * step reads them here, so an old answer whose stored label no longer
-   * restores does not keep a stopped assignment active (Refactor 15).
-   */
   async assignmentLifecycles(): Promise<
     CaseResult<readonly CaseAssignmentLifecycle[]>
   > {
@@ -1958,7 +1842,6 @@ export abstract class CaseActor
       : { ok: true, value: lifecycles };
   }
 
-  /** Every attachment object a trigger of this case still names. */
   async listReachableAttachmentObjectKeys(): Promise<readonly string[]> {
     const keys = new Set<string>();
     for (const row of this.ctx.storage.sql
@@ -2003,7 +1886,6 @@ function createCaseSchema(sql: SqlStorage): void {
   runCaseSchemaMigrations(sql);
 }
 
-// The person whose accepted authority admitted an entry, when a person did.
 function journalAuthorPersonId(requestAuthorityJson: string): string | null {
   const authority = parseStoredRequestAuthority(
     parseJsonOrNull(requestAuthorityJson),
@@ -2024,10 +1906,4 @@ const APPROVAL_OUTCOME: Record<
   merchant_rejection: "rejected",
 };
 
-/**
- * What a read of the action ledger does for the agent when it ends a wait.
- * The alarm and a route that decided an action tell the agent. A read at the
- * admission of a person's message tells nothing: that person's turn runs
- * then, and a follow-up turn behind it could meet a new card.
- */
 type ApprovalReadFollowUp = "tell_agent" | "none";

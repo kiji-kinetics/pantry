@@ -1,9 +1,3 @@
-// A shop's failed payments and payments of a day, as staff read them. A decline
-// places no order and expires its checkout, so a buyer tries again on a new
-// checkout: the reads follow the buyer session and show whether the buyer paid
-// in the end. The payments read also lists a payment that no decline came before.
-// Only the provider's answer is a stand-in; the attempts, the checkouts and the
-// read are the product's. Set FAILED_PAYMENTS_ARTIFACT_DIR to keep the evidence.
 import { commercePickupCode } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -24,7 +18,6 @@ const SENCHA = "variant_tea_small_sencha";
 const START = Date.parse(NOW);
 
 class ProviderDesk extends StaffDesk {
-  /** The card provider refuses the attempt. */
   async decline(
     checkout: Readonly<{
       checkoutId: string;
@@ -37,7 +30,6 @@ class ProviderDesk extends StaffDesk {
       this.admin.resolveCheckoutPayment({
         ...(await this.base(`decline_${session.paymentAttemptId}`)),
         checkoutId: checkout.checkoutId,
-        // The session names the revision that it quoted; starting it moved it.
         checkoutRevision: session.checkoutRevision + 1,
         quoteDigest: checkout.quote.quoteDigest,
         paymentAttemptId: session.paymentAttemptId,
@@ -92,9 +84,6 @@ it(
         return buyer.pay(await quoted(buyer));
       };
 
-      // Aki is declined twice and then pays. Ben never pays. Cho pays at the
-      // first try. Dee is declined, and buys later in a new session: a buyer
-      // session lasts 30 minutes, so that purchase is not a retry.
       const aki = await Buyer.start(backend.buyer, "failed_aki");
       const ben = await Buyer.start(backend.buyer, "failed_ben");
       const cho = await Buyer.start(backend.buyer, "failed_cho");
@@ -127,8 +116,6 @@ it(
         state: step.state,
         reason: step.reasonCode,
       }));
-      // The most recent failure comes first, with each buyer's tries in order.
-      // Cho's payment is absent, and Dee's later purchase is not a recovery.
       expect(summary).toEqual([
         {
           id: deeOnly,
@@ -169,30 +156,22 @@ it(
       expect(paid?.lines).toEqual([
         { title: expect.any(String), quantity: 1 },
       ]);
-      // Staff see what was bought, and not who tried to buy it.
       expect(JSON.stringify(hour)).not.toContain("@");
       expect(JSON.stringify(hour)).not.toContain("failed_aki");
 
-      // A run belongs to the day of its first decline: Aki's second try inside
-      // this window does not show again without its start.
       const later = await read(10, 60);
       expect(later.steps.map((step) => step.paymentAttemptId)).toEqual([
         deeOnly,
       ]);
-      // Dee's later purchase is no failed payment of its own.
       const purchase = await read(40, 50);
       expect(purchase.steps).toEqual([]);
 
-      // A window with its end first is refused.
       const refused = await backend.admin.readFailedPayments(merchantId, {
         start: at(60),
         end: at(0),
       });
       expect(refused.ok).toBe(false);
 
-      // The payments read lists every answered payment, the most recent run
-      // first: Cho's payment and Dee's later purchase have no decline before
-      // them, so each stands alone as paid.
       const everyPayment = await required(
         backend.admin.readPayments(merchantId, {
           start: at(0),
@@ -226,7 +205,6 @@ it(
           orderCode: commercePickupCode(akiOrder),
         },
       ]);
-      // Every failed payment is also a payment, with the same tries.
       const declinedIds = everyPayment.steps
         .filter((step) => step.state === "declined")
         .map((step) => step.paymentAttemptId);
@@ -236,7 +214,6 @@ it(
           .map((step) => step.paymentAttemptId)
           .sort(),
       );
-      // A narrow window keeps only the runs that start inside it.
       const purchases = await required(
         backend.admin.readPayments(merchantId, {
           start: at(40),

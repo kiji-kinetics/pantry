@@ -127,7 +127,6 @@ export function readImportedCanonicalSession(
   return row.ok ? { ok: true, value: row.value.record } : row;
 }
 
-/** The Session record with the stored text of its state projection. */
 function readImportedCanonicalSessionRow(
   sql: SqlStorage,
   requestingOrganisationId: string,
@@ -227,21 +226,6 @@ export function writeCanonicalSessionProjection(
   }
 }
 
-/**
- * The last point at which one Actor instance verified its Session: a journal
- * sequence, the event at it, and the text of the state projection that the
- * replay of the journal gave there.
- *
- * A verified read replays the journal from its snapshot or its first event.
- * The journal only grows, so a replay from a verified point gives the same
- * result for less work: the events after the point are replayed from the
- * state that was verified at it. The point is used only while the journal
- * still holds the same event at its sequence. A read that the point does not
- * verify takes the whole replay, which decides it as before.
- *
- * The point lives in memory with the Actor instance. A new instance verifies
- * the whole journal one time.
- */
 type VerifiedSessionPoint = {
   readonly organisationId: string;
   readonly streamId: string;
@@ -347,12 +331,6 @@ async function readVerifiedImportedCanonicalSession(
   return session;
 }
 
-/**
- * Verify the stored state against the journal events after a verified point.
- * The new point when the replay from the point gives the stored state. Null
- * when the point does not apply or the replay does not give that state: the
- * caller then replays the whole journal.
- */
 function verifyFromSessionPoint(
   sql: SqlStorage,
   point: VerifiedSessionPoint,
@@ -390,7 +368,6 @@ function verifyFromSessionPoint(
     first.event_id !== point.eventId
   )
     return null;
-  // No event follows the point. The state is the one that was verified.
   if (through === point.sequence)
     return projection === point.projection ? point : null;
   const verified = parseImportedCanonicalLifecycle(point.projection);

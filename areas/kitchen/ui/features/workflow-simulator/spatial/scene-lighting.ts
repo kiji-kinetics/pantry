@@ -5,9 +5,7 @@ import {
   createWarmBakeryHdriTexture,
 } from "../../scene/bakery-post";
 
-function noopRaycast(): void {
-  /* Ground shadow planes never intercept pointer selection or drag rays. */
-}
+function noopRaycast(): void {}
 
 export type BakeryLightingRig = Readonly<{
   environment: THREE.WebGLRenderTarget;
@@ -23,7 +21,6 @@ type BakeryLightingOptions = Readonly<{
   shadowFrustumHalfSize?: number;
 }>;
 
-/** Configures renderer shadow maps, tone mapping, lowered fill lights, exterior shadow plane, and GTAOPass. */
 export function setupBakeryLightingAndPost(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
@@ -109,8 +106,6 @@ export function setupBakeryLightingAndPost(
   let currentPlan: BakeryFloorPlanId | null = null;
   let dark = false;
 
-  // AgX preserves the highlights on light oak and glass. Aim the shadow
-  // light through the shopfront and leave the local fixtures to fill the room.
   const rig: BakeryLightingRig = {
     environment,
     sun,

@@ -1,46 +1,3 @@
-/**
- * Dev-only visual harness for provider onboarding on the Integrations page.
- *
- * Serves at /integrations-preview.html under `pnpm portal`. Mounts the real
- * IntegrationsPage against fixture props so the file storage, email, and
- * WhatsApp onboarding states can be reviewed without the control plane:
- *
- *   ?integration=google_drive | gmail | whatsapp (omit for the overview)
- *   &scenario=empty | mixed | multiple-account | incomplete-setup | attention
- *             | viewer | loading | stale-refresh | search-empty
- *   &provider=google_drive | gmail | whatsapp   (which provider the scenario is about)
- *   &account=<integrationAccountId>   (opens one account; omit it for the list)
- *   &detailDelay=<ms>   (route mode: holds each detail read, as a slow one)
- *
- * `?integration=codex` shows a connected ChatGPT subscription;
- * `&scenario=viewer` shows it to a member who cannot change it.
- * `&claude=disconnected | authorizing | connected` selects Claude instead,
- * over a stand-in for its connection route (add `&codex=disconnected`).
- * `&source=pantry_platform` (or another source) sets the saved source, for
- * example `?mode=route&integration=codex&source=pantry_platform`: choose
- * Claude, sign in and paste `code#state`, and the sign-in selects Claude.
- * `&save=failed` refuses each command of the page, so its error shows.
- *
- * Email has two views. `?integration=gmail&scenario=connected` lists five
- * connections: one on, one off, one paused, one with no agent and one that
- * only sends. Add `&account=intacc_gmail_orders` (or click a row) for one
- * mailbox's own view. A mailbox that is off shows Turn on: `&setup=new` for
- * a workspace with no agent, `&setup=model` for a reviewed model whose
- * terms nobody accepted yet (the checkbox above Turn on; a mailbox that is
- * on shows Continue), `&setup=own-key` for the terms of the shop's own Gemini
- * key, `&setup=unreviewed` for a connection that Kiji has not reviewed for
- * email (Turn on waits), and `&setup=failed` for a setup that
- * cannot be read.
- *
- * Route mode (`?mode=route&integration=<tile>&scenario=…`) mounts the real
- * IntegrationsRoute over an in-memory transport, so the consent-window watch
- * and the completion handshake run for real. Connecting opens
- * `?popup=<provider>`, a stand-in for the provider's window that can approve
- * through the same handshake the platform's callback page uses, come back
- * through a portal path like the failure page's link, or simply be closed.
- * An approved Slack window adds the Slack workspace and its channels to the
- * reads that follow; `&setup=1` shows the setup steps that start it.
- */
 import { isRecord } from "@kiji-kinetics/std";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -306,7 +263,6 @@ const GMAIL_SEND_ONLY_ACCOUNT = account({
   isDefaultForProvider: false,
 });
 
-/** A removed account stays as a revoked row; the overview leaves it out. */
 const REMOVED_GOOGLE_DRIVE_ACCOUNT = account({
   integrationAccountId: "intacc_google_drive_removed",
   provider: "google_drive",
@@ -355,7 +311,6 @@ const MAILBOX_USAGE: NonNullable<AgentMailboxView["runtime"]>["usage"] = {
   nextEvaluationAt: null,
 };
 
-/** On: an agent reads new mail. */
 const MAILBOX_ON: AgentMailboxView = {
   ...MAILBOX,
   binding: MAILBOX_AGENT,
@@ -368,7 +323,6 @@ const MAILBOX_ON: AgentMailboxView = {
   },
 };
 
-/** Off: an agent is assigned, and the operator turned processing off. */
 const MAILBOX_OFF: AgentMailboxView = {
   ...MAILBOX,
   integrationAccountId: GMAIL_ORDERS_ACCOUNT.integrationAccountId,
@@ -377,7 +331,6 @@ const MAILBOX_OFF: AgentMailboxView = {
   policy: { kind: "disabled_by_operator", policyVersion: 3 },
 };
 
-/** Paused: three Cases are open and the limit is three. */
 const MAILBOX_PAUSED: AgentMailboxView = {
   ...MAILBOX_ON,
   integrationAccountId: GMAIL_BILLING_ACCOUNT.integrationAccountId,
@@ -399,14 +352,12 @@ const MAILBOX_PAUSED: AgentMailboxView = {
   },
 };
 
-/** Needs setup: connected, and no agent is assigned yet. */
 const MAILBOX_NEEDS_SETUP: AgentMailboxView = {
   ...MAILBOX,
   integrationAccountId: GMAIL_EVENTS_ACCOUNT.integrationAccountId,
   observedAddress: GMAIL_EVENTS_ACCOUNT.displayName,
 };
 
-/** The sample mailboxes that an agent answers. */
 const ASSIGNED_MAILBOXES: readonly string[] = [
   MAILBOX_ON.integrationAccountId,
   MAILBOX_OFF.integrationAccountId,
@@ -450,7 +401,6 @@ function previewSetupAgent(
   }
 }
 
-/** The setup of a sample mailbox, as the `setup` query value asks. */
 async function previewMailboxSetup(
   integrationAccountId: string,
 ): Promise<MailboxSetupPlan> {
@@ -487,7 +437,6 @@ async function previewMailboxSetup(
   };
 }
 
-/** The paid route's default model, as the setup names it. */
 const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   keySource: "platform",
   provider: "openai-compatible",
@@ -498,7 +447,6 @@ const PREVIEW_MODEL_REVIEW: MailboxModelReview = {
   reviewExpiresAt: Date.UTC(2027, 1, 20),
 };
 
-/** A shop's own Gemini key, as the setup names it. */
 const PREVIEW_OWN_KEY_REVIEW: MailboxModelReview = {
   keySource: "organisation_byo",
   provider: "google",
@@ -509,7 +457,6 @@ const PREVIEW_OWN_KEY_REVIEW: MailboxModelReview = {
   reviewExpiresAt: Date.UTC(2027, 11, 24),
 };
 
-/** One reply that waits for review, with the memories its draft used. */
 const WAITING_REPLY: EmailReplyQueueItem = {
   proposalId: "proposal_preview_reply",
   integrationAccountId: GMAIL_ACCOUNT.integrationAccountId,
@@ -522,7 +469,6 @@ const WAITING_REPLY: EmailReplyQueueItem = {
   headline: null,
 };
 
-/** A second mailbox's reply, so that each mailbox shows its own count. */
 const WAITING_BILLING_REPLY: EmailReplyQueueItem = {
   ...WAITING_REPLY,
   proposalId: "proposal_preview_billing_reply",
@@ -532,7 +478,6 @@ const WAITING_BILLING_REPLY: EmailReplyQueueItem = {
   updatedAt: NOW - 1_200_000,
 };
 
-/** Closed replies: the mailbox's review list leaves them to Inbox. */
 const CLOSED_REPLIES: readonly EmailReplyQueueItem[] = [
   {
     ...WAITING_REPLY,
@@ -759,12 +704,6 @@ const CODEX_DEVICE_CONNECTED: IntegrationsPageProps["codexConnection"] = {
   verifiedAt: Date.now() - 120_000,
 };
 
-/**
- * `?codex=disconnected|authorizing|device|old` shows the other ChatGPT
- * states,
- * `?commerce=none|syncing|ready` the states of Pantry Commerce, and `?setup`
- * the setup checklist of a workspace that is not active yet.
- */
 function previewParam(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
@@ -846,7 +785,6 @@ function previewCommerceSystem(): IntegrationsPageProps["commerceSystem"] {
   };
 }
 
-/** `?slack=connected` adds one Slack workspace with two channels to choose. */
 const SLACK_ACCOUNT = account({
   integrationAccountId: "intacc_slack",
   provider: "slack",
@@ -1191,7 +1129,6 @@ function buildRouteTransport(
       await new Promise((resolve) => setTimeout(resolve, 300));
       if (previewParam("save") === "failed")
         throw new Error("The preview refused this change.");
-      // A saved source shows in the reads that follow.
       if (command.kind === "select_inference")
         readState.selection = command.selection;
       return executePreviewCommand(data, command);
@@ -1207,7 +1144,6 @@ function buildRouteTransport(
 
 type PreviewReadState = {
   overviewCount: number;
-  /** The source that the page saved, or null before a save. */
   selection: OrganisationInferenceSelection | null;
 };
 
@@ -1229,10 +1165,6 @@ function readPreviewOverview(
   return Promise.resolve(withApprovedSlack(saved));
 }
 
-/**
- * The stand-in Slack window marks its approval here; the popup and the page
- * share this origin's storage. Each page load clears it.
- */
 const APPROVED_SLACK_KEY = "pantry-preview-slack-approved";
 
 function slackApproved(): boolean {
@@ -1267,16 +1199,9 @@ function withApprovedSlack(data: IntegrationsRouteData): IntegrationsRouteData {
 function forgetApprovedSlack(): void {
   try {
     window.localStorage.removeItem(APPROVED_SLACK_KEY);
-  } catch {
-    // Storage is optional here: without it the preview stays unconnected.
-  }
+  } catch {}
 }
 
-/**
- * `?codex=authorizing` in route mode finishes the sign-in on the third read.
- * That read still carries the readiness of the moment before the sign-in, as
- * the parallel reads of the Portal can; the reads after it do not.
- */
 function signedInPreviewOverview(
   data: IntegrationsRouteData,
   read: number,
@@ -1307,10 +1232,6 @@ async function readPreviewDetail(
     : detail;
 }
 
-/**
- * `&detailDelay=<ms>` holds each detail read, as a slow production read
- * does, so the sheet first shows its loading state.
- */
 function previewDetailDelay(): number {
   const delay = Number(previewParam("detailDelay") ?? "0");
   return Number.isFinite(delay) && delay > 0 ? delay : 0;
@@ -1380,9 +1301,7 @@ function approveInProviderWindow(
   if (provider === "slack") {
     try {
       window.localStorage.setItem(APPROVED_SLACK_KEY, "1");
-    } catch {
-      // Without storage the next read stays unconnected.
-    }
+    } catch {}
   }
   const channel = new BroadcastChannel("pantry-provider-attempt");
   const settleWindow = (): void => {
@@ -1487,10 +1406,6 @@ function RoutePreview(props: {
   );
 }
 
-/**
- * `?mode=mailbox&account=<id>`: one mailbox's settings page, as the Inbox
- * shows it, on the route transport of the scenario.
- */
 function MailboxPreview(props: {
   readonly scenario: Scenario;
   readonly provider: PreviewProvider;
@@ -1701,7 +1616,6 @@ async function typeSafePreviewFetch(
   });
 }
 
-/** The level of Slack answers. A save lasts until the page reloads. */
 let previewSlackEffort: unknown = null;
 
 async function previewSlackReasoningEffort(
@@ -1717,11 +1631,6 @@ async function previewSlackReasoningEffort(
   return Response.json({ ok: true, effort: previewSlackEffort });
 }
 
-/**
- * The shop's payment accounts in Commerce, for `&commerce=ready`:
- * `&komoju=connected` adds a KOMOJU account; a save on the KOMOJU card
- * connects one until the page reloads.
- */
 function previewPaymentAccounts(): Response {
   return Response.json({
     accounts: previewKomoju === null ? [] : [previewKomoju],
@@ -1733,7 +1642,6 @@ let previewKomoju: Record<string, unknown> | null =
     ? komojuPreviewAccount("pk_test_preview_shop", ["konbini", "paypay"], 3)
     : null;
 
-/** The preview keeps the publishable key, methods and days; never a secret. */
 function previewConnectKomoju(init: RequestInit | undefined): Response {
   const body: unknown =
     typeof init?.body === "string" ? JSON.parse(init.body) : null;
@@ -1783,7 +1691,6 @@ function komojuPreviewAccount(
 installTypeSafePreview();
 installClaudeConnectionPreview();
 installVaultIntegrationPreview("organisation_preview");
-// A new page load starts unconnected; the stand-in window keeps the mark.
 if (previewParam("popup") === null) forgetApprovedSlack();
 
 const container = document.getElementById("root");

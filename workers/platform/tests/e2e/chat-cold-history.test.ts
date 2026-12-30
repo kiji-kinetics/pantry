@@ -65,8 +65,6 @@ it(
 async function coldChatJourney({ task }: TestContext): Promise<void> {
   const fixture = await installMemoryFixture();
   const { author, organisationId } = fixture;
-  // The model answers the question from what the request tells it: only a
-  // request that carries the earlier message knows the cutoff.
   const questions: string[] = [];
   network.use(
     http.post(
@@ -90,9 +88,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. The plan deletes a chat after 30 + 30 days. The owner pins a chat in
-  //    which they told the agent the supplier cutoff and sent a file. A
-  //    plain chat and a recent chat are not pinned.
   await grantSupportAdmin(author);
   const periods = { listDays: 30, oldDays: 30 };
   const changedAt = await setRule(author, periods);
@@ -118,11 +113,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   await backdate(organisationId, [recent], 10 * DAY);
   const before = await chatRow(organisationId, kept);
 
-  // 2. After the notice, the daily pass deletes the plain chat, and the
-  //    pinned chat goes cold: its history is one archive object, its Case
-  //    and Sessions are retired and hold almost nothing, and the chat
-  //    presents a new Case. Its last message keeps its time. The recent
-  //    chat has 41 days with no message and stays warm.
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const coldAt = changedAt + 31 * DAY;
   await dailyPass(organisationId, coldAt);
@@ -155,8 +145,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   expect(await missingKeys(oldHarnessObjects)).toEqual(oldHarnessObjects);
   expect(await registryStatus(organisationId, history.case_id)).toBe("missing");
 
-  // 3. The person still finds the pinned chat in the list and reads it as
-  //    before.
   const lists = await chatLists(fixture);
   expect(lists.current.map((chat) => chat.id)).toEqual(
     expect.arrayContaining([kept, recent]),
@@ -164,9 +152,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   expect(lists.old).toEqual([]);
   expect(await chatPageAnswers(fixture, author, kept)).toEqual(answersBefore);
 
-  // 4. The next daily pass collects files: the file of the cold chat stays,
-  //    as its timeline and its stored history name it. Then the cold step
-  //    finds nothing and writes nothing.
   const collectedAt = coldAt + DAY;
   await dailyPass(organisationId, collectedAt);
   const collection = await collectionOutcome(organisationId, collectedAt);
@@ -181,8 +166,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   expect(next).toEqual({ moved: 0, kept: 0, failed: 0 });
   expect(nextWrites).toEqual({});
 
-  // 5. A fork from the first answer reads the stored history: asked about
-  //    the cutoff, the fork knows it.
   const stored = await storedConversation(author, kept);
   const firstAnswer = stored?.conversation.historyBindings[0]?.responseId;
   if (typeof firstAnswer !== "string") throw new Error("first answer missing");
@@ -206,9 +189,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
     REMEMBERED,
   );
 
-  // 6. A new message continues the cold chat. Its new Case starts, its
-  //    Session inherits the earlier turns, and the answer uses the cutoff
-  //    from the first message.
   await instruct(author, kept, "cold_question", QUESTION);
   const answers = await chatPageAnswers(fixture, author, kept);
   expect(answers).toEqual([...answersBefore, REMEMBERED]);
@@ -219,8 +199,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
     "Earlier messages of this chat and their settled tool results are inherited history.",
   );
 
-  // 7. The owner deletes the chat. The delete erases its fork and removes
-  //    the stored history.
   const current = await storedConversation(author, kept);
   if (current === null) throw new Error("chat missing before the delete");
   expect(

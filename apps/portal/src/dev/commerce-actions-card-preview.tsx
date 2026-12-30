@@ -8,9 +8,6 @@ import { OrderRefundDetails } from "@kiji-kinetics/area-commerce/ui/features/gov
 import { StockOperationCard } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/stock-operation-details";
 import type { StockOperationView } from "@kiji-kinetics/control-api/portal/stock-operation";
 
-// The refund and stock approval cards and the chat's setup card, with sample
-// facts. The server's records run in tests/e2e/pi-commerce-actions.test.ts and
-// tests/e2e/pi-stock-actions.test.ts.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Commerce action card preview is development-only.");

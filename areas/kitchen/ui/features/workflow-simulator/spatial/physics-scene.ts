@@ -57,14 +57,12 @@ const MESSAGES = defineMessages({
   },
 });
 
-// The Robot cell's instances, by their role in its two skills.
 const RACK = COLD_CELL.skills["table-to-rack"];
 const OVEN = COLD_CELL.skills["table-to-oven"];
 
 export type PhysicsCameraView = Readonly<{
   position: readonly [number, number, number];
   target: readonly [number, number, number];
-  /** Present for the top view: its visible half-depth in metres and zoom. */
   orthographic?: Readonly<{ halfHeight: number; zoom: number }>;
 }>;
 
@@ -72,7 +70,6 @@ export class PhysicsScene {
   private readonly host: SceneHost;
   private readonly scene: THREE.Scene;
   private readonly perspective = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
-  /** Top view only, so camera height never changes apparent floor scale. */
   private readonly orthographic = new THREE.OrthographicCamera(
     -1,
     1,
@@ -573,7 +570,6 @@ export class PhysicsScene {
       : selection;
   }
 
-  /** Orthographic, like the floor plan: one scale for every height. */
   topView(selection: THREE.Box3): void {
     for (const label of this.bakery.labels.values()) label.visible = false;
     const bounds = this.inspectionBounds(selection);
@@ -584,7 +580,6 @@ export class PhysicsScene {
     this.orthographic.zoom = 1;
     this.useCamera(this.orthographic);
     this.updateOrthographic();
-    // Height only sets clipping; the rear wall stays at the top, as in the plan.
     this.orthographic.position.set(
       center.x,
       bounds.max.y + 10,
@@ -603,7 +598,6 @@ export class PhysicsScene {
     const center = bounds.getCenter(new THREE.Vector3());
     this.frameBounds(bounds, 1.2);
     const distance = this.camera.position.distanceTo(this.controls.target);
-    // The operator viewpoint is an inspection assumption above the scene floor.
     this.camera.position.set(center.x, 1.6, center.z + distance);
     const highestTarget =
       1.6 - distance / Math.tan(this.controls.maxPolarAngle) - 0.001;
@@ -644,7 +638,6 @@ export class PhysicsScene {
     this.labels.setSize(width, height);
   }
 
-  /** Asks the host for one frame; changes before it join the same frame. */
   private render(): void {
     this.host.requestFrame();
   }

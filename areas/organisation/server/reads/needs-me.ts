@@ -7,15 +7,12 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listPendingOperatorDraftsOf } from "../data/operator-configuration-draft";
 
-/** The most cards that one read looks at. */
 const CARDS = 20;
 
-/** The parts of the chats' cards in "what needs me" (FND-12). */
 export const cardsNeedMe: readonly NeedsMePart<Env>[] = [
   {
     id: "card_draft",
     role: "viewer",
-    // Only the person who asked for a card confirms it.
     readers: "asker",
     run: async ({ scope, member, now }) => {
       const drafts = await listPendingOperatorDraftsOf({

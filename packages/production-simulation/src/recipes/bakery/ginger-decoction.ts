@@ -29,17 +29,8 @@ import {
   taskKey,
 } from "./tea-process.ts";
 
-/**
- * Day-before ginger decoction for ginger milk tea. Grating and simmering
- * ginger takes 9 minutes of each tea order (heat 120 s, simmer 420 s). The
- * previous afternoon simmers one decoction for each morning batch, chills it
- * and holds it in the refrigerator. The morning pours it into the pan,
- * reheats it to a simmer and brews the tea to order.
- */
 export type GingerDecoction = Readonly<{
-  /** The tea workflow whose ginger simmer this replaces. */
   teaWorkflow: "ginger-milk-tea-batch";
-  /** The pan role that the tea workflow uses for the ginger water. */
   pan: "pan-a";
   product: string;
   waterMg: number;
@@ -101,7 +92,6 @@ function declared(
 }
 const NONE = { inputs: [], outputs: [], carriers: [], releases: [] };
 
-/** One decoction: weighed into a saucepan, simmered, chilled and stored. */
 function decoctionTasks(decoction: GingerDecoction): TaskDefinition[] {
   const decocted = decoctionMass(decoction);
   const water = `weighed-${decoction.product}-water`;
@@ -208,7 +198,6 @@ function decoctionTasks(decoction: GingerDecoction): TaskDefinition[] {
         releases: [],
       },
     ),
-    // Released for the morning when it is cold.
     declared("chill-decoction", ["decant-to-fridge"], 1_800, [], {
       ...NONE,
       releases: [authoredId("lot-key", "decoction")],
@@ -240,7 +229,6 @@ function decoctionTasks(decoction: GingerDecoction): TaskDefinition[] {
   ];
 }
 
-/** The afternoon's decoctions: one for each morning batch of each tea. */
 export async function decoctionPrep(
   batchesPerTea: number,
 ): Promise<CompiledScenario> {
@@ -384,12 +372,6 @@ export async function decoctionPrep(
   };
 }
 
-/**
- * Warms the milk tea cups with hot water from the espresso machine's tap
- * while the tea simmers, as a bar does, instead of washing pan A after the
- * strain and boiling cup water in it. Pan A is washed and put away after
- * service. The 300 g of cup water still drains to the same loss.
- */
 export function milkTeaCupsFromBoiler(
   workflow: CompiledScenario["workflows"][number],
 ): CompiledScenario["workflows"][number] {
@@ -452,11 +434,6 @@ export function milkTeaCupsFromBoiler(
   return { ...workflow, tasks };
 }
 
-/**
- * Starts a ginger tea from the day-before decoction: the pan is filled with
- * the chilled decoction in place of ginger and water, reheated to a simmer,
- * and the tea goes in at once. The ginger simmer leaves the morning.
- */
 export function teaFromDecoction(
   workflow: CompiledScenario["workflows"][number],
   decoction: GingerDecoction,

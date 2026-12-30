@@ -31,19 +31,15 @@ import {
 } from "../purchasing/supplier-invoice-registration";
 import { NONE, PURCHASING_INACTIVE } from "./stock-parts";
 
-/** The Supplier Directory (Suppliers page), as operations (FND-12). */
-
 const SUPPLIER_ID_PATTERN = "^[A-Za-z0-9_:.-]{1,128}$";
 const T_NUMBER_PATTERN = "^T[0-9]{13}$";
 
-/** The directory is one record of the shop that each member reads. */
 const DIRECTORY = {
   scope: "supplier-directory:shop",
   reaches: "organisation",
   readers: "every_member",
 } as const;
 
-/** A T-number as a person writes it: the operation stores the plain form. */
 const T_NUMBER_INPUT = textLimit({ type: ["string", "null"], maxLength: 64 });
 
 const SUPPLIER_REFUSED = {
@@ -67,7 +63,6 @@ type SupplierCreateRefusal =
   | "supplier_item_unknown"
   | "supplier_refused";
 
-/** The supplier that the input names, with its id from its name. */
 function supplierOf(input: SupplierCreateInput):
   | Readonly<{ ok: true; value: SupplierCreation }>
   | Readonly<{
@@ -99,7 +94,6 @@ function requireSupplier(input: SupplierCreateInput): SupplierCreation {
   return supplier.value;
 }
 
-/** One key for the commands of a step, whatever the length of the call's key. */
 async function commandKey(key: string): Promise<string> {
   return (await sha256Hex(key)).slice(0, 64);
 }
@@ -216,8 +210,6 @@ export const supplierCreate = defineOperation({
     readRole: "operator",
   },
   content: DIRECTORY,
-  // The address of a person outside the shop enters the directory, and
-  // nothing takes a supplier out of it.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -276,7 +268,6 @@ export const supplierCreate = defineOperation({
       case "commerce_unconfirmed":
       case "email_operational_contact_sync_failed":
       case "commerce_scope_mismatch":
-        // The directory may hold the supplier. A repeat of the step finishes it.
         throw new Error(`supplier.create: ${error.code}`);
       default:
         return assertNever(error);
@@ -284,7 +275,6 @@ export const supplierCreate = defineOperation({
   },
 });
 
-/** The supplier as the card shows it, when the directory can take it today. */
 async function supplierCard(
   context: OperationCardContext<Env>,
   input: SupplierCreateInput,
@@ -327,7 +317,6 @@ async function supplierCard(
       code: "supplier_item_unknown",
       detail: { inventoryItemIds: unknown },
     };
-  /** A detail that a person wrote; the card leaves out one with no value. */
   const written = (
     label: OperationFact["label"],
     value: string | null,
@@ -396,7 +385,6 @@ type TNumberRefusal =
   | "supplier_not_found"
   | "supplier_refused";
 
-/** The plain form of the number of an input that passed its check. */
 function plainNumber(input: TNumberInput): string | null {
   const number = normalizeInvoiceRegistrationNumber(
     input.invoiceRegistrationNumber,
@@ -432,7 +420,6 @@ export const supplierInvoiceRegistrationSet = defineOperation({
     {
       supplierId: Type.String({ pattern: SUPPLIER_ID_PATTERN }),
       invoiceRegistrationNumber: tNumberOrNull,
-      /** The number before the change. */
       replaced: tNumberOrNull,
       changed: Type.Boolean(),
     },
@@ -465,13 +452,11 @@ export const supplierInvoiceRegistrationSet = defineOperation({
   subject: ({ supplierId }) => ({ type: "supplier", id: supplierId }),
   authority: {
     capability: CAPABILITY_KEYS.commerceSupplierCreate,
-    // The number goes on the tax records of the shop.
     role: "admin",
     readRole: "operator",
   },
   content: DIRECTORY,
   level: 2,
-  // The same number again writes nothing.
   repeat: "value",
   undo: {
     kind: "operation",
@@ -572,7 +557,6 @@ export const supplierInvoiceRegistrationSet = defineOperation({
       case "commerce_unavailable":
         return { kind: "unavailable" };
       case "commerce_unconfirmed":
-        // The same number again writes nothing, so a repeat is safe.
         throw new Error("Commerce did not confirm the T-number");
       default:
         return assertNever(error);

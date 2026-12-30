@@ -1,5 +1,3 @@
-// Staff edits of catalog records (Plan 76A step 1). Each command names one
-// record and its expected revision, and changes only the fields it carries.
 import {
   type CommerceOfferV1,
   type CommerceProductStatus,
@@ -66,7 +64,6 @@ export type UpdateCommerceVariantV1 = CatalogEditBase &
 export type CommerceOfferChangesV1 = Readonly<{
   price?: CommerceOfferV1["price"];
   compareAtPrice?: CommerceOfferV1["compareAtPrice"];
-  /** `archived` takes a listed offer off sale; `listed` puts it back. */
   listing?: "listed" | "archived";
 }>;
 
@@ -78,7 +75,6 @@ export type UpdateCommerceOfferV1 = CatalogEditBase &
     changes: CommerceOfferChangesV1;
   }>;
 
-/** Changes a storefront's tax rule; the storefront gets a new revision. */
 export type UpdateCommerceStorefrontTaxV1 = CatalogEditBase &
   Readonly<{
     schemaVersion: "commerce.update-storefront-tax.v1";
@@ -101,11 +97,6 @@ export function parseDeleteProductCommand(value: unknown): DeleteCommerceProduct
   return decodeRecord(parseDeleteCommerceProductV1Record, value);
 }
 
-/**
- * The refusals that a merchant snapshot can show: a product with an order line
- * keeps its history, and a published menu entry needs its offer. The Portal
- * reads this before it offers Delete; the delete command checks it again.
- */
 export function productDeleteBlock(
   productId: string,
   resources: Pick<CommerceResourcesV1, "variants" | "offers" | "orders">,
@@ -138,7 +129,6 @@ export function parseUpdateOfferCommand(value: unknown): UpdateCommerceOfferV1 {
   return decodeRecord(parseUpdateCommerceOfferV1Record, value);
 }
 
-/** The product after a validated update; the caller checks the revision. */
 export function applyProductChanges(
   product: CommerceProductV1,
   changes: CommerceProductChangesV1,

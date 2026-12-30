@@ -33,11 +33,6 @@ const EMAIL_STATES = [
   "operator_attested_absent",
 ] as const;
 
-/**
- * The new emails that the agent wrote and a person approves. The Connector
- * holds the text and settles an expired draft when it shows one, so this read
- * gives the record of the draft and never opens its text.
- */
 export const outgoingEmailsRead = defineRead({
   id: "outgoing_emails.read",
   title: { en: "Emails that wait to be sent", ja: "送信待ちのメール" },

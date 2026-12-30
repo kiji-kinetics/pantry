@@ -1,15 +1,3 @@
-// The real job server of the Kitchen simulation container for the E2E
-// journeys (Plan 107, Phase 4). The E2E runtime cannot run a container, so a
-// journey's container binding carries each chunk request to this side. Here
-// one process of `services/bakery-simulation/server.mjs` stands for one
-// container: the same program as the image, with the native runner of
-// crates/bakery-native. The server and the runner decide every answer.
-//
-//   POST /chunk/<name>     the chunk request of the container <name>
-//   POST /destroy/<name>   the Actor destroyed the container
-//   POST /crash/<name>     a journey's fault: the container is gone and no
-//                          new one starts for this name
-//   POST /log              each start, destroy and crash, in order
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -22,10 +10,6 @@ const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 let runner: string | null = null;
 
-/**
- * The native runner: PANTRY_BAKERY_NATIVE_BINARY, or a release build of the
- * bakery-native crate with MUJOCO_DIR, once for this process.
- */
 function runnerBinary(): string {
   if (runner !== null) return runner;
   const given = process.env.PANTRY_BAKERY_NATIVE_BINARY;
@@ -95,9 +79,7 @@ async function stop(name: string): Promise<void> {
   if (instance === undefined) return;
   try {
     (await instance).child.kill("SIGKILL");
-  } catch {
-    // The server never started.
-  }
+  } catch {}
 }
 
 export async function simulationContainerAdapters(

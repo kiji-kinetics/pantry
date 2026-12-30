@@ -56,7 +56,6 @@ export function UserPreferencesProvider(
 function createOwner(userId: UserId): UserPreferenceOwner {
   return new UserPreferenceOwner(userId);
 }
-/** The language that the person chose; English until the choice loads. */
 function chosenLanguage(owner: UserPreferenceOwner): Language {
   const document = owner.document("language");
   return document.area === "language"

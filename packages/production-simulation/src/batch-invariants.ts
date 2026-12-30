@@ -258,7 +258,6 @@ function acceptBatchEvent(
   }
 }
 
-/** Saved cycle membership must agree with history, physical custody and task state. */
 export function validateBatches(run: RunState): void {
   const draft = thaw(run);
   const active = new Set<TaskId>();

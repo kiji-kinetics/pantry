@@ -1,13 +1,3 @@
-// An agent learns what happened to the approval card of a change that it
-// proposed in a Portal chat. The agent proposes a refund, and nobody decides
-// the card before it expires: the Case's own read of the ledger finds that,
-// and the chat gets one turn in which the agent says so. The person asks for
-// the refund again, and the owner approves and applies the second card: the
-// chat gets one turn with that outcome, in which the agent reads the order
-// of the change again with its tools. A second read, and a second call of
-// the applied change, start no second turn. The person cannot send the input
-// of such a turn. Before this, the agent learned no outcome until a person
-// wrote again.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -62,14 +52,11 @@ const EXPIRED_NOTE =
 const APPLIED_NOTE =
   "The approval card was approved, and the change is applied.";
 
-/** The model: the steps of each refund turn, and one answer for each follow-up turn. */
 type Model = {
   readonly cards: Record<string, unknown>[];
-  /** The input of each follow-up turn, and the whole request that held it. */
   readonly followUps: string[];
   readonly requests: string[];
   followUpStep: "none" | "read" | "answer";
-  /** The provider refuses each follow-up request while this is set. */
   followUpsFail?: boolean;
 };
 
@@ -79,11 +66,6 @@ it(
   180_000,
 );
 
-/**
- * A follow-up turn can fail, and the person's sign-in can end before the card
- * is decided. Neither may block the chat: the person retries the failed turn
- * as any other, and an ended sign-in starts no turn at all.
- */
 it(
   "lets the person retry a follow-up turn that failed, and starts none for a sign-in that ended",
   failedFollowUpJourney,
@@ -108,7 +90,6 @@ async function failedFollowUpJourney(): Promise<void> {
     ),
   );
 
-  // 1. The card expires, and the provider refuses the follow-up turn.
   await sendChatMessage(
     session,
     CONVERSATION_ID,
@@ -129,7 +110,6 @@ async function failedFollowUpJourney(): Promise<void> {
   const failed = await settledChatWork(session, CONVERSATION_ID);
   expect(String(failed.requestId)).toMatch(/^approval_expired_[0-9a-f]{32}$/u);
 
-  // 2. The person retries it, as the Portal offers, and it answers.
   model.followUpsFail = false;
   const retried = await retryChatMessage(
     session,
@@ -146,8 +126,6 @@ async function failedFollowUpJourney(): Promise<void> {
     kind: "ready",
   });
 
-  // 3. The person proposes again and signs out. The card expires, and the
-  //    chat stays ready with no turn that nobody asked for.
   await sendChatMessage(
     session,
     CONVERSATION_ID,
@@ -198,7 +176,6 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. The agent proposes a refund. The turn ends, and the card waits.
   expect(
     (
       await sendChatMessage(
@@ -216,8 +193,6 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   expect(await ledgerActionState(firstNonce)).toBe("proposed");
   expect(model.followUps).toEqual([]);
 
-  // 2. Nobody decides the card before it expires. The Case reads the ledger
-  //    at its alarm, and the agent gets one turn with that outcome.
   await expireAction(firstNonce);
   const chatCase = await caseOfAction(firstNonce);
   await runAlarmHandler(chatCase);
@@ -227,14 +202,12 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   expect(texts(expired, "activity")).toContain(EXPIRED_NOTE);
   expect(texts(expired, "assistant").at(-1)).toBe("FOLLOW_UP_ANSWER_1");
 
-  // 3. A second read of the same card starts no second turn.
   await runAlarmHandler(chatCase);
   expect(await settledChatWork(session, CONVERSATION_ID)).toMatchObject({
     kind: "ready",
   });
   expect(model.followUps).toHaveLength(1);
 
-  // 4. A person cannot send the input of a follow-up turn.
   const forged = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`,
     {
@@ -253,7 +226,6 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   expect(await forged.json()).toMatchObject({ error: "chat_request_invalid" });
   expect(model.followUps).toHaveLength(1);
 
-  // 5. The person asks again, and the agent makes a second card.
   expect(
     (
       await sendChatMessage(
@@ -271,22 +243,13 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   expect(secondNonce).not.toBe(firstNonce);
   expect(await ledgerActionState(secondNonce)).toBe("proposed");
 
-  // 6. The owner approves and applies it. The agent gets one turn with that
-  //    outcome, in the same chat.
   await approveAndExecuteAsOwner(session, secondNonce, "follow-up-second");
   expect(await ledgerActionState(secondNonce)).toBe("confirmed");
   const applied = await chatAfterFollowUps(session, model, 2);
   expect(model.followUps[1]).toContain("Pantry applied the change");
-  // A Portal chat turn reads no earlier tool call. The input names the
-  // proposed action and its identifiers, and the request holds what the
-  // person asked, so the agent can continue the task: it read the order of
-  // the change again before it answered.
   expect(model.followUps[1]).toMatch(/you proposed a \W+[a-z_]+\W+ action/u);
   expect(model.followUps[1]).toContain(`approval ${secondNonce}`);
   expect(model.requests[1]).toContain("Propose that refund again.");
-  // The record of the agent's own actions is in the same prompt. Its line of
-  // the card still says staged, as it was written before the decision, so the
-  // outcome is told one time, and the input says that it is the newer one.
   const record = model.requests[1]?.slice(
     model.requests[1].indexOf("Your own earlier actions in this chat"),
   );
@@ -297,7 +260,6 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   expect(texts(applied, "activity")).toContain(APPLIED_NOTE);
   expect(texts(applied, "assistant").at(-1)).toBe("FOLLOW_UP_ANSWER_2");
 
-  // 7. Another call on the applied change starts no second turn.
   const again = await postControl(
     session,
     `/${secondNonce}/execute`,
@@ -310,8 +272,6 @@ async function approvalFollowUpJourney({ task }: TestContext): Promise<void> {
   });
   expect(model.followUps).toHaveLength(2);
 
-  // The person wrote two messages. The inputs of the two follow-up turns are
-  // notes of the chat, and their text for the agent is not on the page.
   const page = await chat(session);
   expect(texts(page, "user")).toEqual([
     "Refund the burnt cookie.",
@@ -350,8 +310,6 @@ async function respond(
   if (!isRecord(body)) throw new Error("Invalid model request");
   const followUp = approvalFollowUpInput(body);
   const turn = `follow_up_${String(model.followUps.length + (followUp === null ? 0 : 1))}`;
-  // A follow-up turn is a whole agent turn: the agent finds a tool, reads the
-  // order of the change again with a script, and then answers.
   if (followUp !== null) {
     if (model.followUpsFail === true)
       return HttpResponse.json(
@@ -415,7 +373,6 @@ function texts(page: ChatPage, kind: string): string[] {
     .map((message) => message.text);
 }
 
-/** The chat at rest after its follow-up turn number `count` answered. */
 async function chatAfterFollowUps(
   session: IssuedControlSession,
   model: Model,

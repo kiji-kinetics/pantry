@@ -1,16 +1,3 @@
-// One operation, five callers (FND-12). The owner of a café stops five
-// discounts: with a press on the page, with a spoken command, through the
-// chat agent, with a script of the agent, and with a schedule that no person
-// is behind. Each way ends in the same place: the shop has the discount off,
-// the answer has the same facts, and the activity has one line. The press
-// runs at once. The other four wait for a person with the same card first,
-// and the shop keeps the discount until the answer. An operator, who may not
-// stop a discount, is refused on the page, by voice and as the person who
-// answers.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code finds the discount, freezes the step, asks the person and runs it.
-// The artifact is `output/operations/callers.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -89,14 +76,12 @@ it(
     };
     const stateOf = async (code: Code): Promise<string | undefined> =>
       (await discounts()).find((each) => each.code === code)?.state;
-    /** What each caller must get after the change. */
     const stopped = (code: Code) => ({
       ok: true,
       outcome: { discountId: idOf(code), state: "off" },
       activityId: expect.stringMatching(/^act_[0-9a-f]{32}$/u),
       said: { en: "The discount is off.", ja: "割引を停止しました。" },
     });
-    /** The one card that waits now. The shop still has the discount. */
     const cardOf = async (code: Code): Promise<PendingOperation> => {
       const [card, ...others] = await waitingOperations(fixture, owner);
       expect(others).toEqual([]);
@@ -115,7 +100,6 @@ it(
     };
     const results: Record<string, unknown> = {};
 
-    // 1. The page. An operator is refused, and the owner's press runs it.
     const refusedPage = await operate(fixture, operator, STOP, {
       discountId: idOf("PAGE10"),
     });
@@ -128,10 +112,6 @@ it(
     expect(page.body).toEqual(stopped("PAGE10"));
     results.page = page.body;
 
-    // 2. A spoken command, with no model request. Another sentence is not a
-    //    command, an operator is refused, and an unknown code changes nothing.
-    //    The owner hears the question and says the phrase of that card. Other
-    //    words do not count.
     expect(
       (await speak(fixture, owner, "How is the bakery today?")).body,
     ).toEqual({ ok: true, heard: false });
@@ -162,9 +142,6 @@ it(
     expect(model.requests).toEqual([]);
     results.voice = { asked: asked.body, answer: spoken.body };
 
-    // 3. The chat agent. The card is for the person who asked: another
-    //    administrator does not see it, and an operator cannot answer it.
-    //    After the allow, the agent gets one turn that says so.
     const chat = newConversationId();
     await createConversation(owner, chat, fixture.route);
     await model.turn(fixture, owner, chat, "Stop the discount AGENT10.", [
@@ -189,8 +166,6 @@ it(
     expect(model.requests[agentTurn]).toContain(agentCard.id);
     results.agent = byAgent.body;
 
-    // 4. A script of the agent makes the same call, and it waits in the same
-    //    way. The script learns that nothing changed yet.
     await model.turn(fixture, owner, chat, "Stop SCRIPT10 with a script.", [
       model.find("discount_turn_off"),
       model.call("codemode", {
@@ -208,8 +183,6 @@ it(
     await model.settled(owner, chat);
     results.script = byScript.body;
 
-    // 5. A schedule has no person behind it. Its step waits for each person
-    //    with the role, and another administrator answers it.
     await installHourlySchedule(organisationId, owner, {
       name: "night_offers",
       displayName: "Night offers",
@@ -239,9 +212,6 @@ it(
     expect(bySchedule.body).toEqual(stopped("NIGHT10"));
     results.schedule = bySchedule.body;
 
-    // 6. The shop has the five discounts off, nothing waits, and the activity
-    //    has one line for each caller. The two lines of the agent differ in
-    //    one fact: a script made the call.
     expect((await discounts()).map((each) => each.state)).toEqual(
       CODES.map(() => "off"),
     );

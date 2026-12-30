@@ -33,7 +33,6 @@ export const SPANNER_ROBOT_ITEMS: readonly Readonly<{
 
 type Item<Value extends string> = Readonly<{ value: Value; label: string }>;
 
-/** The words of the oven routes and the spanner-oven cobot (Plan 101). */
 const MESSAGES = defineMessages({
   en: {
     modes: [
@@ -99,7 +98,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The words of the oven routes in the Portal's language. */
 export function ovenRouteText(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }

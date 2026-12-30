@@ -41,7 +41,6 @@ const CASE_TEXT = defineMessages({
   },
 });
 
-/** The conversation that the pane shows. */
 export type MailThread =
   | Readonly<{ kind: "closed" }>
   | Readonly<{ kind: "loading"; threadId: string }>
@@ -54,7 +53,6 @@ export type MailThread =
 
 type OpenThread = Exclude<MailThread, Readonly<{ kind: "closed" }>>;
 
-/** The pane steps through the list. */
 export type MailCaseNavigation = Readonly<{
   kind: "drawer";
   onPrevious: (() => void) | null;
@@ -67,13 +65,9 @@ type Props = Readonly<{
   organisationId: string;
   accountId: string;
   thread: OpenThread;
-  /** The plain-language title. The subject serves until a better one exists. */
   title: string;
-  /** The addresses that the mailbox sends from. */
   mailboxAddresses: readonly string[];
-  /** The Inbox already knows that a draft waits in this thread. */
   draftExpected: boolean;
-  /** It opened by itself, after the person decided the draft before it. */
   openedByDecision: boolean;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
@@ -84,16 +78,10 @@ type Props = Readonly<{
   onReviewChanged: () => Promise<void>;
   onDecided: (decision: MailDraftDecision) => void;
   onPersonReplied?: (threadId: string) => void;
-  /** Opens JEV. Focus returns to the given control when JEV closes. */
   onJev: (opener: HTMLElement | null) => void;
-  /** The thread's rule results, for the disclosure of what was checked. */
   children?: React.ReactNode;
 }>;
 
-/**
- * One case: what came in, the suggested reply and its three actions. Everything
- * else that was checked is behind one disclosure.
- */
 export function MailCase(props: Props): React.ReactNode {
   const words = INBOX_TEXT[useLanguage()];
   const conversation = React.useRef<MailConversation>(null);
@@ -203,11 +191,6 @@ function refreshConversation(
   conversation.current?.refresh();
 }
 
-/**
- * The case's menu. It also lists the tools that do not fit on the row. JEV
- * opens when the menu has closed, so that the menu does not take focus back
- * from JEV.
- */
 function CaseMenu(
   props: Readonly<{
     threadId: string;
@@ -278,7 +261,6 @@ function CaseMenu(
   );
 }
 
-/** The row's tools that do not fit, above the menu's own entries. */
 export function renderOverflowEntries(
   overflow: readonly ToolbarMenuEntry[],
 ): React.ReactNode {
@@ -319,7 +301,6 @@ function openChosenJev(
   if (!open && chosen.current) onJev(trigger.current);
 }
 
-/** Previous and next. They are the first tools to move behind the ellipsis. */
 export function navigationItems(
   navigation: MailCaseNavigation,
 ): readonly ToolbarItem[] {
@@ -398,7 +379,6 @@ export function closeItem(navigation: MailCaseNavigation): ToolbarItem {
 
 function noop(): void {}
 
-/** The pane's own words, for the tool helpers outside a component. */
 function caseText(): (typeof CASE_TEXT)["en"] {
   return CASE_TEXT[portalLanguage()];
 }

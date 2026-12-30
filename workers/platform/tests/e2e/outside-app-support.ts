@@ -1,7 +1,3 @@
-// An AI app outside Pantry in a journey (MCP-01): the official MCP client with
-// its own sign-in code, and the browser of the person who connects it. Only
-// the public client document of each app is a fake. Pantry fetches it, as it
-// fetches the real one.
 import { exports } from "cloudflare:workers";
 import {
   Client,
@@ -20,7 +16,6 @@ import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { network } from "./network";
 import { toolAnswer } from "./tool-answer-support";
 
-/** The client documents, as each app serves its own. */
 const APPS = {
   claude: {
     document: "https://claude.ai/oauth/mcp-oauth-client-metadata",
@@ -37,7 +32,6 @@ const APPS = {
     registered: "https://antigravity.google/oauth-callback",
     redirect: "https://antigravity.google/oauth-callback",
   },
-  /** An app that Pantry does not know. */
   stranger: {
     document: "https://stranger.example/oauth/client.json",
     registered: "https://stranger.example/callback",
@@ -47,7 +41,6 @@ const APPS = {
 
 type AppName = keyof typeof APPS;
 
-/** The makers of the apps serve their documents. Gives who was asked. */
 export function serveClientDocuments(): readonly string[] {
   const asked: string[] = [];
   network.use(
@@ -68,7 +61,6 @@ export function serveClientDocuments(): readonly string[] {
   return asked;
 }
 
-/** A browser with its cookies. It follows no redirect by itself. */
 export class PersonBrowser {
   readonly #cookies = new Map<string, string>();
 
@@ -76,7 +68,6 @@ export class PersonBrowser {
     if (session !== null) this.signInAs(session);
   }
 
-  /** Another person signs in to Pantry in this browser. */
   signInAs(session: IssuedControlSession): void {
     this.#cookies.set("pantry_session", session.token);
     this.#cookies.set("pantry_csrf", session.csrfToken);
@@ -86,7 +77,6 @@ export class PersonBrowser {
     return this.#fetch(address, {});
   }
 
-  /** Sends the form of a page. Without `origin` it comes from Pantry's page. */
   send(
     address: URL | string,
     form: Readonly<Record<string, string>>,
@@ -123,21 +113,17 @@ export class PersonBrowser {
   }
 }
 
-/** The answer of a tool: its view, or the words of a refusal. */
 export type AppAnswer = Readonly<{
   refused: boolean;
   view: unknown;
   text: string;
 }>;
 
-/** One app of one person, with the address of one shop. */
 export class OutsideApp implements OAuthClientProvider {
   readonly redirectUrl: string;
   readonly clientMetadataUrl: string;
   readonly clientMetadata;
-  /** Where the app sent the person to sign in, the last time. */
   signInAt: URL | null = null;
-  /** Each request of the app, as `METHOD path status`. */
   readonly requests: string[] = [];
   #registration: StoredOAuthClientInformation | undefined;
   #discovery: OAuthDiscoveryState | undefined;
@@ -149,7 +135,6 @@ export class OutsideApp implements OAuthClientProvider {
   constructor(
     app: AppName,
     readonly address: string,
-    /** `auto`: the newest protocol. `legacy`: the one with a handshake. */
     private readonly protocol: "auto" | "legacy" = "auto",
   ) {
     const { document, redirect } = APPS[app];
@@ -162,7 +147,6 @@ export class OutsideApp implements OAuthClientProvider {
     };
   }
 
-  // What the client asks of the app when it signs in.
   state(): string {
     this.#state = crypto.randomUUID();
     return this.#state;
@@ -200,19 +184,16 @@ export class OutsideApp implements OAuthClientProvider {
     if (scope === "all" || scope === "discovery") this.#discovery = undefined;
   }
 
-  /** The token that the app sends now. */
   accessToken(): string {
     if (this.#tokens === undefined) throw new Error("The app has no token");
     return this.#tokens.access_token;
   }
 
-  /** The app loses its access token and has only the token that renews it. */
   forgetAccessToken(): void {
     if (this.#tokens === undefined) throw new Error("The app has no token");
     this.#tokens = { ...this.#tokens, access_token: "expired" };
   }
 
-  /** Pantry refuses the app, and the app finds the page of the sign-in. */
   async findSignIn(): Promise<URL> {
     this.signInAt = null;
     await expect(this.#open()).rejects.toThrow(UnauthorizedError);
@@ -224,7 +205,6 @@ export class OutsideApp implements OAuthClientProvider {
     return this.signInAt;
   }
 
-  /** The person connects the app in their browser. Gives the page that asked. */
   async connect(browser: PersonBrowser): Promise<string> {
     const page = await browser.open(await this.findSignIn());
     const asked = await page.text();
@@ -233,7 +213,6 @@ export class OutsideApp implements OAuthClientProvider {
     return asked;
   }
 
-  /** The person answers the page. Gives the way back to the app. */
   async answerPage(
     browser: PersonBrowser,
     page: string,
@@ -247,7 +226,6 @@ export class OutsideApp implements OAuthClientProvider {
     return back;
   }
 
-  /** Presses a button of the page. Gives what Pantry says. */
   sendAnswer(
     browser: PersonBrowser,
     page: string,
@@ -256,13 +234,11 @@ export class OutsideApp implements OAuthClientProvider {
     return browser.send(this.signInPage(), { ...hiddenFields(page), choice });
   }
 
-  /** The app takes the code from the way back and opens the server. */
   async finish(back: URL): Promise<void> {
     await this.#transport().finishAuth(back.searchParams);
     await this.#open();
   }
 
-  /** The name of the server, as the app shows it, and its instructions. */
   server(): Readonly<{ title: string; instructions: string }> {
     return {
       title: this.#opened().getServerVersion()?.title ?? "",
@@ -286,7 +262,6 @@ export class OutsideApp implements OAuthClientProvider {
     return { refused, view: refused ? null : toolAnswer(text), text };
   }
 
-  /** A call after the end: refused, and no renewal helps the app. */
   async expectEnded(): Promise<void> {
     this.signInAt = null;
     await expect(this.call("shop_hours_read", WEEK)).rejects.toThrow(
@@ -324,10 +299,8 @@ export class OutsideApp implements OAuthClientProvider {
   }
 }
 
-/** The input of `shop_hours_read` for the next seven days. */
 export const WEEK = { from: null, days: 7 };
 
-/** The hidden fields of the form that asks the person. */
 function hiddenFields(page: string): Record<string, string> {
   const fields = page.matchAll(
     /<input type="hidden" name="([^"]+)" value="([^"]+)">/gu,

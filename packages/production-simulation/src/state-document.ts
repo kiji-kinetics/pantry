@@ -73,7 +73,6 @@ const PositionSchema = strictObject({
   horizon: LogicalTimeSchema,
 });
 
-// Hosts only publish saves at a completed boundary (5 resumable status kinds).
 const RUN_STATUS_SCHEMAS: Readonly<Record<string, TSchema>> = {
   "awaiting-inspection": strictObject({
     kind: Type.Literal("awaiting-inspection"),
@@ -541,7 +540,6 @@ const COMMAND_TARGET = {
   expectedControlRevision: NaturalSchema,
 };
 
-// Trims UTF-16 note length to 1..1000 (do not use TypeBox minLength/maxLength).
 const TrimmedNoteSchema = Type.Codec(
   Type.Refine(Type.String(), (value) => {
     const length = value.trim().length;
@@ -604,7 +602,6 @@ export function readControlCommand(raw: unknown): ControlCommand {
   return decodeTagged<ControlCommand>(CONTROL_COMMAND_SCHEMAS, raw);
 }
 
-// Only admitted commands are retained for deduplication.
 const CommandReceiptSchema = strictObject({
   commandId: storedIdSchema("command"),
   runId: storedIdSchema("run"),

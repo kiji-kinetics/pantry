@@ -14,7 +14,6 @@ import { emailApprovalChallenge } from "./email-approval-challenge";
 import { recordEmailReplyRevision } from "./email-reply-lifecycle";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Plan 40D: the Organisation Actor that holds a reply's shared draft. */
 export async function mailReplyDraftActor(
   env: Env,
   organisationId: OrganisationId,
@@ -30,10 +29,6 @@ export async function mailReplyDraftActor(
   }
 }
 
-/**
- * Deletes a reply's shared draft after the reply closed. A failure leaves
- * the text until the draft's next read closes it or the reply expires.
- */
 export async function closeMailReplyDraft(
   env: Env,
   organisationId: OrganisationId,
@@ -51,11 +46,6 @@ export async function closeMailReplyDraft(
     });
 }
 
-/**
- * Plan 40D: saves the shared draft as the next Gmail version through the
- * reviewed edit path. The draft must start from the current version; a newer
- * version written in Gmail makes the save stale.
- */
 export async function saveMailReplyDraft(
   input: Readonly<{
     env: Env;
@@ -168,8 +158,6 @@ export async function saveMailReplyDraft(
     version: edited.value.version,
     body: draft.value.body,
   });
-  // Gmail holds the new version. A draft that missed the mark shows its text
-  // as unsaved, and a reload from Gmail repairs it.
   if (!marked.ok)
     traceWarn("email_reply.draft_save_mark_failed", {
       requestId: newRequestId(),

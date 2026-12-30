@@ -1,7 +1,3 @@
-// The delivery of a Case's commerce outputs to its thread: the outcome of an
-// approved or rejected action, and the notice that an agent's proposal waits
-// for approval. Each delivery checks the action's request authority again,
-// as it stands now, before the connector posts.
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { CaseActor } from "@kiji-kinetics/conversation/actors/case/case-actor";
 import type { CaseOutput } from "@kiji-kinetics/conversation/actors/case/types";
@@ -26,23 +22,16 @@ type CommerceCaseOutputDelivery =
       readonly deliveryReceiptId: string;
     }
   | { readonly kind: "pending"; readonly retryAt: number }
-  /** The exit check stopped the output, and it waits for a person. */
   | { readonly kind: "held" };
 
-/** Who asked for the work that the output reports, as the ledger keeps it. */
 type CommerceOutputAuthority = Readonly<{
   organisationId: OrganisationId;
-  /** The two parts of the accepted execution: a session and a turn or nonce. */
   sessionId: string;
   executionId: string;
   requestAuthority: RequestAuthority;
   authorityPartitionDigest: string;
 }>;
 
-/**
- * Posts a pending commerce output of a Case and settles its receipt, when
- * the request's authority still holds and the flow check allows the thread.
- */
 export async function deliverCommerceCaseOutput(
   input: Readonly<{
     env: Env;

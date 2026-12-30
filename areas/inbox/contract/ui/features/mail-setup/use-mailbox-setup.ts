@@ -5,27 +5,14 @@ import type { MailboxSetupState } from "./model";
 
 export type MailboxSetupControl = Readonly<{
   state: MailboxSetupState;
-  /**
-   * True while a setup is read. The setup on screen can then be an earlier
-   * one, so the page offers no action on it.
-   */
   reading: boolean;
   retry: () => void;
 }>;
 
-/** Reads the setup of one mailbox with the automatic agent choice. */
 export type ReadMailboxSetup = (
   integrationAccountId: string,
 ) => Promise<MailboxSetupPlan>;
 
-/**
- * The setup of one mailbox, read again after each change of the mailbox.
- * `integrationAccountId` is null for a person who cannot change the mailbox:
- * the page then reads nothing.
- *
- * `revision` names the state of the mailbox that the page shows. `settled`
- * is false while a change of the mailbox runs, and the read waits for it.
- */
 export function useMailboxSetup(
   read: ReadMailboxSetup,
   integrationAccountId: string | null,
@@ -46,7 +33,6 @@ export function useMailboxSetup(
     }
     if (!settled) return;
     let current = true;
-    // The earlier setup stays on screen while the new one is read.
     setState(keepReady);
     setReading(true);
     latestRead.current(integrationAccountId).then(

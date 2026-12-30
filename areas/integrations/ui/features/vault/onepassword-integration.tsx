@@ -13,13 +13,6 @@ import {
 import { VAULT_MESSAGES } from "./vault-messages";
 import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
-/**
- * The panel of the 1Password card on Integrations (Plan 79). Integrations
- * loads this module only when someone opens the card; the card's status comes
- * from `onepassword-status.ts`, which never calls 1Password. It is the same
- * connection that Settings → Vault manages: one service account and one vault
- * for each Organisation, where the Vault keeps its items.
- */
 type ListState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed"; message: string }>
@@ -35,7 +28,6 @@ export function OnePasswordIntegrationPanel(props: {
   readonly organisationId: string;
   readonly canManage: boolean;
   readonly vaultHref: string;
-  /** The card's status reads again after a change. */
   readonly onChanged: () => void;
   readonly transport?: VaultTransport;
 }): React.ReactNode {

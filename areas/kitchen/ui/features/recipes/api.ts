@@ -20,7 +20,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { costsPath, formatCostRate } from "../costs/api";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-/** Saves one recipe as a new revision. */
 export async function saveRecipe(
   organisationId: string,
   write: RecipeWrite,
@@ -39,10 +38,6 @@ function recipesPath(organisationId: string): string {
 export function quantityText(quantity: Quantity): string {
   return String(quantity.amount / 10 ** quantity.scale);
 }
-/**
- * The cost of one unit of a batch: "¥76 each" for pieces, and a price per kg
- * or per L for an output by weight or by volume.
- */
 export function unitCostText(
   text: RecipesText,
   perUnitMinor: number,
@@ -59,29 +54,15 @@ export function recipeError(error: unknown): string {
     : RECIPES_MESSAGES[portalLanguage()].unavailable;
 }
 
-/** What the Recipes page shows: the recipes, and the prices that cost them. */
 export type RecipeLibrary = Readonly<{
   collection: RecipeCollection;
-  /**
-   * The cost of one base unit of each inventory item, in minor units; null
-   * for an item with no price. The map is null when Costs cannot be read:
-   * the recipes stay available without their costs.
-   */
   rates: ReadonlyMap<string, number | null> | null;
-  /** The photo of the product that a recipe makes, by recipe. */
   recipePhotos: ReadonlyMap<string, string>;
   currency: string;
-  /**
-   * The recipe that makes each part, by inventory item. A part is an item
-   * that a recipe makes and that has no supplier price: its rate in `rates`
-   * is the cost from that recipe.
-   */
   made: MadeItems;
-  /** The recipes that use a part, by the recipe that makes the part. */
   users: ReadonlyMap<string, readonly RecipeRevision[]>;
 }>;
 
-/** The parts of a collection, when Costs does not say which items are bought. */
 function partsOf(
   collection: RecipeCollection,
   made: MadeItems = madeItems(collection.recipes, () => false),
@@ -112,7 +93,6 @@ export async function readRecipeLibrary(
     const costs = calculateBakeryCostsAndMargins({ overview });
     for (const supply of costs.supplies)
       rates.set(supply.inventoryItemId, supply.effectiveCostPerBaseUnitMinor);
-    // A part takes the cost of its recipe, as Costs & margins counts it.
     const made = new Map<string, RecipeRevision>();
     for (const part of costs.parts) {
       const maker = collection.recipes.find(
@@ -122,7 +102,6 @@ export async function readRecipeLibrary(
       made.set(part.inventoryItemId, maker);
       rates.set(part.inventoryItemId, part.costPerBaseUnitMinor);
     }
-    // A recipe has no photo of its own: it shows its product's photo.
     for (const product of overview.products) {
       const photo = product.imageUrl ?? null;
       if (
@@ -140,7 +119,6 @@ export async function readRecipeLibrary(
       ...partsOf(collection, made),
     };
   } catch {
-    // Keep recipes available even when cost terms are not ready.
     return withoutCosts;
   }
 }

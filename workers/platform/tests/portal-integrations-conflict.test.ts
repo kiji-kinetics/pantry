@@ -30,7 +30,6 @@ function harness(outcomes: readonly ("conflict" | "ok")[]): {
       transport: {
         readOverview: async () => {
           reads.push(1);
-          // The refreshed page reports the version the server actually holds.
           return { configurationVersion: 42 };
         },
         execute: async (
@@ -63,11 +62,6 @@ const COMMAND = { kind: "connect_gmail" } as Parameters<
   typeof executeIntegrationsCommand
 >[2];
 
-/**
- * A background change to any connection bumps the organisation's configuration
- * version, which strands every page already open. The operator did nothing
- * wrong, so the command re-reads and retries rather than making them reload.
- */
 async function retryTest(): Promise<void> {
   const { attempts, reads, context } = harness(["conflict", "ok"]);
   await expect(
@@ -80,7 +74,6 @@ async function retryTest(): Promise<void> {
 }
 
 async function secondConflictTest(): Promise<void> {
-  // Two conflicts in a row is a real race, not a stale page, so it surfaces.
   const { attempts, reads, context } = harness(["conflict", "conflict"]);
   await expect(executeIntegrationsCommand(context, 7, COMMAND)).rejects.toThrow(
     ControlApiError,

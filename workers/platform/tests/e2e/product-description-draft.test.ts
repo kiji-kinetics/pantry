@@ -36,7 +36,6 @@ const PUBLIC_ORIGIN = "https://localhost";
 const PRODUCT_ID = "product_description_e2e";
 const COMMERCE_MERCHANT_ID = "merchant_description_e2e";
 const INITIAL_DESCRIPTION = "Freshly baked croissant.";
-/** More pointer frames than a socket may have waiting in the room. */
 const POINTER_BURST = 40;
 const TEST_PLACEMENT = requiredPlacement();
 type ControlClient = Readonly<{
@@ -141,9 +140,6 @@ async function walkingDraftJourney(): Promise<void> {
         }),
       ]),
     });
-    // The owner moves the pointer faster than the room checks access, as a
-    // slow database makes it: the frames wait, and the editor gets the last
-    // position. The owner's socket stays open.
     const ownerFailures: DraftServerMessage[] = [];
     const watchOwner = (event: MessageEvent): void => {
       const parsed = parseDraftServerMessage(event.data);
@@ -178,8 +174,6 @@ async function walkingDraftJourney(): Promise<void> {
     expect(ownerDoc.read()).toBe(INITIAL_DESCRIPTION);
     expect(editorDoc.read()).toBe(INITIAL_DESCRIPTION);
 
-    // Both operators edit from the same accepted base before either imports a
-    // peer frame. Yjs must merge the independent updates deterministically.
     const ownerUpdate = requiredUpdate(
       ownerDoc.edit("Freshly baked croissant with orange zest."),
     );

@@ -1,6 +1,3 @@
-// The socket sweep of an Actor with collaboration rooms (the Organisation):
-// one sweep that fails leaves the other sweeps to run, and the time until
-// the next sweep follows the rooms that the open sockets share.
 import {
   SOCKET_SILENCE_LIMIT_MS,
   SOCKET_SWEEP_INTERVAL_MS,
@@ -11,7 +8,6 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { errorMessage } from "@kiji-kinetics/std";
 import { collaborationSocketRoute } from "./collaboration-room";
 
-/** Runs one socket sweep; its failure leaves the other sweeps to run. */
 export async function sweepSafely(
   name: string,
   sweep: () => Promise<void>,
@@ -27,11 +23,6 @@ export async function sweepSafely(
   }
 }
 
-/**
- * The time until the next sweep: short while two sockets share a room, so a
- * dropped client leaves its presence soon; long otherwise; none without
- * sockets.
- */
 export function socketSweepInterval(ctx: DurableObjectState): number | null {
   const sockets = openSockets(ctx);
   if (sockets.length === 0) return null;

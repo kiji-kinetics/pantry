@@ -60,7 +60,6 @@ export function executionPreviewEvents(): readonly ChatTimelineView[] {
   ];
 }
 
-/** The chat's Case, which the "Run details" link of a turn reads. */
 export function previewExecutionResponse(url: URL): Response | null {
   if (!url.pathname.endsWith("/execution")) return null;
   if (!executionPreviewEnabled())
@@ -107,7 +106,5 @@ function closeProgress(
 ): void {
   try {
     controller.close();
-  } catch {
-    /* The reader may already have cancelled. */
-  }
+  } catch {}
 }

@@ -28,7 +28,6 @@ export function matchInboxConversationsRoute(
       };
 }
 
-/** One list of the Inbox (Plan 83). The response is not stored. */
 export async function handleInboxConversationsRoute(
   request: Request,
   env: Env,

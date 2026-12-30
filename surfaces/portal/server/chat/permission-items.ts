@@ -7,11 +7,6 @@ import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/dat
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
-/**
- * The items of a paused run that nobody has allowed yet. A chat action's
- * capability must be turned on. An agent's request must be allowed by an
- * owner or admin, whose allow already checked its capabilities and grants.
- */
 export async function missingChatPermissionItems(
   db: OrganisationDatabase,
   scope: ConversationScope,

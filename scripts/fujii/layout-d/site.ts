@@ -1,4 +1,3 @@
-// All coordinates are estimates in metres. The existing upper floor is the datum.
 import { block as siteBox, finish as siteFinish } from "./furniture-parts";
 const surveyParams = new URLSearchParams(location.search);
 const surveyMode = surveyParams.get("site");
@@ -44,7 +43,6 @@ function siteFinishMap(wood) {
     }
   }
   if (wood) {
-    // Long fine grain follows the boards, with small variations in each fibre.
     for (let i = 0; i < 4600; i++) {
       const x = (i * 137.37) % 1024;
       const y = (i * 71.79) % 1024;
@@ -154,7 +152,6 @@ function siteFloor(root, spec) {
       tileY + stepDown / 2,
       2.43,
     );
-    // The wall under the grate is visible below the upper floor line.
     siteBox(
       root,
       siteFinish(0xb4ab9d),
@@ -217,7 +214,6 @@ function siteFloor(root, spec) {
       tileY + 0.008,
       hatchZ + 0.68,
     );
-  // Exposed rough-in is recorded in the survey. Assume concealed service runs in A.
   const utilities = new THREE.Group();
   utilities.visible = !fittedA;
   utilities.name = "Exposed services";
@@ -294,7 +290,6 @@ function siteFloor(root, spec) {
     [-2.31, tileY + 0.012, 0.07],
     0.013,
   );
-  // Low door on the inside of the stair wall. The original full-height rear door stays absent.
   const doorX = 1.049;
   siteBox(root, black, 0.057, 1.535, 0.8, doorX, 0.7675, -2.2).name =
     "Under-stair storage frame";

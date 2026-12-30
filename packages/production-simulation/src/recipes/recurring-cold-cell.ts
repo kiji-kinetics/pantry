@@ -25,7 +25,6 @@ import {
   timeFromSeconds,
 } from "../time.ts";
 
-/** The six fixed Plan 70C cases. Durations and order counts are not tuning inputs. */
 export type ColdCellComparison =
   | Readonly<{ kind: "stress"; bufferSlots: 1 | 2; receivingHold?: never }>
   | Readonly<{ kind: "balanced"; bufferSlots: 1 | 2; receivingHold: boolean }>;
@@ -121,7 +120,6 @@ function transfer(
   );
 }
 
-/** Compile the route into the existing engine. All custody and schedules stay there. */
 export async function recurringColdCellScenario(
   cells: readonly [PhysicalCellDefinition, PhysicalCellDefinition],
   comparison: ColdCellComparison,

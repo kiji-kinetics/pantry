@@ -1,12 +1,10 @@
 import { isRecord } from "@kiji-kinetics/std";
 
-/** The price of a menu item on one side of a change, as the boards show it. */
 export type MenuPriceSideDetails = Readonly<{
   price: Readonly<{ amountMinor: number; currency: string }>;
   compareAtPrice: Readonly<{ amountMinor: number; currency: string }> | null;
 }>;
 
-/** A price or deal change of one café menu item (Plan 40B phase 4). */
 export type MenuPriceDetails = Readonly<{
   kind: "change_menu_price";
   offerId: string;
@@ -17,7 +15,6 @@ export type MenuPriceDetails = Readonly<{
   after: MenuPriceSideDetails;
 }>;
 
-/** Whether the change sets a deal, ends one, or changes only the price. */
 export function menuPriceChangeKind(
   details: Pick<MenuPriceDetails, "before" | "after">,
 ): "deal" | "end_deal" | "price" {

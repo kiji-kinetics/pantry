@@ -20,8 +20,6 @@ const [, , merchant = "", storefront = ""] = location.pathname.split("/");
 const base = `${location.origin}/frame/${merchant}/${storefront}/`;
 
 if (window.parent === window)
-  // A provider sent the buyer back in a tab of its own. The checkout is in the
-  // shop's tab.
   document.body.append(
     el(
       "main",

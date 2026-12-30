@@ -1,17 +1,3 @@
-// The fixed assets of the books (Plan 113 phase 2). An admin adds an asset
-// from a purchase: an oven, the fit-out, a founding cost. Books reads the
-// ways that the law lets its cost become an expense from the rule table
-// (`contract/ui/assets.ts`), the largest write-off of the first year first,
-// and gives the engine the terms of the way that the person chose. The
-// engine keeps the asset (migration step 9) and posts the write-off of a
-// business year one time, with the asset and the year as its source.
-//   small_company      the asset account, the whole cost in the year of use
-//   three_year         一括償却資産, in 36 equal months
-//   declining_balance  the asset account against 減価償却累計額
-//   straight_line      the asset account against 減価償却累計額
-//   deferred           創立費 or 開業費, any amount in any year
-// A purchase that the entry booked on another account moves to the asset
-// account with one entry (source `books.asset`).
 import {
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
   LEDGER_FIXED_ASSET_SOURCE,
@@ -46,24 +32,17 @@ import {
 } from "./ledger-scope";
 import { setUpState } from "./receipts";
 
-/**
- * The source kind of the entry that moved a purchase to its asset account
- * before the engine moved it in the add of the asset
- * (LEDGER_FIXED_ASSET_TRANSFER_SOURCE); the books keep such entries.
- */
 const ASSET_TRANSFER_SOURCE = "books.asset";
 
 const RULE_INVALID: BooksFailure = {
   code: "books_asset_rule_invalid",
   status: 422,
 };
-/** Another request under the key of an asset that the books have. */
 const KEY_CONFLICT: BooksFailure = {
   code: "fixed_asset_key_conflict",
   status: 409,
 };
 
-/** Whether the asset of a key is the one that this request asks for. */
 function sameAsset(asset: LedgerFixedAsset, request: BooksAssetRequest) {
   return (
     asset.name === request.name &&
@@ -80,7 +59,6 @@ function ruleOf(asset: LedgerFixedAsset): BooksAssetRule | null {
   return BOOKS_ASSET_RULES.find((each) => each === asset.ruleCode) ?? null;
 }
 
-/** The cost of the assets of the small-company rule that went into use in a year. */
 function smallAssetTotal(
   assets: readonly LedgerFixedAsset[],
   year: Readonly<{ firstMonth: string; lastMonth: string }>,
@@ -97,10 +75,6 @@ function smallAssetTotal(
     .reduce((sum, each) => sum + each.terms.cost, 0);
 }
 
-/**
- * The Assets sheet of a business year: each asset with its write-off in
- * that year, and the purchases on an asset account that no asset names.
- */
 export async function readBooksAssets(
   scope: BooksScope,
   year: string,
@@ -207,12 +181,6 @@ export async function readBooksAssets(
   };
 }
 
-/**
- * Adds a fixed asset for the person. The rule must be one that the law
- * allows for this asset now (`books_asset_rule_invalid`); `expense` adds no
- * asset. The key is the form (`form:<key>`) or the card (`card:<draft
- * id>`): a repeat answers the first asset.
- */
 export async function addBooksAsset(
   scope: BooksScope,
   input: Readonly<{
@@ -233,9 +201,6 @@ export async function addBooksAsset(
   const earlier = listed.value.fixedAssets.find(
     (each) => each.requestKey === requestKey,
   );
-  // A repeat answers the first asset; another request under the key is
-  // refused. The rule is not chosen again: the first asset may have used
-  // the yearly limit that it would check.
   if (earlier !== undefined)
     return sameAsset(earlier, request)
       ? { ok: true, value: earlier }
@@ -285,8 +250,6 @@ export async function addBooksAsset(
       ...(request.sourceEntryId === undefined
         ? {}
         : { sourceEntryId: request.sourceEntryId }),
-      // The purchase stays as it was posted, with its tax; the entry of the
-      // add only moves its cost, outside the tax, in the same transaction.
       ...(from === undefined || from === chosen.assetAccountCode
         ? {}
         : {
@@ -300,10 +263,6 @@ export async function addBooksAsset(
   );
 }
 
-/**
- * Takes an asset out of use on a date: the rest of its value goes to
- * 固定資産除却損. A repeat with the same date answers the asset.
- */
 export async function retireBooksAsset(
   scope: BooksScope,
   input: Readonly<{ userId: string; assetId: string; date: string }>,
@@ -329,10 +288,6 @@ export async function retireBooksAsset(
   );
 }
 
-/**
- * Posts the write-off of a business year that has ended, for the person
- * who asked. An asset in the books already writes nothing.
- */
 export async function postYearWriteOff(
   scope: BooksScope,
   input: Readonly<{

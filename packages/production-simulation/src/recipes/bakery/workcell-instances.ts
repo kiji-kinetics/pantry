@@ -1,10 +1,3 @@
-// The simulated resources native requests bind, as explicit instances (Plan
-// 42F F2a). Their IDs are the identities saved runs and evidence already use.
-// Poses are in the shared workcell model frame (metres; quaternion w, x, y, z)
-// and come from the native fixture files, so their provenance is the model.
-// The second independent world uses the same model with distinct instances.
-// Their placement at the shared bakery station remains assumed.
-
 type Pose = readonly [
   x: number,
   y: number,
@@ -18,8 +11,6 @@ type ResourceRole = "arm" | "tool" | "tray" | "source" | "destination" | "cell";
 type Provenance = "model" | "measured" | "assumed";
 export type NativeSkill = "table-to-rack" | "table-to-oven";
 
-// How the model names an instance: the moving bodies it owns and the world
-// geometry whose names start with one of its prefixes.
 type FixtureIdentity = Readonly<{
   bodies: readonly string[];
   geometry: readonly string[];
@@ -79,7 +70,6 @@ const INSTANCES = [
     name: "Robot cell 1",
     role: "cell",
     model: "Cold-tray workcell",
-    // Named for the arm it contains; saved runs keep the ID.
     fixture: { bodies: [], geometry: ["destination_obstruction"] },
     pose: [0, 0, 0, 1, 0, 0, 0],
   },
@@ -237,7 +227,6 @@ export function resourceInstance(id: ResourceInstanceId): ResourceInstance {
   return instance;
 }
 
-// The instance a model body or world geometry belongs to, if any.
 export function instanceForFixture(
   body: string,
   geometry: string,

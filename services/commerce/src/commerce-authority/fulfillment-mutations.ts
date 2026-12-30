@@ -1,5 +1,3 @@
-// The mutations of pickups, shipping labels and tracking, as the ledger
-// commits them.
 import { writeInventoryAllocation } from "../checkout-persistence.ts";
 import {
   writeFulfillment,
@@ -231,7 +229,6 @@ export function shippingTrackingMutation(
       writeShipment(database, command.merchantId, plan.shipment);
       if (plan.kind === "in_transit") {
         writeFulfillment(database, command.merchantId, plan.fulfillment);
-        // The carrier's first scan is a handover too; one email per order.
         customers.notifyOrderShipped(
           command.merchantId,
           plan.fulfillment.orderId,

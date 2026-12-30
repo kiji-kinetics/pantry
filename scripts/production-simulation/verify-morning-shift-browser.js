@@ -94,7 +94,6 @@ async function verifyMorningShiftBrowser(page) {
     shiftForm.getByLabel("Customer demand pattern", { exact: true }),
     { value: "rush" },
   );
-  // The default threshold, as the old showcase-wide "12" was.
   await shiftForm
     .getByLabel("Financier reorder threshold (units · per flavour)", {
       exact: true,
@@ -165,8 +164,6 @@ async function verifyMorningShiftBrowser(page) {
       '[data-task="load-hazelnut-a#0/transfer-cold-carrier"][data-kind="executing"]',
     )
     .first();
-  // The shift reaches the transfer in about 60 s on a Mac. A CI runner draws
-  // with SwiftShader and took more than 180 s (CI runs of 2026-12-07).
   const deadline = Date.now() + 600000;
   while (Date.now() < deadline) {
     if (await transferExecuting.isVisible()) break;
@@ -477,8 +474,6 @@ async function verifyMorningShiftBrowser(page) {
     throw new Error(
       `Expected 3 cobot scene labels (${expectedCells.join(", ")}), got ${JSON.stringify(sceneCells)}`,
     );
-  // The full morning shift also makes three pies, so the Marble Pie Pastry
-  // Bench is the twelfth synchronized appliance.
   if (appliances.length !== 12)
     throw new Error(
       `Expected 12 synchronized Morning Shift appliances, got ${appliances.length}`,
@@ -498,7 +493,6 @@ async function verifyMorningShiftBrowser(page) {
     .getByLabel("Live accepted physics", { exact: true })
     .screenshot({ path: "morning-shift-native-transfer.png" });
 
-  // Mid-cycle appliance fault injection & checkpoint-restore journey
   await page.locator('[data-appliance="hobart-hl200"]').click();
   await page
     .locator('section[aria-label="Rotary acoustic and vibration telemetry"]')
@@ -525,8 +519,6 @@ async function verifyMorningShiftBrowser(page) {
       r.appliance ?? "",
     ),
   );
-  // The sesame concentrate is blended the day before, so the blender stays
-  // idle during the morning.
   const morningBlender = inspectorRotaryTelemetry.find(
     (r) => r.appliance === "vitamix-quiet-one",
   );
@@ -1009,7 +1001,6 @@ async function verifyMorningShiftBrowser(page) {
     .getByLabel("Live accepted physics", { exact: true })
     .screenshot({ path: "morning-shift-appliance-fault.png" });
 
-  // Chat-proposed appliance fault recovery journey (propose -> discard -> re-propose -> confirm)
   const proposeChatBtn = page.locator(
     '[data-appliance-fault-action="propose-chat"][data-fault-appliance="hobart-hl200"]',
   );
@@ -1030,7 +1021,6 @@ async function verifyMorningShiftBrowser(page) {
     throw new Error(
       `Expected 64-char SHA-256 chat proposal digest, got ${discardedProposalDigest}`,
     );
-  // Preparation alone must not mutate the fault or release held cobot cells
   await page
     .locator(
       '[data-appliance="hobart-hl200"][data-sync-status="fault"][data-appliance-door-open="1"]',

@@ -74,7 +74,6 @@ export type CaseExecutionReadError = Readonly<{
     | "case_execution_changed";
 }>;
 
-/** How many Sessions one page read asks. Each is one Actor call. */
 const MAX_SESSION_READS = 6;
 const CASE_NODE_ID = /^c\.[0-9a-f]{24}$/u;
 const SESSION_NODE_ID = /^s([0-9a-f]{12})\.[0-9a-f]{24}$/u;
@@ -86,27 +85,15 @@ type Cursor = Readonly<{ basis: string }> &
         phase: "session";
         index: number;
         offset: number;
-        /** The digest of the Session part that a page inside it was cut from. */
         part?: string;
       }>
   );
 
-/**
-/** A Case of the list before its name is read: `case-names.ts` adds the title. */
 export type ListedCase = Omit<CaseExecutionCaseRef, "title">;
 
-/**
- * The Cases this person may know of, newest first, for the list that links to
- * each Case's execution: a chat the person can open, and each other Case of
- * the Organisation, whatever its Project (Plan 27C). This read gives the
- * identity of a Case, its origin and the time it was filed. Its title passes
- * its own checks in `case-names.ts`, and its content belongs to its own
- * records: a Case from a private source shows them only to its people.
- */
 export async function listCaseExecutionCases(
   env: Env,
   scope: ConversationScope,
-  /** Only these Cases, when given; the newest Cases otherwise. */
   only?: readonly string[],
 ): Promise<Result<readonly ListedCase[], CaseExecutionReadError>> {
   const viewer = await resolveMemoryViewer(env, scope);
@@ -153,16 +140,6 @@ export async function listCaseExecutionCases(
   return { ok: true, value: cases };
 }
 
-/**
- * One page of a Case's execution projection for this person.
- *
- * The first pages carry what the Case and the action ledger record. The
- * later pages carry what each assignment's Session records, one assignment
- * after another. A node whose stored labels this person may not read is
- * returned withheld. The cursor names the records the first pages were
- * projected from: when those have changed, the read is refused and the
- * reader starts again.
- */
 export async function readCaseExecutionPage(
   env: Env,
   scope: ConversationScope,
@@ -196,8 +173,6 @@ export async function readCaseExecutionPage(
       if (shown === undefined)
         throw new Error("case_execution_projection_invalid");
       nodes.push(shown);
-      // A limitation that says what kind of record a node is goes only to a
-      // reader who sees the node.
       if (shown.access === "open")
         for (const limitation of node.limitations ?? [])
           limitations.add(limitation);
@@ -233,9 +208,6 @@ export async function readCaseExecutionPage(
         offset,
         limit - nodes.length,
       );
-      // A page inside a Session was cut from the Session as it then was. A
-      // Session that has changed since gives a different list, so the read
-      // is refused and the reader starts again.
       if (
         index === cursor.index &&
         offset === cursor.offset &&
@@ -277,11 +249,6 @@ export async function readCaseExecutionPage(
   };
 }
 
-/**
- * The stored content behind one node, for a person who may read it. A node
- * that is withheld from this person and a node that does not exist give the
- * same answer.
- */
 export async function readCaseExecutionNodeDetail(
   env: Env,
   scope: ConversationScope,
@@ -357,24 +324,13 @@ type OpenedCase = Readonly<{
   records: CaseExecutionCaseRecords;
   part: ProjectedPart;
   basis: string;
-  /** The key that node identities and digests are made with. */
   key: CryptoKey;
-  /** The node identity of every Case-level node, by its record key. */
   ids: ReadonlyMap<string, string>;
-  /** Every Case-level node as this person sees it, by its record key. */
   presented: ReadonlyMap<string, CaseExecutionNode>;
-  /** A Case-level record did not fit the contract. */
   invalidRecord: boolean;
   reader: ExecutionReader;
 }>;
 
-/**
- * Opens a Case for one person. The person needs the live context capability.
- * A Case that a chat presents follows the chat's own access, and its Actor is
- * the one the chat's stored address names. Any other Case belongs to the whole
- * Organisation, whatever its Project (Plan 27C). A Case that fails any of these
- * answers as a missing one.
- */
 async function openCaseExecution(
   env: Env,
   scope: ConversationScope,
@@ -400,8 +356,6 @@ async function openCaseExecution(
     .first<Record<string, unknown>>();
   if (placed === null) return failure("case_execution_not_found");
   let actorCaseId: CaseId = caseId.value;
-  // A chat is read by those who may open it. Any other Case belongs to the
-  // whole Organisation, whatever its Project (Plan 27C).
   if (placed.conversation_id !== null) {
     if (
       !isConversationId(placed.conversation_id) ||
@@ -419,7 +373,6 @@ async function openCaseExecution(
       return failure("case_execution_not_found");
     }
   }
-  // Nothing is created for a read: a Case with no active Actor is absent.
   const caseActor = await findActiveCaseActorAtScope({
     scope: viewer.execution,
     namespace: env.CASE,
@@ -434,9 +387,6 @@ async function openCaseExecution(
   }
   if (stored === null || stored.caseId !== actorCaseId)
     return failure("case_execution_not_found");
-  // The ledger is read from the Organisation Actor the registry lists as
-  // active. None is reserved or activated for a read. Without one, the
-  // effects are absent and the page says so.
   let ledger: Awaited<
     ReturnType<BrainOrganisationStub["readCaseExecutionEffects"]>
   > | null = null;
@@ -456,7 +406,6 @@ async function openCaseExecution(
   } catch {
     ledger = null;
   }
-  // The projection names the Case as the reader does.
   const records: CaseExecutionCaseRecords = {
     ...stored,
     caseId: caseId.value,
@@ -468,8 +417,6 @@ async function openCaseExecution(
     ids.set(node.key, await nodeIdOf(key, records.caseId, node.key, null));
   const reader = new ExecutionReader(viewer);
   const open = await openKeys(reader, part, new Set());
-  // A Case from a private source is absent for a person outside it: each
-  // trigger that started it is withheld from them.
   const triggers = part.nodes.filter((node) => node.fields.kind === "trigger");
   if (triggers.length > 0 && !triggers.some((node) => open.has(node.key)))
     return failure("case_execution_not_found");
@@ -479,9 +426,6 @@ async function openCaseExecution(
       node.key,
       present(node, requireId(ids, node.key), open.has(node.key)),
     );
-  // The basis is made from what this person sees, with a key. A change to a
-  // record that is withheld from them does not change it, and it cannot be
-  // tested against a guess of a withheld value.
   const basis = await keyedHex(
     key,
     JSON.stringify([
@@ -514,13 +458,6 @@ async function openCaseExecution(
   };
 }
 
-/**
- * The nodes of a part that one person sees. A node is open when the person
- * may read its own labels and sees every node it came from: the source of
- * each of its edges, and each node it inherits from. So nothing is open
- * below a node that is withheld. `known` holds the open nodes of the Case
- * part, for a Session part whose nodes hang from them.
- */
 async function openKeys(
   reader: ExecutionReader,
   part: ProjectedPart,
@@ -559,13 +496,10 @@ function present(
     access: "withheld",
   } as const;
   if (!open) return withheld;
-  // A stored value that does not fit the contract would make the reader's
-  // parser refuse the whole page. Such a node is shown with its kind only.
   const shown = openNode(node, nodeId);
   return parseCaseExecutionNode(shown) === null ? withheld : shown;
 }
 
-/** True when an open node of this part had to be shown with its kind only. */
 function hasInvalidRecord(
   part: ProjectedPart,
   open: ReadonlySet<string>,
@@ -577,7 +511,6 @@ function hasInvalidRecord(
   );
 }
 
-/** Decides each node for one reader. A label is decided once per read. */
 class ExecutionReader {
   private readonly decisions = new Map<string, Promise<boolean>>();
 
@@ -587,8 +520,6 @@ class ExecutionReader {
     switch (guard.kind) {
       case "unlabelled":
         return false;
-      // A mailbox belongs to the whole Organisation, so its reply proposals
-      // show to each member (Plan 27C).
       case "mail":
         return true;
       case "labels":
@@ -624,9 +555,7 @@ type AssignmentPage = Readonly<{
   nodes: readonly CaseExecutionNode[];
   edges: readonly CaseExecutionEdge[];
   limitations: readonly CaseExecutionLimitation[];
-  /** True when the Session holds more nodes after this page. */
   remaining: boolean;
-  /** A keyed digest of the whole Session part this page was cut from. */
   digest: string;
 }>;
 
@@ -637,7 +566,6 @@ type PresentedSession = Readonly<{
   invalidRecord: boolean;
 }>;
 
-/** One assignment's Session part as this person sees it. */
 async function presentSession(
   opened: OpenedCase,
   assignment: CaseAssignmentRecord,
@@ -654,8 +582,6 @@ async function presentSession(
         assignment.assignmentId,
       ),
     );
-  // The open nodes of the Case part: a turn is open only below an open
-  // assignment.
   const known = new Set<string>();
   for (const [nodeKey, shown] of opened.presented)
     if (shown.access === "open") known.add(nodeKey);
@@ -726,11 +652,6 @@ async function projectAssignment(
   };
 }
 
-/**
- * The nodes of one page of a part, and the edges that belong to it. An edge
- * is returned once, on the page that carries the later of its two nodes. An
- * edge between two nodes of an earlier part goes on the first page.
- */
 function slicePart(
   part: ProjectedPart,
   offset: number,
@@ -760,7 +681,6 @@ async function readSession(
   const sessionId = parseSessionId(assignment.sessionId);
   if (!sessionId.ok) return null;
   try {
-    // An assignment whose Session never started has no Actor. None is made.
     const session = await findActiveSessionActorAtScope({
       scope: opened.viewer.execution,
       namespace: opened.env.SESSION,
@@ -818,12 +738,6 @@ function boundContent(
   };
 }
 
-/**
- * The key for node identities, the basis and the Session digests. It is made
- * from a platform secret for this purpose alone. Stored identifiers often
- * follow from each other, so an identity made without a key could be
- * computed from a guess and compared. Null when the platform has no secret.
- */
 async function executionKey(env: Env): Promise<CryptoKey | null> {
   const secret = env.SESSION_TOKEN_SECRET?.trim() ?? "";
   if (secret.length === 0) return null;
@@ -856,11 +770,6 @@ async function keyedHex(key: CryptoKey, text: string): Promise<string> {
   return hex;
 }
 
-/**
- * A node identity names no stored identifier and cannot be computed from
- * one without the key. A Session-level node carries a prefix that selects
- * its assignment, so one detail read asks one Session.
- */
 async function nodeIdOf(
   key: CryptoKey,
   caseId: string,
@@ -903,7 +812,6 @@ function encodeCursor(cursor: Cursor): string {
 function decodeCursor(raw: string): Cursor | null {
   const bytes = raw.length > 512 ? null : decodeBase64Url(raw);
   if (bytes === null) return null;
-  // One character for each byte, as btoa in encodeCursor reads them.
   const parsed = parseJsonOrNull(String.fromCharCode(...bytes));
   if (
     !isRecord(parsed) ||

@@ -24,11 +24,6 @@ import { readPayments } from "./requests";
 import { PAYMENT_MESSAGES, type PaymentText } from "./payment-messages";
 import "./styles.css";
 
-/**
- * The Payments page: the shop's card payments of a day, a week or a month, paid
- * and declined, and whether a declined buyer paid on a later try. A day with no
- * payment opens the week, and an empty week opens the month.
- */
 export function PaymentsRoute(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
@@ -82,7 +77,6 @@ export function PaymentsRoute(
   );
 }
 
-/** What the paid steps took, one amount for each currency; undefined when none. */
 function takenWords(steps: readonly Payment[]): string | undefined {
   const totals = new Map<string, number>();
   for (const step of steps)
@@ -98,10 +92,6 @@ function takenWords(steps: readonly Payment[]): string | undefined {
         .join(" + ");
 }
 
-/**
- * A voucher or a bank transfer that the buyer has not paid yet. Its order is
- * placed when the money comes; after the deadline the stock goes back.
- */
 function waitingRow(
   payment: WaitingPayment,
   messages: PaymentText,
@@ -161,7 +151,6 @@ function boughtLabel(
     : words.more(title, more);
 }
 
-/** The reason codes that the payment providers give, in words. */
 function reasonWords(code: string, messages: PaymentText): string {
   return Object.hasOwn(messages.reasons, code)
     ? messages.reasons[code as keyof PaymentText["reasons"]]

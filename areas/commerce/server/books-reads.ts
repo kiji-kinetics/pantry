@@ -1,8 +1,3 @@
-// The reads of the commerce engine that Books makes (Plan 110): a closed
-// shop day (phase 2), the payouts of a month with the sums of their
-// entries (phase 3), and the shop days of a month for its close (phase 7). The engine keeps both; the Worker wires each read to
-// its Books port, so Books imports no Commerce file. They write nothing in
-// Pantry.
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type {
   CommerceAdminClient,
@@ -24,10 +19,6 @@ type BooksReadScope = Readonly<{
 
 type Unavailable = "commerce_unavailable";
 
-/**
- * The engine's client and the shop's merchant, or null when the shop has no
- * merchant.
- */
 async function shopMerchant(
   input: BooksReadScope,
 ): Promise<
@@ -55,7 +46,6 @@ async function shopMerchant(
   };
 }
 
-/** The close, or null when the shop has no merchant or the engine no such close. */
 export async function readShopDayClose(
   input: BooksReadScope & Readonly<{ closeId: string }>,
 ): Promise<Result<CommerceShopDayCloseV1 | null, Unavailable>> {
@@ -72,11 +62,6 @@ export async function readShopDayClose(
     : { ok: false, error: "commerce_unavailable" };
 }
 
-/**
- * The closes of the shop whose local date is from `from` to `to`, the
- * newest first, or null when the shop has no merchant: Books reads them for
- * a day that can be the first in its books.
- */
 export async function readShopDayCloses(
   input: BooksReadScope & Readonly<{ from: string; to: string }>,
 ): Promise<Result<readonly CommerceShopDayCloseV1[] | null, Unavailable>> {
@@ -87,7 +72,6 @@ export async function readShopDayCloses(
     : listCloses(shop.value, input);
 }
 
-/** The closes of the dates from `from` to `to`, the newest first. */
 async function listCloses(
   shop: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
   dates: Readonly<{ from: string; to: string }>,
@@ -101,11 +85,6 @@ async function listCloses(
     : { ok: false, error: "commerce_unavailable" };
 }
 
-/**
- * The payouts that arrive in a window of calendar days, with the sums of the
- * entries of each payout that the engine read; null when the shop has no
- * merchant. Each read may read the entries of up to 32 more payouts.
- */
 export async function readBankPayoutEntries(
   input: BooksReadScope & Readonly<{ start: string; end: string }>,
 ): Promise<Result<CommerceBankPayoutsV1 | null, Unavailable>> {
@@ -122,21 +101,11 @@ export async function readBankPayoutEntries(
     : { ok: false, error: "commerce_unavailable" };
 }
 
-/**
- * The shop days of a month for the month close (Plan 110 phase 7): the
- * closes whose local date is in the month, and the local dates of the month
- * with sales in the day that is open now, which has no close. The engine
- * closes a day only at the time of its command, so a day of an ended month
- * that the shop never closed stays in the open day. Null when the shop has
- * no merchant.
- */
 export async function readMonthShopDays(
   input: BooksReadScope &
     Readonly<{
-      /** The first and the last local date of the month. */
       from: string;
       to: string;
-      /** The month as UTC instants: from its first moment, up to its end. */
       start: string;
       end: string;
       timeZone: string;
@@ -156,7 +125,6 @@ export async function readMonthShopDays(
   const { client, merchantId } = shop.value;
   const closes = await listCloses(shop.value, input);
   if (!closes.ok) return closes;
-  // A shop with no hours or no sale has no open day.
   const open = await client.readShopDay(merchantId);
   if (!open.ok && !(open.error.kind === "http" && open.error.status === 409))
     return { ok: false, error: "commerce_unavailable" };

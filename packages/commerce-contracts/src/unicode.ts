@@ -17,7 +17,6 @@ const TRAILING_COUNT = 28;
 const HANGUL_BLOCK = VOWEL_COUNT * TRAILING_COUNT;
 const HANGUL_COUNT = 19 * HANGUL_BLOCK;
 
-/** Commerce Unicode v1: NFKC, full default case fold, remove ignorables, NFKC. */
 export function normalizeCommerceUnicodeV1(value: string): string {
   const normalized = normalizeCommerceNfkc(value);
   const folded: number[] = [];
@@ -30,7 +29,6 @@ export function normalizeCommerceUnicodeV1(value: string): string {
   return normalizeCommerceNfkc(fromCodePoints(folded));
 }
 
-/** Unicode 17.0.0 NFKC without host ICU tables. */
 export function normalizeCommerceNfkc(value: string): string {
   const decomposed: number[] = [];
   for (const character of value)

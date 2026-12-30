@@ -38,13 +38,6 @@ import {
 import { readCaseMetaId } from "@kiji-kinetics/conversation/actors/case/request-parsers";
 import type { CaseResult, JsonRow, LifecycleRow } from "@kiji-kinetics/conversation/actors/case/types";
 
-/*
- * The Inbox part of the Case (Refactor 17, steps A1.6 and A1.9): the email
- * reply proposals of a Case, in the Case table `case_email_proposal`, and the
- * mail work of a thread. `CaseDO` implements `CaseInboxRpc` with these
- * functions; each RPC method calls one of them.
- */
-
 export type CaseGmailReplyProposal = {
   readonly evidence: CaseContextCollectionProposalEvidence;
   readonly proposalId: string;
@@ -235,9 +228,6 @@ export function transitionCaseEmailProposal(
       parsed.lifecycle.kind,
       lifecycle.value.kind,
     );
-    // A repeat of the terminal state changes nothing, so the copies may
-    // follow it. Any other move out of a terminal state is immutable, and a
-    // move that the machine does not allow is refused.
     if (move.kind === "repeat")
       return { ok: true as const, value: { kind: "unchanged" as const } };
     if (move.kind === "refused")
@@ -286,7 +276,6 @@ export function readCaseMailWork(
     threadId: string;
   }>,
 ): CaseResult<Variant<MailInboxWork, "linked">> {
-  // Inbox projection excludes Case journals, objectives and assignment context.
   const sql = storage.sql;
   const meta = readMeta(sql);
   if (

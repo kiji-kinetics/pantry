@@ -1,6 +1,3 @@
-// The mutations of the kitchen commands, as the core commits them: the
-// observations of the signed delivery, the receipt's resource, and the rows
-// that the commit transaction writes.
 import type { CommerceAggregateObservationV1 } from "@kiji-kinetics/commerce-client";
 
 import {

@@ -40,18 +40,6 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 
-/**
- * Plan 107 feature request module for Workflow Simulator scenario docks
- * (Pantry analytics replay, product-workflow links, custom floor layouts,
- * and multi-variant sweeps). Each change of a saved record is an operation
- * (FND-12): a new record has the revision 0 in its input.
- */
-
-/**
- * The sentence of a refused change of the Simulator, in the person's
- * language: what the store says is wrong, or the words of the operation.
- * Null: the request got no refusal with words, such as a lost connection.
- */
 export function simulatorRefusal(
   error: unknown,
   language: Language,
@@ -176,7 +164,6 @@ export async function saveFloorLayoutRequest(
   );
 }
 
-/** Deletes one floor layout at the revision that the list showed. */
 export async function deleteFloorLayoutRequest(
   organisationId: string,
   layoutId: string,
@@ -258,7 +245,6 @@ export async function saveCustomerScenarioRequest(
     : body.document.scenarioId;
 }
 
-/** Deletes one customer scenario at the revision that the list showed. */
 export async function deleteCustomerScenarioRequest(
   organisationId: string,
   scenarioId: string,
@@ -273,7 +259,6 @@ export async function deleteCustomerScenarioRequest(
   );
 }
 
-/** Lists saved revisions of one customer scenario (newest first). */
 export async function readCustomerScenarioRevisions(
   organisationId: string,
   scenarioId: string,
@@ -289,7 +274,6 @@ export async function readCustomerScenarioRevisions(
   return parseKitchenScenarioRevisionListResponse(raw);
 }
 
-/** Restores a historical scenario revision as a new head revision, and reads its summary. */
 export async function restoreCustomerScenarioRevisionRequest(
   organisationId: string,
   scenarioId: string,
@@ -303,12 +287,10 @@ export async function restoreCustomerScenarioRevisionRequest(
     { scenarioId, version: targetRevision, expectedRevision },
     idempotencyKey,
   );
-  // The answer of an operation holds no title: the page reads the scenario.
   const restored = await readCustomerScenarioDetail(organisationId, scenarioId);
   return restored?.summary ?? null;
 }
 
-/** Reads the currently applied Plan 84 Workflow Canvas document for one recipe workflow. */
 export async function readAppliedBakeryWorkflow(
   organisationId: string,
   workflowId: string,

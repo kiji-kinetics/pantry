@@ -1,13 +1,3 @@
-// Plan 76 phase 7 exit journey: a flash sale on one merchant, in workerd. The
-// café has 40 tins of tea; more buyers than tins arrive at once, each wants
-// one tin, and other buyers keep reading the catalog during the sale. Every
-// tin is sold once. Every other buyer is refused: at the cart once the tea
-// shows as sold out, or at checkout when another buyer took the last tin
-// first. No stock goes negative, and the catalog reads stay fast: the Worker
-// serves them from a snapshot that lags the stock by at most a few seconds,
-// and a token that the snapshot cannot confirm is still refused. Set
-// FLASH_SALE_BUYERS to change the crowd, and FLASH_SALE_ARTIFACT_DIR to keep
-// the measurements (they vary from run to run; the outcomes do not).
 import { performance } from "node:perf_hooks";
 
 import { expect, it } from "vitest";
@@ -44,7 +34,6 @@ async function flashSale() {
       const before = await tins(backend.admin);
       expect(before.available).toBeLessThan(BUYERS);
 
-      // Readers load the catalog again and again while the sale runs.
       const reads: number[] = [];
       const readers = Array.from({ length: READERS }, async (_, index) => {
         const reader = await Buyer.start(
@@ -107,19 +96,12 @@ async function flashSale() {
         available: 0,
       });
       expect(orders).toHaveLength(before.available);
-      // The Worker answered the catalog reads and issued the guest sessions:
-      // none reached the merchant object. When a snapshot expires, each reader
-      // that has a read in flight asks the object for a new one, so a slow sale
-      // sees all the readers again at each expiry. A cache that does not hold
-      // the snapshot also sends each buyer's session here, above this limit.
       expect(reachedObject.read_buyer_catalog ?? 0).toBe(0);
       expect(reachedObject.create_buyer_session ?? 0).toBe(0);
       expect(reachedObject.read_catalog_snapshot ?? 0).toBeLessThanOrEqual(
         READERS * (Math.ceil(saleMs / 1_000 / CATALOG_SNAPSHOT_SECONDS) + 1),
       );
 
-      // A forged session is refused; once the snapshot has turned over, a
-      // new buyer sees the tea as sold out.
       const forged = await backend.fetch(
         `https://commerce.test/v1/public/merchants/${merchantId}/storefronts/${STOREFRONT}/catalog`,
         { headers: { authorization: "Bearer ucbs.forged.token" } },
@@ -137,7 +119,6 @@ async function flashSale() {
           (listing) => listing.variantId === "variant_tea_small_sencha",
         )?.availability,
       ).toBe("unavailable");
-      // Search answers from the same snapshot, at the Worker.
       const found = await required(
         backend.buyer.searchCatalog(
           merchantId,

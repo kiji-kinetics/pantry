@@ -49,12 +49,6 @@ import {
   ORGANISATION_ID,
 } from "./slack-journey-support";
 
-/**
- * One active WhatsApp number with one open Case, a customer message and one
- * agent proposal that waits for approval. The Connector, the integration and
- * the policy come from the same authorities that onboarding uses.
- */
-
 export const PHONE_NUMBER_ID = "510000000000055";
 export const CUSTOMER_ID = "819000000055";
 export const PROPOSAL_ID = "proposal_p55_whatsapp";
@@ -69,24 +63,15 @@ export type Fixture = {
   readonly caseId: string;
   readonly now: number;
   readonly policyVersion: number;
-  /** The Organisation's owner, signed in to the Portal. */
   readonly owner: IssuedControlSession;
-  /** The Slack workspace account of the Organisation. */
   readonly slackAccountId: string;
-  /** The customer's message in the open Case. */
   readonly customerText: string;
 };
 
 export type FixtureOptions = Readonly<{
   customerText?: string;
-  /** The agent's draft that waits for approval. */
   reply?: string;
-  /**
-   * Select the number and project the draft, as setup and the agent's turn
-   * do, so that the Portal Inbox lists the conversation.
-   */
   inbox?: boolean;
-  /** The number's daily agent token budget, in place of the default. */
   dailyAgentTokenBudget?: number;
   maxActiveCases?: number;
 }>;
@@ -337,10 +322,6 @@ async function seedProposal(
   await recordAgentDraft(fixture, PROPOSAL_ID, reply, null, state);
 }
 
-/**
- * Stores an agent draft for the fixture's Case, as the agent's turn does.
- * Run it in the Connector with `runInDurableObject`. Returns its digest.
- */
 export async function recordAgentDraft(
   fixture: Fixture,
   proposalId: string,

@@ -13,13 +13,6 @@ import {
 import { addReceipt } from "./requests";
 import "./books.css";
 
-/*
- * Add a receipt from the Register (Plan 110, phase 5): an operator takes the
- * photo of a receipt, says who paid, and the receipt waits in the Books for
- * an admin. An operator sends no file in a chat, so this is the route. The
- * Register of Café shows it; the books stay hidden from the operator.
- */
-
 const ADD = "add";
 
 export function RegisterReceipt(
@@ -29,14 +22,12 @@ export function RegisterReceipt(
   const text = messages.register;
   const [open, setOpen] = React.useState(false);
   const [paidBy, setPaidBy] = React.useState<PaidNow>("drawer");
-  /** True after the receipt went to the Books. */
   const [sent, setSent] = React.useState(false);
   const add = useMutation(
     (change: Readonly<{ file: File; paidBy: PaidNow }>, key: string) =>
       addReceipt(
         props.organisationId,
         change.file,
-        // The Register's device is in the shop: its clock is the shop's.
         booksToday(null),
         { paidBy: change.paidBy },
         key,

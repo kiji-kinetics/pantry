@@ -41,7 +41,6 @@ function shapeId(shape: ContactShape): string {
   return `${shape.geometry}\0${shape.body}`;
 }
 
-/** One segment owns contact evidence for each newly executed solver step. */
 export function readOperationContacts(
   raw: unknown,
   start: number,
@@ -111,7 +110,6 @@ export function readOperationContacts(
   return { kind: "dense", observations };
 }
 
-/** An exact step has evidence only when a recorded observation names it. */
 export function contactsAtStep(
   contacts: OperationContacts,
   step: number,

@@ -1,17 +1,3 @@
-/**
- * Dev-only visual harness for the Checkout, Products, Orders, Payments,
- * Payouts and Purchasing pages.
- *
- * Serves at /commerce-preview.html under `pnpm portal`. Mounts the real
- * routes against fixture transports so the pages can be reviewed without
- * the control plane:
- *
- *   ?page=checkout | products | orders | payments | payouts | suppliers
- *   &scenario=populated | empty          (checkout also: fresh or retry)
- *   &resource=<id>                       a product, order or supplier record
- *   &latency=<ms>                        the wait of a period read (250)
- *   &squareAccount=restricted            checkout: Square takes no payment now
- */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -29,7 +15,6 @@ import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace
 import { CheckoutProfilesRoute } from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/route";
 import { CommerceEntityPlaneRoute } from "@kiji-kinetics/area-commerce/ui/features/commerce/entity-plane/route";
 import { SupplierPayoutsPanel } from "@kiji-kinetics/area-commerce/ui/features/payouts/route";
-// The Portal's own lazy pages, so the preview mounts what the Portal mounts.
 import {
   BankPayoutsRoute,
   InventoryPage,
@@ -268,7 +253,6 @@ const orderEntity = (
   freshness,
 });
 
-// Totals are the prices of the products page: a financier is ¥420.
 const ORDER_ENTITIES = [
   orderEntity(
     "ord_1041",
@@ -328,8 +312,6 @@ const PRODUCT_ENTITIES = [
     },
     revision: 3,
     displayName: "Brown butter financier",
-    // A product in the commerce graph has no attributes; its price, photos
-    // and description come from the stock overview, as in the Portal.
     attributes: [],
     provenance: PROVENANCE("product", "product_financier"),
     freshness: { state: "current", observedAt: NOW },
@@ -975,7 +957,6 @@ const PREVIEW_SHOP = {
   cardBinding: "binding_square_nuki",
 } as const;
 
-/** The shop's Square account takes cards, and its KOMOJU account Japanese methods. */
 const PREVIEW_PAYMENT_BINDINGS = [
   {
     paymentProviderBindingId: "binding_square_nuki",
@@ -1095,11 +1076,6 @@ function checkoutProfilesResponse(scenario: Scenario): unknown {
   };
 }
 
-/**
- * The wait of a read of one period, as a shop far from the server has it:
- * `&latency=<ms>`, 250 when the address gives none. A read that the page
- * cancelled ends as the browser ends it.
- */
 function periodReadDelay(init: RequestInit | undefined): Promise<void> {
   const given = Number(
     new URLSearchParams(window.location.search).get("latency") ?? "250",

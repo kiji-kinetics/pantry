@@ -1,27 +1,12 @@
-// What a Square counter payment actually collected, read from the Payment
-// object (`GET /v2/payments/:id`). Square records a Japanese e-money payment
-// as a CARD payment: the card brand is FELICA and the sub-brand is in
-// `electronic_money_details.felica_details.felica_brand` (FELICA_ID,
-// FELICA_QP, FELICA_TRANSPORTATION or UNKNOWN). Older payments show the card
-// brand OTHER_BRAND with the same e-money details. A QR wallet payment is a
-// WALLET payment with `wallet_details.brand` (PAYPAY, D_BARAI, RAKUTEN_PAY,
-// AU_PAY, MERPAY, ALIPAY and others).
-// https://developer.squareup.com/docs/international-development/japan
 import type { InPersonPaymentMethod } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
 export type SquareTenderEvidence = Readonly<{
   paymentMethod: InPersonPaymentMethod;
   tenderBrand: string;
-  /**
-   * Square's Refunds API refuses transit IC refunds (`REFUND_DECLINED`).
-   * Every FeliCa capture is refunded in cash at the counter (Plan 90 D6), so
-   * the electronic capture stays as Square settled it.
-   */
   providerRefundable: boolean;
 }>;
 
-/** Reads the tender of a payment, or undefined for any other source. */
 export function squareTenderEvidence(
   payment: Readonly<Record<string, unknown>>,
 ): SquareTenderEvidence | undefined {

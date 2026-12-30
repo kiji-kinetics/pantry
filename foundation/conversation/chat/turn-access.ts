@@ -103,7 +103,6 @@ type SessionTurnOrigin =
       userId: UserId;
       controlSessionId: ControlSessionId;
       conversationId: ConversationId;
-      // The Project this turn reads from; null when it reads from none.
       projectId: ProjectId | null;
       audience: AdmittedChatAudience;
     }>
@@ -176,10 +175,6 @@ export async function bindOperatorTurnAccess(
   return scope.isActive();
 }
 
-/**
- * Whether a Session runs the steps of a Portal chat. The chat binds each step
- * before its turn starts, and the binding is never removed.
- */
 export async function isConversationSession(
   db: OrganisationDatabase,
   organisationId: string,
@@ -279,7 +274,6 @@ export async function authorizeChatTurnAccess(
     : false;
 }
 
-/** Canvas conversations retain their document scope across every tool call. */
 export async function authorizeCanvasTurnDocument(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -366,8 +360,6 @@ export async function authorizeSessionTurnExecution(
         );
   if (userId !== null && (origin === null || origin.userId !== userId))
     return false;
-  // The origin's reads run beside the live authority check. They count only
-  // after that check passed.
   const originChecks = Promise.all([
     origin === null
       ? Promise.resolve(true)
@@ -395,7 +387,6 @@ export async function authorizeSessionTurnExecution(
   return originAuthorized && accessible;
 }
 
-/** A refused live authority never consults the origin's reads. */
 function ignoreUnusedOriginChecks(): void {}
 
 export async function authorizeSessionTurnOrigin(
@@ -436,13 +427,6 @@ async function authorizeRecordedSessionOrigin(
   }
 }
 
-/**
- * Whether a turn is a step of the requester's own private Portal chat: the
- * person started it, the chat was private to that person when the turn was
- * admitted, and it is still private to that person now. Such a turn reads the
- * Case of its own chat with no grant of `context.case.read` (Plan 90 D9: an
- * operator's Register chat); it reads nothing else of the workspace.
- */
 export async function isOwnPrivateChatTurn(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -472,10 +456,6 @@ export async function isOwnPrivateChatTurn(
   return access?.access.kind === "private";
 }
 
-/**
- * The chat of a turn that a person started in a Portal chat, with the person
- * and the sign-in of that turn. Null for any other turn.
- */
 export async function readTurnConversation(
   database: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -578,8 +558,6 @@ type AdmittedChatAudience = Readonly<{
     | Readonly<{ kind: "configured"; revision: number }>;
   membershipRevision: number;
   recipients: readonly UserId[];
-  // The Project the chat sat in when the turn was admitted. Withheld means the
-  // turn read nothing from it and does not depend on its access.
   association:
     | Readonly<{
         kind: "withheld";

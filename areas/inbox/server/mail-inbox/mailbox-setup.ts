@@ -35,11 +35,6 @@ import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The mail agent that Pantry creates for a workspace that has no agent. The
- * role names it, so that a second read of the plan finds the agent that the
- * first one asked for.
- */
 const MAIL_AGENT = {
   displayName: "Mail assistant",
   role: "mail_assistant",
@@ -51,13 +46,11 @@ const MAIL_AGENT = {
     "the business to something, leave the reply for a person to approve.",
 } as const;
 
-/** The area a workspace gets when it has none. An agent is active in one. */
 const MAIL_AREA = {
   name: "Mail",
   purpose: "Mail that agents read and answer.",
 } as const;
 
-/** The roles that turn a mailbox on. They also review its drafts. */
 const REVIEWER_ROLES = ["owner", "admin"] as const;
 
 type MailboxSetupError = Readonly<{
@@ -67,12 +60,6 @@ type MailboxSetupError = Readonly<{
     | "mailbox_setup_unavailable";
 }>;
 
-/**
- * Reads what one connected mailbox still needs, and the next change.
- *
- * Each requirement is read from the record that a mail turn or a draft
- * review reads. The read changes nothing.
- */
 export async function readMailboxSetupPlan(
   input: Readonly<{
     env: Env;
@@ -131,7 +118,6 @@ export async function readMailboxSetupPlan(
     next ??= change;
   };
 
-  // 1. The agent.
   if (agent.view.state === "assigned") met.add("agent");
   else propose(agent.change);
 
@@ -162,12 +148,9 @@ export async function readMailboxSetupPlan(
         };
   };
 
-  // 2. Reply drafts. A turn's reply is refused when this action is off.
   if (enabled(CAPABILITY_KEYS.emailReplyPropose)) met.add("reply_drafts");
   else propose(enable(CAPABILITY_KEYS.emailReplyPropose));
 
-  // 3. The agent reads the Case of a thread. The grant names the assignment
-  //    and its revision, so a change of agent needs the grant again.
   if (assigned !== null && agent.view.state === "assigned") {
     const contextEnabled = enabled(CAPABILITY_KEYS.contextCaseRead);
     const granted = grants.value.some(
@@ -207,7 +190,6 @@ export async function readMailboxSetupPlan(
       });
   }
 
-  // 4. Owners and admins read the mailbox and its drafts in Pantry.
   const readEnabled = enabled(CAPABILITY_KEYS.emailMailboxRead);
   const withoutRead = REVIEWER_ROLES.filter(
     (role) =>
@@ -244,9 +226,6 @@ export async function readMailboxSetupPlan(
       });
   }
 
-  // 5. The model. Kiji reviewed it, and an owner or admin accepted its
-  //    terms. Only the person's own checkbox gives the acceptance, so the
-  //    plan has no change for it.
   if (model.kind === "approved") met.add("model");
 
   const requirements: MailboxSetupRequirement[] =
@@ -284,14 +263,9 @@ function readsMailbox(
 
 type ResolvedAgent = Readonly<{
   view: MailboxSetupAgent;
-  /** The change that brings the agent one step nearer to the mailbox. */
   change: MailboxSetupChange | null;
 }>;
 
-/**
- * Settles the choice on one agent and names its next change: create it, give
- * the workspace an area, make it active there, then assign it.
- */
 function resolveAgent(
   operations: AgentOperationsSnapshot,
   choice: MailboxSetupAgentChoice,
@@ -343,7 +317,6 @@ function resolveAgent(
             responsibility: definition.purpose,
             scopeIds: [],
             policyRevision: 1,
-            // A mailbox turn reads none of an installation's capabilities.
             grantedCapabilities: [],
           };
     return {

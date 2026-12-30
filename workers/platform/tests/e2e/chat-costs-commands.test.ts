@@ -1,8 +1,3 @@
-// Plan 87 J5: the agent runs a view command on Costs & margins in the
-// person's browser. The command reaches only the page that the person's
-// message carried, and the receipt gives the agent the page as it now is.
-// A Code Mode script has no view command, so only the model changes what
-// the person sees.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -39,7 +34,6 @@ declare module "vitest" {
 const BROWSER = "browser-j5";
 const PRODUCT_ID = "prod_matcha_financier";
 
-/** Costs & margins as a new tab sends it, with its view commands. */
 function costsObservation(selected: string): SurfaceObservationV2 {
   return {
     kind: "surface-observation",
@@ -85,14 +79,6 @@ function costsObservation(selected: string): SurfaceObservationV2 {
 
 type Model = { requests: string[]; toolResults: string[] };
 
-/**
- * Plan 87 J5. The owner asks the agent to show the Matcha financier on
- * Costs. The agent's command reaches the owner's browser, which answers
- * with the page as it now shows it; the agent reads that observation. A
- * message that carried no Costs page gets no command: the tool refuses, and
- * no command reaches the browser. A script that the agent writes for a
- * message with the page cannot call the tool either.
- */
 it(
   "runs a Costs view command in the person's browser only for a page that the message carried",
   { timeout: 240_000 },
@@ -129,7 +115,6 @@ it(
       binding: { browserInstanceId: BROWSER, conversationId },
     });
     expect(effect.command.agentLabel.length).toBeGreaterThan(0);
-    // The browser runs the command and answers with what the page shows now.
     const receipt = await createBakerySurfaceReceipt(effect, {
       kind: "page_completed",
       observation: costsObservation("Matcha financier"),
@@ -154,7 +139,6 @@ it(
     expect(timeline).toContain("Select product");
     expect(timeline).toContain("Costs & margins");
 
-    // A message from another page: the chip kept Costs out.
     model.toolResults.length = 0;
     const noPage = await send(author, paths.chat, conversationId, route.model, {
       label: "no-page",
@@ -166,8 +150,6 @@ it(
     expect(refusal).toContain("does not carry Costs & margins");
     expect(await pageCommandCount(author)).toBe(1);
 
-    // A Code Mode script cannot run a view command, also when the message
-    // carries the page: only the model changes what the person sees.
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
@@ -204,10 +186,6 @@ it(
   },
 );
 
-/**
- * The scripted model: it finds the select tool, calls it once for each
- * message, and answers when the tool result arrives.
- */
 async function selectProduct(
   model: Model,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -239,10 +217,6 @@ async function selectProduct(
       );
 }
 
-/**
- * The scripted model of the script step: it finds the select tool, then
- * calls it from a Code Mode script, and answers with the script's result.
- */
 async function selectInScript(
   model: Model,
   { request }: Parameters<HttpResponseResolver>[0],

@@ -126,10 +126,6 @@ export async function connectSlack(
       code: "provider_oauth_response_invalid",
     });
   }
-  // The installation owns its bot token in the Vault of an Organisation that
-  // uses the workspace. When the owner no longer has an active connection
-  // there (it was archived or purged), the connecting Organisation becomes
-  // the owner, so no Organisation depends on one that has ended.
   const keepsOwner =
     physicalInstallation.kind === "existing" &&
     (physicalInstallation.credentialOrganisationId === base.organisationId ||

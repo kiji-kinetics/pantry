@@ -10,10 +10,6 @@ import {
 } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The method, the authority and the account of a request about one
- * integration account. Every method but GET is a mutation.
- */
 export async function authorizeAccountRequest(
   request: Request,
   env: Env,
@@ -48,10 +44,6 @@ export async function authorizeAccountRequest(
   return { authorized, integrationAccountId: integrationAccountId.value };
 }
 
-/**
- * The account that takes over as the provider's default, or null for none;
- * undefined when the body names one that is not an account id.
- */
 export function parseReplacementAccountId(
   raw: unknown,
 ): IntegrationAccountId | null | undefined {

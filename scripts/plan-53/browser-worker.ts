@@ -8,7 +8,6 @@ import {
 } from "../../foundation/tenancy/data/control-plane";
 import type { Env } from "../../foundation/kernel/env";
 
-// This entry point is used only by the isolated local acceptance Worker.
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);

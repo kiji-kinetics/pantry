@@ -48,7 +48,6 @@ export type PayoutAuditEvent = Readonly<{
   status: "pending" | "applied" | "conflict";
 }>;
 
-/** A payout with when it was proposed and when it last changed. */
 export type DatedSupplierPayout = SupplierPayout &
   Readonly<{ createdAt: number; updatedAt: number }>;
 

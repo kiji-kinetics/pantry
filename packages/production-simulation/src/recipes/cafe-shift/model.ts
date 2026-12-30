@@ -85,7 +85,6 @@ export type CafeShiftSample = Readonly<{
   staffing: CafeShiftStaffing;
   financierLoads: 1 | 2 | 3;
   espressoOrders: 2 | 4;
-  /** Baker Cobot (FR10 #1) telemetry */
   bakerStatus: string;
   bakerJoints: readonly [number, number, number, number, number, number];
   bakerGripperOpen: number;
@@ -107,7 +106,6 @@ export type CafeShiftSample = Readonly<{
   packedFinanciers: number;
   packedNetMassG: number;
   ribbonSealed: number;
-  /** Barista Cobot (FR10 #2) & Espresso telemetry */
   baristaStatus: string;
   baristaJoints: readonly [number, number, number, number, number, number];
   baristaGripperOpen: number;
@@ -122,13 +120,11 @@ export type CafeShiftSample = Readonly<{
   servedEspressoG: number;
   discardedEspressoG: number;
   spentPucks: number;
-  /** Hoshizaki IM-35P undercounter ice maker telemetry */
   iceMakerMode: CafeShiftIceMakerMode;
   iceMakerPowerW: number;
   iceBinStockKg: number;
   iceDoorAngleRad: number;
   iceWaterPlateAngleRad: number;
-  /** Shared clock & contention metrics */
   workerContentionWaitS: number;
   ovenOccupancyPct: number;
   espressoOccupancyPct: number;
@@ -354,7 +350,6 @@ export class CafeShiftSimulationEngine {
   private outcomeState: CafeShiftOutcome | null = null;
 
   constructor(config: CafeShiftRecipeConfig = DEFAULT_CAFE_SHIFT_RECIPE) {
-    // Reject-second-load acceptance always uses at least 2 financier loads
     const effectiveLoads =
       config.check === "reject-second-load" && config.financierLoads < 2
         ? 2
@@ -420,7 +415,6 @@ export class CafeShiftSimulationEngine {
       ? 45 * loads + 18 * (orders - 1)
       : 0;
 
-    // Logical shift clock in simulated factory seconds (5,710 s for 1 load, 6,680 s for 2 loads)
     const totalLogicalClockS =
       (loads === 1 ? 5710 : loads === 2 ? 6680 : 7640) + maxContentionWaitS;
     const logicalClockS = Math.round(

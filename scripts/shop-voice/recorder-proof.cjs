@@ -1,17 +1,9 @@
-// Drives the Plan 82C recorder through one whole session with a macOS voice, so that the recorder,
-// its clips and the bench on them are proved before a person records (Plan 82C Phase 3). The voice is
-// synthetic and the room is silent: the numbers of this session say nothing about real voices.
-//
-//   PLAYWRIGHT_MODULE=<playwright> node scripts/shop-voice/recorder-proof.cjs [recorder URL]
-//
-// It prints the session's name. Then: phrase-bench.py human .cache/human/<session>
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
 const { fakeMicrophone, play, speech } = require("./fake-microphone.cjs");
 const { sleep } = require("../../packages/std/src/index.ts");
 
 const PAGE = process.argv[2] ?? "http://127.0.0.1:3185/voice-recorder.html";
 const VOICE = process.env.SHOP_VOICE_VOICE ?? "Moira";
-// The wake phrase as the Portal journey says it to the wake model.
 const wakePhrase = require("./wake-phrase.json");
 const WAKE = speech(wakePhrase.voice, wakePhrase.said);
 

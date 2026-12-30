@@ -1,12 +1,5 @@
 import { hasLoneSurrogate, isRecord } from "@kiji-kinetics/std";
 
-/**
- * Plan 78: reads a JSON value with the rules of a serde derive, for ports of
- * Rust code that deserialize before they validate. Any shape error throws
- * `SerdeRejection`; the caller maps it to the Rust error for that boundary.
- * The value is the parsed JSON that Rust read as bytes, so a number is the
- * double that `JSON.stringify` wrote.
- */
 export class SerdeRejection extends Error {
   readonly path: string;
 
@@ -21,7 +14,6 @@ function reject(path: string): never {
   throw new SerdeRejection(path);
 }
 
-/** A struct. With `fields`, other keys are refused, as `deny_unknown_fields`. */
 export function struct(
   value: unknown,
   path: string,
@@ -35,7 +27,6 @@ export function struct(
   return value;
 }
 
-/** A required field. serde refuses a missing one. */
 export function required(
   object: Record<string, unknown>,
   key: string,
@@ -49,7 +40,6 @@ export function text(value: unknown, path: string): string {
   return value;
 }
 
-/** A JSON integer literal; `JSON.stringify` writes 1e21 and above with an exponent. */
 function integer(value: unknown, path: string): number {
   if (
     typeof value !== "number" ||
@@ -73,15 +63,9 @@ export function i64(value: unknown, path: string): number {
   return number;
 }
 
-/**
- * Where serde reads from. Bytes and a `serde_json::Value` read a variant tag
- * as a name only. Content that serde buffered, such as the variant fields
- * after an internal tag, also accepts the variant's declaration index.
- */
 type SerdeSource = "direct" | "buffered";
 let source: SerdeSource = "direct";
 
-/** Reads with serde rules for one source. */
 export function fromSource<T>(next: SerdeSource, read: () => T): T {
   const previous = source;
   source = next;
@@ -92,12 +76,10 @@ export function fromSource<T>(next: SerdeSource, read: () => T): T {
   }
 }
 
-/** Reads the fields of a variant after its internal tag, which serde buffers. */
 export function buffered<T>(read: () => T): T {
   return fromSource("buffered", read);
 }
 
-/** A unit-only enum, written as one of its names. */
 function name<T extends string>(
   value: unknown,
   path: string,
@@ -107,10 +89,6 @@ function name<T extends string>(
   return value as T;
 }
 
-/**
- * The tag of an internally tagged enum, in the Rust declaration order of
- * `names`. Call `buffered` for the variant fields that follow it.
- */
 export function tag<T extends string>(
   object: Record<string, unknown>,
   key: string,

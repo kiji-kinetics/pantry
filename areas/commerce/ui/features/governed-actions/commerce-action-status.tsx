@@ -43,7 +43,6 @@ import { assertNever } from "@kiji-kinetics/std";
 
 export function CommerceActionStatus(input: {
   readonly action: CommerceActionRecord;
-  /** What the action's Slack notice came to, as the server last said. */
   readonly notice: CommerceActionSlackNotice;
   readonly approve: () => Promise<void>;
   readonly reject: () => Promise<void>;
@@ -131,12 +130,6 @@ export function CommerceActionStatus(input: {
   );
 }
 
-/**
- * The Slack notice of a decided action: one quiet line when it went out. When
- * it did not, the reason, what to fix, and a button that sends it again. The
- * run of the action answers each send again with the same receipt, so a
- * second click posts no second message.
- */
 function SlackNoticeLine(props: {
   readonly notice: CommerceActionSlackNotice;
   readonly send: (() => Promise<void>) | null;
@@ -173,7 +166,6 @@ function SlackNoticeLine(props: {
   }
 }
 
-/** What to fix, from the reason of Slack or of the Connector. */
 function slackNoticeReason(
   notice: Extract<CommerceActionSlackNotice, { state: "waiting" | "refused" }>,
   reasons: GovernedActionText["status"]["slack"]["reasons"],
@@ -247,7 +239,6 @@ function commerceActionAuthorityName(
   }
 }
 
-/** What a governed change does, in one sentence of the Portal's language. */
 export function commerceActionDetailSummary(
   details: CommerceActionDetails,
   language: Language = portalLanguage(),
@@ -339,7 +330,6 @@ export function renderCommerceActionChange(
         </dl>
       );
     case "cancel_order": {
-      // A counter sale that is refunded already gets no second refund.
       const noRefund =
         details.execution.kind === "commerce_counter_sale" &&
         details.execution.refundWay === "none";
@@ -454,7 +444,6 @@ export function renderCommerceActionChange(
     case "stock_operation":
       return <StockOperationCard details={details} />;
     case "adjust_offer_price":
-      // The new price is the whole decision here, so it leads.
       return (
         <>
           <p className="action-summary">
@@ -492,7 +481,6 @@ export function renderCommerceActionChange(
   }
 }
 
-/** One line for the provider's receipt: who settled the change, and when. */
 function renderCommerceReceiptLine(
   receipt: CommerceProviderReceipt | null,
   messages: GovernedActionText,

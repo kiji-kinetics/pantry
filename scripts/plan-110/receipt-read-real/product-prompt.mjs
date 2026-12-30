@@ -1,4 +1,3 @@
-// Builds the exact instructions and prompt of the product read from the source.
 import { readFileSync, writeFileSync } from "node:fs";
 const [, , root, out] = process.argv;
 const src = readFileSync(`${root}/areas/books/server/receipt-read.ts`, "utf8");

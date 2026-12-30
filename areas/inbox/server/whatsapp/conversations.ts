@@ -24,7 +24,6 @@ import {
   whatsappSupportReadPermission,
 } from "./read-authorization";
 
-/** The most conversations of one number, open ones first. */
 const WHATSAPP_WINDOW_LIMIT = 50;
 const WHATSAPP_PROPOSAL_LIMIT = 100;
 const OPEN_LIFECYCLES: ReadonlySet<string> = new Set([
@@ -33,11 +32,6 @@ const OPEN_LIFECYCLES: ReadonlySet<string> = new Set([
   "send_indeterminate",
 ]);
 
-/**
- * The WhatsApp conversations that a member may read: the newest of each
- * number, and who must act on each one. The Inbox page and the agent's reads
- * (FND-12) use it.
- */
 export async function readWhatsAppConversations(
   env: Env,
   authorized: MemberReader,

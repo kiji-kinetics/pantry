@@ -182,10 +182,6 @@ export class QuantityStepper extends React.PureComponent<QuantityStepperProps> {
   }
 }
 
-/**
- * The café's items. With a `language`, each menu shows its names in that
- * language where it has them (Plan 103); without one, the source names.
- */
 export function cafeSelection(
   source: CommerceBuyerCatalogV1,
   config: CafeConfiguration,
@@ -218,7 +214,6 @@ export function cafeSelection(
   return { ok: true, value: { products: [first, ...products.slice(1)] } };
 }
 
-/** The catalog with each menu's names in `language` (Plan 103 D6). */
 function localizedCatalog(
   catalog: CommerceBuyerCatalogV1,
   language: Language,
@@ -229,11 +224,6 @@ function localizedCatalog(
   };
 }
 
-/**
- * The languages of the shop's menus, each source language first; empty
- * when no menu names its language. The order page then offers every
- * language of its own buttons.
- */
 export function cafeMenuLanguages(
   catalog: CommerceBuyerCatalogV1,
 ): readonly MenuLanguage[] {
@@ -252,10 +242,6 @@ type PublishedMenuSection = Readonly<{
   products: readonly CafeProductSelection[];
 }>;
 
-/**
- * The sections of the published menus in their order, each with its items.
- * An item whose section the menu does not list goes under `fallbackName`.
- */
 export function publishedMenuSections(
   selection: CafeSelection,
   fallbackName: string,
@@ -290,11 +276,6 @@ export function publishedMenuSections(
   return sections;
 }
 
-/**
- * Every item of a shop's published menus, in menu order. An item shows the
- * menu's name and description of it (Plan 103 D4), or its listing's title
- * and description on a menu that has none, and the listing's first image.
- */
 function publishedMenuProducts(
   catalog: CommerceBuyerCatalogV1,
 ): readonly CafeProductSelection[] {
@@ -343,8 +324,6 @@ function cafeProductSelection(
 ): CafeProductSelection | undefined {
   let matchedMenu: CommerceBuyerMenuV1 | undefined;
   let matchedEntry: CommerceBuyerMenuEntryV1 | undefined;
-  // A menu published from the Portal names its own entries, so an entry
-  // also matches by the variant of the café product it sells.
   const variantId = config.menuEntryId.replace(/^menu_entry_/u, "variant_");
   for (const menu of catalog.menus) {
     for (const entry of menu.entries) {
@@ -618,7 +597,6 @@ export function isAvailableShippingService(
   return service.availability.state === "available";
 }
 
-// The merchant's first uploaded image, else the built-in picture for the SKU.
 export function shippingListingImage(
   listing: CommerceBuyerCatalogListingV1 | undefined,
 ): ShippingListingImage {
@@ -895,7 +873,6 @@ export function cafeCheckoutLines(
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/** What a line costs before its discount, which the totals show once. */
 export function fullLineTotal(
   line: Readonly<{ lineTotal: Money; discount?: Money }>,
 ): Money {
@@ -905,7 +882,6 @@ export function fullLineTotal(
   };
 }
 
-/** The order before its quote: the basket's own lines and prices. */
 export function cafeBasketReviewLines(
   basket: CafeBasket,
   selection: CafeSelection,
@@ -1003,11 +979,6 @@ export function cafeReviewLineDetail(
     .join(" · ");
 }
 
-/**
- * What a quote's menu line shows. On a shop's order page it is the item's
- * listing; the demo shops show their own products' copy and art. The chosen
- * options show by their names in `language` (Plan 103).
- */
 export function menuLineItem(
   line: Readonly<{
     menuEntryId: string;
@@ -1128,7 +1099,6 @@ function cafeBasketItemDetail(
   language: Language,
 ): string | undefined {
   if (product.entry.modifierGroups.length === 0) return undefined;
-  // The demo's one modifier is oat milk, so no choice means dairy milk.
   if (item.modifierOptionIds.length === 0)
     return product.config.flavor === "menu"
       ? undefined
@@ -1151,7 +1121,6 @@ function cafeBasketItemDetail(
   return names.join(", ");
 }
 
-/** A shop's own item has its listing's copy; a demo product has its own. */
 export function cafeItemCopy(
   language: Language,
   config: CafeProductConfiguration,
@@ -1216,11 +1185,6 @@ export function cafeCategoryItemCount(
   return cafeMenuItemCount(copy, count);
 }
 
-/**
- * The name of an option. The demo presentation names its oat milk with its
- * own text; a shop's own menu shows the option's own name, in the guest's
- * language (Plan 108 D6).
- */
 export function cafeModifierName(
   language: Language,
   modifierOptionId: string,
@@ -1241,10 +1205,6 @@ function parseCafeProductId(
   )?.menuEntryId;
 }
 
-/**
- * The café product of a menu line. A menu published from the Portal names its
- * own entries, so the line also matches by the variant that it sells.
- */
 function cafeProductIdOfLine(
   line: Readonly<{ menuEntryId: string; variantId: string }>,
 ): CafeProductId | undefined {
@@ -1293,7 +1253,6 @@ const SHIPPING_COUNTRY_COPY: Readonly<
       "No delivery services are published for Japan. Check again later.",
     postalLabel: "Postal code",
     postalInputMode: "numeric",
-    // A Japanese keyboard writes wide digits and several kinds of line.
     postalPattern: "\\s*[0-9０-９]{3}[\\-‐−－ー]?[0-9０-９]{4}\\s*",
     postalHint: "Use a seven-digit Japanese postal code.",
   },
@@ -1313,7 +1272,6 @@ const SHIPPING_COUNTRY_COPY: Readonly<
 const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
 const JAPANESE_REGION_NAMES = new Intl.DisplayNames(["ja"], { type: "region" });
 
-/** The destination's name, in the language of the page. */
 export function shippingCountryName(
   countryCode: ShippingCountryCode,
   language: Language,
@@ -1323,7 +1281,6 @@ export function shippingCountryName(
     : shippingCountryCopy(countryCode).name;
 }
 
-/** Copy for a destination of a general international route. */
 function internationalCountryCopy(
   countryCode: CommerceInternationalShippingCountry,
 ): ShippingCountryCopy {
@@ -1418,10 +1375,6 @@ export function money(value: Money): string {
   }).format(value.amountMinor / 10 ** digits);
 }
 
-/**
- * The amount in the main unit of its currency, as a payment provider's
- * browser SDK reads it: ¥1,620 is "1620", $16.20 is "16.20".
- */
 export function decimalAmount(value: Money): string {
   const digits = minorDigits(value.currency);
   return (value.amountMinor / 10 ** digits).toFixed(digits);

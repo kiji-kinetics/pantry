@@ -15,24 +15,15 @@ import {
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { PAYMENT_MESSAGES, type PaymentText } from "./payment-messages";
 
-// A period of payments: each card payment that the provider answered, paid or
-// declined. A declined payment shows each later try by the same buyer, and a
-// line joins each retry to the payment it follows. The view only shows what the
-// caller gives it; it reads nothing.
-
 export type PaymentStep = Readonly<{
   stepId: string;
-  /** What the buyer tried to buy: "Sencha tin × 2". */
   bought: string;
   channel: "online" | "counter";
   amount: string;
   at: number;
   state: "declined" | "paid";
-  /** Why the card provider declined, in words. */
   reason: string | null;
-  /** The pickup code of the order that a paid step placed. */
   orderCode: string | null;
-  /** The step this one follows. */
   follows: string | null;
 }>;
 
@@ -40,14 +31,11 @@ type PaymentLanesProps = Readonly<{
   control: PeriodControl;
   now: number | null;
   steps: readonly PaymentStep[];
-  /** The money that the paid steps took, in words: "¥12,400". */
   taken?: string;
   status?: TimeLanesStatus;
   notes?: React.ReactNode;
 }>;
 
-// A run that no later try paid is "open"; one that a later try paid is
-// "recovered"; a payment with no decline before it is "paid".
 type Outcome = "open" | "recovered" | "paid";
 
 function sections(text: PaymentText["lanes"]): readonly TimeLanesSection[] {
@@ -63,7 +51,6 @@ export function PaymentLanes(props: PaymentLanesProps): React.ReactNode {
   const { period } = props.control;
   const [range, setRange] = usePeriodRange(period);
   const now = props.now;
-  // A retry shares a section with the payment it follows: paid or not.
   const follows = new Map(
     props.steps.map((step) => [step.stepId, step.follows]),
   );

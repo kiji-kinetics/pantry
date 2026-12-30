@@ -15,17 +15,6 @@ import { participantColor, participantColors } from "./participant-colors";
 import type { PointerAnchorFinder } from "./pointer-tracker";
 import "./sheet-presence.css";
 
-/*
- * The presence parts of a sheet page (Plan 111): the people of the room, the
- * pointer of each other person, the mark of a cell that a person selected
- * and the dots on a tab. Costs & margins, the Books and the recipe sheets
- * use them; no page draws its own.
- *
- * A page gives each cell a text key that is the same on each screen, in
- * `data-sheet-key`. A selection names its cell by that key, and a pointer
- * over a cell names the key as its anchor.
- */
-
 const MESSAGES = defineMessages({
   en: {
     editing: (name: string) => `${name} · editing`,
@@ -69,7 +58,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Where a person is on a sheet page: the sheet, and the cell or none. */
 export type SheetSelection<Sheet extends string = string> = Readonly<{
   sheet: Sheet;
   cellKey: string | null;
@@ -78,13 +66,10 @@ export type SheetSelection<Sheet extends string = string> = Readonly<{
 type SheetParticipant<Selection extends SheetSelection = SheetSelection> =
   DocumentParticipant<Selection>;
 
-/** A person or an agent on a cell or a sheet. */
 export type SheetPeer = Readonly<{
   id: string;
   label: string;
-  /** The line around the cell and the dot on the tab. */
   color: string;
-  /** An agent's pastel tag: its fill and the ink on it. A person has none. */
   agent: CollaborationAgentColor | null;
 }>;
 
@@ -96,10 +81,6 @@ export type SheetPresence<Sheet extends string = string> = Readonly<{
 
 const NO_PEERS: readonly SheetPeer[] = [];
 
-/**
- * The other people and the agents of a room, by cell and by sheet.
- * `agentSheet` names the sheet of the cell that an agent edits.
- */
 export function buildSheetPresence<Sheet extends string>(
   participants: readonly SheetParticipant<SheetSelection<Sheet>>[],
   agents: readonly CollaborationAgentActivity[],
@@ -151,11 +132,6 @@ function personPeer(
   };
 }
 
-/**
- * The marks of the cells that the other people on `sheet` selected. A key
- * may repeat on other sheets, such as a cell of the trial balance of each
- * month: a person on another sheet marks no cell here.
- */
 export function sheetSelectionMarks<Selection extends SheetSelection>(
   participants: readonly SheetParticipant<Selection>[],
   colorBySession: ReadonlyMap<string, string>,
@@ -180,17 +156,12 @@ export function sheetSelectionMarks<Selection extends SheetSelection>(
   return sheetCellMarks(peersByCell);
 }
 
-/**
- * The person of this page. A second tab of the same person shows no mark,
- * no pointer and no chip of its own here: it is the same person.
- */
 export function selfUserId(
   participants: readonly DocumentParticipant<unknown>[],
 ): string | null {
   return participants.find((participant) => participant.isSelf)?.userId ?? null;
 }
 
-/** The peers of one sheet. */
 export function sheetPeers<Sheet extends string>(
   presence: SheetPresence<Sheet>,
   sheet: Sheet,
@@ -204,28 +175,19 @@ function append<Key>(map: Map<Key, SheetPeer[]>, key: Key, peer: SheetPeer) {
   else list.push(peer);
 }
 
-/** Each agent in its own colours, apart from the colours of people. */
 function agentColor(
   activity: CollaborationAgentActivity,
 ): CollaborationAgentColor {
   return COLLABORATION_AGENT_COLORS[activity.agent.colorKey ?? "violet"];
 }
 
-/** The connection of a sheet page to its room. */
 type SheetSyncStatus = Readonly<{
   kind: "connecting" | "reconnecting" | "syncing" | "synced" | "failed";
   access: "read" | "edit";
-  /** Why the room paused, for a failed connection. */
   message?: string;
-  /** A failed connection that a retry can repair. */
   canRetry?: boolean;
 }>;
 
-/**
- * The chips of the people in the room and the words of the connection. The
- * words show only when they say more than "Synced": a connection that is not
- * ready, a pause, view only, or unsaved changes.
- */
 export function SheetPeople<Selection extends SheetSelection>(
   props: Readonly<{
     status: SheetSyncStatus;
@@ -233,10 +195,8 @@ export function SheetPeople<Selection extends SheetSelection>(
     agents: readonly CollaborationAgentActivity[];
     colorBySession: ReadonlyMap<string, string>;
     unsavedCount?: number;
-    /** Where a person is, in the words of the page. */
     placeLabel: (selection: Selection) => string;
     onJump: (participant: SheetParticipant<Selection>) => void;
-    /** With a follower, a chip offers Follow beside the jump (Plan 111). */
     follower?: SheetFollower;
     onRetry: () => void;
   }>,
@@ -250,8 +210,6 @@ export function SheetPeople<Selection extends SheetSelection>(
   const statusLabel = syncStatusLabel(status, words.status);
   const liveCount = participants.length + agents.length;
 
-  // In sync with nothing unsaved, the avatars say enough: the words stay for
-  // a screen reader.
   const quiet =
     status.kind === "synced" && status.access !== "read" && unsavedCount === 0;
   const summary =
@@ -392,7 +350,6 @@ export function SheetPeople<Selection extends SheetSelection>(
   );
 }
 
-/** The dots of the people on a tab or a sheet name. */
 export function SheetTabPeers(
   props: Readonly<{ peers: readonly SheetPeer[] }>,
 ): React.ReactNode {
@@ -411,10 +368,6 @@ export function SheetTabPeers(
   );
 }
 
-/**
- * The name tag of a cell that other people selected, inside the cell. The
- * cell takes `sheetPeerCellStyle` and the class `has-peer`.
- */
 export function SheetCellPeerTag(
   props: Readonly<{
     peers: readonly SheetPeer[] | undefined;
@@ -435,8 +388,6 @@ export function SheetCellPeerTag(
     >
       {primary.agent !== null && <Sparkles size={9.5} />}
       <span>{text}</span>
-      {/* An agent also shows its cursor at the corner of the cell that it
-          edits, as on the menu board canvas. */}
       {primary.agent !== null && (
         <span className="sheet-cell-agent-cursor">
           <MousePointer2
@@ -451,7 +402,6 @@ export function SheetCellPeerTag(
   );
 }
 
-/** The colours of the first peer of a cell, for the cell's own style. */
 export function sheetPeerCellStyle(
   peers: readonly SheetPeer[] | undefined,
 ): React.CSSProperties | undefined {
@@ -478,10 +428,6 @@ function peerColorStyle(
   };
 }
 
-/**
- * The cell under a pointer event, for the client of a sheet room. A page
- * that gives this to its client also reads the pointers that name a cell.
- */
 export const sheetCellAnchor: PointerAnchorFinder = (target) => {
   if (!(target instanceof Element)) return null;
   const element = target.closest("[data-sheet-key]");
@@ -491,7 +437,6 @@ export const sheetCellAnchor: PointerAnchorFinder = (target) => {
     : { anchor, element };
 };
 
-/** The cell of a key inside `surface`, or null when the page does not show it. */
 function findSheetCell(
   surface: ParentNode,
   cellKey: string,
@@ -501,19 +446,6 @@ function findSheetCell(
   );
 }
 
-/**
- * The pointers of the other people. The layer fills its parent, which is the
- * surface that the page gave to its client. A pointer that names a cell
- * shows on that cell of this page, wherever the cell is here; a pointer with
- * no cell shows at its share of the surface. A pointer whose cell is not on
- * the screen does not show, and neither does a pointer of another tab of
- * this person.
- *
- * With `sheet`, only the pointers of the people on that sheet show. A person
- * with no place, such as a viewer, shows only a pointer that names a cell:
- * the cell is then on this page. With `anchoredOnly`, as in a drawer over the
- * sheet, only pointers that name a cell show.
- */
 export function SheetPointers<Selection extends SheetSelection>(
   props: Readonly<{
     participants: readonly SheetParticipant<Selection>[];
@@ -541,8 +473,6 @@ export function SheetPointers<Selection extends SheetSelection>(
       ? pointer.anchor !== undefined
       : participant.selection.sheet === props.sheet;
   });
-  // A pointer goes after 5 s with no move: the layer looks again each second
-  // while one shows, and not at all while none shows.
   const live = shown.length > 0;
   React.useEffect(() => {
     if (!live) return undefined;
@@ -550,8 +480,6 @@ export function SheetPointers<Selection extends SheetSelection>(
     return () => window.clearInterval(timer);
   }, [live]);
 
-  // Each frame of the room renders the layer again, and the pointers glide
-  // to their new places.
   useLayerPlaces(layer, placePointers);
 
   return (
@@ -588,11 +516,6 @@ export function SheetPointers<Selection extends SheetSelection>(
   );
 }
 
-/**
- * Places the children of a layer over the surface: after each render with
- * `moved` true, and at once with `moved` false when the page scrolled or
- * changed its size, so that a cell is at a new place.
- */
 function useLayerPlaces(
   layer: React.RefObject<HTMLDivElement | null>,
   place: (layer: HTMLElement, moved: boolean) => void,
@@ -611,8 +534,6 @@ function useLayerPlaces(
     };
     window.addEventListener("scroll", schedule, true);
     window.addEventListener("resize", schedule);
-    // A line that the page adds above a sheet moves its cells with no
-    // scroll: a change of the size of the surface places the layer again.
     const surface = layer.current?.parentElement;
     const resized = new ResizeObserver(schedule);
     if (surface != null) resized.observe(surface);
@@ -625,22 +546,14 @@ function useLayerPlaces(
   }, [layer, place]);
 }
 
-/** A mark of other people over a cell, or over a group of cells. */
 export type SheetCellMark = Readonly<{
   id: string;
-  /** The key of the cell; with `group`, the start of the keys of the cells. */
   key: string;
   group: boolean;
   color: string;
   label: string;
 }>;
 
-/**
- * The marks of the cells that other people selected, and of the rows that
- * they edit, over the surface. A mark finds its cell by `data-sheet-key`, so
- * the sheet itself draws no presence. A mark whose cell is not on the screen
- * does not show.
- */
 function sheetCellMarks(
   peersByCell: ReadonlyMap<string, readonly SheetPeer[]>,
 ): SheetCellMark[] {
@@ -732,18 +645,12 @@ function placeMarks(layer: HTMLElement): void {
     node.style.transform = `translate(${box.left - frame.left}px, ${box.top - frame.top}px)`;
     node.style.width = `${box.right - box.left}px`;
     node.style.height = `${box.bottom - box.top}px`;
-    // In the last rows of the surface, the tag goes above the cell.
     node.dataset.labelAbove = String(
       box.bottom - frame.top > frame.height - 24,
     );
   }
 }
 
-/**
- * Puts each pointer of the layer at its place. With `glide`, a pointer that
- * has a place moves there in the time of its CSS transition; without, and
- * for its first place, it is there at once.
- */
 function placePointers(layer: HTMLElement, glide: boolean): void {
   const surface = layer.parentElement;
   if (surface === null || layer.childElementCount === 0) return;
@@ -775,7 +682,6 @@ function placePointers(layer: HTMLElement, glide: boolean): void {
     node.dataset.labelAbove = String(top > frame.height * 0.88);
     node.style.transform = `translate(${left}px, ${top}px)`;
     if (node.dataset.placed !== "true") {
-      // The first place applies with no transition, then the glide is on.
       void node.offsetWidth;
       node.dataset.placed = "true";
     }
@@ -784,11 +690,6 @@ function placePointers(layer: HTMLElement, glide: boolean): void {
 
 type Box = { left: number; top: number; right: number; bottom: number };
 
-/**
- * The point of a cell on the screen, or null when the page does not show it
- * there: a scrolled container hides it, or a sticky header, footer or pinned
- * column of its table covers it.
- */
 function visiblePoint(
   cell: HTMLElement,
   x: number,
@@ -810,11 +711,6 @@ function visiblePoint(
     : point;
 }
 
-/**
- * The part of a cell that the page shows, or null with none: the cell inside
- * each scrolled container between it and the surface, less the sticky
- * header and footer of its table and the pinned cells of its row.
- */
 function visibleBox(cell: HTMLElement, surface: HTMLElement): Box | null {
   const rect = cell.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;

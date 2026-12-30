@@ -10,10 +10,6 @@ import {
   type MailReplySize,
 } from "@kiji-kinetics/control-api";
 
-/**
- * Reads the reply editor's content as a reply document. Only the formats that
- * the toolbar makes count: anything else keeps its text and loses its form.
- */
 export function readReplyDocument(root: HTMLElement): MailReplyDocument {
   const blocks: MailReplyBlock[] = [];
   readBlocks(root, NO_CONTEXT, blocks);
@@ -91,7 +87,6 @@ function readBlock(
       return;
     }
     case "BLOCKQUOTE":
-      // The editor's indent is a borderless blockquote; a quote has a border.
       readBlocks(
         element,
         isIndent(element)
@@ -193,11 +188,9 @@ function marginIndent(element: HTMLElement): number {
   return Number.isFinite(margin) && margin > 0 ? Math.round(margin / 40) : 0;
 }
 
-/** The text of inline content, with the marks that its elements give. */
 function inlineRuns(nodes: readonly Node[]): MailReplyRun[] {
   const runs: MailReplyRun[] = [];
   for (const node of nodes) readInline(node, {}, runs);
-  // A last line break only holds an empty line open in the editor.
   const last = runs[runs.length - 1];
   if (last !== undefined && last.text.endsWith("\n")) {
     const text = last.text.slice(0, -1);
@@ -219,7 +212,6 @@ function readInline(node: Node, marks: Marks, runs: MailReplyRun[]): void {
     return;
   }
   if (isBlockElement(node)) {
-    // A block inside a line, such as a pasted one, keeps its own line.
     if (runs.length > 0) pushRun(runs, { ...marks, text: "\n" });
   }
   const own = elementMarks(node, marks);
@@ -327,7 +319,6 @@ function fontKey(value: string | null): MailReplyFont | null {
   return null;
 }
 
-/** The editor's font sizes: 2 small, 3 normal, 5 large, 6 huge. */
 function sizeKey(value: string | null): MailReplySize | null {
   if (value === null || value.trim() === "") return null;
   const size = Number(value);

@@ -1,5 +1,4 @@
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
-// Shared processing, finite buffers, fresh hosts and real MuJoCo upstream work.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

@@ -1,18 +1,3 @@
-/**
- * Dev-only visual harness for the Access and data flow page.
- *
- * Serves at /access-preview.html under `pnpm portal`. Mounts the real
- * AccessRoute against an in-memory transport so every view, dialog, and
- * empty state can be exercised without the control plane. Scenarios:
- *
- *   ?scenario=fresh      new organisation right after Slack setup (baseline grants only)
- *   ?scenario=populated  Square, Drive, Kiji Checkout with operator grants
- *   ?scenario=viewer     read-only requester
- *
- * The subview is the same query param the page links use (?view=...).
- * A grant or a revoke changes the in-memory grants, so the page shows its
- * result until the next reload.
- */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useSearchParams } from "react-router";
@@ -1097,7 +1082,6 @@ function buildTransport(scenario: Scenario): AccessRouteTransport {
         };
       }
       await new Promise((resolve) => setTimeout(resolve, 350));
-      // As the server does, a change names the revision that it read.
       if (command.expectedRevision !== access.revision) {
         return {
           ok: false,
@@ -1217,8 +1201,6 @@ const container = document.getElementById("root");
 if (container !== null) {
   if (new URLSearchParams(window.location.search).has("requests"))
     installPermissionRequestsPreview();
-  // `?shell=1` puts the page in the workspace frame, with the account menu
-  // and its permission requests drawer.
   const shell = new URLSearchParams(window.location.search).has("shell");
   createRoot(container).render(
     <BrowserRouter>

@@ -34,13 +34,11 @@ import type {
   HarnessCodeModeSandbox,
   HarnessNativeCodeMode,
 } from "@kiji-kinetics/agent-tools/catalog/types";
-/** `picocodex` and `codex` name retired backends; their checkpoints restart fresh. */
 export type ActiveEmbeddedHarnessBackendId = Exclude<
   EmbeddedHarnessBackendId,
   "picocodex" | "codex"
 >;
 
-/** The reasoning tier of a turn: one that the route's model offers. */
 export type EmbeddedHarnessThinkingLevel = ChatEffort;
 
 export type EmbeddedHarnessManifest = {
@@ -63,11 +61,6 @@ export type EmbeddedHarnessSource =
       readonly history: HarnessHistoryRead;
     }
   | {
-      /**
-       * The persisted checkpoint belongs to a retired lineage. The adapter
-       * starts without opaque continuation bytes while retaining the Actor's
-       * accepted history cursor for the next append.
-       */
       readonly kind: "fresh_lineage";
       readonly historyCursor: HarnessHistoryCursor | null;
       readonly history: HarnessHistoryRead;
@@ -96,29 +89,16 @@ export type EmbeddedHarnessUserInput =
       readonly attachment: StoredMessageAttachment;
     }
   | {
-      /**
-       * An image of a record of the Organisation that a transient turn reads
-       * once, such as the photo of a receipt of the books. It is no message
-       * file, and the turn keeps no history of it.
-       */
       readonly kind: "record_image";
       readonly dataUrl: string;
-      /** What the image is, for the turn's history line, such as `receipt doc_…`. */
       readonly label: string;
     }
   | {
-      /**
-       * A file admitted and verified whose contents no handler could read.
-       *
-       * The agent sees the file's identity, class, exact media type, size, and
-       * digest, and is told plainly that its contents were not read.
-       */
       readonly kind: "attachment_manifest";
       readonly manifest: string;
       readonly attachment: StoredMessageAttachment;
     }
   | {
-      /** Bounded text a document preparation handler extracted. */
       readonly kind: "attachment_text";
       readonly manifest: string;
       readonly text: string;
@@ -126,10 +106,6 @@ export type EmbeddedHarnessUserInput =
       readonly attachment: StoredMessageAttachment;
     }
   | {
-      /**
-       * Deterministic container facts for audio and video. Nothing was decoded
-       * and no speech was transcribed.
-       */
       readonly kind: "attachment_media";
       readonly manifest: string;
       readonly summary: string;
@@ -156,17 +132,7 @@ export type HarnessToolHost = {
   ): Promise<AuthorizedHarnessToolResult>;
 };
 
-/**
- * Sees the arguments of a direct tool call while the model writes them (Plan
- * 40B phase 7). It changes nothing and grants nothing: a board edit shows as
- * presence on the board until the Session runs the call.
- */
 export type HarnessToolArgumentObserver = {
-  /**
-   * The arguments so far. A string shows its text so far; a number or a
-   * literal shows only once the model finished it. `complete` is the final
-   * value of the call's arguments.
-   */
   observe(
     call: Readonly<{
       callId: string;
@@ -175,35 +141,24 @@ export type HarnessToolArgumentObserver = {
       complete: boolean;
     }>,
   ): void;
-  /** The model stream failed: the observed calls will not run. */
   abandon(): void;
-  /** Waits for the frames already sent, before a tool call runs. */
   settle(): Promise<void>;
 };
 
-/** Reaches the sandbox Worker that runs the VM of one execution. */
 export type { HarnessCodeModeSandbox, HarnessNativeCodeMode };
 
-/** The backing host that serves Kiji AI (`keySource: "platform"`). */
 export type PlatformInferenceHost =
   | "google_vertex"
   | "google_gemini"
   | "cloudflare_workers_ai"
   | "openrouter";
 
-/**
- * A route that calls the provider directly sends each model request with
- * `providerFetch`, through the model exit Worker (Plan 73). Kiji AI selects
- * its host internally (Google Vertex AI, Cloudflare Workers AI, or legacy
- * OpenRouter fallback).
- */
 export type EmbeddedHarnessModelRouteLease =
   | {
       readonly kind: "platform_api_key";
       readonly host?: PlatformInferenceHost;
       readonly cloudflareAccountId?: string;
       readonly providerFetch?: typeof fetch;
-      /** Kiji pays for this key, so each run counts its use (BIL-01). */
       readonly use: PlatformUseMeter;
       resolveModelApiKey(): Promise<string>;
     }
@@ -223,18 +178,11 @@ export type EmbeddedHarnessModelRouteLease =
       resolveModelApiKey(): Promise<string>;
     }
   | {
-      /** The organisation's own Gemini API key (spec FND-04). */
       readonly kind: "organisation_google_api_key";
       readonly providerFetch: typeof fetch;
       resolveModelApiKey(): Promise<string>;
     }
   | {
-      /**
-       * The organisation's ChatGPT subscription. The key is the access token
-       * of its sign-in. `api` is the OpenAI API that the sign-in reaches:
-       * the ChatGPT backend of the Codex sign-in (Plan 72), or the Responses
-       * API of "Sign in with ChatGPT" (Plan 74B).
-       */
       readonly kind: "organisation_chatgpt_subscription";
       readonly api: ChatGptSubscriptionApi;
       readonly providerFetch: typeof fetch;
@@ -309,18 +257,11 @@ export type EmbeddedHarnessConstructionInput = {
   readonly modelTokenAllowance: number;
   readonly goalModelCalls: GoalModelCallControl;
   readonly harnessInstructions: string;
-  /** Per-turn reasoning preference. Omitted for non-Portal callers. */
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;
   readonly modelRouteLease: EmbeddedHarnessModelRouteLease;
   readonly checkpointBinding: EmbeddedHarnessCheckpointBinding;
   readonly toolHost: HarnessToolHost;
-  /**
-   * The rules of a tool, by tool name: its replay rule after a lost process,
-   * and what a script gets of it. The caller takes them from the one list of
-   * the agent tools.
-   */
   readonly toolRules: (name: string) => import("./pi-tool-replay").PiToolRules;
-  /** Sees tool arguments while they stream (Plan 40B phase 7). */
   readonly toolArguments?: HarnessToolArgumentObserver;
   readonly eventSink: CanonicalHarnessEventSink;
   readonly historySink: CanonicalHarnessHistorySink;
@@ -357,10 +298,6 @@ type EmbeddedHarnessUnaccountedTurnError = (
   | { readonly code: "embedded_harness_terminal_missing" }
   | {
       readonly code: "embedded_harness_model_usage_missing";
-      /**
-       * Present when the provider refused the request because the
-       * credential has no allowance left. The request used nothing.
-       */
       readonly refusal?: "authority_exhausted";
     }
   | {
@@ -393,21 +330,11 @@ export type EmbeddedHarnessCancelError = {
   readonly detail: string;
 };
 
-/**
- * A message from the turn's requester that joins the running turn (Plan 71).
- * The Session admitted it under `inputId`, and the harness places it under
- * the same id.
- */
 export type EmbeddedHarnessSteeringInput = {
   readonly inputId: string;
   readonly input: readonly EmbeddedHarnessUserInput[];
 };
 
-/**
- * `queued`: the harness holds the input and places it before its next model
- * request. `refused`: the input did not join the turn, so the surface runs
- * it as the next turn.
- */
 export type EmbeddedHarnessSteerOutcome =
   | { readonly kind: "queued"; readonly reason?: never }
   | {
@@ -428,12 +355,6 @@ export type EmbeddedHarnessActiveTurn = {
   steer(
     input: EmbeddedHarnessSteeringInput,
   ): Promise<Result<EmbeddedHarnessSteerOutcome, EmbeddedHarnessSteerError>>;
-  /**
-   * Ends the turn before its next model call: a call already running still
-   * returns its answer and usage, and a turn cut short completes with
-   * `notice` as its last answer and history entry. Runtimes without it are
-   * cancelled instead.
-   */
   stopAtNextStep?(notice: string): void;
 };
 

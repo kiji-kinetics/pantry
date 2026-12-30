@@ -38,7 +38,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
 
     expect(result.value.text).toBe("name,price\nespresso,3.50");
     expect(result.value.truncated).toBe(false);
-    // The extraction carries its source digest so a quote can be traced back.
     expect(result.value.sha256).toMatch(/^[a-f0-9]{64}$/u);
   });
 
@@ -67,8 +66,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
   });
 
   it("states a limitation for a PDF whose text cannot be read", async function refusesScannedPdf() {
-    // A scanned page: the content is an image, so there is no text to extract
-    // and none is invented.
     const bytes = new TextEncoder().encode(
       "%PDF-1.7\n1 0 obj\n<< /Filter /DCTDecode /Length 6 >>\nstream\njpegs\nendstream\nendobj\n",
     );
@@ -89,7 +86,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
     }
 
     expect(result.value.reason).toBe("handler_not_available");
-    // The agent still learns exactly what the file is.
     expect(result.value.manifest).toContain("scan.pdf");
     expect(result.value.manifest).toContain("class=document");
   });
@@ -117,7 +113,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
   });
 
   it("reads container facts from an audio header without decoding it", async function readsAudioMetadata() {
-    // A WAVE header: 2 channels at 44.1 kHz, two seconds of PCM.
     const wave = waveHeader();
     const bucket = await bucketWith(wave);
     const result = await inspectMessageAttachment({
@@ -137,13 +132,10 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
       sampleRateHz: 44_100,
     });
     expect(result.value.metadata.durationMs).toBe(2_000);
-    // No transcription, no speech claim: the video track is simply absent.
     expect(result.value.metadata.video).toBeNull();
   });
 
   it("names the decoder a compressed video needs rather than returning nothing", async function namesDecoder() {
-    // An H.264 track: frames are inter-frame deltas, so a still cannot be
-    // parsed out of the container.
     const mp4 = h264Fixture();
     const bucket = await bucketWith(mp4);
     const result = await inspectMessageAttachment({
@@ -164,7 +156,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
   });
 
   it("names a container it cannot fully read rather than guessing", async function reportsIncompleteHeader() {
-    // Matroska is identifiable from its magic, but its tracks need a full walk.
     const webm = new Uint8Array([
       0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02, 0x03, 0x04,
     ]);
@@ -185,7 +176,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
   });
 
   it("states a limitation when an office archive cannot be read", async function refusesBrokenDocx() {
-    // Admitted and verified as a document, but not a readable archive.
     const bytes = new TextEncoder().encode("PK\u0003\u0004 truncated");
     const bucket = await bucketWith(bytes);
     const result = await inspectMessageAttachment({
@@ -207,8 +197,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
   });
 
   it("refuses tampered media bytes before parsing them", async function refusesTamperedMedia() {
-    // Same length, different bytes: a ranged header read would have missed
-    // this, so media inspection verifies the whole object first.
     const wave = waveHeader();
     const attachment = await attachmentFor(
       wave,
@@ -276,7 +264,6 @@ describe("message attachment inspection", function attachmentInspectionSuite() {
     );
     const bucket = new TestR2Bucket();
 
-    // Same length, different bytes: only the digest catches this.
     await bucket.put(
       String(attachment.objectKey),
       new TextEncoder().encode("tampered"),
@@ -408,8 +395,6 @@ async function attachmentFor(
   } as unknown as StoredMessageAttachment;
 }
 
-/** One ISO base media file with a single H.264 video track. */
-
 async function bucketWith(bytes: Uint8Array): Promise<TestR2Bucket> {
   const bucket = new TestR2Bucket();
   const sha256 = await sha256Hex(bytes);
@@ -489,7 +474,6 @@ describe("oversized document delegation", function oversizedSuite() {
       organisationId: ORGANISATION,
       attachment,
       readOversizedDocument: async function read(_attachment, delivered) {
-        // The executor receives verified bytes, not a promise of them.
         seen.push(delivered.byteLength);
         return { text: "read by the executor", truncated: true };
       },
@@ -520,7 +504,6 @@ describe("oversized document delegation", function oversizedSuite() {
 
     await bucket.put(String(attachment.objectKey), bytes);
 
-    // No allocation, so the file is described rather than quietly read.
     expect(
       await inspectMessageAttachment({
         archive: bucket.binding(),
@@ -560,7 +543,6 @@ describe("video decode delegation", function videoDecodeSuite() {
       organisationId: ORGANISATION,
       attachment,
       decodeVideoFrames: async function decode(_attachment, bytes) {
-        // The decoder receives the verified file, not a promise of one.
         handed.push(bytes.byteLength);
         return [
           {
@@ -579,8 +561,6 @@ describe("video decode delegation", function videoDecodeSuite() {
       );
     }
 
-    // The Worker's own sampling still states its limit; the decoded stills sit
-    // beside it rather than pretending the Worker produced them.
     expect(inspected.value.frames).toMatchObject({
       kind: "decoder_required",
       codec: "avc1",
@@ -610,7 +590,6 @@ describe("video decode delegation", function videoDecodeSuite() {
       throw new Error("expected media metadata");
     }
 
-    // No allocation, so no second allocation is taken behind the budget's back.
     expect(inspected.value.frames).toMatchObject({ kind: "decoder_required" });
     expect(inspected.value.decodedStills).toBeNull();
   });
@@ -626,7 +605,6 @@ describe("video decode delegation", function videoDecodeSuite() {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
     await bucket.put(String(attachment.objectKey), keyframes);
-    // What a previous turn's executor allocation produced and wrote down.
     await persistDerivedStills({
       archive: bucket.binding(),
       organisationId: ORGANISATION,
@@ -660,8 +638,6 @@ describe("video decode delegation", function videoDecodeSuite() {
       throw new Error("expected media metadata");
     }
 
-    // Materialization has no lease and no decoder; restore has neither. Both
-    // still see the stills, and neither pays for a second decode.
     expect(inspected.value.decodedStills).toMatchObject([
       { timestampMs: 250, mediaType: "image/jpeg" },
     ]);

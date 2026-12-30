@@ -3,7 +3,6 @@ import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organi
 import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/** The environment of an onboarded Organisation. It throws when the row is not valid. */
 export async function requireOrganisationEnvironment(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

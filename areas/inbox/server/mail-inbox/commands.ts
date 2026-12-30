@@ -263,8 +263,6 @@ export async function manageOrganization(
       ? { ok: true, value: { kind: "queued" } }
       : failure("mail_classification_queue_unavailable");
   }
-  // The classification goes through the Inbox interface. The TypeSafe read
-  // keeps the type of the class: `OrganisationPolicyRpc` gives no result type.
   const organisation: DurableObjectStub<InboxOrganisationActor> &
     Pick<OrganisationActorStub, "readTypeSafeConnectionConfiguration"> =
     await requireActiveOrganisationActor({

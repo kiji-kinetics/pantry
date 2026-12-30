@@ -54,7 +54,6 @@ describe("pinned agent profile", () => {
       "Report the operating window with every number.",
     );
     expect(composed).toContain("Show the price change in minor units.");
-    // The definition revision's order is the prompt's order.
     expect(composed.indexOf("Report the operating window")).toBeLessThan(
       composed.indexOf("Show the price change"),
     );
@@ -203,7 +202,6 @@ describe("pinned agent profile", () => {
       "skill_pricing",
     ]);
 
-    // A later activation must not re-point the Case that already pinned.
     await apply(db, {
       kind: "publish_agent_definition_revision",
       agentDefinitionId: "agent_urk",
@@ -245,15 +243,11 @@ describe("pinned agent profile", () => {
       "skill_insights",
       "skill_pricing",
     ]);
-    // The instructions must not move either. Keeping the old skills while
-    // adopting the new instructions would compose a prompt that mixes
-    // revisions, which is worse than either revision on its own.
     expect(later.profile.definitionRevision).toBe(1);
     expect(later.profile.instructions).toBe(
       "Ground every claim in returned evidence.",
     );
 
-    // A new assignment adopts the activated configuration.
     const fresh = await resolveCaseTurnAgentProfile(
       (await proposalFixtureAuthority(db, ORGANISATION)).scope,
       {

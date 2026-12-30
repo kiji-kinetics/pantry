@@ -444,12 +444,6 @@ function confirmedCaseContextCollectionSourceScope(
     : null;
 }
 
-/**
- * The RPC method of a mailbox's Connector Actor that the delivery of an
- * invalidation calls: it marks the replies that the changed Case context
- * collection made stale. `ConnectorDO`, the class of the Worker, implements
- * it.
- */
 export interface CaseContextCollectionConnectorRpc {
   invalidateCaseContextCollectionEvidence(
     input: Readonly<{
@@ -550,7 +544,6 @@ function unsupportedCaseContextCollectionReplySource(
   return source.source !== "gmail";
 }
 
-/** The source functions that the discovery commands of the policy call. */
 export const CASE_CONTEXT_SOURCE_FOR_POLICY: PolicyCaseContextSourcePort = {
   unsupportedReplySource: unsupportedCaseContextCollectionReplySource,
   sourceAccess: caseContextCollectionSourceAccess,

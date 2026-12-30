@@ -27,7 +27,6 @@ function traceRecord(
     event,
     at: Date.now(),
     request_id: fields.requestId,
-    // Where the record was written. Absent until the isolate has read it.
     ...(colo === null ? {} : { colo }),
     ...fields,
   };

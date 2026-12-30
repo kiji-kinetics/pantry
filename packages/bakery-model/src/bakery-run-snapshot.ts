@@ -9,13 +9,10 @@ import {
 import { parseApplianceWorkflow } from "./bakery-appliance-workflow.ts";
 
 export const MAX_RUN_FILE_BYTES = MAX_RUN_SNAPSHOT_BYTES - 1024;
-// The stored run holds the recordings of a run and 64 KiB of state.
 if (MAX_RUN_FILE_BYTES !== MAX_RECORDING_BYTES + 65536)
   throw new Error("The run size limit and the recording limit differ.");
 const snapshot = Symbol("bounded rehearsal snapshot");
 
-// Storage treats run files as untrusted documents. The simulator owns semantic
-// validation and explicit evidence acceptance when a saved document is opened.
 export type RunSnapshot = Readonly<{
   [snapshot]: true;
   name: string;
@@ -36,8 +33,6 @@ export function parseRunSnapshot(value: unknown): RunSnapshot | null {
   let kind: RunSnapshotKind;
   switch (document.kind) {
     case "saved":
-      // The production engine checks semantics and artifact digests on open.
-      // Storage admits only its bounded, versioned file envelope.
       if (
         !hasExactKeys(document, ["kind", "document", "artifacts"]) ||
         !isRecord(document.document) ||

@@ -7,10 +7,6 @@ import { paymentMethodsText } from "./payment-routes";
 
 type Fact = readonly [label: string, value: string];
 
-/**
- * What a customer meets in this checkout, as plain facts in the order of a
- * purchase. Each fact is a setting of the profile; nothing here is advice.
- */
 export function BuyingExperience(props: {
   readonly configuration: CheckoutProfileConfiguration;
   readonly paymentBindings: readonly CheckoutPaymentBinding[];

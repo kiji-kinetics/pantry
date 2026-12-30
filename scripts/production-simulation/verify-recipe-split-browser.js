@@ -1,11 +1,3 @@
-/**
- * Browser verification for the Split view across the active recipe simulation
- * workspaces (Workflow canvas in the start slot next to the 3D Three.js
- * simulation in the end slot) plus the multi-cell floor-plan exclusion.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-recipe-split-browser.js \
- *   --url http://127.0.0.1:3148/factory-acceptance.html --output <directory> --timeout 600000
- */
 async function verifyRecipeSplitBrowser(page) {
   const fixture = new URL(page.url()).href;
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -174,7 +166,6 @@ async function verifyRecipeSplitBrowser(page) {
 
   const verifiedRecipes = [];
 
-  // 1. Deep interactive journey on Caffe Latte · Linea Classic S & FAIRINO FR10.
   const workspace = await openRecipe(
     /^Caffe latte/,
     "Caffe latte recipe",
@@ -203,7 +194,6 @@ async function verifyRecipeSplitBrowser(page) {
 
   assertSplitGeometry("latte", await measureSplitBoxes());
 
-  // Run Caffe Latte to completion while both Split panes are live.
   await workspace
     .getByRole("button", { name: "Start production", exact: true })
     .click();
@@ -231,7 +221,6 @@ async function verifyRecipeSplitBrowser(page) {
   }
   await page.screenshot({ path: "latte-split-light.png" });
 
-  // Verify dark theme tokens in Split mode.
   await page.evaluate(() => {
     document.documentElement.dataset.portalTheme = "dark";
   });
@@ -242,7 +231,6 @@ async function verifyRecipeSplitBrowser(page) {
   });
   await page.waitForTimeout(180);
 
-  // Seek Stage 3 from the left Workflow pane -> verify 3D station seeks in lockstep.
   await workflowPane
     .locator('.recipe-workflow > ol > li[data-stage="whirlpool"] > button')
     .click();
@@ -265,14 +253,12 @@ async function verifyRecipeSplitBrowser(page) {
     );
   }
 
-  // Fit inside the Split workflow pane so all 5 columns frame inside the start slot.
   await workflowPane.getByRole("button", { name: "Fit", exact: true }).click();
   await page.screenshot({ path: "latte-split-fit.png" });
   await workflowPane
     .getByRole("button", { name: "Zoom in", exact: true })
     .click();
 
-  // Open Step details drawer inside Split mode and verify zero overlap.
   const latteStepDrawer = await verifyStepDrawerGeometry(
     "latte",
     workflowPane,
@@ -283,7 +269,6 @@ async function verifyRecipeSplitBrowser(page) {
     .getByRole("button", { name: "Close step details" })
     .click();
 
-  // Keyboard + pointer resize of the Split seam and localStorage persistence.
   if ((await divider.getAttribute("aria-valuenow")) !== "48") {
     throw new Error(
       `latte: expected initial split percent 48, got ${await divider.getAttribute("aria-valuenow")}`,
@@ -323,7 +308,6 @@ async function verifyRecipeSplitBrowser(page) {
     throw new Error("latte: double-click did not reset split divider to 48%.");
   }
 
-  // Narrow viewport auto-collapses Split to Factory.
   await page.setViewportSize({ width: 760, height: 900 });
   await splitButton.waitFor({ state: "hidden" });
   if ((await workspace.getAttribute("data-surface")) !== "factory") {
@@ -347,7 +331,6 @@ async function verifyRecipeSplitBrowser(page) {
     soughtSeconds,
   });
 
-  // 2. Remaining dedicated recipe simulation workspaces in Split mode.
   const otherDedicatedRecipes = [
     {
       id: "financier-batter",
@@ -395,7 +378,6 @@ async function verifyRecipeSplitBrowser(page) {
     await wfGraph.waitFor();
     await threePane.locator("canvas").first().waitFor();
 
-    // Start production with both panes mounted and advance to Stage 3.
     await rw
       .getByRole("button", { name: "Start production", exact: true })
       .click();
@@ -454,7 +436,6 @@ async function verifyRecipeSplitBrowser(page) {
     });
   }
 
-  // 3. Single-station OvenWorkspace (Pour-over) in Split mode.
   const pourWorkspace = await openRecipe(
     /^Pour-over/,
     "Pour-over recipe",
@@ -504,7 +485,6 @@ async function verifyRecipeSplitBrowser(page) {
     pausedSeconds: pourClock,
   });
 
-  // 4. Multi-cell OvenWorkspace keeps floor-plan Split only (no duplicate Split in Surface view).
   await page.goto(fixture);
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await page
@@ -525,7 +505,6 @@ async function verifyRecipeSplitBrowser(page) {
     );
   }
 
-  // 5. PortalFrame shell check (/kitchen-chat-preview.html with sidebar, top-right controls, and chat rail).
   const portalPreviewUrl = new URL(
     "/kitchen-chat-preview.html?organisation=org_split_check",
     fixture,
@@ -667,8 +646,6 @@ async function verifyRecipeSplitBrowser(page) {
       wf: rect(".factory-workflow-canvas"),
       main: rect(".factory-main-canvas"),
       canvas: rect(".factory-main-canvas canvas"),
-      // The header is a bar over the full width; its controls end before
-      // the Portal's top-right controls.
       toolbar: unionRect(".persistent-production > header.factory-toolbar > *"),
       portalHeader: unionRect(
         ".portal-workspace-header .portal-nav > :not(.portal-nav-lead), .portal-workspace-header .portal-nav-lead > *",
@@ -715,7 +692,6 @@ async function verifyRecipeSplitBrowser(page) {
   }
   await page.screenshot({ path: "portal-shell-split.png" });
 
-  // Shrink window to 1280px while sidebar + chat rail stay open -> workspace <= 840px -> Split collapses to Factory!
   await page.setViewportSize({ width: 1280, height: 960 });
   await portalSplit.waitFor({ state: "hidden" });
   if ((await portalWorkspace.getAttribute("data-surface")) !== "factory") {

@@ -5,10 +5,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceHeaders } from "./commerce-support";
 
-/**
- * The `PUT` of the AI account drawer: a person changes the AI source of the
- * Organisation, or saves a key, with the version that the page read.
- */
 export async function changeAiAccount(
   session: IssuedControlSession,
   organisationId: OrganisationId,

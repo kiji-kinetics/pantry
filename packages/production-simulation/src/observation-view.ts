@@ -30,7 +30,6 @@ import { readSchedulingHistory } from "./scheduling-history-document.ts";
 import type { SchedulingHistoryView } from "./scheduling-history.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Inspection has no execution identity, status or command authority. */
 export type ObservationView = Readonly<{
   time: number;
   horizon: number;
@@ -149,7 +148,6 @@ function taskAt(
         instance.arrival.time <= at
       )
         arrivedAt = instance.arrival.time;
-  // A changeover task exists from its start.
   if (current.subject.kind === "changeover")
     for (const event of events)
       if (event.kind === "task-started" && event.task === current.id) {
@@ -250,7 +248,6 @@ function taskAt(
         break;
     }
   }
-  // Cancellation is a consequence of accepted recovery and has its own stored time.
   if (current.kind === "cancelled" && current.cancelledAt <= at) return current;
   return task;
 }

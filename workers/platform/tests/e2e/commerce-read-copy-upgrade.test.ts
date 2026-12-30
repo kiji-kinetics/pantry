@@ -22,12 +22,9 @@ declare module "vitest" {
   }
 }
 
-/** The Organisation Actor schema of the Platform before Refactor 19 step 5. */
 const SCHEMA_BEFORE = 10;
-/** The end of the native id of the cue that the Platform before did not send. */
 const UNSENT = ":unsent";
 
-/** What the Platform before step 5 kept of the shop: tables, then views. */
 const READ_COPY_TABLES = [
   "commerce_projection",
   "commerce_projection_tombstone",
@@ -41,7 +38,6 @@ const READ_COPY_TABLES = [
   "commerce_entity_attribute_relation_index",
   "shopify_location_observation",
 ] as const;
-/** The tables of the copy other than the records and their search text. */
 const RECEIPT_TABLES = READ_COPY_TABLES.filter(
   (table) =>
     table !== "commerce_projection" &&
@@ -59,17 +55,6 @@ it(
   readCopyUpgradeJourney,
 );
 
-/**
- * Refactor 19 step 5. The Platform before this step kept a read copy of the
- * shop's records in the Organisation Actor. A café's Actor still holds that
- * copy, and a low-stock cue that it recorded and did not send yet. The
- * Platform of step 5 wakes the Actor: the copy, its views and the versions of
- * its schema plans are gone, the counter pieces of the copy stay for the bake
- * levels of Kitchen, the unsent cue is kept and the next drain of the feed
- * sends it, and the next low-stock crossing of the shop makes a new cue.
- * The registry still names the schema of the Platform before, as production
- * does until an operator advances it.
- */
 async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`upgrade-owner-${crypto.randomUUID()}`);
   const organisationId = await commerceWorkspace(owner, "Upgrade café");
@@ -97,19 +82,12 @@ async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
   await drained(organisationId);
 
-  // 1. Staff count the oat milk below its reorder point. The drain records
-  //    one low-stock cue and sends it, and the cue queue settles it.
   await shop.countOatMilk(7_000);
   await drained(organisationId);
   const organisation = await organisationActor(parsedOrganisationId.value);
   const [sent] = await settledCues(organisation, 1, "step 1");
   if (sent === undefined) throw new Error("no low-stock cue");
 
-  // 2. The Actor goes back to what the Platform before step 5 left: the read
-  //    copy with its rows and views, the plan versions of that copy, and the
-  //    outbox with the lab's column and one more cue that it recorded and
-  //    did not send. The registry and the Actor's activation name the schema
-  //    before.
   const before = await runInDurableObject(organisation, restoreReadCopy);
   expect(before).toMatchObject({
     readCopy: [...READ_COPY_TABLES, ...READ_COPY_VIEWS].sort(),
@@ -129,9 +107,6 @@ async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
     .run();
   await expect(runInDurableObject(organisation, stopActor)).rejects.toThrow();
 
-  // 3. The next drain wakes the Actor on the new Platform. It finds no new
-  //    event of the shop and sends the unsent cue, and the cue queue settles
-  //    it. The cue that was sent before stays as it was.
   expect(await drained(organisationId)).toMatchObject({
     acknowledged: 0,
     replayed: 0,
@@ -153,8 +128,6 @@ async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
       "created_at",
       "enqueued_at",
     ],
-    // The counter pieces of the copy, so that the next sale of the croissants
-    // still has the pieces before it. The flour is not counted in pieces.
     counterMemory: [
       {
         inventoryItemId: "commerce:shop:inventory_croissant",
@@ -172,8 +145,6 @@ async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
     enqueuedAt: expect.any(Number),
   });
 
-  // 4. The oat milk is refilled and then counted low again: a new crossing
-  //    makes a third cue, and the cues before stay as they were.
   await shop.countOatMilk(9_000);
   await drained(organisationId);
   await shop.countOatMilk(7_000);
@@ -193,7 +164,6 @@ async function readCopyUpgradeJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** A stub of the Organisation Actor; a stopped Actor needs a new one. */
 function organisationActor(organisationId: OrganisationId) {
   return requireActiveOrganisationActor({
     env,
@@ -220,7 +190,6 @@ type CueRow = Readonly<{
   settled: number;
 }>;
 
-/** The cues of the outbox, once the cue queue has settled `count` of them. */
 async function settledCues(
   organisation: DurableObjectStub,
   count: number,
@@ -258,10 +227,6 @@ function readCues(_actor: unknown, state: DurableObjectState): CueRow[] {
     .toArray();
 }
 
-/**
- * The storage of an Organisation Actor from before step 5, made from the
- * current one. Answers the tables, views and plan versions that it holds.
- */
 function restoreReadCopy(_actor: unknown, state: DurableObjectState) {
   const sql = state.storage.sql;
   sql.exec(`CREATE TABLE commerce_projection (

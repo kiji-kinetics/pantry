@@ -1206,13 +1206,6 @@ export async function recordProviderManifestObservation(input: {
   ]);
 }
 
-/**
- * Records a health check of a provider account when its result differs from
- * the account's latest row. The scheduled run and each readiness read check
- * every account, so a result that stays the same writes nothing: an
- * account's rows are the changes of its health, and `observed_at` is the
- * time that the current result was first seen.
- */
 function prepareProviderManifestObservation(
   database: Pick<OrganisationDatabase, "prepare">,
   input: {

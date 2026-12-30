@@ -137,8 +137,6 @@ const SCENARIOS: Record<string, readonly OrganisationListItem[]> = {
       ],
     },
   ],
-  // An organisation with its own logo next to one with the colour tile.
-  // A capture answers the logo address with an image of its own.
   logos: [
     {
       ...NUKI,
@@ -153,7 +151,6 @@ const REQUEST: OrganisationCreationRequest = {
   name: NINI.name,
 };
 
-/** Every state of the setup dialog, by the name used in `?setup=`. */
 const SETUP_VIEWS: Record<string, OpenAccountSetupView> = {
   organisation: { kind: "organisation", name: "", problem: null },
   "organisation-named": {
@@ -303,10 +300,6 @@ function resolveAfter(milliseconds: number, resolve: () => void): void {
   window.setTimeout(resolve, milliseconds);
 }
 
-/**
- * The fake server's records. They stay in this tab, so a reload meets the
- * same server, as a reload of the Portal meets the same Pantry.
- */
 type PreviewServer = {
   posts: number;
   created: Record<string, OrganisationListItem>;
@@ -335,12 +328,6 @@ function previewHandle(name: string): string {
     .replace(/^-|-$/gu, "");
 }
 
-/**
- * `POST /v1/control/organisations` as Pantry answers it: a repeat of an
- * operation id answers the same organisation, and the same id with another
- * name is a conflict. `?setup=live-limit`: the person owns 5 organisations;
- * `?setup=live-unverified`: the Google email is not verified.
- */
 function answerCreate(body: OrganisationCreationRequest): Response {
   const server = readServer();
   server.posts += 1;
@@ -383,7 +370,6 @@ const INVITATION_STATUS: Record<string, number> = {
   organisation_invitation_expired: 409,
 };
 
-/** `?invitation=accepted` accepts; any other value is the refusal code. */
 function answerAccept(): Response {
   if (invitation === "accepted") {
     return json({
@@ -400,11 +386,6 @@ function answerAccept(): Response {
 const ACCEPT_PATH =
   /^\/v1\/control\/organisations\/[^/]+\/invitations\/[^/]+\/accept$/u;
 
-/**
- * The create and accept routes answer from this fake, so the preview never
- * sends a setup to a real backend. `?setup=live` runs the real dialog; with
- * `?setup=live-missing` the session never lists the organisation.
- */
 function installPreviewServer(): void {
   document.cookie = "pantry_csrf=organisations-preview; path=/";
   const fetchControl = window.fetch.bind(window);
@@ -482,7 +463,6 @@ function PreviewRoute(): React.ReactNode {
   );
 }
 
-/** The session read after the setup: it lists what the fake server made. */
 async function finishPreviewSetup(
   scenario: string,
   setOrganisations: React.Dispatch<
@@ -525,7 +505,6 @@ function PreviewInvitation(): React.ReactNode {
 
 installPreviewServer();
 if (setup === null || !setup.startsWith("live")) {
-  // A fixed state must not resume a setup left by an earlier live run.
   window.sessionStorage.removeItem(
     "pantry:account-onboarding:organisations-preview",
   );
@@ -537,11 +516,6 @@ createRoot(root).render(
   </MemoryRouter>,
 );
 
-/*
- * The line of facts of each shop, from sample reads: the hours of a café
- * that is open from 08:00 to 18:00, a morning of sales, and two approvals.
- * Nini Corp shows a shop with no saved hours and no sale yet.
- */
 const PREVIEW_HOURS = {
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   week: Array.from({ length: 7 }, () => ({

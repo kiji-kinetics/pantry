@@ -1,4 +1,3 @@
-/** Lucide path data for the spatial views, which render without React. */
 const paths = {
   expand:
     '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
@@ -19,7 +18,6 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
-/** Only the static paths above reach innerHTML; caller text never does. */
 export function icon(name: IconName, size = 14): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");

@@ -1,7 +1,3 @@
-/**
- * Poses of the Z-up cell frame: a position and a unit quaternion
- * (w, x, y, z), as MuJoCo and the physics recordings hold them.
- */
 export type Pose7 = readonly [
   number,
   number,
@@ -37,15 +33,10 @@ function quatOf(pose: Pose7): Quat {
   return [pose[3], pose[4], pose[5], pose[6]];
 }
 
-/** The rotation by `radians` about the vertical axis. */
 export function yawQuat(radians: number): Quat {
   return [Math.cos(radians / 2), 0, 0, Math.sin(radians / 2)];
 }
 
-/**
- * The pose `inner` of the frame `outer`, in the frame that holds `outer`.
- * A quaternion and its negative are one rotation: the result has w ≥ 0.
- */
 export function composePose(outer: Pose7, inner: Pose7): Pose7 {
   const q = quatOf(outer);
   const moved = rotate(q, [inner[0], inner[1], inner[2]]);
@@ -68,7 +59,6 @@ export function composePose(outer: Pose7, inner: Pose7): Pose7 {
   ];
 }
 
-/** The pose `inner` in the frame `outer`; both are in one frame. */
 export function relativePose(outer: Pose7, inner: Pose7): Pose7 {
   const inverse: Quat = [outer[3], -outer[4], -outer[5], -outer[6]];
   const moved = rotate(inverse, [

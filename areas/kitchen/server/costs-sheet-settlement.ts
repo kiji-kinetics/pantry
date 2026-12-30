@@ -6,11 +6,6 @@ import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { CostsSheetSettlement } from "./costs-sheet-save";
 
-/**
- * The settlement of a save that a person made on the Costs & margins page: the
- * Organisation Actor removes the saved cells from the shared draft. A failed
- * settlement is logged and does not fail the save.
- */
 export function controlSessionCostsSheetSettlement(
   env: Env,
   authorized: AuthorizedOrganisationRequest,

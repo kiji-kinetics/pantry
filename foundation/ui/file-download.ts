@@ -1,7 +1,3 @@
-/**
- * Saves a file that the page made, such as a CSV list, through the browser's
- * download. The object URL ends a second later.
- */
 export function downloadFile(
   name: string,
   content: string | Blob,

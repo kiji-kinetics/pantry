@@ -16,32 +16,16 @@ import { COMMON_MESSAGES } from "./common-messages";
 import { useMessages } from "./language";
 import "./bench-timers.css";
 
-/*
- * The two views of the bench timers (`bench-timers.ts`). `BenchTimerButton`
- * is the timer of one step, where the step is. `BenchTimerStrip` is each
- * timer of the Organisation in one row, for the frame of every page.
- */
-
 const NO_TIMER: readonly BenchTimer[] = [];
 
-/**
- * The timer of one step. At rest it is a button with the time of the step.
- * Started, it shows the time that is left and Cancel. At its end it says so
- * and stays until a person stops it.
- */
 export function BenchTimerButton(
   props: Readonly<{
     organisationId: string;
-    /** One step of one recipe has one timer. */
     id: string;
-    /** The words of the strip: the recipe and the number of the step. */
     label: string;
-    /** What the timer is for, in the names of its buttons: "step 8". */
     of: string;
     minutes: number;
-    /** The time as the button shows it: "35 min". */
     time: string;
-    /** The page of the step, for the way back from the strip. */
     href: string | null;
   }>,
 ): React.ReactNode {
@@ -55,7 +39,6 @@ export function BenchTimerButton(
   );
   const now = useBenchNow(own);
   const seconds = timer === undefined ? null : benchTimerSeconds(timer, now);
-  // A press takes its button away: the button in its place takes the focus.
   const part = React.useRef<HTMLSpanElement>(null);
   const pressed = React.useRef(false);
   const started = timer !== undefined;
@@ -122,12 +105,6 @@ export function BenchTimerButton(
   );
 }
 
-/**
- * Each timer of the Organisation in one row, the next end first. A running
- * timer shows the time that is left; a timer at its end says so in words and
- * stays until a person stops it. The row says each end to a screen reader.
- * With no timer the row has no box. The frame of the page places it.
- */
 export function BenchTimerStrip(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
@@ -205,10 +182,6 @@ export function BenchTimerStrip(
   );
 }
 
-/**
- * The sentence for each timer that ended while the strip was on screen. A
- * timer that ended before the page opened is not said again.
- */
 function useEndsSaid(
   timers: readonly BenchTimer[],
   now: number,
@@ -227,7 +200,6 @@ function useEndsSaid(
     if (fresh.length > 0)
       setSaid(fresh.map((timer) => say(timer.label)).join(" "));
     else if (ended.length === 0) setSaid("");
-    // The ended timers of this render are in `shown`.
   }, [shown]);
   return said;
 }

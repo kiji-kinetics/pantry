@@ -6,15 +6,9 @@ import {
   type SyncClientMessage,
 } from "@kiji-kinetics/collaboration";
 
-/*
- * Shared documents that live in the tab. A room answers the frames of an
- * editor in place of the Platform, so the real editor edits a real document.
- * The demo and the café preview use it.
- */
 type Failed = Readonly<{ ok: false }>;
 type Result<T> = Readonly<{ ok: true; value: T }> | Failed;
 
-/** The part of a shared document that a room needs. */
 type RoomDocument<Update, Vector> = Readonly<{
   stateVector: () => Result<Vector>;
   syncUpdate: (vector: Vector) => Result<Update>;
@@ -46,9 +40,7 @@ export function documentRoom<Update, Vector>(
       frame: string,
     ) => Result<SyncClientMessage<unknown, Vector, Update>>;
     encode: (message: RoomMessage<Update, Vector>) => string;
-    /** The frame that names who is in the room, after the first sync. */
     presence: () => string;
-    /** Sends the presence again at this interval, while a socket listens. */
     presenceEveryMs?: number;
   }>,
 ): Room {
@@ -103,11 +95,6 @@ export function documentRoom<Update, Vector>(
   };
 }
 
-/**
- * A room of presence only (Plan 111), such as the Books: it answers the
- * join of a page and names who is in the room. It keeps no document, so a
- * pointer or a selection of the page changes nothing.
- */
 export function presenceRoom<Selection, Event>(
   room: Readonly<{
     protocol: PresenceProtocol<Selection, Event>;
@@ -140,7 +127,6 @@ export function presenceRoom<Selection, Event>(
 
 type SocketHandler = ((event: Event) => void) | null;
 
-/** A socket that a room answers; with no room it never opens. */
 class RoomSocket extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -198,7 +184,6 @@ class RoomSocket extends EventTarget {
   }
 }
 
-/** Gives each socket of the page the room that `roomOf` names, or none. */
 export function installRooms(roomOf: (path: string) => Room | null): void {
   class PageSocket extends RoomSocket {
     constructor(url: string | URL) {

@@ -23,7 +23,6 @@ export type OvenPlayback = Extract<
   { purpose: "operation" | "recovery" }
 >;
 
-/** Validates selected operation records. It never asks physics to advance. */
 export async function readOvenPlayback(
   save: Pick<OvenSave, "document">,
   scene: PersistentPhysicsScene,

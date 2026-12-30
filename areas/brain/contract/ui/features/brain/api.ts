@@ -40,15 +40,9 @@ import {
 } from "@kiji-kinetics/control/portal/control-paths";
 import { REQUEST_MESSAGES } from "../../request-messages";
 
-/** How the Brain page reaches the control API. A preview supplies its own. */
 export type BrainTransport = Readonly<{
   read: (path: string) => Promise<unknown>;
   mutate: (path: string, method: "POST", body: unknown) => Promise<unknown>;
-  /**
-   * Runs one operation of the gate (FND-12) and gives its outcome: the
-   * `requestOperation` of the Portal. A refusal is an error with the words of
-   * the operation.
-   */
   operate: (
     organisationId: string,
     operation: string,
@@ -65,7 +59,6 @@ function entityRefOrNull(raw: unknown) {
   }
 }
 
-/** The Memory this person may inspect. A hidden Memory is not listed. */
 export async function readMemories(
   transport: BrainTransport,
   organisationId: string,
@@ -76,10 +69,6 @@ export async function readMemories(
   );
 }
 
-/**
- * The Memories and Evals that an earlier visit read in this tab, or null. The
- * page shows them only while it reads both again.
- */
 export function lastBrainRead(organisationId: string): Readonly<{
   memories: readonly MemoryView[];
   evals: readonly EvalView[] | null;
@@ -113,7 +102,6 @@ export async function sendMemoryCommand(
   return receipt;
 }
 
-/** What to tell the person when a Memory request fails. */
 export function memoryErrorMessage(error: unknown, language: Language): string {
   const messages = REQUEST_MESSAGES[language];
   const code =
@@ -136,7 +124,6 @@ export function memoryErrorMessage(error: unknown, language: Language): string {
   }
 }
 
-/** The Evals this person may inspect. A hidden Eval is not listed. */
 export async function readEvals(
   transport: BrainTransport,
   organisationId: string,
@@ -160,7 +147,6 @@ export async function sendEvalCommand(
   return receipt;
 }
 
-/** The runs of one Eval this person may read, those in progress first. */
 export async function readEvalRuns(
   transport: BrainTransport,
   organisationId: string,
@@ -173,7 +159,6 @@ export async function readEvalRuns(
   );
 }
 
-/** The verified contacts that a scenario of one Eval can name as its sender. */
 export async function readEvalSenderChoices(
   transport: BrainTransport,
   organisationId: string,
@@ -186,17 +171,13 @@ export async function readEvalSenderChoices(
   );
 }
 
-/** A run of one accepted test, as the Tests page asks for it. */
 export type EvalRunRequest = Readonly<{
   evalId: string;
-  /** The accepted version that the page shows. */
   revision: number;
   routes: readonly EvalRoute[];
-  /** A proposed memory that the run tries beside the memory in use. */
   candidate: Readonly<{ memoryId: string; revision: number }> | null;
 }>;
 
-/** Starts one run of a test (`agent_test_run.start`). */
 export async function startEvalRun(
   transport: BrainTransport,
   organisationId: string,
@@ -217,7 +198,6 @@ export async function startEvalRun(
   );
 }
 
-/** Cancels one run of a test that is in progress (`agent_test_run.cancel`). */
 export async function cancelEvalRun(
   transport: BrainTransport,
   organisationId: string,
@@ -232,7 +212,6 @@ export async function cancelEvalRun(
   );
 }
 
-/** What to tell the person when an Eval request fails. */
 export function evalErrorMessage(error: unknown, language: Language): string {
   const messages = REQUEST_MESSAGES[language];
   const code =
@@ -259,7 +238,6 @@ function organisationPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}`;
 }
 
-/** The playbooks and agents that the Knowledge view lists. It changes neither. */
 type AgentKnowledge = Readonly<{
   playbooks: readonly Skill[];
   agents: readonly AgentDefinition[];
@@ -267,10 +245,6 @@ type AgentKnowledge = Readonly<{
 
 export const NO_AGENT_KNOWLEDGE: AgentKnowledge = { playbooks: [], agents: [] };
 
-/**
- * The playbooks and agents of the Organisation, from the read of the Agents
- * page. A person whom that read refuses gets no rows.
- */
 export async function readAgentKnowledge(
   transport: BrainTransport,
   organisationId: string,
@@ -285,7 +259,6 @@ export async function readAgentKnowledge(
   }
 }
 
-/** The Cases this person may know of, newest first. */
 export async function readExecutionCases(
   transport: BrainTransport,
   organisationId: string,
@@ -301,7 +274,6 @@ export async function readExecutionCases(
   return cases;
 }
 
-/** The Cases filed in a window, each as one event of the Activity timeline. */
 export async function readCaseTimeline(
   transport: BrainTransport,
   organisationId: string,
@@ -316,7 +288,6 @@ export async function readCaseTimeline(
   return timeline;
 }
 
-/** The runs of the agents' schedules in a window, each with its Case. */
 export async function readScheduleRuns(
   transport: BrainTransport,
   organisationId: string,

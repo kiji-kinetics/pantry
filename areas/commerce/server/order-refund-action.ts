@@ -1,7 +1,3 @@
-// The governed action that refunds an order (Plan 81 slice 5). The proposal
-// freezes the payment, the amount and how it spreads over the order, so that
-// an approval signs exact money. Commerce refuses the refund if the order
-// changed after the proposal, or if the amount is more than it can return.
 import { isRecord } from "@kiji-kinetics/std";
 import type {
   CommerceAdminClient,
@@ -20,15 +16,11 @@ import type {
   OrderRefundLine,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
-// Each refusal has its Japanese in `ORDER_TEXTS`: the Orders page shows it
-// in its person's language (Plan 101).
 const orderText = ORDER_TEXTS.text;
 
 const ORDER_REFUND_VERB = "commerce.order.refund";
-/** The record of a refund that the provider made: it moves no money. */
 const PROVIDER_REFUND_RECORD_VERB = "commerce.order.record_provider_refund";
 
-/** The verb of a refund, or of the record of a provider's refund. */
 export function orderRefundVerb(action: OrderRefundAction): string {
   return action.providerRefundReference === undefined
     ? ORDER_REFUND_VERB
@@ -39,23 +31,18 @@ function isOrderRefundVerb(verb: string): boolean {
   return verb === ORDER_REFUND_VERB || verb === PROVIDER_REFUND_RECORD_VERB;
 }
 
-/** A refusal that the agent can act on, returned as the tool's words. */
 export class OrderRefundRequestError extends ToolRequestError {}
 
 export type OrderRefundLineRequest = Readonly<{
   orderLineId: string;
-  /** The money back for this line, tax included; null for the whole line. */
   amountMinor: number | null;
 }>;
 
-/** What an agent asks to refund: the whole order, named lines, or an amount. */
 export type OrderRefundRequest = Readonly<{
   refundLines: readonly OrderRefundLineRequest[] | null;
-  /** A part of an order that has one line. Null with `refundLines`. */
   amountMinor: number | null;
 }>;
 
-/** The most that one line can give back, with the tax that was added to it. */
 function lineWholeMinor(
   order: CommerceOrderV1,
   line: CommerceOrderV1["lineItems"][number],
@@ -66,11 +53,6 @@ function lineWholeMinor(
   );
 }
 
-/**
- * The lines that an agent's request names, for `planOrderRefund`. No read
- * gives the agent the id of an order line, so a part of a one-line order
- * needs only its amount, and each refusal lists the lines with their ids.
- */
 export function agentRefundLines(
   order: CommerceOrderV1,
   request: OrderRefundRequest,
@@ -116,12 +98,6 @@ type OrderRefundPlan = Pick<
   | "shippingMinor"
 >;
 
-/**
- * Spreads a refund over the order, as Commerce's rules ask: a price that
- * includes tax already holds it, so tax is named only when it was added on
- * top. A refund of the whole order returns shipping too. A part of a line
- * returns its share of the tax, and the line amount takes the remainder.
- */
 export function planOrderRefund(
   order: CommerceOrderV1,
   payments: readonly CommercePaymentV1[],
@@ -192,7 +168,6 @@ export function planOrderRefund(
     lines.reduce((sum, line) => sum + line.amountMinor, 0) +
     taxes.reduce((sum, tax) => sum + tax.amountMinor, 0);
   if (wholeOrder) {
-    // Duty, a tip or an earlier refund cannot spread by this rule.
     if (
       payment.lifecycle.state !== "captured" ||
       amountMinor !== payment.amount.amountMinor
@@ -218,18 +193,12 @@ export function planOrderRefund(
   };
 }
 
-/**
- * The methods whose refund only the provider's dashboard can make: KOMOJU
- * has no refund API for a konbini, bank transfer or Pay-easy payment, so
- * staff refund there and record the refund here (Plan 98).
- */
 const PROVIDER_ONLY_REFUND_METHODS: ReadonlySet<string> = new Set([
   "konbini",
   "bank_transfer",
   "pay_easy",
 ]);
 
-/** Whether staff may record a refund that the provider made for this payment. */
 export function takesProviderRefundRecord(payment: CommercePaymentV1): boolean {
   return (
     payment.method !== undefined &&
@@ -239,7 +208,6 @@ export function takesProviderRefundRecord(payment: CommercePaymentV1): boolean {
   );
 }
 
-/** The money of a payment that no refund has returned yet. */
 export function paymentRefundableMinor(payment: CommercePaymentV1): number {
   return (
     payment.amount.amountMinor -
@@ -250,16 +218,10 @@ export function paymentRefundableMinor(payment: CommercePaymentV1): number {
   );
 }
 
-/** KOMOJU's refund ids have no space and at most 128 characters. */
 export function isProviderRefundReference(value: unknown): value is string {
   return typeof value === "string" && /^\S{1,128}$/u.test(value);
 }
 
-/**
- * The record of a refund that staff made in the provider's dashboard: an
- * amount, spread over the lines in their order as Commerce spreads a refund.
- * Only a konbini, bank transfer or Pay-easy payment takes it.
- */
 function planProviderRefund(
   order: CommerceOrderV1,
   payments: readonly CommercePaymentV1[],
@@ -307,7 +269,6 @@ function planProviderRefund(
 }
 
 export type ProviderRefundRecordRequest = Readonly<{
-  /** The order's own id in Commerce. */
   orderId: string;
   expectedOrderRevision: number;
   amountMinor: number;
@@ -315,11 +276,6 @@ export type ProviderRefundRecordRequest = Readonly<{
   reason: string;
 }>;
 
-/**
- * Reads the order now and freezes the record of a refund that staff made in
- * the provider's dashboard, so that the approval signs exact money. The
- * Portal and Sous Chef propose it the same way.
- */
 export async function planProviderRefundAction(
   client: CommerceAdminClient,
   merchantId: string,
@@ -363,10 +319,6 @@ export async function planProviderRefundAction(
   };
 }
 
-/**
- * Sends the refund that the approval signed: through the provider, or as the
- * record of a refund that staff already made in the provider's dashboard.
- */
 export function submitOrderRefund(
   client: CommerceAdminClient,
   command: CommerceCommandInput<RefundCommerceOrderV1>,
@@ -380,7 +332,6 @@ export function submitOrderRefund(
       });
 }
 
-/** The refund policy that the sale's own configuration names. */
 export async function orderRefundPolicyId(
   client: CommerceAdminClient,
   merchantId: string,
@@ -414,7 +365,6 @@ export async function orderRefundPolicyId(
   );
 }
 
-/** The allocation of the Commerce refund command. */
 export function orderRefundAllocation(action: OrderRefundAction) {
   const money = (amountMinor: number) => ({
     amountMinor,
@@ -495,7 +445,6 @@ export function parseOrderRefundAction(
       return invalid("taxes");
     taxes.push({ orderLineId: tax.orderLineId, amountMinor: tax.amountMinor });
   }
-  // A refund signed before Plan 98 has no reference: it moves money.
   const reference = raw.providerRefundReference ?? undefined;
   if (reference !== undefined && !isProviderRefundReference(reference))
     return invalid("providerRefundReference");
@@ -527,7 +476,6 @@ export function orderRefundActionPath(action: OrderRefundAction): string {
   return `/orders/${encodeURIComponent(action.orderId)}/refund?${params.toString()}`;
 }
 
-/** Null when this is not a refund action. */
 export function parseOrderRefundActionPath(
   verb: string,
   url: URL,
@@ -544,7 +492,6 @@ export function parseOrderRefundActionPath(
   if (!isRecord(raw) || raw.kind !== "refund_order") return invalid("path");
   const parsed = parseOrderRefundAction(raw);
   if (!parsed.ok) return parsed;
-  // The verb that the approval signed says whether money moves.
   return url.pathname ===
     `/orders/${encodeURIComponent(parsed.value.orderId)}/refund` &&
     orderRefundVerb(parsed.value) === verb

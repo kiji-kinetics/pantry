@@ -1,10 +1,3 @@
-// The agent opens a Portal page beside the chat, as the person's click on
-// the navigation does. The command goes to the frame of the chat's browser,
-// whatever page the message carried, and the receipt gives the agent the page
-// that the person now sees. A receipt that names another page settles
-// nothing, and a record on a page that opens no record sends no command. The
-// agent also opens a tab and sets a filter. It leaves a page with changes that
-// are not saved only after the person agrees.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -41,7 +34,6 @@ declare module "vitest" {
 const BROWSER = "browser-navigation";
 const TOOL = "portal_open_page";
 
-/** The default observation of a page, as the Portal sends it. */
 function pageObservation(
   surface: string,
   title: string,
@@ -82,19 +74,10 @@ function pageObservation(
 
 type Model = {
   requests: number;
-  /** The arguments of the navigation call of each message, in order. */
   calls: Record<string, unknown>[];
   toolResults: string[];
 };
 
-/**
- * The owner asks from Today, with no page attached, to switch to Products.
- * The agent's navigation reaches the owner's browser with no page instance.
- * The browser first answers with the wrong page, which the Session refuses,
- * then with Products, which the agent reads. Then the agent asks for a record
- * on Costs & margins, which opens no record: the tool refuses before any
- * command reaches the browser.
- */
 it(
   "opens a Portal page in the person's browser from any page, and answers with the page it opened",
   { timeout: 240_000 },
@@ -134,7 +117,6 @@ it(
     });
     expect(effect.command).not.toHaveProperty("target");
 
-    // A browser that answers with another page settles nothing.
     const wrongPage = await post(
       author,
       `${paths.chat}/surface-effects/${effect.effectId}/receipt`,
@@ -171,7 +153,6 @@ it(
     expect(timeline).toContain("Open page");
     expect(timeline).toContain("Products");
 
-    // Costs & margins opens no record: no command reaches the browser.
     const record = await send(author, paths.chat, conversationId, route.model, {
       label: "costs-record",
       text: "Open product prod_1 on Costs & margins.",
@@ -192,14 +173,6 @@ it(
   },
 );
 
-/**
- * The owner asks for what sells badly on Prices: the agent names a tab that
- * the page does not have, and the tool gives it the tabs. Then it opens the
- * weekly tab with a filter. An answer with another tab or with no filter
- * settles nothing. Later the owner has recipe changes that are not saved: the
- * browser refuses, the agent reads why and asks, and after the owner's yes the
- * command carries that yes to the browser.
- */
 it(
   "opens a tab with a filter, and leaves changes that are not saved only after the person agrees",
   { timeout: 240_000 },
@@ -280,7 +253,6 @@ it(
     const weeklyResult = model.toolResults.at(-1) ?? "";
     expect(weeklyResult).toContain("page_completed");
 
-    // Tests moved into Knowledge, as its tab of the evals.
     await ask("leave", "Open the agent tests.");
     const refused = await pending();
     expect(refused.command).toMatchObject({
@@ -331,10 +303,6 @@ it(
   },
 );
 
-/**
- * The scripted model: it finds the navigation tool, calls it with the next
- * planned arguments for each message, and answers when the result arrives.
- */
 async function navigate(
   model: Model,
   { request }: Parameters<HttpResponseResolver>[0],

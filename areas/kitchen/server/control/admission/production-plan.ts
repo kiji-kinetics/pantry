@@ -7,11 +7,6 @@ import {
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
-/**
- * Plan 40D: the shared production plan of one location. The socket carries
- * the draft quantities. "Accept plan" is the operation
- * `production_plan.accept` (FND-12).
- */
 export type ProductionPlanRoute = Readonly<{
   kind: "productionPlan";
   organisationId: OrganisationId;
@@ -43,7 +38,6 @@ export function matchProductionPlanRoute(
   }
 }
 
-/** The check of the socket, the one route that the Actor serves: a viewer opens the plan. */
 export async function authorizeProductionPlanSocket(
   request: Request,
   env: Env,

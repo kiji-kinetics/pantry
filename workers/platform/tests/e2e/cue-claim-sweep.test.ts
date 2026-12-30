@@ -12,24 +12,12 @@ import {
 } from "./slack-journey-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
-/**
- * Refactor 15: a Cue claim whose queue message went to the dead-letter queue
- * ends.
- *
- * The Cue consumer claims a commerce Cue for its subscription, and then its
- * message is retried until the queue moves it to the dead-letter queue, so
- * nothing completes the claim. Before the fix the claim stayed `claimed` for
- * good, and it held the Organisation's cutover. Now the Organisation's alarm
- * moves a claim whose lease ended long ago to a failed delivery: the cutover
- * no longer waits for it, and a replay of the message delivers nothing twice.
- */
 it(
   "ends a Cue claim that nothing completes and frees the Organisation's cutover",
   abandonedCueClaimJourney,
   60_000,
 );
 
-/** Past the lease, the queue's five retries and the sweep's grace. */
 const ELAPSED_MS = 60 * 60_000;
 
 async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
@@ -57,8 +45,6 @@ async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
     leaseDurationMs: CUE_DELIVERY_LEASE_MS,
   } as const;
 
-  // The consumer claims the Cue; its message then goes to the dead-letter
-  // queue, so no completion follows.
   const claimed = await organisation.claimCueDelivery({
     ...cue,
     now: Date.now(),
@@ -70,7 +56,6 @@ async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
     cues: [{ state: "claimed", outcome: null }],
   });
 
-  // The Organisation's alarm ends the claim as a failed delivery.
   await runArmedAlarm(organisation);
   const after = await runInDurableObject(organisation, readCueState);
   expect(after).toEqual({
@@ -78,7 +63,6 @@ async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
     cues: [{ state: "delivered", outcome: "failed" }],
   });
 
-  // A replay of the dead-lettered message delivers nothing a second time.
   const replayed = await organisation.claimCueDelivery({
     ...cue,
     now: Date.now(),
@@ -89,7 +73,6 @@ async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** Moves the claim's clock back, as the hour after the dead letter would. */
 function ageCueClaims(_actor: unknown, state: DurableObjectState): void {
   state.storage.sql.exec(
     `UPDATE cue_delivery
@@ -100,7 +83,6 @@ function ageCueClaims(_actor: unknown, state: DurableObjectState): void {
   );
 }
 
-/** The cues, and the claimed cues that the cutover inspection waits for. */
 async function readCueState(
   _actor: unknown,
   state: DurableObjectState,

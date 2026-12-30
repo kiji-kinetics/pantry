@@ -6,8 +6,6 @@ import { PantryMark } from "./pantry-mark";
 export function PageHeader(props: {
   readonly title: string;
   readonly description: string | null;
-  /** The pages that share the title, as `PageTabs`. The actions of the page
-   *  (`PageHeadingActions`) end the same row. */
   readonly tabs?: React.ReactNode;
 }): React.ReactNode {
   return (
@@ -338,12 +336,6 @@ export function WorkQueue(props: {
   );
 }
 
-/**
- * Rounded tile marks for the providers Café connects to. The glyphs are the
- * providers' own marks in their own palette (simplified where a faithful
- * trace would not survive 24px), so an operator can find a connection by shape
- * before reading any label.
- */
 export type ProviderTileName =
   | "slack"
   | "square"
@@ -377,7 +369,6 @@ export function ProviderTile(props: {
 function providerGlyph(provider: ProviderTileName): React.ReactNode {
   switch (provider) {
     case "onepassword":
-      // A keyhole in a ring, white on 1Password's blue.
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -388,7 +379,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "typesafe":
-      // TypeSafe's official symbol from https://typesafe.ai/.
       return (
         <svg viewBox="0 0 16.487 24" aria-hidden="true" focusable="false">
           <path
@@ -398,7 +388,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "whatsapp":
-      // WhatsApp's speech bubble, white on the brand green.
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -408,7 +397,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "slack":
-      // Slack's four-colour mark.
       return (
         <svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">
           <path
@@ -448,7 +436,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "gmail":
-      // Gmail's M envelope in the four Google colours.
       return (
         <svg viewBox="0 0 256 193" aria-hidden="true" focusable="false">
           <path
@@ -482,10 +469,8 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "builtin_commerce":
-      // The Kiji cat mark, as in the sidebar.
       return <PantryMark />;
     case "codex":
-      // OpenAI blossom sourced from developers.openai.com.
       return (
         <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
           <path
@@ -495,7 +480,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "claude":
-      // Claude's burst, in its own clay colour.
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -505,7 +489,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "gemini":
-      // Gemini's four-point spark.
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -515,7 +498,6 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
         </svg>
       );
     case "api_key":
-      // A plain key, for an account that a person opens with a key of theirs.
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path
@@ -546,9 +528,4 @@ function providerGlyph(provider: ProviderTileName): React.ReactNode {
   }
 }
 
-/**
- * Operators read recency, not timestamps: "4 minutes ago" answers "is this
- * live?" at a glance where "8/21/2026, 10:12:50 PM" makes them do the
- * subtraction. Anything past a week falls back to a plain calendar date.
- */
 export { formatRelativeTime } from "./formatting";

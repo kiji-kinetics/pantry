@@ -18,9 +18,7 @@ export function cliCommand() {
       encoding: "utf8",
     }).trim();
     if (global.length > 0) return { file: global, args: [] };
-  } catch {
-    // Fall through to the dependency-free npx wrapper.
-  }
+  } catch {}
   return {
     file: "npx",
     args: ["--yes", "--package", "@playwright/cli@0.1.22", "playwright-cli"],
@@ -37,7 +35,6 @@ export function runBrowserCli(options, command, args = []) {
       cwd: root,
       env,
       timeout: timeoutMs,
-      // A journey's result is its evidence; the oven financier one is ~17 MB.
       maxBuffer: 128 * 1024 * 1024,
       encoding: "utf8",
     },
@@ -45,8 +42,6 @@ export function runBrowserCli(options, command, args = []) {
   const prefix = join(artifactDir, `${Date.now()}-${command}`);
   writeFileSync(`${prefix}.stdout.txt`, result.stdout ?? "");
   writeFileSync(`${prefix}.stderr.txt`, result.stderr ?? "");
-  // spawnSync reports its own kill as a bare ETIMEDOUT; name the command and
-  // its limit, so that a slow journey does not read as a lost browser.
   if (result.error?.code === "ETIMEDOUT")
     throw new Error(
       `${command} ran longer than its ${timeoutMs / 1000} s limit and was stopped`,
@@ -54,7 +49,6 @@ export function runBrowserCli(options, command, args = []) {
   return cliResult(command, result);
 }
 
-/** The value of one finished browser CLI command (a spawnSync result). */
 export function cliResult(command, result) {
   if (result.error !== undefined) throw result.error;
   const output = result.stdout.trim();

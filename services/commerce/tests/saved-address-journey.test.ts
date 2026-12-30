@@ -1,16 +1,3 @@
-// Plan 76A step 3, saved addresses at checkout: Ana signs in on the shipping
-// storefront, saves a Singapore address, a Japanese address without a
-// prefecture and an address with doubled spaces, and checks out to the
-// Singapore one by its reference without typing it. The quote carries an
-// address validation of its own and the order is placed. The address that
-// cannot be shipped to and the one that needs a correction are refused, as
-// are another customer's reference, a guest's use of a reference, and a
-// reference after the customer is erased.
-// A second journey follows Ana's order: she gets one email when it ships,
-// with the tracking number, however many carrier scans follow, and one for
-// each refund, with its amount.
-// Set SAVED_ADDRESS_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommerceBuyerCatalogV1,
@@ -83,7 +70,6 @@ async function savedAddressCheckout(): Promise<void> {
       "address_3",
     ]);
 
-    // Ana checks out to her Singapore address by its reference.
     const ana = await ShippingBuyer.signedIn(buyer, "ana", anaAccess);
     const quoted = await ana.checkout("address_1");
     if (!quoted.ok) throw new Error(JSON.stringify(quoted.error));
@@ -94,23 +80,18 @@ async function savedAddressCheckout(): Promise<void> {
     const placed = await ana.pay(quoted.value);
     expect(placed).toMatchObject({ state: "placed" });
 
-    // What cannot be shipped to, or needs a correction, is typed again.
     const refusals = {
       noPrefecture: await ana.checkoutStatus("address_2"),
       needsCorrection: await ana.checkoutStatus("address_3"),
       unknown: await ana.checkoutStatus("address_9"),
     };
-    // Bo has no addresses: Ana's reference means nothing in his account.
     const bo = await ShippingBuyer.signedIn(
       buyer,
       "bo",
       await signIn(buyer, emails, "bo@example.test"),
     );
     const otherCustomer = await bo.checkoutStatus("address_1");
-    // A guest session cannot name a saved address. The client refuses to
-    // send it, so the request goes as a browser could send it.
     const guestUse = await guestSavedAddressStatus(buyer, fetch);
-    // After erasure, Ana's open session reaches no saved address.
     if (placed.state !== "placed")
       throw new Error("Ana's order was not placed");
     const resources = (await required(admin.readSnapshot(merchantId)))
@@ -184,10 +165,8 @@ async function shippedAndRefundedEmails(): Promise<void> {
       throw new Error("Ana's shipping order was not placed");
     const desk = new ShippingDesk(admin);
     const tracking = await desk.shipAndScan(placed.shipmentId);
-    // A refund of 500 of the line, and later 200 more.
     await desk.refund(placed.orderId, 500, "first");
     await desk.refund(placed.orderId, 200, "second");
-    // Sign-in codes are random; the rest is what Ana reads.
     const mail = emails.sent
       .filter((message) => message.subject !== "Your sign-in code")
       .map((message) => [message.subject, message.text]);
@@ -217,7 +196,6 @@ async function shippedAndRefundedEmails(): Promise<void> {
   }
 }
 
-/** Staff on the shipping side: label, carrier scans and refunds. */
 class ShippingDesk {
   readonly #admin: CommerceAdminClient;
   #step = 0;
@@ -234,7 +212,6 @@ class ShippingDesk {
     return `desk_${name}_${(this.#step += 1)}`;
   }
 
-  /** Buys a label, then reports two carrier scans; returns the tracking number. */
   async shipAndScan(shipmentId: string): Promise<string> {
     await buyLabel(this.#admin, shipmentId);
     for (const [state, at] of [
@@ -419,7 +396,6 @@ async function guestSavedAddressStatus(
   return response.status;
 }
 
-/** A signed-in buyer on the shipping storefront. */
 class ShippingBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #name: string;

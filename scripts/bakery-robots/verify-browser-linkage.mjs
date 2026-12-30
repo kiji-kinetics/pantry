@@ -256,7 +256,6 @@ function runNative(directory, fixture) {
   return parseRecording(readFileSync(recordingPath, "utf8"));
 }
 
-/** The fixture on the Wasm module, through the host's one-shot programs. */
 function preparationFor(fixture) {
   return {
     robot: fixture.robot ?? "fairino-fr10",

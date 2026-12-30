@@ -1,4 +1,3 @@
-// The sink must follow both sloping walls at the service entrance.
 function planRect(x,z,w,d,yaw) {
   return {x,z,w,d,c:Math.cos(yaw),s:Math.sin(yaw)};
 }

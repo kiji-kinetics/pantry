@@ -10,12 +10,7 @@ import type {
   CollaborationSocketRoute,
 } from "./collaboration-room";
 
-/** One request of a shared document room, after its path matched. */
 type CollaborationRoomRequest = Readonly<{
-  /**
-   * Admits the request. An admitted request names its Organisation and
-   * answers for the room.
-   */
   authorize(
     request: Request,
     env: Env,
@@ -29,20 +24,13 @@ type CollaborationRoomRequest = Readonly<{
       }>
     | Readonly<{ ok: false; response: Response }>
   >;
-  /** False for a room that does not read the Organisation record. */
   checksOrganisationRecord: boolean;
 }>;
 
-/**
- * The route of one shared document room. The area of the document gives it:
- * the path match, the admission check and the room. It returns null for a
- * path of another room.
- */
 export type CollaborationRoomRoute = (
   pathname: string,
 ) => CollaborationRoomRequest | null;
 
-/** The room of an accepted socket, for each kind of shared document. */
 export type CollaborationSocketRooms = Readonly<
   Record<
     CollaborationRoomKind,
@@ -62,11 +50,6 @@ export async function resolveCollaborationSocket(
   return sockets[route.kind](organisationId, route.key);
 }
 
-/**
- * Sends one request to the room whose route matches its path. The order of
- * the checks is the same for each room: the admission of the room, the
- * placement of the Organisation, then the Organisation record.
- */
 export async function dispatchCollaborationFetch(
   input: Readonly<{
     request: Request;

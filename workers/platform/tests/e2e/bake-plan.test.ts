@@ -1,22 +1,3 @@
-// The bake plan (Plan 106 phase 2, and the oven line of phase 3) on the
-// production Worker and Commerce. The pâtisserie of the sell-out journeys has
-// five weeks of history on tomorrow's weekday: real QR orders copied to past
-// times, the bakes by hand and the pieces discarded at close, and the
-// customers who asked after a sell-out. The engine's sell-out report
-// reads them as it reads real days; only the model answers from a script.
-//
-// - The matcha financier sells out every week in the morning: the plan
-//   raises it by the 20% cap, also from a week with no ask, and the raise
-//   fits the oven of its recipe workflow.
-// - The houjicha financier leaves a tray or more every week: a lower step.
-// - The hotcake financier is at its limit: a price step of 5%. Once the new
-//   price holds, the plan waits for days at that price.
-// - The maple financier is decided the day before: its own sales curve, one
-//   Slack card 2 hours before the deadline, and the agent proposes its level.
-// - The coffee financier had a step 2 weeks ago: the paid-off line.
-// - The black sesame financier sells out in the last hour: on target.
-//
-// The artifact is `output/plan-106/bake-plan.json`.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http } from "msw";
@@ -96,7 +77,6 @@ const WEEKDAYS = [
   "Saturday",
 ];
 
-/** The products of the journey: a level, a tray and the menu slug of each. */
 const PRODUCTS = {
   raise: {
     title: "Matcha financier",
@@ -138,7 +118,6 @@ const PRODUCTS = {
 
 type ProductKey = keyof typeof PRODUCTS;
 
-/** A product as the journey knows it after the shop opens. */
 type Product = Readonly<{
   key: ProductKey;
   title: string;
@@ -146,20 +125,15 @@ type Product = Readonly<{
   level: number;
   tray: number;
   variantId: string;
-  /** The Bakes page's id of the counted item. */
   inventoryItemId: string;
-  /** Commerce's own id of the item. */
   commerceItemId: string;
-  /** The real QR order that the past sales copy. */
   modelOrderId: string;
 }>;
 
-/** One past day of one product: its bake, its sales, its asks and its waste. */
 type PastDay = Readonly<{
   product: ProductKey;
   date: string;
   baked: number;
-  /** Local `HH:MM` of each sale of one piece; the last one sells out when nothing is left. */
   sales: readonly string[];
   asks?: readonly string[];
   waste?: number;
@@ -170,14 +144,6 @@ type BakePlanJourney = Journey & {
   keepArgs: Record<string, unknown>;
 };
 
-/**
- * The journey runs on the real clock, and the plan is the plan of tomorrow.
- * The card of a deadline goes on the day before the sale date, at the latest
- * 15 minutes before that day ends. So from 23:42 in Tokyo the product sends
- * no card today for a new deadline, and at midnight the plan moves to the
- * next date. A journey that starts in the last 25 minutes of the day has no
- * card to check, so it does not run; any other start checks all of it.
- */
 const LAST_START_MINUTE = 24 * 60 - 25;
 
 it(
@@ -217,17 +183,12 @@ async function bakePlanJourney(): Promise<void> {
   );
   const base = controlBase(organisationId);
 
-  // The calendar of the journey: tomorrow in Tokyo is the sale date of the
-  // plan, and the past same weekdays are 1 to 5 weeks before it.
   const today = shopLocalTime(TIME_ZONE, Date.now()).date;
   const tomorrow = addShopDays(today, 1);
   const weekday = weekdayOf(tomorrow);
   const dayName = WEEKDAYS[weekday] ?? "";
   const week = (weeks: number) => addShopDays(tomorrow, -7 * weeks);
 
-  // 1. The shop opens with its opening stock in lots of 1 day, so each
-  //    pastry keeps 1 day (D9). Six real QR orders, one for each product,
-  //    are the models of the past sales.
   await openPatisserie(organisationId, owner, MERCHANT_ID, 1);
   const snapshot = await required(
     providerClient().readStockSnapshot(MERCHANT_ID),
@@ -257,12 +218,8 @@ async function bakePlanJourney(): Promise<void> {
   }
   await reconcileFeed();
 
-  // 2. The past weeks, as the shop lived them.
   await seedHistory(products, cafeLocation, history(week));
 
-  // 3. Shop hours (Plan 102): the plan's weekday opens 08:00–18:00, so its
-  //    close is 18:00 and the oven window is 05:00–08:00. Today is open all
-  //    day, so the deadline card may go at any hour of the journey.
   const hours = Array.from({ length: 7 }, (_, index) =>
     index === shopWeekIndex(tomorrow)
       ? { closed: false, opensAtMinute: 8 * 60, closesAtMinute: 18 * 60 }
@@ -274,10 +231,6 @@ async function bakePlanJourney(): Promise<void> {
   });
   expect(savedHours.status, JSON.stringify(savedHours.body)).toBe(200);
 
-  // 4. An admin sets the levels. The hotcake financier has a limit of 12
-  //    pieces a day (D12). The coffee financier's level of the plan's
-  //    weekday went from 24 to 30 two weeks ago: an accepted step that no
-  //    route can date in the past, so the journey stores its record.
   for (const product of Object.values(products)) {
     const set = await putLevel(organisationId, admin, product, {
       ...(product.key === "price" ? { limitPieces: product.level } : {}),
@@ -290,7 +243,6 @@ async function bakePlanJourney(): Promise<void> {
     fromPieces: 24,
     toPieces: 30,
   });
-  // The matcha financier is baked by the financier recipe workflow (D10).
   await applyFinancierWorkflow(organisationId, owner.session);
   const bound = await bindProductWorkflow({ organisationId }, admin, {
     locationId: cafeLocation,
@@ -301,18 +253,12 @@ async function bakePlanJourney(): Promise<void> {
   });
   expect(bound.status, JSON.stringify(bound.body)).toBe(200);
 
-  // 5. With no decide-by time, a read of the plan arms no deadline alarm.
   const bakePlans = env.BAKE_PLAN;
   if (bakePlans === undefined) throw new Error("No BakePlanActor binding");
   const bakePlanActor = bakePlans.get(bakePlans.idFromName(organisationId));
   await readPlan(base, viewer);
   expect(await alarmOf(bakePlanActor)).toBeNull();
 
-  // The maple dough is made the day before: the admin sets a decide-by time
-  // 2 hours and 3 minutes from now, on the day before the sale date. From
-  // 21:57 in Tokyo that time is after midnight, on the sale date itself, and
-  // the plan, the card and the agent name that date. The save arms the card
-  // 2 hours before it.
   const deadline =
     Math.ceil((Date.now() + 2 * HOUR_MS + 3 * 60_000) / 60_000) * 60_000;
   const deadlineLocal = shopLocalTime(TIME_ZONE, deadline);
@@ -332,7 +278,6 @@ async function bakePlanJourney(): Promise<void> {
   expect(withDeadline.status, JSON.stringify(withDeadline.body)).toBe(200);
   expect(await alarmOf(bakePlanActor)).toBe(deadline - 2 * HOUR_MS);
 
-  // 6. Every member reads the plan of tomorrow; here a viewer.
   const before = await readPlan(base, viewer);
   expect(before).toMatchObject({ date: tomorrow, weekday, currency: "JPY" });
   const money = await moneyOf(base, viewer);
@@ -346,10 +291,6 @@ async function bakePlanJourney(): Promise<void> {
   };
   const deadlineClock = clockOf(deadlineLocal.minute);
 
-  // The matcha financier sold out every week in the morning. Most of the
-  // shop's orders come after 10:00, so each day lost as many pieces as it
-  // sold before the sell-out (the cap), also the week with no ask. The
-  // raise stops at 20% of the level: 30 → 36, not 30 → 60.
   const raise = row(before, "raise");
   expect(raise).toMatchObject({
     levelPieces: 30,
@@ -397,8 +338,6 @@ async function bakePlanJourney(): Promise<void> {
     `${dayName} level 36, not 30. Sold out at 09:40, 09:50, 10:00 and 10:10 on 4 of the last 4 ${dayName}s. 7 asks. Nothing left at close.`,
   );
 
-  // The houjicha financier left 6 to 12 pieces every week and never sold
-  // out: one tray less.
   const lower = row(before, "lower");
   expect(lower).toMatchObject({
     levelPieces: 30,
@@ -418,8 +357,6 @@ async function bakePlanJourney(): Promise<void> {
     `${dayName} level 24, not 30. 6 to 12 left at close on 4 of the last 4 ${dayName}s. No sell-out.`,
   );
 
-  // The hotcake financier is at its limit of 12 and sold out every week: a
-  // price step of 5%, as the published menu prices it now.
   const hotcakeOffer = offerOf(snapshot, products.price.variantId);
   expect(hotcakeOffer.price.amountMinor).toBe(1_200);
   const priced = row(before, "price");
@@ -446,9 +383,6 @@ async function bakePlanJourney(): Promise<void> {
     },
   });
 
-  // The maple financier is decided the day before. It sold out on 3 of 4
-  // weeks; its 2 days with no sell-out in 8 weeks give its own sales curve
-  // (D6).
   const deadlineRow = row(before, "deadline");
   expect(deadlineRow).toMatchObject({
     levelPieces: 24,
@@ -470,9 +404,6 @@ async function bakePlanJourney(): Promise<void> {
     "Lost pieces from the product's own sales curve.",
   );
 
-  // The coffee financier went from 24 to 30 two weeks ago. Its plan waits
-  // for a third week at the new level; the paid-off line counts the pieces
-  // sold above 24 at the margin of Costs & margins.
   const coffeeMargin = marginOf(money, products.paidOff);
   const paid = row(before, "paidOff");
   expect(paid).toMatchObject({
@@ -522,8 +453,6 @@ async function bakePlanJourney(): Promise<void> {
     latest: { stepId: "step_seeded_coffee" },
   });
 
-  // The black sesame financier sold out in the last hour before 18:00 every
-  // week: a 1-day product on target, so no raise.
   expect(row(before, "onTarget")).toMatchObject({
     state: { kind: "on_target", lastAt: "17:10" },
     suggestion: null,
@@ -532,8 +461,6 @@ async function bakePlanJourney(): Promise<void> {
     true,
   );
 
-  // The line above the list: the waste of the last 4 weeks at the unit
-  // cost, and the lost margin of the same rows.
   const wastePieces = { lower: 6 + 8 + 9 + 12, deadline: 3, paidOff: 3 };
   expect(before.lastFourWeeks.wasteMinor).toBe(
     wastePieces.lower * costOf(money, products.lower) +
@@ -550,8 +477,6 @@ async function bakePlanJourney(): Promise<void> {
     ),
   );
 
-  // The oven of the matcha recipe: one batch of 8 in 15 minutes. 30 pieces
-  // take 4 batches, 60 of the 180 minutes before the shop opens; 36 take 5.
   expect(before.ovens).toEqual([
     {
       ovenKey: `${cafeLocation}:bake`,
@@ -577,9 +502,6 @@ async function bakePlanJourney(): Promise<void> {
   });
   expect(before.ovenUnknown).toEqual([]);
 
-  // 7. The deadline card: the alarm posts one card in the operations
-  //    channel with the deadline, the maple financier's step and a link to
-  //    the Bakes page. The next run has nothing new to say.
   await runArmedAlarm(bakePlanActor);
   const cards = () =>
     slack.messages.filter((message) => message.text?.includes("Decide by"));
@@ -600,10 +522,6 @@ async function bakePlanJourney(): Promise<void> {
   await runArmedAlarm(bakePlanActor);
   expect(cards()).toHaveLength(1);
 
-  // 8. The admin accepts the matcha raise. Tomorrow's level is 36; today
-  //    keeps 30. The same request again writes one step, a page that still
-  //    shows 30 is refused, a date before today is refused, and a viewer
-  //    and an operator change nothing.
   const accept = {
     inventoryItemId: products.raise.inventoryItemId,
     weekday,
@@ -614,7 +532,6 @@ async function bakePlanJourney(): Promise<void> {
     reasonText: raise.suggestion?.reasonText ?? "",
     lower: null,
   };
-  // The page sends the operation `bake_plan.accept` (FND-12).
   const acceptUrl = `${base}/operations/bake_plan.accept`;
   const byViewer = await send(acceptUrl, viewer.session, "POST", {
     input: accept,
@@ -673,10 +590,6 @@ async function bakePlanJourney(): Promise<void> {
     ],
   });
 
-  // 9. Keep. An operator cannot keep a level. The owner asks the agent to
-  //    keep the houjicha level: the operation `bake_plan.dismiss` (FND-12)
-  //    waits on a card, the owner allows it, and the suggestion goes for 28
-  //    days.
   journey.keepArgs = {
     inventoryItemId: products.lower.inventoryItemId,
     weekday,
@@ -706,9 +619,6 @@ async function bakePlanJourney(): Promise<void> {
     outcome: { until: addShopDays(today, 28) },
   });
 
-  // 10. The price step. The admin keeps its receipt for the paid-off line; a
-  //     viewer cannot, and the same request again writes one step. While the
-  //     price is still ¥1,200 the step does not hold, and the plan keeps it.
   const priceAction =
     priced.suggestion?.kind === "price" ? priced.suggestion.action : null;
   if (priceAction === null) throw new Error("No price step");
@@ -758,11 +668,6 @@ async function bakePlanJourney(): Promise<void> {
     kind: "price",
     action: { fromMinor: 1_200, toMinor: 1_260 },
   });
-  //     The page then changes the price of the menu item to the price that
-  //     it showed (D12), through the operation of the price. A viewer
-  //     cannot. The press of the admin is the decision, and the café offer
-  //     holds the new price. The same press again changes nothing, and a
-  //     page that still shows the older price is refused.
   const priceChange = {
     itemId: priceAction.menuEntryId,
     priceMinor: priceAction.toMinor,
@@ -814,9 +719,6 @@ async function bakePlanJourney(): Promise<void> {
   expect(pricedOffer.price).toEqual(priceSide(priceAction.toMinor).price);
   await reconcileFeed();
 
-  // 11. The agent reads the plan as the page shows it and proposes the
-  //     maple financier's weekday level; nothing changes until the admin who
-  //     asked confirms the card. An operator has no Portal chat to ask in.
   await scriptedChat(fixture, owner, "READPLAN");
   const agentPlan = toolValue(lastOutput(journey, "READPLAN"));
   const agentRows = Array.isArray(agentPlan.rows) ? agentPlan.rows : [];
@@ -827,7 +729,6 @@ async function bakePlanJourney(): Promise<void> {
       "inventoryItemId" in candidate &&
       candidate.inventoryItemId === products.deadline.inventoryItemId,
   ) as Omit<BakePlanRow, "pastDays"> | undefined;
-  // The agent gets the reasons in words. The facts behind them stay on the page.
   const { reasons: _reasons, ...suggested } = deadlineRow.suggestion ?? {
     reasons: [],
   };
@@ -835,7 +736,6 @@ async function bakePlanJourney(): Promise<void> {
   const suggestion = agentDeadline?.suggestion;
   if (suggestion?.kind !== "level")
     throw new Error("No level step for the agent");
-  // The agent names the product, the pieces and the weekday of the step.
   journey.readPlanArgs = {
     ...piecesAlone(products.deadline.inventoryItemId, suggestion.toPieces),
     day: {
@@ -857,10 +757,6 @@ async function bakePlanJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // 12. The plan after: the matcha raise and the maple step hold from
-  //     tomorrow and wait for new weeks; the houjicha step is kept away for
-  //     28 days; the hotcake price holds, so its plan waits for days at the
-  //     new price and suggests no second price step from the same weeks.
   const after = await readPlan(base, viewer);
   expect(row(after, "raise")).toMatchObject({
     levelPieces: 36,
@@ -946,11 +842,6 @@ function scripts(journey: BakePlanJourney): Readonly<Record<string, Script>> {
   };
 }
 
-/**
- * Five weeks of the plan's weekday in the shop. Each day gives out as many
- * pieces as it baked, so the counted stock walks back to an empty counter
- * before today's opening stock.
- */
 function history(week: (weeks: number) => string): readonly PastDay[] {
   const soldOut = (
     product: ProductKey,
@@ -979,33 +870,27 @@ function history(week: (weeks: number) => string): readonly PastDay[] {
     waste: baked - sold,
   });
   return [
-    // Matcha: sold out each morning, with 3, 2, 0 and 2 asks.
     soldOut("raise", 1, 30, "08:00", "09:40", ["09:55", "10:20", "11:05"]),
     soldOut("raise", 2, 30, "08:00", "09:50", ["10:10", "12:00"]),
     soldOut("raise", 3, 30, "08:00", "10:00"),
     soldOut("raise", 4, 30, "08:00", "10:10", ["10:30", "10:45"]),
-    // Houjicha: 6, 8, 9 and 12 left at close.
     leftOver("lower", 1, 30, 24),
     leftOver("lower", 2, 30, 22),
     leftOver("lower", 3, 30, 21),
     leftOver("lower", 4, 30, 18),
-    // Hotcake: at its limit of 12, sold out before noon.
     soldOut("price", 1, 12, "10:00", "10:40"),
     soldOut("price", 2, 12, "10:00", "10:50"),
     soldOut("price", 3, 12, "10:00", "11:00"),
     soldOut("price", 4, 12, "10:00", "11:10"),
-    // Maple: sold out on 3 weeks; 3 and 2 left on the other two.
     soldOut("deadline", 1, 24, "10:00", "12:50"),
     soldOut("deadline", 2, 24, "10:00", "13:10"),
     leftOver("deadline", 3, 24, 21),
     soldOut("deadline", 4, 24, "10:00", "13:30"),
     leftOver("deadline", 5, 24, 22),
-    // Coffee: 24 until the step 2 weeks ago, then 30.
     soldOut("paidOff", 4, 24, "11:00", "14:00"),
     soldOut("paidOff", 3, 24, "11:00", "12:00"),
     soldOut("paidOff", 2, 30, "11:00", "16:00"),
     leftOver("paidOff", 1, 30, 27),
-    // Black sesame: sold out in the last hour before the 18:00 close.
     soldOut("onTarget", 1, 24, "12:00", "17:10"),
     soldOut("onTarget", 2, 24, "12:00", "17:20"),
     soldOut("onTarget", 3, 24, "12:00", "17:30"),
@@ -1013,7 +898,6 @@ function history(week: (weeks: number) => string): readonly PastDay[] {
   ];
 }
 
-/** `count` local times from `from` to `to`, evenly, the last one at `to`. */
 function spread(from: string, to: string, count: number): readonly string[] {
   const start = minuteOfClock(from);
   const end = minuteOfClock(to);
@@ -1026,7 +910,6 @@ function spread(from: string, to: string, count: number): readonly string[] {
   );
 }
 
-/** Seeds the past days through the fixture Worker's scenarios. */
 async function seedHistory(
   products: Readonly<Record<ProductKey, Product>>,
   locationId: string,
@@ -1094,11 +977,6 @@ async function fixture(body: Record<string, unknown>): Promise<void> {
   expect(response.status, await response.clone().text()).toBe(200);
 }
 
-/**
- * The record of a step that a person accepted before the journey: its
- * receipt and the weekday's level from its first date, as the accept writes
- * them. No route takes a first date in the past.
- */
 async function storeAcceptedStep(
   organisationId: string,
   owner: Member,
@@ -1205,7 +1083,6 @@ type Money = ReadonlyMap<
   Readonly<{ priceMinor: number; costMinor: number }>
 >;
 
-/** The price and the unit cost of each product, as the Last 7 days board reads them. */
 async function moneyOf(base: string, person: Member): Promise<Money> {
   const read = await send(
     `${base}/bakes/sell-outs?days=28&timeZone=${encodeURIComponent(TIME_ZONE)}`,
@@ -1245,7 +1122,6 @@ function productOfRow(
   return product;
 }
 
-/** One side of a menu price change, with no deal. */
 function priceSide(amountMinor: number) {
   return { price: { amountMinor, currency: "JPY" }, compareAtPrice: null };
 }
@@ -1274,7 +1150,6 @@ function alarmOf(stub: DurableObjectStub): Promise<number | null> {
   );
 }
 
-/** An operator's chat message to the agent, and the chat's answer. */
 async function operatorAsks(
   fixture: MemoryFixture,
   operator: Member,
@@ -1292,12 +1167,10 @@ async function operatorAsks(
   });
 }
 
-/** The weekday of a local date; 0 is Sunday, as the bake plan counts. */
 function weekdayOf(date: string): number {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay();
 }
 
-/** The index of a date's weekday in the shop week, where 0 is Monday. */
 function shopWeekIndex(date: string): number {
   return (weekdayOf(date) + 6) % 7;
 }
@@ -1315,11 +1188,6 @@ function clockOf(minute: number): string {
   return `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
-/**
- * The artifact repeats for the same commit: each date becomes its distance
- * from the plan's sale date, the weekday's name, the deadline and a random
- * step id become names, and the run's people and times go.
- */
 function repeatable(
   value: Record<string, unknown>,
   calendar: Readonly<{
@@ -1342,9 +1210,7 @@ function repeatable(
     .replaceAll(calendar.dayName, "<weekday>")
     .replaceAll(`Decide by ${calendar.deadlineClock}`, "Decide by <deadline>")
     .replaceAll(`"time":"${calendar.deadlineClock}"`, '"time":"<deadline>"')
-    // The agent's card names its step with a new random id.
     .replace(/step_[0-9a-f]{32}/gu, "<step id>");
-  // Who accepted a step and when are this run's own.
   return JSON.parse(text, (key, field: unknown) =>
     key === "acceptedBy" || key === "acceptedAt" ? undefined : field,
   ) as Record<string, unknown>;

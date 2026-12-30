@@ -29,9 +29,6 @@ import { assertNever } from "@kiji-kinetics/std";
 const validated: unique symbol = Symbol("validated workcell experiment");
 export const MAX_EXPERIMENT_BYTES = MAX_RUN_FILE_BYTES;
 
-// One native request and its evidence. Saved rehearsal and production runs
-// embed this format for each operation. Earlier files with workflow tasks,
-// faults or a financier batch are converted by rehearsal-conversion.ts.
 export type WorkcellExperiment = Readonly<{ [validated]: true }> &
   (
     | Readonly<{
@@ -55,7 +52,6 @@ export type ExperimentImport =
       experiment?: never;
     }>;
 
-// The canvas position of the robot task, kept so saved bytes are unchanged.
 const PRESENTATION = { workcell: { x: 24, y: 24 } };
 
 export function exportWorkcellExperiment(attempt: ActiveAttempt): string {
@@ -133,7 +129,6 @@ export function parseWorkcellExperiment(text: string): ExperimentImport {
     }
     const evidence = parsePhysicsReplay(JSON.stringify(raw.evidence));
     if (evidence.kind === "rejected") throw new Error(evidence.message);
-    // Exercise the same settlement boundary without restoring serialized lifecycle state.
     const reservation = reserveWorkcell({ kind: "empty" }, input);
     if (reservation.kind === "rejected") throw new Error(reservation.message);
     const settlement = settleWorkcell(reservation.attempt, evidence.recording);
@@ -219,8 +214,6 @@ function withoutChain(value: Record<string, unknown>): Record<string, unknown> {
   return input;
 }
 
-// Earlier versions saved each request's workflow; a current request is its
-// single robot task.
 function isNativeChain(value: unknown): boolean {
   try {
     const chain = fields(value, [
@@ -264,7 +257,6 @@ function isEmptyList(value: unknown): boolean {
   return Array.isArray(value) && value.length === 0;
 }
 
-// Version 3 saved the robot task's canvas position.
 function checkPresentation(value: unknown): void {
   for (const [id, position] of Object.entries(object(value))) {
     const point = id === "workcell" ? fields(position, ["x", "y"]) : null;

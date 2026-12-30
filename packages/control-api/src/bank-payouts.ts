@@ -1,29 +1,17 @@
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The money that Square sends to the shop's bank: how much, the day that it
- * arrives and the sales that it pays out. It names no bank account.
- */
 export type BankPayout = Readonly<{
   provider: "square";
   payoutId: string;
-  /** The amount is negative when the provider takes money back. */
   amount: Readonly<{ amountMinor: number; currency: string }>;
   status: "on_its_way" | "arrived" | "failed" | "cancelled";
-  /** A calendar day: `YYYY-MM-DD`. */
   arrivalDate: string;
   sentAt: string;
   sales: Readonly<{ from: string; to: string }> | null;
 }>;
 
-/** How this read went for one connected provider. */
 export type BankPayoutSource = Readonly<{
   provider: "square";
-  /**
-   * `needs_permission`: the provider refused the key or the token. Square
-   * also names its cause: a missing scope, a token that Square refused to
-   * refresh, or the application removed in Square.
-   */
   state:
     | "read"
     | "needs_permission"
@@ -34,9 +22,7 @@ export type BankPayoutSource = Readonly<{
 }>;
 
 export type BankPayoutsWindow = Readonly<{
-  /** The providers that the shop connected. */
   sources: readonly BankPayoutSource[];
-  /** True when the window held more payouts than this read returns. */
   truncated: boolean;
   payouts: readonly BankPayout[];
 }>;

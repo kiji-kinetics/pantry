@@ -53,8 +53,6 @@ it(
 );
 
 async function projectCasesJourney(context: TestContext): Promise<void> {
-  // The Slack fixture makes the one account attach of the Organisation. It
-  // admits the Slack actor and the peer; both become administrators below.
   const peerClient = await commerceClient("project-cases-peer");
   await installSlackActorFixture();
   const scope = await requireOrganisationExecutionScope(env, ORGANISATION_ID);
@@ -65,7 +63,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     ORGANISATION_ID,
   );
 
-  // Neither administrator is a member of the default Project, so neither sees it.
   expect(await json(await call(owner, PROJECTS, null))).toEqual({
     defaultProject: { projectId: base, revision: 1 },
     projects: [],
@@ -92,7 +89,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
   });
   await share(owner, launch, []);
 
-  // A Case a source admits with no named Project is filed in the default.
   const slackCase = requireCaseId(`case_${"a".repeat(32)}`);
   const filed = await ensureCaseProject({
     scope,
@@ -114,8 +110,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     },
   });
 
-  // The Case moves into a shared Project its mover may edit. The move grants
-  // the handling agent nothing.
   const move = {
     kind: "move_case",
     operationId: "move-slack-case",
@@ -144,7 +138,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     code: "case_project_conflict",
   });
 
-  // A personal Project would hide a source's Case from everyone else.
   const personal = newProjectId();
   expect(
     (
@@ -167,7 +160,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     kind: "rejected",
     code: "case_destination_unavailable",
   });
-  // Nor may an administrator file it in a Project they cannot read.
   const foreign = await call(peer, `${CASES}/${slackCase}/project`, {
     kind: "move_case",
     operationId: "move-to-unreadable",
@@ -179,8 +171,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     code: "case_destination_unavailable",
   });
 
-  // The owner's private chat and the source's Case are listed to the owner.
-  // Someone who cannot read the Project learns nothing, not even a count.
   const privateChat = newConversationId();
   expect(
     await saveConversation(
@@ -212,9 +202,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     404,
   );
 
-  // A chat's Case does not move while a turn runs, and a save prepared before
-  // a move does not land after it. These two fences are what keep a turn from
-  // running against a Project the chat has left.
   const ownerScope = { organisationId: ORGANISATION_ID, userId: owner.userId };
   const moving = newConversationId();
   expect(
@@ -269,9 +256,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     projectId: launch,
     membershipRevision: 1,
   });
-  // A failed turn can be retried and a queued message is sent later, each
-  // with the Project context it was admitted under. The chat stays where it
-  // is until they are dealt with, whichever command asks to move it.
   expect(
     await saveConversation(
       scope,
@@ -385,7 +369,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     ),
   ).toEqual({ kind: "conflict" });
 
-  // A Project that still holds a source's Case is not deleted.
   const remove = {
     kind: "delete_project",
     operationId: "delete-launch",
@@ -400,7 +383,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     code: "project_contains_cases",
   });
 
-  // Replacing the default changes where later work goes and moves nothing.
   const earlier = requireCaseId(`case_${"b".repeat(32)}`);
   await ensureCaseProject({
     scope,
@@ -443,7 +425,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
   expect(await json(await call(owner, PROJECTS, null))).toMatchObject({
     defaultProject: { projectId: successor, revision: 2 },
   });
-  // A retried admission reads the Project it was first filed in.
   expect(
     await ensureCaseProject({
       scope,
@@ -473,8 +454,6 @@ async function projectCasesJourney(context: TestContext): Promise<void> {
     code: "project_is_default",
   });
 
-  // Once the source's Case has moved on, the Project is deleted. The private
-  // chat it held returns to the default Project and stays its owner's alone.
   expect(
     (
       await call(owner, casePath, {
@@ -566,7 +545,6 @@ async function addPeerAdministrator(
   return { userId: peer.identity.userId, session: peer.session };
 }
 
-// Makes a personal Project shared, owned by the administrator who made it.
 async function share(
   owner: Administrator,
   projectId: ProjectId,

@@ -1,7 +1,5 @@
-/** The page loads these checks, so they need no schema library. */
 export type Fields = Readonly<Record<string, unknown>>;
 
-/** An object with exactly these keys, or null. */
 export function exactly(
   value: unknown,
   keys: readonly string[],
@@ -14,11 +12,6 @@ export function exactly(
     : null;
 }
 
-/**
- * An object with at least these keys, or null. The frame and the engine are
- * always the newest, and a page can be older: what it does not know, it leaves
- * out.
- */
 export function atLeast(
   value: unknown,
   keys: readonly string[],
@@ -31,7 +24,6 @@ export function atLeast(
     : null;
 }
 
-/** The items of a list that this page knows, or null when it is no list. */
 export function knownOf<T>(
   value: unknown,
   parse: (item: unknown) => T | null,
@@ -53,7 +45,6 @@ export function isTextOrNull(value: unknown): value is string | null {
   return value === null || isText(value, 2048);
 }
 
-/** A page can put this link on itself, so it is an https address. */
 export function isLink(value: unknown): value is string {
   return isText(value, 2048) && value.startsWith("https://");
 }
@@ -66,7 +57,6 @@ export function listOf<T>(
   return Array.isArray(value) && value.length <= max && value.every(item);
 }
 
-/** A random name that nobody can guess. */
 export function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");

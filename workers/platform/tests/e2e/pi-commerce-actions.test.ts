@@ -1,19 +1,3 @@
-// Plan 81 slice 5: the agent proposes the commerce actions that a person can
-// take, through the same approvals and receipts. A refund freezes its exact
-// money in the proposal, moves nothing before an owner approves it with a
-// step-up sign-in, and goes back one time. Of two refunds of one order that
-// an owner approved before either ran, the first approved runs first. A
-// cancellation reads the order from the engine (Refactor 19, step 3): an
-// operator cannot approve it, the owner's approval cancels and refunds it,
-// another change in the shop since the proposal does not stop it, and an
-// approval of an order that staff handed over since is refused. A paid
-// counter sale is cancelled the same way (Plan 90 Phase 6): the card names
-// the cash that goes back, and the sale leaves the barista's queue. A price
-// allowance staged in a Portal chat changes nothing until the person who
-// asked confirms it on the card. A setup change that Pantry does not have, and
-// a price of an offer that the turn did not read, are refused before a
-// proposal exists: the agent reads that nothing changed and why, and its
-// action record holds each step as failed, not as a step with no outcome.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -121,7 +105,6 @@ it("refunds an order only after an owner approves the exact money", async () => 
       cookie.lineTotal.amountMinor +
       (order.totals.taxIncluded === true ? 0 : cookie.tax.amountMinor);
 
-    // The agent's wrong proposals are refused in words it can act on.
     await sendListingMessage(
       "app_mention",
       "EvPiRefundFirst",
@@ -133,7 +116,6 @@ it("refunds an order only after an owner approves the exact money", async () => 
       .toContain("PI_REFUND_WAITING");
     const nonce = listingNonce(requests);
 
-    // The card reads the record that the approval signs: the exact money.
     const card = parseCommerceActionRecordResponse(
       await (
         await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
@@ -150,7 +132,6 @@ it("refunds an order only after an owner approves the exact money", async () => 
     ]);
     expect(card.details.wholeOrder).toBe(false);
 
-    // No money moves before the approval.
     const early = await postControl(
       session,
       `/${nonce}/execute`,
@@ -177,7 +158,6 @@ it("refunds an order only after an owner approves the exact money", async () => 
     expect(await replayed.json()).toEqual(result);
     expect(await readPayment(placed)).toEqual(refunded);
 
-    // After that refund, the whole order cannot go back.
     Object.assign(script, {
       orderRevision: (await readOrder(placed)).revision,
     });
@@ -220,7 +200,6 @@ it("refunds a part of an order with one line from the amount alone", async () =>
     const placed = await placeCafeOrder(MERCHANT, ["item_cookie"]);
     const order = await readOrder(placed);
     expect(order.lineItems).toHaveLength(1);
-    // No read gives the agent the id of the line: it names the money only.
     refunds.push({
       name: "PART",
       orderId: order.id,
@@ -252,7 +231,6 @@ it("refunds a part of an order with one line from the amount alone", async () =>
     expect(card.details.lines.map((line) => line.title)).toEqual(
       order.lineItems.map((line) => line.title),
     );
-    // No money moves before the approval, and then exactly 100 yen go back.
     expect((await readPayment(placed)).lifecycle.state).toBe("captured");
     const result = await approveAndExecute(session, nonce, "part-refund");
     expect(result).toMatchObject({ ok: true, action: { state: "confirmed" } });
@@ -303,7 +281,6 @@ it("runs two approved refunds of one order in the order of their approvals", asy
       refundOf("TARO", "Taro Milk Tea"),
     );
 
-    // The agent proposes one refund in each of two threads.
     await sendListingMessage(
       "app_mention",
       "EvPiRefundCookieLine",
@@ -327,12 +304,10 @@ it("runs two approved refunds of one order in the order of their approvals", asy
     const taroNonce = listingNonce(requests);
     expect(taroNonce).not.toBe(cookieNonce);
 
-    // The owner approves both before either runs.
     await approve(session, cookieNonce, "cookie-line");
     await approve(session, taroNonce, "taro-line");
     expect((await readPayment(placed)).lifecycle.state).toBe("captured");
 
-    // The later approval waits while the earlier one has not run.
     const waiting = await postControl(
       session,
       `/${taroNonce}/execute`,
@@ -345,7 +320,6 @@ it("runs two approved refunds of one order in the order of their approvals", asy
       error: "resource_busy",
     });
 
-    // The earlier approval runs, and its money goes back.
     const cookie = await postControl(
       session,
       `/${cookieNonce}/execute`,
@@ -361,8 +335,6 @@ it("runs two approved refunds of one order in the order of their approvals", asy
     const afterCookie = await readPayment(placed);
     expect(afterCookie.lifecycle.state).toBe("partially_refunded");
 
-    // Then the later approval runs. It names the order revision from before
-    // the first refund, so Commerce refuses it and no more money moves.
     const taro = await postControl(
       session,
       `/${taroNonce}/execute`,
@@ -416,7 +388,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
     await provisionShop();
     await publishCafeMenu(MERCHANT);
-    // The proposals and the approvals read these orders from the engine.
     const first = await readOrder(
       await placeCafeOrder(MERCHANT, ["item_cookie"]),
     );
@@ -428,8 +399,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
       later: { id: later.id, revision: later.revision },
     });
 
-    // 1. Sous Chef reads each order and proposes its cancellation, in two
-    //    threads. Nothing changes before an approval.
     await sendListingMessage(
       "app_mention",
       "EvPiCancelFirst",
@@ -453,8 +422,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     const laterNonce = listingNonce(requests);
     expect(laterNonce).not.toBe(nonce);
 
-    // The card reads what the approval signs: the order at the revision that
-    // the agent read, and its whole money back.
     const card = await cancellationCard(session, nonce);
     expect(card).toMatchObject({
       resourceId: commerceCanonicalResourceId(MERCHANT, first.id),
@@ -472,8 +439,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     );
     expect(early.status).toBe(409);
 
-    // 2. A person without the right: an operator's approval is refused, and
-    //    no money moves.
     await setOwnerRole("operator");
     const refused = await approveCommerceAction({
       organisationId: ORGANISATION_ID,
@@ -493,8 +458,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
       "fulfillment_pending",
     );
 
-    // 3. The owner approves: the engine cancels the order and refunds it, and
-    //    the receipt settles the action. A second run answers the same receipt.
     const result = await approveAndExecute(session, nonce, "cancel");
     expect(result).toMatchObject({
       ok: true,
@@ -518,9 +481,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     );
     expect(await replayed.json()).toEqual(result);
 
-    // 4. The shop moves on after the second proposal: the first order is
-    //    cancelled and a new order comes in. The second order is as it was,
-    //    so the owner's approval still cancels and refunds it.
     const third = await readOrder(
       await placeCafeOrder(MERCHANT, ["item_cookie"]),
     );
@@ -549,10 +509,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
     expect((await readOrder(later.id)).lifecycle.state).toBe("cancelled");
     expect((await readPayment(later.id)).lifecycle.state).toBe("refunded");
 
-    // 5. Sous Chef proposes to cancel the new order, and then staff hand it
-    //    to the customer. The order is at a new revision, so the engine
-    //    refuses the owner's approval of the old one, and the order keeps
-    //    its money.
     Object.assign(orders, {
       third: { id: third.id, revision: third.revision },
     });
@@ -602,10 +558,6 @@ it("cancels an engine order only after an owner approves it, despite other shop 
       handedOver.lifecycle.state,
     );
 
-    // 6. A paid cash sale at the counter. Sous Chef proposes its
-    //    cancellation as for an online order; the card names the cash that
-    //    staff hand back, and the owner's approval takes the sale out of the
-    //    barista's queue and refunds it one time.
     const counter = await openCashCounter(session);
     Object.assign(orders, { counter });
     await sendListingMessage(
@@ -754,7 +706,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
           "pi_refused_discover",
         );
       case 8:
-        // Pantry has no such setup change.
         return toolCall(
           "configuration_propose",
           {
@@ -765,7 +716,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
           "pi_refused_setup",
         );
       case 9:
-        // The turn did not read the offer.
         return toolCall(
           "commerce_propose_action",
           { request: unreadPriceProposal(offer.id) },
@@ -830,7 +780,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
     (await readOffer("Taro Cookie")).id,
   );
 
-  // The first card: nothing changes, and Discard leaves it so.
   expect((await chat(session, 1)).status).toBe(200);
   await expect
     .poll(readWork.bind(null, session), { timeout: 20_000 })
@@ -842,7 +791,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
     requestedByViewer: true,
     actionLabel: "Save price allowance",
   });
-  // The card names the product that Commerce sells under the offer.
   expect(first[0]?.summary).toContain("Taro Cookie");
   expect(first[0]?.summary).not.toContain(offer.id);
   expect(await allowance(owner, offer.id)).toMatchObject({ kind: "disabled" });
@@ -854,7 +802,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   const unknown = await decide(session, "draft_not_in_this_chat", "confirm");
   expect(unknown.status).toBe(404);
 
-  // The second card: the person who asked confirms it, one time.
   expect((await chat(session, 2)).status).toBe(200);
   await expect
     .poll(readWork.bind(null, session), { timeout: 20_000 })
@@ -872,7 +819,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   expect(again.status).toBe(200);
   expect(await allowance(owner, offer.id)).toEqual(set);
 
-  // Two steps that Pantry refuses before a proposal exists.
   const drafts = (await readDrafts(session)).length;
   expect((await chat(session, 3)).status).toBe(200);
   await expect
@@ -890,7 +836,6 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   expect(told.join("\n")).not.toContain(
     "cannot confirm if the change happened",
   );
-  // The record of the agent's own actions: the next message reads it.
   expect((await agentSteps()).slice(-2)).toEqual([
     { tool: "configuration_propose", status: "failed" },
     { tool: "commerce_propose_action", status: "failed" },
@@ -955,7 +900,6 @@ function toolCall(
   return { kind: "tool_call", name, arguments: args, callId };
 }
 
-/** A new price for an offer, with revisions that the turn did not read. */
 function unreadPriceProposal(offerId: string): Record<string, unknown> {
   return {
     kind: "adjust_offer_price",
@@ -987,7 +931,6 @@ function unreadPriceProposal(offerId: string): Record<string, unknown> {
   };
 }
 
-/** The change steps of the agent in the activity record, oldest first. */
 async function agentSteps(): Promise<
   readonly Readonly<{ tool: string; status: string }>[]
 > {
@@ -1113,7 +1056,6 @@ async function approveAndExecute(
   return executed.json();
 }
 
-/** The owner's step-up approval of one waiting action. */
 async function approve(
   session: IssuedControlSession,
   nonce: string,
@@ -1218,7 +1160,6 @@ async function respond(
       );
     case 5:
       expect(last).toContain("Read this order");
-      // No read gives the id of an order line: an amount alone gets the lines.
       return openRouterToolCall(
         "commerce_propose_refund",
         refund(null, script.orderRevision, 100),
@@ -1278,9 +1219,7 @@ async function respond(
   }
 }
 
-/** One refund that the scripted model proposes in a thread of its own. */
 type RefundScript = Readonly<{
-  /** The word of the answer: PI_<name>_WAITING. */
   name: string;
   orderId: string;
   orderRevision: number;
@@ -1290,7 +1229,6 @@ type RefundScript = Readonly<{
   amountMinor: number | null;
 }>;
 
-/** The model of the refund journeys: one refund in each thread, in five steps. */
 async function respondRefunds(
   requests: Record<string, unknown>[],
   refunds: readonly RefundScript[],
@@ -1353,7 +1291,6 @@ const CANCEL_WAITING = {
   counter: "PI_COUNTER_CANCEL_WAITING",
 } as const;
 
-/** The model of the cancellation journey: one order in each thread. */
 async function respondCancels(
   requests: Record<string, unknown>[],
   orders: CancelScript,
@@ -1406,7 +1343,6 @@ async function respondCancels(
   }
 }
 
-/** A cancellation with a full refund, with every other field of the tool null. */
 function cancelRequest(orderId: string, expectedRevision: number) {
   return {
     kind: "cancel_order",
@@ -1438,7 +1374,6 @@ function cancelRequest(orderId: string, expectedRevision: number) {
   };
 }
 
-/** The cancellation that the card of an action shows. */
 async function cancellationCard(
   session: Parameters<typeof postControl>[0],
   nonce: string,
@@ -1455,7 +1390,6 @@ async function cancellationCard(
   return card.details;
 }
 
-/** The café's cash counter and one paid cash sale of a cookie. */
 async function openCashCounter(session: IssuedControlSession) {
   const stock = await required(providerClient().readStockSnapshot(MERCHANT));
   const menu = stock.foodService.resources.menus.find(

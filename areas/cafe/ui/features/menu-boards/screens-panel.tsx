@@ -23,20 +23,12 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import "./menu-boards.css";
 
-/**
- * Menu Designer › Screens (Plan 40B phase 1). A TV or a tablet opens `/tv`, which
- * shows a six-letter code. A member enters the code here and picks the
- * board that the screen plays. The list shows which screens are live; a
- * removed screen goes back to its code.
- */
-
 type ScreensState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{
       kind: "ready";
       screens: readonly MenuScreenSummary[];
       boards: readonly MenuBoardSummary[];
-      /** Plan 103: the menu's source language first, then its translations. */
       languages: readonly MenuLanguage[];
     }>
   | Readonly<{ kind: "failed" }>;
@@ -60,7 +52,6 @@ const MESSAGES = defineMessages({
     removeQuestion: (screen: string) =>
       `Remove ${screen}? It goes back to its pairing code.`,
     remove: "Remove",
-    /** The name that a new screen starts with. */
     defaultName: "Counter TV",
     openAddress: (address: React.ReactNode): React.ReactNode => (
       <>
@@ -156,7 +147,6 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
         : messages.changeFailed);
     await reload();
   };
-  // The sheet's title names the screens; each row says if it plays a saved copy.
   return <section className="menu-screens" aria-label={messages.screens}>
     <header className="menu-screens-header">
       <div>
@@ -356,11 +346,6 @@ function pairFailure(code: unknown): keyof Messages["pairFailure"] {
   }
 }
 
-/**
- * A screen's languages (Plan 103 D8): one language, or two, where the
- * second shows under each item name and section title. The menu's own
- * language is the empty list, so the screen follows a change of it.
- */
 function ScreenLanguages(props: Readonly<{
   screen: MenuScreenSummary;
   languages: readonly MenuLanguage[];
@@ -404,7 +389,6 @@ function screenStatus(screen: MenuScreenSummary, messages: Messages): string {
 }
 
 async function readScreens(organisationId: string): Promise<ScreensState> {
-  // A refusal's body has no list either: each read is used as it came.
   const [screensAnswer, boardsAnswer, saved] = await Promise.all([
     controlAnswer(controlRead(controlPath(organisationId, "menu-screens"))),
     controlAnswer(controlRead(controlPath(organisationId, "menu-boards"))),
@@ -414,7 +398,6 @@ async function readScreens(organisationId: string): Promise<ScreensState> {
   const boardsRaw = boardsAnswer.body;
   const screens = isRecord(screensRaw) ? parseMenuScreenSummaries(screensRaw.screens) : null;
   const boards = isRecord(boardsRaw) ? parseMenuBoardSummaries(boardsRaw.boards) : null;
-  // A menu that the person cannot read leaves the screens in its own language.
   const menu = saved?.draft ?? null;
   const languages = menu?.sourceLanguage === undefined || menu.sourceLanguage === null
     ? []

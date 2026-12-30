@@ -9,24 +9,10 @@ import {
   type RecipeDraft,
 } from "./recipe-draft";
 
-/*
- * A set of flavours: recipes that the page shows as one recipe, with one
- * column for each flavour. Each flavour is a recipe of its own. The first
- * member of a set is its base: the recipe that the others started from. A
- * quantity of a flavour that is the same as the quantity of the base follows
- * the base when a person changes the base.
- */
-
-/** One flavour of a set: a recipe and its draft. */
 export type SetMember = Readonly<{ id: string; draft: RecipeDraft }>;
 
-/** The recipes of the page, in the order of the list. */
 type Entry = Readonly<{ id: string; draft: RecipeDraft }>;
 
-/**
- * The members of each set, by the id of its base, with the base first. A
- * recipe that names a recipe that is no base is in no set.
- */
 export function flavourSets<Member extends Entry>(
   entries: readonly Member[],
 ): ReadonlyMap<string, readonly Member[]> {
@@ -41,7 +27,6 @@ export function flavourSets<Member extends Entry>(
   return sets;
 }
 
-/** The line of a member for an item. */
 export function memberLine(
   member: SetMember,
   itemId: string,
@@ -49,21 +34,12 @@ export function memberLine(
   return member.draft.lines.find((line) => line.itemId === itemId);
 }
 
-/** One row of the grid of a set: an ingredient of one flavour or more. */
 export type SetRow = Readonly<{
   key: string;
-  /** Empty for a new row that has no ingredient yet. */
   itemId: string;
-  /** The unit that a person types the row in; null with no ingredient. */
   unit: CostUnit | null;
 }>;
 
-/**
- * The rows of a set: the ingredients of the base, then each ingredient that
- * only a flavour has, then the rows that a person added in this visit. An
- * added row keeps its place and its key when it gets a quantity, so that the
- * cell that a person types in does not move.
- */
 export function setRows(
   members: readonly SetMember[],
   added: readonly SetRow[],
@@ -87,18 +63,7 @@ export function setRows(
   return rows;
 }
 
-/** How a cell of a flavour stands against the base. */
-export type FlavourCellTone =
-  /** The column of the base, or a quantity that only this flavour has. */
-  | "own"
-  /** The same quantity as the base. */
-  | "same"
-  /** Another quantity than the base. */
-  | "changed"
-  /** The base has the ingredient, and this flavour has not. */
-  | "absent"
-  /** The base and this flavour have no such ingredient. */
-  | "blank";
+export type FlavourCellTone = "own" | "same" | "changed" | "absent" | "blank";
 
 export function flavourCellTone(
   member: SetMember,
@@ -116,10 +81,6 @@ export function flavourCellTone(
     : "changed";
 }
 
-/**
- * The draft of a member with a new quantity for an item. Empty text takes
- * the ingredient out of the flavour.
- */
 function withAmount(
   draft: RecipeDraft,
   row: SetRow,
@@ -153,11 +114,6 @@ function withAmount(
   };
 }
 
-/**
- * The drafts that change when a person types a quantity in the cell of one
- * member, by recipe. A change of the base also changes each flavour that had
- * the quantity of the base.
- */
 export function typeSetAmount(
   members: readonly SetMember[],
   memberId: string,
@@ -180,7 +136,6 @@ export function typeSetAmount(
   return changed;
 }
 
-/** The drafts of the members without an ingredient, by recipe. */
 export function removeSetRow(
   members: readonly SetMember[],
   itemId: string,
@@ -195,7 +150,6 @@ export function removeSetRow(
   return changed;
 }
 
-/** The drafts of the members with another ingredient in a row, by recipe. */
 export function replaceSetItem(
   members: readonly SetMember[],
   from: string,
@@ -215,10 +169,6 @@ export function replaceSetItem(
   return changed;
 }
 
-/**
- * The draft of a new flavour of a set: the ingredients and the output of the
- * base, with no name and no output item yet.
- */
 export function newFlavourDraft(base: SetMember): RecipeDraft {
   return {
     name: "",
@@ -234,10 +184,6 @@ export function newFlavourDraft(base: SetMember): RecipeDraft {
   };
 }
 
-/**
- * The amount of a member for a row, in the unit of the row. A member can
- * keep its line in another entry unit than the row shows.
- */
 export function memberAmount(member: SetMember, row: SetRow): string | null {
   const line = memberLine(member, row.itemId);
   if (line === undefined) return null;
@@ -246,11 +192,6 @@ export function memberAmount(member: SetMember, row: SetRow): string | null {
     : lineInUnit(line, row.unit).amount;
 }
 
-/**
- * The quantity of an ingredient in a step for all flavours: the amounts of
- * the flavours that have it, from the least to the most. Null when no
- * flavour has a number for it.
- */
 export function amountRange(
   members: readonly SetMember[],
   row: SetRow,

@@ -1,7 +1,3 @@
-// The packing slip of one order (Plan 190 phase 2): what goes into the box,
-// and how the order reaches the buyer. The slip of a gift order has no price
-// and no total, because the slip goes into the box (D12). The Portal prints
-// what this read gives.
 import {
   commercePickupCode,
   deliverySlotHours,
@@ -59,7 +55,6 @@ export async function readOrderPackingSlip(
   };
 }
 
-/** The parcel or the pickup of the order: the first that it has. */
 function slipHandover(
   record: CommerceOrderRecordV1,
 ): OrderPackingSlip["handover"] {
@@ -84,7 +79,6 @@ function slipHandover(
   return null;
 }
 
-/** The shop name of the storefront that took an online order. */
 async function shopName(
   client: CommerceAdminClient,
   merchantId: string,

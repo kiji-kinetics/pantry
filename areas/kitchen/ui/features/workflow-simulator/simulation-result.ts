@@ -5,11 +5,6 @@ import {
   type OperationMarginSummaries,
 } from "@kiji-kinetics/bakery-model/bakery-margins";
 
-/**
- * What a browser simulation tells the agent (`simulate_workcell`): the
- * outcome of its last operation, and the margins of each operation against
- * the robot's rated limits, as the robot comparison shows them.
- */
 export function simulationResult(recording: PhysicsReplay): Readonly<{
   outcome: "completed" | "failed" | "execution-error";
   margins: OperationMarginSummaries;

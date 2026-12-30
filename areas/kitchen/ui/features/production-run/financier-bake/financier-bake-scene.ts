@@ -69,7 +69,6 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-/** The trays of the largest batch: one tray for each of 3 moulds. */
 const MAX_TRAYS = 3;
 
 type MouldMeshes = Readonly<{
@@ -85,7 +84,6 @@ const ROBOT_BASE_ZUP: Vec3 = FINANCIER_BAKE_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
 const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
-/** The stainless funnel rest stand behind the Ohaus scale (`[-0.58, 0.14, 0]`). */
 function funnelStand(
   legMat: THREE.MeshStandardMaterial,
 ): readonly THREE.Object3D[] {
@@ -178,11 +176,6 @@ function interpolateSample(
   };
 }
 
-/**
- * Draws the 256x256 top crust texture for each financier ingot:
- * raw glossy golden batter (#e4ba67) -> golden-amber Maillard crust (#bc6b21)
- * with deeper caramelized rectangular border and characteristic golden crack along the bosse hump.
- */
 function drawFinancierCrustCanvas(
   ctx: CanvasRenderingContext2D,
   browning: number,
@@ -195,7 +188,6 @@ function drawFinancierCrustCanvas(
   const clamped = Math.min(1, Math.max(0, browning));
   const over = Math.max(0, browning - 1);
 
-  // Center color: pale golden batter (230, 188, 106) -> baked golden amber (196, 114, 38) -> scorched (62, 30, 12)
   const cr = Math.round(
     THREE.MathUtils.lerp(
       THREE.MathUtils.lerp(230, 196, clamped),
@@ -218,7 +210,6 @@ function drawFinancierCrustCanvas(
     ),
   );
 
-  // Rim color darkens faster due to direct heat conduction from the Matsunaga steel cavity wall
   const rr = Math.round(Math.max(18, cr - 48 * clamped - 70 * over));
   const rg = Math.round(Math.max(10, cg - 38 * clamped - 45 * over));
   const rb = Math.round(Math.max(5, cb - 22 * clamped - 20 * over));
@@ -240,7 +231,6 @@ function drawFinancierCrustCanvas(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Hazelnut beurre-noisette specks suspended in the financier crumb
   ctx.fillStyle = "rgba(96, 44, 12, 0.36)";
   for (let i = 0; i < 36; i++) {
     const sx = ((i * 73) % 220) + 18;
@@ -250,7 +240,6 @@ function drawFinancierCrustCanvas(
     ctx.fill();
   }
 
-  // Central longitudinal bosse fissure highlight once hump rises
   if (bosse > 0.35) {
     const alpha = Math.min(0.65, (bosse - 0.35) * 0.9);
     ctx.strokeStyle = `rgba(246, 206, 124, ${alpha})`;
@@ -262,11 +251,6 @@ function drawFinancierCrustCanvas(
   }
 }
 
-/**
- * The stainless tray rack beside the oven. Its 3 tiers are at the rail heights
- * of MBCO-4ME shelves 1 to 3, so that a tray moves level from a tier to its
- * shelf. Rack-local Y-up: X is the 400 mm width, +Z the open front.
- */
 function buildTrayRack(): THREE.Group {
   const rack = new THREE.Group();
   const [rackX, rackY] = FINANCIER_BAKE_GEOMETRY.trayRackZUp;
@@ -291,10 +275,8 @@ function buildTrayRack(): THREE.Group {
   for (const x of [-0.214, 0.214]) {
     for (const z of [-0.16, 0.16])
       bar([0.012, height, 0.012], [x, height / 2, z]);
-    // A side frame at the foot and at the top
     bar([0.012, 0.012, 0.332], [x, 0.012, 0]);
     bar([0.012, 0.012, 0.332], [x, height, 0]);
-    // The ledges under each tier: a tray rests on them by its side rims
     for (const shelf of [1, 2, 3] as const) {
       bar(
         [0.016, 0.003, 0.32],
@@ -313,7 +295,6 @@ type MouldMaterials = Readonly<{
   financier: THREE.MeshStandardMaterial;
 }>;
 
-/** Matsunaga M-size 220 × 300 mm 8-cavity silicone-coated silver financier mould. */
 function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
   const group = new THREE.Group();
   const plate = new THREE.Mesh(
@@ -325,7 +306,6 @@ function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
   plate.receiveShadow = true;
   group.add(plate);
 
-  // 8 rectangular financier cavities (2 cols x 4 rows; each 85 x 43 x 11.5 mm)
   const cavityOffsets: readonly (readonly [number, number])[] = [
     [-0.048, 0.096],
     [0.048, 0.096],
@@ -341,7 +321,6 @@ function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
   const bosse: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] =
     [];
   for (const [cx, cz] of cavityOffsets) {
-    // Recessed dark-silver cavity frame
     const wellRim = new THREE.Mesh(
       new THREE.BoxGeometry(0.084, 0.009, 0.044),
       materials.well,
@@ -349,7 +328,6 @@ function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
     wellRim.position.set(cx, 0.0055, cz);
     group.add(wellRim);
 
-    // Financier rectangular ingot inside cavity (80 x 40 mm)
     const ingot = new THREE.Mesh(
       new THREE.BoxGeometry(0.078, 0.011, 0.039),
       materials.financier,
@@ -360,7 +338,6 @@ function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
     group.add(ingot);
     batter.push(ingot);
 
-    // Characteristic financier central bosse hump dome
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(0.022, 24, 16),
       materials.financier,
@@ -425,7 +402,6 @@ export class FinancierBakeScene extends StationScene<
   private readonly rightFinger = new THREE.Group();
   private pivots: readonly Fr10Pivot[] = [];
 
-  // Appliances
   private readonly scaleRoot = new THREE.Group();
   private readonly scalePan = new ScalePan();
 
@@ -433,8 +409,6 @@ export class FinancierBakeScene extends StationScene<
   private ovenVisual: OvenVisual | null = null;
   private readonly chamberPointLight: THREE.PointLight;
 
-  // Custom 3D patisserie tooling: confectionery piston funnel, Matsunaga 8P moulds, and the
-  // 400 × 300 mm MBCO-4ME trays (clones of the tray of the oven model) in their tray rack
   private readonly depositorGroup = new THREE.Group();
   private readonly funnelBatterMesh: THREE.Mesh<
     THREE.CylinderGeometry,
@@ -465,7 +439,6 @@ export class FinancierBakeScene extends StationScene<
       rimAt: [-1.5, 1.8, -1.2],
     });
 
-    // Warm halogen lamp at the chamber centre of the angled Maruzen MBCO-4ME
     this.chamberPointLight = new THREE.PointLight(0xffb454, 1.8, 0.95);
     this.chamberPointLight.position.set(0.4, 0.33, 0.03);
 
@@ -489,7 +462,6 @@ export class FinancierBakeScene extends StationScene<
     this.crustTexture = this.texture(new THREE.CanvasTexture(this.crustCanvas));
     this.crustTexture.colorSpace = THREE.SRGBColorSpace;
 
-    // 1.96 m wide brushed stainless patisserie worktable (`Z = 0` top surface) supporting angled oven
     addPatisserieBench(this.zUpRoot, {
       floor: 6.0,
       grid: [4.6, 23],
@@ -532,7 +504,6 @@ export class FinancierBakeScene extends StationScene<
     this.trayGroups = trayGroups;
     this.moulds = moulds;
 
-    // Appliance root placements (Three.js Y-up); oven angled toward the cobot for collision-free loading
     this.scaleRoot.position.set(-0.58, 0, 0.18);
     this.ovenRoot.position.set(...FINANCIER_BAKE_GEOMETRY.ovenRootYup);
     this.ovenRoot.rotation.y = -FINANCIER_BAKE_GEOMETRY.ovenYawRad;
@@ -578,7 +549,6 @@ export class FinancierBakeScene extends StationScene<
       side: THREE.DoubleSide,
     });
 
-    // Conical confectionery piston funnel (`y = 0` is nozzle tip)
     const cone = new THREE.Mesh(
       new THREE.CylinderGeometry(0.062, 0.01, 0.135, 36, 1, true),
       stainlessMat,
@@ -645,7 +615,6 @@ export class FinancierBakeScene extends StationScene<
     this.scalePan.bind(parts.scale);
     this.scaleRoot.add(parts.scale);
 
-    // The oven model holds one tray on rail 2; each tray of the batch is a clone of it.
     const tray = takeOvenTray(parts.oven);
     if (tray === null) {
       throw new Error("The Maruzen MBCO-4ME asset is missing its tray.");
@@ -663,17 +632,11 @@ export class FinancierBakeScene extends StationScene<
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  /** Attaches verified MuJoCo 4.0.0 thermal/transfer proof metadata (bench kinematics use exact 6-DOF pose IK). */
-  setMuJoCoProof(_proof: FinancierBakeMuJoCoProof | null): void {
-    // Thermal curve telemetry is read in FinancierBakePhysicsView; bench kinematics remain
-    // locked to the angled oven layout via exact closed-form FR10 6-DOF pose IK.
-  }
+  setMuJoCoProof(_proof: FinancierBakeMuJoCoProof | null): void {}
 
   protected show(sample: FinancierBakeSample): void {
-    // 1. Ohaus Ranger 3000 scale pan deflection
     this.scalePan.deflect(sample.scale.panDeflectionM);
 
-    // 2. Confectionery piston depositor & dosing stream
     const { depositor, mouldTray, oven } = sample;
     this.depositorGroup.position.set(
       depositor.nozzlePosZUp[0],
@@ -696,7 +659,6 @@ export class FinancierBakeScene extends StationScene<
       );
     }
 
-    // 3. One 400 × 300 mm tray and one Matsunaga 8P mould for each mould of the batch
     const crustBucket =
       Math.round(mouldTray.crustBrowning * 50) * 100 +
       Math.round(mouldTray.bosseRise * 30);
@@ -734,7 +696,6 @@ export class FinancierBakeScene extends StationScene<
       showCavities(mould, tray.cavityFillFractions, mouldTray.bosseRise);
     }
 
-    // 4. Maruzen MBCO-4ME Oven Door, Handle, Readouts & Chamber Lamp
     if (this.ovenVisual) {
       const openingFrac = THREE.MathUtils.clamp(
         oven.doorAngleRad / THREE.MathUtils.degToRad(100),
@@ -747,7 +708,6 @@ export class FinancierBakeScene extends StationScene<
     }
     this.chamberPointLight.intensity = oven.lampActive ? 2.1 : 0.15;
 
-    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
     reachFr10Pose(ARM, this.pivots, this.gripper, sample.cobot);
     openFr10Fingers(
       this.leftFinger,

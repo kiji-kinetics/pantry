@@ -1,9 +1,3 @@
-// What an agent reads of the Knowledge page (FND-12): the memories and the
-// tests of the agents. The author teaches two facts from a private note and
-// Pantry opens a test from the same note. Then the author asks an agent, in
-// English and in Japanese, and gets what the page shows. A second
-// administrator, who may not read the note, gets an empty list and a missing
-// record. A person with no right to read Cases is told which right is needed.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 
@@ -25,15 +19,12 @@ it(
     const { author, reviewer, viewer, organisationId } = fixture;
     const { cutoffId, flourId, testId, test } = await teachBrain(fixture);
 
-    // The page has the two memories and the test.
     expect(
       (await list(author)).map(({ memoryId }) => memoryId).toSorted(),
     ).toEqual([cutoffId, flourId].toSorted());
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. What the agents remember: the version in use, and that a change
-    //    waits.
     const remembered = await agent.ask(fixture, author, {
       question: "what do you remember about our suppliers and our bread?",
       tool: "memories_read",
@@ -64,7 +55,6 @@ it(
     expect(waiting.found.slice(0, 3)).toContain("memories_read");
     expect(rowsOf(waiting.answer, "memories")).toHaveLength(2);
 
-    // 2. One memory with its history: which version waits, and who said it.
     const history = await agent.ask(fixture, author, {
       question: "このメモリーの履歴を見せて。誰が承認した？",
       tool: "memory_read",
@@ -88,7 +78,6 @@ it(
       },
     ]);
 
-    // 3. The tests of the agents, and one test with what it expects.
     const tests = await agent.ask(fixture, author, {
       question: "which tests check the answers of the mail agent?",
       tool: "agent_tests_read",
@@ -118,7 +107,6 @@ it(
         },
       ],
     });
-    // The question created no actor for a mailbox that is not connected.
     expect(
       await fixtureDatabase()
         .prepare(
@@ -128,8 +116,6 @@ it(
         .first<{ n: number }>(),
     ).toEqual({ n: 0 });
 
-    // 4. The second administrator may not read the note. The list is empty,
-    //    and a record of the note answers as an id that does not exist.
     const empty = await readOnPage(reviewer, "memories.read", { state: "all" });
     expect(empty).toMatchObject({
       status: 200,
@@ -147,7 +133,6 @@ it(
       await readOnPage(reviewer, "agent_test.read", { testId: "eval_absent" }),
     );
 
-    // 5. A person with no right to read Cases gets the reason, not a list.
     const closed = await readOnPage(viewer, "memories.read", { state: "all" });
     expect(closed).toMatchObject({
       status: 403,

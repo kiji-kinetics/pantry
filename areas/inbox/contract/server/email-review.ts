@@ -1,6 +1,5 @@
 import type { OperationalEmailTarget } from "./verified-contacts";
 
-/** The self-test mailbox target of an operational email proposal. */
 export type EmailSelfTestTarget = Readonly<{
   kind: "self_test";
   selfTestId: string;
@@ -23,7 +22,6 @@ type EmailReviewCommon = Readonly<{
   updatedAt: number;
 }>;
 
-/** One email proposal that waits for a person's review, by its kind. */
 export type EmailReviewProjection =
   | (EmailReviewCommon &
       Readonly<{

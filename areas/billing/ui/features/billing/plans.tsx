@@ -88,7 +88,6 @@ const MESSAGES = defineMessages({
 
 type PlanMessages = (typeof MESSAGES)["en"];
 
-/** The plan of the shop, and the plans and credits that it can buy (BIL-01). */
 export function Plans(
   props: Readonly<{
     organisationId: string;

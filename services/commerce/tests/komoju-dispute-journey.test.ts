@@ -1,15 +1,3 @@
-// Plan 98 Slice 3, KOMOJU disputes, on a fake KOMOJU that only answers and
-// records calls (`fake-komoju.ts`), with Platform stopped.
-//
-// A buyer pays with PayPay and later disputes the charge. KOMOJU's signed
-// `chargeback_request.created` event reaches the Worker's webhook route; the
-// engine reads the payment from KOMOJU to find the attempt and records the
-// dispute on the order's payment. Staff see it in the disputes list, first,
-// with its due time. The same event again changes nothing, and a forged event
-// is refused. KOMOJU's later event closes the dispute as won.
-//
-// Set KOMOJU_DISPUTE_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { expect, it } from "vitest";
 
 import {
@@ -58,7 +46,6 @@ it(
         await required(backend.admin.listPaymentDisputes(merchantId)),
       ).toMatchObject({ disputes: [], truncated: false });
 
-      // Ten days later Nao disputes the charge.
       cafe.advance(10 * DAY);
       const dueAt = later(cafe, 7 * DAY);
       const opened = komoju.chargeback(
@@ -108,7 +95,6 @@ it(
       });
       evidence.opened = listed.disputes[0]?.lifecycle;
 
-      // The same event again changes nothing; a forged one is refused.
       expect(await notify(cafe, opened)).toEqual({
         status: 200,
         body: { received: true, state: "recorded" },
@@ -127,7 +113,6 @@ it(
       evidence.repeat = "unchanged";
       evidence.forged = forged.status;
 
-      // KOMOJU closes the dispute in the café's favour.
       cafe.advance(5 * DAY);
       expect(
         await notify(

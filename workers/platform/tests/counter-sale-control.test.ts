@@ -438,7 +438,6 @@ describe("counter sale control routes", function counterSaleSuite() {
       error: "counter_sale_not_collectable",
       counterSale: { state: "submission_unknown", collectable: false },
     });
-    // Nothing reached the terminal, so no second charge was possible.
     expect(
       counterSaleMocks.collectInPersonCheckoutPayment,
     ).not.toHaveBeenCalled();

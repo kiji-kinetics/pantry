@@ -15,8 +15,6 @@ type CaseProjectPlacement = Readonly<{
   revision: number;
 }>;
 
-// Where a Case was admitted. A chat's Case is its member's to move; every
-// other Case stays bound to the source that admitted it.
 type CaseOrigin =
   | "portal_chat"
   | "canvas_chat"
@@ -33,9 +31,6 @@ type CaseProjectError = Readonly<{
 
 const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
-// A Case admitted without a destination joins the Organisation's default
-// Project. The first accepted admission decides: a retry reads the same
-// association, even after the default has been replaced.
 export async function ensureCaseProject(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -46,7 +41,6 @@ export async function ensureCaseProject(
 ): Promise<Result<CaseProjectPlacement, CaseProjectError>> {
   const scope = input.scope;
   const db = scope.database;
-  // One round trip: place the Case if it has no Project yet, then read where it is.
   const [, read] = await db.batch<{ projectId: unknown; revision: unknown }>([
     db
       .prepare(
@@ -113,11 +107,6 @@ export async function readDefaultProjectId(
   return row.projectId;
 }
 
-// Places the Case a member is about to create. Any active member may file
-// their own work in the default Project; another Project needs their access.
-// A null Project means the default. The caller's condition is the creation
-// predicate of the record written next in the same batch, so a Case that is
-// not created leaves no association behind.
 export function prepareMemberCaseProject(
   execution: OrganisationExecutionScope,
   input: Readonly<{
@@ -168,10 +157,6 @@ export function prepareMemberCaseProject(
 const DEFAULT_PROJECT_OF = (alias: string): string =>
   `(SELECT d.project_id FROM organisation_default_project d WHERE d.organisation_id = ${alias}.organisation_id)`;
 
-// Returns private chats to the Organisation's default Project: those in one
-// Project or in any, of one member or of all. The owner keeps the chat and it
-// stays private; later turns stop inheriting from the Project it left. The
-// guard is the caller's operation predicate, or null inside its own transaction.
 export function prepareReturnPrivateChatsToDefault(
   database: OrganisationQuerySource,
   input: Readonly<{
@@ -187,7 +172,6 @@ export function prepareReturnPrivateChatsToDefault(
 ): D1PreparedStatement[] {
   const guard = input.guard ?? { sql: "1 = 1", bindings: [] };
   return [
-    // Readers refetch a chat whose placement changed.
     database
       .prepare(
         `UPDATE portal_conversation SET revision = revision + 1
@@ -230,7 +214,6 @@ export function prepareReturnPrivateChatsToDefault(
   ];
 }
 
-/** Moves the chat directory of every member on, so that each reader fetches it again. */
 export function prepareChatDirectoryRevisionBump(
   database: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -242,18 +225,11 @@ export function prepareChatDirectoryRevisionBump(
     .bind(organisationId);
 }
 
-/** The Project of a Case, as one member may see it. */
 export type CaseProjectName = Readonly<{
   projectId: ProjectId;
-  /** Null when the member may not open the Project. */
   name: string | null;
 }>;
 
-/**
- * The Projects of these Cases, by Case id. A Case with no Project is not in
- * the answer. A member sees the name of the default Project, of their own
- * personal Projects and of the shared Projects that they are a member of.
- */
 export async function readCaseProjectNames(
   database: OrganisationQuerySource,
   reader: Readonly<{ organisationId: OrganisationId; userId: UserId }>,

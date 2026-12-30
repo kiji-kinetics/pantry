@@ -1,7 +1,3 @@
-// Plan 110, phase 5: a receipt photo that a member sends in Slack. The agent
-// reads the photo in its turn and stages the expense; the books keep the
-// photo as the document of the row that waits, so the one day of the Slack
-// attachment store no longer matters.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -61,8 +57,6 @@ it(
     const owner = { session: fixture.ownerSession };
     await activateOrganisation();
     await setSlackActorRole("operator");
-    // The owner turns the capability on and grants it to operators, as the
-    // Access page does.
     const enabled = await writeOrganisationCapabilityPolicy({
       scope: await requireOrganisationExecutionScope(env, ORGANISATION_ID),
       write: {
@@ -124,7 +118,6 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // A photo of an A4 receipt at 300 dpi: an original for the scanner rule.
     const receipt = photo(2_480, 3_508, 7);
     const milk = {
       bookDate: today,
@@ -165,9 +158,6 @@ it(
         .toBe(count);
     };
 
-    // 1. An operator sends the photo in Slack. The model sees the photo in
-    //    its turn, and the expense waits as a row with the photo as its
-    //    document and the line of who paid. Nothing is posted.
     await mention(
       "Ev_BOOKS_SLACK_1",
       "1787700000.000001",
@@ -216,8 +206,6 @@ it(
       mark: "original",
     });
 
-    // 2. The same photo again, under another name: no second row. The
-    //    answer names the row that waits.
     await mention(
       "Ev_BOOKS_SLACK_2",
       "1787700000.000002",
@@ -231,8 +219,6 @@ it(
       secondMonth.drafts.filter((each) => each.source.kind === "receipt"),
     ).toHaveLength(1);
 
-    // 3. A text file is no receipt: the books keep nothing, and the agent
-    //    learns that it can stage the expense without the file.
     await mention(
       "Ev_BOOKS_SLACK_3",
       "1787700000.000003",
@@ -245,8 +231,6 @@ it(
       secondMonth.drafts.length,
     );
 
-    // 4. The owner confirms the row on the Books page: the expense posts
-    //    with the photo, and the search finds the photo by its amount.
     const entry = await confirm(shop, owner, row.draftId, {
       bookDate: today,
       memo: "Milk for the café",
@@ -263,8 +247,6 @@ it(
     );
     expect(JSON.stringify(found.body)).toContain(documentId);
 
-    // 5. The photo after the confirm: the books answer that the expense is
-    //    already in them, and they add nothing.
     await mention(
       "Ev_BOOKS_SLACK_4",
       "1787700000.000004",
@@ -298,7 +280,6 @@ function slackFile(
   return { id, name, mimetype, bytes };
 }
 
-/** A member mentions Sous Chef in a new thread, with one file. */
 async function mention(
   eventId: string,
   ts: string,
@@ -331,11 +312,6 @@ async function mention(
   });
 }
 
-/**
- * A model that calls the Books tool with the arguments of the newest marker
- * of its thread, finds the tool first when the turn does not offer it, and
- * keeps each tool output by its marker.
- */
 function receiptModel(scripts: Readonly<Record<string, unknown>>) {
   const outputs: Record<string, string> = {};
   const recorded = { outputs, sawImage: false, requests: 0 };

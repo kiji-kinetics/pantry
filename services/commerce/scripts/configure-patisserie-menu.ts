@@ -1,9 +1,3 @@
-// The pâtisserie menu, recipes and supplier pack cost baseline of the demo shop
-// at shop.kiji.sh. Each bake is a finished good with its own stock and
-// batch recipe; each drink is made to order from a recipe whose ingredients and
-// cups are stocked at the café. Every item has a listed offer on the café sales
-// channel and one entry on the café menu. `attach:patisserie-photos` then
-// gives each product its photo.
 import {
   CommerceAdminClient,
   CommerceEntityPlaneClient,
@@ -17,7 +11,6 @@ type SetupArguments = Readonly<{
   merchantId: string;
   organisationId: string | undefined;
   stockDays: number;
-  /** Basis points of a tax that the listed prices include, such as 800. */
   includedTax: number | undefined;
   baseUrl: string;
   serviceToken: string;

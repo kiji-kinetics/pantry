@@ -32,7 +32,6 @@ type ChatDisplay = {
 export const ChatDisplayContext = React.createContext<ChatDisplay | null>(null);
 
 export function ChatFullscreenButton(props: {
-  /** Runs as the chat enters fullscreen, before it expands. */
   readonly onEnter?: () => void;
 }): React.ReactNode {
   const display = React.useContext(ChatDisplayContext);
@@ -64,8 +63,6 @@ function toggleChatDisplay(
   if (!display.fullscreen) onEnter?.();
   display.toggle();
 }
-// Expanding or collapsing swaps the workspace for the chat with a quick fade,
-// not a resize. The stage carries the mark until the fade ends.
 const DISPLAY_SWITCH_MS = 400;
 const displaySwitchTimers = new WeakMap<HTMLElement, number>();
 function markDisplaySwitch(element: HTMLElement | null): void {
@@ -99,7 +96,6 @@ type ChatUnderlayProps = {
   readonly chat: WorkspaceChat;
   readonly fullscreen: boolean;
   readonly setFullscreen: React.Dispatch<React.SetStateAction<boolean>>;
-  /** Keeps the workspace rail beside the chat in full screen. */
   readonly navigation: boolean;
 };
 
@@ -110,12 +106,9 @@ export function ChatUnderlay(props: ChatUnderlayProps): React.ReactNode {
     setFullscreen,
     open,
   ]);
-  // Opening, closing or expanding the chat resizes the workspace beside it.
   const shown = React.useRef({ open, fullscreen });
   const stage = React.useRef<HTMLDivElement>(null);
   const toggle = React.useCallback(() => {
-    // Mark the stage before the state changes, so that the styles of the
-    // new state start their transitions with the mark in place.
     markDisplaySwitch(stage.current);
     setFullscreen(toggleFullscreen);
   }, [setFullscreen]);

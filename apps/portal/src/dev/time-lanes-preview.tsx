@@ -28,11 +28,6 @@ import {
 import { AgentSchedulesPanel } from "@kiji-kinetics/area-organisation/ui/features/agent-schedules/route";
 import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 
-// Two timelines that reuse TimeLanes, with the sample café's Friday:
-// `?view=schedules` (Agents › Schedules) and `?view=payments` (Payments).
-// `?theme=dark` shows the dark theme. All of it is sample data. `?view=agents` runs the Agents page's Schedules tab itself
-// on sample answers of its two reads, the agents and the day's runs, for
-// today in this browser's time.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Time lanes preview is development-only.");
@@ -216,8 +211,6 @@ const PAYMENTS: readonly PaymentStep[] = [
   },
 ];
 
-/* ---------- the Schedules tab on sample reads ---------- */
-
 const TODAY = startOfDay(Date.now());
 
 const SNAPSHOT: AgentOperationsSnapshot = {
@@ -313,12 +306,9 @@ function sampleCase(
   };
 }
 
-/** The day's runs that the route gives: some readable, one withheld. */
 function sampleRuns(
   window: Readonly<{ from: number; to: number }>,
 ): ScheduleRunsDay {
-  // Each :30 of today that has passed ran the stock check, and each run is
-  // done, withheld from the reader or failed in turn.
   const runs: ScheduleRunsDay["runs"][number][] = [];
   if (window.from === TODAY)
     for (let at = TODAY + 30 * 60_000; at < Date.now(); at += 3_600_000) {
@@ -372,12 +362,9 @@ const SAMPLE_RUNS: BrainTransport = {
   operate: () => Promise.reject(new Error("The sample changes nothing.")),
 };
 
-/** The days before the sample's Friday that hold the same work again. */
 const EARLIER_DAYS = [1, 3, 9];
-/** With `quiet=1` the sample's Friday holds nothing, so the week opens. */
 const QUIET_TODAY = search.get("quiet") === "1";
 
-/** The sample day and its earlier copies, inside the period in view. */
 function across<Item>(
   items: readonly Item[],
   period: Readonly<{ from: number; to: number }>,
@@ -422,7 +409,6 @@ function Preview(): React.ReactNode {
       ...run,
       runId: `${run.runId}-${String(days)}`,
       at: run.at + by,
-      // An earlier day's run has finished.
       state: (run.state === "failed" || run.state === "ran"
         ? run.state
         : "done") as ScheduleRun["state"],

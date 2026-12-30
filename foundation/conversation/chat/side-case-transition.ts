@@ -1,18 +1,3 @@
-/**
- * The one writer of `side_case_proposal.status` (Refactor 15). The Portal
- * start and dismissal and the Slack start move a proposal only through
- * `writeSideCaseTransition`, which checks the move against
- * `SIDE_CASE_MACHINE` and writes it as a compare-and-set on the claim that
- * the caller read.
- *
- * A start holds a lease of `SIDE_CASE_START_LEASE_MS` from its claim. While
- * the lease holds, only the person who clicked Start continues it. When the
- * lease ends, the proposal reads as open again (or as expired after
- * `expires_at`): another person may start it, and in the Portal a person may
- * dismiss it. The person who clicked first still continues their own claim
- * until another claim replaces it. No alarm writes the release; the next
- * claim or dismissal writes over the lapsed start.
- */
 import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   machineTransition,
@@ -23,14 +8,12 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { SIDE_CASE_MACHINE } from "./side-case.machine";
 
-/** A start that did not finish in ten minutes lets go of its proposal. */
 export const SIDE_CASE_START_LEASE_MS = 10 * 60 * 1000;
 
 type SideCasePhase = MachineState<typeof SIDE_CASE_MACHINE>;
 
 type SideCaseSource = "portal_chat" | "slack_thread";
 
-/** The fields of a stored proposal that decide its phase. */
 type SideCaseRecord = Readonly<{
   proposalId: string;
   status: "open" | "starting" | "started" | "dismissed";
@@ -43,12 +26,7 @@ type SideCaseMove =
   | Readonly<{
       event: "claim";
       userId: string;
-      /** The Slack account of the person; null for a Portal start. */
       slackUserId: string | null;
-      /**
-       * The new chat of a Portal start. A Slack start keeps the thread that
-       * an earlier claim posted, so its destination is recorded later.
-       */
       destination: Readonly<{ conversationId: string; caseId: string }> | null;
     }>
   | Readonly<{ event: "start" }>
@@ -56,11 +34,9 @@ type SideCaseMove =
 
 type SideCaseTransitionError =
   | "side_case_transition_invalid"
-  /** The row changed since the caller read it; read it again and decide. */
   | "side_case_transition_stale"
   | "side_case_placement_conflict";
 
-/** The phase of a proposal at `now`, with the two read-time rules applied. */
 export function sideCasePhase(
   record: SideCaseRecord,
   now: number,
@@ -81,11 +57,6 @@ export function sideCasePhase(
   return phase;
 }
 
-/**
- * True when this person clicks Start on their own claim: the click continues
- * that claim and writes nothing, so a repeated start keeps the claim's time
- * and queues the same work.
- */
 export function continuesOwnClaim(
   record: SideCaseRecord,
   userId: string,
@@ -93,7 +64,6 @@ export function continuesOwnClaim(
   return record.status === "starting" && record.decidedByUserId === userId;
 }
 
-/** Writes one move of a proposal, checked against its machine. */
 export async function writeSideCaseTransition(
   execution: OrganisationExecutionScope,
   source: SideCaseSource,
@@ -101,8 +71,6 @@ export async function writeSideCaseTransition(
   move: SideCaseMove,
   now: number,
 ): Promise<Result<SideCasePhase, SideCaseTransitionError>> {
-  // A start that finishes after its lease, before another claim replaced
-  // it, is still the start of its claim: the compare-and-set proves that.
   const phase =
     move.event === "start" ? record.status : sideCasePhase(record, now);
   const allowed = machineTransition(SIDE_CASE_MACHINE, phase, move.event);
@@ -162,7 +130,6 @@ function changeOf(
     case "start":
       return { set: "status = 'started'", values: [] };
     case "dismiss":
-      // A dismissed Portal proposal names no new chat.
       return {
         set: `status = 'dismissed', decided_by_user_id = ?, decided_at = ?,
           destination_conversation_id = NULL, destination_case_id = NULL`,
@@ -189,11 +156,6 @@ export function placementBindings(execution: OrganisationExecutionScope) {
   ];
 }
 
-/**
- * Adds an open proposal from a Slack thread, while the source Case has fewer
- * than `openLimit` open proposals and the placement is active. A proposal
- * that exists stays.
- */
 export function prepareSlackSideCaseProposal(
   execution: OrganisationExecutionScope,
   input: Readonly<{
@@ -251,10 +213,6 @@ export function prepareSlackSideCaseProposal(
     );
 }
 
-/**
- * Records the new Slack thread of a proposal that a person started, while
- * the placement is active. A recorded destination stays.
- */
 export function prepareSlackSideCaseDestination(
   execution: OrganisationExecutionScope,
   input: Readonly<{

@@ -2,15 +2,6 @@ import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * Persistence for what a supplier is owed and where they are paid.
- *
- * Two invariants live in the schema rather than here, because they are the ones
- * that cost real money if a caller forgets them: committed money can never
- * exceed what is owed, and the person who wrote a supplier's bank details can
- * never be the one who activates them.
- */
-
 export type SupplierPayableRow = Readonly<{
   payableId: string;
   merchantId: string;
@@ -25,13 +16,6 @@ export type SupplierPayableRow = Readonly<{
   payableJson: string;
 }>;
 
-/**
- * Write a payable at an exact revision.
- *
- * The revision is a compare-and-set: two concurrent payouts allocating against
- * the same payable cannot both win, which is what stops a supplier being
- * committed twice for one invoice.
- */
 export async function writeSupplierPayable(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -147,13 +131,6 @@ type RawSupplierDestination = SupplierDestinationFacts &
     activatedBy: string | null;
   }>;
 
-/**
- * Record a destination revision.
- *
- * Revisions are immutable once written, so this only ever inserts. Editing bank
- * details is a new revision by construction, which is what lets an approved
- * payout hold a revision id and be certain the account cannot change under it.
- */
 export async function proposeSupplierDestinationRevision(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -252,7 +229,6 @@ export async function activateSupplierDestinationRevision(
   return activated?.meta.changes === 1;
 }
 
-/** The account a supplier is currently paid to, if one is active. */
 export async function readActiveSupplierDestination(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -268,12 +244,6 @@ export async function readActiveSupplierDestination(
   return destination?.state === "active" ? destination : undefined;
 }
 
-/**
- * One exact revision, active or not.
- *
- * A payout reads the revision it was approved against, never whatever is active
- * now — otherwise retiring an account would re-point an approved payout.
- */
 export async function readSupplierDestinationRevision(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

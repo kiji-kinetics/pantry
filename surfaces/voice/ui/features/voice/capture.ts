@@ -1,14 +1,7 @@
-/**
- * The microphone, the 16 kHz audio graph and the listening worker of voice
- * control (Plan 82). The session uses them, and so does the Plan 82C recorder
- * of real commands (`voice-recorder.html`), so that a recording passes through
- * the same browser settings and the same capture as a command.
- */
 import type { VoiceWorkerEvent } from "./worker-protocol";
 
 export const VOICE_SAMPLE_RATE = 16_000;
 
-/** The microphone as voice control opens it. Noise suppression stays off: it cuts quiet words. */
 export function openVoiceMicrophone(
   microphone: string | null,
 ): Promise<MediaStream> {
@@ -30,7 +23,6 @@ export function newVoiceAudio(): AudioContext {
   });
 }
 
-/** The capture node, with the microphone in and a silent path out, so that the graph runs. */
 export async function connectVoiceMicrophone(
   audio: AudioContext,
   stream: MediaStream,
@@ -46,14 +38,9 @@ export async function connectVoiceMicrophone(
   return capture;
 }
 
-/** Quiet room and near voice, in dBFS: the ends of the meter's 0 to 1. */
 const METER_FLOOR_DB = -50;
 const METER_TOP_DB = -12;
 
-/**
- * The microphone's loudness now, from 0 to 1, for the wave while a command is
- * heard. It reads the last 32 ms on this device and keeps nothing.
- */
 export function voiceLevelMeter(
   audio: AudioContext,
   stream: MediaStream,
@@ -78,10 +65,6 @@ export function newVoiceWorker(): Worker {
   });
 }
 
-/**
- * Waits until the worker has its models, and then gives it the capture's
- * audio. Each later event goes to `accept`.
- */
 export async function startVoiceWorker(
   worker: Worker,
   capture: AudioWorkletNode,
@@ -106,7 +89,6 @@ export async function startVoiceWorker(
   capture.port.postMessage({ port: channel.port2 }, [channel.port2]);
 }
 
-/** A short beep: 880 Hz when a capture starts, 660 Hz when it ends, 440 Hz twice when nothing goes. */
 export function playVoiceTone(
   audio: AudioContext,
   frequency: number,

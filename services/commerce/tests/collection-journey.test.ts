@@ -1,8 +1,3 @@
-// Plan 76A step 6: staff make a manual collection and an automated one
-// ("tag is gift, price under 3,000"). Catalog edits change the automated
-// members under the edit's own receipt; a buyer reads both in order and in
-// pages; an archived product leaves both. Set COLLECTION_ARTIFACT_DIR to keep
-// the run's evidence; the file repeats byte for byte for the same commit.
 import type {
   CreateCommerceCollectionV1,
   CommerceAdminClient,
@@ -70,7 +65,6 @@ async function collectionsFollowTheCatalog(): Promise<void> {
         },
       }),
     ).toMatchObject({ outcome: "applied" });
-    // A handle names one collection.
     expect(
       await staff.create("collection_again", "staff-picks", "title", {
         kind: "manual",
@@ -81,8 +75,6 @@ async function collectionsFollowTheCatalog(): Promise<void> {
     expect(await shopper.handles()).toEqual(["gifts-under-3000", "staff-picks"]);
     expect(await shopper.titles("gifts-under-3000")).toEqual([]);
 
-    // Staff tag the three gifts. Each tag edit is one receipt, and the
-    // automated members change with it.
     for (const [productId] of GIFTS) {
       const revision = await staff.revisionOf();
       const edit = await staff.updateProduct(productId, { tags: ["gift"] });
@@ -91,9 +83,7 @@ async function collectionsFollowTheCatalog(): Promise<void> {
         receipt: { commandKind: "update_product", merchantRevision: revision + 1 },
       });
     }
-    // Price ascending, and the hamper is above the limit.
     expect(await shopper.titles("gifts-under-3000")).toEqual(["Gift box", "Gift tin"]);
-    // Pages of one product.
     const first = await shopper.page("gifts-under-3000", { limit: 1 });
     expect(first.products.map((product) => product.title)).toEqual(["Gift box"]);
     const second = await shopper.page("gifts-under-3000", {
@@ -102,7 +92,6 @@ async function collectionsFollowTheCatalog(): Promise<void> {
     });
     expect(second.products.map((product) => product.title)).toEqual(["Gift tin"]);
     expect(second.nextCursor).toBeNull();
-    // The manual collection keeps the staff order; a price filter applies.
     expect(await shopper.titles("staff-picks")).toEqual([
       "Gift hamper",
       "Gift box",
@@ -117,14 +106,12 @@ async function collectionsFollowTheCatalog(): Promise<void> {
       ["Loose leaf tea", 1_200],
     ]);
 
-    // The tin's price rises above the limit; it leaves the automated list.
     expect(await staff.updateOffer("offer_gift_tin", 1, jpy(3_200))).toMatchObject({
       outcome: "applied",
       receipt: { commandKind: "update_offer" },
     });
     expect(await shopper.titles("gifts-under-3000")).toEqual(["Gift box"]);
 
-    // The box is archived; it leaves both collections.
     await staff.updateProduct("product_gift_box", { status: "archived" });
     expect(await shopper.titles("gifts-under-3000")).toEqual([]);
     expect(await shopper.titles("staff-picks")).toEqual(["Gift hamper", "Loose leaf tea"]);
@@ -135,7 +122,6 @@ async function collectionsFollowTheCatalog(): Promise<void> {
       ["gifts-under-3000", []],
       ["staff-picks", ["product_gift_hamper", "product_gift_box", PRODUCT]],
     ]);
-    // The event feed shows each change once, under its own command.
     const kinds = (await required(admin.readEvents(merchantId, { limit: 200 }))).events
       .map((event) => event.kind)
       .filter((kind) => kind.startsWith("collection.") || kind === "product.updated");

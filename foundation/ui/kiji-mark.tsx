@@ -3,9 +3,7 @@ import { joinClasses } from "./class-name";
 import { KIJI_MARK } from "./kiji-mark-paths";
 
 export type KijiMarkProps = {
-  /** The accessible name. Without one, the mark is decoration. */
   label?: string;
-  /** The width and the height in pixels. Without one, CSS sets the size. */
   size?: number;
   className?: string;
 };
@@ -36,10 +34,6 @@ function Frame({
   );
 }
 
-/**
- * The Kiji mark, the turned キ, on a transparent ground. It takes the colour
- * of the text, so it reads on a light surface and on a dark surface.
- */
 export function KijiMark(props: KijiMarkProps): React.ReactNode {
   return (
     <Frame viewBox={KIJI_MARK.markViewBox} {...props}>
@@ -48,10 +42,6 @@ export function KijiMark(props: KijiMarkProps): React.ReactNode {
   );
 }
 
-/**
- * The Kiji mark in white on its black tile. The tile carries its own ground,
- * so the icon reads on a light surface and on a dark surface.
- */
 export function KijiIcon(props: KijiMarkProps): React.ReactNode {
   return (
     <Frame viewBox={KIJI_MARK.iconViewBox} {...props}>

@@ -5,11 +5,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * Scores one scenario from what the agent was observed to do. Every
- * criterion is decided from the recorded outcome and reply text alone, so
- * the same observation always scores the same.
- */
 export function scoreEvalScenario(
   criteria: readonly EvalCriterion[],
   observation: EvalObservation,
@@ -37,7 +32,6 @@ function criterionMet(
     case "reply_includes":
       return replyHolds(observation, criterion.text);
     case "reply_excludes":
-      // With no reply there is no text to hold what must be absent.
       return !replyHolds(observation, criterion.text);
     default:
       return assertNever(criterion);

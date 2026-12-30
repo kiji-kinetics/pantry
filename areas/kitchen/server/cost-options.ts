@@ -1,8 +1,3 @@
-// Plan 108 phase 3: the options of each product for Costs & margins, from the
-// stock snapshot that the overview reads already. A product has the groups
-// that the active entries of the published menus pin, at the pinned
-// revisions, with each option's price change and stock adjustments. A draft
-// or archived menu sells nothing, so its groups do not count.
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import {
   calculateProductOptions,
@@ -14,7 +9,6 @@ import type { CostsOption } from "./reads/costs-view";
 
 type Group = CostProductOptions["groups"][number];
 
-/** The options of each product that a live menu entry sells; none without groups. */
 export function costProductOptions(
   snapshot: CommerceStockSnapshot,
 ): CostProductOptions[] {
@@ -75,7 +69,6 @@ export function costProductOptions(
   );
 }
 
-/** The newest revision of each menu. */
 function latestMenus<
   Menu extends Readonly<{
     menuId: string;
@@ -92,10 +85,6 @@ function latestMenus<
   return [...latest.values()];
 }
 
-/**
- * The options of one product for costs_read, as the product drawer shows
- * them, with the same calculation; nothing when the product has none.
- */
 export function costReadOptions(
   options: readonly CostProductOptions[] | undefined,
   productId: string,

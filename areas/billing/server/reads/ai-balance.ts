@@ -15,10 +15,8 @@ import { Type } from "typebox";
 import { aiBalanceView } from "../views/ai-balance-view";
 import { readShopWallet, type ShopWalletEnv } from "../wallet/shop-wallet";
 
-/** A shop that buys credits often has some amounts. The sums have all of them. */
 const MOST_AMOUNTS = 10;
 
-/** What the shop has left for Kiji AI. The owner and an admin see it. */
 export const aiBalanceRead = defineRead({
   id: "ai_balance.read",
   title: { en: "Balance of Kiji AI", ja: "Kiji AI の残高" },

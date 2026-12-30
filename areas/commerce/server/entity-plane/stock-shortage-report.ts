@@ -10,18 +10,10 @@ import {
 } from "./merchant-reports";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The record type whose read grant covers the stock shortage report. */
 export const STOCK_SHORTAGE_SOURCE_TYPE = "inventory_position";
 
-/**
- * Counts the stock rows that are low or out, from the same snapshot and the
- * same rule as the Products and Ingredients pages, so that the agent and the
- * pages give one number. An item with no stock at all counts, with or without a
- * reorder point.
- */
 export async function readBoundStockShortages(
   input: Readonly<{
-    /** A client scoped to the Organisation, so Commerce checks the tenant. */
     client: CommerceAdminClient;
     merchantId: string;
     now: string;

@@ -1,22 +1,4 @@
 async (page) => {
-  // Permission prompts minimize into toasts (the Portal's Sonner stack).
-  //
-  // The owner asks a private Portal chat to add a section to the shared menu.
-  // Menu editing is off for the workspace, so the run pauses on a capability
-  // permission request and the chat opens its prompt. The owner minimizes it
-  // into a toast, the page stays usable, and the toast grows back into the
-  // modal. Allow then shrinks the modal into the toast by itself: the toast
-  // shows the loading state, then the success. The run continues, and the
-  // IFC exit check holds the edit, because the chat is private: the held
-  // step opens its own prompt (Plan 27C), which takes the same path. After
-  // the owner allows it and asks again, the menu has the new section.
-  //
-  // A second part on the component preview proves that two prompts stack as
-  // two toasts, and that reduced motion fades without a morph.
-  //
-  // Setup: POST /test/setup-menu. The model provider is simulated: it answers
-  // with the next tool call of a fixed script. Pantry and the Portal produce
-  // every outcome that this journey asserts.
   const WORKER = "http://127.0.0.1:8881";
   const PORTAL = "http://127.0.0.1:3181";
   const MENU = "Turn on menu editing, then add a Coffee section.";
@@ -43,7 +25,6 @@ async (page) => {
     await composer.fill(text);
     await composer.press("Enter");
   }
-  // What Pantry answered to each tool call of the simulated model.
   async function toolResults(turn) {
     const model = await (await page.request.get(`${WORKER}/test/model`)).json();
     return model.modelRequests
@@ -52,12 +33,8 @@ async (page) => {
   }
   const openDialog = () =>
     page.locator("dialog.permission-request-dialog[open]");
-  // The toasts in Sonner's stack; a morph's copy is not one.
   const toasts = () => page.locator("[data-sonner-toast] [data-prompt-toast]");
 
-  // The page records what the person sees, frame by frame: each frame of a
-  // morph surface, each change of a toast, and each open or close of a
-  // prompt. The timeline is the repeatable artifact of the motion.
   async function installRecorder() {
     await page.evaluate(() => {
       if (window.__promptTimeline !== undefined) return;
@@ -138,7 +115,6 @@ async (page) => {
       });
     }, label);
 
-  /** The morph frames between the last two marks of the timeline. */
   async function lastMorph() {
     return page.evaluate(() => {
       const timeline = window.__promptTimeline;
@@ -189,10 +165,6 @@ async (page) => {
     );
   }
 
-  /**
-   * Minimize, the page stays usable, maximize: the same checks for every
-   * prompt. Returns the toast's control.
-   */
   async function minimizeAndMaximize(label, title) {
     const dialog = openDialog();
     const card = dialog.locator(".permission-request");
@@ -237,7 +209,6 @@ async (page) => {
       `${label}: focus moved to the toast`,
       await focusIn("[data-prompt-toast]"),
     );
-    // The page is usable: no modal holds it, and the composer takes text.
     const composer = page.getByPlaceholder(/^Ask anything/u);
     await composer.fill("The page still works");
     check(
@@ -273,13 +244,7 @@ async (page) => {
     await capture(`${label}-03-maximized`);
   }
 
-  /**
-   * Allow minimizes the modal by itself; the toast shows the loading state,
-   * then `success`.
-   */
   async function allowIntoToast(label, title, success, decisionUrl) {
-    // The Worker answers in milliseconds; a held response keeps the loading
-    // state long enough to see. The answer itself is the Worker's.
     let release = () => undefined;
     const held = new Promise((resolve) => {
       release = resolve;
@@ -325,7 +290,6 @@ async (page) => {
         (element) => element.closest('[aria-live="polite"]') !== null,
       ),
     );
-    // The new tone's text fades in over the smooth spring (340 ms).
     await page.waitForTimeout(450);
     await capture(`${label}-05-success`);
     await page.unroute(decisionUrl);
@@ -339,7 +303,6 @@ async (page) => {
     const owner = await session.json();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    // Menu editing stays off, so the agent's edit asks for it.
     await page.goto(
       `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}&access=live`,
     );
@@ -348,7 +311,6 @@ async (page) => {
       .waitFor({ timeout: 60_000 });
     await installRecorder();
 
-    // 1. The capability permission request of the paused run.
     await ask(MENU);
     await openDialog().waitFor({ timeout: 60_000 });
     const capabilityTitle = await openDialog()
@@ -368,8 +330,6 @@ async (page) => {
       /\/(?:conversations\/[^/]+\/permission|permission-requests\/[^/]+\/decision)$/u,
     );
 
-    // 2. The run continues; the exit check holds the private chat's edit and
-    //    opens the IFC prompt of the held step.
     const heldTitle = "Sous Chef wants to do one step";
     await page
       .locator("dialog.permission-request-dialog[open]")
@@ -389,7 +349,6 @@ async (page) => {
       "Request allowed",
       /\/held-outputs\/[^/]+\/decision$/u,
     );
-    // A settled toast closes by itself, and its prompt closes with it.
     await toasts().first().waitFor({ state: "detached", timeout: 15_000 });
     check(
       "The settled toasts closed by themselves",
@@ -397,7 +356,6 @@ async (page) => {
     );
     check("No prompt reopened", (await openDialog().count()) === 0);
 
-    // 3. The owner asks again; the allowed step runs once.
     await ask(AGAIN);
     await page.getByText(ANSWER, { exact: true }).waitFor({ timeout: 60_000 });
     const ran = await toolResults("menu-allowed");
@@ -410,7 +368,6 @@ async (page) => {
     await capture("06-section-added");
     const timeline = await page.evaluate(() => window.__promptTimeline);
 
-    // 4. Two prompts at once stack as two toasts; reduced motion fades.
     await page.goto(`${PORTAL}/permission-request-preview.html`);
     await installRecorder();
     for (const label of ["Open permission dialog", "Open compact dialog"]) {
@@ -432,7 +389,6 @@ async (page) => {
     check("Two prompts stack as two toasts", (await toasts().count()) === 2);
     await capture("stack-01-two-toasts");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    // In Sonner's folded stack the newest toast is in front.
     await page
       .locator(
         '[data-sonner-toast][data-front="true"] button.prompt-toast-body',

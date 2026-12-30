@@ -8,7 +8,6 @@ import type {
   AgentResponsibilityScopePublicationEvidence,
 } from "../agent-operations";
 
-/** Why a published resource reference was refused. */
 export type PublishedResourceBoundaryError =
   | Readonly<{
       readonly code:
@@ -24,29 +23,18 @@ export type PublishedResourceBoundaryError =
       readonly actual: number;
     }>;
 
-/**
- * The commerce parts of a responsibility scope of an agent area: the
- * checks of the commerce references that a scope names, the read of their
- * published evidence from the commerce engine, and the match of the
- * evidence with the scope. Commerce owns the records, so it gives the
- * implementation, and the Worker registers it (`worker-ports.ts`).
- */
 export type ResponsibilityScopeCommerce = Readonly<{
-  /** The relationship of a scope, or null when it is not one. */
   parseRelationship(
     raw: unknown,
   ): Variant<AgentResponsibilityScope, "relationship">["relationship"] | null;
-  /** The list entry of a scope, or null when it is not one. */
   parseListEntry(
     raw: unknown,
   ): Variant<AgentResponsibilityScope, "commerce_list_entry">["entry"] | null;
-  /** The graph query of a saved selector, or null when it is not one. */
   parseSelectorQuery(
     raw: unknown,
   ):
     | Variant<AgentResponsibilityScope, "saved_selector">["selector"]["query"]
     | null;
-  /** Reads the published evidence of the records that a scope names. */
   resolvePublishedScope(
     input: Readonly<{
       env: Env;
@@ -60,7 +48,6 @@ export type ResponsibilityScopeCommerce = Readonly<{
       PublishedResourceBoundaryError
     >
   >;
-  /** Whether the published evidence names the records of the scope. */
   evidenceMatchesScope(
     scope: AgentResponsibilityScope,
     evidence: AgentResponsibilityScopePublicationEvidence,

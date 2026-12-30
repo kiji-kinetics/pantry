@@ -19,34 +19,13 @@ import {
   type PresenceClientMessage,
 } from "./presence-frames.ts";
 
-/**
- * The sync protocol of one shared document room: the same nine message kinds
- * for every document that uses it (Refactor 10, step 5). A document package
- * gives its protocol id, its frame limit, its selection check, its document
- * codecs and the metadata of its sync response; the frames stay byte for byte
- * as each package wrote them. A package can add fields to some server
- * messages, and server kinds without fields.
- *
- * A package reaches this file through `syncProtocol` of its shared document
- * (`shared-doc.ts`), which gives the document codecs and each failure code.
- */
-
-/** The room metadata of a sync response when a package names none. */
 export type SyncDocumentRevision = Readonly<{ documentRevision: number }>;
 
-/**
- * Fields that a package adds to a message, in this order on the wire, and the
- * check of their values in a received frame.
- */
 export type SyncMessageFields = Readonly<{
   fields: readonly string[];
   isValid: (raw: Readonly<Record<string, unknown>>) => boolean;
 }>;
 
-/**
- * The room fields of a sync response, between `missingUpdate` and `access`,
- * in this order on the wire.
- */
 type SyncRoomMetadata = SyncMessageFields;
 
 const DOCUMENT_REVISION: SyncRoomMetadata = {
@@ -61,24 +40,14 @@ const AGENTS: SyncMessageFields = {
   isValid: (raw) => isCollaborationAgentActivities(raw.agents),
 };
 
-/**
- * The types of what a package adds to the server messages. A part without
- * added fields is `unknown`.
- */
 export type SyncServerExtension = Readonly<{
-  /** Fields after `sessionId` in a sync response. */
   syncResponse: unknown;
-  /** Fields after `updateId` in an accepted update. */
   updateAccepted: unknown;
-  /** Fields after `update` in a broadcast update. */
   updateBroadcast: unknown;
-  /** Fields after `participants` in a presence frame. */
   presence: unknown;
-  /** The server kinds without fields. */
   signal: string;
 }>;
 
-/** The server messages of a package that adds nothing. */
 export type SyncBaseExtension = Readonly<{
   syncResponse: unknown;
   updateAccepted: unknown;
@@ -91,7 +60,6 @@ type SyncSignal<Kind extends string> = Kind extends string
   ? Readonly<{ kind: Kind }>
   : never;
 
-/** The failures that the room itself adds to a document's own failures. */
 type SyncRoomFailureCode =
   "invalid_message" | "access_revoked" | "storage_unavailable" | "room_full";
 
@@ -102,7 +70,6 @@ export type SyncParsed<T, Code extends string> =
   | Readonly<{ ok: true; value: T; error?: never }>
   | Readonly<{ ok: false; error: Readonly<{ code: Code }>; value?: never }>;
 
-/** A document encoding that a frame carries as base64. */
 type Encoded = { encode(): Uint8Array };
 
 export type SyncClientMessage<Selection, StateVector, Update> =
@@ -148,29 +115,18 @@ export type SyncProtocolSpec<
 > = Readonly<{
   protocol: string;
   frameLimit: number;
-  /** The name in the message of an encode branch that cannot happen. */
   label: string;
   isSelection: (value: unknown) => value is Selection | null;
   parseStateVector: (
     bytes: Uint8Array,
   ) => SyncParsed<StateVector, DocumentCode>;
   parseUpdate: (bytes: Uint8Array) => SyncParsed<Update, DocumentCode>;
-  /**
-   * Every code of the document's own failures, and any room failure that the
-   * package adds, for the failure frame.
-   */
   documentFailureCodes: readonly DocumentCode[];
-  /** The room fields of the sync response. Default: `documentRevision`. */
   roomMetadata?: SyncRoomMetadata;
-  /** Fields after `sessionId` in a sync response. Default: none. */
   syncResponseFields?: SyncMessageFields;
-  /** Fields after `updateId` in an accepted update. Default: none. */
   updateAcceptedFields?: SyncMessageFields;
-  /** Fields after `update` in a broadcast update. Default: none. */
   updateBroadcastFields?: SyncMessageFields;
-  /** Fields after `participants` in a presence frame. Default: `agents`. */
   presenceFields?: SyncMessageFields;
-  /** The server kinds without fields. Default: none. */
   signals?: readonly Extension["signal"][];
 }>;
 

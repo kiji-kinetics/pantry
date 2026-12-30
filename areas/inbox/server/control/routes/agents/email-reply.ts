@@ -47,13 +47,6 @@ import {
 
 const EMAIL_REVIEW_QUEUE_LIMIT = 100;
 
-/**
- * The approval queue stores identifiers and lifecycle only. Recipients,
- * subjects, and bodies stay in Gmail, so the queue never becomes a durable
- * copy of message content. The single-proposal preview fetches the draft just
- * in time. For a reply that waits, the queue fetches the sender, subject and
- * time of the mail that it answers, as far as the person may read the mailbox.
- */
 export async function handleEmailReviewQueue(
   request: Request,
   env: Env,
@@ -417,8 +410,6 @@ export async function handleEmailReply(
     });
     if (!challengeValid)
       return controlError("email_reply_challenge_stale", 409);
-    // Plan 40D: a send sends the saved Gmail version, so a shared draft with
-    // unsaved text, or saved as another version, must be saved first.
     const draftActor = await mailReplyDraftActor(
       env,
       authorized.organisationId,
@@ -430,7 +421,6 @@ export async function handleEmailReply(
       proposalId: projection.proposalId,
       version: body.version,
     });
-    // An Organisation whose Actor holds no state has no shared draft.
     if (
       !draftCheck.ok &&
       draftCheck.error.code !== "organisation_not_initialized"

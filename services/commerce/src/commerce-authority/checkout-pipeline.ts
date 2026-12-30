@@ -1,9 +1,3 @@
-// The checkout pipeline's shared stages (Plan 77 step 2). Pickup and
-// shipping checkouts price their lines in their own way, then run the same
-// stages in the same order: discounts off the lines, tax and shipping on what
-// is left, the total, and stored value against the total. Each stage returns
-// its part of the quote and the holds that it takes. A stage whose plugin the
-// merchant paused (step 3) takes nothing and holds nothing.
 import type { CommerceResourcesV1 } from "@kiji-kinetics/commerce-client";
 import type {
   CheckoutQuoteSnapshot,
@@ -31,16 +25,13 @@ type StageResult<T> =
   | Readonly<{ kind: "rejected"; field: string }>;
 
 type DiscountStage = Readonly<{
-  /** The lines with each discount taken off its line total. */
   lines: readonly QuoteLine[];
   discountTotal: number;
   holds: readonly DiscountHold[];
-  /** The discount that gives free shipping, if one applies. */
   freeShippingId: string | null;
   customerId: string | null;
 }>;
 
-/** Discounts come off the lines before tax, so tax is on what is paid. */
 export function discountStage(
   database: CommerceDatabase,
   merchantId: string,
@@ -49,7 +40,6 @@ export function discountStage(
     request: CheckoutDiscountRequest | undefined;
     at: string;
     currency: string;
-    /** Where the order ships; absent at a pickup and at the counter. */
     destinationCountry?: string;
     lines: readonly QuoteLine[];
     variants: CommerceResourcesV1["variants"];
@@ -114,22 +104,16 @@ export function discountStage(
 
 type DiscountAndTaxStage = DiscountStage &
   Readonly<{
-    /** The line totals after the discounts. */
     subtotal: number;
     tax: number;
     total: number;
   }>;
 
-/**
- * The discount stage, then tax on what is left. The counter and the online
- * pickup run them in this order.
- */
 export function discountAndTaxStage(
   database: CommerceDatabase,
   merchantId: string,
   input: Parameters<typeof discountStage>[2] &
     Readonly<{
-      /** The line totals before the discounts. */
       subtotal: number;
       tax: Parameters<typeof storefrontPercentageTax>[1];
     }>,
@@ -152,11 +136,9 @@ export function discountAndTaxStage(
 
 type StoredValueStage = Readonly<{
   tenders: readonly CheckoutStoredValueTender[];
-  /** The quote's stored value part, when an account pays. */
   quote: CheckoutQuoteSnapshot["storedValue"];
 }>;
 
-/** Gift cards and store credit pay the taxed total; they are not discounts. */
 export function storedValueStage(
   database: CommerceDatabase,
   merchantId: string,

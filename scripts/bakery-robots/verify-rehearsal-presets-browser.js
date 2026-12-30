@@ -1,6 +1,3 @@
-// Plan 42F F1c: the single-skill examples open as rehearsal presets on the
-// production scheduler, and Financier + robot opens as a one-batch production
-// preset. Run with the Playwright CLI.
 const presetBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 const presetEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan42f-rehearsal-presets";
@@ -54,7 +51,6 @@ async function verifyRehearsalPresetsBrowser(page) {
     await presetNotice(page, `${name} opened from its recorded result.`);
     await presetRunStatus(page, "Every native operation has a result", 10000);
     if (name === "Table to rack") {
-      // Run in browser clears accepted results and reruns in browser MuJoCo directly.
       await page
         .getByRole("button", { name: "Run in browser", exact: true })
         .click();
@@ -66,8 +62,6 @@ async function verifyRehearsalPresetsBrowser(page) {
   }
   await page.screenshot({ path: `${presetEvidence}/oven-table-rack.png` });
 
-  // Clearing the chain's results reruns loading, retrieval and racking in
-  // browser MuJoCo from the same first request.
   await page
     .getByRole("button", { name: "Clear tray A results", exact: true })
     .click();
@@ -98,7 +92,6 @@ async function verifyRehearsalPresetsBrowser(page) {
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await page.screenshot({ path: `${presetEvidence}/chain-timeline.png` });
 
-  // Financier + robot: one batch of one tray on the production scheduler.
   await backToExamples(page);
   await page.getByRole("button", { name: /^Financier \+ robot/ }).click();
   await presetNotice(page, "Financier + robot prepared");

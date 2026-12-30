@@ -7,15 +7,6 @@ import {
   readPublishedPointOfSaleConfiguration,
 } from "./point-of-sale-configuration-persistence.ts";
 
-/**
- * Publication of the policy a counter sells under.
- *
- * A counter's policy is published, not drafted and staged: there is one
- * authority per Pantry location and it is either in force or it is not. The
- * revision ladder is what makes republishing safe — a sale pins the revision it
- * was rung up under, so changing the counter's prices or tax cannot move a sale
- * that has already been accepted.
- */
 type PointOfSaleConfigurationError =
   | Readonly<{ code: "invalid_configuration"; field: string }>
   | Readonly<{ code: "merchant_not_found"; merchantId: string }>
@@ -31,15 +22,9 @@ export type PointOfSaleConfigurationResult<TValue> =
 
 export type PublishPointOfSaleConfiguration = Readonly<{
   merchantId: string;
-  /**
-   * The revision the caller believes is published, or null when publishing a
-   * counter's first policy. A caller that has not seen the current revision
-   * cannot replace it.
-   */
   expectedRevision: number | null;
   publishedAt: string;
   publishedBy: string;
-  /** Everything except revision and lifecycle, which this service assigns. */
   configuration: Readonly<Record<string, unknown>>;
 }>;
 
@@ -69,7 +54,6 @@ export class PointOfSaleConfigurationService {
     );
   }
 
-  /** Every counter this merchant currently sells through. */
   listPublished(merchantId: string): readonly PointOfSaleConfiguration[] {
     const rows = this.#database
       .prepare(
@@ -127,9 +111,6 @@ function publishTransaction(
     };
   }
 
-  // Revision and lifecycle are assigned here, never accepted from the caller: a
-  // caller that could name its own revision could publish underneath a sale
-  // that had already pinned one.
   let configuration: PointOfSaleConfiguration;
   try {
     configuration = parsePointOfSaleConfiguration({

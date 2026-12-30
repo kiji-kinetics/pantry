@@ -1,10 +1,3 @@
-// The purge of an Organisation closes its Commerce merchants (Refactor 15,
-// refactor 11). Without the close, the API keys, the outbound webhook
-// subscriptions and the Square links that the Organisation set up stay live
-// after the Organisation is gone. The purge runs this before its
-// D1 batch, which erases the merchant bindings. A purge that stops between
-// the two finds the same merchants again, and a repeated close changes
-// nothing.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -31,7 +24,6 @@ export async function closeOrganisationCommerceMerchants(
   let closed = 0;
   for (const { merchantId } of bindings.results) {
     const result = await commerceEngine.closeMerchant(merchantId);
-    // A merchant that Commerce never made has nothing to close.
     if (result.ok) closed += 1;
     else if (result.error.kind !== "http" || result.error.status !== 404)
       throw new Error("commerce_merchant_not_closed");

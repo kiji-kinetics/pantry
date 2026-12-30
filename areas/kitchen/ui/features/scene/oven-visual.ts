@@ -16,9 +16,7 @@ export type OvenVisual = {
   readonly steamWisps: readonly THREE.Sprite[];
 };
 
-function noopRaycast(): void {
-  /* Vapour wisps never intercept pointer rays. */
-}
+function noopRaycast(): void {}
 
 export function buildSteamPlumeGroup(
   name: string,
@@ -96,10 +94,6 @@ export function updateSteamPlumeGroup(
   }
 }
 
-/**
- * Takes the 400 × 300 mm tray out of a loaded Maruzen MBCO-4ME model, which
- * holds one on rail 2. A scene that moves its own trays clones it or disposes it.
- */
 export function takeOvenTray(root: THREE.Object3D): THREE.Object3D | null {
   const tray = root.getObjectByName("mbco4_tray");
   if (tray === undefined) return null;
@@ -181,7 +175,6 @@ export function updateOvenVisual(
   reducedMotion = false,
 ): void {
   oven.door.rotation.y = -opening * THREE.MathUtils.degToRad(100);
-  // An illustrative release gesture; latch mechanics are outside scheduler playback.
   oven.handle.rotation.z = 0.35 * Math.sin(opening * Math.PI);
   for (const readout of oven.readouts) {
     readout.material.color.copy(readout.color);

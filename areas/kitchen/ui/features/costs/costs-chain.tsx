@@ -12,10 +12,6 @@ import {
 } from "./costs-presence";
 import "./costs-chain.css";
 
-/**
- * The four stages of Costs & margins (Plan 109). Each stage owns one or more
- * sheets of the workbook; a step of the chain opens a stage at its first sheet.
- */
 export type CostsStage = "ingredients" | "recipes" | "prices" | "profit";
 
 const STAGE_TABS: Readonly<Record<CostsStage, readonly CostsSheetTab[]>> = {
@@ -37,7 +33,6 @@ export function stageOfTab(tab: CostsSheetTab): CostsStage {
   return "prices";
 }
 
-/** The sheets of a stage, in the order of its view switch. */
 export function stageTabs(stage: CostsStage): readonly CostsSheetTab[] {
   return STAGE_TABS[stage];
 }
@@ -78,11 +73,9 @@ export function CostsChainStrip(
     tab: CostsSheetTab;
     calculation: BakeryCostCalculation;
     supplyCount: number;
-    /** The suppliers that the pack prices name. */
     supplierCount: number;
     recipeCount: number;
     presence: CostsPresenceIndex;
-    /** Shows on the Profit step when a cash week falls below zero. */
     profitAlert: string | null;
     onSelectTab: (tab: CostsSheetTab) => void;
   }>,
@@ -97,8 +90,6 @@ export function CostsChainStrip(
   const active = stageOfTab(props.tab);
   const missing = summary.missingSupplyCostCount;
 
-  // Each stage shows one number. Its other facts are its hover text; a
-  // warning (a supply with no price, a cash shortfall) also shows in the row.
   const cards: Readonly<
     Record<
       CostsStage,
@@ -179,7 +170,6 @@ export function CostsChainStrip(
   );
 }
 
-/** The view switch of a stage with more than one view. */
 export function CostsStageViews<View extends string>(
   props: Readonly<{
     views: readonly View[];

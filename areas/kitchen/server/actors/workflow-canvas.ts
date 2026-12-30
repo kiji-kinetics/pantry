@@ -63,7 +63,6 @@ export function createWorkflowCanvasProtocol(
   };
 }
 
-/** The owner supplies membership from the authoritative saved run, never a browser update. */
 export class WorkflowCanvasBacking implements CollaborationRoomBacking<
   WorkflowCanvasDoc,
   CanvasRoomMetadata,
@@ -226,7 +225,6 @@ export class WorkflowCanvasBacking implements CollaborationRoomBacking<
     );
   }
 
-  /** Call only inside CollaborationRoom.mutate, after its live authorization check. */
   move(
     request: CanvasMoveRequest,
     userId: UserId,
@@ -248,7 +246,6 @@ export class WorkflowCanvasBacking implements CollaborationRoomBacking<
         request.operationId,
       )
       .toArray()[0];
-    // A lost response must return the original receipt even after a human moves the object.
     if (prior !== undefined) {
       const priorRequest =
         typeof prior.request_json === "string"

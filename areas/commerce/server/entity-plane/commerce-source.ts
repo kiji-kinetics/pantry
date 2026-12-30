@@ -33,10 +33,6 @@ import type {
 
 export type { CommerceGraphPlannedSourceResult } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
-/**
- * Keeps the Commerce client behind the graph reader's source boundary.
- * The client owns wire parsing; this adapter owns organisation and provenance fencing.
- */
 export class CommerceEngineSource implements CommerceEngineGraphSource {
   readonly source = "commerce" as const;
   readonly #organisationId: string;

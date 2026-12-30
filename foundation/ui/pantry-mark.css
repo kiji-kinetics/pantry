@@ -1,5 +1,3 @@
-/* A caller's class sets the size. Without one, the mark fills its box. The
-   `:where` keeps this rule below every caller's class. */
 :where(.pantry-mark) {
   display: block;
   width: 100%;

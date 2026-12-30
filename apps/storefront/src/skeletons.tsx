@@ -1,8 +1,3 @@
-// Skeleton blocks hold the shape of a page while its data loads, so the
-// layout does not jump when the menu or the quote arrives. They use the
-// same layout classes as the real page; only the bones are new. The live
-// region in the page announces what loads, so every bone is hidden from
-// assistive technology.
 import type React from "react";
 
 type BoneProps = Readonly<{
@@ -11,7 +6,6 @@ type BoneProps = Readonly<{
   height?: string;
 }>;
 
-/** One grey block in the shape of the content that will replace it. */
 function Bone(props: BoneProps): React.ReactNode {
   return (
     <span
@@ -29,10 +23,6 @@ function repeat(count: number, render: (index: number) => React.ReactNode) {
   return Array.from({ length: count }, (_, index) => render(index));
 }
 
-/**
- * The pâtisserie menu before it loads: the masthead, the section tabs, the
- * flavour chart of eight financiers, the hotcake band and two pies.
- */
 export function PatisserieMenuSkeleton(
   props: Readonly<{ label: string }>,
 ): React.ReactNode {
@@ -123,7 +113,6 @@ export function PatisserieMenuSkeleton(
   );
 }
 
-/** A shop's order page before its menu loads: the name, the bar, one section. */
 export function OrderMenuSkeleton(
   props: Readonly<{ label: string }>,
 ): React.ReactNode {
@@ -174,7 +163,6 @@ export function OrderMenuSkeleton(
   );
 }
 
-/** Any other storefront menu before it loads: a heading and product cards. */
 export function CatalogSkeleton(
   props: Readonly<{ label: string }>,
 ): React.ReactNode {

@@ -68,8 +68,6 @@ async function sanitizedFailureTest(): Promise<void> {
       error: { code: "provider_oauth_exchange_failed", status: 400 },
     });
     expect(warning).toHaveBeenCalledOnce();
-    // Neither the caller nor the log may carry the authorization code, the
-    // PKCE verifier, a token or the provider's free-text detail.
     const exposed = JSON.stringify([result, warning.mock.calls]);
     for (const secret of [
       "private-code",
@@ -302,8 +300,6 @@ function exchangeFetcher(
         ? {}
         : { refresh_token: "gmail-refresh" }),
       expires_in: 3599,
-      // Real Google responses grant the canonical userinfo.email identifier
-      // (never the requested "email" shorthand) and reorder the scopes.
       scope:
         "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/userinfo.email openid",
       id_token: makeIdToken({

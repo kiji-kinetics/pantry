@@ -35,8 +35,6 @@ type Reference = Readonly<{
   basis: string;
 }>;
 
-// Planning assumptions, not observed population percentiles. Do not adjust
-// observations or these ranges to make an acceptance journey pass.
 const REFERENCES: readonly Reference[] = [
   {
     id: "shift-span-seconds",
@@ -441,7 +439,6 @@ export type ShiftCohort = StrictUnion<
     }>
 >;
 
-/** A sensitivity comparison of explicit variants, not a population estimate. */
 export function compareShiftCohort(
   reports: readonly ShiftMetrics[],
 ): ShiftCohort {

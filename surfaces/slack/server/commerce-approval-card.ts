@@ -1,17 +1,4 @@
 import { workspacePortalUrl } from "./portal-links";
-/**
- * The one Slack card of a commerce change that waits for approval (Plan 56).
- *
- * The Case posts a fixed notice in the thread when an agent's commerce change
- * waits for an owner or admin. The Connector adds the buttons to that notice:
- * the notice's delivery identity names the action, so no model text can add a
- * button. The decision then updates this card, from Slack or from the Portal,
- * through the outcome delivery of the same action. The thread gets no second
- * message for it.
- *
- * The card's text is a summary and a status, with one blank line between them.
- * The summary holds typed facts of the change. The status is fixed text.
- */
 
 import type {
   ActionLedgerEntry,
@@ -37,14 +24,11 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 
 const CARD_PARTS = "\n\n";
-/** Slack refuses a section with more text than this. */
 const SECTION_TEXT_LIMIT = 3_000;
 
-/** The click's action identity; its value is the action nonce. */
 export const SLACK_COMMERCE_APPROVE_ACTION = "commerce_action_approve";
 export const SLACK_COMMERCE_DECLINE_ACTION = "commerce_action_decline";
 
-/** Where an owner or admin opens one action's approval card. */
 export function commerceActionPortalUrl(
   env: Env,
   address: Readonly<{ organisationHandle: string; workspaceHandle: string }>,
@@ -63,7 +47,6 @@ const NO_FACTS: CommerceChangeFacts = {
   allowedRange: null,
 };
 
-/** The summary of one change: a bold first line, and its detail under it. */
 export function commerceChangeSummary(
   change: CommerceActionRequest | CommerceActionPath,
   facts: CommerceChangeFacts,
@@ -144,7 +127,6 @@ export function commerceChangeSummary(
   }
 }
 
-/** The summary of an action whose approval notice the thread does not hold. */
 export function commerceActionSummary(
   action: Pick<LedgerCanonicalAction, "verb" | "path">,
 ): string {
@@ -154,10 +136,6 @@ export function commerceActionSummary(
     : summaryText("A commerce change", null);
 }
 
-/**
- * A counter sale's cancellation names its refund way and amount when the
- * signed path is known; a request alone names no amount.
- */
 function cancellationSummary(
   change: Variant<CommerceActionRequest | CommerceActionPath, "cancel_order">,
 ): string {
@@ -203,7 +181,6 @@ function priceDetail(
     : `${change} (allowed range ${formatMoney(facts.allowedRange.minimumMinor, currency)} to ${formatMoney(facts.allowedRange.maximumMinor, currency)})`;
 }
 
-/** "¥600", or "¥500 (was ¥600)" for a deal. */
 function menuPriceText(side: MenuPriceSide): string {
   const price = formatMoney(side.price.amountMinor, side.price.currency);
   return side.compareAtPrice === null
@@ -211,7 +188,6 @@ function menuPriceText(side: MenuPriceSide): string {
     : `${price} (was ${formatMoney(side.compareAtPrice.amountMinor, side.compareAtPrice.currency)})`;
 }
 
-/** Plan 108: "Oat milk: 100 JPY → 120 JPY", or "Soy milk: 80 JPY (new)". */
 function optionPriceText(
   change: Readonly<{
     option: string;
@@ -243,12 +219,10 @@ function summaryText(headline: string, detail: string | null): string {
   return detail === null ? first : `${first}\n${slackLine(detail)}`;
 }
 
-/** The summary part of a card's text. */
 export function commerceCardSummary(cardText: string): string {
   return cardText.split(CARD_PARTS, 1)[0] ?? cardText;
 }
 
-/** The text of a card that waits for a decision. */
 export function commerceWaitingCardText(
   summary: string,
   slackMayApprove: boolean,
@@ -260,7 +234,6 @@ export function commerceWaitingCardText(
   }`;
 }
 
-/** The text of a card with the current state of its action. */
 export function commerceActionCardText(
   summary: string,
   entry: ActionLedgerEntry,
@@ -312,18 +285,15 @@ function declinedBy(
     : `Declined in the Portal, ${slackTime(entry.updatedAt)}`;
 }
 
-/** A time that each reader sees in their own time zone. */
 function slackTime(at: number): string {
   return `<!date^${Math.floor(at / 1_000)}^{time}|${new Date(at).toISOString()}>`;
 }
 
-/** The controls under a card's text. */
 type CommerceCardControls =
   | Readonly<{ kind: "decide"; nonce: string; portalUrl: string | null }>
   | Readonly<{ kind: "check_again"; nonce: string; portalUrl: string | null }>
   | Readonly<{ kind: "details"; label: string; portalUrl: string | null }>;
 
-/** The controls that an action's state gives its card. */
 export function commerceCardControlsAfterDecision(
   entry: ActionLedgerEntry,
   portalUrl: string | null,

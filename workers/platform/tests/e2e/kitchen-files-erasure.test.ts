@@ -1,7 +1,3 @@
-// The purge of an Organisation deletes its Kitchen files in R2: the saved
-// runs, the staged runs, the run artifacts and the recipe workflow revisions,
-// proposals and findings. Each R2 prefix of the purge catalogue is empty for
-// the purged Organisation, and the files of another Organisation stay.
 import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 
@@ -56,8 +52,6 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
   const purged = await purgeOwner("kitchen-erasure-owner", "Kitchen erasure");
   const kept = await purgeOwner("kitchen-kept-owner", "Kitchen kept");
 
-  // Input: the owner stages a run, stores its artifacts and saves it, and
-  // applies a recipe workflow with findings and an agent's proposal.
   await stageAndSaveRun(purged);
   const digest = await applyWorkflow(purged);
   const findings = await controlRequest(
@@ -82,7 +76,6 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
   );
   expect(proposal.kind).toBe("ready");
   await saveFloorLayoutAndScenario(purged);
-  // The other Organisation stages a run, applies a workflow, and saves a layout & scenario.
   await stageRun(kept);
   await applyWorkflow(kept);
   await saveFloorLayoutAndScenario(kept);
@@ -92,7 +85,6 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
   expect(before["bakery-run-prepared"]).toBe(1);
   expect(before["bakery-run-artifacts"]).toBe(1);
   expect(before["bakery-run-published"]).toBe(failed.artifacts.length);
-  // The revision, the proposal document and the findings.
   expect(before["bakery-workflows"]).toBe(3);
   expect(before["bakery-layouts"]).toBe(1);
   expect(before["bakery-scenarios"]).toBe(1);
@@ -104,7 +96,6 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
 
   await purgeOrganisation(purged);
 
-  // Each R2 prefix of the purged Organisation is empty.
   const after: Record<string, number> = {};
   for (const entry of PURGE_R2_PREFIXES)
     after[entry.root] = await objectCount(
@@ -115,7 +106,6 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
     JSON.stringify(after),
   ).toBe(true);
   expect(await erasedTableResidue(purged.organisationId)).toEqual({});
-  // The files of the other Organisation stay.
   expect(await kitchenObjectCounts(kept.organisationId)).toEqual(keptBefore);
 
   task.meta.kitchenFilesErasure = {
@@ -156,7 +146,6 @@ async function runBody(): Promise<
   };
 }
 
-/** Stages a run, and returns the artifacts that the page must still send. */
 async function stageRun(owner: Owner): Promise<readonly string[]> {
   const { id, body } = await runBody();
   const staged = await controlRequest(
@@ -184,7 +173,6 @@ async function stageAndSaveRun(owner: Owner): Promise<void> {
       { content: artifact.content },
     );
     expect(stored.status, await stored.clone().text()).toBe(200);
-    // After the first artifact, the stage asks only for the others.
     if (artifact === first)
       expect([...(await stageRun(owner))].sort()).toEqual(
         rest.map((other) => other.digest).sort(),
@@ -193,8 +181,6 @@ async function stageAndSaveRun(owner: Owner): Promise<void> {
   expect(await stageRun(owner)).toEqual([]);
   const saved = await controlRequest(owner.client, path, body);
   expect(saved.status, await saved.clone().text()).toBe(201);
-  // Publication copied the artifacts to the run and removed the staging. The
-  // owner prepares the run again and stages one artifact, then abandons it.
   expect([...(await stageRun(owner))].sort()).toEqual([...digests].sort());
   if (first === undefined) throw new Error("The fixture has no artifact");
   const abandoned = await controlRequest(

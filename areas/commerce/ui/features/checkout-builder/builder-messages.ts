@@ -1,6 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The text of the checkout builder (Plan 170 phase 3). */
 export const BUILDER_MESSAGES = defineMessages({
   en: {
     loading: "Loading the checkout…",

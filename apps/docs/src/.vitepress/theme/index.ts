@@ -14,7 +14,6 @@ function createMermaidRenderer() {
 
   const isDark = () => document.documentElement.classList.contains("dark");
 
-  /** The theme's text in the language of the open page. */
   const text = () =>
     DOCS_TEXT[languageFromLocale(document.documentElement.lang)];
 
@@ -105,7 +104,6 @@ function createMermaidRenderer() {
       });
   };
 
-  // VitePress puts a zero-width character in the anchor of each heading.
   const headingText = (heading: Element | null): string =>
     heading?.textContent?.replace(/\u200b/g, "").trim() ?? "";
 
@@ -148,7 +146,6 @@ function createMermaidRenderer() {
     const container = document.createElement("div");
     container.className = "mermaid";
     container.setAttribute("role", "img");
-    // A reader sees the labels in the picture. A screen reader gets them here.
     container.setAttribute("aria-label", `${label}. ${diagramSummary(source)}`);
     container.innerHTML = svg;
 
@@ -207,8 +204,6 @@ const theme: Theme = {
       }, 0);
     };
 
-    // Diagram colors are baked into the rendered SVG, so redraw them whenever
-    // the appearance toggle flips the root class.
     let wasDark = document.documentElement.classList.contains("dark");
     new MutationObserver(() => {
       const isDark = document.documentElement.classList.contains("dark");

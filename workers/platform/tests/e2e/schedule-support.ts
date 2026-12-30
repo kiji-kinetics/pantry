@@ -1,6 +1,3 @@
-// The parts that the journeys of a schedule share: an agent with an hourly
-// schedule, as the Agents page and the Access page make them, and one run of
-// the hour that is due.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import type { UserId } from "@kiji-kinetics/control-api";
@@ -25,20 +22,13 @@ type Administrator = Readonly<{
 }>;
 
 type AgentSchedule = Readonly<{
-  /** Its records are `agent_<name>`, `installation_<name>` and so on. */
   name: string;
   displayName: string;
   purpose: string;
-  /** What the owner allows the schedule to use, besides its own Case. */
   capabilityIds: readonly string[];
-  /** Its first line is the title of each run. */
   instructionBody: string;
 }>;
 
-/**
- * An agent whose hourly schedule was set up two hours ago, so the window of
- * this hour is due. The schedule holds its own grants: no person is behind it.
- */
 export async function installHourlySchedule(
   organisationId: OrganisationId,
   person: Administrator,
@@ -136,10 +126,6 @@ export async function installHourlySchedule(
   return { bindingId, installationId };
 }
 
-/**
- * The hour comes: the dispatcher sends one queue message, and the Worker
- * turns it into a Case that the agent works on.
- */
 export async function runDueSchedule(): Promise<void> {
   const queued: IngressQueueMessage[] = [];
   const dispatched = await runScheduleDispatch({
@@ -159,7 +145,6 @@ export async function runDueSchedule(): Promise<void> {
   await deliver(queued[0]);
 }
 
-/** Delivers one queue message to the Worker, as the queue would. */
 async function deliver(body: unknown): Promise<void> {
   let retried = false;
   const message: Message<unknown> = {

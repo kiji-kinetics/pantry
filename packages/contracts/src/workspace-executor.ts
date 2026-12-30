@@ -15,7 +15,6 @@ const attachmentIdSchema = Type.Unsafe<AttachmentId>(
   Type.String({ pattern: "^att_[0-9a-z]{1,64}$" }),
 );
 
-// These native domain builders retain semantic checks until their areas migrate.
 const preparationIdentitySchema = StrictObject(
   {
     organisationId: identity,
@@ -49,7 +48,6 @@ const attachmentMediaClassSchema = Type.Enum(
   { title: "AttachmentMediaClassWire" },
 );
 
-// TypeBox ReadonlyObject rebuilds object options. Apply strictness to its readonly properties.
 const preparationOperationSchema = StrictObject(
   Type.ReadonlyObject(
     OpenObject({

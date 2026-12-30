@@ -10,18 +10,6 @@ import {
   type CaseExecution,
 } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
-/**
- * The places of the records of one Case on the Activity canvas.
- *
- * This module holds geometry only. It reads no network and no document, so a
- * journey can give it a recorded projection and check the result.
- *
- * - A column is a stage of the work. A recorded link always leads to a later
- *   column, so the canvas reads from cause to result.
- * - A lane is one assignment with the records that follow from it. Work that
- *   ran side by side is in lanes one below the other.
- * - Only recorded links place a record. Time places nothing.
- */
 export type ExecutionStage =
   "request" | "assignment" | "work" | "proposal" | "decision" | "delivery";
 
@@ -30,7 +18,6 @@ const MESSAGES = defineMessages({
   ja: { work: "ターンとツール", decision: "承認と処理" },
 });
 
-/** The heading of a stage: the kind of its records, or the kinds it joins. */
 export function stageLabel(stage: ExecutionStage, language: Language): string {
   switch (stage) {
     case "request":
@@ -47,12 +34,6 @@ export function stageLabel(stage: ExecutionStage, language: Language): string {
   }
 }
 
-/**
- * The slot of each kind inside one pass through the stages. Each recorded
- * link of one pass leads from a lower slot to a higher one. A link that does
- * not, such as a proposal that a later assignment was given, starts the next
- * pass.
- */
 const KIND_SLOT: Readonly<Record<CaseExecutionNodeKind, number>> = {
   trigger: 0,
   assignment: 1,
@@ -85,22 +66,18 @@ const ROW_GAP = 14;
 const LANE_GAP = 36;
 const HEADING_HEIGHT = 36;
 const PADDING = 28;
-/** The greatest height over which a request sits between its lanes. */
 const FAN_OUT_SPAN = 640;
 
 type LaidOutNode = Readonly<{
   node: CaseExecutionNode;
   x: number;
   y: number;
-  /** The column, counted over the columns that hold a record. */
   column: number;
-  /** The lane. The last lane holds what no link ties to an assignment. */
   lane: number;
 }>;
 
 type ExecutionLane = Readonly<{
   lane: number;
-  /** The assignment of the lane, or null for the records with none. */
   assignmentNodeId: string | null;
   top: number;
   height: number;
@@ -113,31 +90,20 @@ type StageHeading = Readonly<{
 }>;
 
 type LaidOutEdge = Readonly<{
-  /** Stable for the pair of places that the curve joins. */
   key: string;
-  /** The records that the curve joins. A folded end names no record. */
   from: string | null;
   to: string | null;
-  /** The curve from the right side of one record to the left of the other. */
   path: string;
 }>;
 
-/**
- * A long stack shows its first records and one control for the rest. The
- * control stands for records that exist. It is not a record.
- */
 export type ExecutionFold = Readonly<{
-  /** Names the stack: its lane and its column. */
   key: string;
   x: number;
   y: number;
-  /** How many records the stack hides, or 0 when it shows them all. */
   hidden: number;
-  /** The kind of the hidden records, when they share one. */
   kind: CaseExecutionNodeKind | null;
 }>;
 
-/** A stack longer than this is folded. */
 const EXECUTION_STACK_LIMIT = 6;
 
 export type ExecutionLayout = Readonly<{
@@ -148,7 +114,6 @@ export type ExecutionLayout = Readonly<{
   headings: readonly StageHeading[];
   edges: readonly LaidOutEdge[];
   folds: readonly ExecutionFold[];
-  /** For each hidden record, the fold that hides it. */
   foldOf: ReadonlyMap<string, string>;
 }>;
 
@@ -163,10 +128,6 @@ const EMPTY_LAYOUT: ExecutionLayout = {
   foldOf: new Map(),
 };
 
-/**
- * `unfolded` names the stacks that show each of their records. Every other
- * stack longer than the limit is folded.
- */
 export function layoutExecution(
   execution: CaseExecution,
   unfolded: ReadonlySet<string> = new Set(),
@@ -183,14 +144,11 @@ export function layoutExecution(
     outgoing.set(from.nodeId, [...(outgoing.get(from.nodeId) ?? []), to]);
   }
 
-  // The pass of a record: how many times a link into it, or into a record
-  // before it, went back to an earlier slot.
   const passOf = new Map<string, number>();
   const visiting = new Set<string>();
   const pass = (node: CaseExecutionNode): number => {
     const known = passOf.get(node.nodeId);
     if (known !== undefined) return known;
-    // The records hold no cycle. A repeated visit would be one, so it stops.
     if (visiting.has(node.nodeId)) return 0;
     visiting.add(node.nodeId);
     let latest = 0;
@@ -206,8 +164,6 @@ export function layoutExecution(
   const slotOf = (node: CaseExecutionNode): number =>
     pass(node) * SLOTS + KIND_SLOT[node.kind];
 
-  // The lane of a record: its own when it is an assignment, else the lane of
-  // the nearest assignment that recorded links lead back to.
   const assignments = execution.nodes.filter(
     (node) => node.kind === "assignment",
   );
@@ -237,8 +193,6 @@ export function layoutExecution(
     if (own !== undefined) return own;
     const before = nearestAssignment(node);
     if (before !== null) return before;
-    // A request has nothing before it. It sits with the first assignment
-    // that was given it.
     if (node.kind === "trigger")
       for (const target of outgoing.get(node.nodeId) ?? []) {
         const lane = laneOfAssignment.get(target.nodeId);
@@ -247,7 +201,6 @@ export function layoutExecution(
     return unlinkedLane;
   };
 
-  // Columns that hold no record take no room.
   const slots = [...new Set(execution.nodes.map(slotOf))].sort(
     (left, right) => left - right,
   );
@@ -265,8 +218,6 @@ export function layoutExecution(
     cell.nodes.push(node);
     cells.set(key, cell);
   }
-  // A long stack keeps its first records. One more row holds the control
-  // that shows the rest, or that folds the stack again.
   type Stack = Cell & {
     key: string;
     shown: CaseExecutionNode[];
@@ -316,7 +267,6 @@ export function layoutExecution(
   for (const stack of stacks) {
     const lane = laneAt.get(stack.lane);
     if (lane === undefined) continue;
-    // A stack with fewer rows than its lane sits in the middle of the lane.
     const first = lane.top + (lane.height - stackHeight(rowsOf(stack))) / 2;
     const rowY = (row: number): number =>
       first + row * (EXECUTION_NODE_HEIGHT + ROW_GAP);
@@ -342,8 +292,6 @@ export function layoutExecution(
   }
   const foldAt = new Map(folds.map((fold) => [fold.key, fold]));
 
-  // One request that several lanes were given sits between those lanes, so
-  // its links fan out.
   const centre = (entry: Readonly<{ y: number }>): number =>
     entry.y + EXECUTION_NODE_HEIGHT / 2;
   for (const cell of cells.values()) {
@@ -358,8 +306,6 @@ export function layoutExecution(
       return at === undefined ? [] : [centre(at)];
     });
     if (!alone || entry === undefined || targets.length < 2) continue;
-    // Lanes that are far apart keep the request with the first of them, so
-    // that it is in the first view.
     if (Math.max(...targets) - Math.min(...targets) > FAN_OUT_SPAN) continue;
     const middle = targets.reduce((sum, y) => sum + y, 0) / targets.length;
     placed.set(only.nodeId, {
@@ -368,7 +314,6 @@ export function layoutExecution(
     });
   }
 
-  // A heading names a stage above the columns of that stage, in each pass.
   const headings: StageHeading[] = [];
   let open: {
     key: string;
@@ -397,8 +342,6 @@ export function layoutExecution(
   });
   close();
 
-  // A link of a hidden record ends at the control of its fold. Several such
-  // links between the same two places are one curve.
   const edges = new Map<string, LaidOutEdge>();
   const end = (
     nodeId: string,

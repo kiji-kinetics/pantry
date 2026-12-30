@@ -19,10 +19,6 @@ import { BakerySurfaceEffectBridge } from "@kiji-kinetics/area-kitchen/ui/featur
 import WorkflowSimulatorRoute from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/route";
 import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 
-// Kitchen with the chat beside it, as the Portal shows them, for one
-// Organisation of the Worker behind this server (`?organisation=<id>`) under
-// the browser's own session. The agent's browser commands reach the page
-// through the same bridge as in the Portal. A browser journey drives it.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Kitchen chat preview is development-only.");

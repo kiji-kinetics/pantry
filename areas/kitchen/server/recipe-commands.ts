@@ -11,12 +11,6 @@ import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import { canonicalJson } from "@kiji-kinetics/std";
 import type { RecipeDraft } from "@kiji-kinetics/area-kitchen-contract/server/recipe-draft";
 
-/**
- * The recipe library (Kitchen › Recipes). A person's page and the Portal
- * chat agent (Plan 81) read it here and save through the same Commerce
- * command and input checks. A save makes a new revision: earlier production
- * keeps the revision that it used.
- */
 type RecipeContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
@@ -28,7 +22,6 @@ export type RecipeSaveResult =
       ok: false;
       code:
         | "commerce_unavailable"
-        /** Commerce did not answer the write: the save possibly happened. */
         | "commerce_unconfirmed"
         | "recipe_changed"
         | "recipe_busy";
@@ -41,7 +34,6 @@ export type RecipeSaveResult =
       field: string | null;
     }>;
 
-/** One try, and a repeat for each sale that moves the merchant's revision. */
 const SAVE_ATTEMPT_LIMIT = 4;
 
 export function recipeCollectionOf(
@@ -55,12 +47,6 @@ export function recipeCollectionOf(
   };
 }
 
-/**
- * Saves from a call that may repeat after a lost process: `idempotencyKey`
- * stays the same, and the merchant's revision may not. The recipe's revision
- * refuses a stale edit. A recipe that already holds this draft at the next
- * revision is this call's own earlier save, so it runs nothing.
- */
 export async function saveRecipeDraft(
   context: RecipeContext,
   draft: RecipeDraft,

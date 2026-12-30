@@ -35,7 +35,6 @@ import {
 } from "./financier-bake-mujoco";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
-// The station readout uses the pour-over styles, so this view loads them itself.
 import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
@@ -191,7 +190,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
   "deposit-moulds": "Ohaus で風袋引きし Matsunaga 8P に充填",
   "load-oven": "天板を Maruzen MBCO-4ME の段に入れる",

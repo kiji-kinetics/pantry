@@ -6,21 +6,8 @@ import {
 } from "@kiji-kinetics/control-api/portal/ai-balance";
 import { convertMicro } from "../prices/charge";
 
-/**
- * The wallet of an Organisation, in the SQLite of its Actor. A wallet has one
- * currency and some amounts: the trial, the month of a plan, and credits. Each
- * amount has its used part and can have an end date. The wallet knows no model
- * and no Stripe: a caller adds an amount or takes one. An Organisation with no
- * wallet uses Kiji AI for free.
- */
-
-/** From this part of its amounts, the owner hears that little is left. */
 const LOW_SHARE = 0.8;
 
-/**
- * A new month of a plan starts on its date, before Stripe took the payment.
- * Without the payment, its amount ends after this time.
- */
 const UNPAID_MONTH_MS = 7 * 24 * 3_600_000;
 
 type WalletAmount = Readonly<{
@@ -33,33 +20,24 @@ type WalletAmount = Readonly<{
 
 type WalletPlan = Readonly<{
   includedMicro: number;
-  /** The end of the last month that was paid. */
   paidUntil: number;
   renews: boolean;
 }>;
 
 export type AiWallet = Readonly<{
   currency: AiCurrency;
-  /** True after the first payment. The currency then stays. */
   currencyFixed: boolean;
   state: AiBalanceState;
   leftMicro: number;
   totalMicro: number;
-  /** The amounts with something left. The first one is used first. */
   amounts: readonly Readonly<{
     kind: AiBalanceAmount["kind"];
     leftMicro: number;
     endsAt: number | null;
   }>[];
-  /**
-   * What the owner must hear now, or null when the owner knows it. The key
-   * names the state and the newest amount, so each new amount gives new
-   * notices.
-   */
   untold: string | null;
 }>;
 
-/** An amount that a shop paid. The same `amountId` adds it one time. */
 export type PaidAmount = Readonly<{
   amountId: string;
   currency: AiCurrency;
@@ -67,16 +45,13 @@ export type PaidAmount = Readonly<{
   endsAt: number;
 }>;
 
-/** The plan of a shop after a change at Stripe. */
 export type PlanChange = Readonly<{
   currency: AiCurrency;
   includedMicro: number;
-  /** The month that is paid, or null when Stripe waits for a payment. */
   paidMonth: Readonly<{ start: number; end: number }> | null;
   renews: boolean;
 }>;
 
-/** Called inside the owning Actor's synchronous schema transaction. */
 export function createAiWalletSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS ai_wallet (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -101,12 +76,10 @@ export function createAiWalletSchema(sql: SqlStorage): void {
   )`);
 }
 
-/** Opens the wallet one time. A second call changes nothing. */
 export function openAiWallet(
   sql: SqlStorage,
   input: Readonly<{
     currency: AiCurrency;
-    /** Null: the person who owns the shop had the trial before. */
     trialMicro: number | null;
     openedBy: string;
     now: number;
@@ -129,13 +102,11 @@ export function openAiWallet(
     });
 }
 
-/** The wallet now, or null when Kiji AI is free for the Organisation. */
 export function readAiWallet(sql: SqlStorage, now: number): AiWallet | null {
   const currency = readCurrency(sql);
   if (currency === null) return null;
   const live = liveAmounts(sql, now);
   const open = live.filter((one) => one.usedMicro < one.amountMicro);
-  // An amount that is used up counts only while nothing else is left.
   const counted = open.length > 0 ? open : live;
   const totalMicro = counted.reduce((all, one) => all + one.amountMicro, 0);
   const usedMicro = counted.reduce((all, one) => all + one.usedMicro, 0);
@@ -160,12 +131,6 @@ export function readAiWallet(sql: SqlStorage, now: number): AiWallet | null {
   };
 }
 
-/**
- * Takes a charge from the amounts, the one that ends first before the others,
- * and gives back what they covered. A charge above the balance empties the
- * wallet: Kiji pays the rest, because an answer that runs finishes. The caller
- * takes each charge one time, in the transaction of its own record.
- */
 export function takeFromAiWallet(
   sql: SqlStorage,
   chargeMicro: number,
@@ -175,7 +140,6 @@ export function takeFromAiWallet(
   for (const amount of liveAmounts(sql, now)) {
     const taken = Math.min(open, amount.amountMicro - amount.usedMicro);
     if (taken <= 0) continue;
-    // The month that nobody paid yet gets its row with its first charge.
     insertAmount(sql, amount);
     sql.exec(
       "UPDATE ai_wallet_amount SET used_micro = used_micro + ? WHERE amount_id = ?",
@@ -187,11 +151,6 @@ export function takeFromAiWallet(
   return chargeMicro - open;
 }
 
-/**
- * Adds an amount that the shop paid. A repeat changes nothing. The first
- * payment sets the currency: the trial moves to it at the fixed rate, and the
- * answer names the old currency so that the caller moves its own records.
- */
 export function addPaidAmount(
   sql: SqlStorage,
   amount: PaidAmount,
@@ -213,12 +172,6 @@ export function addPaidAmount(
   return moved;
 }
 
-/**
- * Keeps the plan and adds the month that was paid. A larger plan in the same
- * month raises the amount of that month, and keeps what was used. Null: the
- * plan ended. The month that was paid stays until its end, and a month that
- * nobody paid ends now.
- */
 export function changeWalletPlan(
   sql: SqlStorage,
   change: PlanChange | null,
@@ -257,7 +210,6 @@ export function changeWalletPlan(
     );
   }
   const paidUntil = Math.max(month?.end ?? 0, last?.paidUntil ?? 0);
-  // Before its first payment a plan gives nothing.
   if (paidUntil === 0) return moved;
   sql.exec(
     `INSERT INTO ai_wallet_plan (singleton, included_micro, paid_until, renews)
@@ -275,7 +227,6 @@ export function changeWalletPlan(
   return moved;
 }
 
-/** Ends an amount now, after its payment went back. A repeat writes nothing. */
 export function endAmount(
   sql: SqlStorage,
   amountId: string,
@@ -288,7 +239,6 @@ export function endAmount(
   );
 }
 
-/** Keeps that the owner heard this. A repeat writes nothing. */
 export function markAiWalletTold(sql: SqlStorage, told: string): void {
   sql.exec(
     "UPDATE ai_wallet SET told = ? WHERE singleton = 1 AND told IS NOT ?",
@@ -306,10 +256,6 @@ function readCurrency(sql: SqlStorage): AiCurrency | null {
   return row.currency;
 }
 
-/**
- * The currency of the wallet for a payment. `moved` is the old currency when
- * the first payment changed it.
- */
 function settleCurrency(
   sql: SqlStorage,
   paid: AiCurrency,
@@ -353,7 +299,6 @@ function untoldState(sql: SqlStorage, state: AiBalanceState): string | null {
   return told === key ? null : key;
 }
 
-/** The amounts that did not end. The one that ends first comes first. */
 function liveAmounts(sql: SqlStorage, now: number): readonly WalletAmount[] {
   const stored = storedAmounts(sql);
   const month = unpaidMonth(readPlan(sql), now);
@@ -371,7 +316,6 @@ function liveAmounts(sql: SqlStorage, now: number): readonly WalletAmount[] {
     );
 }
 
-/** The month that started on its date while Stripe takes the payment. */
 function unpaidMonth(
   plan: WalletPlan | null,
   now: number,
@@ -407,7 +351,6 @@ function storedAmounts(sql: SqlStorage): readonly WalletAmount[] {
     .toArray();
 }
 
-/** Stores a new amount. An amount with the same id stays as it is. */
 function insertAmount(sql: SqlStorage, amount: WalletAmount): void {
   sql.exec(
     `INSERT INTO ai_wallet_amount (amount_id, amount_micro, used_micro, added_at, ends_at)
@@ -420,7 +363,6 @@ function insertAmount(sql: SqlStorage, amount: WalletAmount): void {
   );
 }
 
-/** The id of the month of a plan that starts at this time. */
 function monthId(start: number): string {
   return `plan_${String(start)}`;
 }

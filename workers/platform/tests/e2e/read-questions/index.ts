@@ -15,10 +15,6 @@ export type ReadId = (typeof READS)[number]["id"];
 
 type Three = readonly [string, string, string];
 
-/**
- * Three plain questions in each language for each read. A new read has no
- * questions, and so it does not compile here before somebody writes them.
- */
 export const READ_QUESTIONS: Readonly<
   Record<ReadId, Readonly<{ en: Three; ja: Three }>>
 > = {
@@ -83,7 +79,6 @@ export const READ_QUESTIONS: Readonly<
   ...PORTAL_QUESTIONS,
 };
 
-/** The questions about the past, which `activity_read` answers. */
 export const ACTIVITY_QUESTIONS: Readonly<{ en: Three; ja: Three }> = {
   en: [
     "What happened yesterday evening?",

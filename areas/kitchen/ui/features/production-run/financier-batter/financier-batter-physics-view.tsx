@@ -21,7 +21,6 @@ import {
 } from "./financier-batter-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
-// The station readout uses the pour-over styles, so this view loads them itself.
 import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
@@ -162,7 +161,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
   "brown-butter": "はかりの風袋引きと 152 °C の焦がしバター",
   "charge-dry-whites": "アーモンドと砂糖 395 g、卵白 181 g を投入",

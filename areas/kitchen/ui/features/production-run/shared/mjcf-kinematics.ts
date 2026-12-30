@@ -1,12 +1,3 @@
-/**
- * Reusable zero-allocation forward kinematics evaluator for MuJoCo XML body
- * trees exported to Three.js GLB scenes.
- *
- * Reads a generated `MjcfKinematicsModel` (body offsets, parent-frame WXYZ
- * quaternions, and hinge/slide/free joints extracted directly from `native.xml`)
- * so 3D workcell scenes contain no hand-typed geometry constants.
- */
-
 export type MjcfVec3 = readonly [number, number, number];
 type MjcfQuatWxyz = readonly [number, number, number, number];
 export type MjcfPose7 = readonly [
@@ -31,7 +22,6 @@ export type MjcfKinematicsBody = Readonly<{
   joint?: MjcfJoint;
 }>;
 
-/** Structural target matching `THREE.Object3D` without importing Three.js. */
 export type TransformNode = Readonly<{
   position: { set(x: number, y: number, z: number): unknown };
   quaternion: { set(x: number, y: number, z: number, w: number): unknown };
@@ -42,15 +32,10 @@ export type MjcfJointState = Readonly<{
   poses?: Readonly<Record<string, MjcfPose7>>;
 }>;
 
-/**
- * Pre-allocated topological FK evaluator. Calling `evaluate` allocates zero
- * heap objects and writes world poses directly into any bound Three.js nodes.
- */
 export class MjcfKinematicsRig {
   private readonly bodies: readonly MjcfKinematicsBody[];
   private readonly parentIndex: Int32Array;
   private readonly worldPos: Float64Array;
-  /** Stored in WXYZ order for MuJoCo parity. */
   private readonly worldQuat: Float64Array;
 
   constructor(bodies: readonly MjcfKinematicsBody[]) {
@@ -76,7 +61,6 @@ export class MjcfKinematicsRig {
     }
   }
 
-  /** Evaluates all body world poses for the given joint channels. */
   evaluate(state: MjcfJointState): void {
     const wp = this.worldPos;
     const wq = this.worldQuat;
@@ -120,7 +104,6 @@ export class MjcfKinematicsRig {
         pqz = wq[pq4 + 3]!;
       }
 
-      // Rotate local body offset by parent world quaternion.
       const lx = body.pos[0];
       const ly = body.pos[1];
       const lz = body.pos[2];
@@ -131,7 +114,6 @@ export class MjcfKinematicsRig {
       let oy = py + ly + pw * ty + (pqz * tx - pqx * tz);
       let oz = pz + lz + pw * tz + (pqx * ty - pqy * tx);
 
-      // Compose parent world quaternion with local body quaternion (WXYZ).
       const bw = body.quat[0];
       const bx = body.quat[1];
       const by = body.quat[2];
@@ -187,7 +169,6 @@ export class MjcfKinematicsRig {
     }
   }
 
-  /** Applies the last evaluated poses to matching Three.js scene nodes. */
   applyTo(nodes: ReadonlyMap<string, TransformNode>): void {
     const wp = this.worldPos;
     const wq = this.worldQuat;
@@ -197,12 +178,10 @@ export class MjcfKinematicsRig {
       const p3 = i * 3;
       const q4 = i * 4;
       node.position.set(wp[p3]!, wp[p3 + 1]!, wp[p3 + 2]!);
-      // Three.js quaternion argument order is (x, y, z, w).
       node.quaternion.set(wq[q4 + 1]!, wq[q4 + 2]!, wq[q4 + 3]!, wq[q4]!);
     }
   }
 
-  /** Reads the world pose `[x, y, z, qw, qx, qy, qz]` of one named body. */
   worldPose(nodeName: string): MjcfPose7 {
     for (let i = 0; i < this.bodies.length; i++) {
       if (this.bodies[i]!.node === nodeName) {

@@ -6,7 +6,6 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-port";
 
-/** The verified contacts of one removed account. */
 export function prepareAccountContactVerificationsDelete(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   organisationId: OrganisationId,
@@ -19,10 +18,6 @@ export function prepareAccountContactVerificationsDelete(
     .bind(organisationId, integrationAccountId);
 }
 
-// A Google account can belong to one Organisation at a time. The purge gives
-// it up, and the erased address stays a valid value.
-
-/** The purge rewrite of the Organisation's mailbox accounts. */
 export function prepareOrganisationPurgeMailboxAccounts(
   context: OrganisationPurgeContext,
 ): readonly D1PreparedStatement[] {
@@ -38,7 +33,6 @@ export function prepareOrganisationPurgeMailboxAccounts(
   ];
 }
 
-/** The purge rewrite of the Organisation's sender accounts. */
 export function prepareOrganisationPurgeSenderAccounts(
   context: OrganisationPurgeContext,
 ): readonly D1PreparedStatement[] {
@@ -54,10 +48,6 @@ export function prepareOrganisationPurgeSenderAccounts(
   ];
 }
 
-/**
- * The WhatsApp Business account of a phone-number account, for the provider
- * cleanup of its removal. Null when the account has none.
- */
 export async function readWhatsAppBusinessAccountId(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   integrationAccountId: IntegrationAccountId,
@@ -93,7 +83,6 @@ export function whatsappErasureStatements(
       ? scope.integrationAccountId
       : scope.organisationId;
   const where = `${column} = ?`;
-  // The binding-revision table is keyed by its binding, not by the account.
   const bindingRevisionWhere =
     scope.kind === "account"
       ? `support_binding_id IN (

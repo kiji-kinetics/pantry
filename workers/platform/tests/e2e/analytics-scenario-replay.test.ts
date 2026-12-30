@@ -1,27 +1,3 @@
-// Plan 107 (Phase 1B): Analytics-informed Tier-1 simulation replay on the
-// production Platform Worker + Commerce Worker (SQLite).
-//
-// Proves:
-// 1. Single-owner `kitchen_product_workflow` binds Commerce inventory items
-//    to applied Plan 84 workflows (`admin`+ only; `operator` refused 403;
-//    optimistic concurrency 409 on stale revision).
-// 2. `POST /kitchen/scenarios/from-analytics` replays exact local-timezone
-//    arrivals (`historical_day`), weekday curves (`weekday_curve`), and bake
-//    targets (`production_plan`), reads live opening stock and Plan 86
-//    measured waste, explicitly lists `unmodelledSkus` (never silently
-//    dropped), emits zero buyer PII / `order_id`, and never mutates live
-//    Commerce stock.
-// 3. Plan 106 opt-in uncensored demand (`includeUncensoredDemand: true`)
-//    adds lost pieces after sell-outs using `lostPiecesOf` and tags them
-//    `"assumed"`; default `false` uses observed sales only.
-// 4. Unverified physics banner appears when no summary exists; browser upload
-//    via `/bakery/physics-summaries` cannot spoof `"container_verified"`
-//    (always stored `"browser_reported"`); server `"container_verified"`
-//    upgrades `"browser_reported"` in place.
-// 5. Sous Chef runs `kitchen_product_workflows_read`,
-//    `kitchen_scenario_from_analytics` headlessly with no open browser, and
-//    asks for the link of a product with `kitchen_product_workflow_bind`,
-//    which waits on a card of the owner.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -185,8 +161,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   const localMinuteNow = Math.floor(
     (nowClock.asUtc - Date.parse(`${todayLocal}T00:00:00.000Z`)) / 60_000,
   );
-  // Start the simulated shift 30 minutes before the fixture's wall-clock orders
-  // so multi-wave bakes always finish within the 24-hour horizon at any hour.
   const shiftStartMinute = Math.max(0, Math.min(1439, localMinuteNow - 30));
   const targetWeekday = new Date(`${todayLocal}T00:00:00.000Z`).getUTCDay();
   const journey: AnalyticsJourney = {
@@ -207,8 +181,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     ),
   );
 
-  // 1. Open a real patisserie shop with costed recipes and apply a financier
-  //    Plan 84 workflow containing native cold-rack robot tasks.
   await setupPatisserie(organisationId, owner);
   await applyAnalyticsFinancierWorkflow(organisationId, owner);
 
@@ -247,9 +219,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   journey.hotcakeItemId = hotcakeItem.inventoryItemId;
   journey.houjichaItemId = houjichaItem.inventoryItemId;
 
-  // 2. Place real QR orders: sell out Hotcake (2 + 4 = 6), record 2 Plan 106
-  //    asks after sell-out, sell 2 Houjicha (unlinked), and discard leftover
-  //    Houjicha at day close so measured shelf waste > 0.
   await placeMenuOrder("hotcake_1", "hotcake_financier", 2);
   await placeMenuOrder("hotcake_2", "hotcake_financier", 4);
   await placeMenuOrder("houjicha_1", "financier_houjicha", 2);
@@ -289,7 +258,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(discarded.status, JSON.stringify(discarded.body)).toBe(200);
   await reconcileFeed();
 
-  // Set a bake stock level for Hotcake (verifying single-owner link + production_plan).
   const putLevelRes = await putLevel(organisationId, owner.session, {
     inventoryItemId: hotcakeItem.inventoryItemId,
     productName: HOTCAKE,
@@ -301,7 +269,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   });
   expect(putLevelRes.status, JSON.stringify(putLevelRes.body)).toBe(200);
 
-  // 3. Verify kitchen_product_workflow permissions & optimistic concurrency.
   const operatorPut = await bindProductWorkflow({ organisationId }, operator, {
     locationId: LOCATION_CAFE,
     inventoryItemId: hotcakeItem.inventoryItemId,
@@ -324,7 +291,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(stalePut.status).toBe(409);
   expect(stalePut.body).toMatchObject({ error: "product_workflow_stale" });
 
-  // Snapshot live Commerce stock before running any simulations.
   const stockBefore = await required(
     providerClient().readStockSnapshot(MERCHANT_ID),
   );
@@ -335,7 +301,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     }),
   );
 
-  // 4. Run analytics replay via control route (viewer refused; operator runs).
   const runAnalytics = async (
     person: Member,
     payload: Record<string, unknown>,
@@ -396,7 +361,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   const obs = historicalObserved.parsed;
   if (obs === null) throw new Error("Invalid analytics replay response");
 
-  // Exact arrivals, linked SKU run, unmodelled SKU explicit, unverified banner, zero PII.
   const obsSerialized = JSON.stringify(obs);
   expect(obsSerialized).not.toContain(BUYER_EMAIL);
   expect(obsSerialized).not.toContain("order_");
@@ -427,7 +391,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   );
   expect(obs.calibration.shelfWastePct).toBeGreaterThan(0);
 
-  // 5. Opt-in Plan 106 uncensored demand adds lost pieces tagged "assumed".
   const historicalUncensored = await runAnalytics(operator, {
     locationId: LOCATION_CAFE,
     timeZone: TIME_ZONE,
@@ -452,7 +415,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(unc.linkedRuns[0]?.observedUnits).toBe(6);
   expect(unc.linkedRuns[0]?.uncensoredAddedUnits).toBeGreaterThanOrEqual(2);
 
-  // 6. Weekday curve & production plan modes both execute cleanly.
   const weekdayCurve = await runAnalytics(operator, {
     locationId: LOCATION_CAFE,
     timeZone: TIME_ZONE,
@@ -489,8 +451,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     prodPlan.parsed?.linkedRuns[0]?.scheduledBatches,
   ).toBeGreaterThanOrEqual(1);
 
-  // 7. Physics summary provenance: browser upload cannot spoof container_verified;
-  //    container_verified upgrades browser_reported in place.
   const modelHash = parseSha256Hex(PINNED_COLD_CELL.modelHash);
   const controllerSourceHash = parseSha256Hex(
     PRODUCTION_EXECUTION_MANIFEST.bundle.controllerSourceHash,
@@ -520,7 +480,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     outcome: { kind: "completed", measurements: [] },
     sourceCheckpointDigest: "c".repeat(64),
     recordedAt: 1_764_300_000_000,
-    // Client attempts to spoof trusted container provenance over HTTP:
     provenance: "container_verified",
   };
   const browserUpload = await send(
@@ -554,7 +513,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     ),
   ).toBe(true);
 
-  // Trusted container verification upgrades browser_reported -> container_verified.
   const upgraded = await storePhysicsSummaries(
     env,
     parsedOrg.value,
@@ -583,8 +541,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     ),
   ).toBe(true);
 
-  // 8. Sous Chef agent runs headless (no open browser) for read, analytics run,
-  //    and shared-draft binding update.
   await chatThrough(fixture, owner, "GETREADY");
   await chatThrough(fixture, owner, "READLINKS");
   expect(toolValue(lastOutput(journey, "READLINKS"))).toMatchObject({
@@ -603,10 +559,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   expect(JSON.stringify(agentRunOutput)).not.toContain(BUYER_EMAIL);
   expect(JSON.stringify(agentRunOutput)).not.toContain("order_");
 
-  // The link of a product is the operation `kitchen_product_workflow.bind`
-  // (FND-12): the chat grants kitchen.product_workflow.edit, and the link
-  // then waits on one card of the owner, which names the product and the
-  // recipe in values. No link exists before the owner answers.
   const linkChat = await chatThrough(fixture, owner, "SETLINK");
   expect(lastOutput(journey, "SETLINK")).toContain("operation_staged");
   expect(
@@ -634,8 +586,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     revision: 1,
   });
 
-  // The owner removes the link on the page and sets it again: a second
-  // remove finds no link, and a link that stands writes nothing.
   const link = {
     locationId: LOCATION_CAFE,
     inventoryItemId: houjichaItem.inventoryItemId,
@@ -669,7 +619,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     outcome: { revision: 1, changed: false },
   });
 
-  // Readback confirms Houjicha is now linked and no longer unmodelled.
   const linksAfterAgent = await readLinks(viewer);
   expect(linksAfterAgent.bindings.map((b) => b.inventoryItemId)).toEqual(
     expect.arrayContaining([
@@ -678,7 +627,6 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     ]),
   );
 
-  // 9. Zero mutation to live Commerce stock across all simulation runs.
   const stockAfter = await required(
     providerClient().readStockSnapshot(MERCHANT_ID),
   );

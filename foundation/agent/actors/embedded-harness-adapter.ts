@@ -15,11 +15,6 @@ import {
 } from "./pi-embedded-adapter";
 import { isPlatformPiModel } from "./pi-model-transport";
 
-/**
- * Why a route has no adapter. A Session keeps the route that it started
- * with, so a stored route can name a model that left its list: that is data,
- * not a programmer error.
- */
 export type EmbeddedHarnessAdapterError =
   | { readonly code: "embedded_harness_model_unsupported" }
   | { readonly code: "embedded_harness_provider_unsupported" };
@@ -71,7 +66,6 @@ const MODEL_UNSUPPORTED = {
   error: { code: "embedded_harness_model_unsupported" },
 } as const;
 
-/** A model in a list whose adapter is gone has no adapter either. */
 function present(
   adapter: EmbeddedHarnessAdapter | undefined,
 ): Result<EmbeddedHarnessAdapter, EmbeddedHarnessAdapterError> {

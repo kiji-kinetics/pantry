@@ -15,7 +15,6 @@ import type {
   StationPose,
 } from "@kiji-kinetics/production-simulation/recipes/pour-over/sample";
 
-/** The station geometry the runtime packaged with this cell's model. */
 export type PourOverSetup = Readonly<{
   robotBase: StationPose;
   geometry: readonly Readonly<{
@@ -34,7 +33,6 @@ export type PourOverSetup = Readonly<{
   >;
 }>;
 
-/** Prepared pour-over station geometry so the 3D scene renders immediately in review state. */
 export const INITIAL_POUR_OVER_SETUP: PourOverSetup = {
   robotBase: [0, 0, 0.75, 1, 0, 0, 0],
   geometry: [
@@ -112,7 +110,6 @@ const INITIAL_POUR_OVER_JOINTS: readonly number[] = [
   -2.08603066525013, -2.2222528465334253, 1.5707844467423548,
 ];
 
-/** Prepared station sample at `t = 0 s` before the run starts. */
 export function initialPourOverSample(
   cell: PersistentPourOverCell,
 ): PourOverSample {
@@ -241,7 +238,6 @@ function bodyOf(raw: unknown): Body {
   return invalid();
 }
 
-/** The worker's scene reply for this exact pour-over cell and robot visual. */
 export function readPourOverScene(
   cell: PersistentPourOverCell,
   raw: unknown,
@@ -259,7 +255,6 @@ export function readPourOverScene(
   return parsePourOverSetup(raw.setup);
 }
 
-/** Parses the station setup the runtime packaged with its model, once. */
 function parsePourOverSetup(raw: unknown): PourOverSetup {
   if (!isRecord(raw) || !Array.isArray(raw.geometry) || !isRecord(raw.frames))
     invalid();
@@ -369,11 +364,6 @@ function interpolateSample(
   };
 }
 
-/**
- * 30-pleat natural bamboo paper wave filter basket (`bb-kit-0.jpg`, `bb-kit-1.jpg`).
- * Conforms to the interior of the Blue Bottle Kuemon porcelain cone, rises ~3.5 mm
- * above its rim, and is open at the top so the coffee bed and bloom dome are visible.
- */
 function createPleatedFilterGeometry(): THREE.BufferGeometry {
   const radialSegments = 120;
   const heightSegments = 16;
@@ -395,7 +385,6 @@ function createPleatedFilterGeometry(): THREE.BufferGeometry {
       const radius = Math.hypot(x, z);
       if (radius < 0.004) continue;
       const heightFraction = Math.max(0, Math.min(1, (y + 0.0325) / 0.065));
-      // 30 crisp accordion wave pleats flaring toward the upper rim (`bb-kit-1.jpg`).
       const pleatWave = Math.cos(angle * 30);
       const sharpWave =
         Math.sign(pleatWave) * Math.pow(Math.abs(pleatWave), 0.72);
@@ -413,7 +402,6 @@ function createPleatedFilterGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
-/** Natural unbleached bamboo filter paper grain texture (`bb-kit-0.jpg`, `bb-kit-1.jpg`). */
 function createBambooFilterTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -440,10 +428,6 @@ function createBambooFilterTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/**
- * Iconic sky-blue Blue Bottle silhouette logo (`#00a0df`) printed on the front
- * of the white Kuemon Arita-yaki porcelain dripper (`bb-dripper-0.jpg`, `bb-kit-0.jpg`).
- */
 function createBlueBottleLogoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -453,26 +437,18 @@ function createBlueBottleLogoTexture(): THREE.CanvasTexture {
     ctx.clearRect(0, 0, 256, 256);
     ctx.fillStyle = "#009fe3";
 
-    // Characteristic hand-drawn Blue Bottle apothecary bottle silhouette:
-    // Tilted top lip ring, narrow neck, sloped shoulders, and rounded flat-bottomed body.
     ctx.beginPath();
-    // Top tilted lip collar
     ctx.ellipse(126, 52, 11, 3.2, 0.18, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.beginPath();
     ctx.moveTo(121, 54);
     ctx.lineTo(120, 82);
-    // Left shoulder curve
     ctx.bezierCurveTo(119, 92, 95, 100, 93, 120);
-    // Left body flank tapering slightly toward base
     ctx.bezierCurveTo(91, 148, 95, 182, 98, 198);
-    // Rounded bottom heel
     ctx.bezierCurveTo(100, 206, 112, 209, 128, 209);
     ctx.bezierCurveTo(144, 209, 156, 206, 158, 198);
-    // Right body flank
     ctx.bezierCurveTo(161, 182, 165, 148, 163, 120);
-    // Right shoulder curve
     ctx.bezierCurveTo(161, 100, 136, 92, 134, 82);
     ctx.lineTo(132, 55);
     ctx.closePath();
@@ -483,9 +459,6 @@ function createBlueBottleLogoTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-/**
- * Subtle frosted Blue Bottle logo & `BLUE BOTTLE COFFEE` wordmark for the front of the KINTO glass carafe.
- */
 function createCarafeLogoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -538,9 +511,6 @@ function createBorosilicateGlassMaterial(
   });
 }
 
-/**
- * Beer-Lambert optical coffee absorption color for pour-over percolation and server beverage.
- */
 function beerLambertPourOverColor(depthFraction: number): THREE.Color {
   const u = Math.max(0, Math.min(1, depthFraction));
   const amber = new THREE.Color(0xb85a1c);
@@ -552,10 +522,6 @@ function beerLambertPourOverColor(depthFraction: number): THREE.Color {
   return garnet.lerp(mahogany, (u - 0.38) / 0.62);
 }
 
-/**
- * Builds a closed LatheGeometry for the brewed coffee inside the Blue Bottle x KINTO
- * straight-walled glass carafe (`r = 0.0488 m`), with a rounded bottom fillet and concave capillary meniscus.
- */
 function buildServerBeverageGeometry(zTop: number): THREE.BufferGeometry {
   const z0 = SERVER_FLOOR_M;
   const z1 = Math.max(z0 + 0.002, Math.min(0.092, zTop));
@@ -572,10 +538,6 @@ function buildServerBeverageGeometry(zTop: number): THREE.BufferGeometry {
   return new THREE.LatheGeometry(profile, 48).rotateX(Math.PI / 2);
 }
 
-/**
- * Builds a tapering ballistic laminar water jet along the parabolic trajectory from the
- * Fellow Stagg gooseneck tip to the coffee bed, narrowing by continuity as it accelerates under gravity.
- */
 function buildTaperingStreamGeometry(
   stream: NonNullable<PourOverSample["stream"]>,
   flowGS: number,
@@ -636,15 +598,9 @@ function buildTaperingStreamGeometry(
   return geometry;
 }
 
-/**
- * The accepted state of the station: arm, kettle, vessels, scale, water and
- * stream. It only draws recorded samples; it runs no controller.
- */
-
 const PLAYBACK: StationPlayback<PourOverSample> = {
   durationMs: INTERPOLATION_MS,
   interpolate: interpolateSample,
-  // The end of the run, a step back or a long gap shows the last sample at once.
   jumps: (shown, samples) => {
     const last = samples.at(-1)!;
     return (
@@ -663,7 +619,6 @@ export class PourOverScene extends StationScene<
   PourOverParts
 > {
   private readonly camera: THREE.PerspectiveCamera;
-  /** Only this root converts Z-up physics into Three.js Y-up. */
   private readonly root = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly bodies = new Map<Body, THREE.Group>();
@@ -942,7 +897,6 @@ export class PourOverScene extends StationScene<
       );
     this.root.add(this.stream);
 
-    // Frame the full FR10 arm clear of the top-left card and center the station.
     this.camera.position.set(...CAMERA_PRESETS.bench.position);
     this.orbit.target.set(...CAMERA_PRESETS.bench.target);
     this.orbit.enableDamping = true;
@@ -971,7 +925,6 @@ export class PourOverScene extends StationScene<
   }
 
   private addGeometry(item: PourOverSetup["geometry"][number]): void {
-    // Vessels, scale, kettle base, and parallel gripper have dedicated sculpted meshes at their exact physics poses.
     if (
       item.body === "po_gripper" ||
       item.body === "po_finger_left" ||
@@ -1009,7 +962,6 @@ export class PourOverScene extends StationScene<
 
     let material: THREE.MeshStandardMaterial;
     if (item.name === "po_bench_top") {
-      // Warm natural oak café counter top.
       material = new THREE.MeshStandardMaterial({
         color: 0xb68252,
         roughness: 0.48,
@@ -1049,16 +1001,6 @@ export class PourOverScene extends StationScene<
     this.bodies.get(item.body)?.add(mesh);
   }
 
-  /**
-   * High-fidelity collaborative barista end-effector mounted to the FR10 j6 flange:
-   * - ISO 9409-1-50-4-M6 Quick Tool Changer with locking cam pins, status LED ring,
-   *   pneumatic/I/O pass-through manifold, and coiled polyurethane M8 umbilical cable
-   * - Chamfered CNC gunmetal & brushed-titanium servo actuator body with recessed side plates
-   * - Hardened steel linear guide rail with optical encoder strip and bearing trucks
-   * - CNC truss fingers with form-fitted silicone handle-cradle pads (`y_local = -sign * 0.006 m`
-   *   across `x = 0.120..0.140 m` with front/back retention lips) calibrated to lock flush onto
-   *   the `20 mm` wide (`y = ±0.010 m`) Fellow Stagg EKG kettle handle.
-   */
   private buildParallelGripper(): void {
     const gripper = this.bodies.get("po_gripper");
     const leftFinger = this.bodies.get("po_finger_left");
@@ -1288,10 +1230,6 @@ export class PourOverScene extends StationScene<
     );
     enableShadows(gripper);
 
-    // Calibrated jaw profile for the Fellow Stagg EKG kettle handle (`x ∈ [0.122, 0.138]`, `|y| = 0.010 m`):
-    // When grasping, MuJoCo places each finger origin at `|y| = 0.016 m`, so an inner clamping surface
-    // at `y_local = -sign * 0.006 m` locks flush against `|y| = 0.010 m`, with front/back keeper lips
-    // at `x = 0.114..0.120` and `x = 0.140..0.146` wrapping the handle edges.
     for (const [fingerGroup, sign] of [
       [leftFinger, 1],
       [rightFinger, -1],
@@ -1324,8 +1262,6 @@ export class PourOverScene extends StationScene<
 
       const handleCradleInnerY = (x: number): number => {
         const dx = Math.abs(x - 0.13);
-        // Flat seat (`inward = 0.006 m`) across the 16 mm handle depth (`dx <= 0.0085 m`),
-        // with raised front & back retention lips (`inward = 0.0082 m`) that cradle the handle edges.
         const lip =
           dx > 0.0082
             ? Math.sin(Math.min(1, (dx - 0.0082) / 0.009) * Math.PI) * 0.0022
@@ -1414,13 +1350,6 @@ export class PourOverScene extends StationScene<
     }
   }
 
-  /**
-   * Minimalist Acaia Pearl / Blue Bottle precision barista scale at `(0.62, 0.17, 0.800)`:
-   * - Chamfered matte-white polycarbonate unibody housing on 4 anti-slip rubber feet
-   * - Brushed champagne-anodized bezel trim
-   * - Ribbed matte-black heat-resistant silicone weighing pad (`top at z = 0.830 m`)
-   * - Recessed front-facing OLED matrix display (`timer`, `flow-rate bar`, `tared weight in g`)
-   */
   private buildBrewScale(): void {
     const scaleGroup = new THREE.Group();
     scaleGroup.position.set(0.62, 0.17, 0.8);
@@ -1459,7 +1388,6 @@ export class PourOverScene extends StationScene<
     );
     pad.position.z = 0.0276;
 
-    // Concentric heat-dissipation rings on the silicone weighing pad.
     for (const r of [0.032, 0.052, 0.068] as const) {
       const groove = new THREE.Mesh(
         new THREE.TorusGeometry(r, 0.0007, 8, 48),
@@ -1482,11 +1410,6 @@ export class PourOverScene extends StationScene<
     this.updateScaleDisplay(null);
   }
 
-  /**
-   * Fellow Stagg EKG square matte-black electric kettle base (`bb-kettle-0.jpg`, `bb-kettle-1.png`)
-   * at `(0.62, -0.22, 0.800)` with recessed circular power socket ring (`top at z = 0.830 m`),
-   * front-left circular LCD temperature screen (`93°C`), and front-right rotary control dial knob.
-   */
   private buildKettleStand(): void {
     const standGroup = new THREE.Group();
     standGroup.position.set(0.62, -0.22, 0.8);
@@ -1507,7 +1430,6 @@ export class PourOverScene extends StationScene<
       metalness: 0.88,
     });
 
-    // Square bevelled Stagg EKG base plinth (`148 x 148 x 29 mm`).
     const plinthShape = new THREE.Shape();
     const half = 0.072;
     const rad = 0.007;
@@ -1532,7 +1454,6 @@ export class PourOverScene extends StationScene<
     const plinth = new THREE.Mesh(plinthGeo, matteBlack);
     plinth.position.z = 0.0014;
 
-    // Circular kettle seating well + central Strix 360° power connector ring (`z = 0.030 m`).
     const wellRim = new THREE.Mesh(
       new THREE.RingGeometry(0.056, 0.0605, 48),
       darkMetal,
@@ -1551,7 +1472,6 @@ export class PourOverScene extends StationScene<
     );
     strixPin.position.z = 0.0298;
 
-    // Front-left circular LCD temperature display (`bb-kettle-0.jpg`, camera faces +X/-Y).
     const lcdBezel = new THREE.Mesh(
       new THREE.RingGeometry(0.0115, 0.0132, 32),
       darkMetal,
@@ -1564,7 +1484,6 @@ export class PourOverScene extends StationScene<
     );
     lcdScreen.position.set(0.054, -0.052, 0.0301);
 
-    // Front-right rotary temperature dial knob (`bb-kettle-0.jpg`).
     const dialKnob = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0125, 0.013, 0.0075, 36).rotateX(
         Math.PI / 2,
@@ -1636,7 +1555,6 @@ export class PourOverScene extends StationScene<
     context.fillStyle = "#0e1013";
     context.fillRect(0, 0, 256, 64);
 
-    // Subtle Tare ("T") and Power LED indicators on outer corners.
     context.fillStyle = "rgba(180, 192, 206, 0.5)";
     context.font = "700 13px ui-sans-serif, system-ui, sans-serif";
     context.textAlign = "left";
@@ -1644,7 +1562,6 @@ export class PourOverScene extends StationScene<
     context.textAlign = "right";
     context.fillText("T", 248, 16);
 
-    // Live flow-rate LED bar along bottom center.
     context.fillStyle = "#222830";
     context.fillRect(88, 48, 80, 5);
     if (flowNorm > 0.02) {
@@ -1662,14 +1579,6 @@ export class PourOverScene extends StationScene<
     this.scaleDisplayTexture.needsUpdate = true;
   }
 
-  /**
-   * Blue Bottle x KINTO 550 mL heat-resistant borosilicate glass carafe (`bb-carafe-0.jpg`, `bb-carafe-1.png`):
-   * - Straight-walled optical glass cylinder (`r_outer = 0.0512 m`, `r_inner = 0.0490 m`, `h = 0.100 m`)
-   *   with rounded bottom heel and thickened optical base
-   * - Delicate V-shaped pouring spout lip on the left (`-Y`) profile
-   * - Solid bent crystal-clear glass D-handle on the right (`+Y`) profile (`bb-carafe-0.jpg`)
-   * - Subtle Blue Bottle apothecary silhouette mark on the front glass face
-   */
   private buildGlassServer(): void {
     const server = this.bodies.get("po_server");
     if (server === undefined) return;
@@ -1677,7 +1586,6 @@ export class PourOverScene extends StationScene<
     const glassMaterial = createBorosilicateGlassMaterial(0.32);
     const solidGlassMaterial = createBorosilicateGlassMaterial(0.54);
 
-    // One-piece LatheGeometry borosilicate carafe body (outer wall + rim + inner wall + thickened floor).
     const carafeProfile = [
       new THREE.Vector2(0.0001, 0.0004),
       new THREE.Vector2(0.0465, 0.0004),
@@ -1702,8 +1610,6 @@ export class PourOverScene extends StationScene<
     );
     rimHighlight.position.z = 0.099;
 
-    // Solid bent borosilicate glass D-handle (`bb-carafe-0.jpg`): horizontal top attachment at z = 0.080 m,
-    // smooth vertical arch at r = 0.082 m, and lower return into the glass wall at z = 0.022 m.
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0.0505, 0.08),
       new THREE.Vector3(0, 0.068, 0.079),
@@ -1720,8 +1626,6 @@ export class PourOverScene extends StationScene<
     handle.scale.set(0.72, 1, 1);
     handle.rotation.z = -0.32;
 
-    // Subtle Blue Bottle logo decal on the front-right glass wall of the KINTO carafe
-    // (offset from the center axis so the percolating coffee stream is unobstructed).
     const logoDecal = new THREE.Mesh(
       new THREE.CylinderGeometry(
         0.0515,
@@ -1749,14 +1653,6 @@ export class PourOverScene extends StationScene<
     logoDecal.castShadow = false;
   }
 
-  /**
-   * Blue Bottle Coffee Dripper (`po_dripper` — Kuemon Arita-yaki porcelain, `bb-dripper-0.jpg`, `bb-dripper-1.jpg`, `bb-dripper-2.jpg`):
-   * - Glazed white Arita porcelain cone with domed saucer flange, waist, and 5 underside radial stabilizing ribs
-   * - 40 interior radial capillary ridges converging toward the single `5 mm` central drainage orifice
-   * - Signature sky-blue Blue Bottle apothecary silhouette logo (`#009fe3`) on the front cone wall
-   * - Angular flat-ribbon porcelain D-handle on the right profile side
-   * - 30-pleat natural bamboo paper wave filter basket (`bb-kit-1.jpg`) + 27 g ground coffee bed
-   */
   private buildPorcelainDripper(): void {
     const dripper = this.bodies.get("po_dripper");
     if (dripper === undefined) return;
@@ -1770,10 +1666,6 @@ export class PourOverScene extends StationScene<
       side: THREE.DoubleSide,
     });
 
-    // 1. One-piece LatheGeometry for the Kuemon Arita porcelain dripper:
-    //    Domed saucer skirt (`r = 0.0575 m` at `z = 0.0025 m`) -> concave neck waist (`r = 0.0365 m` at `z = 0.012 m`)
-    //    -> straight tapered cone wall (`r = 0.0585 m` at `z = 0.075 m`) -> inner wall down to flat bottom floor
-    //    with central `r = 0.0026 m` single drainage hole (`bb-dripper-1.jpg`).
     const profile = [
       new THREE.Vector2(0.028, -0.0025),
       new THREE.Vector2(0.031, -0.0025),
@@ -1800,7 +1692,6 @@ export class PourOverScene extends StationScene<
       porcelain,
     );
 
-    // 2. 5 underside radial stabilizing ribs (`bb-dripper-2.jpg`).
     for (let i = 0; i < 5; i++) {
       const a = (i * Math.PI * 2) / 5;
       const rib = new THREE.Mesh(
@@ -1812,7 +1703,6 @@ export class PourOverScene extends StationScene<
       dripper.add(rib);
     }
 
-    // 3. 40 fine interior radial capillary ribs along the inner cone wall (`bb-dripper-1.jpg`).
     const slopeAngle = Math.atan2(0.0554 - 0.0334, 0.0742 - 0.0125);
     const ribGeo = new THREE.CylinderGeometry(0.00042, 0.00052, 0.06, 6);
     const upAxis = new THREE.Vector3(0, 1, 0);
@@ -1831,7 +1721,6 @@ export class PourOverScene extends StationScene<
       dripper.add(capillary);
     }
 
-    // 4. Angular flat-ribbon porcelain D-handle (`bb-dripper-0.jpg`, `bb-kit-0.jpg`).
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0.055, 0.068),
       new THREE.Vector3(0, 0.079, 0.067),
@@ -1847,7 +1736,6 @@ export class PourOverScene extends StationScene<
     handle.scale.set(1.35, 0.88, 0.72);
     handle.rotation.z = -0.32;
 
-    // 5. Conformal sky-blue Blue Bottle logo decal on the front cone wall (`bb-dripper-0.jpg`).
     const logoGeo = new THREE.PlaneGeometry(0.026, 0.028, 16, 8);
     const logoPos = logoGeo.attributes.position;
     if (logoPos !== undefined) {
@@ -1878,13 +1766,11 @@ export class PourOverScene extends StationScene<
     logoWrapper.rotation.z = Math.PI * 0.34;
     logoWrapper.add(logoGroup);
 
-    // 6. 30-pleat natural bamboo paper wave filter basket (`bb-kit-1.jpg`).
     const filterPaper = new THREE.Mesh(
       createPleatedFilterGeometry(),
       this.filterPaperMaterial,
     );
 
-    // 7. Prepared 27 g roasted coffee bed inside the bamboo filter cone.
     const coffeeBed = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0398, 0.0315, 0.026, 48).rotateX(
         Math.PI / 2,
@@ -1902,14 +1788,6 @@ export class PourOverScene extends StationScene<
     logoDecal.castShadow = false;
   }
 
-  /**
-   * Fellow Stagg EKG Matte-Black Pour-Over Kettle (`bb-kettle-0.jpg`, `bb-kettle-1.png`):
-   * - Tapered matte-black 304 stainless body (`z = 0.000..0.136 m`) with flared lower belly and straight upper neck
-   * - Concave recessed lid with brushed stainless rim, 3 steam vent holes on the `+X` spout side, and bevelled puck knob
-   * - Precision S-curve gooseneck spout with bevelled open-top pouring tip at exact MuJoCo outlet `(0.168, 0, 0.088)`
-   * - Iconic single-cantilever counterbalanced Stagg handle (`bb-kettle-1.png`): polished chrome neck ferrule at `z = 0.118 m`,
-   *   sculpted thumb-rest horn at `(-0.096, 0, 0.132)`, and counterbalanced grip column centered through `(-0.105, 0, 0.075)`
-   */
   private buildGooseneckKettle(): void {
     const kettle = this.bodies.get("po_kettle");
     if (kettle === undefined) return;
@@ -1931,8 +1809,6 @@ export class PourOverScene extends StationScene<
     });
     const ventHoleMat = new THREE.MeshBasicMaterial({ color: 0x050608 });
 
-    // 1. Fellow Stagg silhouette LatheGeometry: rounded bottom heel -> wide lower belly (`r = 0.0605 m` at `z = 0.024 m`)
-    //    -> inward conical taper -> straight cylindrical upper neck (`r = 0.0488 m` at `z = 0.108..0.136 m`).
     const bodyProfile = [
       new THREE.Vector2(0.0001, 0.001),
       new THREE.Vector2(0.055, 0.001),
@@ -1960,7 +1836,6 @@ export class PourOverScene extends StationScene<
     );
     baseRing.position.z = 0.0018;
 
-    // 2. Concave recessed lid with brushed stainless rim, 3 steam vent holes (`bb-kettle-0.jpg`), and bevelled puck knob.
     const lidRim = new THREE.Mesh(
       new THREE.TorusGeometry(0.0478, 0.001, 12, 56),
       chromeMetal,
@@ -1997,7 +1872,6 @@ export class PourOverScene extends StationScene<
       matteBlack,
     );
 
-    // 3. Fluted S-curve gooseneck spout ending at exact physics outlet `(0.168, 0, 0.088)` with bevelled stainless tip (`bb-kettle-0.jpg`).
     const spoutCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.055, 0, 0.022),
       new THREE.Vector3(0.082, 0, 0.018),
@@ -2011,7 +1885,6 @@ export class PourOverScene extends StationScene<
       matteBlack,
     );
 
-    // Bevelled stainless-lined pouring lip cut-out at the tip `(0.168, 0, 0.088)`.
     const spoutTipLip = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0042, 0.0045, 0.006, 20, 1, true).rotateZ(
         -Math.PI / 2 + 0.35,
@@ -2020,11 +1893,6 @@ export class PourOverScene extends StationScene<
     );
     spoutTipLip.position.set(0.1665, 0, 0.0888);
 
-    // 4. Iconic Fellow Stagg single-cantilever counterbalanced handle (`bb-kettle-1.png`):
-    //    - Polished chrome neck ferrule at `(-0.053, 0, 0.118)`
-    //    - Sculpted matte-black cantilever bridge + angled thumb-rest horn at `(-0.095, 0, 0.132)`
-    //    - Counterbalanced grip column centered along `x = -0.105 m, y ∈ [-0.010, 0.010], z = 0.028..0.122 m`
-    //      so the FR10 parallel jaws clamp directly onto the physical handle column at `(-0.105, 0, 0.075)`.
     const neckFerrule = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0086, 0.0092, 0.014, 28).rotateZ(
         Math.PI / 2,
@@ -2045,7 +1913,6 @@ export class PourOverScene extends StationScene<
     );
     cantileverStem.scale.set(1, 1.08, 1);
 
-    // Angled thumb-rest horn at the top of the Stagg handle in the X-Z plane (`bb-kettle-1.png`).
     const hornAxis = new THREE.Vector3(-0.38, 0, 0.925).normalize();
     const thumbHorn = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0078, 0.0088, 0.018, 24),
@@ -2067,7 +1934,6 @@ export class PourOverScene extends StationScene<
     );
     thumbCap.position.set(-0.0994, 0, 0.1342);
 
-    // Ergonomic oval-rectangular grip column centered through `(-0.105, 0, 0.075)` (`width in Y = 20 mm`).
     const gripShape = new THREE.Shape();
     const gx = 0.008;
     const gy = 0.01;
@@ -2093,7 +1959,6 @@ export class PourOverScene extends StationScene<
     const handleGrip = new THREE.Mesh(gripGeo, matteBlack);
     handleGrip.position.set(-0.105, 0, 0.028);
 
-    // Weighted bottom counterweight end-cap ring at `z = 0.027 m` (`bb-kettle-1.png`).
     const bottomCap = new THREE.Mesh(
       new THREE.BoxGeometry(0.0165, 0.0204, 0.0045),
       darkSlate,
@@ -2126,7 +1991,6 @@ export class PourOverScene extends StationScene<
     const visual = parts.robot;
     const pivots = fr10Pivots(visual);
     enableShadows(visual);
-    // The GLB already uses Y-up, so undo that conversion inside the physics root.
     visual.rotation.x = Math.PI / 2;
     this.robot.add(visual);
     this.pivots = pivots;
@@ -2146,7 +2010,6 @@ export class PourOverScene extends StationScene<
     context.fillStyle = grad;
     context.fillRect(0, 0, 256, 256);
 
-    // Granular dry roasted coffee grounds particles before first pour.
     const palette = ["#241107", "#331a0c", "#4d2914", "#5e3319", "#3d2010"];
     for (let i = 0; i < 1400; i++) {
       const x = (i * 73 + ((i * i * 19) % 251)) % 256;
@@ -2161,12 +2024,6 @@ export class PourOverScene extends StationScene<
     this.bedSurfaceTexture.needsUpdate = true;
   }
 
-  /**
-   * Deforms the coffee bed mesh (`bloomCremaDiscGeometry`) to model:
-   * - Convex CO2 outgassing bloom dome (`+4.5 mm` center rise during Pour 1 & Bloom rest)
-   * - Glossy liquid slurry pool during Pours 2–4
-   * - Settled concave spent coffee bed (`-2.0 mm` center dish) as `freeG` drains to 0
-   */
   private updateBedSurfaceGeometry(sample: PourOverSample): void {
     const pos = this.bloomCremaDiscGeometry.attributes.position;
     if (pos === undefined) return;
@@ -2221,12 +2078,10 @@ export class PourOverScene extends StationScene<
       wetPixels,
     );
     if (isBloom) {
-      // Frothy golden-tan CO2 bloom crema bubbles during Pour 1 & Bloom rest.
       gradient.addColorStop(0, "rgba(112, 58, 22, 0.16)");
       gradient.addColorStop(0.65, "rgba(168, 102, 44, 0.18)");
       gradient.addColorStop(1, "rgba(218, 158, 92, 0.28)");
     } else {
-      // Deep mahogany coffee slurry with golden perimeter crema ring during Pours 2–4.
       gradient.addColorStop(0, "rgba(32, 13, 5, 0.18)");
       gradient.addColorStop(0.76, "rgba(64, 30, 12, 0.16)");
       gradient.addColorStop(1, "rgba(204, 144, 78, 0.26)");
@@ -2296,7 +2151,6 @@ export class PourOverScene extends StationScene<
       finger.position.z += (frame.axis[2] ?? 0) * opening;
     }
 
-    // 1. Kettle interior water column.
     this.setColumn(
       this.kettleWater,
       KETTLE_RADIUS_M - 0.006,
@@ -2304,14 +2158,12 @@ export class PourOverScene extends StationScene<
       sample.water.kettleG / 1000 / 1000 / (Math.PI * KETTLE_RADIUS_M ** 2),
     );
 
-    // 2. Bamboo paper filter wicking color (darkens warmly as hot water wets the bed).
     const wet = sample.water.absorbedG + sample.water.freeG;
     const filterWetFactor = Math.min(1, wet / 45);
     this.filterPaperMaterial.color
       .setHex(0xe6caa0)
       .lerp(new THREE.Color(0xc49a68), filterWetFactor);
 
-    // 3. Coffee bed slurry height inside the Blue Bottle dripper.
     const bedWaterHeight =
       wet > 0
         ? 0.0015 +
@@ -2326,7 +2178,6 @@ export class PourOverScene extends StationScene<
     this.bloomCremaDisc.position.z =
       BED_SURFACE_M - 0.0015 + bedWaterHeight + 0.0005;
 
-    // 4. Brewed coffee in the Blue Bottle x KINTO glass carafe (`bb-carafe-1.png`).
     const beverageHeight =
       sample.water.serverG / 1000 / 1000 / (Math.PI * SERVER_RADIUS_M ** 2);
     const hasBeverage = sample.water.serverG > 0.4;
@@ -2350,7 +2201,6 @@ export class PourOverScene extends StationScene<
       this.beverageMeniscus.position.set(0, 0, zTop + 0.0003);
     }
 
-    // 5. Percolating coffee stream & tail droplets from the single center dripper hole (`z = 0.097 m`) into the carafe.
     const topZ = 0.097;
     const bottomZ = SERVER_FLOOR_M + Math.max(0, beverageHeight);
     const steadyPercolation = sample.water.freeG > 5.5;
@@ -2364,7 +2214,6 @@ export class PourOverScene extends StationScene<
       this.percolation.position.set(0, 0, bottomZ + dropLen / 2);
     }
 
-    // Central crema bubble patch on the carafe coffee surface where percolation lands (`bb-carafe-1.png`).
     this.beverageCenterFoam.visible =
       hasBeverage && (steadyPercolation || tailDripping);
     if (this.beverageCenterFoam.visible) {
@@ -2381,7 +2230,6 @@ export class PourOverScene extends StationScene<
       }
     }
 
-    // 6. Dual concentric landing ripples where the gooseneck water jet strikes the coffee bed.
     if (sample.stream !== null && sample.stream.flightS > 0) {
       const dripper = sample.dripper;
       const lx = sample.stream.landing[0] - dripper[0];
@@ -2410,7 +2258,6 @@ export class PourOverScene extends StationScene<
     mesh.position.set(0, 0, floor + height / 2);
   }
 
-  /** The recorded jet: its outlet, velocity, flight time and flow rate, under gravity. */
   private setStream(stream: PourOverSample["stream"], flowGS: number): void {
     if (stream === null || stream.flightS <= 0) {
       if (this.stream.visible) {
@@ -2429,11 +2276,9 @@ export class PourOverScene extends StationScene<
     this.stream.visible = true;
   }
 
-  /** Moves the effects that run on time: steam, drops, ripples and bubbles. */
   protected animate(now: number): void {
     const sample = this.shown;
     if (sample !== null) {
-      // Animate expanding concentric ripples around the stream impact point.
       if (this.landingRipple.visible) {
         const rPhase1 = (((now * 0.0032) % 1) + 1) % 1;
         const rPhase2 = (((now * 0.0032 + 0.5) % 1) + 1) % 1;
@@ -2451,7 +2296,6 @@ export class PourOverScene extends StationScene<
         }
       }
 
-      // Animate falling coffee droplets during tail drainage (or alongside percolation).
       const dripping = sample.water.freeG > 0.15 && sample.water.freeG <= 14.0;
       const beverageHeight =
         sample.water.serverG / 1000 / 1000 / (Math.PI * SERVER_RADIUS_M ** 2);
@@ -2464,7 +2308,6 @@ export class PourOverScene extends StationScene<
         const rate = 0.0018 + Math.min(0.0022, sample.water.freeG * 0.0002);
         const cycle =
           (((now * rate + index / this.percolationDrops.length) % 1) + 1) % 1;
-        // Gravity-accelerated fall `z = topZ - fallDist * cycle^2`.
         drop.position.set(0, 0, topZ - fallDist * cycle * cycle);
       }
     }

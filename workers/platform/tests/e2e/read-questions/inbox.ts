@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Inbox, not the words of the read. */
 export const INBOX_QUESTIONS = {
   "inbox_conversations.read": {
     en: [

@@ -97,8 +97,6 @@ export const commerceFilterSchema = Type.Cyclic(
   },
   "Filter",
 );
-// TypeBox 1.3.27 widens cyclic references to any after two levels. Restore
-// the recursive edges; all leaf fields still come from the schema.
 type FilterLeaf = Exclude<
   StaticDecode<typeof commerceFilterSchema>,
   { kind: "any" | "not" }

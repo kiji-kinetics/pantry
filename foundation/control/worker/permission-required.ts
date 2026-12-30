@@ -11,12 +11,6 @@ import { readOrganisationCapabilityPolicies } from "@kiji-kinetics/authority/dat
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { controlJson } from "./http";
 
-/**
- * The permission that a refused person needs: the capability with its
- * current mode, and the grant that gives it to that person, or null when
- * switching the capability on is enough. Null when the policies cannot be
- * read, so the caller answers its plain refusal.
- */
 export async function personPermission(
   scope: OrganisationExecutionScope,
   capabilityId: ActiveCapabilityId,
@@ -60,10 +54,6 @@ export async function personPermission(
   };
 }
 
-/**
- * The refusal that the Portal answers with the permission prompt. `code`
- * names the refused action, as in `commerce_list_entry_patch`.
- */
 export function permissionRequiredResponse(
   code: `${string}_permission_required`,
   permission: PermissionRequired,

@@ -8,19 +8,10 @@ import type {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/*
- * The text of the Devices page (Plan 101): the list, the drawer, the Add
- * gateway dialog, the alert times and the role dialog. A fixed value of the
- * device contract (a kind, a station, a connection state) gets its label here,
- * keyed by the value. Names, models, ids and the text that a device or the
- * server writes stay as they are.
- */
-
 type OtherKind = Exclude<DeviceKind, "kitchen_device">;
 type ConnectionState = DeviceView["connection"]["state"];
 type Readiness = KitchenDeviceView["readiness"];
 type BlockedReason = Variant<Readiness, "blocked">["reason"];
-/** `pendingSensor` is `pending` for a device that only reports. */
 type AnswerKey =
   Exclude<Readiness["kind"], "blocked"> | BlockedReason | "pendingSensor";
 type CredentialProblem = Exclude<
@@ -109,7 +100,6 @@ export const DEVICES_MESSAGES = defineMessages({
     } satisfies Readonly<
       Record<Exclude<KitchenDeviceView["health"], "not_reported">, string>
     >,
-    /** A reading with the unit `open`: a door. */
     door: { open: "Open", closed: "Closed" },
     status: {
       notConnectedYet: "Not connected yet",
@@ -140,7 +130,6 @@ export const DEVICES_MESSAGES = defineMessages({
       faultReported: "The device reports a fault",
       warningReported: "The device reports a warning",
       faultCode: (code: string) => `The device reports fault ${code}`,
-      /** A code that Pantry knows, in words; null for another code. */
       knownCode: (code: string): string | null => {
         switch (code) {
           case "ABOVE_LIMIT":
@@ -221,9 +210,7 @@ export const DEVICES_MESSAGES = defineMessages({
       emptyDescription:
         "Add a gateway for kitchen devices. A menu screen or a payment terminal shows here after you pair it.",
       openPage: (page: string) => `Open ${page}`,
-      /** The count of devices. The bar below it has the count of each state. */
       count: (total: number) => devicesEnglish(total),
-      /** The name of the bar of states, for a screen reader. */
       statesLabel: (total: number) => `The states of the ${total} devices`,
       filterByAttention: "Filter by attention",
       all: "All",
@@ -364,14 +351,12 @@ export const DEVICES_MESSAGES = defineMessages({
       readFailed: "Activity could not be read.",
       nothing: "Nothing is recorded yet.",
     },
-    /** The parts of the bar above the list. */
     fleet: {
       ready: "Ready",
       busy: "Busy",
       needsAttention: "Needs attention",
       other: "Other",
     },
-    /** The last 24 hours of a device, and the charts of what it measured. */
     history: {
       title: "Last 24 hours",
       states: { fault: "Fault", paused: "Paused", offline: "Offline" },
@@ -903,5 +888,4 @@ export const DEVICES_MESSAGES = defineMessages({
 
 export type DevicesWords = (typeof DEVICES_MESSAGES)["en"];
 
-/** An action that needs a role. The role dialog names it. */
 export type RoleAction = keyof DevicesWords["roleActions"];

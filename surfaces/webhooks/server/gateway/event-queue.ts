@@ -54,11 +54,6 @@ function scheduleRunObjective(
     : `${fact}\n\n${binding.instructionBody}`;
 }
 
-/**
- * A scheduled run's title: the first line of its schedule's instruction, else
- * its cadence. The Case stores it with the run's trigger, so only a reader of
- * that trigger sees it.
- */
 function scheduleRunTitle(binding: ScheduleBinding): string {
   const line =
     binding.instructionBody
@@ -350,9 +345,6 @@ async function handleCaseContextProjectionQueueMessage(
     message.retry({ delaySeconds: EVENT_QUEUE_RETRY_DELAY_SECONDS });
     return;
   }
-  // A Case that the registry lists as active at this scope is addressed with
-  // one read. The projection only reads from it. Any other Case takes the
-  // placement path, which reserves it.
   const active = await findActiveCaseActorAtScope({
     scope: scope.value,
     namespace: env.CASE,

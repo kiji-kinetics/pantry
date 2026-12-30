@@ -1,7 +1,3 @@
-// The drafts of the books (Plan 110): entries that wait for a person. A draft
-// can lack an account or an amount, and it changes no balance. This module is
-// the only writer of `ledger_draft.state` (LEDGER_DRAFT_MACHINE); the store
-// posts the entry of a confirm in the same transaction.
 import type {
   CreateLedgerDraft,
   ReviseLedgerDraft,
@@ -26,7 +22,6 @@ import {
   sqlText,
 } from "./sql.ts";
 
-/** The table of the drafts: migration step 2 (migrations.ts). */
 export const LEDGER_DRAFT_TABLE = `
 CREATE TABLE ledger_draft (
   draft_id TEXT PRIMARY KEY,
@@ -55,7 +50,6 @@ CREATE UNIQUE INDEX ledger_draft_source ON ledger_draft (source_kind, source_id)
 CREATE INDEX ledger_draft_waiting ON ledger_draft (state, period, book_date);
 `;
 
-/** A waiting list has at most this many drafts. */
 const DRAFT_LIST_LIMIT = 500;
 
 export function readDraft(
@@ -70,7 +64,6 @@ export function readDraft(
   return row === undefined ? undefined : draftOf(row);
 }
 
-/** The draft of a source with the digest of the request that made it. */
 export function draftOfSource(
   sql: SqlStorage,
   source: LedgerDraft["source"],
@@ -86,7 +79,6 @@ export function draftOfSource(
     : { draft: draftOf(row), digest: sqlText(row, "request_digest") };
 }
 
-/** The waiting drafts in the order of their dates. */
 export function listWaitingDrafts(
   sql: SqlStorage,
   query: LedgerDraftQuery,
@@ -107,10 +99,6 @@ export function listWaitingDrafts(
   ).map(draftOf);
 }
 
-/**
- * The refusal of a draft line whose code the chart or the pack lacks. A
- * draft may leave out an account or an amount; it names no unknown code.
- */
 export function draftLineRefusal(
   sql: SqlStorage,
   taxCategories: readonly LedgerTaxCategory[],
@@ -195,7 +183,6 @@ export function insertDraft(
   );
 }
 
-/** The lines of a draft as the table keeps them: each field, null when absent. */
 function storedLines(lines: CreateLedgerDraft["lines"]): string {
   return JSON.stringify(
     lines.map((line): LedgerDraftLine => ({
@@ -210,10 +197,6 @@ function storedLines(lines: CreateLedgerDraft["lines"]): string {
   );
 }
 
-/**
- * The move of a waiting draft by a decision or a revision, or the refusal:
- * a draft that is not waiting, or a version that the draft no longer has.
- */
 export function draftMove(
   draft: LedgerDraft,
   event: "revise" | "confirm" | "dismiss",
@@ -246,7 +229,6 @@ export function draftMove(
       };
 }
 
-/** Writes the new values of a waiting draft with the next version. */
 export function writeDraftRevision(
   sql: SqlStorage,
   draft: WaitingLedgerDraft,
@@ -270,7 +252,6 @@ export function writeDraftRevision(
   return readDraft(sql, draft.draftId)!;
 }
 
-/** Writes the decision of a person on a waiting draft. */
 export function writeDraftPosted(
   sql: SqlStorage,
   draft: WaitingLedgerDraft,
@@ -334,7 +315,6 @@ function draftOf(row: SqlRow): LedgerDraft {
     counterparty: sqlText(row, "counterparty"),
     registrationNumber: sqlOptionalText(row, "registration_number"),
     reason: sqlText(row, "reason"),
-    // A line that was stored before the tax amount has none.
     lines: (
       JSON.parse(sqlText(row, "lines")) as (Omit<LedgerDraftLine, "taxAmount"> &
         Partial<Pick<LedgerDraftLine, "taxAmount">>)[]

@@ -1,6 +1,3 @@
-// The tables of the markets built-in plugin (Plan 77 step 6). The core
-// schema builds them in its fixed order; only this plugin's code names them.
-// Markets: a currency and its prices for some countries and storefronts.
 export const MARKET_SCHEMA = `
 CREATE TABLE IF NOT EXISTS market (
   merchant_id TEXT NOT NULL,

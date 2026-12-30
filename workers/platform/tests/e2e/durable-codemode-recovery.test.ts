@@ -48,15 +48,6 @@ import {
 import { ORGANISATION_ID } from "./slack-journey-support";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 
-// Plan 50A, Phases B and C. Each journey sends a Slack message whose turn
-// runs a Code Mode script of two reads, and stops the script at a chosen
-// completion of a read. The journey then loses the Session Actor, revokes a
-// grant, cancels the turn, or freezes admission. The Session, Organisation,
-// and governor Actors, the Pi harness, and the sandbox Worker are the real
-// ones. The model responses are controlled.
-
-// A tool resolves in a script with text. Each read carries its own time, so
-// the script compares the accounts of the two reads.
 const SCRIPT =
   "const first = JSON.parse(await tools.integration_list({})); const second = JSON.parse(await tools.integration_list({})); text({ reads: 2, accounts: [first.accounts.length, second.accounts.length], sameAccounts: JSON.stringify(first.accounts) === JSON.stringify(second.accounts) });";
 const SCRIPT_REPORT =
@@ -64,9 +55,6 @@ const SCRIPT_REPORT =
 const FINAL_ANSWER = "SCRIPT_REPORTED";
 
 it("refuses the lease of a lost Session Actor process, and keeps the first deadline after the recovery", async (test) => {
-  // The first read completes. The second read is in flight when the process
-  // is lost, and the next process holds its completion, so the execution
-  // still runs under the lease of the new process.
   const journey = await stopScriptAtCompletion(
     test,
     "EvDurableCodemodeResume",
@@ -81,13 +69,11 @@ it("refuses the lease of a lost Session Actor process, and keeps the first deadl
   );
   if (interrupted === undefined) throw new Error("Missing claimed call");
 
-  // The next instance recovers by itself, and the interrupted read runs again.
   const session = await loseSession(journey);
   await expect
     .poll(countCalls.bind(null, journey.completed), { timeout: 20_000 })
     .toBe(3);
 
-  // The lease of the lost process has no authority at either owner.
   const identity = {
     organisationId: ORGANISATION_ID,
     executionId: record.executionId,
@@ -125,7 +111,6 @@ it("refuses the lease of a lost Session Actor process, and keeps the first deadl
     { ok: false, error: { code: "code_mode_reservation_lease_conflict" } },
     { ok: false, error: { code: "code_mode_reservation_lease_conflict" } },
   ]);
-  // The new lease did not move the deadline of the first admission.
   const atDeadline = await organisation.claimCodeModeCapability({
     ...identity,
     requestId: newRequestId(),
@@ -139,7 +124,6 @@ it("refuses the lease of a lost Session Actor process, and keeps the first deadl
     error: { code: "code_mode_execution_deadline_elapsed" },
   });
 
-  // The script finishes, and the answer is delivered.
   journey.releaseHeld();
   await deliverAfterConnectorLease(journey, session);
   expect(journey.slack.messages.map(messageText)).toEqual([FINAL_ANSWER]);
@@ -156,8 +140,6 @@ it("refuses the lease of a lost Session Actor process, and keeps the first deadl
 }, 60_000);
 
 it("resumes a script only after every owner holds the lease of the new runtime generation, and runs one script in the turn", async (test) => {
-  // The first read is in flight when the process is lost. After the script
-  // has reported, the model asks for a second script in the same turn.
   const journey = await stopScriptAtCompletion(
     test,
     "EvDurableCodemodeHandoff",
@@ -171,7 +153,6 @@ it("resumes a script only after every owner holds the lease of the new runtime g
   const interrupted = admitted.organisation.calls[0];
   if (interrupted === undefined) throw new Error("Missing claimed call");
 
-  // The Session Actor is lost while admission is frozen.
   await controlAdmission(governor, "freeze_admission");
   const session = await loseSession(journey);
   const frozen = await runInDurableObject(session, readSessionState);
@@ -183,7 +164,6 @@ it("resumes a script only after every owner holds the lease of the new runtime g
       executionDeadlineAt: first.executionDeadlineAt,
     },
   });
-  // The recovery wants to resume, and it has not: no owner confirmed.
   expect(frozen.lifecycle).toMatchObject({
     kind: "recovering",
     state: {
@@ -191,7 +171,6 @@ it("resumes a script only after every owner holds the lease of the new runtime g
       action: { kind: "resume_task" },
     },
   });
-  // The intended lease is stored, and neither lease runs the execution.
   expect(frozen.record.authority).toEqual({
     kind: "rebinding",
     binding: first.binding,
@@ -205,7 +184,6 @@ it("resumes a script only after every owner holds the lease of the new runtime g
     admitted.governor,
   );
 
-  // Admission opens, and the Organisation Actor fails once: a partial handoff.
   await controlAdmission(governor, "open_admission");
   await runInDurableObject(organisation, failFirstRebind);
   await runArmedAlarm(session);
@@ -229,19 +207,14 @@ it("resumes a script only after every owner holds the lease of the new runtime g
   expect(await readOrganisationLedger(organisation)).toEqual(
     admitted.organisation,
   );
-  // No model request and no capability call followed either deferral.
   expect(journey.requests).toHaveLength(2);
   expect(journey.completed).toEqual([interrupted.call_id]);
 
-  // The same rebind again completes the handoff, and the script continues.
   await runArmedAlarm(session);
   await deliverAfterConnectorLease(journey, session);
   expect(journey.slack.messages.map(messageText)).toEqual([FINAL_ANSWER]);
-  // The interrupted read ran again under its first call ID.
   expect(journey.completed[1]).toBe(interrupted.call_id);
   expect(journey.completed).toHaveLength(3);
-  // The script reported, the second script was refused, and the model
-  // answered: four requests, and one execution at every owner.
   expect(journey.requests).toHaveLength(4);
   expect(lastToolText(journey.requests[2])).toMatch(SCRIPT_REPORT);
   const refused = lastToolText(journey.requests[3]);
@@ -289,9 +262,6 @@ it("resumes a script only after every owner holds the lease of the new runtime g
 }, 60_000);
 
 it("returns the receipt of a finished script whose call Pi had not ended when the Session Actor was lost", async (test) => {
-  // The script finishes and its receipt is completed, which also removes the
-  // Code Mode tool from the agent. The process is lost before Pi commits the
-  // call's result, so Pi must run the call again to end it.
   const held = holdCodeModeResultCommit(test);
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeReceiptWindow",
@@ -307,8 +277,6 @@ it("returns the receipt of a finished script whose call Pi had not ended when th
   const session = await loseSession(journey);
   await deliverAfterConnectorLease(journey, session);
   expect(journey.slack.messages.map(messageText)).toEqual([FINAL_ANSWER]);
-  // The rerun returned the saved receipt: the reads ran once, the execution
-  // settled once, and the model read the script's report once.
   expect(journey.completed).toHaveLength(2);
   expect(journey.settling).toHaveLength(1);
   expect(journey.requests).toHaveLength(3);
@@ -341,10 +309,6 @@ it("returns the receipt of a finished script whose call Pi had not ended when th
 }, 60_000);
 
 it("resumes the turn when a Kitchen effect of the turn is damaged", async (test) => {
-  // The turn holds one Kitchen effect that waits for its page receipt, and
-  // its stored request is damaged. The recovery moves the turn's effects to
-  // the new lease. It must not stop at the damaged one: the turn resumes and
-  // answers, and the damaged effect waits for its quarantine.
   const held = holdCodeModeResultCommit(test);
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeDamagedEffect",
@@ -387,8 +351,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
     (await runInDurableObject(session, readSessionState)).lifecycle.kind,
   ).toBe("recovering");
   await controlAdmission(governor, "open_admission");
-  // The downtime outlasts the reservation. Each owner expires it at its own
-  // clock; these requests carry the time of the expiry.
   const request = {
     organisationId: ORGANISATION_ID,
     executionId: record.executionId,
@@ -415,7 +377,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
     (await readOrganisationLedger(organisation)).reservations,
   ).toMatchObject([{ state: "expired", lease_id: first.binding.leaseId }]);
 
-  // The recovery finds no owner that will hold the reservation. The turn ends.
   await runArmedAlarm(session);
   await expect
     .poll(readLifecycleKind.bind(null, session), { timeout: 15_000 })
@@ -424,7 +385,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
   expect(ended).toMatchObject([
     { state: "failed", error_detail: "code_mode_execution_unresumable" },
   ]);
-  // The execution is closed: each owner had ended its reservation.
   const closed = await runInDurableObject(session, readExecutionRecord);
   expect(closed).toMatchObject({
     state: "reconciled",
@@ -434,8 +394,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
       platform: "expired",
     },
   });
-  // The script did not run again. The Connector reads the ended turn when
-  // its lease ends, and finds the cause.
   const connector = await connectorActor();
   await runInDurableObject(connector, endCaseWorkLease);
   await runAlarmHandler(connector);
@@ -448,7 +406,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
   const caseWork = await readCaseWorkOutcome(connector);
   expect(journey.requests).toHaveLength(2);
   expect(journey.completed).toEqual([admitted.organisation.calls[0]?.call_id]);
-  // The operator is told that the request did not complete.
   expect(journey.slack.messages.map(messageText)).toEqual([TURN_FAILED_NOTICE]);
 
   Object.assign(test.task.meta, {
@@ -466,9 +423,6 @@ it("ends the turn when the reservation expired while the Session Actor was lost"
 }, 60_000);
 
 it("keeps a script stopped, when a call whose repeat is not proven safe was in flight at the loss", async (test) => {
-  // The script stages a setup change. Nothing tells a repeated draft from
-  // the first one. The Tool Host has run that call, and its completion is in
-  // flight when the process is lost.
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeEffect",
     install: installListingAuthority,
@@ -490,9 +444,6 @@ it("keeps a script stopped, when a call whose repeat is not proven safe was in f
     counters: [{ capability_calls: 1, in_flight_calls: 1 }],
   });
 
-  // Nothing runs that call again. Pi would tell the script that the call
-  // failed, and the script cannot know that. The recovery stays blocked for
-  // an operator, as it does for a direct call of the same tool.
   const session = await loseSession(journey);
   const held = await runInDurableObject(session, readSessionState);
   expect(held.lifecycle).toMatchObject({
@@ -506,8 +457,6 @@ it("keeps a script stopped, when a call whose repeat is not proven safe was in f
       },
     },
   });
-  // A later recovery changes nothing: no lease, no second call, and no
-  // model request.
   await runArmedAlarm(session);
   expect(
     (await runInDurableObject(session, readSessionState)).lifecycle,
@@ -534,8 +483,6 @@ it("keeps a script stopped, when a call whose repeat is not proven safe was in f
 }, 60_000);
 
 it("stops a script before a read reaches it, when the grant of that read is revoked", async (test) => {
-  // The Tool Host has produced the first read. Its result waits for the
-  // completion, and has not reached the script.
   const journey = await stopScriptAtCompletion(
     test,
     "EvDurableCodemodeRevokedResult",
@@ -546,8 +493,6 @@ it("stops a script before a read reaches it, when the grant of that read is revo
   await revokeDiscoveryGrant();
   journey.releaseHeld();
 
-  // The exchange stops the script in place of the result. The execution
-  // settles with the one call that ran.
   await expect
     .poll(readSessionSettlement.bind(null, journey.session), {
       timeout: 20_000,
@@ -567,8 +512,6 @@ it("stops a script before a read reaches it, when the grant of that read is revo
     calls: [{ state: "completed" }],
   });
   expect(journey.completed).toHaveLength(1);
-  // What the model reads names the stop, and holds nothing of the read.
-  // The Connector refuses the answer of the turn: its authority changed.
   const connector = await connectorActor();
   await expect
     .poll(readCaseWorkOutcome.bind(null, connector), { timeout: 20_000 })
@@ -601,7 +544,6 @@ it("stops a script before a read reaches it, when the grant of that read is revo
 }, 60_000);
 
 it("ends the turn before the script resumes, when a grant was revoked during the downtime", async (test) => {
-  // Pi recorded the first read. The second read is in flight at the loss.
   const journey = await stopScriptAtCompletion(
     test,
     "EvDurableCodemodeRevokedDowntime",
@@ -618,8 +560,6 @@ it("ends the turn before the script resumes, when a grant was revoked during the
   await controlAdmission(governor, "open_admission");
   await runArmedAlarm(session);
 
-  // The resumed turn checks its authority before the harness opens. The
-  // turn ends there: no VM starts, and Pi replays nothing.
   await expect
     .poll(runInDurableObject.bind(null, session, readTurnStreams), {
       timeout: 20_000,
@@ -631,8 +571,6 @@ it("ends the turn before the script resumes, when a grant was revoked during the
   expect(journey.completed).toHaveLength(2);
   expect(journey.requests).toHaveLength(2);
   const endedOrganisation = await readOrganisationLedger(organisation);
-  // The calls are as the lost process left them. The ended turn released
-  // the reservation at both owners, and closed the execution.
   expect(endedOrganisation).toMatchObject({
     reservations: [{ state: "cancelled" }],
     counters: admitted.organisation.counters,
@@ -650,8 +588,6 @@ it("ends the turn before the script resumes, when a grant was revoked during the
       platform: "cancelled",
     },
   });
-  // The Connector reads the turn again at the end of its lease. Its next
-  // attempt runs under the new authority, and holds nothing of the reads.
   const connector = await connectorActor();
   await runInDurableObject(connector, endCaseWorkLease);
   await runAlarmHandler(connector);
@@ -694,7 +630,6 @@ it("stops a script and admits no later call, when the turn is cancelled during a
   );
   const sessionId = parseSessionId(running.lifecycle.state.identity.sessionId);
   if (!organisationId.ok || !sessionId.ok) throw new Error("Invalid identity");
-  // The cancellation waits for the read that the Tool Host still runs.
   const interruption = journey.session.interruptCanonicalEmbeddedHarnessTurn({
     requestId: newRequestId(),
     organisationId: organisationId.value,
@@ -712,8 +647,6 @@ it("stops a script and admits no later call, when the turn is cancelled during a
   });
   expect(await readLifecycleKind(journey.session)).toBe("sleeping");
 
-  // The read that was in flight ended, and released its claim. The script
-  // made no second read, and the model was not asked again.
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 20_000 })
     .toBe(1);
@@ -722,8 +655,6 @@ it("stops a script and admits no later call, when the turn is cancelled during a
     governor,
     readGovernorLedger,
   );
-  // The cancelled turn settles no script. It released the reservation at
-  // both owners, with the one call that ran, and closed the execution.
   expect(cancelledOrganisation).toMatchObject({
     reservations: [{ state: "cancelled", runtime_generation: 1 }],
     counters: [{ capability_calls: 1, in_flight_calls: 0 }],
@@ -775,13 +706,7 @@ const SETUP_CHANGE = {
 };
 const SECOND_SCRIPT = scriptReply("text('second attempt');");
 
-/**
- * Holds, for good, the first Pi commit that writes the result of a Code Mode
- * call: the state that a process lost after the receipt commit leaves.
- */
 function holdCodeModeResultCommit(test: TestContext): { reached: boolean } {
-  // The Actor sets a flag that the journey polls. A promise that the Actor
-  // resolves would continue the journey in the Actor's I/O context.
   const held = { reached: false };
   const prototype = ActorSqliteDatabase.prototype;
   const original = prototype.transaction;
@@ -830,10 +755,6 @@ function neverSettles(): void {}
 
 const DAMAGED_EFFECT = "surface-damaged-turn";
 
-/**
- * Stores a Kitchen effect of the running turn that waits for its receipt,
- * with a request that does not parse. Returns the turn's lease.
- */
 function seedDamagedEffect(_actor: unknown, state: DurableObjectState): string {
   const sql = state.storage.sql;
   const { leaseId } = sql
@@ -865,7 +786,6 @@ function readDamagedEffect(_actor: unknown, state: DurableObjectState) {
     .one();
 }
 
-/** The Code Mode receipt of the turn, and whether Pi has ended its call. */
 function readCodeModeWindow(_actor: unknown, state: DurableObjectState) {
   const sql = state.storage.sql;
   const receipt = sql
@@ -890,10 +810,6 @@ function readCodeModeWindow(_actor: unknown, state: DurableObjectState) {
   };
 }
 
-/**
- * Sends one Slack message whose turn runs the script, and returns when the
- * script waits at the first completion that is not `pass`.
- */
 async function stopScriptAtCompletion(
   test: TestContext,
   eventId: string,

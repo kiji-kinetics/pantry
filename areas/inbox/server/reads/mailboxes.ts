@@ -31,7 +31,6 @@ import {
 const MAILBOXES = 20;
 const RULES = 8;
 
-/** An agent of the shop, by its installation. */
 export const INSTALLED_AGENT = orNull(
   Type.Object({
     agentId: RECORD_ID,
@@ -39,7 +38,6 @@ export const INSTALLED_AGENT = orNull(
   }),
 );
 
-/** The mailboxes of the shop and the agent of each one. */
 export const mailboxesRead = defineRead({
   id: "mailboxes.read",
   title: {
@@ -64,7 +62,6 @@ export const mailboxesRead = defineRead({
         address: writtenText("member", 320),
         connection: CODE_WORD,
         on: Type.Boolean(),
-        /** Set by a person, or null before the first choice. */
         policySince: orNull(ISO_TIME),
         limits: orNull(
           Type.Object({
@@ -84,7 +81,6 @@ export const mailboxesRead = defineRead({
           "off",
         ]),
         pausedBecause: orNull(CODE_WORD),
-        /** The message that is too large, which a resume can skip. */
         pausedMessageId: orNull(RECORD_ID),
         pausedAt: orNull(ISO_TIME),
         lastLookedAt: orNull(ISO_TIME),
@@ -194,7 +190,6 @@ function mailboxView(
   };
 }
 
-/** The agent of an installation, for a view. */
 export function installedAgent(
   installationId: string | null,
   names: ReadonlyMap<string, string>,
@@ -206,7 +201,6 @@ export function installedAgent(
 
 const MAILBOX_INPUT = { accountId: RECORD_ID } as const;
 
-/** The rules that sort the mail of one mailbox. */
 export const mailRulesRead = defineRead({
   id: "mail_rules.read",
   title: { en: "Rules of a mailbox", ja: "メールの仕分けルール" },
@@ -280,7 +274,6 @@ export const mailRulesRead = defineRead({
   },
 });
 
-/** The supplier that the mail of one sender belongs to. */
 export const mailSenderSupplierRead = defineRead({
   id: "mail_sender_supplier.read",
   title: { en: "Supplier of a mail sender", ja: "送信者の仕入先" },

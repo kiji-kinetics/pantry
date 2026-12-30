@@ -1,9 +1,3 @@
-// Prints the start and the end of each E2E file and test in CI. Vitest's
-// default reporter prints a test only when it ends, so a shard that waits
-// forever names nothing: scripts/ci-stall-guard.sh stops it after 240 s of
-// silence. Run 47818963736 (7 December 2026) stalled twice in shard 6 after
-// costs-and-margins and square-in-commerce, and a rerun passed; with these
-// lines, the last "start" before a stall names the file and the test.
 import type { Reporter, TestCase, TestModule } from "vitest/node";
 
 const started = Date.now();

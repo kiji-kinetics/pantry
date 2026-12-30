@@ -10,12 +10,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { bakeryWorkflowPrefix } from "./workflow-revisions";
 
-/**
- * Step 4 operation summaries persisted per Organisation for headless recorded
- * schedule runs (Refactor 16, step 10; Plan 107 provenance upgrade). Stored
- * under the existing `bakery-workflows/` purge root so Organisation erasure
- * removes them automatically with no recurring server work.
- */
 const MAX_PHYSICS_SUMMARIES_PER_REQUEST = 64;
 export const MAX_PHYSICS_SUMMARY_BODY_BYTES = 64 * 1024;
 
@@ -35,12 +29,6 @@ type StorePhysicsSummariesResult =
     }>
   | Readonly<{ ok: false; message: string }>;
 
-/**
- * Validates and stores Step 4 operation summaries in R2 with server-stamped
- * provenance. A browser upload (`browser_reported`) writes only when absent; a
- * container verification (`container_verified`) upgrades any prior
- * `browser_reported` entry.
- */
 export async function storePhysicsSummaries(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -74,7 +62,6 @@ export async function storePhysicsSummaries(
         message: "A physics operation summary key does not match its content.",
       };
     }
-    // Provenance is always assigned by the trusted server route, never client input.
     unique.set(parsed.key, { ...parsed, provenance });
   }
 
@@ -121,10 +108,6 @@ export async function storePhysicsSummaries(
   return { ok: true, stored, upgraded, existing };
 }
 
-/**
- * Request-scoped R2 reader for stored operation summaries. Repeated lookups for
- * the same operation key inside one schedule run read R2 at most once.
- */
 export function r2PhysicsSummaryStore(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,

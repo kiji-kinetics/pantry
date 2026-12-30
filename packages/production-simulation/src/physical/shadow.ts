@@ -7,15 +7,7 @@ import {
   type CobotTask,
 } from "./protocol.ts";
 
-/**
- * Shadow mode (S5): the controller runs a bake from its own script, as a
- * person at the teach pendant would, and the run only watches. Each
- * observed move is matched to the planned task with the same move. This
- * reads values and returns values: it sends nothing and changes no run.
- */
-
 export type ShadowObservation = Readonly<{
-  /** Each device clock reading at the plan's logical zero. */
   origin: ClockOrigin;
   messages: readonly CobotObserved[];
 }>;
@@ -31,16 +23,13 @@ type ShadowMatch = Readonly<{
     startSeconds: number | null;
     endSeconds: number | null;
   }>;
-  /** The planned task with the same move, or null when the plan has none. */
   planned: Readonly<{
     key: string;
     sourceKey: string;
     startSeconds: number;
     endSeconds: number;
   }> | null;
-  /** Whether the plan assigned the move to the cobot that made it. */
   sameCobot: boolean | null;
-  /** Observed minus planned, in seconds. */
   difference: Readonly<{
     startSeconds: number | null;
     endSeconds: number | null;
@@ -49,7 +38,6 @@ type ShadowMatch = Readonly<{
 
 export type ShadowCorrelation = Readonly<{
   matches: readonly ShadowMatch[];
-  /** Planned tasks that no observation made. */
   unobserved: readonly string[];
 }>;
 

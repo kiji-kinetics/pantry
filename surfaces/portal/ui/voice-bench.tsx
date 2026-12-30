@@ -42,17 +42,7 @@ import {
 } from "@kiji-kinetics/surface-voice/ui/features/voice/spoken-sentences";
 import { WAKE_PHRASE } from "@kiji-kinetics/surface-voice/ui/features/voice/wake-phrase";
 
-/**
- * The short commands of the bench (VOX-01, Short commands). Each one sends
- * the request that a button of its page sends, with the member's own role, so
- * the Platform decides it as it decides the press. The answer is one sentence
- * that voice control speaks, in the voice language of the device: the
- * sentences are in the catalogue of the spoken sentences.
- */
-
-/** "Undo" takes back the last bake or sold-out mark for this long. */
 const UNDO_MS = 120_000;
-/** A read ends after this, so that a lost connection holds no command open. */
 const READ_LIMIT_MS = 10_000;
 
 type Undoable = Readonly<{ at: number }> &
@@ -65,7 +55,6 @@ type Undoable = Readonly<{ at: number }> &
         name: string;
       }>
     | Readonly<{ kind: "sold_out"; item: SoldOutItem }>
-    /** An order has no way back: "undo" says so. */
     | Readonly<{ kind: "order" }>
   );
 
@@ -73,19 +62,15 @@ function writeKey(): string {
   return `portal-${crypto.randomUUID()}`;
 }
 
-/** A question about more than three names is too long to hear. */
 function namesToAsk(names: readonly string[]): readonly string[] {
   return names.slice(0, 3);
 }
 
 function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   let last: Undoable | null = null;
-  /** Takes back the phrase of the spoken command before this one. */
   let forgetPhrase: () => void = () => undefined;
-  /** The phrases of the spoken commands of this page belong to no chat. */
   const conversationId = `conv_${crypto.randomUUID()}`;
 
-  /** A sentence whose words belong to an operation runs with no model (FND-12). */
   async function sentence(
     { text }: Variant<BenchCommand, "sentence">,
     say: SpokenSentences,
@@ -104,7 +89,6 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
     }
   }
 
-  /** The phrase of the question, or the page that has its card. */
   async function howToAnswer(
     card: Variant<SpokenOperationAnswer, "asks">["card"],
     say: SpokenSentences,
@@ -234,7 +218,6 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       return say.whichOne(namesToAsk(found.map((other) => other.title)));
     if (item.soldOutUntil !== null) return say.soldOutAlready(item.title);
     await writeSoldOut(organisationId, item, writeKey());
-    // The mark of this item is now set, so the same write again removes it.
     last = {
       kind: "sold_out",
       at: Date.now(),
@@ -269,7 +252,6 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   }
 
   return (command) => {
-    // The voice language of the device, which a person can change between commands.
     const say = spokenSentences(organisationId);
     switch (command.kind) {
       case "order":
@@ -288,7 +270,6 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   };
 }
 
-/** Runs the short commands while the workspace frame shows voice control. */
 export default function VoiceBench(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {

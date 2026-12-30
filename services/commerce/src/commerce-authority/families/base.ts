@@ -201,9 +201,6 @@ import {
 } from "../after-sale-cancellation.ts";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * The commerce authority's state, which the class assigns, and the commits of every command family (Refactor 14).
- */
 export abstract class CommerceAuthorityBase {
   protected abstract readonly database: CommerceDatabase;
 
@@ -286,7 +283,6 @@ export abstract class CommerceAuthorityBase {
     this.database.close();
   }
 
-  /** The authority's clock, for HTTP commands built from a buyer request. */
   currentTime(): string {
     return this.now();
   }
@@ -295,10 +291,6 @@ export abstract class CommerceAuthorityBase {
     return this.ledger.readMerchant(merchantId) !== undefined;
   }
 
-  /**
-   * What the server adds to a write body (Plan 80 step 1): the time of the
-   * request on this merchant's clock.
-   */
   commandContext(): Readonly<{ requestedAt: string }> {
     return { requestedAt: this.now() };
   }

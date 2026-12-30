@@ -10,11 +10,6 @@ import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contra
 
 import type { ChannelId, WorkspaceId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * One online order that a feed delivery placed and paid in one commit, as the
- * engine's order event carries it (Refactor 19 step 4). The ids are Pantry's
- * canonical ids, so a receipt keeps the identity that it had before.
- */
 type PaidPlacement = Readonly<{
   orderId: string;
   paymentId: string;
@@ -22,11 +17,6 @@ type PaidPlacement = Readonly<{
   fulfillment: CommerceFulfillmentV1;
 }>;
 
-/**
- * The Slack receipt of one paid placement. Its identity comes from the feed
- * delivery and the order, so a replayed delivery gives the same receipt and
- * the Connector posts it once.
- */
 export function paidPlacementConnectorDelivery(
   input: Readonly<{
     destination: Readonly<{ workspaceId: WorkspaceId; channelId: ChannelId }>;

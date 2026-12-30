@@ -35,9 +35,7 @@ const PUBLIC_ORIGIN = "https://localhost";
 const APP_ID = "A12345678";
 const TEAM_ID = "T0DELETED1";
 const INSTALLATION_ID = "installation_e2e_after_deletion";
-// The channel of the Organisation that its owner deletes.
 const RELEASED_CHANNEL = "C0CAFEOPS1";
-// The channel of an Organisation that still posts in the workspace.
 const HELD_CHANNEL = "C0KITCHEN1";
 const SLACK_SCOPES = [
   "app_mentions:read",
@@ -103,14 +101,10 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
     ),
   );
 
-  // Two Organisations already share the workspace installation. The first
-  // installed it and posts in one channel; the second posts in another.
   const deleted = await nativeOwner("deleted");
   const inUse = await nativeOwner("in-use");
   await seedWorkspace(deleted, inUse);
 
-  // The first one's owner archives it; the scheduled cleanup revokes its
-  // Slack connection; the owner deletes it.
   const archived = await archiveOrganisation({
     identityDatabase: env.DB,
     execution: await requireOrganisationExecutionScope(
@@ -138,16 +132,11 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
   });
   if (!removed.ok) throw new Error(removed.error.code);
 
-  // A new Organisation connects the same workspace in the Portal.
   const fresh = await nativeOwner("fresh");
   await connectSlack(fresh);
   const connection = await activeConnection(fresh);
   expect(connection.installationId).toBe(INSTALLATION_ID);
 
-  // Later scheduled cleanup removes what the deleted Organisation still
-  // holds. Then the owner opens the Portal, which checks the Slack
-  // connection with Slack. It must stay usable, and Slack must see the token
-  // that the new owner's consent issued.
   await runScheduledOnboardingReconciliation(env, Date.now());
   checkedTokens.length = 0;
   const readiness = await exports.default.fetch(
@@ -162,8 +151,6 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
     credential_health: { kind: "healthy" },
   });
 
-  // A failed check marks the account as needing attention. When Slack
-  // answers again, the next check must make it usable without a reconnect.
   const freshScope = await requireOrganisationExecutionScope(
     env,
     fresh.organisationId,
@@ -186,9 +173,6 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
   const recovered = await slackAccount(fresh);
   expect(recovered).toMatchObject({ lifecycle: { kind: "active" } });
 
-  // The new workspace is already active when its owner adds the channel
-  // that the deleted Organisation left behind. Adding it keeps the workspace
-  // active and gives the channel the grants of a channel the agent posts in.
   await markActive(fresh);
   const before = await lifecycleState(fresh.organisationId);
   const released = await bindChannel(fresh, connection, RELEASED_CHANNEL);
@@ -200,7 +184,6 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
     "message.link.read",
   ]);
 
-  // It cannot take the channel that an Organisation in use still holds.
   const held = await bindChannel(fresh, connection, HELD_CHANNEL);
   expect(held.status).toBe(409);
   expect(await held.json()).toMatchObject({
@@ -224,7 +207,6 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
   };
 }
 
-/** The Slack account as the Portal's Integrations page reads it. */
 async function slackAccount(owner: Owner): Promise<Record<string, unknown>> {
   const response = await exports.default.fetch(
     `${PUBLIC_ORIGIN}/v1/control/organisations/${owner.organisationId}`,
@@ -243,7 +225,6 @@ async function slackAccount(owner: Owner): Promise<Record<string, unknown>> {
   throw new Error("The Organisation has no Slack account");
 }
 
-/** Input: a workspace that its owner has already activated. */
 async function markActive(owner: Owner): Promise<void> {
   const scope = await requireOrganisationExecutionScope(
     env,
@@ -277,7 +258,6 @@ async function lifecycleState(
   };
 }
 
-/** The capabilities that people in a Slack channel hold, as stored grants. */
 async function channelCapabilities(
   owner: Owner,
   channelId: string,
@@ -309,10 +289,6 @@ async function nativeOwner(label: string): Promise<Owner> {
   return { client, organisationId };
 }
 
-/**
- * The workspace as two Organisations left it: one installation, a connection
- * for each, and the channel each posts in.
- */
 async function seedWorkspace(installer: Owner, other: Owner): Promise<void> {
   const now = Date.now() - 10_000;
   const tokenRef = "vault:slack:bot:after-deletion";

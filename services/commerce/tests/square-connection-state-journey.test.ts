@@ -1,14 +1,3 @@
-// Refactor 15: a café's Square connection says why it stopped, so the
-// Payouts page can ask the operator for the right step. Square is a fake
-// that only answers. The café connects without PAYOUTS_READ: the connection
-// keeps Square's scope list, and the payouts read names the missing scope.
-// It connects again with every scope. Near the token's expiry Square refuses
-// the refresh: the token still reads until it expires, and then the read
-// names the refresh, with no payouts call to Square. It connects again, and
-// the seller removes the application in Square: the next read names the
-// removal, and no later call sends the dead token. Set
-// SQUARE_CONNECTION_STATE_ARTIFACT_DIR to keep the evidence; it repeats byte
-// for byte.
 import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
 
@@ -63,7 +52,6 @@ it(
         : answer.status;
     };
     try {
-      // 1. The café grants every scope but PAYOUTS_READ.
       square.scopes = WITHOUT_PAYOUTS;
       square.payouts = "no_scope";
       await connect(backend, "code-without-payouts");
@@ -82,7 +70,6 @@ it(
       });
       evidence.withoutScope = withoutScope;
 
-      // 2. The café connects again with every scope.
       square.scopes = SQUARE_SCOPES;
       square.payouts = "ok";
       await connect(backend, "code-with-payouts");
@@ -96,8 +83,6 @@ it(
       });
       evidence.connected = connected;
 
-      // 3. In the token's last day Square refuses the refresh. The token
-      //    reads until it expires; then no payouts call goes to Square.
       square.refuseRefresh = true;
       clock += 29.5 * DAY;
       const lastDay = {
@@ -124,8 +109,6 @@ it(
       });
       evidence.refusedRefresh = { lastDay, expired };
 
-      // 4. The café connects again; then the seller removes the application
-      //    in Square. The dead token is sent once, and never again.
       square.refuseRefresh = false;
       await connect(backend, "code-after-refresh");
       square.payouts = "revoked";

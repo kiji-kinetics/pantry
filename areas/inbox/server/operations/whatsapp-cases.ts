@@ -22,14 +22,6 @@ import {
   type AgentMailboxConnectorHandle,
 } from "../mail-inbox/agent-mailbox-connector";
 
-/**
- * Who answers one WhatsApp conversation (INB-01, "A WhatsApp conversation"),
- * as operations (FND-12): a person takes it over, gives it back to the agent,
- * or closes it. The Inbox and the chat agent ask for the same step.
- *
- * No step here sends a message. The reply of a person keeps its own route.
- */
-
 const CASE_ID = "^[A-Za-z0-9_:.-]{1,200}$";
 
 const LABELS = {
@@ -77,7 +69,6 @@ const authority = {
   readRole: "viewer",
 } as const;
 
-// An id: the input holds no text, and the card holds no word of a customer.
 const content = {
   scope: "inbox:whatsapp-case",
   reaches: "organisation",
@@ -92,7 +83,6 @@ const caseInput = Type.Object(
 const caseOutcome = Type.Object(
   {
     caseId: Type.String({ pattern: CASE_ID }),
-    /** False: the conversation had this state already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -102,7 +92,6 @@ type CaseOutcome = Readonly<{ caseId: string; changed: boolean }>;
 type CaseInput = Static<typeof caseInput>;
 type StepContext = OperationCardContext<Env>;
 
-/** The conversation as the Inbox list holds it. Null: no such conversation. */
 function caseOf(
   { scope }: StepContext,
   caseId: string,
@@ -114,7 +103,6 @@ function caseOf(
   });
 }
 
-/** An open conversation, or the refusal of one that is gone or closed. */
 async function openCase(
   context: StepContext,
   caseId: string,
@@ -130,7 +118,6 @@ function isRefusal(
   return "kind" in found;
 }
 
-/** The number of the shop is text of a person, so it is the value. */
 async function numberFact(
   { scope }: StepContext,
   { integrationAccountId }: WhatsAppCaseConversationWindow,
@@ -152,7 +139,6 @@ async function numberFact(
     : [];
 }
 
-/** Who answers now, in the words of the person who asks. */
 function answersNow(
   { actor }: StepContext,
   { ownership }: WhatsAppCaseConversationWindow,
@@ -163,7 +149,6 @@ function answersNow(
     : WORDS.person;
 }
 
-/** The Connector of the number of one conversation. */
 function connectorOf(
   { env, scope }: OperationContext<Env>,
   { integrationAccountId }: WhatsAppCaseConversationWindow,
@@ -174,10 +159,6 @@ function connectorOf(
   return whatsappConnector(env, scope.organisationId, integrationAccountId);
 }
 
-/**
- * The end of a step that the Connector refused. Each refusal comes before a
- * write: a conversation that is gone, or a number that is not at work.
- */
 function refusedByConnector(
   code: string,
 ): OperationRefused<CaseRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -186,11 +167,6 @@ function refusedByConnector(
     : { kind: "unavailable" };
 }
 
-/**
- * What a take over and a return share. Each one changes who answers the
- * customer, the person who asked decides it, and its card names who answers
- * before and after.
- */
 function answersStep(after: Words) {
   return {
     input: caseInput,
@@ -234,8 +210,6 @@ export const whatsappCaseTakeOver = defineOperation({
     "The person who asks takes one WhatsApp conversation over from the agent, as Take over does in the Inbox. Give the conversationId of a WhatsApp conversation of inbox_conversations_read as caseId. " +
     "The agent then writes no reply in this conversation, and a reply draft of the agent that waits is withdrawn. It sends nothing to the customer: the person writes the reply in the Inbox. " +
     "Only when an admin or the owner asks.",
-  // A waiting reply draft of the agent is withdrawn, and no step gives it
-  // back. The customer waits for the person from then on.
   ...answersStep(WORDS.you),
   say: {
     en: ({ changed }) =>
@@ -284,7 +258,6 @@ export const whatsappCaseReturnToAgent = defineOperation({
     "Give one WhatsApp conversation back to the agent of its number, as Return to agent does in the Inbox. Give the conversationId of a WhatsApp conversation of inbox_conversations_read as caseId. " +
     "The agent then answers the customer again, as the setting of the number says: its reply goes at once or waits for a person. " +
     "Only when an admin or the owner asks.",
-  // The agent can then send a reply to the customer.
   ...answersStep(WORDS.agent),
   say: {
     en: ({ changed }) =>
@@ -302,7 +275,6 @@ export const whatsappCaseReturnToAgent = defineOperation({
   ): Promise<OperationRun<CaseOutcome, CaseRefusal>> => {
     const found = await openCase(context, caseId);
     if (isRefusal(found)) return found;
-    // A conversation in which the agent asked for a person is not at work.
     if (
       found.ownership.kind === "agent_active" &&
       found.handoffRequestedAt === null
@@ -334,7 +306,6 @@ export const whatsappCaseClose = defineOperation({
   subject: ({ caseId }) => ({ type: "whatsapp_case", id: caseId }),
   authority,
   content,
-  // The text of the conversation is deleted, and no step gives it back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

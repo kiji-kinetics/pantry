@@ -1,24 +1,3 @@
-// The shared email draft through the gate (FND-12): the changes of one
-// request are one operation, and so is the undo of one such call. People
-// edit the same draft on its page through the socket of its room (FND-10).
-//
-// An operator has the draft open and writes its subject and its body with
-// one press. The same list a second time writes nothing. A list with one
-// passage that the draft does not hold makes none of its changes, and so do a
-// change that changes nothing and a subject that is too long. A viewer
-// changes nothing. She then writes the preview text by hand. An
-// administrator asks the agent in her private chat to change a word of the
-// body and a passage of the subject, which it sends in one call. She allows
-// one card, which shows each passage before and after, and the open page
-// then has both changes. The operator adds a sentence to the body by hand.
-// The administrator asks the agent to take its call back, and no card waits
-// for an undo: both passages have their first text again, and the sentence of
-// the operator stays. The undo of an undo makes the call again, and a second
-// undo of one call has the answer of the first.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code replaces the passages in the room, keeps the record of each call and
-// takes it back. The artifact is `output/operations/email-draft.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -60,7 +39,6 @@ const PICK_UP = "\nPick up at the shop.";
 type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
-/** One change of a list: a passage of a field, and the text in its place. */
 function passage(
   field: EmailDraftField,
   oldText: string,
@@ -69,14 +47,12 @@ function passage(
   return { field, oldText, newText };
 }
 
-/** The input of one call: the changes of one request. */
 function list(
   ...edits: readonly Record<string, string>[]
 ): Record<string, unknown> {
   return { edits };
 }
 
-/** One person's open page of the draft: its socket and its copy of the text. */
 class DraftPage {
   readonly #copy: EmailDraftDoc;
   readonly #apply = this.frame.bind(this);
@@ -88,7 +64,6 @@ class DraftPage {
     socket.addEventListener("message", this.#apply);
   }
 
-  /** Each frame of the room that carries text goes into the copy. */
   private frame(event: MessageEvent): void {
     const message = parseEmailDraftServerMessage(event.data);
     if (!message.ok) throw new Error(`Invalid frame: ${String(event.data)}`);
@@ -103,7 +78,6 @@ class DraftPage {
     if (!applied.ok) throw new Error(applied.error.code);
   }
 
-  /** Asks the room for what the copy lacks. The answer comes as a frame. */
   sync(): void {
     const vector = this.#copy.stateVector();
     if (!vector.ok) throw new Error(vector.error.code);
@@ -115,7 +89,6 @@ class DraftPage {
     );
   }
 
-  /** The person writes a field, as the editor of the page does. */
   type(updateId: string, field: EmailDraftField, text: string): void {
     const update = this.#copy.edit(field, text);
     if (!update.ok) throw new Error(update.error.code);
@@ -155,9 +128,6 @@ it(
     model.install();
     const results: Record<string, unknown> = {};
 
-    // 1. The operator has the draft open. One press writes the subject and
-    //    the body: an empty passage names an empty field. The same list
-    //    again writes nothing and names the record of the first press.
     const page = new DraftPage(
       await openSocket(
         `${controlBase(organisationId)}/collaboration/email-draft/socket`,
@@ -184,7 +154,6 @@ it(
         said: { ja: "メールの下書きを変更しました。" },
       });
       const press = (pressed.body as { outcome: Changed }).outcome;
-      // The answer holds no text of the draft.
       expect(JSON.stringify(pressed.body)).not.toContain("Hazelnut");
       await shows({ subject: SUBJECT, preview: "", body: BODY });
       const again = await operate(fixture, operator, "email_draft.edit", first);
@@ -193,10 +162,6 @@ it(
         said: { en: "The email draft had these changes already." },
       });
 
-      // 2. A list with one wrong change makes none of its changes: a
-      //    passage that the draft does not hold, a change that changes
-      //    nothing, and a subject of more than 200 characters. A viewer
-      //    changes nothing.
       const missing = await operate(
         fixture,
         operator,
@@ -253,15 +218,9 @@ it(
         refused: [missing.body, same.body, long.body],
       };
 
-      // 3. The operator writes the preview text by hand on the page.
       page.type("hand-preview", "preview", PREVIEW);
       await shows({ preview: PREVIEW });
 
-      // 4. The chat agent. The administrator asks in her private chat, and
-      //    the agent sends both changes in one call. The passages go into a
-      //    draft that each member reads, so she allows one card, and the
-      //    server then makes the changes. Nobody else decides what her chat
-      //    read. The open page of the operator shows both changes.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -279,7 +238,6 @@ it(
         if (answer.kind === "operation_done" && answer.outcome !== undefined)
           return answer.outcome;
         expect(answer.kind, JSON.stringify(answer)).toBe("operation_staged");
-        // Text that a person wrote stays on the card: the agent gets none.
         expect(model.lastOutput()).not.toContain("Sunday");
         const [card, ...others] = await waitingOperations(fixture, admin);
         expect(others).toEqual([]);
@@ -288,7 +246,6 @@ it(
         expect(
           (await decideOperation(fixture, owner, card, "allow")).status,
         ).toBe(404);
-        // The draft keeps its text until she allows the card.
         page.sync();
         await shows({ subject: SUBJECT, body: BODY });
         model.add(model.tell("It is in the email draft."));
@@ -334,13 +291,9 @@ it(
       };
       await shows(changed);
 
-      // 5. The operator adds a sentence to the body by hand, after the agent.
       page.type("hand-pick-up", "body", `${changed.body}${PICK_UP}`);
       await shows({ body: `${changed.body}${PICK_UP}` });
 
-      // 6. The agent takes its call back, and no card waits: an undo holds
-      //    an id. Both passages have their first text again. The sentence
-      //    and the preview text of the operator stay.
       const uncalled = await ask(
         "Take your changes back.",
         "email_draft_edit_undo",
@@ -356,9 +309,6 @@ it(
         body: `${BODY}${PICK_UP}`,
       });
 
-      // 7. A press. The undo of the undo makes the call of the agent again.
-      //    A second undo of the first call has the answer of the first
-      //    undo, and an unknown record is refused.
       const redone = await operate(fixture, operator, "email_draft.edit_undo", {
         edit: uncalled.edit,
       });
@@ -397,7 +347,6 @@ it(
       await page.close();
     }
 
-    // 8. One line of the activity for each call, whoever asked.
     const lines = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),

@@ -12,8 +12,6 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-// The service worker keeps the player, so that a screen that restarts with
-// no network still opens it and shows its saved board.
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker
     .register("/tv-sw.js", { scope: "/tv" })

@@ -1,5 +1,3 @@
-/* One row of filter buttons, each with its count: Products, Ingredients &
-   supplies, and the lanes of a board view such as the Replenishment Queue. */
 .commerce-filter-bar {
   display: flex;
   flex-wrap: wrap;

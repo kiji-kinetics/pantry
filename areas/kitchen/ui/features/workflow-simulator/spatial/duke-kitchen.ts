@@ -146,7 +146,6 @@ function warmStrip() {
   });
 }
 
-// A soft wash on the steel keeps the strip continuous between task lights.
 function wallWash(
   group: THREE.Group,
   length: number,
@@ -174,8 +173,6 @@ export function fitDukeHood(
   const bottom = hoodBottom - hood.position.y;
   const dark = finish(0x354049, 0.45);
   const fit = block.bind(null, hood);
-  // Keep the filter bank above the oven envelope. Only the fascia and
-  // the two side returns descend below the filters.
   const faceHeight = top - bottom;
   const centre = (top + bottom) / 2;
   const returnWidth = 0.036;
@@ -249,7 +246,6 @@ export function dukeKitchen(
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  // The fixed cupboards flank the hood at the default oven position.
   const cornerZ = -3.169;
   const cornerX = -2.473;
   const rearEnd = 0.015;
@@ -276,7 +272,6 @@ export function dukeKitchen(
     cabinetTop - 0.697 / 2,
     sideZ,
   ).name = "duke-upper-cabinets";
-  // Both sheets meet at the same inside corner and share one grain height.
   const splashBottom = 0.71;
   const splashHeight = railBottom - splashBottom;
   const splashY = splashBottom + splashHeight / 2;
@@ -298,7 +293,6 @@ export function dukeKitchen(
     splashY,
     cornerZ - 0.012,
   ).name = "duke-rear-backsplash";
-  // Continue the backsplash behind the higher canopy up to the filters.
   fit(
     brushed,
     rearCabinetStart - leftEdge,
@@ -308,7 +302,6 @@ export function dukeKitchen(
     (infillTop + railBottom) / 2,
     cornerZ - 0.012,
   );
-  // A fixed end panel closes the blind corner beside the hood.
   fit(
     cabinet,
     doorThickness,
@@ -345,8 +338,6 @@ export function dukeKitchen(
   );
   fit(inox, sideDepth, railHeight, sideLength, sideX, railCentre, sideZ);
   fit(lip, 0.012, 0.012, sideLength, leftEdge - 0.006, 1.724, sideZ);
-  // The shallow channel turns the corner behind the hood and continues
-  // below both cabinet runs without projecting over the oven.
   const rearLength = rearEnd - cornerX;
   const rearX = (cornerX + rearEnd) / 2;
   fit(
@@ -425,7 +416,6 @@ export function dukeKitchen(
     glow.position.set(-2.244, 1.679, z);
     group.add(glow);
   }
-  // Folded steel shelf with triangular supports.
   const shelfHeight = 1.412;
   fit(inox, 0.263, 0.022, total - 0.045, -2.343, 1.401, midZ).name =
     "duke-shelf";

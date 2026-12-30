@@ -1,13 +1,3 @@
-/**
- * Browser verification for real MuJoCo 4.0.0 WASM execution across all five
- * recipe workcells (financier-batter, financier-bake, financier-pack, latte,
- * and cafe-shift). Proves zero Preview catalog tags,
- * zero kinematic-preview badges, and verified MuJoCo 4.0.0 solver telemetry
- * plus WASM bundle/checkpoint digests for every recipe.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-mujoco-recipes-browser.js \
- *   --url http://127.0.0.1:3114/factory-acceptance.html --output <directory> --timeout 600000
- */
 async function verifyMuJoCoRecipesBrowser(page) {
   const recipes = [
     {

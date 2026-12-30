@@ -1,8 +1,3 @@
-/**
- * Request and response shapes shared by the platform's control routes and the
- * portal that calls them. Both sides import these instead of keeping copies,
- * so changing a wire shape is a compile error on whichever side lags behind.
- */
 export type * from "./access.ts";
 export type * from "./agents.ts";
 export type * from "./agent-operation-commands.ts";

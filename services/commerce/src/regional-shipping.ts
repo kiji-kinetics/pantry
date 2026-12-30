@@ -1,8 +1,3 @@
-// The shipping quote contract between the core and a regional shipping
-// plugin (Plan 76 phase 5). The core plans a checkout, keeps quote attempts
-// durable and records the quote; the plugin knows which route serves a
-// country, the carriers, the tax and duty rules and the label provider. The
-// Worker passes it in with its carrier key (src/plugins/japan-export/).
 import type {
   ShippingQuoteSnapshot,
   ShippingRouteBinding,
@@ -60,7 +55,6 @@ export type ShippingQuoteLine = Readonly<{
   >;
 }>;
 
-/** One package on one route to one address, as the core plans it. */
 export type ShippingQuoteRequest = Readonly<{
   routeBinding: ShippingRouteBinding;
   addressAuthority: ShippingAddressAuthority<CommerceBuyerShippingAddressV1>;
@@ -70,7 +64,6 @@ export type ShippingQuoteRequest = Readonly<{
   taxCalculation: TaxCalculation &
     Readonly<{ providerAccountReference: string }>;
   lines: readonly ShippingQuoteLine[];
-  /** A discount gives free shipping: the buyer pays 0 for the carrier rate. */
   waiveShipping?: true;
   quotedAt: string;
   quoteTtlSeconds: number;
@@ -82,7 +75,6 @@ export type ShippingQuoteResult =
   | Readonly<{ kind: "unavailable_route"; field: string }>
   | Readonly<{ kind: "indeterminate"; field: string; retryAfter: string }>;
 
-/** The providers of one quote; the core wraps them to keep them durable. */
 export type ShippingQuoteProviders = Readonly<{
   carrierRateQuoteProvider: CarrierRateQuoteProvider;
   chargeQuoteProvider: CheckoutChargeQuoteProvider;
@@ -131,18 +123,14 @@ export type CheckoutTaxHealthBinding =
   | Readonly<{ kind: "provider_quoted"; capabilityReference: string }>
   | Readonly<{ kind: "merchant_percentage" }>;
 
-/** What a regional shipping extension gives the core. */
 export type RegionalShipping = Readonly<{
-  /** Labels and tracking of shipments on the extension's routes. */
   gateway: ShippingGateway;
   carrierRates: CarrierRateQuoteProvider;
   charges: CheckoutChargeQuoteProvider;
-  /** The one route of `routes` that serves the country, if exactly one. */
   routeFor(
     routes: readonly ShippingRouteBinding[],
     destinationCountry: string,
   ): ShippingRouteBinding | undefined;
-  /** Every destination and service of `routes`, or undefined if invalid. */
   publishedServices(
     routes: readonly ShippingRouteBinding[],
     input: Readonly<{
@@ -151,9 +139,7 @@ export type RegionalShipping = Readonly<{
       healthProvider: CheckoutProviderCapabilityHealthProvider;
     }>,
   ): readonly PublishedShippingService[] | undefined;
-  /** The clock of the place that the parcels leave, for a shop with no hours. */
   timeZone: string;
-  /** How a service of `routes` delivers, or undefined when none serves it. */
   deliveryOf(
     routes: readonly ShippingRouteBinding[],
     destinationCountry: string,

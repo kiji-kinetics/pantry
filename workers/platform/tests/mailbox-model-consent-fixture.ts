@@ -9,13 +9,6 @@ import {
 } from "@kiji-kinetics/area-inbox/server/mail-inbox/gmail-model-consent";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * An owner's acceptance of the data terms of the workspace's model for new
- * mail, as the checkbox beside Turn on gives it. The product's own consent
- * writes the record, so a fixture can accept only a model that Kiji
- * reviewed (`gmail-model-reviews.ts`). The checkbox and its control route
- * have their own journey: tests/e2e/mailbox-setup.test.ts.
- */
 export async function acceptMailboxModelTerms(
   input: Readonly<{
     env: Env;

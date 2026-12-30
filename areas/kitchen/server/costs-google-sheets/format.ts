@@ -133,10 +133,6 @@ function oneOfListValidation(
   };
 }
 
-/**
- * Builds Google Sheets API v4 `spreadsheets.batchUpdate` requests to style,
- * freeze, format, validate, and size every tab of a Costs & margins workbook.
- */
 export function buildCostsGoogleSheetFormatRequests(
   workbook: CostsGoogleSheetWorkbook,
   sheetIdsByTab: Readonly<Record<CostsGoogleSheetTab, number>>,
@@ -148,12 +144,10 @@ export function buildCostsGoogleSheetFormatRequests(
   const sCount = workbook.counts.supplies;
   const bCount = workbook.counts.bomLines;
 
-  // Common banner/header/freeze styling per tab
   for (const tab of workbook.tabs) {
     const sheetId = sheetIdsByTab[tab.title];
     const colCount = tab.rows[3]?.length ?? tab.rows[0]?.length ?? 6;
 
-    // Reset prior cell formatting so re-pushes never leave stale fills or borders
     requests.push({
       repeatCell: {
         range: { sheetId },
@@ -176,7 +170,6 @@ export function buildCostsGoogleSheetFormatRequests(
       },
     });
 
-    // Title row (row 0) — styled across all columns without merging over frozen cols
     requests.push(
       repeatCell(
         gridRange(sheetId, 0, 1, 0, colCount),
@@ -201,7 +194,6 @@ export function buildCostsGoogleSheetFormatRequests(
       },
     });
 
-    // Subtitle row (row 1)
     requests.push(
       repeatCell(
         gridRange(sheetId, 1, 2, 0, colCount),
@@ -219,7 +211,6 @@ export function buildCostsGoogleSheetFormatRequests(
       ),
     );
 
-    // Table header row (row 3)
     requests.push(
       repeatCell(
         gridRange(sheetId, 3, 4, 0, colCount),
@@ -245,22 +236,19 @@ export function buildCostsGoogleSheetFormatRequests(
     });
   }
 
-  // 0. Income_Statement (Executive P&L, Category Breakdown & Cash Bridge)
   {
     const id = sheetIdsByTab.Income_Statement;
-    const catStartIdx = 33; // 0-indexed row 33 = 1-indexed row 34
+    const catStartIdx = 33;
     const catEndIdx = catStartIdx + cCount;
     const catTotIdx = catEndIdx;
     const cfHeaderIdx = catTotIdx + 2;
 
-    // Move Income_Statement to tab index 0 so it opens first
     requests.push({
       updateSheetProperties: {
         properties: { sheetId: id, index: 0 },
         fields: "index",
       },
     });
-    // Section subheaders: REVENUE (4), COGS (8), OPEX (15), MEMO (24)
     for (const rIdx of [4, 8, 15, 24]) {
       requests.push(
         repeatCell(
@@ -277,7 +265,6 @@ export function buildCostsGoogleSheetFormatRequests(
         ),
       );
     }
-    // Subtotals: Net Revenue (7), Total COGS (12), Gross Profit (13), Total OpEx (20)
     for (const rIdx of [7, 12, 13, 20]) {
       requests.push(
         repeatCell(
@@ -291,7 +278,6 @@ export function buildCostsGoogleSheetFormatRequests(
         ),
       );
     }
-    // Bottom line: Operating Income (21)
     requests.push(
       repeatCell(
         gridRange(id, 21, 22, 0, 7),
@@ -306,7 +292,6 @@ export function buildCostsGoogleSheetFormatRequests(
         "backgroundColor,textFormat,borders.top,borders.bottom",
       ),
     );
-    // Margin rows italic: Gross Margin % (14), Operating Margin % (22)
     for (const rIdx of [14, 22]) {
       requests.push(
         repeatCell(
@@ -317,20 +302,16 @@ export function buildCostsGoogleSheetFormatRequests(
       );
       requests.push(numFmt(gridRange(id, rIdx, rIdx + 1, 1, 6), "PERCENT", "0.0%"));
     }
-    // Currency formatting on P&L rows (rows 5..7, 9..13, 16..21)
     requests.push(numFmt(gridRange(id, 5, 8, 1, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 9, 14, 1, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 16, 22, 1, 6), "CURRENCY", curFmt));
-    // % of Net Rev column G
     requests.push(numFmt(gridRange(id, 5, 22, 6, 7), "PERCENT", "0.0%"));
-    // Unit Economics Memo rows (25..30)
     requests.push(numFmt(gridRange(id, 25, 26, 1, 6), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 26, 29, 1, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 29, 30, 1, 6), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 30, 31, 1, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 30, 31, 6, 7), "PERCENT", "0.0%"));
 
-    // Category Breakdown header (row 32 = 1-indexed 33)
     requests.push(
       repeatCell(
         gridRange(id, 32, 33, 0, 7),
@@ -359,7 +340,6 @@ export function buildCostsGoogleSheetFormatRequests(
       ),
     );
 
-    // 12w Cash Bridge & Supply Spend Breakdown headers
     requests.push(
       repeatCell(
         gridRange(id, cfHeaderIdx, cfHeaderIdx + 1, 0, 7),
@@ -390,7 +370,6 @@ export function buildCostsGoogleSheetFormatRequests(
         "backgroundColor,textFormat,borders.top",
       ),
     );
-    // Right-align numeric column headers on P&L, Category Breakdown, and Cash/Supply bridge
     for (const rIdx of [3, 32]) {
       requests.push(
         repeatCell(
@@ -426,10 +405,8 @@ export function buildCostsGoogleSheetFormatRequests(
     });
   }
 
-  // 1. Assumptions
   {
     const id = sheetIdsByTab.Assumptions;
-    // Second section header row (row 14 = 1-indexed row 15) cols A..C
     requests.push(
       repeatCell(
         gridRange(id, 14, 15, 0, 3),
@@ -444,10 +421,8 @@ export function buildCostsGoogleSheetFormatRequests(
         "backgroundColor,textFormat",
       ),
     );
-    // Editable inputs B6:B13 & B16:B22
     requests.push(inputStyle(gridRange(id, 5, 13, 1, 2)));
     requests.push(inputStyle(gridRange(id, 15, 22, 1, 2)));
-    // KPI summary highlight F5:F22
     requests.push(
       repeatCell(
         gridRange(id, 4, 22, 5, 6),
@@ -458,7 +433,6 @@ export function buildCostsGoogleSheetFormatRequests(
         "backgroundColor,textFormat",
       ),
     );
-    // Number formats on Assumptions inputs
     requests.push(numFmt(gridRange(id, 5, 7, 1, 2), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 7, 8, 1, 2), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 8, 10, 1, 2), "PERCENT", "0.0%"));
@@ -467,7 +441,6 @@ export function buildCostsGoogleSheetFormatRequests(
     requests.push(numFmt(gridRange(id, 15, 16, 1, 2), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 18, 19, 1, 2), "PERCENT", "0%"));
     requests.push(numFmt(gridRange(id, 19, 22, 1, 2), "CURRENCY", curFmt));
-    // Number formats on Executive KPIs (Col F)
     requests.push(numFmt(gridRange(id, 4, 6, 5, 6), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 6, 9, 5, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 9, 10, 5, 6), "PERCENT", "0.0%"));
@@ -477,7 +450,6 @@ export function buildCostsGoogleSheetFormatRequests(
     requests.push(numFmt(gridRange(id, 14, 17, 5, 6), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 17, 18, 5, 6), "NUMBER", "#,##0"));
     requests.push(numFmt(gridRange(id, 18, 22, 5, 6), "CURRENCY", curFmt));
-    // Validations
     requests.push(
       oneOfListValidation(gridRange(id, 12, 13, 1, 2), ["TRUE", "FALSE"]),
     );
@@ -497,7 +469,6 @@ export function buildCostsGoogleSheetFormatRequests(
         "net_30",
       ]),
     );
-    // Column widths
     const widths = [260, 150, 340, 28, 240, 160];
     widths.forEach((px, col) => {
       requests.push({
@@ -515,14 +486,12 @@ export function buildCostsGoogleSheetFormatRequests(
     });
   }
 
-  // 2. Menu
   {
     const id = sheetIdsByTab.Menu;
     const endRow = 4 + pCount;
     const totRow = endRow + 1;
     if (pCount > 0) {
       requests.push(mutedIdStyle(id, endRow));
-      // Blue inputs: Spoil Override (G=6), Gross Price (I=8), COGS Override (K=10), Waste Override (M=12)
       requests.push(inputStyle(gridRange(id, 4, endRow, 6, 7)));
       requests.push(inputStyle(gridRange(id, 4, endRow, 8, 9)));
       requests.push(inputStyle(gridRange(id, 4, endRow, 10, 11)));
@@ -548,7 +517,6 @@ export function buildCostsGoogleSheetFormatRequests(
     finishTableTab(requests, id, endRow, 30);
   }
 
-  // 3. Weekly
   {
     const id = sheetIdsByTab.Weekly;
     const endRow = 4 + pCount;
@@ -570,7 +538,6 @@ export function buildCostsGoogleSheetFormatRequests(
     finishTableTab(requests, id, endRow, 14);
   }
 
-  // 4. Supplies
   {
     const id = sheetIdsByTab.Supplies;
     const endRow = 4 + sCount;
@@ -617,7 +584,6 @@ export function buildCostsGoogleSheetFormatRequests(
     finishTableTab(requests, id, endRow, 19);
   }
 
-  // 5. BOM
   {
     const id = sheetIdsByTab.BOM;
     const endRow = 4 + bCount;
@@ -653,10 +619,8 @@ export function buildCostsGoogleSheetFormatRequests(
     });
   }
 
-  // 6. Forecast_12w (12-Week Income Statement & Cash Flow Statement)
   {
     const id = sheetIdsByTab.Forecast_12w;
-    // Editable W1..W12 Demand Index % (row 4 = 1-indexed row 5, cols B..M = 1..13)
     requests.push(inputStyle(gridRange(id, 4, 5, 1, 13)));
     requests.push(numFmt(gridRange(id, 4, 5, 1, 14), "PERCENT", "0%"));
     requests.push(numFmt(gridRange(id, 5, 6, 1, 14), "NUMBER", "#,##0"));
@@ -665,7 +629,6 @@ export function buildCostsGoogleSheetFormatRequests(
     requests.push(numFmt(gridRange(id, 15, 21, 1, 14), "CURRENCY", curFmt));
     requests.push(numFmt(gridRange(id, 21, 22, 1, 14), "PERCENT", "0.0%"));
     requests.push(numFmt(gridRange(id, 6, 21, 14, 15), "PERCENT", "0.0%"));
-    // Cash Flow section header (row 23 = 1-indexed row 24)
     requests.push(
       repeatCell(
         gridRange(id, 23, 24, 0, 15),
@@ -681,7 +644,6 @@ export function buildCostsGoogleSheetFormatRequests(
       ),
     );
     requests.push(numFmt(gridRange(id, 24, 32, 1, 14), "CURRENCY", curFmt));
-    // Subtotals: Net Revenue (8), Total COGS (12), Gross Profit (13), Total OpEx (19), Net Op Cash (28), Net Change (30)
     for (const rowIdx of [8, 12, 13, 19, 28, 30]) {
       requests.push(
         repeatCell(
@@ -695,7 +657,6 @@ export function buildCostsGoogleSheetFormatRequests(
         ),
       );
     }
-    // Bottom lines: Operating Income (20) & Ending Bank Cash (31)
     for (const rowIdx of [20, 31]) {
       requests.push(
         repeatCell(
@@ -711,7 +672,6 @@ export function buildCostsGoogleSheetFormatRequests(
         ),
       );
     }
-    // Bold Total column N (index 13)
     requests.push(
       repeatCell(
         gridRange(id, 4, 22, 13, 14),

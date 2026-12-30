@@ -18,14 +18,6 @@ import {
   slackActorFixtureOwner,
 } from "./slack-journey-support";
 
-/**
- * Plan 74B: an owner signs in with ChatGPT in Portal. OpenAI sends the
- * browser to a loopback page that does not load, and the owner pastes its
- * address. An address of another sign-in is refused and the sign-in stays
- * open; the right one connects, and OpenAI sees one code exchange. A Portal
- * chat turn then runs on Pi through api.openai.com. Portal says plainly
- * that OpenAI reports no allowance, and its polls send no request to OpenAI.
- */
 it(
   "signs in with ChatGPT by a pasted address in Portal and answers a chat turn on api.openai.com",
   portalSignInJourney,
@@ -65,7 +57,6 @@ async function portalSignInJourney(test: TestContext): Promise<void> {
     resource: "https://api.openai.com/v1",
     code_challenge_method: "S256",
   });
-  // Portal polls while the owner is at OpenAI; nothing goes to OpenAI.
   for (let poll = 0; poll < 3; poll += 1)
     expect(
       await control(owner.session, "GET", "inference/codex"),
@@ -75,7 +66,6 @@ async function portalSignInJourney(test: TestContext): Promise<void> {
     });
   expect(openai.tokenRequests).toEqual([]);
 
-  // The owner allows Pantry. The browser shows the loopback address.
   const address = openai.approve(attempt.verificationUrl);
   const complete = `inference/codex/authorizations/${attempt.attemptId}/complete`;
   const otherState = new URL(address);
@@ -107,7 +97,6 @@ async function portalSignInJourney(test: TestContext): Promise<void> {
     },
   });
   expect(openai.tokenRequests.map(grantType)).toEqual(["authorization_code"]);
-  // A second paste of the same address finds no open sign-in.
   expect(
     await control(owner.session, "POST", complete, { callbackUrl: address }),
   ).toMatchObject({
@@ -135,8 +124,6 @@ async function portalSignInJourney(test: TestContext): Promise<void> {
     stream: true,
   });
 
-  // Portal polls the connection after the turn: OpenAI reports no
-  // allowance, so the polls send nothing to OpenAI.
   const afterTurn: unknown[] = [];
   for (let poll = 0; poll < 3; poll += 1)
     afterTurn.push(await control(session, "GET", "inference/codex"));

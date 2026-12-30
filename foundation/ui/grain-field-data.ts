@@ -1,21 +1,10 @@
-/* The grain fields of the Seams site, as data. Ported from
-   packages/grain-field-ts in seams-monorepo (commit 3407f157), as trimmed for
-   the Speak-to-Sign site: the 14 named fields, without the generator of
-   custom fields. Every field is a 12 x 12 grid of RGB colours, the cubic
-   B-spline control points of a fitted photograph, in base64 with rows top to
-   bottom. The shader (grain-field-renderer.ts) smooths it, flows it and
-   covers it with grain, so no gradient costs an image download. */
-
 export const GRAIN_FIELD_GRID_SIZE = 12;
 
 export type GrainFieldSource = {
   key: string;
   grid: Uint8Array;
-  /* a photograph keeps its shape and crops like background-size: cover */
   fit: "cover" | "stretch";
-  /* mean colour, shown until the first frame */
   base: string;
-  /* the relative luminance of the mean colour, 0 to 1 */
   luminance: number;
 };
 
@@ -54,7 +43,6 @@ export type GrainFieldName = keyof typeof PHOTO_FIELDS;
 
 export const GRAIN_FIELD_NAMES = Object.keys(PHOTO_FIELDS) as GrainFieldName[];
 
-/* "teal-peach-wisp" → "Teal Peach Wisp" */
 export function grainFieldLabel(field: GrainFieldName): string {
   return field
     .split("-")
@@ -79,7 +67,6 @@ function hex(rgb: [number, number, number]): string {
   return `#${rgb.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/* WCAG relative luminance of an sRGB colour. */
 function luminanceOf([r, g, b]: [number, number, number]): number {
   const linear = (channel: number) => {
     const c = channel / 255;

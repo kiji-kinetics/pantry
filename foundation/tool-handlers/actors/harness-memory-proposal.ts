@@ -14,17 +14,6 @@ import { turnMayProposeMemory } from "@kiji-kinetics/agent/actors/session/turn-t
 import type { MemoryProposalPort } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 
 
-/**
- * The agent's proposal of one Memory from what a person told it in a Portal
- * conversation.
- *
- * The candidate cites the Case entry of the message that started this turn,
- * and nothing else: the agent cannot name another entry, another Case or its
- * own words. Its label joins what this turn observed with the label recorded
- * with that message. The candidate is not in use until a person accepts it.
- * A refusal that the agent can explain is a result. A lookup that fails
- * throws, so the tool reports no outcome that it does not know.
- */
 export async function proposeMemoryForHarness(
   proposeMemoryFromInstruction: MemoryProposalPort,
   input: SessionToolContext,
@@ -45,8 +34,6 @@ export async function proposeMemoryForHarness(
     return notProposed(
       "This turn did not start from a message in a Portal chat.",
     );
-  // The Case keeps the message that started a turn as the entry of its
-  // trigger. The assignment's snapshot holds the digest of that entry.
   const entryId = `trigger:${turnId.slice("turn_".length)}`;
   const entry = input.assignment.context.entries.find(
     (candidate) => candidate.entryId === entryId,

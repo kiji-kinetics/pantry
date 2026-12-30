@@ -33,7 +33,6 @@ export const integrationList = defineIntegrationTool({
       : (request) => listIntegrations(request),
 });
 
-/** Plan 105 phase 1: the shop's Google profile beside what Pantry has. */
 export const googleProfileRead = defineIntegrationTool({
   name: "google_profile_read",
   description:

@@ -1,10 +1,3 @@
-// The writer of the E2E journeys' artifacts. A journey runs inside workerd,
-// which has no file system; it posts its artifact to the `JOURNEY_ARTIFACTS`
-// service binding, and this function, in the Vitest process, writes it under
-// output/ in the repository. The path names one JSON file, for example
-// `plan-24/bake-proposal.json`, or one ZIP, PDF or JPEG file that a journey
-// made, such as the month pack of Plan 110, a filled tax form of Plan 113 or
-// the screenshot of a menu board, which is kept as its bytes.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

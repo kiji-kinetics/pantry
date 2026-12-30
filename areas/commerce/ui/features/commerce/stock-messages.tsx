@@ -4,21 +4,11 @@ import type { StockRow, StockStatus } from "@kiji-kinetics/commerce-contracts";
 import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of Stock levels (Ingredients), Products and Production requests, and
- * of their stock dialogs: receive, count, adjust and request production
- * (Plan 101). The words that other commerce pages share are in
- * `commerce-messages.ts`. A fixed value from the stock read, such as a lot
- * status or a movement reason, gets its label here; a value that a catalogue
- * lacks shows as the server wrote it.
- */
-
 type SupplyCategory = Variant<StockRow, "supply">["category"];
 type Category = StockRow["category"];
 type ReservationState = StockRow["reservations"][number]["state"];
 type RequestStatus = InventoryProductionRequest["status"];
 
-/** The words of a server value: "allocated_to_order" reads "allocated to order". */
 function spaced(value: string): string {
   return value.replaceAll("_", " ");
 }
@@ -44,10 +34,8 @@ export const STOCK_MESSAGES = defineMessages({
       packaging: "Packaging",
       operating_supply: "Operating supplies",
     } satisfies Readonly<Record<SupplyCategory | "all", string>>,
-    /** The category of one row, in the drawer: "operating supply". */
     category: (category: Category): string => spaced(category),
     status: STATUS_EN,
-    /** The status of a lot as the stock read writes it: "available". */
     lotCode: (code: string): string => `Lot ${code}`,
     lotStatus: (status: string): string =>
       labelOf(
@@ -162,7 +150,6 @@ export const STOCK_MESSAGES = defineMessages({
       title: "Incoming purchases",
       loading: "Loading purchasing…",
       unavailable: "Purchase requests could not be loaded. Try again later.",
-      /** The shop did not turn purchasing on. The setup link follows. */
       off: "Purchasing is not set up.",
       openSetup: "Open purchasing setup",
       none: "No open purchase requests for this item and location.",
@@ -222,7 +209,6 @@ export const STOCK_MESSAGES = defineMessages({
     },
     receipt: {
       notRecorded: "The delivery could not be recorded.",
-      /** No answer came, or an answer that says nothing about the delivery. */
       unknownOutcome:
         "No answer came, so the delivery is not confirmed. Press Record delivery again. Pantry records it one time only.",
       recorded: "Delivery recorded. Stock has been updated.",
@@ -231,7 +217,6 @@ export const STOCK_MESSAGES = defineMessages({
       footnote:
         "* Required. Check the amount: record only what arrived. With a slip number, Pantry refuses the same delivery a second time.",
       recordDelivery: "Record delivery",
-      /** Without a code, the lot takes the number that the field shows. */
       lotCode: "Lot code (optional)",
       expiry: (required: boolean) =>
         `Expiry date${required ? " *" : " (optional)"}`,
@@ -240,7 +225,6 @@ export const STOCK_MESSAGES = defineMessages({
         "Purchase requests could not be loaded. This delivery will be recorded without a purchase link.",
       purchaseRequest: "Purchase request",
       unlinked: "No purchase request",
-      /** A supplier, and the amount that has not arrived yet. */
       purchase: (supplier: string, left: string) =>
         `${supplier} · ${left} to come`,
       refreshPurchases:
@@ -261,7 +245,6 @@ export const STOCK_MESSAGES = defineMessages({
       reason: "Reason *",
       explanation: "Explanation *",
       countNote: "Note (optional)",
-      /** What the record says of a count with no note. */
       countExplanation: "Stock count",
       footnote:
         "* Required. A count below the reserved amount is refused: resolve that shortage first.",

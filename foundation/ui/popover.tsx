@@ -8,11 +8,6 @@ import {
 } from "./dialog-container";
 import "./popover.css";
 
-// The Portal popover: the Base UI Popover parts
-// (https://base-ui.com/react/components/popover) with Portal styles in
-// popover.css. Trigger tracks any enclosing modal <dialog>, and Popup adds
-// Portal and Positioner so a popover inside a dialog renders in its top layer.
-
 function Root<Payload = unknown>(
   props: BasePopover.Root.Props<Payload>,
 ): React.ReactNode {

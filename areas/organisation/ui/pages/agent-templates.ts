@@ -17,10 +17,6 @@ export type AgentStarterTemplate = {
   } | null;
 };
 
-/*
- * The starter templates of a new agent, in the person's language. A template
- * fills the form; what the person creates from it is the agent's own text.
- */
 const TEMPLATES = defineMessages({
   en: [
     {

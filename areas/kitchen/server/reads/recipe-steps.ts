@@ -29,7 +29,6 @@ import {
 } from "../bakery/workflow-revisions";
 
 const STEPS = 80;
-/** Workers, machines or earlier steps of one step. */
 const PER_STEP = 12;
 const CHANGED = 40;
 
@@ -48,7 +47,6 @@ const STEP_KINDS = [
   "other",
 ] as const;
 
-/** The words of a step kind, from the kind of its executor. */
 const KIND_OF: Readonly<Record<string, (typeof STEP_KINDS)[number]>> = {
   attended: "work",
   declared: "wait",
@@ -67,7 +65,6 @@ const STEP_LIST = Type.Object({
       label: writtenText("member", 160),
       kind: oneOf(STEP_KINDS),
       seconds: orNull(Type.Number()),
-      /** The keys of the steps that end before this one starts. */
       after: Type.Array(RECORD_ID, { maxItems: PER_STEP }),
       workers: Type.Array(RECORD_ID, { maxItems: PER_STEP }),
       ...boundedList(
@@ -81,7 +78,6 @@ const STEP_LIST = Type.Object({
   total: Type.Integer(),
 });
 
-/** The steps of a recipe document, in the order of the recipe. */
 function stepsOf(document: BakeryWorkflowDocument) {
   const { resources } = document.world;
   const people = new Set(
@@ -89,7 +85,6 @@ function stepsOf(document: BakeryWorkflowDocument) {
       kind === "worker" ? [String(id)] : [],
     ),
   );
-  /** The time of each program of the machines, in microseconds. */
   const programs = new Map<string, number>(
     resources.flatMap((resource) =>
       resource.kind === "batch"
@@ -133,7 +128,6 @@ function stepsOf(document: BakeryWorkflowDocument) {
   };
 }
 
-/** The machine and the program that a batch step runs. */
 function machineProgramOf(
   executor: unknown,
 ): Readonly<{ name: string; key: string }> | null {
@@ -148,7 +142,6 @@ function machineProgramOf(
     : null;
 }
 
-/** The machines and places that a step holds while it runs. */
 function claimsOf(
   claims: unknown,
 ): readonly Readonly<{ name: string; units: number }>[] {
@@ -163,7 +156,6 @@ function claimsOf(
     : [];
 }
 
-/** The published steps of one recipe, as the Workflow page shows them. */
 export const recipeStepsRead = defineRead({
   id: "recipe_steps.read",
   title: { en: "Steps of a recipe", ja: "レシピの工程" },
@@ -211,7 +203,6 @@ export const recipeStepsRead = defineRead({
 
 const PROPOSAL_STATES = ["waits", "approved", "declined", "expired"] as const;
 
-/** A proposal that nobody decided in its time is expired, also in an old row. */
 function proposalState(
   state: OperatorConfigurationDraftState,
   expiresAt: number,
@@ -230,7 +221,6 @@ function proposalState(
   }
 }
 
-/** A change of a recipe that an agent proposed to this person. */
 export const recipeProposalRead = defineRead({
   id: "recipe_proposal.read",
   title: { en: "Proposed recipe change", ja: "レシピの変更案" },
@@ -262,7 +252,6 @@ export const recipeProposalRead = defineRead({
       added: Type.Array(writtenText("member", 160), { maxItems: CHANGED }),
       changed: Type.Array(writtenText("member", 160), { maxItems: CHANGED }),
       removed: Type.Array(writtenText("member", 160), { maxItems: CHANGED }),
-      /** The new and the removed links between two steps. */
       links: Type.Integer(),
       more: Type.Boolean(),
     }),

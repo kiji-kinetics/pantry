@@ -22,7 +22,6 @@ import {
   readOrganisationInferenceSelection,
 } from "@kiji-kinetics/agent/data/organisation-inference-selection";
 
-/** The route of the level of Slack answers of one Organisation. */
 export type SlackReasoningEffortRoute = Readonly<{ organisationIdRaw: string }>;
 
 export function matchSlackReasoningEffortRoute(
@@ -35,13 +34,6 @@ export function matchSlackReasoningEffortRoute(
   return organisationIdRaw === null ? null : { organisationIdRaw };
 }
 
-/**
- * `/v1/control/organisations/:id/inference/slack-reasoning-effort`: the level
- * of Slack answers. Every member may read it, because it decides how the
- * agent answers them. Only an owner or admin may change it, as with the
- * inference source. A new level applies to the next Slack turn, also in a
- * thread that is open.
- */
 export async function handleOrganisationSlackReasoningEffort(
   request: Request,
   env: Env,
@@ -124,7 +116,6 @@ export async function handleOrganisationSlackReasoningEffort(
   return controlJson(responseBody);
 }
 
-/** `{ effort: "low" | "medium" | "high" | null }`; undefined when invalid. */
 function parseSlackReasoningEffortMutation(
   body: Readonly<Record<string, unknown>>,
 ): SlackReasoningEffort | null | undefined {

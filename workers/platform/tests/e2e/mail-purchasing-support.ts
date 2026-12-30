@@ -11,10 +11,6 @@ import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 
-/**
- * The Commerce merchant of the shop, with the two suppliers of the purchasing
- * fixture. The mailbox agent gets no commerce grant.
- */
 export async function seedMailSuppliers(
   organisationId: OrganisationId,
   userId: string,
@@ -26,7 +22,6 @@ export async function seedMailSuppliers(
   return merchantId;
 }
 
-/** The suppliers, and the grants that a mailbox agent and the owner need. */
 export async function seedPurchasingContext(
   organisationId: OrganisationId,
   userId: string,
@@ -131,12 +126,7 @@ export function purchasingFixture(
   );
 }
 
-/**
- * The customer order of the mail sources journey. The Commerce fixture
- * Worker (scenario mail_order) writes the same identity.
- */
 export const MAIL_SOURCE_ORDER_ID = "order_1042";
-/** The owner's grant to read orders, which the sources journey revokes. */
 export const MAIL_OWNER_ORDER_GRANT = "grant_mail_operator_order";
 
 const ORDER_READ_TARGET = {
@@ -149,11 +139,6 @@ const ORDER_READ_TARGET = {
   },
 } as const;
 
-/**
- * Writes one shop order and lets the mailbox agent and the owner read
- * orders. Seed it before any turn reads commerce: the write moves the
- * merchant's revision.
- */
 export async function seedMailOrderAccess(
   organisationId: OrganisationId,
   merchantId: string,
@@ -170,7 +155,6 @@ export async function seedMailOrderAccess(
   await grantOwnerOrderRead(organisationId, merchantId, MAIL_OWNER_ORDER_GRANT);
 }
 
-/** Gives the owner role a grant to read orders, under the given identity. */
 export async function grantOwnerOrderRead(
   organisationId: OrganisationId,
   merchantId: string,
@@ -182,7 +166,6 @@ export async function grantOwnerOrderRead(
   });
 }
 
-/** Gives one subject a grant to read orders, under the given identity. */
 export async function grantOrderRead(
   organisationId: OrganisationId,
   merchantId: string,

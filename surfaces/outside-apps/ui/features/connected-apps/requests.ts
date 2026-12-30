@@ -5,7 +5,6 @@ import {
   type OutsideAppsView,
 } from "@kiji-kinetics/control-api/portal/outside-apps";
 
-/** The requests of Settings › Connected apps (MCP-01). */
 export function readConnectedApps(
   organisationId: string,
   signal: AbortSignal,
@@ -18,7 +17,6 @@ export function readConnectedApps(
   );
 }
 
-/** One change of the section: the allow of the shop, or the end of a connection. */
 export type ConnectedAppsChange =
   | Readonly<{ kind: "allow"; allowed: boolean }>
   | Readonly<{ kind: "disconnect"; connectionId: string }>;

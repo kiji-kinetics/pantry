@@ -1,10 +1,3 @@
-// Plan 102 phase 1: the shop has one set of opening hours. An operator saves
-// the week and a holiday on the Shop hours page; a viewer reads them and is
-// refused a change. The Portal chat agent reads the same hours and proposes a
-// closed day on a card; nothing changes until the person who asked allows
-// it. Two changes of one chat wait side by side, and the same change a second
-// time makes no second card. The model answers from a script and only chooses
-// the tool call: product code reads the hours, freezes the step and runs it.
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -64,10 +57,6 @@ function closedChange(date: string, reason: string) {
   };
 }
 
-// The fake model takes the first word of this list that a request holds. A
-// later message of a chat holds the earlier messages too, so the word of the
-// later message comes first. A chat takes one request for each word, so the
-// same change a second time has a word of its own.
 const SCRIPTS: ScriptedTools = {
   READHOURS: {
     tool: "shop_hours_read",
@@ -79,7 +68,6 @@ const SCRIPTS: ScriptedTools = {
   CLOSEDAY: closedDay(newYear, "New Year"),
 };
 
-/** What `shop_hours_change` gives to the agent when a person must decide. */
 type StagedValue = Readonly<{
   kind: string;
   decisionId: string;
@@ -98,10 +86,8 @@ it(
     const operator = await joinMember(organisationId, "barista", "operator");
     const journey = installScriptedModel(SCRIPTS);
 
-    // 1. No hours yet: the page reads none.
     expect((await read(fixture, viewer)).hours).toBeNull();
 
-    // 2. A viewer cannot save hours.
     const week = [
       day(8, 18),
       { ...day(8, 18), closed: true },
@@ -125,13 +111,11 @@ it(
     expect(refused.status).toBe(404);
     expect((await read(fixture, viewer)).hours).toBeNull();
 
-    // 3. An operator saves the week and the holiday. Every member reads them.
     const saved = await put(fixture, operator, save);
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const stored = await read(fixture, viewer);
     expect(stored.hours).toEqual(save.hours);
 
-    // 4. Hours that close before they open are refused, and nothing changes.
     const backwards = await put(fixture, operator, {
       ...save,
       hours: { ...save.hours, week: [day(18, 8), ...week.slice(1)] },
@@ -139,7 +123,6 @@ it(
     expect(backwards.status).toBe(422);
     expect((await read(fixture, viewer)).hours).toEqual(save.hours);
 
-    // 5. The agent reads the same hours as the page.
     await scriptedChat(fixture, author, "READHOURS");
     const agentRead = toolValue<HoursValue>(
       lastScriptedOutput(journey, "READHOURS"),
@@ -166,8 +149,6 @@ it(
       }),
     );
 
-    // 6. A change waits with the exact hours. Nothing changes until the
-    //    person who asked allows it. The reason is text for the card only.
     const chat = await scriptedChat(fixture, author, "CLOSEDAY");
     const first = toolValue<StagedValue>(
       lastScriptedOutput(journey, "CLOSEDAY"),
@@ -196,15 +177,11 @@ it(
       expect.objectContaining({ after: "New Year", written: true }),
     );
 
-    // 7. The question is for the person who asked: another member does not
-    //    see it and cannot answer it, also one who may change the hours.
     expect(await waitingOperations(fixture, operator)).toEqual([]);
     const byOther = await decideOperation(fixture, operator, card, "allow");
     expect(byOther.status).toBe(404);
     expect((await read(fixture, viewer)).hours).toEqual(save.hours);
 
-    // 8. A second change of the same chat waits beside the first one, and the
-    //    same change again makes no new card.
     await scriptedChat(fixture, author, "CLOSEEVE", undefined, chat);
     const second = toolValue<StagedValue>(
       lastScriptedOutput(journey, "CLOSEEVE"),
@@ -220,8 +197,6 @@ it(
       first.decisionId,
     ]);
 
-    // 9. An allow of another step than the person saw changes nothing. Then
-    //    the person allows both, and the server runs each frozen step.
     const [eveCard] = both;
     if (eveCard === undefined) throw new Error("No operation waits");
     const mixed = await decideOperation(
@@ -245,8 +220,6 @@ it(
     expect(late.status).toBe(409);
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 10. The page shows the two closed days beside the holiday, and the
-    //     week is the same.
     const closed = (date: string, reason: string) => ({
       date,
       closed: true,
@@ -289,7 +262,6 @@ async function read(
   return view;
 }
 
-/** The whole week, as the Save of the page sends it. */
 function put(
   fixture: MemoryFixture,
   person: Member,

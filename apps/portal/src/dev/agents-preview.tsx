@@ -297,7 +297,6 @@ async function previewFetch(input: RequestInfo | URL): Promise<Response> {
 function PreviewApp(): React.ReactNode {
   const query = new URLSearchParams(window.location.search);
   const scenario = query.get("scenario");
-  // The Skills library is a view of the Knowledge page. "?view=skills" shows it.
   const Page = query.get("view") === "skills" ? SkillsLibraryPage : AgentsPage;
   return (
     <PortalFrame

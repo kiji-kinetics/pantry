@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-// Plan 24 S4 (engine): one approved bake run with two cobots and one oven,
-// driven only by dispatch records and device receipts through the physical
-// execution adapter of the production engine.
-//
-//   node_modules/.bin/tsx scripts/plan-24/physical-run-journey.mjs [output.json]
-//
-// The bench below stands in for the gateway and the controller: it answers
-// each dispatch with the receipts and clocks a controller would send, at
-// device times that differ from the plan. It decides nothing about the run;
-// the engine module must reach each outcome from that evidence alone.
-// Cases:
-//   full-run      a complete run, also replayed from its receipt log at once
-//                 and one message at a time; the three reads must agree
-//   no-receipt    a dispatch with no receipt stops the loop; nothing else starts
-//   indeterminate an uncertain move leaves its group unknown and stops dispatch
-//   stale         stale, unknown and regressed evidence is named and changes nothing
-//   shadow        observed moves correlate to the planned tasks
-// The artifact holds no wall-clock time, so a second run writes the same file.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -48,7 +30,6 @@ function digest(content) {
 const COBOTS = ["cobot-1", "cobot-2"];
 const OVEN = "oven-1";
 const DEVICES = [...COBOTS, OVEN];
-// Each device counts its own clock from its own start.
 const ORIGIN = {
   "cobot-1": 7_200_000,
   "cobot-2": 3_600_500,
@@ -70,7 +51,6 @@ const INPUT = {
   moveSeconds: { load: 20, unload: 24 },
 };
 
-// The seconds each task really takes on the bench, by step key.
 const OBSERVED = {
   "load-1": 22.5,
   "load-2": 23.1,
@@ -81,11 +61,6 @@ const OBSERVED = {
   "unload-3": 26.2,
 };
 
-/**
- * The gateway and controller as the run sees them: per device a rising
- * sequence and a monotonic clock, receipts for each task, and one clock
- * message each second while a task is open.
- */
 class Bench {
   constructor() {
     this.seconds = 0;
@@ -132,7 +107,6 @@ class Bench {
     };
   }
 
-  /** The receipt plan of one task, as offsets in seconds. */
   points(message, duration) {
     if (message.task.kind === "bake") {
       const points = [[0, "accepted", { phase: "preheated", progress: 0 }]];
@@ -184,10 +158,6 @@ class Bench {
     ];
   }
 
-  /**
-   * Runs one dispatched task. `cut` stops the receipts after that many and
-   * then sends `ending` instead: a report, an idle clock, or nothing.
-   */
   run(message, duration, cut = null, ending = null) {
     const start = this.seconds + 0.4;
     const items = [];
@@ -237,7 +207,6 @@ function started(bake, name) {
   );
 }
 
-/** Drives a run with the bench until the run stops for another reason. */
 function driveWithBench(physical, bench, faults = {}) {
   let evidence = [];
   const stops = [];
@@ -299,7 +268,6 @@ function assertNoOverlap(spans, subject) {
 
 const cases = [];
 
-// --- full-run ----------------------------------------------------------------
 {
   const bake = await compiled();
   const plan = bake.plan;
@@ -311,7 +279,6 @@ const cases = [];
     .sort((left, right) => left.start - right.start);
   assertNoOverlap(planDoor, "planned door use");
 
-  // With cobot-1 withheld at the start, the engine gives its loads to cobot-2.
   const withheld = value(
     await planBakeRun({
       ...INPUT,
@@ -357,7 +324,6 @@ const cases = [];
   assert.equal(physicalDoor.length, 6, "each move held the oven door");
   assertNoOverlap(physicalDoor, "observed door use");
 
-  // The receipt log replays to the same run, at once and one item at a time.
   const log = bench.log;
   const atOnce = drivePhysicalRun(started(bake, "full"), log, HORIZON);
   assert.equal(atOnce.stop.kind, "completed");
@@ -402,7 +368,6 @@ const cases = [];
   });
 }
 
-// --- no-receipt --------------------------------------------------------------
 {
   const bake = await compiled();
   const bench = new Bench();
@@ -417,7 +382,6 @@ const cases = [];
     },
     { kind: "evidence", step: "load-1", awaiting: "receipt" },
   );
-  // Device time alone is no receipt.
   const later = drivePhysicalRun(
     driven.physical,
     [bench.clock(30, null)],
@@ -445,12 +409,9 @@ const cases = [];
   });
 }
 
-// --- indeterminate -----------------------------------------------------------
 {
   const bake = await compiled();
   const bench = new Bench();
-  // load-2 lifts its group, then the gateway reconnects and the controller
-  // has no record of the task.
   const driven = driveWithBench(started(bake, "uncertain"), bench, {
     "load-2": {
       kind: "indeterminate",
@@ -504,8 +465,6 @@ const cases = [];
   assert.equal(groups[3].basis, "declared");
   assert.deepEqual(view.disposition, again.stop);
 
-  // A completion report that never arrives: the device clock shows the cobot
-  // idle while its task is open. The task fails with its group unknown.
   const lostBench = new Bench();
   const lost = driveWithBench(started(bake, "lost"), lostBench, {
     "load-1": { kind: "idle-clock", cut: 5 },
@@ -527,11 +486,9 @@ const cases = [];
   });
 }
 
-// --- stale -------------------------------------------------------------------
 {
   const bake = await compiled();
   const bench = new Bench();
-  // load-1 is running with its group on the tool.
   const driven = driveWithBench(started(bake, "stale"), bench, {
     "load-1": { kind: "cut", cut: 4 },
   });
@@ -542,7 +499,6 @@ const cases = [];
   const last = reports.at(-1);
   const dispatch = bench.log.find((item) => item.type === "cobot_task");
   const stale = [
-    // The device sends again an older event, with other content.
     {
       ...reports[1],
       sequence: reports[1].sequence,
@@ -550,7 +506,6 @@ const cases = [];
       carrierAt: "source",
       phase: "approach-again",
     },
-    // A clock that goes back, with a new sequence.
     {
       type: "cobot_clock",
       clocks: [
@@ -562,15 +517,12 @@ const cases = [];
         },
       ],
     },
-    // A report for a dispatch that this run never wrote.
     {
       ...last,
       requestId: "dsp_000000000000000000000000",
       sequence: last.sequence + 2,
     },
-    // The gateway answers again from its journal.
     { ...last, replayed: true },
-    // A dispatch record for the same task, sent to the other cobot.
     { ...dispatch, sourceKey: "cobot-2" },
   ];
   const result = drivePhysicalRun(before, stale, HORIZON);
@@ -604,14 +556,12 @@ const cases = [];
   });
 }
 
-// --- shadow ------------------------------------------------------------------
 {
   const plan = value(await planBakeRun(INPUT));
   const messages = [];
   const sequence = Object.fromEntries(DEVICES.map((key) => [key, 0]));
   const offsets = [];
   for (const [index, step] of plan.steps.entries()) {
-    // The teach pendant script runs unload-3 on cobot-1, not on its planned cobot.
     const sourceKey = step.key === "unload-3" ? "cobot-1" : step.sourceKey;
     const lead = 1.5 + index * 0.75;
     const observed = OBSERVED[step.key];
@@ -643,7 +593,6 @@ const cases = [];
       });
     }
   }
-  // A move the plan does not hold.
   messages.push({
     type: "cobot_observed",
     sourceKey: "cobot-2",

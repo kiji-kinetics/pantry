@@ -84,10 +84,6 @@ export type CostsSheetDraftRead = Readonly<{
   cells: readonly CostsSheetCell[];
 }>;
 
-/**
- * Who changes the shared sheet: a person on the Costs & margins page, or the
- * agent of a chat turn, whose label the room shows on the first changed cell.
- */
 type CostsSheetChangeOrigin =
   | Readonly<{ kind: "control_session"; controlSessionId: ControlSessionId }>
   | Readonly<{
@@ -97,19 +93,13 @@ type CostsSheetChangeOrigin =
       operationId: string;
     }>;
 
-/**
- * A change of draft cells by an operation (FND-12): the cells of one request,
- * which the room sets as one change, or the undo of one such change.
- */
 export type CostsSheetChange = Readonly<{
   change:
     | Readonly<{ kind: "edit"; changes: readonly CostsSheetCellChange[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the room names it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
@@ -119,16 +109,10 @@ type CostsSheetChangeError = Readonly<{
   code: CostsSheetCrdtError["code"] | CostsSheetFailureCode | "edit_missing";
 }>;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
-/** The sheet, as the records of its changes name it. */
 const SHEET_DOCUMENT = { kind: "costs_sheet", key: COSTS_SHEET_ID } as const;
 
-/**
- * The Google Sheet that a person linked to Costs & margins (KIT-04). The
- * Organisation Actor keeps one row; times are epoch milliseconds.
- */
 export type CostsGoogleSheetLinkRecord = Readonly<{
   spreadsheetId: string;
   spreadsheetUrl: string;
@@ -175,11 +159,6 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
     );
   }
 
-  /**
-   * Kitchen saved a cost that the page shows outside the sheet: each open
-   * Costs page of the Organisation reads its costs again. With no page open,
-   * this builds no room and sends nothing.
-   */
   async changed(organisationId: OrganisationId): Promise<void> {
     await this.openRoom(organisationId)?.signal(CHANGED);
   }
@@ -257,12 +236,6 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
     return this.snapshot();
   }
 
-  /**
-   * A change by an operation (FND-12): the room sets each cell of the list,
-   * or none. Open pages show it at once, with the agent on the first cell
-   * that a page labels. Each change that writes has a record, which its undo
-   * reads. A list that finds its values in the sheet writes nothing.
-   */
   async change(
     organisationId: OrganisationId,
     input: CostsSheetChange,
@@ -281,7 +254,6 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
     >
   > {
     const { change } = input;
-    // An undo makes no sheet: a shop with none has no change to take back.
     if (change.kind === "edit") {
       const created = this.#storage.transactionSync(
         initializeCostsSheet.bind(null, this.#storage.sql, input.userId, false),
@@ -364,7 +336,6 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
     };
   }
 
-  /** Replaces the link, or removes it with null. */
   writeGoogleSheetLink(record: CostsGoogleSheetLinkRecord | null): void {
     if (record === null) {
       this.#storage.sql.exec(
@@ -531,10 +502,6 @@ function mutationOrigin(
     : { kind: "session_turn", execution: origin.execution };
 }
 
-/**
- * The agent's label on the first changed cell that the page shows. The preset
- * cell has no place on the page, so the label goes on the first real cell.
- */
 async function agentLabel(
   origin: CostsSheetChangeOrigin,
   cellKeys: readonly string[],
@@ -683,7 +650,6 @@ function compactSheet(sql: SqlStorage, userId: UserId): SheetResult<null> {
         Date.now(),
         COSTS_SHEET_ID,
       );
-      // An undo reads the history of its change, and that history is gone.
       forgetDraftEdits(sql, SHEET_DOCUMENT);
       return { ok: true, value: null };
     } finally {
@@ -694,10 +660,6 @@ function compactSheet(sql: SqlStorage, userId: UserId): SheetResult<null> {
   }
 }
 
-/**
- * One change of an operation, inside the room: the cells of a list as one
- * update, or the undo of the change that a record names.
- */
 function applySheetChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -876,19 +838,12 @@ function isLabelledCell(cellKey: string): boolean {
   return cellKey !== SCENARIO_PRESET_CELL_KEY;
 }
 
-/** The Organisation actor as Kitchen tells it of a saved cost. */
 type CostsSheetActor = PlacedActorRpc & {
   costsSheetChanged(
     input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<null, never>>;
 };
 
-/**
- * Tells the open Costs pages of an Organisation that a request saved a value
- * that they show outside the sheet: the lot cost of a confirmed bill, a recipe
- * revision, or a price of Commerce (through the port `costsPagesChanged`).
- * Call it once after the writes of a request.
- */
 export function costsSheetChanged(
   env: RoomSignalEnv,
   at: OrganisationExecutionScope | OrganisationId,

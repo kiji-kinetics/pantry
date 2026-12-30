@@ -1,4 +1,3 @@
-// Chat content is the existing preview. Preferences use the real local Worker.
 const plan53NativeFetch = window.fetch.bind(window);
 let plan53PreviewFetch = plan53NativeFetch;
 window.plan53PreferenceRequests = [];

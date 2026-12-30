@@ -25,7 +25,6 @@ export type TypeSafeDisclosureDenied = Readonly<{
   decisionDigest: string;
 }>;
 
-/** Transient exact request, authorized before reservation and never persisted as content. */
 export class TypeSafeDisclosure {
   readonly #body: string;
   private constructor(

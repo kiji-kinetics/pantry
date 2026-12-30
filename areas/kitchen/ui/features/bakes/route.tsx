@@ -54,27 +54,7 @@ import {
 } from "./plan-words";
 import "./bakes.css";
 
-/**
- * The Bakes page of Kitchen (Plan 24), with one view for each time. Today
- * says how many pieces to bake and records the bakes that a person makes by
- * hand. Each of its rows opens the level of its product in a side drawer, and
- * an admin adds a product there. Tomorrow (Plan 106 phase 2) suggests the
- * level of each product for the next sale day, and an admin accepts or keeps
- * each suggestion. Last 7 days (Plan 106) gives what the sell-outs and the
- * waste cost, and an operator closes the day there. Robot bakes holds the
- * proposals that a fall of the counter stock opens, and the authority of each
- * kitchen; a shop with no robot kitchen does not see it. An operator, an
- * admin or the owner approves or rejects an open proposal in its side drawer,
- * or on its Slack card; a rejection keeps its reason.
- */
-
-/** A robot bake runs while a person looks at it. */
 const ROBOTS_REFRESH_MS = 15_000;
-/**
- * A tablet on the counter stays on Today all day, and each read starts the
- * Organisation Actor. It is half of `HAND_BAKE_FRESH_MS`, so each screen sees
- * a bake of another one before the Platform takes a second bake.
- */
 const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
 type BakesView = PortalPageTab<"bakes">;
@@ -84,9 +64,7 @@ const NO_RECIPES: ReadonlyMap<string, string> = new Map();
 export function BakesRoute(
   props: Readonly<{
     organisationId: string;
-    /** The Hours & roster page, for Close the day in a shop with no hours. */
     hoursHref: string | null;
-    /** The Recipes page, for the recipe card of a bake; null for no link. */
     recipesHref: string | null;
   }>,
 ): React.ReactNode {
@@ -111,8 +89,6 @@ export function BakesRoute(
     pauseWhenHidden: true,
   });
 
-  // The recipe of each product, for the link from a bake to its recipe card.
-  // It is one read: a recipe changes on its own page.
   const { recipesHref } = props;
   const readRecipes = React.useCallback(
     (signal: AbortSignal) =>
@@ -142,8 +118,6 @@ export function BakesRoute(
       />
     );
   const board = loaded.value;
-  // The Platform says what this person may do; the page shows no control
-  // that the Platform would refuse.
   const { mayEditLevels, mayDecide } = board.access;
   const tab = (id: BakesView) => ({
     id,
@@ -264,7 +238,6 @@ export function BakesRoute(
   );
 }
 
-/** The bake or the stock level that a side drawer shows. */
 function openBakeRecord(
   proposal: BakeProposalView | null,
   level: BakeStockLevelView | "new" | null,
@@ -284,7 +257,6 @@ function openBakeRecord(
       };
 }
 
-/** The shop has an active gateway, a kitchen with an authority, or a proposal. */
 function hasRobotKitchen(board: BakeBoard): boolean {
   return (
     board.kitchenLocations.length > 0 ||
@@ -377,14 +349,11 @@ type LevelForm = Readonly<{
   baker: "person" | "robots";
   workflowId: string;
   kitchenLocation: string;
-  /** Plan 106 D8: `HH:MM`, or empty for no deadline. */
   decideTime: string;
   decideDay: "before" | "same";
-  /** Plan 106 D12: the most pieces in one day, or empty for no limit. */
   limitPieces: string;
 }>;
 
-/** D8: minutes from 00:00 of the sale day; negative on the day before. */
 function decideByMinuteOf(form: LevelForm): number | null {
   const match = /^(\d{2}):(\d{2})$/u.exec(form.decideTime);
   if (match === null) return null;
@@ -392,7 +361,6 @@ function decideByMinuteOf(form: LevelForm): number | null {
   return form.decideDay === "before" ? minute - 1440 : minute;
 }
 
-/** D12: a whole number of pieces, null when empty, or "invalid". */
 function limitOf(form: LevelForm): number | null | "invalid" {
   const text = form.limitPieces.trim();
   if (text === "") return null;
@@ -420,7 +388,6 @@ function LevelDrawer(
   const [form, setForm] = React.useState<LevelForm>(() => ({
     inventoryItemId:
       existing?.inventoryItemId ?? board.products[0]?.inventoryItemId ?? "",
-    // The form sets the one level; a weekday's own level comes from the plan.
     levelPieces: String(existing?.baseLevelPieces ?? 12),
     piecesPerGroup: String(existing?.piecesPerGroup ?? 6),
     baker: (existing?.workflowId ?? null) === null ? "person" : "robots",
@@ -437,7 +404,6 @@ function LevelDrawer(
   }));
   const limit = limitOf(form);
   const save = useMutation((input: LevelForm, idempotencyKey: string) => {
-    // Save takes no invalid limit: its button is off until the field is right.
     const pieces = limitOf(input);
     return saveBakeLevel(
       props.organisationId,
@@ -459,7 +425,6 @@ function LevelDrawer(
                 workflowId: input.workflowId,
                 kitchenLocation: input.kitchenLocation,
               },
-        // The form holds each part of the one level. Revision 0: no level yet.
         decideBy: { minute: decideByMinuteOf(input) },
         limit: { pieces: pieces === "invalid" ? null : pieces },
         day: null,
@@ -485,7 +450,6 @@ function LevelDrawer(
     value: location,
     label: location,
   }));
-  // A shop with no robot kitchen has one way to bake, and no choice to make.
   const mayChooseRobots =
     (locationItems.length > 0 && workflowItems.length > 0) ||
     (existing?.workflowId ?? null) !== null;
@@ -657,11 +621,6 @@ function LevelDrawer(
   );
 }
 
-/**
- * Plan 106: the level of each weekday that has its own, from an accepted
- * suggestion of the plan, and the one level of the other days. A level from
- * a later date names that date.
- */
 function DayLevels(
   props: Readonly<{ level: BakeStockLevelView; text: BakesText }>,
 ): React.ReactNode {
@@ -669,7 +628,6 @@ function DayLevels(
   const words = props.text.levelDrawer;
   if (level.dayLevels.length === 0) return null;
   const today = localToday();
-  // Monday first, as a week of the shop.
   const days = [...level.dayLevels].sort(
     (first, second) => ((first.weekday + 6) % 7) - ((second.weekday + 6) % 7),
   );
@@ -805,7 +763,6 @@ function ProposalDrawer(
                   {words.decided(
                     proposal.decision.reason === null,
                     proposal.decision.via === "slack",
-                    // English names the role by its id, as before.
                     language === "en"
                       ? proposal.decision.role
                       : roleName(proposal.decision.role, language),

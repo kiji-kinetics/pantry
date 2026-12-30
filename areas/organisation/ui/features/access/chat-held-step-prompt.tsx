@@ -1,8 +1,3 @@
-/**
- * Opens the permission prompt of a step that the exit check stopped in this
- * chat (Plan 27C), so that the person decides in place instead of in the
- * account menu. The request also stays under Permission requests.
- */
 import React from "react";
 
 import {
@@ -15,7 +10,6 @@ type Props = Readonly<{
   organisationId: string;
   conversationId: string;
   workspaceName: string;
-  /** Changes when a turn of the chat starts or ends, to read the list again. */
   workKey: string;
 }>;
 

@@ -235,8 +235,6 @@ async function queueTest(): Promise<void> {
     lifecycle_kind: "awaiting_approval",
     backing: { kind: "gmail_draft", gmail_thread_id: THREAD },
   });
-  // The queue stores no content. It names the mail of a waiting draft only
-  // from a live Gmail read, which this test does not serve.
   expect(Object.keys(reply ?? {}).sort()).toEqual([
     "backing",
     "case_id",
@@ -532,7 +530,6 @@ function fakeCaseNamespace(caseActor: FakeCaseActor): unknown {
   return namespace;
 }
 
-/** These route fixtures have no shared draft. Its editing rules run in E2E. */
 class EmptyMailDraftNamespace {
   idFromName(name: string) {
     return { name };

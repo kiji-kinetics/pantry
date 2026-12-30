@@ -1,13 +1,3 @@
-// Plan 77 step 1: every lifecycle move goes through its state machine. This
-// journey drives the checkout, payment attempt, payment, payment dispute,
-// order, pickup fulfillment and refund attempt machines over HTTP. In each state that it reaches, it asks for the
-// moves that a buyer or staff can ask for. A move that the machine allows
-// applies, or a guard of the move refuses it with its own error. A move that
-// the machine forbids answers `invalid_transition` with the machine, the state
-// and the event, and changes nothing. The evidence is the transition matrix.
-// A cell that this journey does not reach names its reason, or the journey
-// that drives it. Set STATE_MACHINE_ARTIFACT_DIR to keep the matrix; the file
-// repeats byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommerceMutationResultV1,
@@ -42,7 +32,6 @@ import {
 } from "./order-desk.ts";
 import { TransitionMatrix } from "./transition-matrix.ts";
 
-/** The account of the journey backend's deterministic payment gateway. */
 const PAYMENT_BINDING: OnlinePaymentBinding = {
   provider: "komoju_online",
   account: {
@@ -56,12 +45,6 @@ const PAYMENT_BINDING: OnlinePaymentBinding = {
   methods: ["card"],
 };
 
-/**
- * The cells that this journey does not reach, as `machine state event`
- * patterns (`*` matches any state or event), with the reason. Every cell
- * that the journey does not probe must match one pattern, and every pattern
- * must match a cell that the journey does not probe.
- */
 const MACHINES: readonly CommerceMachineName[] = [
   "checkout",
   "payment_attempt",
@@ -141,15 +124,11 @@ async function driveStateMachines(): Promise<void> {
     const staff = new MachineDesk(admin);
     await staff.createTea();
 
-    // A spare attempt lets the journey ask for a capture, a progress report,
-    // a placement or a decline of a checkout that has no attempt of its own:
-    // the machine answers before the attempt's checkout is compared.
     const spare = await staff.paymentPending(
       await quote(buyer, "spare"),
       "attempt_spare",
     );
 
-    // Quoted: only a payment start, a refresh or an expiry may follow.
     const aki = await quote(buyer, "aki");
     await probeCheckout(staff, buyer, matrix, aki, "quoted", spare);
     matrix.check("checkout", "quoted", "refresh", await refresh(buyer, aki));
@@ -160,7 +139,6 @@ async function driveStateMachines(): Promise<void> {
     matrix.check("checkout", "quoted", "expire", await staff.expire(expiring));
     clock.now = NOW;
 
-    // Payment pending, with an attempt in each open state.
     await staff.begin(aki, "attempt_aki");
     matrix.observed("checkout", "quoted", "begin_payment", "applied");
     await probeCheckout(staff, buyer, matrix, aki, "payment_pending", spare);
@@ -189,7 +167,6 @@ async function driveStateMachines(): Promise<void> {
             "cancel_payment",
             "applied",
           );
-          // The same checkout is quoted again and takes another payment.
           const again = await readRequoted(buyer, record);
           await staff.begin(again, `attempt_${name}_again`);
         }
@@ -210,8 +187,6 @@ async function driveStateMachines(): Promise<void> {
       }
     }
 
-    // A captured attempt takes no other answer, and the paid checkout
-    // takes nothing more.
     const cam = await staff.paymentPending(
       await quote(buyer, "cam"),
       "attempt_cam",
@@ -234,8 +209,6 @@ async function driveStateMachines(): Promise<void> {
     matrix.observed("checkout", "payment_pending", "place", "applied");
     await probeCheckout(staff, buyer, matrix, cam, "accepted", spare);
 
-    // The bank disputes Cam's payment four times. Each dispute moves while
-    // it is open and ends once; a finished dispute takes no other answer.
     clock.now = minutesAfter(30);
     const dispute = (reference: string, at: number, lifecycle: DisputeState) =>
       staff.observeDispute(cam, reference, at, lifecycle);
@@ -302,7 +275,6 @@ async function driveStateMachines(): Promise<void> {
     }
     clock.now = NOW;
 
-    // Expired: a declined checkout and a lapsed one take nothing more.
     const cai = await staff.paymentPending(
       await quote(buyer, "cai"),
       "attempt_cai",
@@ -311,13 +283,9 @@ async function driveStateMachines(): Promise<void> {
     await probeCheckout(staff, buyer, matrix, cai, "expired", spare);
     await probeCheckout(staff, buyer, matrix, expiring, "expired", spare);
 
-    // Ben pays at the storefront and keeps the order link. While the order
-    // waits for pickup, a return or an exchange waits for the handover.
     const ben = await placeAtStorefront(buyer, "ben");
     await probeOrder(staff, buyer, matrix, ben, "fulfillment_pending");
     const benLine = await staff.lineId(ben.orderId);
-    // Staff add a large tin, so the order owes 1,980 yen; Ben opens the
-    // balance from the order link and pays it.
     matrix.check(
       "order",
       "fulfillment_pending",
@@ -339,7 +307,6 @@ async function driveStateMachines(): Promise<void> {
     expect((await staff.changes(ben.orderId)).balance.outstanding).toEqual(
       jpy(0),
     );
-    // Staff refund 100 yen of the first payment.
     matrix.check(
       "order",
       "fulfillment_pending",
@@ -348,7 +315,6 @@ async function driveStateMachines(): Promise<void> {
     );
     matrix.observed("payment", "captured", "request_refund", "applied");
     matrix.observed("refund_attempt", "requested", "succeed", "applied");
-    // The pickup is not ready, so it cannot be handed over yet.
     matrix.check(
       "pickup_fulfillment",
       "requested",
@@ -362,7 +328,6 @@ async function driveStateMachines(): Promise<void> {
       await staff.markReady(ben.orderId),
     );
     matrix.observed("pickup_fulfillment", "requested", "ready", "applied");
-    // A ready pickup takes no edit, and is ready once.
     matrix.check(
       "pickup_fulfillment",
       "ready_for_pickup",
@@ -387,11 +352,8 @@ async function driveStateMachines(): Promise<void> {
       "complete",
       "applied",
     );
-    // A completed pickup belongs to a fulfilled order, which answers first.
     await probePickup(staff, matrix, ben.orderId, "completed", "fulfilled");
 
-    // Fulfilled: the order takes a return and refunds, nothing that edits it
-    // or hands it over again.
     await probeOrder(staff, buyer, matrix, ben, "fulfilled");
     matrix.check(
       "order",
@@ -412,8 +374,6 @@ async function driveStateMachines(): Promise<void> {
       "applied",
     );
 
-    // Dan's order is cancelled before pickup. The cancellation refunds the
-    // whole payment, so a later refund of it is refused by the payment.
     const dan = await placeAtStorefront(buyer, "dan");
     matrix.check(
       "order",
@@ -442,8 +402,6 @@ async function driveStateMachines(): Promise<void> {
       ),
     );
 
-    // Eve cancels after her pickup is ready: a pickup that is not handed
-    // over can still be cancelled (Plan 90 Phase 6).
     const eve = await placeAtStorefront(buyer, "eve");
     expect(await staff.markReady(eve.orderId)).toMatchObject({
       outcome: "applied",
@@ -455,9 +413,6 @@ async function driveStateMachines(): Promise<void> {
       await staff.cancel(eve.orderId),
     );
 
-    // Staff refund Fay's order in full before its pickup. A cancellation
-    // with no refund closes it; an order that holds money refuses that close
-    // by its guard, and a closed order takes nothing more.
     const fay = await placeAtStorefront(buyer, "fay");
     expect(await staff.cancel(fay.orderId, "none")).toMatchObject({
       outcome: "rejected",
@@ -488,7 +443,6 @@ async function driveStateMachines(): Promise<void> {
   }
 }
 
-/** Asks for every checkout move, and checks that nothing changed. */
 async function probeCheckout(
   staff: MachineDesk,
   buyer: CommerceStorefrontClient,
@@ -523,7 +477,6 @@ async function probeCheckout(
   expect(await staff.merchantRevision()).toBe(before);
 }
 
-/** Asks for the pickup moves of an order that already answers first. */
 async function probePickup(
   staff: MachineDesk,
   matrix: TransitionMatrix,
@@ -545,7 +498,6 @@ async function probePickup(
     });
 }
 
-/** Asks for every order move that the order's state forbids. */
 async function probeOrder(
   staff: MachineDesk,
   buyer: CommerceStorefrontClient,
@@ -589,7 +541,6 @@ type DisputeState =
   | Readonly<{ state: "under_review"; observedAt: string }>
   | Readonly<{ state: "won" | "lost"; resolvedAt: string }>;
 
-/** A time `minutes` after the journey's clock starts. */
 function minutesAfter(minutes: number): string {
   return new Date(Date.parse(NOW) + minutes * 60_000).toISOString();
 }
@@ -607,7 +558,6 @@ type CheckoutRecord = {
   refreshed?: Readonly<{ quoteDigest: string }>;
 };
 
-/** The quote of a checkout whose payment ended and which is quoted again. */
 async function readRequoted(
   client: CommerceStorefrontClient,
   record: CheckoutRecord,
@@ -671,7 +621,6 @@ async function refresh(
   return appliedByBuyer("refresh");
 }
 
-/** Opens the order's balance from the order link. */
 async function openBalance(
   client: CommerceStorefrontClient,
   placed: PlacedOrder,
@@ -696,7 +645,6 @@ async function openBalance(
   };
 }
 
-/** The rejection of a buyer route, as a mutation result. */
 function refusal(
   result: Parameters<typeof rejectionOf>[0],
 ): CommerceMutationResultV1 {
@@ -705,7 +653,6 @@ function refusal(
   return { outcome: "rejected", error };
 }
 
-/** A buyer route answers with its own shape; the matrix needs only success. */
 function appliedByBuyer(name: string): CommerceMutationResultV1 {
   return {
     outcome: "applied",
@@ -718,7 +665,6 @@ class MachineDesk extends OrderDesk {
     super(admin, "machines");
   }
 
-  /** The bank's report of a dispute on the record's card payment. */
   async observeDispute(
     record: CheckoutRecord,
     reference: string,
@@ -776,7 +722,6 @@ class MachineDesk extends OrderDesk {
     );
   }
 
-  /** Moves an open attempt to processing or indeterminate. */
   async report(record: CheckoutRecord, to: "processing" | "indeterminate") {
     const result = await this.answer(
       record,
@@ -786,7 +731,6 @@ class MachineDesk extends OrderDesk {
       throw new Error(`${record.name} did not report ${to}`);
   }
 
-  /** Sends a provider's answer for the record's attempt. */
   async answer(
     record: CheckoutRecord,
     event:
@@ -853,7 +797,6 @@ class MachineDesk extends OrderDesk {
     return `order_${record.name}`;
   }
 
-  /** Places the record; `name` keeps a probe's order apart from the real one. */
   async placeRaw(record: CheckoutRecord, name = record.name) {
     const attempt = record.attempt;
     if (attempt === undefined) throw new Error(`${record.name} has no attempt`);

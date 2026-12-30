@@ -1,9 +1,6 @@
-// Fetches that leave through the Organisation's link-fetch Actor: the public
-// address that the fake resolver gives and the link-fetch binding of an Actor.
 import { HttpResponse, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
 
-/** The resolver's answer: one public address for an A query, none for others. */
 export function resolvePublicAddress({
   request,
 }: Parameters<HttpResponseResolver>[0]): Response {
@@ -16,10 +13,6 @@ export function resolvePublicAddress({
   });
 }
 
-/**
- * Stands in for the link-fetch Actor of a fake public page: it answers each
- * fetch with the page's text and records the link.
- */
 export class PublicPage {
   readonly fetched: string[] = [];
   readonly #text: string;
@@ -46,7 +39,6 @@ export class PublicPage {
   }
 }
 
-/** Points the Actor's link-fetch binding at `linkFetch`. */
 export function bindLinkFetch(linkFetch: object, actor: object): void {
   const bindings = Reflect.get(actor, "env");
   if (!isRecord(bindings)) throw new Error("The Actor has no environment");

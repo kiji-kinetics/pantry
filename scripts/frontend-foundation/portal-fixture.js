@@ -132,7 +132,6 @@ async function browserAcceptanceFixture(page) {
         healthIsObservable: true,
       },
       credentialHealth: "active",
-      // A retired assignment has no binding, so it is not linked for payments.
       paymentsLinked: location !== "cafe_kyoto",
     });
   }
@@ -358,7 +357,6 @@ async function browserAcceptanceFixture(page) {
     salesChannelId: "channel_cafe",
     salesChannelRevision: 1,
   };
-  // This action needs a new sign-in before its approval counts.
   const stepUpAction = "action_plan21_step_up";
   let steppedUp = false;
   const providerActions = new Map([
@@ -457,9 +455,6 @@ async function browserAcceptanceFixture(page) {
 
   let providerFixtureEnabled = false;
   let providerRecoveryComplete = false;
-  // The main pane scrolls what is wider than the screen, so the document alone
-  // does not show an overflow. A table that scrolls in its own box is no
-  // overflow.
   await page.context().addInitScript(() => {
     globalThis.pageFits = () =>
       [document.documentElement, ...document.querySelectorAll("main")].every(
@@ -485,7 +480,6 @@ async function browserAcceptanceFixture(page) {
       pathname === `/v1/control/organisations/${organisationId}/commerce/graph`
     ) {
       const body = route.request().postDataJSON();
-      // Today counts the late shipments.
       if (body.query?.kind === "aggregation") {
         return json(route, {
           ok: true,
@@ -953,8 +947,6 @@ async function browserAcceptanceFixture(page) {
         authorization_url: `${requestUrl.match(/^https?:\/\/[^/]+/u)[0]}${slackReturnPath}`,
       });
     }
-    // Slack sends the person back here after the sign-in. The page tells the
-    // Portal the result, as the callback page of the Worker does.
     if (pathname === slackReturnPath) {
       providerRecoveryComplete = true;
       const completion = JSON.stringify({
@@ -1044,7 +1036,6 @@ async function browserAcceptanceFixture(page) {
       isAuthenticated()
     ) {
       const actionNonce = providerExecutionRoute[1];
-      // Only an approved action runs, as on the server.
       if (providerActions.get(actionNonce) !== "signed")
         return json(
           route,

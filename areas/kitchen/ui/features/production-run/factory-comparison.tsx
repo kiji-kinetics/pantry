@@ -9,7 +9,6 @@ import { downloadBakeryFile } from "../shared/file-download";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
-/** Compact, read-only results. Recording packs and host histories stay with the run. */
 export type FactoryResult = Readonly<{
   orders: OrderMetrics;
   identity: string;
@@ -62,7 +61,6 @@ function orderMetrics(view: HostView): OrderMetrics {
   };
 }
 
-/** Only completed fixed-route runs with complete accepted histories can enter a comparison. */
 export function factoryResult(
   scenario: CompiledScenario,
   bundle: string,
@@ -103,8 +101,6 @@ export function factoryResult(
     if (total.destination === "completed-items" && total.unit === "each")
       output = total.amount;
   if (slots === 0 || baker === null || output === null) return null;
-  // Only buffer capacity and planned availability may differ within a group.
-  // Recipe, arrivals, equipment, limits, stock and retained engine must match.
   const { sources, storages, availability, workflows, ...common } = scenario;
   const group = canonicalJson({
     common,
@@ -184,7 +180,6 @@ function sumWaits(
   return duration / 1e6;
 }
 
-/** The words of the route comparison. Exported results keep English. */
 const MESSAGES = defineMessages({
   en: {
     label: "Factory comparisons",

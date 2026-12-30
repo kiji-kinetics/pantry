@@ -188,7 +188,6 @@ export async function buildOnboardingProjection(input: {
   if (input.organisationId !== input.membership.organisationId) {
     return null;
   }
-  // The account list needs nothing from the Organisation row.
   const accountsRead = listIntegrationAccounts({
     db: input.db,
     organisationId: input.organisationId,
@@ -814,9 +813,6 @@ function projectProviderStep(
     case "authorizing":
     case "callback_received":
     case "provisioning":
-      // An abandoned authorization is only marked expired by reconciliation;
-      // project it as expired as soon as its deadline passes so the merchant
-      // can retry immediately instead of waiting out the next cron tick.
       if (attempt.expiresAt <= now) {
         return {
           kind: "action_required",

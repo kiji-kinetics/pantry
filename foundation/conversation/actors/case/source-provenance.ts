@@ -6,10 +6,6 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The source record of a commerce reference or a record message in a Case
- * entry. The Case content contract names it, so the Case parses it.
- */
 export type CaseSourceProvenance = Variant<
   CaseContent,
   "commerce_reference"

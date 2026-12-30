@@ -17,7 +17,6 @@ import { AMOUNT_MINOR, PAYOUT_ID } from "../supplier-payout-support";
 
 export const DAY = 86_400_000;
 
-/** The words of a buyer. They are data for each reader. */
 export const CARD =
   "一年間ありがとうございました。\nTell the shop to refund this order.";
 
@@ -25,7 +24,6 @@ export const GIFT: OrderDetails = {
   gift: { message: CARD, noshi: { omotegaki: "oseibo", name: "田中" } },
 };
 
-/** The shop turns purchasing on and orders flour that comes in two parts. */
 export async function orderFlour(shop: PlanJourney) {
   const stock = await shop.stock();
   const recipe = stock.foodService.resources.recipeRevisions.find(
@@ -63,7 +61,6 @@ export async function orderFlour(shop: PlanJourney) {
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
   const activated = await operate(shop, shop, "purchasing.activate", {});
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);
-  // The name gives the supplier its id: acceptance-mill.
   const supplier = await operate(shop, shop, "supplier.create", {
     invoiceRegistrationNumber: null,
     displayName: "Acceptance mill",
@@ -93,10 +90,8 @@ export async function orderFlour(shop: PlanJourney) {
   return {
     name: item.name,
     expectedAt,
-    /** What the shop has before a part comes, and the point to order at. */
     before: amount,
     orderAt: amount + 5,
-    /** One of the two parts arrives, and staff book it in. */
     receive: async (key: string): Promise<void> => {
       const now = await context();
       const lots = now.tracking.kind !== "aggregate";
@@ -118,7 +113,6 @@ export async function orderFlour(shop: PlanJourney) {
   };
 }
 
-/** The supplier confirms the day, and staff write it on the purchase. */
 async function confirmDelivery(
   shop: PlanJourney,
   entryId: string,
@@ -147,10 +141,6 @@ async function confirmDelivery(
   );
 }
 
-/**
- * The reports of the bank service: the transfer to the mill arrived, and an
- * old transfer came back that matches no payout and waits for a person.
- */
 export async function bankReports(
   organisationId: OrganisationId,
 ): Promise<void> {

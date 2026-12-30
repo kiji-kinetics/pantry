@@ -11,13 +11,6 @@ import {
 import type { MaterialQuantity, MaterialUnit } from "./quantity.ts";
 import { MAX_LOGICAL_MICROSECONDS, TICK_MICROSECONDS } from "./time.ts";
 
-/**
- * Shared TypeBox 1.x schemas and O(1) tagged-union decoders for the engine's
- * document readers (Refactor 18 F40). Every helper uses `Value.Check` /
- * `Value.Decode` (no `TypeCompiler`, so Workers and CSP browsers run cleanly)
- * and throws `InvalidDocument` with the failing path on refusal.
- */
-
 export function strictObject<T extends TProperties>(properties: T) {
   return Type.Object(properties, { additionalProperties: false });
 }

@@ -1,32 +1,3 @@
-/**
- * Plan 37 attachment canary.
- *
- * P37-6 requires one literal Actor journey and one addressed Slack receipt for
- * every supported message class, against a real Slack workspace and a deployed
- * Worker. That evidence cannot be produced from a test runner: container
- * Durable Object bindings are undefined locally, and a simulated Slack proves
- * nothing about the real one.
- *
- * This script produces it. It posts one root message per class — with the
- * files attached to that same message, so a reply can only be a reply to a
- * message that carried them — waits for the app's threaded reply, and writes
- * a machine-readable evidence file naming what was sent, what came back, and
- * how long it took.
- *
- * It refuses to run without real credentials. There is no dry-run mode and no
- * simulated fallback, because a canary that can pass without touching the
- * system it is meant to exercise is worse than no canary.
- *
- * Fixtures are disposable by construction. Most are generated here; the H.264
- * case reuses the checked-in real keyframe fixture so decoder evidence has
- * actual pixels to inspect.
- *
- *   SLACK_CANARY_USER_TOKEN=xoxp-... \
- *   SLACK_CANARY_CHANNEL=C0123456789 \
- *   SLACK_APP_USER_ID=U0PANTRYBOT \
- *   node --experimental-strip-types scripts/plan37-attachment-canary.ts
- */
-
 import { randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { readFile, writeFile } from "node:fs/promises";
@@ -69,7 +40,6 @@ type CanaryOutcome =
       readonly replyTs: string;
       readonly replyText: string;
       readonly elapsedMs: number;
-      /** A reply arrived, but one or more fixture checks were absent. */
       readonly status: "observed";
       readonly matchedChecks: readonly string[];
       readonly missingChecks: readonly string[];
@@ -80,7 +50,6 @@ type CanaryOutcome =
       readonly replyTs: string;
       readonly replyText: string;
       readonly elapsedMs: number;
-      /** Every nonce and fixture-specific check matched the app's reply. */
       readonly status: "verified";
       readonly matchedChecks: readonly string[];
     };
@@ -138,11 +107,8 @@ async function main(): Promise<void> {
   const evidence = {
     kind: "pantry.plan37.attachment-canary.v2",
     channel: config.channel,
-    // The run is identified by the first message it posted, so the evidence
-    // points at a real conversation rather than a wall-clock guess.
     runAnchorTs: outcomes[0]?.messageTs ?? null,
     cases: outcomes,
-    // A reply is observed before its content is considered verified.
     observed: observed.length,
     verified: verified.length,
     failed: failed.length,
@@ -191,7 +157,6 @@ function readConfig(): {
     appUserId === undefined ||
     appUserId.length === 0
   ) {
-    // Fail closed and say exactly what is missing.
     throw new Error(
       "plan37 canary requires SLACK_CANARY_USER_TOKEN, SLACK_CANARY_CHANNEL, and SLACK_APP_USER_ID",
     );
@@ -282,15 +247,6 @@ async function runCase(
       };
 }
 
-/**
- * Posts one case as a single root message that carries its files.
- *
- * Order matters for what the run proves. A text mention followed by files in
- * the thread would let the app's reply to the text count as success while the
- * attachment path failed silently. So a case with files is posted through
- * `files.completeUploadExternal` with the mention as its initial comment: one
- * message, files attached, and the only reply that can arrive is to it.
- */
 async function postCase(
   config: ReturnType<typeof readConfig>,
   canaryCase: CanaryCase,
@@ -336,7 +292,6 @@ async function postCase(
     return ts;
   }
 
-  // Older API shapes omit the share timestamp; find the message by its files.
   const history = await slackJson(
     config.token,
     "conversations.history",
@@ -459,9 +414,6 @@ async function awaitReply(
         continue;
       }
 
-      // Only the configured app identity can produce the receipt. The thread
-      // lookup supplies the parent binding; honor an explicit thread field too
-      // when Slack includes it in the response.
       const isApp = message.user === config.appUserId;
       const isInThread =
         message.thread_ts === undefined || message.thread_ts === threadTs;
@@ -563,12 +515,6 @@ async function slackJson(
   return parsed;
 }
 
-/**
- * One case per supported message class, matching the plan's list.
- *
- * The generated fixtures carry deterministic markers. The H.264 case uses the
- * checked-in decoder fixture so a reply can report decoded stills and color.
- */
 async function canaryCases(): Promise<readonly CanaryCase[]> {
   const { docxArchive, waveHeader } =
     await import("../tests/media-fixtures.ts");

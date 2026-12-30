@@ -17,30 +17,12 @@ import {
   threadAndText,
 } from "./slack-journey-support";
 
-/**
- * Slack threads keep working when a release changes the default model of
- * Pantry's paid route (spec FND-04).
- *
- * Before the release, a person asks in a thread and Kimi K3 answers. The
- * release changes the default to Gemini 4 Hydrogen. The person's next message
- * in the open thread gets one answer in that thread: the thread's Session
- * keeps the model that it started with, and that model reads the earlier
- * answer. A new thread after the release gets its answer from Gemini 4
- * Hydrogen. So an earlier default must stay runnable while an open thread
- * can pin it.
- */
 it(
   "keeps an open Slack thread on its model and starts a new thread on the new default",
   slackModelChangeJourney,
   120_000,
 );
 
-/**
- * A later release removes a model from the list while an open thread pins
- * it. The thread's next message gets its answer from the current default:
- * the Session continues in a new lineage that carries the thread's history,
- * and the thread stays on the default after that.
- */
 it(
   "continues a thread whose pinned model left the list on the current default, with its history",
   removedModelJourney,
@@ -71,7 +53,6 @@ async function slackModelChangeJourney(test: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // Before the release: the paid route runs the earlier default.
   env.PANTRY_PLATFORM_PI_MODEL = EARLIER_DEFAULT;
   test.onTestFinished(() => {
     delete env.PANTRY_PLATFORM_PI_MODEL;
@@ -82,7 +63,6 @@ async function slackModelChangeJourney(test: TestContext): Promise<void> {
     ROOT_TS,
     "how many croissants are left?",
   );
-  // The first event starts the Connector of the workspace.
   const connector = await connectorOf(fixture.connectorId);
   const settled = (eventId: string) =>
     expect
@@ -96,7 +76,6 @@ async function slackModelChangeJourney(test: TestContext): Promise<void> {
   await settled("Ev_MODEL_CHANGE_ROOT");
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
-  // The release: the variable is gone, and the code default applies.
   delete env.PANTRY_PLATFORM_PI_MODEL;
   await mention(
     "Ev_MODEL_CHANGE_REPLY",
@@ -106,7 +85,6 @@ async function slackModelChangeJourney(test: TestContext): Promise<void> {
   );
   await settled("Ev_MODEL_CHANGE_REPLY");
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
-  // The open thread continues on its own model and reads its history.
   expect(JSON.stringify(recorded.requests[1])).toContain(ANSWERS[0]);
 
   await mention(
@@ -174,14 +152,11 @@ async function removedModelJourney(test: TestContext): Promise<void> {
   await settled("Ev_MODEL_REMOVED_ROOT");
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
-  // The release: the pinned model has no adapter any more, and the route
-  // runs the code default.
   delete adapters[REMOVED_MODEL];
   delete env.PANTRY_PLATFORM_PI_MODEL;
   await mention("Ev_MODEL_REMOVED_REPLY", REPLY_TS, ROOT_TS, "should we bake more?");
   await settled("Ev_MODEL_REMOVED_REPLY");
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
-  // The new lineage reads the thread's earlier answer.
   expect(JSON.stringify(recorded.requests[1])).toContain(ANSWERS[0]);
 
   await mention(

@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-// Fails when a file adds a bare `maxLength` limit to a string schema (FND-11).
-//
-// TypeBox `maxLength` counts grapheme clusters, so one letter with many
-// combining marks counts as one: it is no size limit. A string schema that
-// sets `maxLength` goes through `textLimit` of @kiji-kinetics/contract-schema,
-// which adds a check of the code points or the UTF-8 bytes.
-//
-// A string schema is an object literal that is an argument of `Type.String`,
-// or that has `type: "string"` or a `type` array with "string". Its
-// `maxLength` is bare when no `textLimit(...)` call holds the object. The
-// baseline in scripts/text-limits-ratchet.json lists each file that still
-// has bare limits, with its count. A listed file may not add one, and a new
-// file may not have one. When a file loses one, lower its entry with --update.
-//
-//   node scripts/check-text-limits.mjs            check
-//   node scripts/check-text-limits.mjs --update   lower entries, drop files at zero
-//   node scripts/check-text-limits.mjs --init     write the baseline from the tree
 import { createRequire } from "node:module";
 
 import { runCountRatchet } from "./lib/count-ratchet.mjs";
@@ -31,8 +14,6 @@ const EXCLUDED = [
   /\.d\.(ts|mts)$/,
   /\.test\.[a-z]+$/,
   /\.type-fixtures\.ts$/,
-  // The generated action registry's argsSchema is a JSON description of the
-  // arguments; its generated parser checks each size with `.length`.
   /^workers\/platform\/scripts\/generate-actions\.ts$/,
 ];
 const LIMIT_CALL = "textLimit";

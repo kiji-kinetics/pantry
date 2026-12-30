@@ -1,7 +1,3 @@
-// A Portal chat journey with a model that answers from a script. The fake
-// model only chooses the tool call of the scripted word; it never writes a
-// tool's value. Product code selects the tools, asks for the permission, runs
-// the tool and admits its value.
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import {
@@ -33,10 +29,6 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 
-/**
- * The tool call of one scripted word, the capabilities that it asks for, and
- * the entity types that it asks to read (none when `reads` is absent).
- */
 type ScriptedTool = Readonly<{
   tool: string;
   args: Record<string, unknown>;
@@ -44,16 +36,12 @@ type ScriptedTool = Readonly<{
   reads?: readonly string[];
 }>;
 
-/** A message that holds the word makes the model call the word's tool. */
 export type ScriptedTools = Readonly<Record<string, ScriptedTool>>;
 
 export type ScriptedJourney = {
   readonly scripts: ScriptedTools;
-  /** The values that each word's tool gave to the model. */
   readonly outputs: Record<string, string[]>;
-  /** Each tool name that a turn offered to the model. */
   readonly offered: Set<string>;
-  /** The input of each turn that told the agent the end of its card. */
   readonly followUps: string[];
 };
 
@@ -82,18 +70,11 @@ export function lastScriptedOutput(
   return output;
 }
 
-/**
- * One chat message. A turn that pauses on a permission request is allowed by
- * the person in place, and the same step runs again. An operator's message
- * carries the Register page (`observation`), the one page of an operator's
- * chat.
- */
 export async function scriptedChat(
   fixture: MemoryFixture,
   person: Member,
   word: string,
   observation?: SurfaceObservationV2,
-  /** A chat that exists: the message is its next one. Default: a new chat. */
   conversation?: ConversationId,
 ): Promise<ConversationId> {
   const conversationId = conversation ?? newConversationId();
@@ -156,7 +137,6 @@ function messageWord(
 
 let replies = 0;
 
-/** The fake model chooses the tool call; it never writes a tool's value. */
 async function replyToModel(
   journey: ScriptedJourney,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -194,7 +174,6 @@ async function replyToModel(
   };
   switch (called) {
     case "tool_search":
-      // A script whose tool is the search itself reads what the search found.
       if (script.tool === "tool_search") return finish();
       if (offeredToolNames(body).includes(script.tool)) return callTool();
       return openRouterToolCall(

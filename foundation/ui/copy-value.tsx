@@ -4,15 +4,9 @@ import { COMMON_MESSAGES } from "./common-messages";
 import { useMessages } from "./language";
 import "./copy-value.css";
 
-/**
- * A text that the person takes to another app, such as an address or a
- * command, with its copy button. A browser that refuses the clipboard leaves
- * the text to select by hand.
- */
 export function CopyValue(
   props: Readonly<{
     value: string;
-    /** `code`: a command, in the font of a terminal. */
     kind?: "code";
   }>,
 ): React.ReactNode {

@@ -22,43 +22,27 @@ import { StepText } from "./recipe-method";
 import type { RecipesText } from "./recipes-messages";
 
 type Props = Readonly<{
-  /** The timers of the card are those of this Organisation. */
   organisationId: string;
   text: RecipesText;
   unitNames: Readonly<Record<CostUnit, string>>;
-  /** The name of the recipe, or of the set of flavours. */
   title: string;
   photo: string | undefined;
-  /** The recipe; for a set, each flavour, with the base first. */
   members: readonly SetMember[];
-  /** The flavour that the address names; null for the base. */
   flavour: string | null;
-  /** The size that the address names, such as the pieces of a bake. */
   pieces: number | null;
-  /** The address of this card for a recipe and a size. */
   address(recipeId: string, pieces: number): string;
   items: RecipeCollection["items"];
   rates: ReadonlyMap<string, number | null> | null;
   currency: string;
-  /** The saved revision; null for a recipe that is not saved yet. */
   revision: number | null;
   canEdit: boolean;
   back(): void;
-  /** Opens the sheet of the recipe. */
   edit(): void;
 }>;
 
-/**
- * What the size of a card counts, and how much of it one batch makes. A
- * recipe that makes stock in pieces counts pieces, and one that makes a
- * whole number of grams or millilitres counts those. A recipe that is made
- * to order counts servings. A recipe with no yield, or with a yield that is
- * no whole number, counts batches.
- */
 type CardSize = Readonly<{
   kind: "pieces" | "quantity" | "servings" | "batches";
   batch: number;
-  /** The unit of a quantity; undefined for the other kinds. */
   unit: CostUnit | undefined;
 }>;
 
@@ -76,15 +60,8 @@ function cardSize(
     : { kind: "quantity", batch: made, unit: outputUnit };
 }
 
-/** The card takes a size up to this many batches. */
 const MOST_BATCHES = 1_000;
 
-/**
- * The card of one recipe, for the bench: the ingredients and the steps of
- * one flavour, for the pieces that the baker makes now. Each amount reads as
- * a scale shows it. A baker marks what is weighed, and starts a timer on a
- * step that needs no hands. The card changes nothing of the recipe.
- */
 export function RecipeCard(props: Props): React.ReactNode {
   const { text, members, items } = props;
   const words = text.card;
@@ -109,10 +86,8 @@ export function RecipeCard(props: Props): React.ReactNode {
       : undefined;
   const size = cardSize(draft, outputUnit);
   const most = size.batch * MOST_BATCHES;
-  // Until the baker chooses a size, the card is for one batch.
   const count = Math.min(typed ?? size.batch, most);
   const scale = count / size.batch;
-  /** A size in words: "12 pieces", "1,200 g", "2 servings", "3 batches". */
   const amountText = (value: number): string =>
     size.kind === "quantity"
       ? formatCostQuantity(value, size.unit ?? "gram")
@@ -120,7 +95,6 @@ export function RecipeCard(props: Props): React.ReactNode {
           value.toLocaleString(portalLocale()),
           value === 1,
         );
-  /** The quantity of an ingredient for the chosen size: "1,850 g". */
   const quantityOf = (itemId: string): string | null => {
     const line = lines.find((candidate) => candidate.itemId === itemId);
     const amount = line === undefined ? Number.NaN : Number(line.amount);
@@ -128,8 +102,6 @@ export function RecipeCard(props: Props): React.ReactNode {
       ? null
       : formatScaleQuantity(amount * scale, line.unit);
   };
-  // The steps of a set are on its base: the shared steps, and the steps of
-  // the chosen flavour.
   const steps = base.draft.method.filter(
     (step) => step.flavour === null || step.flavour === member.id,
   );
@@ -158,11 +130,8 @@ export function RecipeCard(props: Props): React.ReactNode {
     setWeighed(next);
   };
   const done = lines.filter((line) => weighed.has(line.itemId)).length;
-  // A timer of a set names the flavour: two flavours can bake at one time.
   const timerName =
     members.length > 1 ? draft.name.trim() || props.title : props.title;
-  // One batch where a batch is more than one, and the size of the bake that
-  // the address named.
   const shortcuts = [
     size.batch === 1 ? null : { value: size.batch, label: words.size.oneBatch },
     props.pieces === null || props.pieces === size.batch
@@ -277,7 +246,6 @@ export function RecipeCard(props: Props): React.ReactNode {
           </h3>
           <ol className="recipe-steps recipe-card-steps">
             {steps.map((step, index) => {
-              // A step that needs no hands has a timer: an oven, a rest.
               const minutes = step.waiting ? stepMinutes(step) : null;
               return (
                 <li key={step.key}>

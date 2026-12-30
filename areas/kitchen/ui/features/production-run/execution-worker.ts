@@ -45,13 +45,6 @@ type DefineRequest = Variant<WorkerRequest, "define">;
 import { workerResultStore } from "./opfs-result-files";
 import { EnginePrograms } from "./engine-programs";
 
-/**
- * The browser worker of a retained execution bundle. It is compiled with the
- * engine and the controller's loader into the bundle's one module, so a
- * Portal built from later source starts it and speaks only the host protocol.
- *
- * The module also exports the engine, for a host that is not a worker.
- */
 export * from "@kiji-kinetics/production-simulation/execution-entry";
 
 type Runtime = CellModule &
@@ -65,15 +58,12 @@ type Runtime = CellModule &
 
 type Booted = {
   runtime: Runtime;
-  /** The host protocol as text, past the result cache. */
   raw: Readonly<{ exchange(command: string): Promise<string> }>;
   host: ExecutionHost;
   transport: CellTransport;
   results: PhysicsResultStore;
   programs: EnginePrograms;
-  /** The checked bytes: a new module starts from them with no fetch. */
   compiled: WebAssembly.Module;
-  /** The one data file of a runtime from before model packs. */
   data: ArrayBuffer | null;
   models: Models | null;
   runtimeUrl: string;
@@ -92,7 +82,6 @@ function refused(reason: string, detail: unknown) {
   return { kind: "refused", reason, detail } as const;
 }
 
-// The worker runs only bytes its manifest names.
 async function fetchVerified(
   base: string,
   file: RetainedFile,
@@ -110,7 +99,6 @@ async function fetchVerified(
   return bytes;
 }
 
-/** The bytes the page already fetched, checked again, or a verified fetch. */
 async function runtimeBytes(
   base: string,
   file: RetainedFile,
@@ -135,11 +123,6 @@ function runtimeFile(
   throw new Error(`The runtime names no ${suffix} file`);
 }
 
-/**
- * The model packs of a runtime (Refactor 16, step 11). The worker fetches
- * and checks each pack once, when a job first needs one of its files, and
- * keeps the checked bytes. The engine does not hash them again.
- */
 class Models {
   private readonly kept = new Map<string, Uint8Array>();
   private readonly mounted = new Set<string>();
@@ -164,14 +147,12 @@ class Models {
     return new Models(runtimeUrl, index, files);
   }
 
-  /** The core pack, which every module mounts when it starts. */
   async start(fs: PackFileSystem): Promise<void> {
     const core = this.index.packs.find((pack) => pack.name === this.index.core);
     if (core === undefined) throw new Error("The model index has no core.");
     await this.mount(fs, core);
   }
 
-  /** Mounts the pack that holds `path`; false if none or if it is there. */
   async mountFor(fs: PackFileSystem, path: string): Promise<boolean> {
     const pack = packOf(this.index, path);
     if (pack === null || this.mounted.has(pack.name)) return false;
@@ -179,7 +160,6 @@ class Models {
     return true;
   }
 
-  /** A new module after a fault: the kept packs, with no fetch and no hash. */
   restart(fs: PackFileSystem): void {
     this.mounted.clear();
     for (const [name, bytes] of this.kept) {
@@ -208,7 +188,6 @@ async function instantiate(
   runtimeUrl: string,
 ): Promise<unknown> {
   return createBakeryModule({
-    // Both files are supplied; the loader has nothing left to locate.
     locateFile(path: string): string {
       return `${runtimeUrl}/${path}`;
     },
@@ -224,8 +203,6 @@ async function instantiate(
       );
       return {};
     },
-    // A copy: a later module must not share a buffer with this one. A
-    // runtime of model packs has no data file.
     ...(data === null
       ? {}
       : {
@@ -236,7 +213,6 @@ async function instantiate(
   });
 }
 
-/** The module's protocol stack: the result cache, the host and the jobs. */
 function connect(
   runtime: Runtime,
   results: PhysicsResultStore,
@@ -253,8 +229,6 @@ function connect(
     models === null
       ? module
       : withModelPacks(module, (path) => models.mountFor(runtime.FS, path));
-  // A run after an edit reuses each physics result whose command history is
-  // unchanged (Refactor 16, step 4). The key names this engine build.
   const transport = cachedTransport(raw, results, namespace);
   return {
     raw,
@@ -310,10 +284,6 @@ async function boot(
   } as const;
 }
 
-/**
- * A new module from the kept bytes, after a fault left the old one unusable.
- * Every world of the old module is lost; nothing is fetched again.
- */
 async function reset(state: Booted) {
   const runtime = await instantiate(
     state.compiled,
@@ -332,7 +302,6 @@ async function reset(state: Booted) {
 
 let booted: Booted | null = null;
 
-/** Reads the geometry packaged with this live cell's exact retained runtime. */
 async function scene(state: Booted, cellId: unknown): Promise<unknown> {
   if (typeof cellId !== "string") return refused("invalid_cell", null);
   const exported = await exportCell(state.transport, cellId);
@@ -373,8 +342,6 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
       setup,
     };
   }
-  // A composed cell has no setup file: the controller composes its layout
-  // again and reports what it shows.
   const composed =
     cell.fixture === "persistent-composed/1"
       ? await presentation(state, {
@@ -394,14 +361,11 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
           })
         : undefined;
   if (composed === null) return refused("scene_unavailable", null);
-  // A composed workcell has no setup file among the model assets.
   const file = sceneSetupFile(cell);
   const baked: unknown =
     file === null
       ? {}
       : JSON.parse(state.runtime.FS.readFile(`/${file}`, { encoding: "utf8" }));
-  // A composed station keeps the bench of the station pack, at the robot
-  // base and the ready pose of its layout.
   const setup = isRecord(baked) ? { ...baked, ...composed } : baked;
   const assets: unknown = JSON.parse(
     state.runtime.FS.readFile(`/${SCENE_ASSET_LIST}`, { encoding: "utf8" }),
@@ -417,7 +381,6 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
   };
 }
 
-/** What the controller shows of a composed cell; null when it refuses. */
 async function presentation(
   state: Booted,
   definition: Readonly<Record<string, unknown>>,
@@ -432,7 +395,6 @@ async function presentation(
     : null;
 }
 
-/** A robot cell answers directly; a station answers in its own namespace. */
 async function exportCell(
   transport: CellTransport,
   cell: string,
@@ -460,9 +422,6 @@ async function exportCell(
   return robot;
 }
 
-// A cell definition as this runtime pins it to its own build. The contract
-// of the bakery model checks the configuration that the controller defines
-// the cell from; a refusal names the field that the schema refuses.
 async function define(state: Booted, request: DefineRequest) {
   const { cell } = request;
   const fixture = request.fixture ?? "rack";
@@ -587,7 +546,6 @@ async function define(state: Booted, request: DefineRequest) {
         ? reply.message
         : null,
     );
-  // A composed cell has no setup file: the controller reports what it shows.
   return {
     kind: "defined",
     definition: reply.definition,
@@ -620,7 +578,6 @@ async function runAppliance(
   return { kind: "appliance-result", file: reply.file } as const;
 }
 
-/** A one-shot job: open, start, advance and close (engine-programs.ts). */
 function job(state: Booted, request: JobRequest) {
   switch (request.kind) {
     case "job-open":
@@ -647,7 +604,6 @@ async function overhead(
   return refused("overhead_failed", isRecord(reply) ? reply.message : null);
 }
 
-/** A station cell observed in its own namespace. */
 async function observe(
   state: Booted,
   namespace: "gantry" | "two-arm" | "loose-tin" | "pour-over" | "espresso",
@@ -660,7 +616,6 @@ async function observe(
   return isRecord(reply) && reply.kind === namespace ? reply.reply : reply;
 }
 
-/** One request of the worker's own kinds, after its schema accepted it. */
 function answerWorker(state: Booted, request: WorkerRequest): Promise<unknown> {
   switch (request.kind) {
     case "boot":
@@ -711,7 +666,6 @@ async function answer(raw: unknown): Promise<unknown> {
   if (booted === null) return refused("not_booted", null);
   if (checked.kind === "worker") return answerWorker(booted, checked.request);
   const reply = await booted.host.handle(checked.request);
-  // Other workers and later pages read the results after a run ends.
   if (
     reply.kind === "disposed" ||
     (reply.kind === "drove" && ended(reply.view))

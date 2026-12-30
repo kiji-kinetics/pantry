@@ -1,6 +1,3 @@
-// Organisation fixtures of the E2E journeys. Pantry keeps its own members
-// (Plan 95), so a member joins through the same invitation routes that a
-// person uses in the Portal.
 import { env, exports } from "cloudflare:workers";
 import { isRecord } from "@kiji-kinetics/std";
 import type { ModelRoute } from "@kiji-kinetics/contracts";
@@ -26,10 +23,8 @@ import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authoriza
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceHeaders, type commerceClient } from "./commerce-support";
 
-/** A signed-in person of a journey. */
 export type OrganisationClient = Awaited<ReturnType<typeof commerceClient>>;
 
-/** A control request with the person's session and CSRF cookies. */
 export function controlRequest(
   client: Readonly<{ session: IssuedControlSession }>,
   path: string,
@@ -47,7 +42,6 @@ export function controlRequest(
   });
 }
 
-/** An invitation change, which names its own idempotency key. */
 function invitationRequest(
   session: IssuedControlSession,
   path: string,
@@ -62,10 +56,6 @@ function invitationRequest(
   });
 }
 
-/**
- * The person joins the organisation with `role`: the owner invites the
- * person's email, and the person accepts with the token of the link.
- */
 export async function addOrganisationMember(
   organisationId: OrganisationId,
   client: OrganisationClient,
@@ -114,7 +104,6 @@ export async function addOrganisationMember(
     );
 }
 
-/** The organisation becomes active with a published policy, as activation leaves it. */
 export async function activateOrganisation(
   organisationId: OrganisationId,
 ): Promise<void> {
@@ -122,8 +111,6 @@ export async function activateOrganisation(
   const now = Date.now();
   const attemptId = `attempt_fixture_${organisationId}`;
   const receiptId = fixtureActivationReceiptId(organisationId);
-  // The receipt that the onboarding projection and a person's Commerce
-  // proposal read, as activation writes it.
   await scope.database.batch([
     scope.database
       .prepare(
@@ -176,12 +163,10 @@ export async function activateOrganisation(
   await publishOrganisationPolicy(organisationId);
 }
 
-/** The activation receipt that `activateOrganisation` writes. */
 function fixtureActivationReceiptId(organisationId: OrganisationId): string {
   return `receipt_fixture_${organisationId}`;
 }
 
-/** Compiles the policy of the Organisation from its grants, and activates it. */
 export async function publishOrganisationPolicy(
   organisationId: OrganisationId,
 ): Promise<void> {
@@ -199,12 +184,6 @@ export async function publishOrganisationPolicy(
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
 }
 
-/**
- * Lets each person read the chat history of the Organisation, as the
- * baseline profile `read_and_propose` grants it after the activation receipt.
- * Each member of a shared chat needs it, or no answer of the chat reaches
- * every member. Publish the policy after the grants.
- */
 export async function grantChatHistoryRead(
   organisationId: OrganisationId,
   people: readonly Readonly<{ userId: string; personId: string }>[],
@@ -234,7 +213,6 @@ export async function grantChatHistoryRead(
   }
 }
 
-/** Selects the organisation's model route and returns it. */
 export async function selectModelRoute(
   organisationId: OrganisationId,
   client: OrganisationClient,
@@ -284,7 +262,6 @@ export async function selectModelRoute(
   return route.value;
 }
 
-/** A role change (PATCH) or a removal (DELETE) of a member by a manager. */
 export async function memberMutation(
   organisationId: OrganisationId,
   manager: OrganisationClient,
@@ -304,7 +281,6 @@ export async function memberMutation(
   );
 }
 
-/** The archive or the restore of an Organisation, as its owner does it. */
 export async function lifecycleCommand(
   organisationId: OrganisationId,
   owner: IssuedControlSession,

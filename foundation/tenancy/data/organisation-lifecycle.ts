@@ -120,7 +120,6 @@ const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
   WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
     AND fence_token = ? AND status = 'active')`;
 
-// The audit's new configuration version proves this batch admitted the mutation.
 const ACCEPTED_MUTATION = `EXISTS (SELECT 1 FROM onboarding_audit_event
   WHERE audit_event_id = ? AND organisation_id = ? AND configuration_version = ?)`;
 
@@ -167,7 +166,6 @@ async function lifecycleAdmissionConflict(
 }
 
 export async function renameOrganisation(input: {
-  /** The global copy of the Organisation row, which the request updates. */
   readonly directory: GlobalDatabase;
   readonly execution: OrganisationExecutionScope;
   readonly actorUserId: UserId;
@@ -243,7 +241,6 @@ export async function renameOrganisation(input: {
   ]);
   if (admission?.meta.changes !== 1)
     return lifecycleAdmissionConflict(input.execution);
-  // The regional row is the record; the request copies it to the directory.
   await copyOrganisationRowToDirectory({
     directory: input.directory,
     db: input.execution.database,
@@ -262,7 +259,6 @@ export async function renameOrganisation(input: {
 }
 
 export async function deleteArchivedOrganisation(input: {
-  /** The global copy of the Organisation row, which the request updates. */
   readonly directory: GlobalDatabase;
   readonly execution: OrganisationExecutionScope;
   readonly actorUserId: UserId;
@@ -371,7 +367,6 @@ export async function deleteArchivedOrganisation(input: {
   ]);
   if (admission?.meta.changes !== 1)
     return lifecycleAdmissionConflict(input.execution);
-  // The regional row is the record; the request copies it to the directory.
   await copyOrganisationRowToDirectory({
     directory: input.directory,
     db: input.execution.database,
@@ -406,7 +401,6 @@ function readOrganisationLifecycleRow(
 
 type OrganisationLifecycleKind = LifecycleMachineState;
 
-/** The states that keep the archive time and the purge time. */
 type EndingLifecycle = "archived" | "purging" | "purged";
 
 type OrganisationLifecycleState = Readonly<{
@@ -605,7 +599,6 @@ export async function archiveOrganisation(
   ]);
   if (admission?.meta.changes !== 1)
     return lifecycleAdmissionConflict(input.execution);
-  // The regional row is the record; the request copies it to the directory.
   await copyOrganisationRowToDirectory({
     directory: input.identityDatabase,
     db: input.execution.database,
@@ -714,7 +707,6 @@ async function resolveArchiveAuthority(
 }
 
 export async function restoreOrganisation(input: {
-  /** The global copy of the Organisation row, which the request updates. */
   readonly directory: GlobalDatabase;
   readonly execution: OrganisationExecutionScope;
   readonly actorUserId: UserId;
@@ -795,7 +787,6 @@ export async function restoreOrganisation(input: {
            archived_at = NULL, purge_after = NULL`,
         bindings: [configurationVersion, projectionRevision],
       },
-      // purge_not_due: the purge time has not come and no erasure started.
       guard: {
         sql: `configuration_version = ? AND purge_after > ?
          AND EXISTS (SELECT 1 FROM organisation_archive_cleanup AS cleanup
@@ -870,7 +861,6 @@ export async function restoreOrganisation(input: {
       },
     };
   }
-  // The regional row is the record; the request copies it to the directory.
   await copyOrganisationRowToDirectory({
     directory: input.directory,
     db: input.execution.database,

@@ -1,4 +1,3 @@
-// The mutations of the inventory commands, as the ledger commits them.
 import {
   insertInventoryItem,
   insertInventoryLot,

@@ -40,10 +40,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 
 declare const memoryRevisionBrand: unique symbol;
 
-/**
- * One stored revision with the restrictions its evidence and author
- * contributed. Only this module's reads produce one.
- */
 export type MemoryRevision = MemoryRevisionView &
   Readonly<{
     flowLabel: FlowLabel;
@@ -57,11 +53,6 @@ export type Memory = Readonly<{
   revisions: readonly MemoryRevision[];
 }>;
 
-/**
- * One command against the store. A proposal carries its author and the joined
- * label; a decision carries the person who made it. An agent can author a
- * proposal and has no branch that decides one.
- */
 export type MemoryStoreCommand = Readonly<{
   commandId: string;
   expectedRevision: number;
@@ -70,7 +61,6 @@ export type MemoryStoreCommand = Readonly<{
     | Readonly<{
         kind: "propose";
         memoryId: string | null;
-        /** The identity a new Memory takes. Ignored when `memoryId` is set. */
         newMemoryId: string;
         content: MemoryContent;
         author: MemoryAuthor;
@@ -92,15 +82,10 @@ export type MemoryStoreCommand = Readonly<{
 
 export type MemoryCommandError = Readonly<{ code: MemoryCommandErrorCode }>;
 
-/**
- * Who a command comes from, as its caller authenticated them. A person's
- * submission context arrives with the proposal, not with their identity.
- */
 type MemoryPrincipal =
   | Variant<MemoryAuthor, "agent">
   | Readonly<{ kind: "operator"; personId: string }>;
 
-/** A Memory as it crosses the Actor boundary, each label in canonical form. */
 export type SerializedMemory = Readonly<{
   memoryId: string;
   headRevision: number;
@@ -119,7 +104,6 @@ type MemoryCommandInput = Readonly<{
   requestDigest: string;
   now: number;
   command: MemoryStoreCommand;
-  /** The revision `checkSharedReviewLabel` held the command's label to. */
   inheritedRevision: number | null;
 }>;
 
@@ -152,7 +136,6 @@ export function createMemorySchema(sql: SqlStorage): void {
     state_json TEXT NOT NULL CHECK (json_valid(state_json) AND json_extract(state_json, '$.kind') = state),
     PRIMARY KEY (organisation_id, memory_id, revision)
   )`);
-  // A Memory has at most one accepted revision and one candidate under review.
   sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS memory_revision_accepted
     ON memory_revision (organisation_id, memory_id) WHERE state = 'accepted'`);
   sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS memory_revision_candidate
@@ -166,21 +149,12 @@ export function createMemorySchema(sql: SqlStorage): void {
   )`);
 }
 
-/**
- * Applies one command atomically. Repeating a command returns its first
- * receipt, and reusing its identity for a different request is a conflict.
- */
 export function applyMemoryCommand(
   input: MemoryCommandInput,
 ): Result<MemoryCommandReceipt, MemoryCommandError> {
   return input.transaction(applyCommand.bind(null, input));
 }
 
-/**
- * Turns one request into a store command. The caller has already
- * authenticated `principal` and, for a proposal, joined `flowLabel` from the
- * evidence and the author's input.
- */
 export async function prepareMemoryCommand(
   input: Readonly<{ principal: unknown; body: unknown; flowLabel: unknown }>,
 ): Promise<
@@ -211,7 +185,6 @@ export async function prepareMemoryCommand(
       },
     };
   }
-  // Only a person edits on the shared review surface.
   if (principal.kind === "agent" && command.submission !== "own_input")
     return failure("memory_reviewer_required");
   const flowLabel = await FlowLabel.restore(input.flowLabel);
@@ -241,14 +214,6 @@ export async function prepareMemoryCommand(
   };
 }
 
-/**
- * A shared-review edit keeps every restriction of the revision it inherits
- * from: the candidate under review, or the accepted revision it proposes to
- * replace. The store checks this itself: a label that drops one of that
- * revision's policies is refused whoever assembled it. The result names the
- * revision the label was held to, and the command applies only while that is
- * still the revision it inherits from.
- */
 export async function checkSharedReviewLabel(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -261,8 +226,6 @@ export async function checkSharedReviewLabel(
     command.author.submission !== "shared_review"
   )
     return { ok: true, value: null };
-  // A command already applied is answered from its receipt. The Memory has
-  // moved on since, so there is no current revision to hold its label to.
   const replayed = replayMemoryCommand({
     sql,
     organisationId,
@@ -310,23 +273,16 @@ export function serializeMemory(memory: Memory): SerializedMemory {
   };
 }
 
-/** One accepted revision as it crosses the Actor boundary. */
 export type SerializedAcceptedMemory = Readonly<{
   memoryId: string;
   revision: SerializedMemory["revisions"][number];
 }>;
 
-/** Where one page of accepted revisions ended. */
 export type AcceptedMemoryCursor = Readonly<{
   applicabilityKey: string;
   memoryId: string;
 }>;
 
-/**
- * One page of the accepted revisions whose scope is one of
- * `applicabilityKeys`, read through the applicability index in a stable
- * order. `next` is the cursor for the following page, or null at the end.
- */
 export function readAcceptedMemories(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -365,7 +321,6 @@ export function readAcceptedMemories(
       return { ok: false, error: { code: "memory_persisted_state_invalid" } };
     accepted.push({
       memoryId: row.memory_id,
-      // The label is verified where it is restored, on the other side.
       revision: {
         ...view,
         flowLabel:
@@ -389,10 +344,6 @@ export function readAcceptedMemories(
   };
 }
 
-/**
- * The accepted revision of each named Memory that has one. A Memory with no
- * accepted revision, or that does not exist, has no entry.
- */
 export function readAcceptedMemoryRevisions(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -420,7 +371,6 @@ export function readAcceptedMemoryRevisions(
       return { ok: false, error: { code: "memory_persisted_state_invalid" } };
     accepted.push({
       memoryId: row.memory_id,
-      // The label is verified where it is restored, on the other side.
       revision: {
         ...view,
         flowLabel:
@@ -431,13 +381,6 @@ export function readAcceptedMemoryRevisions(
   return { ok: true, value: accepted };
 }
 
-/**
- * The Cases of `caseIds` that a revision of a Memory cites: as evidence, as
- * a dependency or as its source (Plan 112). Each revision counts, also a
- * superseded, rejected or withdrawn one: the Memory page shows each
- * revision, and a reader sees the Memory only while each Case that a
- * revision cites opens. The erase of a chat keeps such a Case.
- */
 export function readMemoryCitedCaseIds(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -467,7 +410,6 @@ export function readMemoryCitedCaseIds(
   return { ok: true, value: [...cited] };
 }
 
-/** Rebuilds one accepted revision, verifying its label. */
 export async function restoreAcceptedMemory(
   raw: SerializedAcceptedMemory,
 ): Promise<Readonly<{ memoryId: string; revision: MemoryRevision }> | null> {
@@ -478,7 +420,6 @@ export async function restoreAcceptedMemory(
     ? null
     : {
         memoryId: raw.memoryId,
-        // A person accepted this text, so it enters a turn with no writer.
         revision: storedRevision(
           view,
           await acceptedByPersonFlowLabel(flowLabel.value),
@@ -486,7 +427,6 @@ export async function restoreAcceptedMemory(
       };
 }
 
-/** Rebuilds a Memory from its Actor-boundary form, verifying every label. */
 export async function restoreSerializedMemory(
   organisationId: OrganisationId,
   raw: unknown,
@@ -541,10 +481,6 @@ function replayMemoryCommand(
   return { ok: true, value: receipt };
 }
 
-/**
- * The receipt an applied command left, whatever a later request under the
- * same identity carries. It lets a repeated run name the first result.
- */
 export function readMemoryCommandReceipt(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -675,9 +611,6 @@ function propose(
     command.memoryId,
     head,
   );
-  // A shared edit needs a revision to inherit from. Proposed against an
-  // accepted revision it is a replacement, and that revision stays in force
-  // until the replacement is accepted.
   if (
     command.author.kind === "operator" &&
     command.author.submission === "shared_review" &&
@@ -687,8 +620,6 @@ function propose(
   )
     return failure("memory_conflict");
   if (headState.kind === "candidate") {
-    // Only a person may replace a candidate under review; the earlier text
-    // stays in history as revised.
     if (command.author.kind !== "operator") return failure("memory_conflict");
     writeRevisionState(sql, organisationId, command.memoryId, head, {
       kind: "rejected",
@@ -725,7 +656,6 @@ function decide(
     case "accept": {
       if (state.kind !== "candidate") return failure("memory_conflict");
       const current = readAcceptedRevision(sql, organisationId, memoryId);
-      // Supersede first: the store allows one accepted revision at a time.
       if (current !== null)
         writeRevisionState(sql, organisationId, memoryId, current.revision, {
           kind: "superseded",
@@ -786,7 +716,6 @@ function insertCandidate(
   );
 }
 
-/** The exact-match key an applicable Memory is found by. */
 export function memoryApplicabilityKey(
   applicability: MemoryContent["applicability"],
 ): string {
@@ -834,10 +763,6 @@ function readRevisionState(
   return state;
 }
 
-/**
- * The revision a shared-review edit inherits its audience from: the candidate
- * under review, or else the accepted revision the edit proposes to replace.
- */
 function sharedReviewBase(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -937,7 +862,6 @@ function parseRevisionRow(row: RevisionRow): MemoryRevisionView | null {
       };
 }
 
-// A parsed view and its verified label are the only source of a stored revision.
 function storedRevision(
   view: MemoryRevisionView,
   flowLabel: FlowLabel,
@@ -945,7 +869,6 @@ function storedRevision(
   return { ...view, flowLabel } as MemoryRevision;
 }
 
-/** The commerce entity reference `raw` holds, or null when it is not one. */
 export function entityRefOrNull(raw: unknown): CommerceEntityRef | null {
   try {
     return parseEntityRef(raw);

@@ -1,16 +1,3 @@
-// Plan 110 phase 2, slice 1: the sales of the shop's day, by one channel
-// rule. A café in Auckland keeps its hours in `Pacific/Auckland`, a zone that
-// is not the test machine's. It sells a cookie for cash at the Register and a
-// cookie through its QR order page, and a marketplace sends it two orders and
-// cancels a third. Two more cash sales were placed just before and just after
-// the shop's midnight. The sales timeline of the Today page names the shop's
-// zone, so the Sales today card counts the day from midnight in Auckland: the
-// sale after midnight is in today and the sale before it is in yesterday. The
-// counter counts only the Register sales, and the marketplace orders count
-// apart. The chat agent's `sales_read` of the same day gives the same counts,
-// and the Orders page names each order of the day by the same channel rule.
-// The model answers from a script and only chooses the tool call. The
-// artifact is `output/plan-110/commerce-sales-shop-day.json`.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -42,14 +29,12 @@ import {
 import { saveShopHours } from "./operation-support";
 
 const TIME_ZONE = "Pacific/Auckland";
-// Open all day, so the QR order is taken at any hour of the run.
 const OPEN = { closed: false, opensAtMinute: 0, closesAtMinute: 24 * 60 };
 
 it(
   "counts the sales of the shop's day from midnight in the shop's zone, with the marketplace orders apart, on the Today page and in sales_read",
   { timeout: 240_000 },
   async (): Promise<void> => {
-    // 1. A café in Auckland: the owner saves its hours on the Hours page.
     const fixture = await installMemoryFixture();
     const { organisationId, author: owner } = fixture;
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).not.toBe(
@@ -80,7 +65,6 @@ it(
     });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
 
-    // 2. A cash sale at the Register, a QR order, and the marketplace.
     const cash = await sellForCash(
       barista.session,
       organisationId,
@@ -103,11 +87,8 @@ it(
       ],
       { key: "salesday-qr", email: "buyer-private@example.test" },
     );
-    // Two marketplace orders and a cancelled one, as a provider import writes them.
     await commerceFixture(merchantId, { kind: "order_capacity" });
 
-    // 3. Two cash sales of the Register, placed just before and just after
-    //    the shop's midnight.
     const now = Date.now();
     const dayStart = startOfDay(now, TIME_ZONE);
     const browserDayStart = startOfDay(now);
@@ -122,8 +103,6 @@ it(
       ),
     });
 
-    // 4. The Today page reads the timeline and gets the shop's zone, so the
-    //    Sales today card moves its day to midnight in Auckland.
     const browserDay = await timeline(
       owner.session,
       base,
@@ -143,8 +122,6 @@ it(
       dayAfter(dayStart, -1, TIME_ZONE),
       dayStart,
     );
-    // Today: the cash sale, the sale after midnight, the QR order and the two
-    // marketplace orders. The cancelled marketplace order is no sale.
     const todayChannels = ordersByChannel(today.buckets);
     expect(todayChannels).toEqual({
       counter: 2,
@@ -152,8 +129,6 @@ it(
       marketplace: 2,
       agent: 0,
     });
-    // The sale after midnight is in today's first half hour; the sale before
-    // midnight is the one sale of yesterday's last half hour.
     expect(today.buckets[0]?.start).toBe(new Date(dayStart).toISOString());
     expect(ordersByChannel(yesterday.buckets)).toEqual({
       counter: 1,
@@ -165,9 +140,6 @@ it(
       new Date(dayStart - 30 * 60_000).toISOString(),
     );
 
-    // 5. The Orders page names the channel of each order of the day: the
-    //    Register sales at the counter, the QR order online, and the
-    //    marketplace orders (also the cancelled one) as marketplace orders.
     const orderTimes = await send(
       `${base}/commerce/order-times?from=${String(dayStart)}&to=${String(dayAfter(dayStart, 1, TIME_ZONE))}`,
       owner.session,
@@ -179,7 +151,6 @@ it(
     );
     expect(orderChannels).toEqual({ counter: 2, online: 1, marketplace: 3 });
 
-    // 6. The chat agent reads the same day with sales_read.
     const journey = installScriptedModel({
       SALESDAY: {
         tool: "sales_read",
@@ -214,7 +185,6 @@ it(
   },
 );
 
-/** The count of the orders of each channel. */
 function channelCounts(
   orders: readonly Readonly<{ channel: string }>[],
 ): Record<string, number> {
@@ -224,7 +194,6 @@ function channelCounts(
   return counts;
 }
 
-/** The Today page's read of the sales timeline. */
 async function timeline(
   session: Parameters<typeof send>[1],
   base: string,

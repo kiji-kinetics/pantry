@@ -1,6 +1,5 @@
 @import "./activity-shimmer.css";
 
-/* Trace rows on Base UI Collapsible, with Portal tokens. */
 .pantry-trace,
 .pantry-trace-collapsible {
   display: flex;
@@ -146,8 +145,6 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Animate the incoming row, not its group. Nested traces then avoid stacking
-     opacity fades, and an update does not replay the rows already on screen. */
   @starting-style {
     [data-trace-chevron] {
       opacity: 0;
@@ -172,8 +169,6 @@
   .pantry-trace-collapsible-content,
   [data-trace-chevron] {
     transition: none;
-    /* Override Portal's universal 0.01ms reduced-motion duration. Base UI
-       uses computed durations to decide when a panel finishes its exit. */
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }

@@ -37,8 +37,6 @@ export type SupplierPayoutEvidence = PayoutEvidenceContext &
 export type SupplierPayoutEvent = SupplierPayoutEvidence &
   Readonly<{ status: "pending" | "applied" | "conflict" }>;
 
-// Shared by reconciliation, audit and proposal fencing; aliases identify the
-// event and durable attempt, respectively.
 export const PAYOUT_EVENT_ATTEMPT_MATCH = `((e.target_kind = 'transfer' AND e.target_id = a.provider_transfer_id)
   OR (e.target_kind = 'request' AND e.target_id = a.request_identity))`;
 
@@ -47,7 +45,6 @@ type EventAdmission = Readonly<{
   event: SupplierPayoutEvent;
 }>;
 
-/** Called only by a trusted adapter after authenticating and normalizing provider evidence. */
 export async function admitSupplierPayoutEvent(
   input: Readonly<{
     db: OrganisationDatabase;

@@ -9,7 +9,6 @@ import type { ApplianceReportState } from "./recipe-appliance-report";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
-/** The words of the appliance checks. Task ids and the engine's reasons stay. */
 const MESSAGES = defineMessages({
   en: {
     title: "Appliance physics report",
@@ -91,11 +90,6 @@ type Props = Readonly<{
   applyFeedback?: () => void;
 }>;
 
-/**
- * Displays recipe appliance physics checks in the Portal Kitchen run view
- * (Refactor 16, step 15B). Failed checks mark tasks as at risk without failing
- * the completed schedule task (D3).
- */
 export function AppliancePhysicsReportSection({
   state,
   selectedTask,

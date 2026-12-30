@@ -1,9 +1,3 @@
-// What an agent reads of the chats and the projects (FND-12). The author
-// tells the agent a cutoff in a private chat with a goal, and works with a
-// second administrator in a shared project. In a new chat the author asks, in
-// English and in Japanese, what was said and what the project holds. The
-// second administrator reads the shared chat, and gets the private one as a
-// chat that does not exist.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -48,7 +42,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. The author finds the other chats, and reads what was said in one.
     const chats = await agent.ask(fixture, author, {
       question: "Which chats do I have open?",
       tool: "chats_read",
@@ -84,14 +77,12 @@ it(
           text: expect.stringContaining(PRIVATE_CUTOFF),
           cut: false,
         },
-        // The brief of the project that the chat got.
         { from: "notice" },
         { from: "agent" },
       ],
       more: false,
     });
 
-    // 2. The project: its brief, its members and the chat that is filed in it.
     const projects = await agent.ask(fixture, author, {
       question: "Which projects do we have?",
       tool: "projects_read",
@@ -123,8 +114,6 @@ it(
       work: [{ chatId: shared, origin: "portal_chat" }],
     });
 
-    // 3. The second administrator reads the shared chat with its members. The
-    //    private chat is in no list, and its id answers as an unknown one.
     const page = await readOnPage(reviewer, "chats.read", {
       search: null,
       list: "active",
@@ -167,14 +156,12 @@ it(
       }),
     );
 
-    // 4. The pages of the chats and the projects are for an administrator.
     const asViewer = await readOnPage(viewer, "projects.read", {});
     expect(asViewer).toMatchObject({
       status: 403,
       body: { error: "organisation_role_insufficient" },
     });
 
-    // 5. A read of a chat with no goal and no work creates no Case actor.
     const silent = newConversationId();
     await createConversation(author, silent, fixture.route);
     const actors = await activeCases(organisationId);

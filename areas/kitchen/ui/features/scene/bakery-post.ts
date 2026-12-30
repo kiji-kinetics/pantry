@@ -14,16 +14,13 @@ const HDRI_SPOTS: ReadonlyArray<
     rgb: readonly [number, number, number],
   ]
 > = [
-  // Broad warm morning sun window + crisp solar core aligned with key sun (7.8, 8.6, 2.2)
   [[0.6594, 0.727, 0.186], 7, [3.4, 2.75, 1.95]],
   [[0.6594, 0.727, 0.186], 96, [14.5, 11.4, 7.6]],
-  // Warm 2800 K pâtisserie pendant softboxes in upper interior hemisphere
   [[-0.46, 0.81, 0.36], 18, [4.2, 2.75, 1.4]],
   [[0.34, 0.85, -0.39], 18, [4.0, 2.65, 1.35]],
   [[-0.4, 0.79, -0.46], 18, [3.8, 2.5, 1.3]],
 ];
 
-/** Synthesizes a HalfFloat equirectangular warm bakery HDRI light map for PMREM IBL. */
 export function createWarmBakeryHdriTexture(): THREE.DataTexture {
   const width = 512;
   const height = 256;
@@ -58,14 +55,11 @@ export function createWarmBakeryHdriTexture(): THREE.DataTexture {
         b = THREE.MathUtils.lerp(0.14, 0.2, down);
       }
 
-      // Warm timber boiserie & brass horizon band for vertical steel/glass reflections
       const horizon = Math.exp(-dy * dy * 28);
       r += 0.22 * horizon;
       g += 0.16 * horizon;
       b += 0.09 * horizon;
 
-      // Window bays and dark frames produce distinct reflections on flat
-      // stainless panels. Project onto each wall to keep the mullions straight.
       const outward = Math.max(dx, dz);
       const across = Math.min(dx, dz);
       if (outward > 0 && Math.abs(across) < outward * 0.96) {
@@ -139,7 +133,6 @@ function excludedFromAmbientOcclusion(object: THREE.Object3D): boolean {
   );
 }
 
-/** GTAOPass that skips transparent glazing, vapour sprites, and gizmos. */
 class SceneGTAOPass extends GTAOPass {
   private readonly hiddenForAo: THREE.Object3D[] = [];
 
@@ -218,12 +211,6 @@ type StationPostOptions = Readonly<{
   }>;
 }>;
 
-/**
- * Tiered post-processing stack shared by 3D recipe stations and the workflow simulator:
- * - `inspection`: GTAO contact shadows + ACES output (legible engineering view).
- * - `showcase`: GTAO + selective high-threshold bloom on oven/LED emissives.
- * - `low-gpu`: direct WebGL render with zero post-processing overhead.
- */
 export function createStationPostPipeline(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,

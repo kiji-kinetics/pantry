@@ -15,22 +15,12 @@ import { readOrderPackingSlip } from "./requests";
 
 type Props = Readonly<{
   organisationId: string;
-  /** The order's own id in Commerce; null for an order of another source. */
   orderId: string | null;
   entity: CommerceEntity;
-  /** Staff who work the orders read the packing slip. */
   canOperate: boolean;
-  /** The section of the order's own facts, between its products and its gift. */
   details: React.ReactNode;
 }>;
 
-/**
- * What an order holds, on its page: its products first, then its facts, then
- * its gift (Plan 190 phase 2). The record of an order names no product and
- * does not say where the noshi of a gift goes, so staff who work the orders
- * get both from one read of the packing slip. The page of another person, and
- * of an order of another source, has the facts and the gift of the record.
- */
 export function OrderContents(props: Props): React.ReactNode {
   return props.canOperate && props.orderId !== null ? (
     <PlacedOrderContents {...props} orderId={props.orderId} />
@@ -97,11 +87,6 @@ function OrderProductsSection(
   );
 }
 
-/**
- * The gift of an order: the card message with its line breaks, the words of
- * the noshi, the name, and where the noshi goes when the packing slip read
- * has said it.
- */
 function OrderGiftSection(
   props: Readonly<{
     entity: CommerceEntity;

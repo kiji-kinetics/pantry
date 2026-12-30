@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { requireOrganisationId, requireIntegrationAccountId } from "./test-ids";
 /// <reference types="@cloudflare/workers-types" />
@@ -106,7 +105,6 @@ describe("commerce provider dispatch", () => {
       ok: true,
       value: { merchantId: "merchant_cafe" },
     });
-    // The engine refuses the price; it answers no receipt.
     commerceEngineMocks.createCommerceClient.mockReturnValue({
       adjustOfferPrice: () =>
         Promise.resolve({
@@ -201,7 +199,6 @@ describe("commerce provider dispatch", () => {
       ok: true,
       value: { merchantId: "merchant_cafe" },
     });
-    // The engine has no receipt under the action's key.
     commerceEngineMocks.createCommerceClient.mockReturnValue({
       readMutationReceipt: () => Promise.resolve({ ok: true, value: null }),
     });

@@ -22,7 +22,6 @@ import {
 
 export { SHIFT_RUN_NOTICE } from "./simulator-notices";
 
-/** Valid inputs of a shift; `run` asks the engine for its two runs. */
 type ShiftRunRequest =
   | Readonly<{ kind: "ready"; run: () => Promise<FloorShiftResult> }>
   | Variant<SettingsResult, "invalid">;
@@ -32,8 +31,6 @@ type ShiftRunResult =
   | Readonly<{ kind: "refused"; message: string }>
   | Variant<SettingsResult, "invalid">;
 
-// Apply changes: the applied inputs with these values, as a request for the
-// normal and the outage run. The agent's run_shift takes the same path.
 export function shiftRunRequest(
   state: SimulatorState,
   values: ReadonlyMap<SettingsField, string | number>,
@@ -62,7 +59,6 @@ export function shiftRunRequest(
   };
 }
 
-/** The request and its engine runs in one call. */
 export async function runShiftInputs(
   state: SimulatorState,
   values: ReadonlyMap<SettingsField, string | number>,
@@ -75,8 +71,6 @@ export async function runShiftInputs(
     : { kind: "refused", message: floorRunErrorText(shift.error) };
 }
 
-// A recipe fixes every input but its scenario assumptions; the Inputs dock
-// disables the others.
 export function shiftInputEditable(
   state: SimulatorState,
   field: SettingsField,

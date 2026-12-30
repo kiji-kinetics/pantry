@@ -1,7 +1,3 @@
-// The event feed and webhooks (Plan 76A step 4B, Plan 76 phase 4). Every
-// committed change is an event with a named kind. A consumer reads the feed
-// with its own cursor; reading changes nothing. A webhook subscription gets
-// each matching event as a signed HTTPS post, with retries.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import {
   type CommerceDeliveryV1,
@@ -35,23 +31,19 @@ export type CommerceEventResourceV1 = Readonly<{
 export type CommerceEventV1 = Readonly<{
   eventId: string;
   cursor: string;
-  /** A named kind such as `order.created` or `refund.succeeded`. */
   kind: string;
   merchantRevision: number;
   occurredAt: CommerceEngineTimestamp;
   resources: readonly CommerceEventResourceV1[];
-  /** The signed snapshots, as Platform's delivery stream carries them. */
   delivery: CommerceDeliveryV1;
 }>;
 
 export type CommerceEventPageV1 = Readonly<{
   schemaVersion: "commerce.events.v1";
   events: readonly CommerceEventV1[];
-  /** Pass as `after` for the next page; null when the page is empty. */
   nextCursor: string | null;
 }>;
 
-/** An event as a client reads it: the delivery keeps its signed observations. */
 export type CommerceReceivedEventV1 = Omit<CommerceEventV1, "delivery"> &
   Readonly<{ delivery: CommerceReceivedDeliveryV1 }>;
 
@@ -61,7 +53,6 @@ export type CommerceReceivedEventPageV1 = Omit<
 > &
   Readonly<{ events: readonly CommerceReceivedEventV1[] }>;
 
-/** A feed reader's place (Plan 76 phase 4). */
 export type CommerceFeedConsumerV1 = Readonly<{
   consumerId: string;
   cursor: string;
@@ -72,7 +63,6 @@ export function parseFeedConsumer(value: unknown): CommerceFeedConsumerV1 {
   return decodeRecord(parseCommerceFeedConsumerV1Record, value);
 }
 
-/** The body of a webhook post: identifiers only, never personal fields. */
 export type CommerceWebhookEventV1 = Readonly<{
   schemaVersion: "commerce.webhook-event.v1";
   eventId: string;
@@ -89,16 +79,10 @@ export type CommerceWebhookSubscriptionV1 = Readonly<{
   url: string;
   topics: readonly string[];
   state: "active" | "failing";
-  /** Events that this subscription could not deliver within 48 hours. */
   failedEvents: number;
   delivered: number;
   pending: number;
-  /**
-   * After a secret rotation, posts carry a second signature made with the
-   * previous secret until this time; null when there is none.
-   */
   previousSecretExpiresAt: CommerceEngineTimestamp | null;
-  /** Always false since Refactor 19 step 8; it stays for earlier readers. */
   secretUnshown: boolean;
   createdAt: CommerceEngineTimestamp;
   occurredAt: CommerceEngineTimestamp;
@@ -111,14 +95,12 @@ export type CreateCommerceWebhookSubscriptionV1 = Readonly<{
   requestedAt: CommerceEngineTimestamp;
   subscriptionId: string;
   url: string;
-  /** Event kinds, or a resource with `*`, such as `order.*`. */
   topics: readonly string[];
 }>;
 
 export type CommerceWebhookSubscriptionCreatedV1 = Readonly<{
   schemaVersion: "commerce.webhook-subscription-created.v1";
   mutation: CommerceMutationResultV1;
-  /** The signing secret, returned once, when the subscription is new. */
   secret: string | null;
 }>;
 
@@ -130,28 +112,16 @@ type WebhookSubscriptionCommandBase = Readonly<{
   expectedRevision: number;
 }>;
 
-/**
- * Makes a `failing` subscription active again. Every event that it has not
- * delivered, dead or pending, gets a new 48-hour window, and the events that
- * came while it was failing follow from its cursor.
- */
 export type RestartCommerceWebhookSubscriptionV1 =
   WebhookSubscriptionCommandBase &
     Readonly<{ schemaVersion: "commerce.restart-webhook-subscription.v1" }>;
 
-/**
- * Replaces the signing secret. Until `keepPreviousSecretSeconds` after the
- * request (at most 24 hours), each post also carries a signature made with
- * the previous secret, so the endpoint can change its secret without
- * refusing a post.
- */
 export type RotateCommerceWebhookSecretV1 = WebhookSubscriptionCommandBase &
   Readonly<{
     schemaVersion: "commerce.rotate-webhook-secret.v1";
     keepPreviousSecretSeconds: number;
   }>;
 
-/** Removes a subscription and its deliveries; the feed keeps the events. */
 export type DeleteCommerceWebhookSubscriptionV1 =
   WebhookSubscriptionCommandBase &
     Readonly<{ schemaVersion: "commerce.delete-webhook-subscription.v1" }>;
@@ -164,7 +134,6 @@ export type CommerceWebhookSubscriptionCommandV1 =
 export type CommerceWebhookSecretRotatedV1 = Readonly<{
   schemaVersion: "commerce.webhook-secret-rotated.v1";
   mutation: CommerceMutationResultV1;
-  /** The new signing secret, returned once, when the rotation applies. */
   secret: string | null;
 }>;
 
@@ -176,7 +145,6 @@ export function parseWebhookSubscriptionCommand(value: unknown): CommerceWebhook
   return decodeRecord(parseCommerceWebhookSubscriptionCommandV1Record, value);
 }
 
-/** Whether a topic such as `order.*` selects an event kind. */
 export function webhookTopicMatches(topic: string, kind: string): boolean {
   if (topic === "*") return true;
   if (topic.endsWith(".*")) return kind.startsWith(topic.slice(0, -1));

@@ -1,5 +1,3 @@
-/* Plan 40D: the shared production plan of one location. Its products use the
-   row style of the request list under it; "Accept plan" sits in its header. */
 .production-plan {
   display: grid;
   gap: 12px;

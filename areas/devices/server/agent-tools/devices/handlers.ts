@@ -10,11 +10,6 @@ import { untrustedDeviceText } from "@kiji-kinetics/tool-handlers/agent-tools/se
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 
-/**
- * The Devices page's list for the agent. A device's own words stay in fields
- * that the tool's description marks as untrusted, and they enter the turn only
- * after the information-flow boundary admits them.
- */
 export function readDevicesForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<DeviceToolRead> {
@@ -33,7 +28,6 @@ export function readDevicesForEmbeddedHarness(
         mayReadFaultText: roleMayOperate(member.role),
         now,
       });
-      // The history is for an operator, as it is on the Devices page.
       const days = roleMayOperate(member.role)
         ? await readDeviceDays(env, scope, { now, views })
         : null;
@@ -67,7 +61,6 @@ export function readDevicesForEmbeddedHarness(
           ...(readings.length === 0 ? {} : { readings }),
         };
       };
-      // The views give the limits to an operator only, as the page does.
       const limitsOf = (
         device: (typeof views.devices)[number],
       ): Readonly<Record<string, unknown>> =>
@@ -120,8 +113,6 @@ export function readDevicesForEmbeddedHarness(
           ...historyOf(device.deviceId),
           ...limitsOf(device),
         })),
-        // Pantry names each Mac, and the engine ids come from the catalogue, so a
-        // row holds no text that the Mac wrote.
         shopMacs: macs.map(({ view, engineChoice }) => ({
           macId: view.deviceId,
           name: view.name,
@@ -138,10 +129,6 @@ export function readDevicesForEmbeddedHarness(
   });
 }
 
-/**
- * When the cameras took a still image, and why. The image itself stays in the
- * Portal, because a picture of staff must not reach a model.
- */
 export function readDeviceSnapshotsForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<

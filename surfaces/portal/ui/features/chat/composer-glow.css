@@ -1,8 +1,3 @@
-/* The composer's edge and its voice beam (composer-glow.tsx). Each layer
-   animates only opacity, translate and scale, so the compositor runs it while
-   the page is busy. Both lights have one colour, the theme accent at half
-   strength: a medium grey in Paper, where the accent is near black, and a
-   soft tone of the hue in the other themes. */
 .composer-glow,
 .composer-voice-beam {
   --composer-glow-edge: color-mix(
@@ -18,8 +13,6 @@
   border-radius: 22px;
   pointer-events: none;
 }
-/* A 2px band of the edge. A light crosses it from left to right, so it runs
-   along the top and the bottom at one speed and lights each side in turn. */
 .composer-glow-sweep {
   position: absolute;
   inset: 0;
@@ -47,19 +40,11 @@
   );
   translate: -100% 0;
 }
-/* Transcribing, or agent work: the light crosses the edge. */
 .composer-glow[data-sweep="on"] .composer-glow-sweep {
   opacity: 1;
   transition: opacity var(--motion-smooth);
 }
 
-/* The voice beam: the colour of the edge light, as a wide, faint oval of
-   light under the composer. The composer form positions it. Its middle is 8px
-   under the composer surface (`--composer-beam-drop` moves it when the form
-   has no foot of its own), and the surface (z-index 1) covers its top, so it
-   shows through the surface's clear frame and below the surface. It has no
-   bright core: the light is strongest at 60% and fades evenly to the rim. Its
-   scale starts at the foot, so it grows upward with the voice. */
 .composer-voice-beam {
   --composer-voice-beam: var(--composer-glow-edge);
   --composer-beam-strength: 60%;
@@ -89,20 +74,16 @@
   pointer-events: none;
   transition: opacity var(--motion-exit);
 }
-/* Waiting for the wake phrase: a trace of light. */
 .composer-voice-beam[data-voice="listening"] {
   opacity: 0.45;
   transition: opacity var(--motion-smooth);
 }
-/* A command is heard, or transcribed: the light is present, and still soft. */
 .composer-voice-beam:is([data-voice="hearing"], [data-voice="transcribing"]) {
   opacity: 0.8;
   transition: opacity var(--motion-smooth);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* One scan for a transcribed command and for the agent's turn after it, so
-     the light keeps its place when the one becomes the other. */
   .composer-glow-sweep::before {
     animation: composer-glow-scan 2s cubic-bezier(0.45, 0, 0.55, 1) infinite
       paused;
@@ -110,13 +91,11 @@
   .composer-glow[data-sweep="on"] .composer-glow-sweep::before {
     animation-play-state: running;
   }
-  /* The beam breathes while voice control waits. */
   .composer-voice-beam[data-voice="listening"] {
     animation: composer-voice-breathe 3.2s ease-in-out infinite;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Nothing moves: the whole edge takes the light, and states fade. */
   .composer-glow-sweep,
   .composer-voice-beam,
   .composer-glow[data-sweep="on"] .composer-glow-sweep,
@@ -130,7 +109,6 @@
     translate: none;
   }
 }
-/* The light starts and ends outside the edge: 250% of its own 40% is 100%. */
 @keyframes composer-glow-scan {
   to {
     translate: 250% 0;

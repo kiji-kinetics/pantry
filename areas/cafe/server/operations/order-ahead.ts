@@ -21,17 +21,9 @@ import {
 import { oneOf, orNull } from "@kiji-kinetics/operations/read";
 import { Type, type Static } from "typebox";
 
-/**
- * Order ahead (Plan 104) as operations (FND-12): the settings of the café for
- * a pickup time that the buyer chooses, and the pause of a day. An admin
- * changes the settings. Staff pause order ahead and end the pause, as they
- * mark an item sold out.
- */
-
 const SLOT_MINUTES = [5, 10, 15, 20, 30, 60] as const;
 const CUTOFF = "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|none)$";
 
-/** The parts of the policy that an admin sets. Null in an input: no change. */
 const settings = {
   state: oneOf(["on", "off"]),
   daysAhead: Type.Integer({ minimum: 0, maximum: 14 }),
@@ -39,9 +31,7 @@ const settings = {
     type: "integer",
     enum: SLOT_MINUTES,
   }),
-  /** 0: no limit. */
   slotCapacity: Type.Integer({ minimum: 0, maximum: 500 }),
-  /** `none`: the orders for the next day stay open. */
   cutoff: Type.String({ pattern: CUTOFF }),
 };
 
@@ -52,7 +42,6 @@ const inputSchema = Type.Object(
     slotMinutes: orNull(settings.slotMinutes),
     slotCapacity: orNull(settings.slotCapacity),
     cutoff: orNull(settings.cutoff),
-    // The revision that a page showed. A later one refuses the change.
     expectedRevision: orNull(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
@@ -110,7 +99,6 @@ export const orderAheadSet = defineOperation({
     {
       changed: Type.Boolean(),
       revision: Type.Integer({ minimum: 0 }),
-      /** The settings before the change. */
       replaced: replacedSchema,
     },
     { additionalProperties: false },
@@ -143,13 +131,11 @@ export const orderAheadSet = defineOperation({
     role: "admin",
     readRole: "operator",
   },
-  // States, numbers and a time: the input holds no text.
   content: {
     scope: "order-ahead:cafe",
     reaches: "organisation",
     readers: "asker",
   },
-  // Buyers choose their pickup times from these settings.
   level: 2,
   repeat: "value",
   undo: {
@@ -224,7 +210,6 @@ export const orderAheadPause = defineOperation({
   outcome: Type.Object(
     {
       paused: Type.Boolean(),
-      /** False: order ahead had this state already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -251,13 +236,11 @@ export const orderAheadPause = defineOperation({
     reaches: "organisation",
     readers: "asker",
   },
-  // A step of the day, as "sold out today" is: the other state takes it back.
   level: 1,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "order_ahead.pause",
-    // A call that changed nothing has nothing to take back.
     input: ({ paused }, { changed }) => ({
       paused: changed ? !paused : paused,
     }),
@@ -330,7 +313,6 @@ type Refused = Exclude<
   "commerce_unavailable"
 >;
 
-/** One change of the policy. Null: Commerce gave no answer, nothing changed. */
 async function change(
   context: OperationContext<Env>,
   patch: OrderAheadPatch,
@@ -354,7 +336,6 @@ async function change(
     : { ok: false, code: saved.code };
 }
 
-/** The fields of the input that name a value. */
 function setOf(input: SettingsInput): Partial<Replaced> {
   const { expectedRevision: _, ...fields } = input;
   return Object.fromEntries(
@@ -362,7 +343,6 @@ function setOf(input: SettingsInput): Partial<Replaced> {
   );
 }
 
-/** The input as the command of the shop takes it. */
 function patchOf(input: SettingsInput): OrderAheadPatch {
   const { slotCapacity, cutoff, ...others } = setOf(input);
   return {
@@ -376,7 +356,6 @@ function patchOf(input: SettingsInput): OrderAheadPatch {
   };
 }
 
-/** A policy in the words of the input, so an undo gives it back. */
 function replacedOf(policy: CommercePickupAheadPolicyV1): Replaced {
   return {
     state: policy.state,

@@ -1,15 +1,3 @@
-// Refactor 18, step 16 (F26): six recipe playback models had no end state.
-// `stepBatch` stopped at an outcome but did not keep it, so a caller that
-// stepped an ended run again got samples past the end: a failed batter or bake
-// run then read "none" and later "completed".
-//
-// The journey runs each of the six models with each of its checks until the
-// run ends, and records a digest of all the samples. It then steps the ended
-// run again and records what the model gives. The digests are the evidence
-// that a change of the model code keeps the samples: run the journey on the
-// old code and on the new code and compare `samples.json`.
-//
-// Usage: tsx scripts/production-simulation/verify-recipe-model-ends-journey.mjs <fresh output dir>
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -107,10 +95,8 @@ const MODELS = [
   },
 ];
 
-// A view steps the model a few steps per frame; the journey does the same.
 const STEPS_PER_CALL = 7;
 const MAX_STEPS = 200_000;
-// A failed bake reads "completed" after about 160 more calls on the old code.
 const CALLS_AFTER_END = 3_000;
 
 const samples = [];
@@ -134,7 +120,6 @@ for (const model of MODELS) {
       outcome: end.kind,
       digest: await sha256Hex(canonicalJson(run)),
     });
-    // The run ended: a view that steps it again must keep reading its end.
     const endSample = canonicalJson(run[run.length - 1]);
     const outcomesAfterEnd = new Set();
     let sameEnd = true;

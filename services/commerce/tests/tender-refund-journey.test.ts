@@ -1,10 +1,3 @@
-// Plan 77 step 2: one refund split over the payments of an order that a gift
-// card and a card paid together. With no tenders named, the card money goes
-// back first and the gift card takes the rest; staff can also name the
-// tenders and their amounts. The same request again changes nothing, and a
-// refund larger than the payments can return is refused before any part
-// runs. Set TENDER_REFUND_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import {
   generateGiftCardCode,
   type RefundCommerceOrderTendersV1,
@@ -40,7 +33,6 @@ async function splitRefunds(): Promise<void> {
     const staff = new TenderDesk(admin);
     await staff.createTea();
 
-    // Mio pays for two large tins with a ¥2,000 gift card and her card.
     const mioCode = generateGiftCardCode();
     await staff.issueGiftCard("gift_mio", mioCode, 2_000);
     const mio = await Buyer.start(buyer, "split_mio");
@@ -52,8 +44,6 @@ async function splitRefunds(): Promise<void> {
     const mioCard = mioTenders.card;
     expect(mioTenders.storedValue.amount).toEqual(jpy(2_000));
 
-    // A refund of the card payment and ¥500 more: the card money goes back
-    // first and the gift card takes the rest.
     const mioRefund = mioCard.amount.amountMinor + 500;
     const split = await staff.splitRefund(mioOrder, "refund_mio", mioRefund);
     expect(partsOf(split)).toEqual([
@@ -76,15 +66,12 @@ async function splitRefunds(): Promise<void> {
       },
     });
     expect(await staff.giftCardBalance("gift_mio")).toEqual(jpy(500));
-    // The same request again replays each part and refunds nothing more.
     const again = await staff.splitRefund(mioOrder, "refund_mio", mioRefund);
     expect(partsOf(again).map((part) => part.outcome)).toEqual([
       "replayed",
       "replayed",
     ]);
     expect(await staff.giftCardBalance("gift_mio")).toEqual(jpy(500));
-    // Only ¥1,500 of the gift card is left to refund; ¥1,600 is refused
-    // before any part runs.
     expect(await staff.splitRefund(mioOrder, "refund_mio_more", 1_600)).toEqual(
       {
         schemaVersion: "commerce.tender-refund.v1",
@@ -97,15 +84,12 @@ async function splitRefunds(): Promise<void> {
     );
     expect(await staff.giftCardBalance("gift_mio")).toEqual(jpy(500));
 
-    // Noe pays for one large tin with a ¥1,000 gift card and her card. Staff
-    // give ¥600 back to the gift card first and ¥300 to the card.
     const noeCode = generateGiftCardCode();
     await staff.issueGiftCard("gift_noe", noeCode, 1_000);
     const noe = await Buyer.start(buyer, "split_noe");
     noe.giftCardCodes = [noeCode];
     const noeOrder = await noe.buyLines([catalogLine(LARGE_SENCHA)]);
     const noeTenders = await staff.tenders(noeOrder);
-    // A named tender cannot take more than it can return.
     expect(
       await staff.splitRefund(noeOrder, "refund_noe_over", 1_100, [
         { paymentId: noeTenders.storedValue.id, amount: jpy(1_100) },
@@ -185,7 +169,6 @@ class TenderDesk extends OrderDesk {
     );
   }
 
-  /** The order's card payment and its gift card payment. */
   async tenders(orderId: string) {
     const payments = (await this.snapshot()).payments.filter(
       (payment) => payment.orderId === orderId,
@@ -231,7 +214,6 @@ class TenderDesk extends OrderDesk {
     return account.balance;
   }
 
-  /** Refunds part of the order's first line, split over its tenders. */
   async splitRefund(
     orderId: string,
     refundId: string,

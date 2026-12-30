@@ -40,20 +40,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A Slack request to change a listed price, from the request to the price
- * that the shop shows after an owner's approval.
- *
- * The cookie box is listed at ¥2,400, and an owner set a price allowance of
- * 20 % in the Portal. An owner asks the Slack agent for ¥2,600. The agent
- * reads the offer: the read shows the price, the allowance, its revision and
- * the range it allows now. The agent's first proposal also fills reason,
- * which a price change does not take: the refusal names that field, nothing
- * reaches the thread, and the agent proposes again without it. The approval
- * card then waits for a click. The shop keeps ¥2,400 until the owner clicks Approve. Then the shop
- * charges ¥2,600, the one card shows the decision, and the agent's next
- * read in the thread shows ¥2,600 at the next offer revision.
- */
 it(
   "takes a Slack price request through the agent's read and proposal to the approved price",
   { timeout: 180_000 },
@@ -99,7 +85,6 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. The agent reads the price and the allowance, and proposes ¥2,600.
   await sendListingMessage(
     "app_mention",
     "EvPriceAsk",
@@ -126,7 +111,6 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
     offerRevision: listedRevision,
   });
 
-  // 2. The owner's click approves the change, and the shop charges ¥2,600.
   const nonce = listingNonce(model.requests);
   const card = slack.messages[0];
   const blocks: unknown = JSON.parse(card?.blocks ?? "[]");
@@ -163,19 +147,15 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(shopPrice, { timeout: 30_000 })
     .toEqual({ priceMinor: 2_600, offerRevision: listedRevision + 1 });
-  // The decision updates the one card, with no internal ids.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toContain("Kiji Pantry made the change.");
   expect(slack.messages[0]?.text).toContain("2,400 JPY → 2,600 JPY");
   expect(slack.messages[0]?.text).not.toMatch(/receipt_|commerce:/u);
   expect(cardButtons(slack.messages[0])).toEqual(["commerce_action_details"]);
-  // The agent learns that the price is applied, and its answer is the one new
-  // message of the thread.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
   expect(slack.messages.map(textOf).at(-1)).toBe(LISTING_OUTCOME_REPLY);
 
-  // 3. The agent's next read in the thread shows the new price.
   await sendListingMessage(
     "message",
     "EvPriceAgain",
@@ -217,11 +197,6 @@ type PriceRead = Readonly<{
   range: string;
 }>;
 
-/**
- * Reads the offer, proposes the price from what the read showed, and reads
- * the offer again in the next turn. The proposal takes both revisions from
- * the read, so a read without them leaves nothing to propose.
- */
 class PriceModel {
   readonly requests: Record<string, unknown>[] = [];
   firstRead: PriceRead | null = null;
@@ -366,7 +341,6 @@ function priceProposal(read: PriceRead): Record<string, unknown> {
   };
 }
 
-/** Lists the prepared cookie box in Commerce, and answers its offer revision. */
 async function listTheOffer(): Promise<number> {
   const published = await providerClient().publishCatalogListing({
     merchantId: MERCHANT,
@@ -385,7 +359,6 @@ async function listTheOffer(): Promise<number> {
   return offerRevision;
 }
 
-/** The price and offer revision that Commerce holds now. */
 async function shopPrice(): Promise<
   Readonly<{ priceMinor: number; offerRevision: number }>
 > {

@@ -30,17 +30,10 @@ import { readBakeStockLevel } from "../bakes/records";
 import { RECORD_ID } from "./stock-parts";
 import { bakeWords as words, piecesText, weekdayWords } from "./texts";
 
-/**
- * The bake plan of tomorrow (Plan 106 phase 2, KIT-05) and the bakes that a
- * person makes by hand (Plan 24), as operations (FND-12): a person accepts a
- * suggested level, keeps the level of today, or records a bake.
- */
-
 const DATE = "^\\d{4}-\\d{2}-\\d{2}$";
 
 const PLAN_AUTHORITY = {
   capability: CAPABILITY_KEYS.bakePropose,
-  // The Bakes page lets an admin or the owner decide a suggestion.
   role: "admin",
   readRole: "viewer",
 } as const;
@@ -71,7 +64,6 @@ const PLAN_REFUSALS = {
   },
 } as const;
 
-/** The name of the product of a level. Null: the product has no level. */
 async function productName(
   { scope, now }: OperationCardContext<Env>,
   inventoryItemId: string,
@@ -145,7 +137,6 @@ async function acceptCard(
 
 const acceptOutcome = Type.Object(
   {
-    /** The levels that changed: 2 when a second product gives oven time. */
     steps: Type.Integer({ minimum: 1, maximum: 2 }),
     firstDate: Type.String({ pattern: DATE }),
     toPieces: Type.Integer({ minimum: 1 }),
@@ -168,14 +159,11 @@ export const bakePlanAccept = defineOperation({
     id: inventoryItemId,
   }),
   authority: PLAN_AUTHORITY,
-  // The name of the product and the reason are text that each member reads.
   content: {
     scope: "kitchen:bakes",
     reaches: "organisation",
     readers: "every_member",
   },
-  // A level opens bake proposals, and no operation restores the weekday
-  // level that a step replaced.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -194,7 +182,6 @@ export const bakePlanAccept = defineOperation({
     const accepted = await acceptBakePlanStep({
       scope,
       request: input,
-      // The same call names the same step, so a repeat accepts it one time.
       stepId: `step_${(await sha256Hex(key)).slice(0, 32)}`,
       acceptedBy: actor.member.userId,
       now,
@@ -217,7 +204,6 @@ const dismissOutcome = Type.Object(
   { additionalProperties: false },
 );
 
-/** The day until which a suggestion that a person keeps away stays away. */
 function awayUntil(now: number, timeZone: string): string {
   const until = new Date(`${localDate(now, timeZone)}T00:00:00.000Z`);
   until.setUTCDate(until.getUTCDate() + 28);
@@ -238,13 +224,11 @@ export const bakePlanDismiss = defineOperation({
     id: inventoryItemId,
   }),
   authority: PLAN_AUTHORITY,
-  // The input holds an id, a weekday and a time zone.
   content: {
     scope: "kitchen:bakes",
     reaches: "organisation",
     readers: "asker",
   },
-  // No operation brings a suggestion back before its 4 weeks.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -303,9 +287,7 @@ export const bakePlanDismiss = defineOperation({
 const handInput = Type.Object(
   {
     inventoryItemId: Type.String({ pattern: RECORD_ID }),
-    /** The pieces that went into the oven. */
     plannedPieces: Type.Integer({ minimum: 1, maximum: 10_000 }),
-    /** The pieces that reached the counter. */
     goodPieces: Type.Integer({ minimum: 0, maximum: 10_000 }),
   },
   { additionalProperties: false },
@@ -318,7 +300,6 @@ const handOutcome = Type.Object(
     recordId: Type.String({ pattern: "^hand_[a-f0-9]{24}$" }),
     plannedPieces: Type.Integer({ minimum: 1 }),
     goodPieces: Type.Integer({ minimum: 0 }),
-    // False: this call recorded the bake before, and nothing more changed.
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -397,17 +378,14 @@ export const handBakeRecord = defineOperation({
   }),
   authority: {
     capability: CAPABILITY_KEYS.bakePropose,
-    // An operator or a higher role records a bake on the Bakes page.
     role: "operator",
     readRole: "viewer",
   },
-  // The input holds an id and two counts.
   content: {
     scope: "kitchen:bakes",
     reaches: "organisation",
     readers: "asker",
   },
-  // The counter stock rises, and only a person takes a bake back, on the page.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -470,10 +448,8 @@ export const handBakeRecord = defineOperation({
       organisationId: scope.organisationId,
       command: {
         kind: "hand_record",
-        // The same call names the same bake, so a repeat records it one time.
         recordId: `hand_${(await sha256Hex(key)).slice(0, 24)}`,
         inventoryItemId: input.inventoryItemId,
-        // The card named the product of the level of today.
         productName: null,
         plannedPieces: input.plannedPieces,
         goodPieces: input.goodPieces,
@@ -504,8 +480,6 @@ export const handBakeRecord = defineOperation({
       case "bake_hand_record_taken":
         return refused(done.error.code);
       default:
-        // `bake_stock_unavailable`: nobody knows if the stock changed. The
-        // same call again finishes the bake, and it counts one time.
         throw new Error("The stock did not confirm the bake");
     }
   },

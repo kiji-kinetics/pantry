@@ -16,12 +16,6 @@ import { PORTAL_PAGE_LABELS } from "@kiji-kinetics/control-api";
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { enterMemberRecord, requireLiveMember } from "./member-record-read";
 
-/**
- * The gate of the reads for a turn of an agent (FND-12): it resolves the
- * person who asked, gives the information flow of the turn to the gate, and
- * says a refusal in words for the agent. A run with no person reads nothing:
- * each read is what the pages of one person show.
- */
 export async function readForEmbeddedHarness(
   registry: ReadRegistry<Env>,
   context: SessionToolContext,
@@ -34,18 +28,12 @@ export async function readForEmbeddedHarness(
   return readValue(read, answer);
 }
 
-/**
- * What a page shows, for an agent: the reads of the page at one place, each
- * through the gate. A read that the person may not see says so in words, and
- * the other reads still answer.
- */
 export async function readPageForEmbeddedHarness(
   {
     pages,
     permissionOf,
   }: Readonly<{
     pages: PageContents<Env>;
-    /** The capability that a tool needs, or null. */
     permissionOf: (tool: string) => string | null;
   }>,
   context: SessionToolContext,
@@ -82,7 +70,6 @@ export async function readPageForEmbeddedHarness(
   };
 }
 
-/** The gate for the person who asked in this turn. */
 async function memberGate(
   context: SessionToolContext,
 ): Promise<(read: Read<Env>, input: unknown) => Promise<ReadAnswer>> {
@@ -113,7 +100,6 @@ async function memberGate(
     });
 }
 
-/** The member who asked, as a read of an area needs that member. */
 export function memberReadContext(
   { env, execution, lease }: SessionToolContext,
   member: ReadContext<Env>["member"],

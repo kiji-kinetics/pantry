@@ -1,10 +1,3 @@
-// Plan 77 step 6: the entity plane reads the food-service plugin's entity
-// types through what the plugin contributes. A buyer orders a latte; the
-// barista opens, starts and completes its preparation ticket. After each
-// step the entity plane shows the ticket at its latest revision, with the
-// lifecycle that the step set. A stock policy whose reorder point is over the
-// stock reads as low stock. Set FOOD_SERVICE_ENTITY_PLANE_ARTIFACT_DIR to keep
-// the run's evidence; the file repeats byte for byte for the same commit.
 import {
   CommerceEntityPlaneClient,
   parseCommerceGraphQuery,
@@ -79,7 +72,6 @@ async function foodServiceEntityPlane(): Promise<void> {
       };
     };
 
-    // 1. A reorder point over the 40 tins in stock reads as low stock.
     expect(await staff.policy(60)).toMatchObject({ outcome: "applied" });
     const policy = await read("stock_policy", POLICY);
     expect(policy).toEqual({
@@ -87,7 +79,6 @@ async function foodServiceEntityPlane(): Promise<void> {
       attributes: { lifecycle: "active", low_stock: true },
     });
 
-    // 2. The latte's ticket at each step of the bar.
     const orderId = await (
       await Buyer.start(backend.buyer, "entity_plane_latte")
     ).buyLines([LATTE]);

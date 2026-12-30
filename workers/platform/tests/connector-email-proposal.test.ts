@@ -80,11 +80,6 @@ function emailProposalSuite(): void {
   );
 }
 
-/**
- * The claim precedes the wire. If the process dies between messages.send and
- * the sent write, the draft must already read send_indeterminate so the next
- * attempt reconciles by Message-ID instead of blindly sending again.
- */
 async function crashMarkerTest(): Promise<void> {
   const state = world();
   const harness = await setup(state);
@@ -102,8 +97,6 @@ async function crashMarkerTest(): Promise<void> {
   expect(state.stateAtSend).toBe("send_indeterminate");
   expect(readEmailDraftOperation(harness.sql, PROPOSAL, 1)?.state).toBe("sent");
 
-  // A rejection Gmail issued before accepting definitely did not send, so the
-  // claim reverts and the proposal stays approvable.
   const rejectedState = world({ deleteOutcome: "ok" });
   const rejectedHarness = await setup(rejectedState);
   const rejectingFetcher = (async (request: RequestInfo | URL) => {
@@ -136,14 +129,7 @@ const passThroughLock = <T>(
   task: () => Promise<T>,
 ): Promise<T> => task();
 
-/**
- * The unattended half of the lifecycle. An expired proposal's draft leaves the
- * organisation's Gmail without anyone opening the preview; an ambiguous send is
- * reconciled to sent; a failed cleanup is retried — and a pass that cannot
- * progress retries on the interval instead of hot-looping the alarm.
- */
 async function maintenanceTest(): Promise<void> {
-  // Expired proposal: draft disposed, projection told.
   const expiredState = world();
   const expiredHarness = await setup(expiredState);
   const afterExpiry = NOW + 86_400_000 + 60_000;
@@ -172,7 +158,6 @@ async function maintenanceTest(): Promise<void> {
     nextEmailMaintenanceAt(expiredHarness.sql, afterExpiry + 1),
   ).toBeNull();
 
-  // Indeterminate send: reconciled to sent by its dispatch Message-ID.
   const staleState = world({ sendOutcome: "network_error" });
   const staleHarness = await setup(staleState);
   await dispatchEmailReply({
@@ -203,7 +188,6 @@ async function maintenanceTest(): Promise<void> {
   );
   expect(staleState.sentCount).toBe(1);
 
-  // A pass that cannot progress retries once after the grace, then hourly.
   const stuckState = world({ deleteOutcome: "unavailable" });
   const stuckHarness = await setup(stuckState);
   const stuckRun = await runEmailProposalMaintenance({
@@ -215,14 +199,9 @@ async function maintenanceTest(): Promise<void> {
     withProposalLock: passThroughLock,
   });
   expect(stuckRun).toMatchObject({ ran: true, unresolved: 1 });
-  // The failed disposal left cleanup_pending stamped at the pass time, so the
-  // next natural attempt is one grace later — still in the future, so no
-  // interval floor applies yet.
   expect(nextEmailMaintenanceAt(stuckHarness.sql, afterExpiry + 1)).toBe(
     afterExpiry + EMAIL_RESOLVE_GRACE_MS,
   );
-  // Once the natural time passes, the floor holds retries to one per
-  // interval: a pass inside the window declines to run, one after it runs.
   expect(
     nextEmailMaintenanceAt(
       stuckHarness.sql,

@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of the Café, not the words of the read. */
 export const CAFE_QUESTIONS = {
   "order_queue.read": {
     en: [

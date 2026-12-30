@@ -192,9 +192,6 @@ import type {
   TurnPageState,
 } from "./tool-wiring";
 
-/**
- * Canonical embedded harness turns: input, preparation, the run with its tools, and the checkpoint commit.
- */
 export class SessionHarnessTurns {
   constructor(
     private readonly shared: SessionShared,
@@ -325,16 +322,6 @@ export class SessionHarnessTurns {
     );
   }
 
-  /**
-   * The caller has read the placement fence for this execution, and reads it
-   * again after this returns and before the input reaches a model.
-   *
-   * A caller that resolves the turn's connector catalog in the same call
-   * gives it here. The context capability is then decided against the
-   * authority of that catalog, with no second read of the grants.
-   * This input read can reuse the catalog's account answer. The execution
-   * checks around the dispatch still use the scope's live access.
-   */
   async readCanonicalEmbeddedHarnessInput(input: {
     execution: SessionExecutionAdmission;
     requestingOrganisationId: OrganisationId;
@@ -476,9 +463,6 @@ export class SessionHarnessTurns {
             resolvedAuthority.value,
             contextRead,
           );
-    // A step of the requester's own private Portal chat reads its own Case
-    // with no grant of the Case context read; its context holds that Case
-    // only (`ownChatCase` of the context read).
     if (
       !liveContextAuthority.ok &&
       !(
@@ -524,22 +508,12 @@ export class SessionHarnessTurns {
     };
   }
 
-  /**
-   * The caller has verified the workspace receipt under the placement fence
-   * and started the inherited history read. Everything read here is released only
-   * after the fence is read again before the turn starts.
-   */
   private async runCanonicalEmbeddedHarnessTurn(input: {
     execution: SessionExecutionAdmission;
     acceptedAuthority: CurrentEffectiveGrantAuthority | null;
     inheritedHistory: ReturnType<
       SessionToolWiring["conversation"]["readInheritedHistory"]
     > | null;
-    /**
-     * The goal execution that the caller started to bind, and that the caller
-     * closes. Null when the turn resumes in a later call: this call then
-     * binds the execution and closes it.
-     */
     goalExecution: StartedGoalExecution | null;
     requestingOrganisationId: OrganisationId;
     requestId: RequestId;
@@ -588,7 +562,6 @@ export class SessionHarnessTurns {
         error: { code: "embedded_harness_input_identity_invalid" },
       };
     }
-    // A side Case's proposal is read beside its inherited history (Plan 74).
     const conversation = this.shared.sessionTools().conversation;
     const sideCaseRead = conversation.readSideCase(
       input.execution.scope,
@@ -674,8 +647,6 @@ export class SessionHarnessTurns {
       };
     }
     const sessionId = parsedSessionId.value;
-    // These four read the organisation's records and decide nothing alone.
-    // The turn starts only after the fence is read again below.
     const authorityRead = measureSessionHarnessPreparation(
       input,
       "harness_turn_authority",
@@ -882,8 +853,6 @@ export class SessionHarnessTurns {
             .pageEffects.authorizedCommands(input.lease.requestAuthority),
           turnTools,
           registry: tools.registry,
-          // Each area gives the services of its tool families. The Session gives
-          // the services of the families that the foundation owns.
           services: {
             ...tools.areaServices(toolTurn),
             ...tools.ownServices(toolTurn, {
@@ -893,16 +862,12 @@ export class SessionHarnessTurns {
               links: canonicalInput.value.links,
             }),
           },
-          // The one place of the exit check: `prepare` of an effect tool returns
-          // the effect, and this turn's authority settles it.
           settleEffect: tools.settleEffect.bind(null, {
             env: this.shared.env,
             storage: this.shared.ctx.storage,
             execution: input.execution,
             lease: input.lease,
           }),
-          // The record of the agent's own actions: one line for each call of
-          // this turn that is not a read, under the reader of this authority.
           recordAction: toolActivityRecorder({
             scope: input.execution.scope,
             caseId: String(assignment.caseId),
@@ -1159,9 +1124,6 @@ export class SessionHarnessTurns {
         const completed = completion.value;
         if (!completed.ok) return completed;
         phaseStartedAt = Date.now();
-        // The model work of this turn has ended. The goal execution closes
-        // beside the read of the fence, and the close is awaited before the
-        // turn completes.
         goalClosing = goalExecution.close();
         void goalClosing.catch(ignoreGoalClose);
         const stillActive = await input.execution.isTurnActive(input.lease);
@@ -1215,8 +1177,6 @@ export class SessionHarnessTurns {
     } finally {
       phaseStartedAt = Date.now();
       goalClosing ??= goalExecution.close();
-      // A caller that started the goal execution waits for this close beside
-      // the fence that it reads next, or when the turn has failed.
       if (input.goalExecution === null) {
         await goalClosing;
         traceSessionTurnCompletion(
@@ -1233,29 +1193,11 @@ export class SessionHarnessTurns {
 
   async runAndCheckpointCanonicalEmbeddedHarnessTextTurn(input: {
     execution: SessionExecutionAdmission;
-    /**
-     * The live authority that the same call resolved to start this turn.
-     * Null when the turn resumes in a later call, which resolves it again.
-     */
     acceptedAuthority: CurrentEffectiveGrantAuthority | null;
-    /**
-     * The receipt check that read the fence of this turn's start commit in
-     * the same call. Null when the turn resumes in a later call, which checks
-     * the receipt itself.
-     */
     startReceiptCheck: FencedWorkspaceReceiptCheck | null;
-    /**
-     * The read of the Case's inherited history that the same call started. Null
-     * when the turn resumes in a later call, which starts the read itself.
-     */
     startedInheritedHistory: ReturnType<
       SessionToolWiring["conversation"]["readInheritedHistory"]
     > | null;
-    /**
-     * The read of the registry row of the Case that this Session serves,
-     * which the same call started beside the fence of its start commit. Null
-     * when the turn resumes in a later call, which reads the row itself.
-     */
     startedGoalCase: ReturnType<typeof findServedGoalCase> | null;
     requestingOrganisationId: OrganisationId;
     requestId: RequestId;
@@ -1301,10 +1243,6 @@ export class SessionHarnessTurns {
     );
     if (!receipt.ok) return receipt;
     phaseStartedAt = Date.now();
-    // The start of this turn checked the receipt with the fence of its commit
-    // and started the read of the Case's inherited history beside it. Only this
-    // Session's storage was used since. A turn that resumes in a later call
-    // checks the receipt and starts the read here.
     const assignment = readCaseSessionAssignment(this.shared.ctx.storage.sql);
     const inheritedHistory =
       input.startedInheritedHistory ??
@@ -1351,7 +1289,6 @@ export class SessionHarnessTurns {
       }),
     );
     if (!reserved.ok) return reserved;
-    // The alarm cuts off a run that is still going after its grace period.
     await armAlarmBy(
       this.shared.ctx.storage,
       reserved.value.deadlineAt + RUN_TIME_STOP_GRACE_MS,
@@ -1362,10 +1299,6 @@ export class SessionHarnessTurns {
       "run_budget_admission",
       phaseStartedAt,
     );
-    // The start of this turn read the fence and the Case's registry row in
-    // one wait, and only this Session's storage was used since. The goal
-    // execution binds now, beside the reads of the harness turn. This method
-    // waits for its close on every path.
     const goalExecution =
       input.startedGoalCase === null || assignment === null
         ? null
@@ -1415,11 +1348,6 @@ export class SessionHarnessTurns {
       return failed.ok ? completed : failed;
     }
     phaseStartedAt = Date.now();
-    // The checkpoint carries this receipt, and the completion checks it. The
-    // receipt statement reads the placement fence too, so one round trip
-    // serves the fence here and the receipt check of the completion. The
-    // close of the goal execution, which started when the model work ended,
-    // shares this wait.
     const goalClosed =
       goalExecution === null
         ? null
@@ -1490,8 +1418,6 @@ export class SessionHarnessTurns {
         },
       };
     }
-    // The run has ended: a turn the time limit stopped may finish its last
-    // model call after the limit.
     const modelUsageAccepted = acceptCanonicalRunModelUsage(
       this.shared.ctx.storage,
       budgetIdentity,
@@ -1502,9 +1428,6 @@ export class SessionHarnessTurns {
     if (!modelUsageAccepted.ok) {
       return modelUsageAccepted;
     }
-    // The lifecycle is read before the run settles: a cancel that moved the
-    // turn out of processing settles the run as cancelled, not as succeeded
-    // (Refactor 15, refactor 3).
     const after = await readCanonicalSessionForPersistence(
       this.shared.persistence,
       this.shared.ctx.storage.sql,
@@ -1567,8 +1490,6 @@ export class SessionHarnessTurns {
       phaseStartedAt,
     );
 
-    // The fence was read after the harness returned, and only this Session's
-    // own storage was used since then.
     const finalized = await this.checkpoints.finalizeAcceptedSessionCheckpoint({
       execution: input.execution,
       requestingOrganisationId: input.requestingOrganisationId,
@@ -1698,9 +1619,6 @@ export class SessionHarnessTurns {
       phaseStartedAt,
     );
     if (!runtime.ok) return runtime;
-    // A Session holds one unpublished checkpoint at most: it drops the payload
-    // of a checkpoint when it accepts the next one. An archive write that is
-    // not finished is finished before this turn starts.
     if (hasUnpublishedHarnessCheckpoint(this.shared.ctx.storage.sql)) {
       const published = await this.checkpoints.publishAcceptedCheckpoint({
         execution,
@@ -1709,10 +1627,6 @@ export class SessionHarnessTurns {
       });
       if (!published.ok) return published;
     }
-    // A checkpoint's payload is immutable, and reading it decides nothing. Its
-    // read starts here, beside the reads that decide whether the turn may
-    // start, and is used only when the restore is then admitted. The Session
-    // keeps the payload of its latest checkpoint, so this read is local.
     if (runtime.value.kind === "restore") {
       this.shared.startedCheckpointPayload = {
         checkpoint: JSON.stringify(runtime.value.checkpoint),
@@ -1735,12 +1649,6 @@ export class SessionHarnessTurns {
       };
     }
     phaseStartedAt = Date.now();
-    // Two more reads share the wait of the connector catalog. The Case's
-    // inherited history is an independent read, consumed where the harness turn needs
-    // it. The receipt statement reads the placement fence too: it is the
-    // fence of the start commit, and the turn does not read the receipt
-    // again. Between this wait and the commit the turn uses only this
-    // Session's storage.
     const conversation = this.shared.sessionTools().conversation;
     const inheritedHistory = conversation.readInheritedHistory(
       this.shared.env,
@@ -1748,8 +1656,6 @@ export class SessionHarnessTurns {
       String(assignment.caseId),
     );
     void inheritedHistory.catch(ignoreUnusedForkHistory);
-    // A side Case adds its instruction to every turn, also to the binding
-    // that this start pins, so the run and its checkpoint agree.
     const sideCaseRead = conversation.readSideCase(
       execution.scope,
       String(assignment.caseId),
@@ -1763,9 +1669,6 @@ export class SessionHarnessTurns {
       ? execution.isActiveWithWorkspaceReceipt(startReceipt.value)
       : execution.isActive().then(fenceWithoutReceiptCheck);
     void startFenceRead.catch(ignoreUnusedStartFence);
-    // The registry row of the Case that this Session serves is one more read
-    // of this wait. With it the goal execution binds beside the reads of the
-    // harness turn, with no read of its own.
     const servedGoalCase = findServedGoalCase(
       this.shared.env,
       execution.scope,
@@ -1857,8 +1760,6 @@ export class SessionHarnessTurns {
       };
     }
     if (input.streamSink !== null) {
-      // The authority is the live one that this call resolved for the turn.
-      // A refused sink leaves no turn and no stream.
       phaseStartedAt = Date.now();
       const sink = await conversation.decideStreamSink(
         acceptedAuthority.value,
@@ -1872,8 +1773,6 @@ export class SessionHarnessTurns {
         "start_stream_sink",
         phaseStartedAt,
       );
-      // An answer that waits for a person still runs its turn. The stream
-      // releases nothing, and the delivery holds the answer.
       if (!sink.ok && !sinkRefusalAsksPerson(sink.error.code))
         return {
           ok: false,
@@ -1960,9 +1859,6 @@ export class SessionHarnessTurns {
           start.value.harnessLease.turn.turnId,
         )
       ) {
-        // The turn's checkpoint is accepted, so the turn has its answer. A
-        // failure in its completion schedules the completion again; the
-        // alarm completes the turn and its stream (Refactor 15, refactor 3).
         traceWarn("session.turn_completion_deferred", {
           requestId: input.requestId,
           organisation_id: input.requestingOrganisationId,
@@ -2066,7 +1962,6 @@ export class SessionHarnessTurns {
   }
 }
 
-/** True when the accepted checkpoint of this turn waits for its completion. */
 function finalizationPendingFor(sql: SqlStorage, turnId: string): boolean {
   const pending = readAcceptedCheckpointFinalization(sql);
   return (
@@ -2076,11 +1971,6 @@ function finalizationPendingFor(sql: SqlStorage, turnId: string): boolean {
   );
 }
 
-/**
- * The instructions of a turn with inherited history. A fork and a cold chat
- * (Plan 112) both run with earlier turns that this Session did not run, so
- * the earlier approvals and effects authorize nothing new.
- */
 function inheritedHistoryInstructions(
   instructions: string,
   inherited: InheritedChatHistory,
@@ -2093,20 +1983,11 @@ function inheritedHistoryInstructions(
   return `${instructions}\n\n${start} Execute only the newly accepted request. Prior approvals and effects cannot authorize new actions. Shared workspaces have their current state; inspect their current revision before editing.`;
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type SessionHarnessTurnsRpc = Pick<
   SessionHarnessTurns,
   "cancelCanonicalEmbeddedHarnessTurn" | "commitCanonicalHarnessCheckpoint"
 >;
 
-/**
- * The Session as its turn starts, with the adapter of its route. A Session
- * keeps the route that it started with. When that model left its list, the
- * turn continues on the current route: the changed route digest makes the
- * turn start a new lineage that imports the Session's history, and the start
- * commit keeps the new route for the next turns. The harness build must stay
- * the same, as the Session contract keeps its runtime revision.
- */
 function sessionOnRunnableRoute(
   lifecycle: Variant<AgentSessionLifecycle, "sleeping">,
   currentModelRoute: ModelRoute | undefined,

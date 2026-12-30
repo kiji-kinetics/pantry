@@ -18,24 +18,12 @@ import { errorMessage } from "@kiji-kinetics/std";
 import { keepSlackTurnCommand } from "../actors/harness-follow-up";
 import { turnOfStoredFlow } from "./operation-flow";
 
-/**
- * Where a step of an agent asks its person, and how the agent learns the end
- * (FND-12). Both use the parts of the approval cards of commerce (COM-05): a
- * card in the thread of the turn, and one follow-up turn after the answer.
- */
-
-/** `chat`: the Portal chat shows a card. `thread`: a card is in the thread. */
 export type StagedCardPlace = "chat" | "thread" | "portal";
 
-/** The follow-up of a decision and its kept Slack command have one id. */
 export function operationCardRequestId(decisionId: string): string {
   return decisionId.replace(/^dec_/u, "");
 }
 
-/**
- * Shows the question in the place where the person asked, or its end when the
- * agent found it. The Portal chat reads its cards itself.
- */
 export async function showOperationCard(
   context: Pick<SessionToolContext, "env" | "execution" | "lease">,
   decisionId: string,
@@ -68,7 +56,6 @@ export async function showOperationCard(
     });
     return posted.ok && posted.value.notice === "posted" ? "thread" : "portal";
   } catch (error) {
-    // The decision is stored, so the person can answer it in the Portal.
     traceWarn("operation.card_not_posted", {
       requestId: newRequestId(),
       decision_id: decisionId,
@@ -78,7 +65,6 @@ export async function showOperationCard(
   }
 }
 
-/** The text of a card whose decision Slack's delivery cannot read. */
 export const OPERATION_CARD_FALLBACK =
   "A step of Sous Chef waits for a person. Open Today in the Portal to see it.";
 
@@ -92,7 +78,6 @@ const OUTCOME: Readonly<Record<OperationEnd, ApprovalOutcome>> = {
 const NOT_AGAIN =
   "Do not ask for the same change again unless the person asks for it.";
 
-/** What happened, and if the agent may ask for the same step again. */
 const END: Readonly<Record<OperationEnd, readonly [string, string]>> = {
   done: ["A person allowed it, and the change happened.", NOT_AGAIN],
   refused: [
@@ -106,11 +91,6 @@ const END: Readonly<Record<OperationEnd, readonly [string, string]>> = {
   denied: ["A person refused it. Nothing changed.", NOT_AGAIN],
 };
 
-/**
- * The turn that tells the agent the end of its step. The text is fixed
- * platform text with ids: it holds no value of the change, which keeps the
- * label of the turn that read it (FND-07). Null when no chat asked.
- */
 function operationFollowUp(
   operation: Pick<Operation<Env>, "id" | "readBack">,
   decision: OperationDecision,
@@ -128,10 +108,6 @@ function operationFollowUp(
   };
 }
 
-/**
- * Tells the end of a decision: the card in a thread shows the state of now,
- * and the agent gets its turn when the question has its answer.
- */
 export function operationTeller(
   surfaces: Readonly<{
     showOnCard: (

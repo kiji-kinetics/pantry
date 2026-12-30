@@ -9,16 +9,9 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 type DeclinedPayment = Readonly<{ paymentAttemptId: string; at: number }>;
 
 const MINUTE_MS = 60_000;
-/**
- * The engine lists a declined retry in the run of the first decline, and a run
- * is in a window when it starts there. All tries of a run are in one buyer
- * session of 30 minutes, so the read starts that much earlier.
- */
 const LONGEST_RUN_MS = 30 * MINUTE_MS;
-/** A provider can tell the shop about a declined payment this much later. */
 const LATE_RESULT_MS = 10 * MINUTE_MS;
 
-/** The payments that a provider declined at or after `from` and before `to`. */
 export async function readDeclinedPayments(
   client: Pick<CommerceAdminClient, "readFailedPayments">,
   merchantId: string,
@@ -44,16 +37,8 @@ export async function readDeclinedPayments(
   };
 }
 
-/** The feed event of a payment that a provider captured or declined. */
 const PAYMENT_RESOLVED = "checkout.payment_resolved";
 
-/**
- * Tells the event watches about the declined payments of one drain of the
- * shop's feed. The feed says that a payment has its result, and the engine
- * says which one: a watch counts each payment one time, so the window can be
- * wide. With no such event it reads nothing, and with no watch it asks the
- * engine nothing.
- */
 export async function wakeDeclinedPaymentWatches(
   input: Readonly<{
     env: Env;

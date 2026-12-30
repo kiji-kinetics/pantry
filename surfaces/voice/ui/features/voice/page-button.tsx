@@ -12,7 +12,6 @@ import { VOICE_MESSAGES, type VoiceMessages } from "./voice-messages";
 import { followVoiceLevel } from "./wave";
 import "./styles.css";
 
-/** The voice button of the shell, for the session of one Organisation. */
 export default function VoicePageButton(
   props: Readonly<{ organisationId: string; openDialog: () => void }>,
 ): React.ReactNode {
@@ -24,14 +23,6 @@ export default function VoicePageButton(
   );
 }
 
-/**
- * The voice button in the top row beside Ask, while the chat is closed. It
- * stands in a row of its own page, so it covers no control. It says that the
- * microphone is on, and it opens the voice dialog. A ring of light turns
- * around it while voice control is on: soft while it waits for the wake
- * phrase, its glow growing with the voice while it hears a command, and
- * pulsing while the command is transcribed.
- */
 export function VoiceTool(
   props: Readonly<{ session: VoiceSession; openDialog: () => void }>,
 ): React.ReactNode {
@@ -84,7 +75,6 @@ export function VoiceTool(
   );
 }
 
-/** While a command is heard, the glow grows and brightens with the voice. */
 function followGlow(element: HTMLElement, level: () => number): () => void {
   const stop = followVoiceLevel(level, (loudness) => {
     element.style.scale = (1 + 0.3 * loudness).toFixed(3);

@@ -33,13 +33,6 @@ import {
 import { bakeRunKitchenPorts, bakeRunStub, recipeTimesOf } from "./run-ports";
 import { BAKE_CAPABILITY } from "./run-start";
 
-/**
- * The Organisation Actor's side of the bake proposals (Plan 24 S1). Kitchen
- * owns the proposals and reads the counter stock from the engine; the owners
- * give their parts through `bakeParts`: the oven from the Devices records and
- * the Case with its Slack card.
- */
-
 export function bakeKitchenPorts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -64,11 +57,6 @@ export function bakeKitchenPorts(
   };
 }
 
-/**
- * The one read of a proposal's bake run: the run's Durable Object gives the
- * engine view and the dispatch records, and the summary row gives the reason
- * that it did not start and the check. Null when the proposal has no run.
- */
 export async function readBakeRunOf(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -168,13 +156,8 @@ function approvalOf(
   };
 }
 
-/** How far back the board shows the hand bakes: a whole day. */
 const HAND_RECORDS_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The bake minutes of each recipe revision that a board named. A revision
- * never changes, so its document is read from R2 one time in an isolate.
- */
 const bakeMinutes = new Map<string, number | null>();
 const BAKE_MINUTES_LIMIT = 200;
 
@@ -192,7 +175,6 @@ async function bakeMinutesOf(
     minutes =
       times === null ? null : Math.max(1, Math.round(times.bakeSeconds / 60));
   } catch {
-    // The number of pieces does not need the time; the next read tries again.
     return null;
   }
   if (bakeMinutes.size >= BAKE_MINUTES_LIMIT) bakeMinutes.clear();
@@ -200,7 +182,6 @@ async function bakeMinutesOf(
   return minutes;
 }
 
-/** The applied recipe of a level, as the board shows it. */
 async function recipeOf(
   env: Pick<Env, "ARCHIVE">,
   scope: OrganisationExecutionScope,
@@ -225,7 +206,6 @@ async function recipeOf(
       };
 }
 
-/** What the Bakes page and the agent's read show. */
 export async function readBakeBoard(
   env: Pick<Env, "ARCHIVE"> & CounterStockReadEnv,
   scope: OrganisationExecutionScope,
@@ -244,7 +224,6 @@ export async function readBakeBoard(
       listHandRecords(db, organisationId, now - HAND_RECORDS_MS),
       readCounterStock(env, scope),
     ]);
-  // Without an answer of Commerce the board shows no counter stock.
   const products = stock?.products ?? [];
   const kitchenLocations = [
     ...new Set(

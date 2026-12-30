@@ -4,17 +4,11 @@ import { isRecord } from "@kiji-kinetics/std";
 import { normalizeUntrustedText } from "./context/untrusted-text";
 import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/index";
 
-/**
- * One tool effect as its handler is about to run it: the operation and the
- * arguments. A Session that read outside-written text asks a person before
- * such an effect (Plan 89), and the person must see the action itself.
- */
 export type EffectAction = Readonly<{
   operation: string;
   arguments: unknown;
 }>;
 
-/** What the request stores: the digest that a pass must match, and the view. */
 type HeldEffectActionRecord = Readonly<{
   digest: string;
   action: HeldEffectAction;
@@ -22,11 +16,6 @@ type HeldEffectActionRecord = Readonly<{
 
 const DETAIL_LIMIT = 12;
 
-/**
- * The stored form of an action. The digest covers every argument. The view
- * lists the first values as plain text, written by this code from the typed
- * arguments, so that no model text describes the action to the person.
- */
 export async function heldEffectActionRecord(
   action: EffectAction,
 ): Promise<HeldEffectActionRecord> {

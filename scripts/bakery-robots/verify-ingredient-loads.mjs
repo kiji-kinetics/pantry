@@ -1,4 +1,3 @@
-// Canonical requests exercise the same Rust execution contract used by browser workers.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -17,10 +16,6 @@ assert.equal(
 import { assessRobotLoad } from "../../packages/bakery-model/src/bakery-load-assessment.ts";
 import { assertAcceptedMargins } from "../production-simulation/operation-margins.mjs";
 
-// Refactor 16 step 7: each leg's margins against the UR5e's rated limits.
-// Every retrieval warns: the right clamp pad presses about 1.1 mm into the
-// tray's side wall. In three off-centre loads the left fork presses 1.0 to
-// 1.2 mm into the tray's floor as the tray goes onto the rack.
 const RACKING_PENETRATION = new Set([
   "contents-0.5-x100-y60",
   "contents-0.75-x-100-y60",

@@ -1,13 +1,3 @@
-// The organisation's onboarding row: the configuration row of an Organisation.
-// It holds two counters. `configuration_version` changes when the settings of
-// the Organisation change, and a control mutation is fenced on it.
-// `projection_revision` changes when anything that the Portal shows changes.
-//
-// This module owns the writes of the two counters. Another module puts one of
-// these statements into its own batch, so that its change and the counter move
-// together. The columns that a read gives stay unknown: each caller checks the
-// ones it uses.
-
 type Database = Pick<D1Database, "prepare">;
 
 type OnboardingRow = Readonly<{
@@ -17,7 +7,6 @@ type OnboardingRow = Readonly<{
   projectionRevision: unknown;
 }>;
 
-/** The onboarding row, or null when the organisation has none. */
 export function readOnboardingRow(
   db: Database,
   organisationId: string,
@@ -33,7 +22,6 @@ export function readOnboardingRow(
     .first<OnboardingRow>();
 }
 
-/** Whether the organisation is active and its onboarding is active. */
 export async function hasActiveOrganisationOnboarding(
   db: Database,
   organisationId: string,
@@ -54,11 +42,6 @@ export async function hasActiveOrganisationOnboarding(
   return row !== null;
 }
 
-/**
- * Moves the projection on by one, so that the Portal reads the Organisation
- * again. With `atConfigurationVersion`, no row changes when the settings moved
- * in the meantime.
- */
 export function prepareProjectionRevisionBump(
   db: Database,
   organisationId: string,
@@ -84,11 +67,6 @@ export function prepareProjectionRevisionBump(
     );
 }
 
-/**
- * Moves the configuration version and the projection on by one. With
- * `atConfigurationVersion`, no row changes when the settings moved in the
- * meantime, and the caller reads that from the count of changed rows.
- */
 export function prepareConfigurationVersionBump(
   db: Database,
   organisationId: string,
@@ -115,18 +93,12 @@ export function prepareConfigurationVersionBump(
     );
 }
 
-/** The active placement that a fenced statement checks. */
 type PlacementFence = Readonly<{
   placementEpoch: number;
   placementCellId: string;
   fenceToken: string;
 }>;
 
-/**
- * Moves both counters on by `increment` (0 or 1) after a change of the
- * access defaults. No row changes when the projection moved in the meantime
- * or the placement is no longer active.
- */
 export function prepareAccessDefaultsRevision(
   db: Database,
   input: Readonly<{
@@ -158,11 +130,6 @@ export function prepareAccessDefaultsRevision(
     );
 }
 
-/**
- * Moves both counters on by one when the statement before it in the batch
- * changed one row and the projection is still at `expectedProjectionRevision`.
- * With `updatedAt`, it also stamps the row.
- */
 export function prepareAccessChangeRevision(
   db: Database,
   input: Readonly<{
@@ -196,7 +163,6 @@ export function prepareAccessChangeRevision(
     .bind(input.organisationId, input.expectedProjectionRevision);
 }
 
-/** Moves the projection on by one for the Organisation of an activation attempt. */
 export function prepareActivationProjectionBump(
   db: Database,
   input: Readonly<{ now: number; activationAttemptId: string }>,
@@ -210,10 +176,6 @@ export function prepareActivationProjectionBump(
     .bind(input.now, input.activationAttemptId);
 }
 
-/**
- * Moves both counters on by one after a repair of the scheduled onboarding
- * run. An archived, purging or purged Organisation does not change.
- */
 export function prepareRepairConfigurationBump(
   db: Database,
   organisationId: string,
@@ -230,11 +192,6 @@ export function prepareRepairConfigurationBump(
     .bind(now, organisationId);
 }
 
-/**
- * A condition that holds while the configuration version of the Organisation
- * is `configurationVersion`. A statement that carries it changes no row after
- * another change of the settings.
- */
 export function configurationVersionPredicate(
   organisationId: string,
   configurationVersion: number,
@@ -246,11 +203,6 @@ export function configurationVersionPredicate(
   };
 }
 
-/**
- * Sets the counters after a change of the inference selection. With
- * `invalidateReadiness`, the readiness and the activation are cleared. No row
- * changes when the configuration version moved in the meantime.
- */
 export function prepareInferenceSelectionRevision(
   db: Database,
   input: Readonly<{
@@ -286,11 +238,6 @@ export function prepareInferenceSelectionRevision(
     );
 }
 
-/**
- * Sets the counters of a publication. No row changes when a counter moved in
- * the meantime, when the Organisation is not configuring or active, or when
- * the placement is no longer active.
- */
 export function preparePublicationRevision(
   db: Database,
   input: Readonly<{
@@ -325,10 +272,6 @@ export function preparePublicationRevision(
     );
 }
 
-/**
- * Changes one row only when the configuration version is still `version` and
- * the caller's condition holds. The condition comes after the version.
- */
 export function prepareGuardedConfigurationVersionFence(
   db: Database,
   input: Readonly<{
@@ -345,7 +288,6 @@ export function prepareGuardedConfigurationVersionFence(
     .bind(input.organisationId, input.version, ...input.guard.bindings);
 }
 
-/** Moves both counters on by one, with no stamp and no fence. */
 export function prepareUnfencedConfigurationBump(
   db: Database,
   organisationId: string,
@@ -360,11 +302,6 @@ export function prepareUnfencedConfigurationBump(
     .bind(organisationId);
 }
 
-/**
- * Moves the projection on by one while `guard` holds. The guard is a
- * condition on the tables of the caller, for example on the row that the
- * statement before it in the batch changed.
- */
 export function prepareGuardedProjectionBump(
   db: Database,
   input: Readonly<{

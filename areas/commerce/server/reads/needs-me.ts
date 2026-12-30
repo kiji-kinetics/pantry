@@ -16,15 +16,10 @@ import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readMemberCommerceGraph } from "./graph";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The most records of one kind that one read looks at, as on Today. */
 const READ_LIMIT = 50;
 
 type OrderEntity = CommerceGraphQueryResult["entities"][number];
 
-/**
- * The parts of commerce in "what needs me" (FND-12). An order and a payment
- * belong to a customer, so only the person who asked sees them.
- */
 export const commerceNeedsMe: readonly NeedsMePart<Env>[] = [
   {
     id: "order_to_pack",
@@ -74,7 +69,6 @@ export const commerceNeedsMe: readonly NeedsMePart<Env>[] = [
   },
 ];
 
-/** The payments that a provider declined in the last 24 hours. */
 async function failedPayments(context: ReadContext<Env>) {
   const merchant = await openMemberMerchant(context.env, readerOf(context));
   if (!merchant.ok) return partOfNoMerchant(merchant.error, "payments");
@@ -84,7 +78,6 @@ async function failedPayments(context: ReadContext<Env>) {
     end: new Date(context.now).toISOString(),
   });
   if (!failed.ok) return { kind: "unavailable" as const };
-  // A paid step ends its chain, so the buyer needs nothing more.
   const paidAfter = new Set(
     failed.value.steps
       .filter(({ state }) => state === "paid")
@@ -123,7 +116,6 @@ function orderToPack(order: OrderEntity) {
 
 type OrderToPack = ReturnType<typeof orderToPack>;
 
-/** By the ship day, then by the placed time, as on the Today page. */
 function firstDueFirst(left: OrderToPack, right: OrderToPack): number {
   return (
     dueTime(left) - dueTime(right) ||
@@ -132,7 +124,6 @@ function firstDueFirst(left: OrderToPack, right: OrderToPack): number {
   );
 }
 
-/** An order with no ship day waits since it was placed. */
 function dueTime({ due, since }: OrderToPack): number {
   return due === null ? (since ?? Number.MAX_SAFE_INTEGER) : Date.parse(due);
 }

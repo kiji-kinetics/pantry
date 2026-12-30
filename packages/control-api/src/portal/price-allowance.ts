@@ -4,13 +4,6 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * One listed Offer, as the priced-offers route reports it.
- *
- * The Portal cannot reach an Offer through the commerce graph — there is no
- * product-to-offer relationship and an Offer entity carries no price — so the
- * allowance surface names Offers from this list rather than by traversal.
- */
 export type PricedOffer = Readonly<{
   offerId: string;
   variantId: string;

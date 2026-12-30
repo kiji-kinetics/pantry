@@ -8,48 +8,27 @@ import {
 import { KITCHEN_SURFACE, surfaceName } from "./surface-observation.ts";
 import { COSTS_TABS, PORTAL_OPEN_PAGES } from "./portal-pages.ts";
 
-/**
- * A command that the agent runs on a Portal page in the person's browser
- * (Plan 87 phase 4). It changes only the view, as the person's own clicks
- * do: a save stays a tool with its own approval and receipt. It names the
- * page instance of the observation that the request carried, so a command
- * never lands on a page that the person opened later.
- */
 export const COSTS_SURFACE = "costs";
 export const REGISTER_SURFACE = "register";
 
-/**
- * The Portal frame around every page. Its command opens a page beside the
- * chat, as the person's click on the navigation does. It goes to the frame,
- * not to a page instance, so it names no target.
- */
 export const PORTAL_SURFACE = "portal";
 
-/** The command of the Portal frame. */
 export const PORTAL_NAVIGATION_COMMANDS = ["open_page"] as const;
 
-/**
- * The page on the person's screen, whatever page it is. Its command reads
- * what only the browser has: changes that are not saved, or a basket. A page
- * lists it when it has such a view, and the message says only that it has.
- */
 export const SCREEN_SURFACE = "screen";
 export const SCREEN_READ_COMMAND = "read_screen";
 
-/** The view commands of Costs & margins, as the observation lists them. */
 export const COSTS_VIEW_COMMANDS = [
   "open_tab",
   "filter_category",
   "select_product",
 ] as const;
 
-/** The view commands of the Kitchen Pie Pastry Bench workspace. */
 export const PASTRY_BENCH_VIEW_COMMANDS = [
   "configure_pastry_bench",
   "prepare_pastry_bench",
 ] as const;
 
-/** The view commands of Café › Register (Plan 90): basket staging only, zero money movement. */
 export const REGISTER_VIEW_COMMANDS = [
   "register_add_item",
   "register_update_line",
@@ -66,7 +45,6 @@ const costsViewCommandSchema = Type.Union([
   }),
   Type.Object({
     name: Type.Literal("filter_category"),
-    /** `all`, or a product type that the page shows as a filter chip. */
     category: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
   }),
   Type.Object({
@@ -138,16 +116,9 @@ const registerViewCommandSchema = Type.Union([
 const portalNavigationCommandSchema = Type.Object({
   name: Type.Literal("open_page"),
   page: literalUnion(PORTAL_OPEN_PAGES),
-  /** The record to open on Products, Orders or Purchasing. */
   recordId: Type.Optional(identifier),
-  /** The tab to open, by its name in `PORTAL_PAGE_TABS`. */
   tab: Type.Optional(surfaceName),
-  /**
-   * The words for the search field of the page, or the name of one of its
-   * filters. Empty words show everything again.
-   */
   filter: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
-  /** The person agreed to leave a page with changes that are not saved. */
   leaveUnsaved: Type.Optional(Type.Boolean()),
 });
 
@@ -170,24 +141,18 @@ const surfacePageCommandSchema = Type.Union([
     kind: Type.Literal("page_command"),
     schemaVersion: Type.Literal(1),
     surface: Type.Literal(COSTS_SURFACE),
-    /** The browser and chat of the request, which alone receive the command. */
     binding: pageCommandBindingSchema,
-    /** The page instance of the observation that the request carried. */
     target: pageCommandTargetSchema,
     command: costsViewCommandSchema,
-    /** The name that the label on the page shows, such as the agent's name. */
     agentLabel: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
   }),
   Type.Object({
     kind: Type.Literal("page_command"),
     schemaVersion: Type.Literal(1),
     surface: Type.Literal(KITCHEN_SURFACE),
-    /** The browser and chat of the request, which alone receive the command. */
     binding: pageCommandBindingSchema,
-    /** The page instance of the observation that the request carried. */
     target: pageCommandTargetSchema,
     command: pastryBenchViewCommandSchema,
-    /** The name that the label on the page shows, such as the agent's name. */
     agentLabel: textLimit(Type.String({ minLength: 1, maxLength: 60 })),
   }),
   Type.Object({
@@ -272,15 +237,10 @@ export function pageViewCommandSurface(
   }
 }
 
-/**
- * The element that a command acts on, as the page marks it with
- * `data-surface-target`. The label overlay draws the agent's label there.
- */
 export function surfaceCommandTarget(
   command: Exclude<PageViewCommand, ScreenReadCommand>,
 ): string {
   switch (command.name) {
-    // The navigation entry of the page that the agent opened.
     case "open_page":
       return `nav:${command.page}`;
     case "open_tab":

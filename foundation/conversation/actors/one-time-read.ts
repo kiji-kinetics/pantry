@@ -1,9 +1,3 @@
-// The one-time read of the agent: one transient turn in the Session of a Case
-// of its own, with no tools and no stored transcript. The Inbox assistant and
-// the receipt read of the Books run here. The caller gives the purpose, the
-// person's authority, the policy and the turn; this module opens the Case,
-// assigns its Session, runs the turn, records one observation with no content,
-// and settles the assignment with the exact outcome.
 import type {
   EventPrincipal,
   RequestAuthority,
@@ -54,19 +48,14 @@ type OneTimeReadError = Readonly<{ code: string }>;
 export type OneTimeReadContext = Readonly<{
   env: Env;
   scope: OrganisationExecutionScope;
-  /** Whether the actor that runs the read may still run. */
   isActive: () => Promise<boolean>;
 }>;
 
-/** The Session actor of the Case, with the transient turns of the areas. */
 type ActiveSession = ReturnType<Env["SESSION"]["get"]>;
 
-/** What the turn of a one-time read gets from its Case. */
 type OneTimeReadTurn = Readonly<{
   session: ActiveSession;
-  /** The budget's wall time of the Case; the turn takes at most this. */
   maxWallMs: number;
-  /** The fields of the transient turn that name its Case and its authority. */
   identity: Readonly<{
     requestingOrganisationId: OrganisationId;
     turnId: string;
@@ -84,36 +73,21 @@ type OneTimeReadTurn = Readonly<{
 
 export type OneTimeReadInput<T> = Readonly<{
   organisationId: OrganisationId;
-  /** The ids of the Case, its Session and its turn: `inbox` gives `case_inbox_<operationId>`. */
   idPrefix: string;
   operationId: string;
   origin: Parameters<typeof ensureCaseProject>[0]["origin"];
   purpose: string;
   objective: string;
   principal: EventPrincipal;
-  /**
-   * The member who asked, with the control session of the request; or the
-   * mailbox agent of a mail turn, which has no control session.
-   */
   authority: Variant<RequestAuthority, "control" | "agent_mailbox">;
   controlSessionId: ControlSessionId | null;
   policy: PinnedSessionPolicy;
   memoryReader: TurnMemoryReader;
-  /**
-   * The read sees its own Case only: no Memory and no workspace search. The
-   * person then needs no grant of `context.case.read`.
-   */
   ownCaseOnly?: true;
-  /** The observation that closes the Case: what happened, with no content. */
   completion: string;
-  /** Runs the transient turn in the Session and checks its answer. */
   run: (turn: OneTimeReadTurn) => Promise<Result<T, OneTimeReadError>>;
 }>;
 
-/**
- * Runs one one-time read. A refusal before the turn returns its code; the
- * turn's own refusal settles the assignment as failed with that code.
- */
 export async function runOneTimeRead<T>(
   context: OneTimeReadContext,
   input: OneTimeReadInput<T>,
@@ -306,12 +280,6 @@ export async function runOneTimeRead<T>(
   }
 }
 
-/**
- * The user authority of the read: a member's control session, bound to the
- * turn as a chat turn is; or, for the mailbox agent, the accepted execution
- * of the read's own assignment, as a mail turn has. Null when the member's
- * session cannot bind.
- */
 async function readerAuthority(
   scope: OrganisationExecutionScope,
   input: Pick<OneTimeReadInput<unknown>, "authority" | "controlSessionId">,
@@ -335,7 +303,6 @@ async function readerAuthority(
     : null;
 }
 
-/** The Case of a one-time read is the person's own: the read opened it. */
 async function ownCase(): Promise<boolean> {
   return true;
 }

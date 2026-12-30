@@ -13,9 +13,6 @@ import type {
   BuyerCheckoutProfileClaims,
 } from "./types.ts";
 
-/**
- * The buyer checkout's options and the checkout commands that it submits (Refactor 14).
- */
 export abstract class BuyerCheckoutBase {
   protected readonly options!: BuyerCheckoutAuthorityOptions;
 

@@ -1,10 +1,5 @@
 import { sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * What happened to the approval card of a change that an agent proposed: a
- * person approved it and the change ran, or failed, or nobody knows if it
- * ran, a person rejected it, or nobody decided it before it expired.
- */
 const APPROVAL_OUTCOMES = [
   "applied",
   "failed",
@@ -14,31 +9,16 @@ const APPROVAL_OUTCOMES = [
 ] as const;
 export type ApprovalOutcome = (typeof APPROVAL_OUTCOMES)[number];
 
-/**
- * The follow-up turn of an approval card. An agent that proposed a change
- * learns its outcome: the chat of the Case gets one turn whose input is the
- * text below, for the person who asked. One card gives one turn, so each
- * surface keys the turn by `followUpId`.
- */
 export type ApprovalFollowUp = Readonly<{
   followUpId: string;
   caseId: string;
   outcome: ApprovalOutcome;
-  /** Fixed platform text for the agent; it holds no data of the change. */
   text: string;
-  /** The agent turn that proposed the change. */
   sessionId: string;
   turnId: string;
-  /** The Connector of the Case's thread; null for a Case with no thread. */
   connectorId: string | null;
 }>;
 
-/**
- * Starts a turn where the person asked: a Case with a Slack thread answers
- * there, and any other Case of an agent belongs to a Portal chat. The end of an
- * approval card and an event watch both use it. The Worker gives the two
- * surfaces.
- */
 export function startWhereAsked<
   Bindings,
   Scope,
@@ -62,7 +42,6 @@ export function startWhereAsked<
   };
 }
 
-/** The identifier of the follow-up turn of one action: 32 hexadecimal digits. */
 export async function approvalFollowUpId(actionNonce: string): Promise<string> {
   return (await sha256Hex(`approval_follow_up:${actionNonce}`)).slice(0, 32);
 }
@@ -77,14 +56,6 @@ const RESULT: Record<ApprovalOutcome, string> = {
   expired: "Nobody decided it before its card expired, so nothing changed.",
 };
 
-/**
- * The input of the follow-up turn. A turn of a Portal chat runs in a new
- * Session and reads no earlier tool call, so the input names what the agent
- * proposed: the kind of the action and its identifiers. It holds no data of
- * the change, which keeps the label of the turn that read it. The agent reads
- * the changed record again with its tools, and it finds the person's request
- * in the earlier messages of the chat.
- */
 export function approvalFollowUpText(
   proposed: Readonly<{
     outcome: ApprovalOutcome;
@@ -93,7 +64,6 @@ export function approvalFollowUpText(
     actionNonce: string;
   }>,
 ): string {
-  // The kind is a value of the action contract; anything else is not named.
   const kind = /^[a-z][a-z0-9_]{0,63}$/u.test(proposed.actionKind)
     ? `a "${proposed.actionKind}" action`
     : "a change";
@@ -105,17 +75,12 @@ const PORTAL_REQUEST = new RegExp(
   "u",
 );
 
-/**
- * The request of the follow-up turn in a Portal chat. Only Pantry makes such
- * a request: the chat refuses a message of a person that carries one.
- */
 export function approvalFollowUpRequestId(
   followUp: Pick<ApprovalFollowUp, "followUpId" | "outcome">,
 ): string {
   return `approval_${followUp.outcome}_${followUp.followUpId}`;
 }
 
-/** The outcome that a follow-up request reports; null for any other request. */
 export function approvalFollowUpOutcome(
   requestId: string,
 ): ApprovalOutcome | null {

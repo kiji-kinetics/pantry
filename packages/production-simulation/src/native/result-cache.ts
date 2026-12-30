@@ -2,85 +2,42 @@ import { isRecord, parseJson, sha256Hex } from "@kiji-kinetics/std";
 import type { CellTransport } from "./cell-adapter.ts";
 import type { TextCellTransport } from "./wasm-transport.ts";
 
-/**
- * Reuse of physics results (Refactor 16, step 4).
- *
- * The controller is deterministic: a robot cell that receives the same
- * commands from the same opening gives the same replies, byte for byte. So
- * the key of a reply is a chain over the cell's history: the engine
- * namespace, the opening command (its definition pins the engine identity,
- * the model and the cell), and every command that changed the cell since,
- * each with its exact step allowance. Logical time, the run and the attempt
- * identities need no separate place in the key: they are in the commands or
- * fixed by them. A key never leaves out a command, so a hit is possible only
- * where a fresh run would send the same command after the same history.
- *
- * A hit returns the stored reply and does not step the live cell. The live
- * cell stays behind until the first command that misses or that the cache
- * does not serve. Then it is restored from the stored export of the state
- * the hits reached, and the controller checks that the restored checkpoint
- * has the same digest. A command whose end state cannot be restored (a start:
- * its first segment names the state before the plan) is sent again to the
- * live cell, and its reply must be the stored reply. Any difference ends the
- * run with a fault: a wrong hit is never delivered as a result.
- *
- * Only the robot cells (rack, oven rack, pan staging) use the cache. Espresso
- * and pour-over cells answer in their own namespaces and keep their
- * predecessor outside the checkpoint, so their commands always go to the
- * controller.
- */
-
-/** One stored physics result. */
 export type PhysicsResult = Readonly<{
-  /** The controller's reply text, exactly as it came. */
   reply: string;
-  /** The `export` reply text of the state after it, or null if that state cannot be restored. */
   exported: string | null;
 }>;
 
 export type PhysicsResultStore = Readonly<{
   get(key: string): Promise<PhysicsResult | null>;
-  /** Stores a result. A level may write it later; see `flush`. */
   put(key: string, result: PhysicsResult): void;
-  /** Writes what `put` still holds. */
   flush(): Promise<void>;
 }>;
 
 export type ResultCacheCounts = {
-  /** Cacheable commands served from the store, and computed by the controller. */
   hits: number;
   misses: number;
-  /** Operations whose every advance was served, and those with at least one computed advance. */
   operationsReused: number;
   operationsComputed: number;
-  /** Idle advances (rests) served and computed. */
   restsReused: number;
   restsComputed: number;
-  /** Live cells restored to the state the hits reached, and commands sent again. */
   restores: number;
-  /** Restores to a state inside an operation. */
   restoresInOperation: number;
   replays: number;
 };
 
-/** One operation that ended, by its controller attempt identity. */
 export type CachedOperation = Readonly<{ attempt: string; computed: boolean }>;
 
 export type CachedTransport = CellTransport &
   Readonly<{
     counts(): ResultCacheCounts;
-    /** The operations that ended since the last reset, in order. */
     operations(): readonly CachedOperation[];
     reset(): void;
   }>;
 
 type Tracked = {
   token: string;
-  /** The export of the state the hits reached; null when the live cell holds that state. */
   base: string | null;
-  /** Hits after `base` that the live cell has not performed. */
   replay: { command: string; reply: string }[];
-  /** The operation in progress: was any of its advances computed? */
   operation: { attempt: string; computed: boolean } | null;
 };
 
@@ -113,10 +70,6 @@ function digestOf(reply: unknown): string | null {
     : null;
 }
 
-/**
- * The cell transport over `inner`, with the results of robot cells kept in
- * `store`. `namespace` names the engine build; give each build its own.
- */
 export function cachedTransport(
   inner: TextCellTransport,
   store: PhysicsResultStore,
@@ -130,7 +83,6 @@ export function cachedTransport(
     try {
       return await inner.exchange(command);
     } catch (error) {
-      // The cell's state is unknown after a fault: stop tracking it.
       cells.delete(cell);
       throw error;
     }
@@ -226,16 +178,12 @@ export function cachedTransport(
     let found: PhysicsResult | null = null;
     try {
       found = await store.get(key);
-    } catch {
-      // A store that cannot be read is a miss.
-    }
+    } catch {}
     if (found !== null) {
       let reply: unknown = null;
       try {
         reply = parseJson(found.reply);
-      } catch {
-        // A stored reply that does not parse is a miss.
-      }
+      } catch {}
       if (isRecord(reply)) {
         tracked.token = key;
         if (found.exported !== null) {
@@ -266,7 +214,6 @@ export function cachedTransport(
       )
         exported = exportText;
     }
-    // An advance whose end state was not exported is not stored.
     if (op !== "advance" || exported !== null)
       store.put(key, { reply: text, exported });
     counts.misses += 1;
@@ -329,10 +276,6 @@ function resultBytes(key: string, result: PhysicsResult): number {
   return key.length + result.reply.length + (result.exported?.length ?? 0);
 }
 
-/**
- * The session level: results in memory, at most `limitBytes` of text. A hit
- * makes an entry the newest; the oldest entries go first.
- */
 export function memoryResultStore(
   limitBytes: number,
 ): PhysicsResultStore & Readonly<{ bytes(): number; entries(): number }> {
@@ -363,7 +306,6 @@ export function memoryResultStore(
   };
 }
 
-/** Looks in each level in order; a hit in a later level fills the earlier ones. */
 export function tieredResultStore(
   levels: readonly PhysicsResultStore[],
 ): PhysicsResultStore {

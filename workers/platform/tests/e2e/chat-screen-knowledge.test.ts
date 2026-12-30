@@ -1,7 +1,3 @@
-// Plan 87 J6: Knowledge › Context › On screen lists the pages that the agent
-// of a Case received from a person's screen: the page, the time and the
-// records on it, and no value from the page. A reader who may not see the
-// chat sees none of its pages.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -78,12 +74,6 @@ const ORDER: SurfaceObservationV2 = {
   sources: [{ kind: "customer_order", id: "order_1042", revision: "3" }],
 };
 
-/**
- * Plan 87 J6. The owner's private chat carries Costs & margins and then an
- * order. On screen for its Case lists both pages, newest first, with the
- * time, the open record and the records on screen, and no value from the
- * pages. Another admin, who may not see the private chat, gets an empty list.
- */
 it(
   "lists the pages on screen for a Case, with no values, only to readers of its chat",
   { timeout: 240_000 },
@@ -132,7 +122,6 @@ it(
         sources: [],
       },
     ]);
-    // No value from a page, and no address.
     expect(ownerText).not.toContain("61.3%");
     expect(ownerText).not.toContain("Shelf waste");
     expect(ownerText).not.toContain("/portal/");
@@ -141,8 +130,6 @@ it(
     expect(otherRead.status, await otherRead.clone().text()).toBe(200);
     expect(await otherRead.json()).toEqual({ ok: true, observations: [] });
 
-    // An agent reads the same for the Case that the chat names, in the same
-    // limits.
     const chat = await readOnPage(author, "chat.read", {
       chatId: conversationId,
       before: null,
@@ -181,7 +168,6 @@ it(
   },
 );
 
-/** The On screen route of the chat's Case, by its opaque reference. */
 async function caseOnScreenPath(
   author: Member,
   conversationId: ConversationId,

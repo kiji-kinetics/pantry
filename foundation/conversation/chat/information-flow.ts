@@ -362,10 +362,6 @@ export async function evaluateChatFlowLabelSink(
   return evaluateFlowLabelSink(check);
 }
 
-/**
- * The sink check of a Portal chat. A tool effect is judged by the
- * organisation's current capability rules.
- */
 async function nativeChatSinkCheck(
   db: OrganisationDatabase,
   flowLabel: FlowLabel,

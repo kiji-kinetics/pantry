@@ -14,7 +14,6 @@ import {
   vesselOriginFromLip,
 } from "../recipe-playback";
 
-/** The stages of the playback (Refactor 18, step 16B). */
 const BLACK_SESAME_STAGES = recipeStages([
   ["grind-sesame", 12],
   ["cook-slurry", 12],
@@ -164,11 +163,6 @@ export type BlackSesameCobotSample = Readonly<{
 
 type Vec3 = readonly [number, number, number];
 
-/**
- * Shared Z-up workcell geometry calibrated to the loaded GLB meshes
- * (Waring WSG60, Maruzen/Vollrath/Panasonic/Rinnai hobs, Vitamix Quiet One,
- * Ohaus Ranger 3000, Hoshizaki RT-120SNJ, Severin SM 3587, and FAIRINO FR10).
- */
 export const BLACK_SESAME_GEOMETRY = {
   robotBaseZUp: [0.06, 0.5, 0.0] as Vec3,
   wsgRootXY: [-0.52, -0.18] as readonly [number, number],
@@ -193,7 +187,6 @@ export const BLACK_SESAME_GEOMETRY = {
   serviceCupPourLipZUp: [0.582, -0.36, 0.155] as Vec3,
 } as const;
 
-/** World Z-up position of the Vitamix bowed silver enclosure handle at `doorAngleRad`. */
 function vitamixDoorHandleZUp(doorAngleRad: number): Vec3 {
   const dy = 0.264 - 0.367;
   const dz = 0.139 - -0.086;
@@ -208,10 +201,7 @@ function vitamixDoorHandleZUp(doorAngleRad: number): Vec3 {
   ];
 }
 
-/** World Z-up grip point on the Hoshizaki right horizontal door handle at `doorAngleRad`. */
 function hoshizakiRightHandleZUp(doorAngleRad: number): Vec3 {
-  // Hinge in Hoshizaki local Y-up: (0.551, 0.440, 0.271); handle grip on right bar (X=[0.233,0.450]): (0.395, 0.717, 0.315)
-  // Hoshizaki root in Three Y-up: (0.05, -0.82, 0.16); door rotates by +doorAngleRad around Y.
   const dx = 0.395 - 0.551;
   const dz = 0.315 - 0.271;
   const c = Math.cos(doorAngleRad);
@@ -270,19 +260,6 @@ export function blackSesameTimelineStages(): readonly BlackSesameTimelineStage[]
   ];
 }
 
-/**
- * Deterministic mass-balance, thermal, and kinematic simulation engine for the
- * Plan 61B Black Sesame Milk 3D Cobot workcell:
- * - Waring WSG60 spice grinder (4 × 55 g pulse loads = 220 g black sesame)
- * - Maruzen MIH-02C / Vollrath 59500P induction slurry cooking (400 g water +
- *   20 g rice flour + 120 g sugar + 2 g salt)
- * - Vitamix The Quiet One concentrate blending + 760 g standardization on
- *   Ohaus Ranger 3000 scale
- * - FAIRINO FR10 covered cold-container carrier transfer (2 × 380 g bottles)
- *   into Hoshizaki RT-120SNJ refrigerated worktop (3.0 °C)
- * - Severin SM 3587 Spuma 700 Plus heated drink service (76 g concentrate +
- *   210 g milk = 286 g at 65 °C)
- */
 export class BlackSesameCobotSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<BlackSesameCobotSample>(
@@ -356,12 +333,12 @@ export class BlackSesameCobotSimulationEngine {
     const evapTargetG = 12.0;
     const residueAndSpillG = 10.0;
     const cookedSlurryG = rawSlurryG - evapTargetG;
-    const blendedPreTopUpG = sesameTotalG + cookedSlurryG - residueAndSpillG; // 740 g
+    const blendedPreTopUpG = sesameTotalG + cookedSlurryG - residueAndSpillG;
     const targetStandardG = 760.0;
-    const waterTopUpTargetG = Math.max(0, targetStandardG - blendedPreTopUpG); // 20 g
+    const waterTopUpTargetG = Math.max(0, targetStandardG - blendedPreTopUpG);
     const concentratePerDrinkG = this.recipe.concentratePerDrinkG;
     const milkPerDrinkG = this.recipe.milkPerDrinkG;
-    const totalDrinkG = concentratePerDrinkG + milkPerDrinkG; // 286 g
+    const totalDrinkG = concentratePerDrinkG + milkPerDrinkG;
 
     let phase: BlackSesameCobotPhase = "grind-sesame";
     let stage =
@@ -432,7 +409,6 @@ export class BlackSesameCobotSimulationEngine {
       this.blenderBladeRad = 0;
       this.stirrerAngleRad = 0;
     } else if (at.id === "grind-sesame") {
-      // STAGE 1: Waring WSG60 4 × 55 g pulse grinding (0..12 s)
       phase = "grind-sesame";
       const u = clamp(at.progress, 0, 1);
       const rawIdx = Math.min(4, Math.floor(u * 4) + 1);
@@ -447,7 +423,6 @@ export class BlackSesameCobotSimulationEngine {
         ((grinderRpm * 2 * Math.PI) / 60) * this.dt * 0.08;
       sesameGroundG = Number((sesameTotalG * u).toFixed(1));
 
-      // Smooth cover lift between loads once cobot arrives
       if (t < 1.8) {
         const s = smoothstep(t / 1.8);
         coverLiftM = 0;
@@ -462,7 +437,6 @@ export class BlackSesameCobotSimulationEngine {
         } else if (loadU > 0.82) {
           liftFrac = smoothstep((loadU - 0.82) / 0.18);
         }
-        // Set cover back down smoothly at the end of load 4
         if (u > 0.94) {
           liftFrac *= 1 - smoothstep((u - 0.94) / 0.06);
         }
@@ -492,7 +466,6 @@ export class BlackSesameCobotSimulationEngine {
         this.recipe.roast === "refresh" ? "160 °C refreshed seeds · " : "";
       stage = `Waring WSG60 pulse load ${loadIndex}/4 (${(sesameTotalG / 4).toFixed(0)} g) · ${roastNote}${sesameGroundG.toFixed(0)} / ${sesameTotalG} g milled`;
     } else if (at.id === "cook-slurry") {
-      // STAGE 2: Cook 542 g sweet rice-flour slurry on hob & pour into Vitamix (12..24 s)
       phase = "cook-slurry";
       sesameGroundG = sesameTotalG;
       const u = clamp(at.progress, 0, 1);
@@ -514,7 +487,6 @@ export class BlackSesameCobotSimulationEngine {
         containerMassG = lerp(0, sesameTotalG, smoothstep(sub));
 
         if (sub < 0.32) {
-          // Release WSG cover and reach smoothly to Vitamix front enclosure handle
           const s = sub / 0.32;
           enclosureDoorAngleRad = 0;
           toolZUp = arcVec3(wsgCoverRestTcp, vitamixDoorClosedTcp, s, 0.14);
@@ -522,7 +494,6 @@ export class BlackSesameCobotSimulationEngine {
           fingerOpeningM = lerp(0.026, 0.008, smoothstep(s));
           holding = "none";
         } else if (sub < 0.74) {
-          // Swing Vitamix acoustic enclosure door open 0 -> 1.83 rad tracking handle 1:1
           const s = smoothstep((sub - 0.32) / 0.42);
           enclosureDoorAngleRad = lerp(0, 1.83, s);
           lidSeated = s < 0.7;
@@ -531,7 +502,6 @@ export class BlackSesameCobotSimulationEngine {
           fingerOpeningM = 0.008;
           holding = "grinder-bowl";
         } else {
-          // Release open Vitamix door handle and reach cleanly to slurry pan handle on hob
           const s = (sub - 0.74) / 0.26;
           enclosureDoorAngleRad = 1.83;
           lidSeated = false;
@@ -559,14 +529,12 @@ export class BlackSesameCobotSimulationEngine {
         );
         const maxPourTilt = 0.78;
         if (sub < 0.32) {
-          // Lift slurry pan smoothly from hob to above Vitamix mouth
           const s = sub / 0.32;
           panPosZUp = arcVec3(hobPanZUp, panPourStartPos, s, 0.08);
           panTiltRad = 0;
           slurryMassG = cookedSlurryG;
           containerMassG = sesameTotalG;
         } else if (sub < 0.78) {
-          // Tilt pan smoothly around its +X spout lip directly over Vitamix mouth
           const s = smoothstep((sub - 0.32) / 0.46);
           panTiltRad = lerp(0, maxPourTilt, s);
           panPosZUp = vesselOriginFromLip(
@@ -582,7 +550,6 @@ export class BlackSesameCobotSimulationEngine {
           slurryPourRateGS = s > 0.06 && s < 0.96 ? 110 : 0;
           containerMassG = sesameTotalG + pouredSlurryG;
         } else {
-          // Level pan and return it cleanly onto the hob surface
           const s = (sub - 0.78) / 0.22;
           const levelU = smoothstep(Math.min(1, s * 2.2));
           panTiltRad = lerp(maxPourTilt, 0, levelU);
@@ -604,7 +571,6 @@ export class BlackSesameCobotSimulationEngine {
         stage = `FR10 streaming ${cookedSlurryG.toFixed(0)} g cooked rice-flour slurry into Vitamix Advance container (${containerMassG.toFixed(0)} g)`;
       }
     } else if (at.id === "blend-standardize") {
-      // STAGE 3: Vitamix The Quiet One high-shear blending & 760 g standardization on Ohaus scale (24..38 s)
       phase = "blend-standardize";
       sesameGroundG = sesameTotalG;
       evaporatedG = evapTargetG;
@@ -614,7 +580,6 @@ export class BlackSesameCobotSimulationEngine {
       if (u < 0.55) {
         const sub = u / 0.55;
         if (sub < 0.16) {
-          // Release pan handle and reach to open Vitamix door handle
           const s = sub / 0.16;
           enclosureDoorAngleRad = 1.83;
           lidSeated = s > 0.5;
@@ -622,14 +587,12 @@ export class BlackSesameCobotSimulationEngine {
           wristPitchRad = lerp(0.42, -0.35, smoothstep(s));
           fingerOpeningM = lerp(0.026, 0.008, smoothstep(s));
         } else if (sub < 0.36) {
-          // Pull acoustic enclosure door shut 1.83 -> 0 rad
           const s = smoothstep((sub - 0.16) / 0.2);
           enclosureDoorAngleRad = lerp(1.83, 0, s);
           toolZUp = vitamixDoorHandleZUp(enclosureDoorAngleRad);
           wristPitchRad = lerp(-0.35, 0.35, s);
           fingerOpeningM = 0.008;
         } else {
-          // Retract safely to home hover while Vitamix blends at 14,500 RPM
           const parkU = smoothstep(Math.min(1, (sub - 0.36) / 0.25));
           enclosureDoorAngleRad =
             this.recipe.check === "enclosure-interlock" && sub > 0.45
@@ -661,21 +624,18 @@ export class BlackSesameCobotSimulationEngine {
         homogenization = 1.0;
 
         if (sub < 0.16) {
-          // Reach from home hover to closed Vitamix door handle
           const s = sub / 0.16;
           enclosureDoorAngleRad = 0;
           toolZUp = lerpVec3(homeParkZUp, vitamixDoorClosedTcp, smoothstep(s));
           wristPitchRad = lerp(0.55, 0.35, smoothstep(s));
           fingerOpeningM = lerp(0.028, 0.008, smoothstep(s));
         } else if (sub < 0.36) {
-          // Open Vitamix acoustic enclosure door 0 -> 1.83 rad
           const s = smoothstep((sub - 0.16) / 0.2);
           enclosureDoorAngleRad = lerp(0, 1.83, s);
           toolZUp = vitamixDoorHandleZUp(enclosureDoorAngleRad);
           wristPitchRad = lerp(0.35, -0.35, s);
           fingerOpeningM = 0.008;
         } else if (sub < 0.52) {
-          // Release door handle and grip Vitamix Advance container +X handle
           const s = (sub - 0.36) / 0.16;
           enclosureDoorAngleRad = 1.83;
           toolZUp = arcVec3(vitamixDoorOpenTcp, vitamixHomeHandleTcp, s, 0.04);
@@ -683,7 +643,6 @@ export class BlackSesameCobotSimulationEngine {
           fingerOpeningM = lerp(0.026, 0.006, smoothstep(s));
           holding = s > 0.8 ? "vitamix-container" : "none";
         } else if (sub < 0.78) {
-          // Lift actual Vitamix container cleanly onto Ohaus Ranger 3000 scale pan
           const s = (sub - 0.52) / 0.26;
           enclosureDoorAngleRad = 1.83;
           containerPosZUp = arcVec3(
@@ -701,7 +660,6 @@ export class BlackSesameCobotSimulationEngine {
           fingerOpeningM = 0.006;
           holding = "vitamix-container";
         } else {
-          // Seated on Ohaus scale pan during water top-up standardization
           enclosureDoorAngleRad = 1.83;
           containerPosZUp = G.scalePanZUp;
           toolZUp = vitamixScaleHandleTcp;
@@ -743,7 +701,6 @@ export class BlackSesameCobotSimulationEngine {
         }
       }
     } else if (at.id === "cold-carrier-transfer") {
-      // STAGE 4: Fill 2 × 380 g bottles & FAIRINO FR10 cold-carrier transfer into Hoshizaki RT-120SNJ (38..48 s)
       phase = "cold-carrier-transfer";
       sesameGroundG = sesameTotalG;
       evaporatedG = evapTargetG;
@@ -769,7 +726,6 @@ export class BlackSesameCobotSimulationEngine {
       ];
 
       if (u < 0.2) {
-        // Return Vitamix container from scale back to blender base while filling carrier bottles
         const s = u / 0.2;
         bottleAMassG = Number((380 * smoothstep(s)).toFixed(1));
         bottleBMassG = Number((380 * smoothstep(s)).toFixed(1));
@@ -794,7 +750,6 @@ export class BlackSesameCobotSimulationEngine {
         stage =
           "Bottling 2 × 380 g released concentrate lots (bottle-a, bottle-b) into covered cold-container carrier";
       } else if (u < 0.34) {
-        // Reach smoothly over bench front edge down to Hoshizaki right door handle (no yaw flip!)
         const s = (u - 0.2) / 0.14;
         bottleAMassG = 380;
         bottleBMassG = 380;
@@ -818,7 +773,6 @@ export class BlackSesameCobotSimulationEngine {
         stage =
           "FR10 reaching over front edge to unlatch Hoshizaki RT-120SNJ right door";
       } else if (u < 0.46) {
-        // Swing Hoshizaki right door open 0 -> 1.28 rad tracking handle arc
         const s = smoothstep((u - 0.34) / 0.12);
         bottleAMassG = 380;
         bottleBMassG = 380;
@@ -828,7 +782,6 @@ export class BlackSesameCobotSimulationEngine {
         fingerOpeningM = 0.008;
         stage = "Opening Hoshizaki RT-120SNJ right door (3.0 °C cold shelf)";
       } else if (u < 0.58) {
-        // Rise clear of door & bench edge and grip cold carrier handle arch on bench
         const s = (u - 0.46) / 0.12;
         bottleAMassG = 380;
         bottleBMassG = 380;
@@ -847,7 +800,6 @@ export class BlackSesameCobotSimulationEngine {
         holding = s > 0.9 ? "cold-carrier" : "none";
         stage = "FR10 grasping covered cold-container carrier (2 × 380 g)";
       } else if (u < 0.82) {
-        // Lift cold carrier clear of bench front edge, lower in front of fridge, tuck onto upper shelf
         const s = (u - 0.58) / 0.24;
         bottleAMassG = 380;
         bottleBMassG = 380;
@@ -880,7 +832,6 @@ export class BlackSesameCobotSimulationEngine {
         storedInRefrigerator = s >= 0.9;
         stage = `FR10 transferring covered cold-container carrier (760 g) into Hoshizaki RT-120SNJ shelf (${cabinetTempC.toFixed(1)} °C)`;
       } else {
-        // Back straight out from shelf, close Hoshizaki right door, rise cleanly above bench
         const s = (u - 0.82) / 0.18;
         bottleAMassG = 380;
         bottleBMassG = 380;
@@ -910,7 +861,6 @@ export class BlackSesameCobotSimulationEngine {
           "Cold carrier seated on Hoshizaki 3.0 °C shelf · closing door & clearing workzone";
       }
     } else {
-      // STAGE 5: Severin SM 3587 Spuma 700 Plus heated drink service: 76 g concentrate + 210 g milk = 286 g at 65 °C (48..60 s)
       const u = clamp(at.progress, 0, 1);
       phase = u >= 1.0 ? "completed" : "heated-mixer-service";
       sesameGroundG = sesameTotalG;
@@ -950,7 +900,6 @@ export class BlackSesameCobotSimulationEngine {
         servedCupG = 0;
 
         if (u < 0.22) {
-          // Travel smoothly above bench to hover above Severin handle
           const s = u / 0.22;
           toolZUp = arcVec3(carrierFrontHighTcp, severinWaitTcp, s, 0.1);
           wristPitchRad = lerp(1.46, 0.55, smoothstep(s));
@@ -963,7 +912,6 @@ export class BlackSesameCobotSimulationEngine {
           fingerOpeningM = 0.026;
           holding = "none";
         } else {
-          // Lower straight onto Severin jug +X handle and close fingers cleanly
           const s = smoothstep((u - 0.56) / 0.12);
           toolZUp = lerpVec3(severinWaitTcp, severinHomeHandleTcp, s);
           wristYawRad = -Math.PI / 2;
@@ -992,7 +940,6 @@ export class BlackSesameCobotSimulationEngine {
           servedCupG = 0;
           drinkMassG = totalDrinkG;
         } else if (pourU < 0.78) {
-          // Tilt Severin jug so -X spout tips down into service cup
           const s = smoothstep((pourU - 0.26) / 0.52);
           jugTiltRad = lerp(0, maxJugTilt, s);
           jugPosZUp = vesselOriginFromLip(
@@ -1007,7 +954,6 @@ export class BlackSesameCobotSimulationEngine {
           );
           drinkPourRateGS = s > 0.06 && s < 0.96 ? 95 : 0;
         } else {
-          // Level jug and set back onto Severin base
           const s = (pourU - 0.78) / 0.22;
           const levelU = smoothstep(Math.min(1, s * 2.2));
           jugTiltRad = lerp(maxJugTilt, 0, levelU);

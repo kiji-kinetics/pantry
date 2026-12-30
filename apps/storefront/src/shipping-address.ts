@@ -27,7 +27,6 @@ export type ShippingCountryCopy = Readonly<{
   noServices: string;
   postalLabel: string;
   postalInputMode: "numeric" | undefined;
-  /** An HTML pattern; absent where postal codes have letters. */
   postalPattern: string | undefined;
   postalHint: string;
 }>;
@@ -42,10 +41,6 @@ export function parseShippingCountry(
     : undefined;
 }
 
-/**
- * The delivery countries to offer: Japan and Singapore first, then every
- * country with a published service, by name, and the current choice.
- */
 export function shippingCountryOptions(
   catalog: CommerceBuyerCatalogV1,
   current: ShippingCountryCode,
@@ -185,7 +180,6 @@ export function shippingAddressForCountry(
   }
 }
 
-/** The address as its country writes it, one part on each line. */
 export function shippingAddressLines(
   address: ShippingAddressDraft,
 ): readonly string[] {
@@ -318,7 +312,6 @@ function postalCodeIsValid(address: ShippingAddressDraft): boolean {
 }
 
 export function focusFirstInvalidField(form: HTMLFormElement): void {
-  // A fieldset with an invalid field is invalid too, and takes no focus.
   form
     .querySelector<HTMLElement>(":is(input, select, textarea):invalid")
     ?.focus();

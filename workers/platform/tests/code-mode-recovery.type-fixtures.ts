@@ -29,7 +29,6 @@ declare const pending: Extract<
   { kind: "pending_settlement" }
 >;
 
-// A lease is confirmed only by the owners of the reservation.
 // @ts-expect-error A hand-written object is not a confirmed rebind.
 const forgedConfirmation: ConfirmedCodeModeLeaseRebind = {
   executionId: "cmx-1",
@@ -134,7 +133,6 @@ void [
   startedWithoutContinuation,
 ];
 
-// A released execution names what each owner holds. A deferred one does not.
 // @ts-expect-error A release names the reservation state of both owners.
 const halfRelease: CodeModeExecutionRelease = {
   kind: "released",
@@ -156,7 +154,6 @@ declare const deferredRelease: Extract<
 const closesDeferred: Parameters<typeof markCodeModeExecutionReleased>[2] =
   deferredRelease;
 
-// A script starts only after its admission says that the catalog is the same.
 // @ts-expect-error An admitted execution states if it may run.
 const admittedWithoutDecision: HarnessCodeModeAdmittedExecution = {
   executionId: "cmx-1",

@@ -57,10 +57,6 @@ export async function settleActorExecution<Value>(
   }
 }
 
-/**
- * False while this Organisation actor exports its state for a move. The
- * Actor's own record says so, with no read of D1.
- */
 export function organisationExecutionAdmissionOpen(sql: SqlStorage): boolean {
   return (
     sql.exec("SELECT 1 FROM state_object_policy_export_barrier").toArray()

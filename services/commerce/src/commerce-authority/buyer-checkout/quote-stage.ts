@@ -26,9 +26,6 @@ import type {
 } from "./types.ts";
 import { BuyerCartStage } from "./cart-stage.ts";
 
-/**
- * Stage 3 of a buyer checkout: the quoted and recoverable checkout reads.
- */
 export abstract class BuyerQuoteStage extends BuyerCartStage {
   readBuyerQuotedCheckout(
     merchantId: string,
@@ -62,8 +59,6 @@ export abstract class BuyerQuoteStage extends BuyerCartStage {
       : toBuyerQuotedShippingCheckout(checkout);
   }
 
-  // The session's checkout while its quote, with lines and the fulfillment,
-  // has not expired.
   #liveQuote(
     merchantId: string,
     checkoutId: string,
@@ -160,8 +155,6 @@ export abstract class BuyerQuoteStage extends BuyerCartStage {
             claims.merchantId,
             checkout.checkoutId,
           );
-    // A checkout that expired quoted: it had no payment, or the buyer ended
-    // one before and then let the quote lapse.
     if (
       checkout.lifecycle.state === "expired" &&
       paymentAttempt?.binding.quoteDigest !==

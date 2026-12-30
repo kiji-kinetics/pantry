@@ -1,11 +1,7 @@
-// The holder of a card and the one-time question of Sous Chef for a missing
-// receipt (Plan 110 phase 7). Books owns `books_card_holder` and
-// `books_receipt_ask`; the lines themselves are in the engine.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { MemberMessageChannel } from "@kiji-kinetics/conversation/member-message";
 
-/** The holder of each card that has one, by the card's sub-account. */
 export async function readCardHolders(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -19,10 +15,6 @@ export async function readCardHolders(
   return new Map(rows.results.map((row) => [row.subAccountCode, row.userId]));
 }
 
-/**
- * Sets or clears the holder of a card. The same holder again writes
- * nothing; the answer says whether the holder changed.
- */
 export async function writeCardHolder(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -60,16 +52,13 @@ export async function writeCardHolder(
   return (written.meta.changes ?? 0) > 0;
 }
 
-/** Sous Chef's question for the receipt of one line. */
 export type ReceiptAsk = Readonly<{
   lineId: string;
-  /** The holder of the card; null asked the admins and the owner. */
   askedUserId: string | null;
   channel: MemberMessageChannel;
   askedAt: number;
 }>;
 
-/** The questions of the lines that have one. */
 export async function readReceiptAsks(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -87,7 +76,6 @@ export async function readReceiptAsks(
   return new Map(rows.results.map((row) => [row.lineId, row]));
 }
 
-/** The lines that Sous Chef asked one member about. */
 export async function readLinesAskedOf(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -102,10 +90,6 @@ export async function readLinesAskedOf(
   return new Set(rows.results.map((row) => row.lineId));
 }
 
-/**
- * Keeps the questions of a message that went out: one row for each line.
- * A line that has one keeps its first.
- */
 export async function markReceiptAsks(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

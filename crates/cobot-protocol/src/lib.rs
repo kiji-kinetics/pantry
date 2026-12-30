@@ -1,8 +1,3 @@
-//! The controller protocol of Plan 24 (part B): JSON lines over TCP, one
-//! connection for each device. The shop gateway's `cobot` adapter
-//! (`crates/shop-gateway`) sends `DeviceOp` lines and reads `ControllerEvent`
-//! lines. The controller simulator (`crates/bakery-native/controller`) does
-//! the reverse. Both sides use these types, so the wire has one definition.
 #![deny(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
@@ -16,7 +11,6 @@ pub enum Station {
 }
 
 impl Station {
-    /// The shelves of the default layout.
     pub fn shelves(self) -> u8 {
         match self {
             Station::ColdRack | Station::CoolingRack => 12,
@@ -32,8 +26,6 @@ pub struct Place {
     pub shelf: u8,
 }
 
-/// A named task. The gateway passes it to the controller as it is; it never
-/// holds joint angles, speeds or safety settings.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(
     tag = "kind",
@@ -64,14 +56,11 @@ pub enum TaskState {
 }
 
 impl TaskState {
-    /// The device has not ended the task.
     pub fn is_open(self) -> bool {
         matches!(self, TaskState::Accepted | TaskState::Running)
     }
 }
 
-/// A controller's task state. `unknown` answers a `status` for a task that
-/// the controller never saw.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ControllerTaskState {
@@ -84,7 +73,6 @@ pub enum ControllerTaskState {
 }
 
 impl ControllerTaskState {
-    /// The task state, or None when the controller has no record.
     pub fn known(self) -> Option<TaskState> {
         match self {
             ControllerTaskState::Accepted => Some(TaskState::Accepted),
@@ -128,7 +116,6 @@ pub enum RunState {
     Estop,
 }
 
-/// A pause, a resume or a stop of one device.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ControlOp {
@@ -144,8 +131,6 @@ pub enum ControlOutcome {
     Refused,
 }
 
-/// The state of a move that the controller ran from its own script (shadow
-/// mode, Plan 24 S5).
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ObservedState {
@@ -154,8 +139,6 @@ pub enum ObservedState {
     Failed,
 }
 
-/// The fault codes of the simulator. A real controller can send other codes;
-/// the `fault` event carries the code as text.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum FaultCode {
@@ -167,7 +150,6 @@ pub enum FaultCode {
 }
 
 impl FaultCode {
-    /// The code on the wire.
     pub fn code(self) -> &'static str {
         match self {
             FaultCode::Estop => "ESTOP",
@@ -197,12 +179,10 @@ pub struct Capability {
     pub revision: u32,
 }
 
-/// The device in a controller's `hello`.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControllerDevice {
     pub source_key: String,
-    /// `cobot` or `appliance`.
     pub kind: String,
     pub model: String,
     pub serial: Option<String>,
@@ -210,7 +190,6 @@ pub struct ControllerDevice {
     pub capabilities: Vec<Capability>,
 }
 
-/// One line from the gateway on a device connection.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(
     tag = "op",
@@ -250,8 +229,6 @@ impl From<ControlOp> for DeviceOp {
     }
 }
 
-/// One line from a controller. Each line has the device's `sequence`, which
-/// only rises, and its monotonic `clockMs`.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(
     tag = "event",
@@ -313,7 +290,6 @@ pub enum ControllerEvent {
 }
 
 impl ControllerEvent {
-    /// The device's sequence and clock on this line.
     pub fn stamp(&self) -> (u64, u64) {
         match self {
             ControllerEvent::Hello {

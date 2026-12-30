@@ -66,7 +66,6 @@
   line-height: 1.45;
 }
 
-/* The drawer is narrow: the button goes under the request text. */
 .permission-requests-drawer .permission-request-queue-list > li {
   grid-template-columns: auto minmax(0, 1fr);
   padding: var(--pantry-space-4);

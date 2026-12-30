@@ -73,11 +73,6 @@ export function matchBakeryRunArtifactRoute(
   };
 }
 
-/**
- * A person prepares a run and stages its artifacts before a save publishes
- * it; anyone who can read the Organisation reads the artifacts of a
- * published run.
- */
 export async function handleBakeryRunArtifactRoute(
   request: Request,
   env: Env,

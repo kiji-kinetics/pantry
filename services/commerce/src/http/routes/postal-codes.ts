@@ -9,7 +9,6 @@ import type { CommercePostalCodeV1 } from "@kiji-kinetics/commerce-client";
 
 import { jsonResponse } from "../responses.ts";
 
-/** The postal code files in the assets of the Worker. */
 export function assetPostalCodes(
   assets: Readonly<{ fetch(request: Request): Promise<Response> }> | undefined,
 ): PostalCodeReader | undefined {
@@ -25,7 +24,6 @@ export function assetPostalCodes(
   };
 }
 
-/** The places of a postal code of Japan: public data, so no session. */
 export async function postalCodeRoute(
   postalCodes: PostalCodeReader | undefined,
   route: Readonly<{ postalCode: string }>,

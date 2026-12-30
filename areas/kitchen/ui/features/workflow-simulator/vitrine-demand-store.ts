@@ -1,6 +1,3 @@
-// The customer demand of the Simulator: the rush preset, the edits of the
-// orders and the view options. The page owns it. A vitrine query of the
-// simulation package takes `vitrineDemand()` as a parameter.
 import { moveStoredValue } from "@kiji-kinetics/std";
 import {
   CAFE_BEVERAGE_ROTATION,
@@ -22,12 +19,10 @@ import {
   type VitrineRushPresetId,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 
-// The browser keeps the simulator's custom vitrine orders under this key.
 const VITRINE_CUSTOM_ORDERS_STORAGE_KEY =
   "pantry.kitchen.vitrineCustomOrders.v1";
 const VITRINE_CUSTOM_ORDERS_ORG_PREFIX =
   "pantry.kitchen.vitrineCustomOrders.v2:";
-// The key before the product names changed; its value moves one time.
 const RENAMED_VITRINE_CUSTOM_ORDERS_STORAGE_KEY =
   "pantry.bakeryos.vitrineCustomOrders.v1";
 
@@ -39,7 +34,6 @@ function vitrineStorageKey(): string {
     : `${VITRINE_CUSTOM_ORDERS_ORG_PREFIX}${encodeURIComponent(activeVitrineOrganisationId)}`;
 }
 
-/** The stored custom orders, or null when the browser keeps none. */
 function readStoredVitrineOrders(): string | null {
   if (typeof globalThis.localStorage === "undefined") return null;
   if (activeVitrineOrganisationId === null) {
@@ -52,7 +46,6 @@ function readStoredVitrineOrders(): string | null {
   return globalThis.localStorage.getItem(vitrineStorageKey());
 }
 
-/** Stores the custom orders, or removes them when `json` is null. */
 function writeStoredVitrineOrders(json: string | null): void {
   if (typeof globalThis.localStorage === "undefined") return;
   const key = vitrineStorageKey();
@@ -107,9 +100,7 @@ function saveCustomVitrineOrdersToStorage(): void {
       payload[p] = { overrides, added };
     }
     writeStoredVitrineOrders(hasAny ? JSON.stringify(payload) : null);
-  } catch {
-    // Ignore storage quota or access errors in restricted environments
-  }
+  } catch {}
 }
 
 function loadCustomVitrineOrdersFromStorage(): void {
@@ -146,14 +137,11 @@ function loadCustomVitrineOrdersFromStorage(): void {
         );
       }
     }
-  } catch {
-    // Ignore malformed storage entries
-  }
+  } catch {}
 }
 
 loadCustomVitrineOrdersFromStorage();
 
-/** Scopes custom vitrine order edits to the active workspace organisation. */
 export function setVitrineDemandOrganisation(
   organisationId: string | null,
 ): void {
@@ -177,9 +165,7 @@ export function setVitrineDemandOrganisation(
   for (const listener of vitrineRushListeners) {
     try {
       listener();
-    } catch {
-      // Keep remaining subscribers intact.
-    }
+    } catch {}
   }
 }
 
@@ -189,9 +175,7 @@ function notifyVitrineDemandListeners(): void {
   for (const listener of vitrineRushListeners) {
     try {
       listener();
-    } catch {
-      // Keep remaining subscribers and caller execution intact
-    }
+    } catch {}
   }
 }
 
@@ -380,9 +364,7 @@ function emitVitrineDemandHistory(
   for (const listener of vitrineDemandHistoryListeners) {
     try {
       listener(event);
-    } catch {
-      // Keep remaining listeners intact
-    }
+    } catch {}
   }
 }
 
@@ -861,7 +843,6 @@ export function subscribeVitrineRushPreset(listener: () => void): () => void {
   };
 }
 
-/** The demand of a rush preset, as a vitrine query reads it. */
 export function vitrineDemand(
   preset: VitrineRushPresetId = activeVitrineRushPreset,
 ): VitrineDemand {

@@ -1,9 +1,3 @@
-// The translations of a menu's text (Plan 103). A translation is a sibling
-// key of its source key in the same Yjs map: `title@ja` beside `title`. Its
-// value is one record: the text, the digest of the source text that it
-// translates and who wrote it. A later write replaces the whole record, so
-// the text and its digest always agree. The menu draft and the menu boards
-// share this module.
 import {
   hasExactKeys,
   isRecord,
@@ -18,25 +12,16 @@ import {
 } from "@kiji-kinetics/std/language";
 import * as Y from "yjs";
 
-/** Who wrote a translation: a person, or Sous Chef for a person. */
 export type MenuTranslationAuthor = "person" | "agent";
 
-/** One translation of one source text. */
 export type MenuTranslation = Readonly<{
   text: string;
-  /** The SHA-256 digest of the source text that `text` translates. */
   sourceDigest: string;
   by: MenuTranslationAuthor;
 }>;
 
-/**
- * `current`: the translation translates the source text as it is now.
- * `outdated`: a person changed the source text after the translation.
- * `missing`: the field has no translation in that language.
- */
 export type MenuTranslationState = "current" | "outdated" | "missing";
 
-/** The translations of one record's text fields, by language and field. */
 export type MenuTranslations<Field extends string> = Readonly<
   Partial<Record<MenuLanguage, Readonly<Partial<Record<Field, MenuTranslation>>>>>
 >;
@@ -45,7 +30,6 @@ export function translationKey(field: string, language: MenuLanguage): string {
   return `${field}@${language}`;
 }
 
-/** The field and language of a translation key; null for any other key. */
 export function parseTranslationKey(
   key: string,
 ): Readonly<{ field: string; language: MenuLanguage }> | null {
@@ -69,7 +53,6 @@ export function newTranslation(
   return { text, sourceDigest: sourceDigest(source), by };
 }
 
-/** A stored translation, when its text passes `validText`. */
 export function parseMenuTranslation(
   value: unknown,
   validText: (text: unknown) => boolean,
@@ -97,10 +80,6 @@ export function translationState(
     : "outdated";
 }
 
-/**
- * The text that a reader of a language sees: the current translation, or
- * the source text when the translation is missing or outdated (Plan 103 D6).
- */
 export function translatedText(
   source: string,
   translation: MenuTranslation | undefined,
@@ -111,11 +90,6 @@ export function translatedText(
     : source;
 }
 
-/**
- * The translations of a record's fields in the menu's languages, in the
- * order of `languages` and `fields`. A key for a language that the menu no
- * longer has stays in the document and reads as nothing.
- */
 export function readTranslations<Field extends string>(
   record: Y.Map<unknown>,
   fields: readonly Field[],
@@ -140,10 +114,6 @@ export function readTranslations<Field extends string>(
   return result;
 }
 
-/**
- * Writes one translation, or deletes it for an empty text. `source` is the
- * source text now, so the digest names what the text translates.
- */
 export function writeTranslation(
   record: Y.Map<unknown>,
   field: string,
@@ -157,7 +127,6 @@ export function writeTranslation(
   else record.set(key, newTranslation(source, text, by));
 }
 
-/** Whether every key of a record is a known key or a valid translation. */
 export function hasOnlyKnownKeys(
   record: Y.Map<unknown>,
   known: readonly string[],
@@ -177,7 +146,6 @@ export function hasOnlyKnownKeys(
   return true;
 }
 
-/** The stored translation languages: unique, at most three, not the source. */
 export function parseMenuLanguageList(
   value: unknown,
   sourceLanguage: MenuLanguage | null,
@@ -196,13 +164,6 @@ export function parseMenuLanguageList(
   return languages;
 }
 
-/**
- * Moves the text of each translatable field when the source language
- * changes. A translation in the new source language becomes the source text,
- * and the old source text becomes the translation in the old language. A
- * field with no translation keeps its source text, now also kept as the
- * translation in the old language, so that no reader loses a text.
- */
 export function swapSourceLanguage(
   record: Y.Map<unknown>,
   fields: readonly string[],
@@ -232,7 +193,6 @@ export function swapSourceLanguage(
   }
 }
 
-/** Deletes the translations of the languages that a menu no longer has. */
 export function deleteTranslations(
   record: Y.Map<unknown>,
   keep: readonly MenuLanguage[],
@@ -243,10 +203,6 @@ export function deleteTranslations(
   }
 }
 
-/**
- * The translations of a snapshot that crossed JSON, for `fields`; null when
- * the value is not a translations object. The order of the JSON keys stays.
- */
 export function parseMenuTranslationsJson<Field extends string>(
   value: unknown,
   fields: readonly Field[],

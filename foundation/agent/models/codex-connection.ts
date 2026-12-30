@@ -63,15 +63,11 @@ import {
   type ChatGptAgentSignIn,
 } from "./chatgpt-agent-oauth";
 
-/** How long a person has to finish a sign-in. */
 const AUTHORIZATION_TTL_MS = 15 * 60 * 1000;
-/** A token that expires sooner than this is refreshed before its use. */
 const ACCESS_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const REFRESH_LEASE_MS = 60_000;
 const REFRESH_WAIT_MS = 30_000;
-/** A sign-in that has not refreshed for this long refreshes at the cron. */
 const WEEKLY_REFRESH_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-/** One cron run refreshes at most this many sign-ins in each database. */
 const WEEKLY_REFRESH_BATCH = 50;
 
 type CodexActionRequiredReason =
@@ -80,12 +76,6 @@ type CodexActionRequiredReason =
   | "device_authorization_unavailable"
   | "account_unavailable";
 
-/**
- * The sign-in that a connection holds. `codex_device` is the Codex CLI
- * sign-in that calls chatgpt.com (Plan 72). `chatgpt_agent` is "Sign in with
- * ChatGPT", which calls api.openai.com (Plan 74B). The Vault handle kind of
- * the profile names it, so no D1 column is needed while both exist.
- */
 export type ChatGptSignInKind = "codex_device" | "chatgpt_agent";
 
 export type OrganisationCodexConnection =
@@ -130,14 +120,8 @@ type StoredCodexConnection = Exclude<
 
 type CodexAuthorizationAttempt = {
   readonly attemptId: CodexAuthorizationAttemptId;
-  /**
-   * `device_code`: the person types `userCode` at OpenAI, and Pantry polls.
-   * `pasted_callback`: the person opens `verificationUrl`, approves, and
-   * pastes the address of the callback page into Portal.
-   */
   readonly method: "device_code" | "pasted_callback";
   readonly verificationUrl: string;
-  /** Null for the pasted-callback sign-in, which has no code to type. */
   readonly userCode: string | null;
   readonly expiresAt: number;
 };
@@ -186,33 +170,25 @@ type AttemptRow = {
   readonly expiresAt: unknown;
 };
 
-/** The connection a Session pinned: its revision and profile generation. */
 type ChatGptConnectionPin = Readonly<{
   revision: number;
   generation: number;
 }>;
 
-/**
- * `keys` holds the vault roots and the model exit Worker, which sends each
- * request to OpenAI (Plan 73).
- */
 type ConnectionContext = Readonly<{
   scope: OrganisationExecutionScope;
   keys: CredentialVaultBindings & ModelExitBinding;
 }>;
 
-/** The Vault handle kinds of each sign-in's profile and open attempt. */
 const CODEX_PROFILE_HANDLE_KIND = "vault:codex_auth_profile:";
 const CODEX_DEVICE_HANDLE_KIND = "vault:codex_device_authorization:";
 const AGENT_PROFILE_HANDLE_KIND = "vault:chatgpt_agent_profile:";
 const AGENT_SIGN_IN_HANDLE_KIND = "vault:chatgpt_agent_sign_in:";
 
-/** The tokens of one connection, with the sign-in that issued them. */
 type ChatGptSignInProfile =
   | Readonly<{ kind: "codex_device"; profile: ChatGptAuthProfile }>
   | Readonly<{ kind: "chatgpt_agent"; profile: ChatGptAgentProfile }>;
 
-/** What an open sign-in waits for. */
 type AttemptSecret =
   | Readonly<{ kind: "device_code"; device: ChatGptDeviceAuthorization }>
   | Readonly<{ kind: "pasted_callback"; signIn: ChatGptAgentSignIn }>;
@@ -236,10 +212,6 @@ export async function readOrganisationCodexConnection(input: {
   });
 }
 
-/**
- * The ChatGPT plan's allowance as the latest model response reported it, for
- * the chat's usage menu. Null when ChatGPT is not signed in.
- */
 export async function readChatGptAllowance(input: {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
@@ -256,10 +228,6 @@ export async function readChatGptAllowance(input: {
     : null;
 }
 
-/**
- * The connection as Portal and the model route see it. With `reconcile`, an
- * open device-code sign-in polls the authorization server once.
- */
 export async function readOrganisationCodexConnectionAtScope(input: {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
@@ -315,11 +283,6 @@ export async function readOrganisationCodexConnectionAtScope(input: {
   return storedConnection(scope, input.now);
 }
 
-/**
- * The connection as it is stored, for a read that changes nothing: it opens no
- * secret and it closes no old sign-in. `signInOpen` says that a person still
- * has a sign-in to finish.
- */
 export async function readStoredCodexConnection(
   input: Readonly<{ scope: OrganisationExecutionScope; now: number }>,
 ): Promise<
@@ -367,14 +330,6 @@ async function storedConnection(
     : parseConnectionRow(scope.organisationId, row, now);
 }
 
-/**
- * Start a ChatGPT sign-in. Portal starts "Sign in with ChatGPT" (Plan 74B):
- * the person opens the address, approves Pantry at OpenAI, and pastes the
- * address of the callback page into Portal. A later sign-in of the
- * organisation reuses its issued client and host id, so OpenAI skips the
- * consent screen. The Codex device-code sign-in (Plan 72) stays until one
- * production turn passes on the new route; Portal no longer starts it.
- */
 export async function startOrganisationCodexAuthorization(input: {
   readonly env: Env;
   readonly organisationId: OrganisationId;
@@ -479,7 +434,6 @@ export async function startOrganisationCodexAuthorization(input: {
   );
 }
 
-/** What a new sign-in waits for: a device code, or the pasted address. */
 async function startAttemptSecret(
   scope: OrganisationExecutionScope,
   env: Env,
@@ -533,11 +487,6 @@ function attemptOf(
       };
 }
 
-/**
- * Finish "Sign in with ChatGPT" with the callback address that the person
- * pasted. An address that is not this sign-in's callback leaves the sign-in
- * open for another paste. A refusal at OpenAI ends it.
- */
 export async function completeOrganisationChatGptSignIn(input: {
   readonly env: Env;
   readonly organisationId: OrganisationId;
@@ -603,7 +552,6 @@ export async function completeOrganisationChatGptSignIn(input: {
   );
   if (!exchanged.ok) {
     switch (exchanged.error.code) {
-      // The code may still be unused: the person can paste it again.
       case "chatgpt_oauth_provider_unavailable":
         return { ok: false, error: { code: "codex_sign_in_unavailable" } };
       case "chatgpt_oauth_scope_missing":
@@ -642,10 +590,6 @@ export async function completeOrganisationChatGptSignIn(input: {
   );
 }
 
-/**
- * End a sign-in that OpenAI refused. A second paste of the same address may
- * have connected first; then the connection is the answer.
- */
 async function endFailedSignIn(
   scope: OrganisationExecutionScope,
   env: Env,
@@ -757,12 +701,6 @@ export async function disconnectOrganisationCodex(input: {
   };
 }
 
-/**
- * The access token of the connection that a Session pinned. A token that
- * expires within five minutes is refreshed first. OpenAI rotates the refresh
- * token at each exchange, so only the request that claims the refresh lease
- * exchanges it; the others wait for its result.
- */
 export async function resolveOrganisationChatGptAccessToken(
   context: ConnectionContext,
   pin: ChatGptConnectionPin,
@@ -773,10 +711,6 @@ export async function resolveOrganisationChatGptAccessToken(
     : profile;
 }
 
-/**
- * Which sign-in the pinned connection holds, from its row alone. Null when
- * the row no longer matches the pin; the token read then fails as well.
- */
 export async function readOrganisationChatGptSignIn(
   scope: OrganisationExecutionScope,
   pin: ChatGptConnectionPin,
@@ -789,12 +723,6 @@ export async function readOrganisationChatGptSignIn(
     : null;
 }
 
-/**
- * Store what one model response says about the allowance. A token that
- * chatgpt.com rejects asks for a new sign-in. For "Sign in with ChatGPT",
- * OpenAI asks agents to sign in again only after a refused refresh, so a
- * rejected token waits for its next refresh to decide (Plan 74B).
- */
 export async function recordOrganisationChatGptResponse(
   context: ConnectionContext,
   pin: ChatGptConnectionPin,
@@ -845,15 +773,6 @@ async function resolveChatGptProfile(
   );
 }
 
-/**
- * Refresh each ChatGPT sign-in that has not refreshed for a week, also when
- * no turn uses it. A turn refreshes only near access-token expiry, and OpenAI
- * publishes no refresh-token lifetime. `verified_at` records the last sign-in
- * or refresh, so the due check reads no Vault secret. Only an active
- * Organisation refreshes: an archived one keeps its sign-in for the 30 days
- * before its purge, and Pantry does not use the person's ChatGPT account for
- * it.
- */
 export async function runWeeklyChatGptLoginRefresh(
   env: Env,
   now: number,
@@ -915,7 +834,6 @@ async function refreshWeekOldLogin(
   if (!(await context.scope.isActive()))
     return { ok: false, error: { code: "organisation_placement_conflict" } };
   const pinned = await readPinnedProfile(context, pin);
-  // A turn signed in again, or refreshed after the due read: nothing is due.
   if (!pinned.ok)
     return pinned.error.code === "codex_connection_invalid"
       ? { ok: true, value: undefined }
@@ -933,11 +851,6 @@ async function refreshWeekOldLogin(
     : refreshed;
 }
 
-/**
- * The pinned connection row and its profile. A refresh that publishes
- * between the row read and the Vault read revokes the handle that the row
- * named, so the read starts again one time.
- */
 async function readPinnedProfile(
   context: ConnectionContext,
   pin: ChatGptConnectionPin,
@@ -966,10 +879,6 @@ async function readPinnedProfile(
     : readPinnedProfile(context, pin, true);
 }
 
-/**
- * Claim the refresh lease and exchange the refresh token one time. Null
- * means that another request holds the lease or changed the connection.
- */
 async function refreshUnderLease(
   context: ConnectionContext,
   pin: ChatGptConnectionPin,
@@ -1005,8 +914,6 @@ async function refreshUnderLease(
     profile,
   );
   if (refreshed === null) {
-    // An exchange can consume the refresh token even if its answer is lost.
-    // Ask for a new sign-in instead of repeating an uncertain exchange.
     await scope.database
       .prepare(
         `UPDATE organisation_codex_connection
@@ -1070,11 +977,6 @@ async function refreshUnderLease(
   return { ok: true, value: refreshed };
 }
 
-/**
- * One refresh exchange; null when OpenAI refused it. The Codex device
- * sign-in does not refresh: when its token expires, the person signs in with
- * ChatGPT again.
- */
 async function refreshSignInProfile(
   providerFetch: typeof fetch,
   current: ChatGptSignInProfile,
@@ -1153,10 +1055,6 @@ async function waitForRefresh(
   return { ok: false, error: { code: "codex_connection_invalid" } };
 }
 
-/**
- * A lease whose holder did not publish may have consumed the refresh token.
- * Nobody repeats that exchange; the connection asks for a new sign-in.
- */
 async function abandonRefresh(
   context: ConnectionContext,
   pin: ChatGptConnectionPin,
@@ -1189,7 +1087,6 @@ async function writeAllowance(
   observed: Readonly<{ planType: string | null; allowance: CodexAllowance }>,
   now: number,
 ): Promise<void> {
-  // Usage percentages describe included allowance; OpenAI also supports credits.
   await scope.database
     .prepare(
       `UPDATE organisation_codex_connection
@@ -1281,7 +1178,6 @@ function tokenFresh(profile: ChatGptSignInProfile): boolean {
   );
 }
 
-/** The sign-in of a connection row, from the kind of its profile handle. */
 function signInOfRow(row: ConnectionRow): ChatGptSignInKind {
   return typeof row.authProfileHandle === "string" &&
     row.authProfileHandle.startsWith(AGENT_PROFILE_HANDLE_KIND)
@@ -1289,11 +1185,6 @@ function signInOfRow(row: ConnectionRow): ChatGptSignInKind {
     : "codex_device";
 }
 
-/**
- * The issued client, host id and ID token of the organisation's current
- * "Sign in with ChatGPT" profile, for its next sign-in. Null when the
- * organisation has none, so OpenAI registers a new client.
- */
 async function readAgentSignInReuse(
   context: ConnectionContext,
 ): Promise<ChatGptAgentReuse | null> {
@@ -1331,14 +1222,12 @@ async function reconcileAttempt(
     return { ok: false, error: { code: "codex_authorization_not_found" } };
   const secret = await resolveAttemptSecret(scope, env, organisationId, row);
   if (!secret.ok) return secret;
-  // A pasted-callback sign-in waits for the paste; there is nothing to poll.
   if (secret.value.kind === "pasted_callback")
     return authorizingProjection(scope.database, organisationId, attempt);
   const status = await pollChatGptDeviceAuthorization(
     modelProviderFetch(env),
     secret.value.device,
   );
-  // The authorization server did not answer: the person can still approve.
   if (!status.ok)
     return authorizingProjection(scope.database, organisationId, attempt);
   return settleAuthorizationStatus(
@@ -1365,7 +1254,6 @@ async function settleAuthorizationStatus(
     case "awaiting_user":
       return authorizingProjection(scope.database, organisationId, attempt);
     case "failed": {
-      // Another read may have used the same approval first.
       const open = await readOpenAttempt(scope.database, organisationId);
       if (open === null)
         return readOrganisationCodexConnection({
@@ -1505,10 +1393,6 @@ async function connectAuthorizedProfile(
   });
 }
 
-/**
- * The plan and the allowance that a new connection starts with: the plan
- * that the tokens name, and no allowance until a model response reports one.
- */
 function firstAllowance(
   profile: ChatGptSignInProfile,
 ): Readonly<{ planType: string; allowance: CodexAllowance }> {
@@ -1660,7 +1544,6 @@ function parseConnectionRow(
   const allowance = parseStoredAllowance(row.allowanceJson);
   if (allowance === null)
     return { ok: false, error: { code: "codex_connection_invalid" } };
-  // A refresh whose holder never published may have used the refresh token.
   const refreshAbandoned =
     isPositiveInteger(row.refreshUntil) && row.refreshUntil <= now;
   if (

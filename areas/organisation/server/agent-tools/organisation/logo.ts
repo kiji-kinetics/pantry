@@ -7,10 +7,6 @@ import {
   type LogoChangeRequest,
 } from "./services";
 
-/**
- * The owner's ··· › Change logo of the Organisations page, for the Portal
- * chat agent (Portal round 9).
- */
 export const organisationLogoChange = defineOrganisationTool({
   name: "organisation_logo_change",
   description:

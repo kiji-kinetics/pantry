@@ -82,19 +82,9 @@ import {
   type TickDuration,
 } from "./time.ts";
 
-/**
- * Recorded schedule execution (Refactor 16, step 10).
- *
- * Runs the production engine with no Wasm/MuJoCo runtime on the server. Each
- * native task takes its duration, carrier events and measurements from a
- * stored Step 4 operation summary when one exists for its exact model,
- * controller source, skill and parameters. With no stored summary, the task
- * takes its declared fallback duration and is marked `not_verified`.
- */
-
 export const NATIVE_OPERATION_SUMMARY_SCHEMA_VERSION = 1;
 
-const MAX_SUMMARY_STEPS = 3_600_000; // 2 hours at 2 ms / step
+const MAX_SUMMARY_STEPS = 3_600_000;
 const MAX_SUMMARY_EVENTS = 16;
 const MAX_SUMMARY_MEASUREMENTS = 16;
 const MAX_SUMMARY_REASON_LENGTH = 200;
@@ -508,11 +498,6 @@ function measurementsFromTrace(trace: AttemptTrace): readonly Measurement[] {
   return measurementsFit(trace.definition, result) ? result : [];
 }
 
-/**
- * Extracts content-addressed Step 4 operation summaries from a completed or
- * partially completed physics run. One summary is emitted per unique
- * (modelHash, controllerSourceHash, skill, parameters) key.
- */
 export async function extractNativeOperationSummaries(
   run: RunState,
   recordedAt = Date.now(),
@@ -1285,11 +1270,6 @@ async function recordedExecutionBundle(
   };
 }
 
-/**
- * Runs a compiled production scenario headlessly using the recorded executor.
- * Native tasks use stored Step 4 operation summaries when available and fall
- * back to declared durations marked `not_verified` when no summary is stored.
- */
 export async function runRecordedSchedule(
   scenario: CompiledScenario,
   options: RecordedScheduleOptions = {},
@@ -1313,8 +1293,6 @@ export async function runRecordedSchedule(
     horizon = parsedHorizon.value;
   }
 
-  // Cells without a hold model receive a recorded-rest hold model inside this
-  // in-memory recorded run so idle intervals settle in one step.
   const preparedScenario: CompiledScenario = {
     ...scenario,
     limits: { ...scenario.limits, horizon },

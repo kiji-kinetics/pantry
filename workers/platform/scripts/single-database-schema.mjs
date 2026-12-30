@@ -1,14 +1,3 @@
-// The schema of one database that holds both deployed schemas, for unit tests
-// and local harnesses that run one database.
-//
-//   node workers/platform/scripts/single-database-schema.mjs <out.sql | ->
-//
-// Production keeps global records and each Organisation's records in two
-// databases (migrations-global, migrations-regional). A harness with one
-// database loads both baselines into it: the global baseline as it is, then
-// the regional baseline without the objects that the global baseline already
-// creates (the Organisation and placement rows, the mutation receipts and
-// their indexes). No foreign key crosses the two databases, as in production.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
@@ -28,7 +17,6 @@ function objectNames(sql) {
   return new Set(names);
 }
 
-/** The SQL of the one-database schema. */
 export function singleDatabaseSchema() {
   const global = readFileSync(
     join(platform, "migrations-global/0001_current_schema.sql"),
@@ -68,10 +56,6 @@ export function singleDatabaseSchema() {
   return sql;
 }
 
-/**
- * A new migrations folder that holds the one-database schema, for a harness
- * that reads a folder with readD1Migrations.
- */
 export function singleDatabaseMigrations() {
   const directory = mkdtempSync(join(tmpdir(), "pantry-single-database-"));
   writeFileSync(

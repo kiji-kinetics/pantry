@@ -1,26 +1,12 @@
-/**
- * The size of an open modal (the standard in dialog.css). When the modal's
- * content changes, such as a view that replaces another one or a panel that
- * replaces the loading bars, the modal grows or shrinks from the size on
- * screen to the new size, with the smooth spring of the Portal theme.
- *
- * A ResizeObserver runs after layout and before paint, so the new size never
- * shows first. While a resize plays, the size is the animation's, so the
- * modal checks its content again at the end and goes on to the newest size.
- * A new window size moves the modal at once. With reduced motion the theme
- * sets the spring to zero, and the size changes at once.
- */
 import { themeSpring } from "./theme-spring";
 
 type Size = Readonly<{ width: number; height: number }>;
 
-/** The longest resize; a hidden tab can hold the animation's end. */
 const RESIZE_LIMIT_MS = 1000;
 
 export class DialogSize {
   private readonly dialog: HTMLDialogElement;
   private readonly observer: ResizeObserver;
-  /** The size the modal last rested at, or is on its way to. */
   private rest: Size;
   private viewport: Size;
   private resize: Animation | null = null;
@@ -41,8 +27,6 @@ export class DialogSize {
   }
 
   private readonly follow = (): void => {
-    // The first call comes after the first layout: the children that the
-    // modal opened with have their style, so later children fade in.
     this.dialog.dataset.settled = "";
     if (this.resize === null) this.settle();
   };
@@ -90,7 +74,6 @@ export class DialogSize {
     window.clearTimeout(this.limit);
     this.resize = null;
     delete this.dialog.dataset.resizing;
-    // Content that changed during the resize: go on to its size.
     if (animation.playState === "finished" && this.dialog.open) this.settle();
   }
 }
@@ -104,7 +87,6 @@ function windowSize(): Size {
   return { width: window.innerWidth, height: window.innerHeight };
 }
 
-/** The padding and border that `width` and `height` leave out, if any. */
 function boxExtra(style: CSSStyleDeclaration): Size {
   if (style.boxSizing === "border-box") return { width: 0, height: 0 };
   const sum = (...values: string[]): number =>

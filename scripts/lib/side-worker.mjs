@@ -1,7 +1,3 @@
-// The check and deploy of a small Worker beside the platform Worker: the
-// Slack ingress, model exit, ChatGPT exit, Code Mode sandbox and 1Password
-// store Workers. Wrangler builds each one from workers/platform, with the
-// Wrangler profile that the script names.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +15,6 @@ export const platformDirectory = resolve(
   "../../workers/platform",
 );
 
-/** Runs Wrangler in workers/platform. A failure ends the process. */
 function wrangler(args, environment) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], {
     cwd: platformDirectory,
@@ -34,11 +29,6 @@ function wrangler(args, environment) {
   }
 }
 
-/**
- * Builds the Worker of the Wrangler profile `profile` with a dry run into a
- * new temporary directory named from `prefix`, and checks the bundle with
- * `check`. With the "deploy" operation, it then deploys the Worker.
- */
 export function checkAndDeploy({
   operation,
   environment,
@@ -86,11 +76,6 @@ export function isWasmModule(name) {
   return name.endsWith(".wasm");
 }
 
-/**
- * Refuses a script that holds a Wasm module or that has more than
- * `maximumBytes`: an import brought platform code into it. `label` starts
- * each message.
- */
 export function requireSmallScript(label, maximumBytes, bundle) {
   const modules = readdirSync(bundle).filter(isUploadedModule);
   const wasm = modules.filter(isWasmModule);

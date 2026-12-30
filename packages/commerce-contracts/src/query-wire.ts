@@ -13,8 +13,6 @@ import { Type } from "typebox";
 
 import { attributeValueWireSchema } from "./entity-wire.ts";
 
-// JSON structure is checked before any domain rule, as in serde deserialization.
-
 const systemType = systemEntityTypeIdSchema.properties.typeId;
 const entityType = Type.Union([
   OpenObject({ origin: Type.Literal("system"), typeId: systemType }),

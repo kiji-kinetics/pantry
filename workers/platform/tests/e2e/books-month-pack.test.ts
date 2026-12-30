@@ -1,20 +1,3 @@
-// Plan 110 phase 4: the pack of a month and the archive of the books. The
-// owner sets up the books and posts the last month: a day of sales of five
-// lines, a refund on a later day whose memo starts with "=", a rent entry and
-// its reversal, and a receipt photo with its document, whose entry the owner
-// corrects. The kitchen discarded
-// three eggs in that month, at a standing price. The month closes.
-// The pack of the closed month is one ZIP file: the journal has one row for
-// each line, the five rows of the day share one entry number, the debits and
-// the credits equal the trial balance, the refund's memo runs no formula, the
-// document is the same bytes under its SHA-256 with the facts of the
-// corrected entry, and the waste list has the
-// discard with its cost. An operator and a viewer get no pack. The chat
-// agent of the owner names the pack and sends no file. Then the owner
-// archives the shop: the delete is refused, and the purge of day 30 waits,
-// until the owner answers after the archive; after the answer, the delete
-// goes on and the purge erases the books in the engine. The ZIP file is an artifact, so `unzip -t` and any
-// reader can check it.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -72,11 +55,9 @@ it(
     );
     const shop = await openCounterShop(organisationId, owner.userId);
 
-    // The last month on the clock of the books: it has ended, so it closes.
     const today = booksDate();
     const closedMonth = previousMonth(today.slice(0, 7));
 
-    // 1. The books start in the last month, with the opening balances.
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,
@@ -93,8 +74,6 @@ it(
     if (ready.state !== "set_up") throw new Error("The books are not set up");
     const booksId = ready.books.booksId;
 
-    // 2. The month: a day of sales of five lines, a refund on a later day,
-    //    a rent entry and its reversal, and a receipt with its photo.
     const day = await post(fixture, owner, {
       bookDate: `${closedMonth}-05`,
       memo: "Sales of the 5th",
@@ -186,8 +165,6 @@ it(
         credit: { accountCode: "cash", subAccountCode: "drawer" },
       },
     );
-    // The bags were ¥1,980: the owner corrects the entry of the receipt. The
-    // corrected entry keeps the photo.
     const fixedReceipt = await books(
       fixture,
       owner,
@@ -215,8 +192,6 @@ it(
     expect(fixedReceipt.status, JSON.stringify(fixedReceipt.body)).toBe(200);
     expect(receipt.lines).toHaveLength(2);
 
-    // 3. The kitchen discarded three eggs in the month, and the eggs have a
-    //    standing price of 180 yen for a pack of six.
     await openCountedItem(shop.merchantId, {
       inventoryItemId: EGGS,
       positionId: "position_pack_eggs_cafe",
@@ -264,7 +239,6 @@ it(
     );
     expect(discarded.status, await discarded.clone().text()).toBe(200);
 
-    // 4. The month closes (the close of the Books page is phase 7).
     const pantryLedger = await organisationLedger(env, organisationId, booksId);
     if (pantryLedger === null) throw new Error("No ledger client");
     const closed = await pantryLedger.closePeriod(booksId, closedMonth, {
@@ -273,7 +247,6 @@ it(
     expect(closed.ok, JSON.stringify(closed)).toBe(true);
     const monthView = await month(fixture, owner, closedMonth);
 
-    // 5. The pack of the closed month: one ZIP file.
     const download = await packOf(organisationId, owner.session, closedMonth);
     expect(download.status).toBe(200);
     expect(download.headers.get("content-type")).toBe("application/zip");
@@ -293,7 +266,6 @@ it(
     ]);
     expect(documentPaths).toHaveLength(1);
 
-    // The journal: one row for each line, in book order, with a BOM and CRLF.
     const journalText = text(files, "journal.csv");
     expect(journalText.startsWith("﻿")).toBe(true);
     expect(journalText.endsWith("\r\n")).toBe(true);
@@ -302,8 +274,6 @@ it(
     const column = (name: string) => header.indexOf(name);
     const rows = journal.slice(1);
     const entries = [day, refund, rent, receipt.entryId];
-    // The opening, the day, the refund, the rent and its reversal, the
-    // receipt, its reversal and its corrected entry.
     expect(rows).toHaveLength(2 + 5 + 2 + 2 + 2 + 2 + 2 + 2);
     const dayRows = rows.filter((row) => row[column("仕訳ID")] === day);
     expect(dayRows.map((row) => row[column("行")])).toEqual([
@@ -329,7 +299,6 @@ it(
     )!;
     expect(reversalRow[column("状態")]).toBe("取消仕訳");
 
-    // The trial balance file has the totals of the month's view.
     const balance = csvRows(text(files, "trial-balance.csv"));
     expect(balance.at(-1)?.slice(1, 6)).toEqual([
       "合計",
@@ -339,8 +308,6 @@ it(
       String(monthView.trialBalance.creditTotal),
     ]);
 
-    // The document is the photo, under its SHA-256, with the facts of its
-    // live entry: the corrected amount, and the numbers of both entries.
     const documentRows = csvRows(text(files, "documents.csv"));
     const documentRow = documentRows[1]!;
     const documentPath = documentPaths[0]!;
@@ -360,7 +327,6 @@ it(
     ).toHaveLength(2);
     expect(files.get(documentPath)).toEqual(receiptPhoto);
 
-    // The waste list: the discard with its standing cost, and no entry.
     const waste = csvRows(text(files, "waste.csv"));
     expect(waste).toHaveLength(2);
     expect(waste[1]!.slice(1, 7)).toEqual([
@@ -375,7 +341,6 @@ it(
       rows.some((row) => row[column("勘定科目コード")] === "waste_loss"),
     ).toBe(false);
 
-    // 6. A second pack of the closed month has the same files.
     const again = readZip(
       new Uint8Array(
         await (
@@ -386,13 +351,11 @@ it(
     for (const path of ["journal.csv", "trial-balance.csv", "documents.csv"])
       expect(text(again, path)).toBe(text(files, path));
 
-    // 7. An operator and a viewer get no pack.
     for (const person of [operator, viewer])
       expect(
         (await packOf(organisationId, person.session, closedMonth)).status,
       ).not.toBe(200);
 
-    // 8. The owner's chat agent names the pack and sends no file.
     const chat = installScriptedModel({
       EXPORTMONTH: {
         tool: "books_month_export",
@@ -417,8 +380,6 @@ it(
       ],
     });
 
-    // 9. The archive. The delete waits for the owner's answer, also before
-    //    the archive; the archive belongs to the owner alone.
     const deleteBefore = await send(
       controlBase(organisationId),
       owner.session,
@@ -431,7 +392,6 @@ it(
     });
     const subject = { organisationId, userId: owner.userId };
     await archiveAsOwner(subject);
-    // The pack of each month still downloads in the archive, waste and all.
     const archived = await packOf(organisationId, owner.session, closedMonth);
     expect(archived.status, await archived.clone().text()).toBe(200);
     const archivedFiles = readZip(new Uint8Array(await archived.arrayBuffer()));
@@ -456,9 +416,6 @@ it(
       status: 409,
       body: { error: "books_archive_required" },
     });
-    // The purge of day 30 after the archive waits too: the books stay. The
-    //    journey moves the purge date of the archive to now, so the run that
-    //    follows is due.
     const regional = await requireOrganisationExecutionScope(
       env,
       organisationId,
@@ -478,9 +435,6 @@ it(
     const kept = await operatorClient.readBooks(booksId);
     expect(kept.ok && kept.value.state).toBe("set_up");
 
-    // 10. The owner answers; a repeat keeps the first answer. The delete
-    //     then goes on, and the purge erases the books and their files in
-    //     the engine.
     const answered = await books(fixture, owner, "POST", "/archive/release", {
       release: "downloaded",
     });

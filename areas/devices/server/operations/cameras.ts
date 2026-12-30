@@ -22,13 +22,6 @@ import {
 import { readDevice, type DeviceRecord } from "../store";
 import { deviceActor } from "./actor";
 
-/**
- * The cameras of the Devices page (DEV-01), as operations (FND-12): the
- * switch of the snapshots, and one still image of one camera. A picture can
- * show staff, so neither an image nor its id reaches a model: a person looks
- * at it on the Devices page.
- */
-
 const STATE = {
   on: { en: "on", ja: "オン" },
   off: { en: "off", ja: "オフ" },
@@ -63,7 +56,6 @@ export const deviceCameraPolicySet = defineOperation({
     reaches: "organisation",
     readers: "asker",
   },
-  // Pictures of staff start or stop: a person looks at the card and presses.
   level: 3,
   repeat: "value",
   undo: { kind: "final" },
@@ -93,7 +85,6 @@ export const deviceCameraPolicySet = defineOperation({
     const changed =
       (await snapshotsAreEnabled(scope.database, scope.organisationId)) !==
       enabled;
-    // The switch has the value already: nothing is written.
     if (changed)
       await setSnapshotsEnabled(scope.database, {
         organisationId: scope.organisationId,
@@ -114,7 +105,6 @@ type TakeRefusal =
   | "device_not_camera"
   | "gateway_offline";
 
-/** The camera of the step, or why the person gets no picture of it now. */
 async function cameraOf(
   { scope, actor }: OperationCardContext<Env>,
   deviceId: string,
@@ -201,13 +191,11 @@ export const deviceSnapshotTake = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // An id: the input holds no text.
   content: {
     scope: "devices:snapshots",
     reaches: "organisation",
     readers: "asker",
   },
-  // A picture can show staff, and no step takes it back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -252,7 +240,6 @@ export const deviceSnapshotTake = defineOperation({
       device: camera,
       actor: deviceActor(context.actor),
       now: context.now,
-      // The key of the call names the picture, so a second run asks nothing.
       snapshotId: `dsn_${(await sha256Hex(`${deviceId}:${context.key}`)).slice(0, 24)}`,
     });
     return asked.ok

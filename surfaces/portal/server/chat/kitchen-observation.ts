@@ -12,21 +12,11 @@ import type {
   ChatSurfaces,
 } from "@kiji-kinetics/conversation/chat/surface-registry";
 
-/**
- * The Kitchen behind the v2 screen observation (Plan 87 phase 2). The
- * Kitchen page sends its current state as the observation's `state`, and the
- * server makes the `commands` from that state, so a browser cannot list a
- * command that its state does not have. The state is for the Kitchen code: the
- * agent reads the workspace with `bakery_surface_inspect`. The Kitchen code
- * works on a `BakerySurfaceAttachmentV1`: this adapter derives it from the
- * state, with a digest that the server computes.
- */
 const attachments = new WeakMap<
   SurfaceObservationV2,
   BakerySurfaceAttachmentV1 | null
 >();
 
-/** The Kitchen view that an observation carries, for the Kitchen code. */
 function kitchenAttachment(
   observation: SurfaceObservationV2 | undefined,
 ): BakerySurfaceAttachmentV1 | null {
@@ -43,12 +33,6 @@ function kitchenAttachment(
   return attachment;
 }
 
-/**
- * A Kitchen observation from the browser, with its state checked and its
- * commands made by the server. Only the Kitchen has typed state now. Null when
- * the state breaks its contract, or names another surface session, epoch or
- * browser than the message.
- */
 function admitKitchenState(
   observation: SurfaceObservationV2,
   browser: BakeryBrowserContext,
@@ -73,11 +57,6 @@ function admitKitchenState(
   };
 }
 
-/**
- * The Kitchen form of a page state of the chat record, for the Kitchen code.
- * Only the Kitchen page has a typed state now, so a state of another form
- * reads as no Kitchen state.
- */
 export function kitchenState(
   state: ChatSurfaceState | null,
 ): BakerySurfaceAttachmentV1 | null {
@@ -90,10 +69,6 @@ function isKitchenAttachment(
   return Reflect.get(state, "kind") === "bakery-surface-context";
 }
 
-/**
- * The Kitchen in the surface registry of the chat record. The Worker
- * registers it (`worker-ports.ts`).
- */
 export const KITCHEN_CHAT_SURFACES: ChatSurfaces<BakerySurfaceAttachmentV1> = {
   admitState: admitKitchenState,
   stateOf: kitchenAttachment,

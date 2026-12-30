@@ -1,17 +1,3 @@
-/**
- * The `organisation_placement` row (Refactor 12). It is in both baselines, and
- * this module holds every write of it. See docs/history/refactor-12.md.
- *
- * The global row is the routing authority: a request finds its cell there. The
- * regional row is the execution fence: a write in the cell checks it in the
- * same batch. The global row leads. A move freezes the global row first and the
- * regional row in its next step, and it publishes the global rows first and
- * the regional rows next (regional-move.ts). A stopped relocation resumes, or
- * it is abandoned after the publication budget, 5 minutes. Onboarding and a
- * Slack install activate the regional row first and the global row last; the
- * scheduled onboarding run activates a global row that a stopped request left
- * reserved (`publishStoppedInitialPlacement`).
- */
 import {
   sameBinding,
   type GlobalDatabase,
@@ -230,7 +216,6 @@ export async function reserveOrganisationPlacementMove(input: {
   };
 }
 
-/** No work of another module holds the regional freeze of the placement. */
 function regionalFreezeReadiness(): string {
   return placementMoveConditions
     .use()
@@ -362,8 +347,6 @@ export async function publishOrganisationPlacementMove(
        AND NOT ${conditions.relocationHasUnverifiedCopySql("operation.relocation_id")}`
       : "";
 
-  // Each write depends on its predecessor in this transaction. A rejected
-  // publication cannot activate a target or advance its operation journal.
   const results = await session.batch([
     session
       .prepare(
@@ -507,8 +490,6 @@ function newOrganisationPlacementFenceToken(): OrganisationPlacementFenceToken {
   return token.value;
 }
 
-/** Close the regional write fence after the directory freezes admission.
- * Retries must use the same epoch and token; no other placement can be frozen. */
 export async function freezeRegionalOrganisationPlacement(
   database: OrganisationDatabase,
   move: FrozenOrganisationPlacementMove,
@@ -545,7 +526,6 @@ export async function freezeRegionalOrganisationPlacement(
   return { ok: true, value: null };
 }
 
-/** Onboarding reserves epoch 1 in the global database, then in the cell. */
 export function prepareBootstrapPlacement(
   database: QuerySource,
   reservation: OrganisationBootstrapReservation,
@@ -571,10 +551,6 @@ export function prepareBootstrapPlacement(
     );
 }
 
-/**
- * Epoch 1 becomes active: in the cell when its rows are written, then in the
- * global database, which publishes the Organisation for routing.
- */
 export function prepareInitialPlacementActivation(
   db: QuerySource,
   input: Readonly<{
@@ -591,7 +567,6 @@ export function prepareInitialPlacementActivation(
     .bind(input.activatedAt, input.organisationId, input.fenceToken);
 }
 
-/** A Slack install reserves epoch 1 in the global database. */
 export function prepareSlackInstallPlacementReservation(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -623,7 +598,6 @@ export function prepareSlackInstallPlacementReservation(
     );
 }
 
-/** A Slack install copies the global reservation into the cell as active. */
 export function prepareSlackInstallRegionalPlacement(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -656,12 +630,6 @@ export function prepareSlackInstallRegionalPlacement(
     );
 }
 
-/**
- * The recovery of an abandoned move, in the global database: the source
- * freezes, the target is abandoned, and a new target epoch is reserved in the
- * source's cell. The journal row of the move, a relocation or a restore,
- * decides each one.
- */
 type AbandonedMove = Readonly<{
   kind: PlacementMoveKind;
   operationId: string;
@@ -742,7 +710,6 @@ export function prepareRecoveryTargetReservation(
     .bind(input.recoveryFence, input.now, input.operationId, input.recoveryId);
 }
 
-/** The abandoned target epoch in its cell follows the global row. */
 export function prepareRegionalTargetAbandon(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -759,11 +726,6 @@ export function prepareRegionalTargetAbandon(
     .bind(input.abandonedAt, input.organisationId, input.placementEpoch);
 }
 
-/**
- * Before the regional freeze, a relocation can give the source its admission
- * back: the frozen global source becomes active while the target is still
- * reserved and the source has not quiesced.
- */
 export function prepareSourceAdmissionRestore(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -795,14 +757,6 @@ export function prepareSourceAdmissionRestore(
     );
 }
 
-/**
- * Onboarding and an install activate epoch 1 in the cell, with the cell's
- * rows, before the global row. A request that stops between the two leaves the
- * global row reserved, and the Organisation does not route. The scheduled
- * onboarding run calls this for each Organisation that has an onboarding row
- * in the cell: it activates the global row when the cell's epoch 1 is active
- * with the same fence token. It is true when it activated the row.
- */
 export async function publishStoppedInitialPlacement(input: {
   readonly directory: GlobalDatabase;
   readonly db: OrganisationDatabase;

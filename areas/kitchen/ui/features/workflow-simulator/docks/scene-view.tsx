@@ -193,7 +193,6 @@ function ColdStorageControls({
   );
 }
 
-/** The stations with a camera of their own, in the order of the shift. */
 const CAMERA_STATIONS = [
   "stage",
   "bake",
@@ -202,7 +201,6 @@ const CAMERA_STATIONS = [
 
 type LabelChoice = Readonly<{ mode: SceneLabelMode }>;
 
-/** Focus returns here when the overview hides itself. */
 export const overviewToggleId = "workflow-overview-toggle";
 
 const labelChoices: readonly [LabelChoice, ...LabelChoice[]] = [
@@ -211,12 +209,6 @@ const labelChoices: readonly [LabelChoice, ...LabelChoice[]] = [
   { mode: "off" },
 ];
 
-/**
- * The camera control of the 3D view, apart from the time controls: one bar
- * of text buttons at the foot of the scene. "Whole floor" is the home view
- * and "Top view" looks straight down; a station button moves the camera to
- * that station. The labels and the tools of the room follow a rule.
- */
 export function SceneViewControls(props: Props): React.ReactNode {
   const ready = props.view.scene === "ready";
   const messages = useMessages(MESSAGES);
@@ -404,7 +396,6 @@ export function SceneViewControls(props: Props): React.ReactNode {
   );
 }
 
-/** The L shortcut steps through the same order as the menu. */
 export function nextLabelMode(mode: SceneLabelMode): SceneLabelMode {
   const index = labelChoices.findIndex(matchesMode.bind(null, mode));
   return (labelChoices[(index + 1) % labelChoices.length] ?? labelChoices[0])

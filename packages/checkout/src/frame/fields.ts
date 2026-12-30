@@ -27,7 +27,6 @@ const FORMS: Readonly<Partial<Record<PayerField, RegExp>>> = {
   givenNameKana: /^[\p{Script=Katakana}ー・\s]+$/u,
 };
 
-/** A value that the buyer gave and that has the form of its field. */
 export function isComplete(field: PayerField, payer: Payer): boolean {
   const value = payer[field]?.trim() ?? "";
   if (field === "konbiniStore")
@@ -35,11 +34,9 @@ export function isComplete(field: PayerField, payer: Payer): boolean {
   return value !== "" && (FORMS[field]?.test(value) ?? true);
 }
 
-/** The inputs of what a method needs. */
 export type PayerForm = Readonly<{
   elements: readonly HTMLElement[];
   first: HTMLElement | null;
-  /** The values when each one is valid. Else it shows what is wrong. */
   accept(): Payer | null;
 }>;
 
@@ -77,8 +74,6 @@ export function payerForm(
       input.setAttribute("aria-invalid", String(!valid));
       return valid;
     };
-    // Not when the field loses the focus: the click that takes the focus
-    // would miss a button that moves.
     input.oninput = () => {
       if (error.textContent !== "") check();
     };

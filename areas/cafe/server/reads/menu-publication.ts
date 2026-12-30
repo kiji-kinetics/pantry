@@ -33,7 +33,6 @@ const DRAFT_PLAN = Type.Object({
   more: Type.Boolean(),
 });
 
-/** The live café menu and the next publication, as Menu Designer shows them. */
 export const menuPublicationRead = defineRead({
   id: "menu_publication.read",
   title: { en: "The published café menu", ja: "公開中のメニュー" },
@@ -48,7 +47,6 @@ export const menuPublicationRead = defineRead({
   input: Type.Object({}, { additionalProperties: false }),
   subject: () => ({ type: "menu_publication", id: null }),
   view: Type.Object({
-    /** False: the shop has no café storefront yet, so nothing can go live. */
     storefront: Type.Boolean(),
     orderPage: orNull(writtenText("pantry", 300)),
     shopName: orNull(writtenText("member", 64)),
@@ -62,7 +60,6 @@ export const menuPublicationRead = defineRead({
             title: NAME,
             section: orNull(NAME),
             priceMinor: orNull(Type.Integer()),
-            /** The price before a deal. */
             wasPriceMinor: orNull(Type.Integer()),
             currency: orNull(CODE_WORD),
           }),
@@ -162,7 +159,6 @@ export const menuPublicationRead = defineRead({
   },
 });
 
-/** The shared draft; null before a person opened the menu. */
 async function currentDraft({
   env,
   scope,
@@ -184,7 +180,6 @@ async function currentDraft({
     : { kind: "unavailable" };
 }
 
-/** What a publication of the draft does now, by the rule of the publication. */
 function planOf(
   draft: MenuDraftSnapshot | null,
   menu: CafeMenuPublication | null,
@@ -212,7 +207,6 @@ function planOf(
   }
 }
 
-/** The published entries with their names and prices of today. */
 function liveMenu({ published, stock }: CafeMenuPublication) {
   const productIds = new Set<string>();
   if (published === null) return { live: null, productIds };

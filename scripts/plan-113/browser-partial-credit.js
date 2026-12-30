@@ -1,20 +1,4 @@
 async (page) => {
-  // The consumption tax return of a year whose input tax counts only in part
-  // (Plan 113), on the Returns sheet of the Books page, in a real browser
-  // against a local Worker with its own D1 and ledger engine. Run it with
-  //   node scripts/plan-111/run-browser.mjs \
-  //     --journey scripts/plan-113/browser-partial-credit.js \
-  //     --entry /books-preview.html --artifacts output/playwright/plan-113
-  //
-  // The fixture's company books (from April 2026, the general method) hold
-  // purchases of supplies and no sale: the ratio of the taxable sales is 0%.
-  // 1. The consumption tax return shows its forms and a refund, not a stop
-  //    that names an accountant; the form of the uses lists Supplies, for
-  //    the taxable sales only.
-  // 2. The person gives Supplies the use of both kinds of sales and saves:
-  //    with the ratio 0%, nothing counts, and the refund goes.
-  // 3. The person gives it back the use of the taxable sales: the refund of
-  //    step 1 comes back.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -25,7 +9,6 @@ async (page) => {
     checks.push({ name, passed: Boolean(passed), detail });
     if (!passed) throw new Error(`${name}: ${JSON.stringify(detail ?? null)}`);
   }
-  /** A picture of the totals, and one of the form of the uses. */
   async function capture(name) {
     await page.screenshot({ path: `${artifacts}/${name}.png` });
     await uses.scrollIntoViewIfNeeded();
@@ -33,7 +16,6 @@ async (page) => {
     await page.evaluate(() => window.scrollTo(0, 0));
     captures.push(`${name}.png`, `${name}-uses.png`);
   }
-  /** The rows of the totals of the return: name, amount and the word of its sign. */
   const totals = () =>
     page
       .locator(".books-return-totals")
@@ -74,7 +56,6 @@ async (page) => {
     .getByRole("button", { name: /^Returns/ })
     .click();
 
-  // 1. The return of the year with no sales.
   await page
     .locator(".books-return-totals")
     .first()
@@ -109,7 +90,6 @@ async (page) => {
   );
   await capture("returns-no-sales-refund");
 
-  // 2. Both kinds of sales: nothing counts at the ratio 0%.
   await chooseUse("For both kinds of sales (共通して要する)");
   const none = await totalOf();
   check(
@@ -121,7 +101,6 @@ async (page) => {
   );
   await capture("returns-common-use");
 
-  // 3. Back to the taxable sales: the refund of step 1 comes back.
   await chooseUse("For the taxable sales only (課税売上げにのみ要する)");
   const back = await totalOf();
   check(

@@ -115,14 +115,8 @@ import {
   writtenDocumentationAction,
 } from "./timeline";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
-/**
- * The step was denied only because a workspace capability is off. The run
- * pauses with a permission request instead of failing; a resume runs the step
- * again under a new lease, so the denied completion is never delivered.
- */
 class ConversationPermissionRequired extends Error {
   constructor(
     readonly step: number,
@@ -152,11 +146,7 @@ export async function runConversation(
   let revision = initialRevision;
   const work = initial.work;
   let turnUsage = emptyConversationModelUsage();
-  // The language that the person chose for Kiji Pantry (Plan 101, D8). One
-  // read for the request, beside the first step's authorization.
   let answerLanguageRead: Promise<Language> | null = null;
-  // Each step runs in a new Session of the chat's Case. The record of the
-  // agent's own actions is kept by Case, so each step reads it.
   const chatCase = await deriveDirectCaseIdentities(actorIdentity);
   if (!chatCase.ok) throw new Error(chatCase.error.code);
   try {
@@ -168,8 +158,6 @@ export async function runConversation(
       const requestId = parseRequestId(work.requestId);
       if (!requestId.ok) throw new Error("chat_identity_invalid");
       const authorityStartedAt = Date.now();
-      // These reads share the captured scope and have no dependency on each
-      // other. No prompt or Actor work is admitted until authorization succeeds.
       const [current, membershipRevision, answerLanguage] = await Promise.all([
         authorizeConversationExecution(
           env,
@@ -237,11 +225,6 @@ export async function runConversation(
                 ),
               },
               answerLanguage,
-              // The lines of this person's own requests in this chat: the
-              // reader rule of the Case journal. A read, so an idle chat
-              // writes nothing. The lines of this step's own Session stay
-              // out: a step that runs again after a lost process then
-              // builds the prompt that its Session accepted.
               await listActivity({
                 db: placement.database,
                 organisationId: scope.organisationId,
@@ -253,8 +236,6 @@ export async function runConversation(
                 limit: ACTIVITY_PROMPT_LINES,
               }),
             );
-      // A person outside the Organisation wrote each page that the prompt
-      // carries. The Session records each one before inference (Plan 89).
       const promptPages =
         current.access.access.kind === "workspace_canvas"
           ? []
@@ -271,9 +252,6 @@ export async function runConversation(
       )
         return { ok: false, error: { kind: "conflict" } };
       const userMessage = currentUserMessage(conversation);
-      // The reply reaches each reader of the conversation, so that whole
-      // audience must be able to receive the optional context that the turn
-      // is shown: Memory, and search results from other Cases and files.
       const destinationMayReceive = conversationAudienceGate(
         placement.database,
         placement.accountAccess,
@@ -316,8 +294,6 @@ export async function runConversation(
           thinkingLevel: turnChatEffort(model, conversation.effort),
           browserContext: currentUserBrowserContext(conversation),
           surfaceContext: currentUserSurfaceContext(conversation),
-          // A turn of a Portal conversation is offered the accepted Memory
-          // that applies to Portal chats.
           memoryReader: memoryService.use().createTurnMemoryReader({
             env,
             execution: placement,
@@ -342,15 +318,11 @@ export async function runConversation(
         step,
       });
       if (stored.kind === "moved") {
-        // The chat no longer runs this step. A failed step settles as a
-        // failure where its request still waits for one.
         if (!result.ok) throw conversationCommandFailure(result.error);
         return stored.outcome;
       }
       conversation = stored.conversation;
       revision = stored.revision;
-      // The step ended, with an answer or with a failure. The person's rights
-      // are read again before anything of it is used.
       const [reauthorized, revisionNow] = await Promise.all([
         authorizeConversationExecution(
           env,
@@ -375,11 +347,6 @@ export async function runConversation(
         );
         return reauthorized;
       }
-      // A change of the settings, such as an Allow in another chat, moves the
-      // configuration version, and each check of the step holds the version
-      // of its start. The person still has the right to run this chat, so the
-      // step starts again one time, as a new step with the authority that the
-      // person has now. Nothing of the earlier step is delivered.
       if (
         (revisionNow !== membershipRevision ||
           reauthorized.membership.role !== current.membership.role ||
@@ -427,9 +394,6 @@ export async function runConversation(
         turnUsage,
         result.value.completion.modelUsage,
       );
-      // The agent asked a person for what this step lacked. The step's
-      // answer is not delivered; it runs again after an owner or admin
-      // allows the request.
       const asked = await readPendingSessionPermissionRequest(
         placement.database,
         scope.organisationId,
@@ -733,8 +697,6 @@ export async function runConversation(
       if (paused === null) return { ok: false, error: { kind: "conflict" } };
       return { ok: true, conversation: paused };
     }
-    // Transport/storage failures leave the durable obligation pending. A retry
-    // reads the canonical completed turn and never repeats its model/tools.
     if (!(error instanceof ConversationGenerationFailure)) throw error;
     const failedRequest = parseRequestId(work.requestId);
     if (failedRequest.ok)
@@ -792,12 +754,6 @@ function traceConversationPreparation(
   });
 }
 
-/**
- * The conversation as it is stored when a step ended. `moved`: the chat no
- * longer runs this step under this lease, because a person stopped the
- * request or another run took the chat on. The outcome is the stored
- * conversation of a stopped request, and a conflict for each other move.
- */
 async function conversationAfterStep(input: {
   readonly placement: OrganisationExecutionScope;
   readonly scope: ConversationScope;
@@ -855,11 +811,6 @@ async function conversationAfterStep(input: {
     : conflict;
 }
 
-/**
- * The note of a step that started again because the settings of the
- * Organisation changed, and whether this request has one already: a request
- * starts again one time.
- */
 function stepStartedAgain(
   conversation: Conversation,
   requestId: string,
@@ -994,7 +945,6 @@ function conversationStepIdentity(
   return `${actorIdentity}:${lease}:${step}`;
 }
 
-/** A page of the prompt as the turn's command names it, with no text. */
 function documentRead(document: ConversationDocument): ChatDocumentRead {
   return { url: document.url, sha256: document.sha256 };
 }

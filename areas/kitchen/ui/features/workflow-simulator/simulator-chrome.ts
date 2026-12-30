@@ -1,8 +1,5 @@
 import type { SimulatorDock as Dock } from "./simulator-state";
 
-// The simulator's chrome outside React: the remembered dock, the targets of
-// keyboard shortcuts and where focus goes when the chrome hides or shows.
-
 export function focusElement(element: HTMLElement | null): void {
   element?.focus();
 }
@@ -43,10 +40,6 @@ export function undoRedoTarget(target: EventTarget | null): boolean {
   return true;
 }
 
-/**
- * Shortcuts apply inside the simulator or on a container around it (clicking
- * the canvas focuses the page's main region), never while typing.
- */
 export function shortcutTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const simulator = document.querySelector(".workflow-simulator");
@@ -84,7 +77,5 @@ export function focusRevealedChrome(): void {
 export function rememberDock(dock: Dock): void {
   try {
     localStorage.setItem("bakery-dock", dock);
-  } catch {
-    /* The workspace remains usable when storage is unavailable. */
-  }
+  } catch {}
 }

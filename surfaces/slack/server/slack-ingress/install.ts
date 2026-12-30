@@ -244,7 +244,6 @@ export async function handleSlackInstall(
   }
 
   const now = Date.now();
-  // The installer's browser makes this request, so its location is theirs.
   const placement = selectOrganisationHomePlacement(env, request);
 
   if (!placement.ok) {

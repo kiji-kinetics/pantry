@@ -6,13 +6,6 @@ import {
 
 import { parseOrderGiftView, type OrderGiftView } from "./order-gift.ts";
 
-/**
- * The shop's open pickups (Plan 40B phase 3). Staff work through them in the
- * Portal, and a pickup board shows their codes. Neither names a buyer. A gift
- * order shows staff its card message and its noshi, which the buyer wrote.
- */
-
-/** The first photo of a line's product; null when the product has none. */
 type OrderLineImage = Readonly<{ url: string; altText: string }> | null;
 
 function orderLineImage(value: unknown): OrderLineImage {
@@ -23,10 +16,6 @@ function orderLineImage(value: unknown): OrderLineImage {
     : null;
 }
 
-/**
- * Where an order was sold (Plan 110 phase 2): a marketplace or an agent order
- * is not a counter sale. The commerce contract has the same four.
- */
 type OrderChannel = "counter" | "online" | "marketplace" | "agent";
 
 const ORDER_CHANNELS: readonly unknown[] = [
@@ -40,14 +29,12 @@ function isOrderChannel(value: unknown): value is OrderChannel {
   return ORDER_CHANNELS.includes(value);
 }
 
-/** How long one order took. It names no buyer. */
 export type OrderTime = Readonly<{
   orderId: string;
   code: string;
   channel: OrderChannel;
   amount: Readonly<{ amountMinor: number; currency: string }>;
   placedAt: string;
-  /** What the shop promised; null for an order with no fulfillment. */
   expectedBy: string | null;
   stage: "preparing" | "ready" | "finished" | "cancelled";
   stageAt: string | null;
@@ -59,7 +46,6 @@ export type OrderTime = Readonly<{
 }>;
 
 export type OrderTimesWindow = Readonly<{
-  /** True when the window held more orders than this read returns. */
   truncated: boolean;
   orders: readonly OrderTime[];
 }>;
@@ -110,13 +96,9 @@ export type OrderQueueEntry = Readonly<{
   code: string;
   channel: OrderChannel;
   stage: "preparing" | "ready";
-  /** When the pickup entered its stage. */
   since: string;
-  /** When the buyer placed the order. Its wait starts here. */
   placedAt: string;
-  /** When the shop said that it is ready; null when it did not say. */
   expectedBy: string | null;
-  /** True when the buyer chose that time, such as 15:00. */
   pickupChosen: boolean;
   preparation: OrderQueuePreparation;
   lines: readonly Readonly<{
@@ -125,14 +107,9 @@ export type OrderQueueEntry = Readonly<{
     modifiers: readonly string[];
     image: OrderLineImage;
   }>[];
-  /** What staff wrap and write for a gift order; null: not a gift. */
   gift: OrderGiftView | null;
 }>;
 
-/**
- * What changed on the order queue page. The signal carries no order: the page
- * reads the changed list through its checked route.
- */
 export type OrderQueueChange = "orders" | "sold_out";
 
 const ORDER_QUEUE_CHANGES: readonly OrderQueueChange[] = ["orders", "sold_out"];
@@ -156,22 +133,16 @@ export function parseOrderQueueSignal(raw: unknown): OrderQueueChange | null {
 
 export type OrderQueueAction = "start" | "ready" | "hand_over";
 
-/** The input of the operation `order_queue.advance` (FND-12). */
 export type OrderQueueAdvanceInput = Readonly<{
-  /** The pickup, from the queue. */
   fulfillmentId: string;
   action: OrderQueueAction;
 }>;
 
-/** One item of the café's menu, for "Sold out today". */
 export type SoldOutItem = Readonly<{
   variantId: string;
   title: string;
-  /** When the mark of the staff ends; null when the item has no mark. */
   soldOutUntil: string | null;
-  /** The counted stock does not cover one piece, so no guest can buy it. */
   outOfStock: boolean;
-  /** The first photo of the item's product, when it has one. */
   image?: OrderLineImage;
 }>;
 
@@ -222,7 +193,6 @@ export const MENU_HOUR_DAYS = [
 ] as const;
 export type MenuHourDay = (typeof MENU_HOUR_DAYS)[number];
 
-/** The repeating hours of a menu on the shop's clock; null means all day. */
 export type MenuHours = Readonly<{
   timeZone: string;
   slots: readonly Readonly<{
@@ -236,7 +206,6 @@ function isMenuHourDay(value: unknown): value is MenuHourDay {
   return MENU_HOUR_DAYS.some((day) => day === value);
 }
 
-/** The shape only: Commerce refuses hours that make no sense. */
 export function parseMenuHours(value: unknown): MenuHours | null {
   if (
     !isRecord(value) ||
@@ -267,7 +236,6 @@ export function isOrderQueueAction(value: unknown): value is OrderQueueAction {
   return value === "start" || value === "ready" || value === "hand_over";
 }
 
-/** A pickup board's codes, from `GET /v1/screens/pickup`. */
 export type MenuScreenPickup = Readonly<{
   observedAt: number;
   preparing: readonly string[];
@@ -295,7 +263,6 @@ export function parseOrderQueueEntries(
   return entries;
 }
 
-/** A tablet keeps its page open over a release, so a new field is not an error. */
 function parseEntry(raw: unknown): OrderQueueEntry | null {
   if (
     !isRecord(raw) ||

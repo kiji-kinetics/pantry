@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-// Fails when a Portal component adds English text outside a message
-// catalogue (Plan 101, after phase 8).
-//
-// Text that a person reads comes from a catalogue in English and Japanese
-// (`defineMessages`, `useMessages`; "Languages" in foundation/ui/README.md).
-// The check parses each Portal .tsx file with TypeScript and counts the text
-// that a component writes itself:
-//   1. JSX text with a word of Latin letters: <p>Save the menu</p>;
-//   2. a string or a template with such a word as a JSX child: {"Save"};
-//   3. a string or a template with such a word as the value of an attribute
-//      that a person reads or hears: aria-label, aria-description,
-//      aria-placeholder, aria-roledescription, alt, label, placeholder, title.
-// A word is two Latin letters or more. A string with Japanese in it does not
-// count: it is one language of a text that the file words itself. JSX inside
-// a `defineMessages` call does not count: it is a message.
-//
-// The baseline in scripts/portal-text-ratchet.json lists each file with its
-// count. Most of it is names that stay as they are in each language (Kiji
-// Pantry, Slack, a unit, a code sample), the legal pages and the developer
-// pages. A listed file may not add a text, and a new file may not have one.
-// When a file loses a text, lower its entry with --update.
-//
-// The check does not see a string that a component takes from a variable, a
-// function or the server. `pnpm frontend:journeys --language-sweep` lists what
-// a page shows.
-//
-//   node scripts/check-portal-text.mjs            check
-//   node scripts/check-portal-text.mjs --update   lower entries, drop files with no text
-//   node scripts/check-portal-text.mjs --init     write the baseline from the current tree
-//   node scripts/check-portal-text.mjs --list <file>   print the texts of one file
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -40,11 +10,7 @@ import { inFolders, PORTAL_SOURCE } from "./lib/source-roots.mjs";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 
-const EXCLUDED = [
-  // The developer pages and the fixtures of the browser journeys.
-  /^apps\/portal\/src\/dev\//,
-  /\.test\.tsx$/,
-];
+const EXCLUDED = [/^apps\/portal\/src\/dev\//, /\.test\.tsx$/];
 const READ_ATTRIBUTES = new Set([
   "aria-label",
   "aria-description",
@@ -58,7 +24,6 @@ const READ_ATTRIBUTES = new Set([
 const LATIN_WORD = /[A-Za-z]{2,}/u;
 const JAPANESE = /[぀-ヿ㐀-鿿]/u;
 
-/** The texts of one file: the line and the text of each. */
 function textsOf(file, source) {
   const tree = ts.createSourceFile(
     file,
@@ -70,7 +35,6 @@ function textsOf(file, source) {
   const found = [];
   const add = (node, text) => {
     const value = text.replaceAll(/\s+/gu, " ").trim();
-    // An HTML entity such as &nbsp; or &middot; is not a word.
     const words = value.replaceAll(/&#?\w+;/gu, " ");
     if (!LATIN_WORD.test(words) || JAPANESE.test(value)) return;
     found.push({
@@ -78,7 +42,6 @@ function textsOf(file, source) {
       text: value,
     });
   };
-  // The text that a string or a template writes itself, without its values.
   const literalText = (node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
       return node.text;
@@ -95,7 +58,6 @@ function textsOf(file, source) {
     if (text !== null) add(expression, text);
   };
   const visit = (node) => {
-    // JSX inside a catalogue is one language of a message.
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&

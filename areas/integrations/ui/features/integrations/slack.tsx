@@ -64,7 +64,6 @@ const MESSAGES = defineMessages({
     activationAttention: (reason: string) =>
       `Activation needs attention: ${reason}.`,
     activationStopped: (reason: string) => `Activation stopped: ${reason}.`,
-    /** The text around the support reference, which shows as code. */
     supportReference: { before: " Support reference: ", after: "." },
     firstTask: "Your first operational task",
     firstTaskDetail: "Review recent activity from your commerce system.",
@@ -124,15 +123,10 @@ const MESSAGES = defineMessages({
 
 type SlackMessages = (typeof MESSAGES)["en"];
 
-/** The Slack text in the Portal's language, for code outside a component. */
 function slackMessages(): SlackMessages {
   return MESSAGES[portalLanguage()];
 }
 
-/**
- * When Slack connects while this panel shows, the Connect button that had
- * the focus is gone. The focus moves to the channel step that replaced it.
- */
 function focusChannelStepOnConnect(
   heading: React.RefObject<HTMLHeadingElement | null>,
   wasConnected: React.RefObject<boolean>,
@@ -146,7 +140,6 @@ function focusChannelStepOnConnect(
 export function SlackSetup(props: {
   readonly defaults: SetupFormDefaults;
   readonly accounts: readonly IntegrationAccount[];
-  /** A Slack window is open; the connect action already says what is next. */
   readonly connecting: boolean;
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly routing: readonly SlackRoutingConnection[];
@@ -170,8 +163,6 @@ export function SlackSetup(props: {
     [connected],
   );
   if (!connected) {
-    // No workspace to configure yet, but a failed save still has to report
-    // itself: dropping the feedback here would swallow the error entirely.
     return (
       <>
         {props.connecting ? null : (
@@ -224,7 +215,6 @@ export function SlackSetup(props: {
             name="cuePresetId"
             value={props.defaults.cuePresetId}
           />
-          {/* With one workspace there is nothing to choose. */}
           {props.accounts.length === 1 ? (
             <input
               type="hidden"
@@ -352,7 +342,6 @@ export function SlackSetup(props: {
   );
 }
 
-/** The channels the agent posts in, one row each, or a quiet empty line. */
 function SlackChannelList(props: {
   readonly connections: readonly SlackRoutingConnection[];
   readonly accounts: readonly IntegrationAccount[];
@@ -384,9 +373,6 @@ function SlackChannelList(props: {
     </section>
   );
 }
-
-/* A Slack workspace that serves one organisation sends every DM there, so
-   only a shared workspace asks each person where their DMs start. */
 
 function SlackDirectMessages(props: {
   readonly connections: readonly SlackRoutingConnection[];
@@ -485,7 +471,6 @@ function buildSlackRoutingDefault(
   };
 }
 
-/** A channel by its Slack name; the workspace shows only when there are several. */
 function renderSlackRoutingDefault(
   messages: SlackMessages,
   accounts: readonly IntegrationAccount[],
@@ -549,11 +534,6 @@ function catalogMatchesWorkspace(
   return catalog.workspaceId === workspaceId;
 }
 
-/**
- * The first Slack connection. While the Slack window is open the button
- * waits and a Cancel shows; when Slack approves, the channel step takes its
- * place in the same dialog.
- */
 export function renderSlackFirstConnection(
   props: IntegrationsPageProps,
 ): React.ReactNode {
@@ -580,11 +560,6 @@ export function renderSlackFirstConnection(
   );
 }
 
-/**
- * The Slack account that shows as one line under the title: the only
- * workspace, when it works and no sign-in waits on it. Otherwise null, and
- * the cards show, with their repair commands in sight.
- */
 export function slackWorkspaceLineAccount(
   props: IntegrationsPageProps,
   slack: readonly IntegrationAccount[],

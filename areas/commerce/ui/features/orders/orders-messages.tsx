@@ -1,12 +1,6 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Orders page (Plan 101): the views, the timeline, Needs
- * review, and on an order's page its payments, the refund record and the
- * cancellation. Dates and amounts come from `Intl` in the Portal's language.
- */
-
 export const ORDERS_MESSAGES = defineMessages({
   en: {
     showAs: "Show orders as",
@@ -41,7 +35,6 @@ export const ORDERS_MESSAGES = defineMessages({
       readyForBuyer: "Ready for the buyer",
       handedOver: "Handed over",
       late: (duration: string) => `${duration} late`,
-      /** Where each order was sold, and its letter in a lane. */
       channels: {
         counter: "At the counter",
         online: "Online",
@@ -119,7 +112,6 @@ export const ORDERS_MESSAGES = defineMessages({
       refundId: "KOMOJU refund ID",
       defaultReason: "Refunded in KOMOJU",
     },
-    /** The products of an order on its page. */
     products: {
       title: "Products",
       reading: "Reading the products…",

@@ -20,12 +20,6 @@ import type {
   ControlCommerceGraphError,
 } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
-/**
- * The commerce graph of one Organisation, as one member reads it: on a page or
- * through an agent. Each query still needs its own authority from
- * `commerceGraphControlAuthority`, which carries the person's sensitivity
- * ceiling.
- */
 export async function openControlCommerceGraph(
   env: Env,
   authorized: Pick<
@@ -33,7 +27,6 @@ export async function openControlCommerceGraph(
     "organisationId" | "executionScope" | "membership"
   >,
 ): Promise<Result<ControlCommerceGraph, ControlCommerceGraphError>> {
-  // The two reads need only the Organisation.
   const [commerceSystem, environment] = await Promise.all([
     resolveOrganisationCommerceSystem({
       db: authorized.executionScope.database,
@@ -92,7 +85,6 @@ export async function openControlCommerceGraph(
   return { ok: true, value: { reader, merchantId: binding.value.merchantId } };
 }
 
-/** The read authority of one graph query that a person's request asks. */
 export function commerceGraphControlAuthority(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -116,7 +108,6 @@ export function commerceGraphControlAuthority(
   });
 }
 
-/** The ceiling a control read of commerce data has for a person's role. */
 export function controlCommerceSensitivityCeiling(
   authorized: Pick<MemberReader, "membership">,
 ): CommerceSensitivity {

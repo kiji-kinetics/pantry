@@ -1,16 +1,8 @@
-// Closed-form spring step responses. A value that changes target many times is
-// the sum of one response per change: each response starts at rest, so the
-// total keeps its position and velocity through every interruption and stays a
-// pure function of time.
-
 export type Spring = {
-  /** Perceptual duration in milliseconds: the period of the undamped spring. */
   readonly duration: number;
-  /** 0 is critically damped; 0.2 overshoots by about 1.5%. */
   readonly bounce: number;
 };
 
-/** Progress from 0 toward 1, `elapsed` milliseconds after a step. */
 function springStep(spring: Spring, elapsed: number): number {
   if (elapsed <= 0) return 0;
   const omega = (2 * Math.PI) / spring.duration;
@@ -25,11 +17,9 @@ function springStep(spring: Spring, elapsed: number): number {
   );
 }
 
-/** Milliseconds until the response stays within 0.1% of its target. */
 function springSettleTime(spring: Spring): number {
   const omega = (2 * Math.PI) / spring.duration;
   const zeta = 1 - spring.bounce;
-  // e^-u (1 + u) = 0.001 at u ≈ 9.23 for the critically damped response.
   if (zeta >= 1) return 9.23 / omega;
   return Math.log(1 / (0.001 * Math.sqrt(1 - zeta * zeta))) / (zeta * omega);
 }
@@ -52,7 +42,6 @@ export class SpringValue {
     return this.responses.reduce(addDelta, this.base);
   }
 
-  /** Heads for `target` from wherever the value is at `now`. */
   set(target: number, now: number, spring: Spring): void {
     const delta = target - this.target;
     if (delta !== 0) this.responses.push({ start: now, delta, spring });
@@ -70,7 +59,6 @@ export class SpringValue {
     return value;
   }
 
-  /** Folds settled responses into the base; true while any are still moving. */
   settle(now: number): boolean {
     const moving: Response[] = [];
     for (const response of this.responses) {

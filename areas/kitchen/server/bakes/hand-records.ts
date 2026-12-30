@@ -6,21 +6,12 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { BakeDeciderRole } from "./records";
 
-/**
- * The records of the bakes that a person made by hand (Plan 24). This module
- * is the one writer of `bake_hand_record` (see `hand-bake.machine.ts`). Each
- * write names the state and the revision that it moves from, so a second
- * writer at the same time loses its write and changes nothing.
- */
-
 export type BakeHandState = BakeHandRecordView["state"];
 
-/** A state in which nobody knows yet if the newest change reached the stock. */
 export type UnsettledHandState = "recording" | "correcting" | "undoing";
 
 export type BakeHandRecord = Readonly<
   BakeHandRecordView & {
-    /** The counter position that the bake raised; a change lowers the same. */
     stockLocationId: string;
   }
 >;
@@ -50,11 +41,6 @@ const COLUMNS = `record_id, inventory_item_id, product_name, stock_location_id,
   recorded_role, recorded_at, changed_by, changed_at, stock_receipt_id,
   undone_by, undone_at`;
 const UNSETTLED = `state IN ('recording', 'correcting', 'undoing')`;
-/**
- * A record that keeps its product from a new one: nobody knows its end yet, or
- * its pieces reached the counter after the time `since`. A correction is no
- * new bake, so the time of a corrected record is the time of its first press.
- */
 const blocks = (since: "?" | "?11"): string => `(${UNSETTLED}
   OR (state = 'recorded'
     AND CASE revision WHEN 1 THEN changed_at ELSE recorded_at END > ${since}))`;
@@ -83,7 +69,6 @@ function fromRow(row: HandRow): BakeHandRecord {
   };
 }
 
-/** The record as the Bakes page and the agent read it. */
 export function handRecordView(record: BakeHandRecord): BakeHandRecordView {
   const { stockLocationId: _location, ...view } = record;
   return view;
@@ -108,10 +93,6 @@ export async function readHandRecord(
   return row === null ? null : fromRow(row);
 }
 
-/**
- * The hand bakes that a person recorded since `since`, and each one whose
- * newest change is not settled, newest first.
- */
 export async function listHandRecords(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -131,16 +112,13 @@ export async function listHandRecords(
   return rows.results.map(fromRow);
 }
 
-/** The pieces of one bake that counts: an undone one counts as nothing. */
 export type HandBakeYield = Readonly<{
   inventoryItemId: string;
   goodPieces: number;
-  /** Planned and not good: they never entered the stock. */
   wastedPieces: number;
   recordedAt: number;
 }>;
 
-/** What the hand bakes since `since` made, for Costs › Plan vs actuals. */
 export async function readHandBakeYields(
   db: OrganisationDatabase,
   organisationId: string,
@@ -181,7 +159,6 @@ export type HandRecordDraft = Readonly<{
   at: number;
 }>;
 
-/** The record that keeps the product from a new one at this time, if any. */
 export async function readBlockingHandRecord(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -199,12 +176,6 @@ export async function readBlockingHandRecord(
   return row === null ? null : fromRow(row);
 }
 
-/**
- * Writes the intent of a new bake. False when another bake of the product is
- * not settled or a moment old, or when the record exists: then nothing is
- * written. The check is part of the write, so of two people who press at the
- * same time one is refused.
- */
 export async function insertHandRecord(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -241,10 +212,6 @@ export async function insertHandRecord(
   return (result.meta.changes ?? 0) > 0;
 }
 
-/**
- * Writes the intent of a correction or an undo, which takes the next
- * revision. Null when the record moved since the person read it.
- */
 export async function writeHandIntent(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -286,14 +253,11 @@ export async function writeHandIntent(
       };
 }
 
-/** The end of an intent: Commerce made the change, or it refused it. */
 export type HandIntentEnd =
   | Readonly<{ state: "recorded" | "undone"; receiptId: string | null }>
   | Readonly<{ state: "refused" }>
-  /** The record keeps the count that it had. */
   | Readonly<{ state: "withdrawn" }>;
 
-/** Ends the intent of the record's revision. A second end changes nothing. */
 export async function writeHandEnd(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

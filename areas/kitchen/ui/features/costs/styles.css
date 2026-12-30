@@ -1,15 +1,7 @@
-/* Kitchen › Costs & margins: a dense workbook in the Portal page frame. The
-   title, the page padding and the ground are those of every Portal page; the
-   sheet draws paper cards with hairline edges on that ground. */
-
-/* The workbook fills the page width, as the Products and Orders tables do. */
 .portal-main[data-page="costs"] > .portal-main-inner {
   max-width: none;
 }
 
-/* The workbook's colours are the Portal tokens of the person's theme. A
-   popover and the actions in the page heading render outside the page, so
-   they take the tokens too. */
 :where(
   .costs-sheet-page,
   .costs-header-actions,
@@ -50,7 +42,6 @@
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* In the dark theme the cards sit flat on the ground. */
 [data-portal-theme="dark"]
   :where(
     .costs-sheet-page,
@@ -64,9 +55,6 @@
   --costs-dirty-dot: #60a5fa;
 }
 
-/* The workbook's controls draw their own hairline edge, so the Portal's
-   button ring is off. The Portal's 44px button height is for touch pages; the
-   second rule outranks it, so each control keeps the height of its class. */
 :where(.costs-sheet-page, .costs-header-actions)
   button:not(:where(.pantry-select-trigger)) {
   box-shadow: none;
@@ -96,7 +84,6 @@
   margin: 0;
 }
 
-/* Workspace Canvas */
 .costs-workspace-split {
   display: flex;
   align-items: stretch;
@@ -109,7 +96,6 @@
   width: 100%;
 }
 
-/* Notice Banner */
 .costs-notice-banner {
   display: flex;
   align-items: center;
@@ -134,8 +120,6 @@
   color: var(--costs-neg-ink);
 }
 
-/* The sheet actions in the page heading row: the people in the sheet, the
-   Google Sheet, undo and redo, and Reset and Save changes while a change waits. */
 .costs-header-actions {
   display: flex;
   align-items: center;
@@ -202,7 +186,6 @@
   cursor: default;
 }
 
-/* Slim 5-Column KPI Strip */
 .costs-kpi-strip {
   margin-top: 10px;
   display: grid;
@@ -295,7 +278,6 @@
   text-overflow: ellipsis;
 }
 
-/* Inline Labor & Rent Chips inside Fixed Overhead KPI Cell */
 .costs-overhead-chips {
   display: flex;
   align-items: center;
@@ -364,7 +346,6 @@
   color: var(--costs-ink);
 }
 
-/* Single-Row Filter & View Toolbar */
 .costs-toolbar-row {
   margin-top: 20px;
   display: flex;
@@ -373,8 +354,6 @@
   flex-wrap: wrap;
 }
 
-/* One recipe has no search: the view switch at the start, Assumptions at
-   the end. */
 .costs-toolbar-row.is-brief {
   justify-content: space-between;
 }
@@ -418,7 +397,6 @@
   box-shadow: var(--costs-shadow-xs);
 }
 
-/* The search is a `SearchField`; the toolbar gives its place and height. */
 .costs-search-box {
   flex: 1;
   min-width: 180px;
@@ -459,8 +437,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   flex-shrink: 0;
 }
 
-/* An outline button has the edge and the fill of the fields beside it (the
-   search box, the selects), so one toolbar row has one look. */
 .costs-control-btn {
   height: 34px;
   padding: 0 11px;
@@ -501,7 +477,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   font-variant-numeric: tabular-nums;
 }
 
-/* The Assumptions and Google Sheets popovers (Base UI Popover.Popup) */
 .pantry-popover-popup:is(.costs-assumptions-popover, .costs-sheets-popover) {
   width: 344px;
   padding: 16px;
@@ -602,7 +577,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   cursor: pointer;
 }
 
-/* Spreadsheet Frame + Formula Bar + CrmTable Scoped Precision Styling */
 .costs-sheet-frame {
   margin-top: 10px;
 }
@@ -676,7 +650,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   min-block-size: 320px;
 }
 
-/* Product Identity Cell: Luminous Orb + Title + Run Meta */
 .costs-product-cell {
   display: flex;
   align-items: center;
@@ -725,7 +698,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   text-overflow: ellipsis;
 }
 
-/* Tight Editable Cell Box + Multiplayer Ring */
 .costs-cell-muted {
   color: var(--costs-ink-muted);
   font-weight: 400;
@@ -796,7 +768,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   color: var(--costs-ink-faint);
 }
 
-/* Margin Bar + Editable Target */
 .costs-margin-cell {
   display: inline-flex;
   align-items: center;
@@ -821,7 +792,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   border-radius: 999px;
 }
 
-/* Bottom Related Links */
 .costs-bottom-bar {
   margin-top: 20px;
   display: flex;
@@ -854,7 +824,6 @@ button:where(.pantry-select-trigger).costs-scenario-select[data-popup-open] {
   text-underline-offset: 3px;
 }
 
-/* Slide-Over Recipe BOM Inspector (shared SideDrawer) */
 .side-drawer.costs-bom-side-drawer[open] {
   inline-size: min(400px, 100vw);
   background: var(--costs-bg);
@@ -1224,7 +1193,6 @@ button.costs-lot-cell-btn {
   gap: 8px;
 }
 
-/* Expandable Recipe BOM -> Wholesale Cost Chain inside Product Margins */
 .costs-crm-sheet tbody tr.crm-expanded-row > td.crm-expanded-cell,
 .costs-crm-sheet tbody tr.crm-expanded-row:hover > td.crm-expanded-cell {
   block-size: auto;
@@ -1266,7 +1234,6 @@ button.costs-lot-cell-btn {
   color: #2563eb;
 }
 
-/* Supplier Packs: Stock Coverage & Downstream Impact Drawer */
 .costs-coverage-pill {
   display: inline-flex;
   align-items: center;
@@ -1322,7 +1289,6 @@ button.costs-lot-cell-btn {
 
 .costs-supply-sku-row {
   display: grid;
-  /* The product photo, the name with its spend bar, the margin, the arrow. */
   grid-template-columns: auto minmax(0, 1fr) auto 14px;
   align-items: center;
   gap: 8px;
@@ -1381,7 +1347,6 @@ button.costs-lot-cell-btn {
   color: var(--costs-ink-muted);
 }
 
-/* Plan vs Actuals & Margin Variance Bridge */
 .costs-actuals-pill {
   display: inline-flex;
   align-items: center;
@@ -1570,7 +1535,6 @@ button.costs-lot-cell-btn {
   color: #2563eb;
 }
 
-/* 12-Week Rolling P&L & Cash Runway Forecast */
 .costs-forecast-controls-bar {
   margin-top: 8px;
   display: flex;
@@ -1818,7 +1782,6 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   color: var(--costs-warn-ink);
 }
 
-/* Google Sheets two-way sync popover */
 .costs-sheets-trigger {
   display: inline-flex;
   align-items: center;
@@ -1976,7 +1939,6 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   border-top: 1px solid var(--costs-border-soft);
 }
 
-/* Responsive adjustments */
 @media (max-width: 1180px) {
   .costs-kpi-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1991,7 +1953,6 @@ button:where(.pantry-select-trigger).costs-forecast-select {
   }
 }
 
-/* On a phone each daily figure is one row of the strip. */
 @media (max-width: 640px) {
   .costs-kpi-strip {
     grid-template-columns: minmax(0, 1fr);

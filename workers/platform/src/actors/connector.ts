@@ -120,16 +120,13 @@ export class ConnectorDO
 {
   private readonly slack = new SlackConnectorChannel(this.channelHost());
 
-  /** The eval runs of this Connector. */
   protected readonly evals = new ConnectorEvals(this.moduleHost, {
     evalAgentActive: () => this.email.evalAgentActive(),
     runEvalTask: (...input) => this.email.runEvalTask(...input),
   });
 
-  /** The WhatsApp channel of this Connector. */
   protected readonly whatsApp = new ConnectorWhatsApp(this.moduleHost);
 
-  /** The email channel of this Connector: the mailboxes and their replies. */
   protected readonly email = new ConnectorEmail(this.moduleHost, this.evals);
 
   reconcileRelocationMailReceipt(
@@ -464,7 +461,6 @@ export class ConnectorDO
     delivery: this.slack,
   };
 
-  /** State counts of this Actor's machines, for the census (Refactor 15, S5). */
   machineCensus(): Promise<readonly MachineCensus[]> {
     return actorMachineCensus(this.ctx.storage, ACTOR_MACHINES);
   }
@@ -506,7 +502,6 @@ export class ConnectorDO
   protected override async prepareExport(): Promise<
     Result<PlacedActorExportSource, ActorExportError>
   > {
-    // A drained alarm may have consumed its wakeup while durable work remains.
     const armed = await this.armAlarm();
     if (!armed.ok)
       return {
@@ -565,20 +560,11 @@ export class ConnectorDO
     return accepted;
   }
 
-  /**
-   * Decide a verified Slack message here, beside the organisation's records,
-   * and accept its Case work in the same call. An error means this Connector
-   * is not serving the placement and decided nothing.
-   */
   async admitSlackCaseWork(
     raw: unknown,
   ): Promise<ConnectorResult<ConnectorSlackIngressOutcome>> {
     const input = parseConnectorSlackIngressRequest(raw);
     if (input === null) return invalid("connector_slack_ingress_invalid");
-    // The organisation's records are read from the database this Connector's
-    // activation pins while the admission resolves the scope. Their statement
-    // reads the regional fence, and the decision uses them only under the
-    // admitted scope.
     const pinned = actorExecutionAdmissionOpen(this.ctx.storage.sql)
       ? pinnedActorDatabase(
           this.env,
@@ -598,8 +584,6 @@ export class ConnectorDO
       route: input.route,
       started,
     });
-    // A placement that froze while the decision waited leaves this Connector
-    // serving nothing: the Worker then decides at the current placement.
     if (
       admission.kind === "retry" &&
       (!actorExecutionAdmissionOpen(this.ctx.storage.sql) ||
@@ -621,15 +605,11 @@ export class ConnectorDO
         value: { kind: "rejected", reason: "command_not_permitted" },
       };
     }
-    // Work is persisted in the boundary parser's form, whichever side admitted
-    // it. Claims and receipts compare that form.
     const work = parseConnectorCaseWorkRequest(SLACK_CASE_WORK, {
       identity: input.identity,
       command,
     });
     if (work === null) return invalid("connector_case_work_invalid");
-    // Admission waited on regional reads. The local barrier is observed again
-    // with no wait before the write.
     if (!actorExecutionAdmissionOpen(this.ctx.storage.sql))
       return invalid("connector_placement_conflict");
     const accepted = this.ctx.storage.transactionSync(
@@ -669,10 +649,6 @@ export class ConnectorDO
     return { ok: true, value: { kind: "scheduled" } };
   }
 
-  /**
-   * Queue the follow-up that the agent scheduled in a running Slack turn of
-   * this Connector. It runs at its time as Case work, like a message.
-   */
   async scheduleSlackFollowUp(
     raw: unknown,
   ): Promise<ConnectorResult<SlackFollowUpAcceptance>> {
@@ -688,11 +664,6 @@ export class ConnectorDO
     return armed.ok ? accepted : armed;
   }
 
-  /**
-   * Keep the command of a running Slack turn that asks a person for a
-   * permission, outside the work queue. A repeated call keeps the first one.
-   * It returns the thread and requester of that command.
-   */
   async parkSlackPermission(
     raw: unknown,
   ): Promise<ConnectorResult<SlackPermissionParked>> {
@@ -722,10 +693,6 @@ export class ConnectorDO
     };
   }
 
-  /**
-   * Post the request of a parked permission in its thread, or a step of the
-   * card of an operation, one time each.
-   */
   async noticeSlackPermission(
     raw: unknown,
   ): Promise<ConnectorResult<{ readonly notice: "posted" | "not_posted" }>> {
@@ -755,10 +722,6 @@ export class ConnectorDO
     };
   }
 
-  /**
-   * Settle a permission request that a person decided. Allow queues the turn
-   * that continues the request, due now. Both decisions tell the thread once.
-   */
   async releaseSlackPermission(
     raw: unknown,
   ): Promise<ConnectorResult<{ readonly kind: "allowed" | "denied" }>> {
@@ -792,11 +755,6 @@ export class ConnectorDO
     return { ok: true, value: { kind: released.value.kind } };
   }
 
-  /**
-   * Queue the turn that tells the agent what happened to the approval card
-   * of a change that it proposed in a thread. The proposing turn kept its
-   * command with `parkSlackPermission`. One card queues one turn.
-   */
   async releaseSlackApprovalOutcome(
     raw: unknown,
   ): Promise<
@@ -823,11 +781,6 @@ export class ConnectorDO
     return { ok: true, value: { kind: released.value } };
   }
 
-  /**
-   * Keep the command of a running Slack turn that proposes a side Case
-   * (Plan 74), outside the work queue. A repeated call keeps the first one.
-   * It returns the thread and the requester of that command.
-   */
   async parkSlackSideCase(
     raw: unknown,
   ): Promise<ConnectorResult<SlackSideCaseParked>> {
@@ -857,7 +810,6 @@ export class ConnectorDO
     };
   }
 
-  /** Post a parked side Case proposal with its Start button, one time. */
   async postSlackSideCaseProposal(
     raw: unknown,
   ): Promise<ConnectorResult<{ readonly posted: boolean }>> {
@@ -880,10 +832,6 @@ export class ConnectorDO
     return { ok: true, value: { posted } };
   }
 
-  /**
-   * Start a side Case for the person who clicked its Start button: a new
-   * thread in the proposal's channel, its pin, and its first work.
-   */
   async startSlackSideCase(
     raw: unknown,
   ): Promise<ConnectorResult<SlackSideCaseStartOutcome>> {
@@ -921,10 +869,6 @@ export class ConnectorDO
     );
   }
 
-  /**
-   * Deliver an output that a person approved. A stream that stopped part way
-   * opens again first, so the delivery can post the full answer.
-   */
   async deliverApprovedOutput(
     raw: unknown,
   ): Promise<ConnectorResult<ConnectorDeliveryResult>> {
@@ -942,10 +886,6 @@ export class ConnectorDO
     return this.deliver(raw);
   }
 
-  /**
-   * A call from the conversation residency Actor. It does no work: the call
-   * itself keeps this object in memory between the turns of a conversation.
-   */
   async keepResident(): Promise<void> {}
 
   async inspect(): Promise<ConnectorResult<ConnectorSnapshot>> {

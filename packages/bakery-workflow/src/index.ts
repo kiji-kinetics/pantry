@@ -13,15 +13,8 @@ import type { ApplianceTaskKind } from "@kiji-kinetics/production-simulation/rec
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 
-/**
- * Plan 84: one typed workflow definition for every recipe. A document holds the
- * engine's own task graph with labels, and edges in place of each task's
- * prerequisites. It lowers to `CompiledScenario`, and `admitScenario` stays the
- * only validator of its domain rules.
- */
 const WORKFLOW_DOCUMENT_SCHEMA = "bakery_workflow.v1";
 
-/** A task without its key and prerequisites: the node and the edges own those. */
 export type StepBody = Omit<TaskDefinition, "key" | "prerequisites">;
 
 type WorkflowNode = Readonly<{
@@ -31,7 +24,6 @@ type WorkflowNode = Readonly<{
   body: StepBody;
 }>;
 
-/** `branch` names the outcome of the inspection at `from` that this edge needs. */
 export type WorkflowEdge = Readonly<{
   from: TaskKey;
   to: TaskKey;
@@ -74,11 +66,9 @@ export type BakeryWorkflowDocument = Readonly<{
 type Source = Readonly<{
   title: string;
   recipe: string;
-  /** A person's label for `workflow/key` or a task key. Others read as words. */
   labels?: Readonly<Record<string, string>>;
 }>;
 
-/** Every recipe compiler reaches the canvas through this one importer. */
 export function importScenario(
   scenario: CompiledScenario,
   source: Source,
@@ -158,7 +148,6 @@ function labelFromKey(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The engine's input. A document from an unedited recipe lowers to the same digest. */
 export function lowerWorkflowDocument(
   document: BakeryWorkflowDocument,
 ): CompiledScenario {
@@ -170,10 +159,6 @@ export function lowerWorkflowDocument(
   };
 }
 
-/**
- * Resolves the canonical appliance task kind for one workflow step on the
- * Plan 84 canvas using the shared recipe appliance table.
- */
 function workflowNodeApplianceTaskKind(
   workflowId: string,
   node: Pick<WorkflowNode, "id">,
@@ -184,10 +169,6 @@ function workflowNodeApplianceTaskKind(
   });
 }
 
-/**
- * Maps every step in a workflow document that binds to a MuJoCo appliance to
- * its canonical `ApplianceTaskKind`, keyed by `${workflow.id}/${node.id}`.
- */
 export function workflowApplianceTaskKinds(
   document: BakeryWorkflowDocument,
 ): Readonly<Record<string, ApplianceTaskKind>> {
@@ -273,12 +254,6 @@ type WorkflowDocumentProblem = Readonly<{
   message: string;
 }>;
 
-/**
- * The persistence boundary. The schema checks the document's own shape, and the
- * engine's reader checks everything that lowers into the engine, so one wire
- * shape has one parser. The edges and labels return unchanged, and the reader
- * confirms each node's body.
- */
 export function parseWorkflowDocument(
   raw: unknown,
 ):

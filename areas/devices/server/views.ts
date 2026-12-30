@@ -28,27 +28,20 @@ import {
   type GatewayRecord,
 } from "./store";
 
-// Each sentence of a device's activity has its Japanese in `DEVICE_TEXTS`
-// (Plan 101). The mark changes no text: it stops the type check for a
-// sentence that has no translation.
 const deviceText = DEVICE_TEXTS.text;
 
-/** A revoked row stays visible for a week, so that its end can be read. */
 const REVOKED_VISIBLE_MS = 7 * 24 * 60 * 60_000;
-/** A pending gateway whose code has long ended leaves the list after a day. */
 const PENDING_VISIBLE_MS = 24 * 60 * 60_000;
 
 export type KitchenDeviceViews = Readonly<{
   gateways: readonly GatewayDeviceView[];
   devices: readonly KitchenDeviceView[];
-  /** The stored rows of the views, for a read that needs a gateway's key. */
   records: Readonly<{
     gateways: readonly GatewayRecord[];
     devices: readonly DeviceRecord[];
   }>;
 }>;
 
-/** The gateways and devices of an Organisation, with their live connection. */
 export async function readKitchenDeviceViews(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -232,13 +225,11 @@ function kitchenDeviceView(
     pauseConfirmed: device.pauseConfirmed,
     work: device.work,
     readiness,
-    // A limit names a measure in the gateway's words, as a reading does.
     limits: mayReadFaultText ? device.limits : null,
     limitsInForce: device.limitsInForce,
   };
 }
 
-/** The sentence for one event. A device's own words stay in quotation marks. */
 export function describeDeviceEvent(event: DeviceEventRecord): string {
   const who =
     event.actorKind === "person"

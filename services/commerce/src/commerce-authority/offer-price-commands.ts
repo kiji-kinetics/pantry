@@ -31,7 +31,6 @@ type OfferPriceCommandRefusal = Readonly<{
     | "offer_price_unchanged"
     | "offer_price_commit_lost";
   field?: string;
-  /** The record whose revision moved since the approval, when one did. */
   stale?: Readonly<{
     kind: "offer" | "offer_price_policy";
     expected: number;
@@ -45,14 +44,12 @@ export type OfferPriceCommandResult<T> =
 
 export type OfferPricePolicyView = Readonly<{
   policy: OfferPricePolicy;
-  /** The prices an enabled policy currently allows, for the operator. */
   allowedRange: Readonly<{ minimumMinor: number; maximumMinor: number }> | null;
   currentPriceMinor: number;
   currentOfferRevision: number;
   currency: string;
 }>;
 
-/** Reads one Offer's policy beside the price it applies to. */
 export function readOfferPricePolicyView(
   database: CommerceDatabase,
   merchantId: string,
@@ -79,29 +76,16 @@ export function readOfferPricePolicyView(
   };
 }
 
-/**
- * Enables a policy, or resets an enabled one to the Offer's current price.
- *
- * Resetting is the owner's explicit decision to move the reference, so the
- * caller passes the revision it read and the new range is reported back for
- * them to see what they just widened or narrowed.
- */
 export function setOfferPricePolicy(
   input: Readonly<{
     database: CommerceDatabase;
     merchantId: string;
     offerId: string;
-    /** Null when no policy exists yet. */
     expectedRevision: number | null;
     maxMovementBps: number;
     occurredAt: string;
   }>,
 ): OfferPriceCommandResult<OfferPricePolicyView> {
-  // The reference price is read from the Offer and then written into the
-  // policy. Those two statements have to be one commit: a price change landing
-  // between them would leave the allowance measured from a price the Offer no
-  // longer carries, which is exactly the invariant the reference exists to
-  // hold.
   return input.database.transaction(() => {
     const offer = readCurrentOfferPrice(
       input.database,
@@ -140,7 +124,6 @@ export function setOfferPricePolicy(
   });
 }
 
-/** Disables a policy, withdrawing all pricing authority for this Offer. */
 export function disableOfferPricePolicy(
   input: Readonly<{
     database: CommerceDatabase;
@@ -174,14 +157,6 @@ type AdjustOfferPriceCommand = Readonly<{
   currency: string;
 }>;
 
-/**
- * Applies one approved price change.
- *
- * Every check runs here against state read now, not against what the proposal
- * carried: the policy, both revisions, the currency, the listing state, and
- * the allowance. An approval is permission to attempt the change, not evidence
- * that it is still valid.
- */
 export function adjustOfferPriceDecision(
   input: Readonly<{
     database: CommerceDatabase;
@@ -246,9 +221,6 @@ export function adjustOfferPriceDecision(
     ok: true,
     value: {
       decision: decided.decision,
-      // The Offer as it will stand once committed, for the observation the
-      // receipt carries. Building it here keeps the observed revision and the
-      // written revision from being derived separately and drifting.
       offer: {
         ...resulting,
         revision: offer.revision + 1,

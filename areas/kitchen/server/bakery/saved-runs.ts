@@ -25,7 +25,6 @@ export function bakeryRunSnapshotPrefix(
   return `bakery-runs/${encodeURIComponent(organisationId)}/`;
 }
 
-/** The prepared run of one person, before publication. */
 export function bakeryRunPreparedKey(
   organisationId: OrganisationId,
   userId: string,
@@ -34,7 +33,6 @@ export function bakeryRunPreparedKey(
   return `bakery-run-prepared/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}`;
 }
 
-/** The staged artifacts of one person's prepared run. */
 export function bakeryRunStagedArtifactPrefix(
   organisationId: OrganisationId,
   userId: string,
@@ -43,10 +41,6 @@ export function bakeryRunStagedArtifactPrefix(
   return `bakery-run-artifacts/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}/`;
 }
 
-/**
- * The artifacts of a published run, which publication copies from the
- * staging of the person who saved it (Refactor 18, step 19; D4).
- */
 export function bakeryRunPublishedArtifactPrefix(
   organisationId: OrganisationId,
   id: string,
@@ -118,7 +112,6 @@ async function latestSavedBakeryRun(
       include: ["customMetadata"],
       ...(cursor === null ? {} : { cursor }),
     });
-    // R2 lists content-addressed keys, so key order cannot identify the latest save.
     for (const object of page.objects) {
       const summary = bakeryRunSnapshotSummary(prefix, object);
       if (
@@ -207,7 +200,6 @@ async function readSavedBakeryRunSnapshot(
     observedAt: Date.now(),
     evidence: "saved_simulation",
     settings,
-    // Only a rehearsal file lists its trays; another file's count is unknown.
     trays: Array.isArray(document.trays) ? document.trays.length : null,
     operations: operations.length,
     recordedOperations: operations.filter(hasSavedRecording).length,

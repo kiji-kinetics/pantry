@@ -1,8 +1,3 @@
-// Plan 88 phase 3, journey J5: the Portal chat agent reads the Jev settings
-// and turns a switch off through an approval card, through the person's own
-// prompts, role check and receipts. The model answers from a script and only
-// chooses the tool call; product code reads the settings, stages the card,
-// refuses the lower role and writes the switch.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -55,15 +50,12 @@ it(
     const { author, reviewer, organisationId } = fixture;
     const journey = installScriptedModel(SCRIPTS);
 
-    // The owner turns screen relevance on, on Settings › Jev.
     const on = await change(fixture, author, {
       feature: "screen_relevance",
       enabled: true,
     });
     expect(on.screenRelevance.enabled).toBe(true);
 
-    // 1. The read asks first. After the allow, the agent gets the same view
-    //    that the page shows.
     await scriptedChat(fixture, author, "READJEV");
     const read = parseJevFeaturesView(
       toolValue(lastScriptedOutput(journey, "READJEV")),
@@ -75,7 +67,6 @@ it(
       screenRelevance: { enabled: true },
     });
 
-    // 2. A change is a card. Nothing changes until the admin approves it.
     const off = await scriptedChat(fixture, author, "SCREENOFF");
     expect(lastScriptedOutput(journey, "SCREENOFF")).toContain("configuration_drafted");
     expect((await features(fixture, author)).screenRelevance.enabled).toBe(
@@ -102,8 +93,6 @@ it(
       false,
     );
 
-    // 3. A second admin asks to turn it on again, and then loses the admin
-    //    role. The card refuses that person, and the switch stays off.
     const onAgain = await scriptedChat(fixture, reviewer, "SCREENON");
     const onCard = await onlyDraft(fixture, reviewer, onAgain);
     expect(onCard.summary).toBe("Turn on Screen relevance in Settings › Jev.");
@@ -126,7 +115,6 @@ it(
     expect(await refused.json()).toMatchObject({
       error: "organisation_role_insufficient",
     });
-    // The page refuses the same change from that person, as every admin route.
     const direct = await controlFetch(fixture, reviewer, "jev-features", {
       feature: "screen_relevance",
       enabled: true,
@@ -135,8 +123,6 @@ it(
     expect((await features(fixture, author)).screenRelevance.enabled).toBe(
       false,
     );
-    // A Portal chat is for an owner or an admin, so that person can no longer
-    // open the chat and its card.
     const chatRead = await postJson(
       reviewer,
       `${fixture.paths.chat}?${new URLSearchParams({ conversation: onAgain })}`,
@@ -146,7 +132,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // No tool lets the agent change a switch without a card.
     for (const name of journey.offered)
       expect(name).not.toMatch(/^jev_features_(set|write|enable|disable)/u);
   },

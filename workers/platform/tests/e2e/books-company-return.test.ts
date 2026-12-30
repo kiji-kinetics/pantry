@@ -1,26 +1,3 @@
-// Plan 113 phases 5 and 6 (proofs 1 and 2): the corporate tax return and the
-// Tokyo return of a small company over two business years, through the
-// control routes of the Books page. The business year starts in July; the
-// company opens in April 2026, so its first year has three months.
-//
-// The expected numbers are calculated by hand from the law, as read on 13
-// December 2026 (each rate is a row of the rule table with its source):
-// - Year 1, a loss of 300,000. No corporate tax. The per-capita tax of a
-//   company in the 23 wards is 70,000 × 3 / 12 = 17,500 (地方税法 第52条,
-//   第312条). The close of the last month posts it as the provision, so the
-//   books end with a loss of 317,500, and 別表四 adds the provision back.
-// - Year 2: a profit of 10,800,000 before tax. Director pay rose by 200,000
-//   in the fifth month, outside the window (法人税法施行令 第69条), and
-//   entertainment costs of 8,500,000 pass 8,000,000 (租税特別措置法 第61条の4):
-//   10,800,000 + 200,000 + 500,000 = 11,500,000. The loss of year 1 comes
-//   off (法人税法 第57条): the income is 11,200,000.
-//   Corporate tax: 8,000,000 × 15% + 3,200,000 × 23.2% = 1,942,400 (法人税法
-//   第66条, 租税特別措置法 第42条の3の2). Local corporate tax: 1,942,000 ×
-//   10.3% = 200,026, so 200,000. Defence special corporate tax: the tax is
-//   under the basic deduction of 5,000,000, so 0. Tokyo inhabitant tax:
-//   1,942,000 × 7% = 135,940, so 135,900, and 70,000 per capita. Business
-//   tax: 4,000,000 × 3.5% + 4,000,000 × 5.3% + 3,200,000 × 7% = 576,000, and
-//   the special business tax 576,000 × 37% = 213,120, so 213,100.
 import { expect, it } from "vitest";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import { parseBooksYearView } from "@kiji-kinetics/area-books-contract/ui/year-end";
@@ -80,7 +57,6 @@ it(
       expect(posted.status, JSON.stringify(posted.body)).toBe(200);
     };
 
-    // Year 1: April to June 2026.
     await entry("2026-06-30", "売上", BANK, "sales", 3_000_000);
     await entry("2026-06-30", "家賃", "rent", BANK, 2_400_000);
     for (const month of ["2026-04", "2026-05", "2026-06"])
@@ -110,7 +86,6 @@ it(
         JSON.stringify(result.value.close.checks),
       ).toBe("closed");
     }
-    // The close of June posted the provision of 17,500.
     const yearOne = await readReturn(fixture, admin, YEAR_ONE, "corporate");
     expect(yearOne.dueDate).toBe("2026-08-31");
     expect(returnBoxes(yearOne, "corporate_4")).toMatchObject({
@@ -147,7 +122,6 @@ it(
       "⑱": 17_500,
       "㉑": 17_500,
     });
-    // The year closes; the bank balance is the one item for the admin.
     const view = await books(fixture, admin, "GET", `/years/${YEAR_ONE}`);
     const year = parseBooksYearView(view.body);
     if (!year.ok) throw new Error(JSON.stringify(view.body));
@@ -165,7 +139,6 @@ it(
     );
     expect(closedYear.status, JSON.stringify(closedYear.body)).toBe(200);
 
-    // Year 2, from July 2026: the tax of year 1 is paid from the provision.
     await entry(
       "2026-08-31",
       "都民税 均等割",
@@ -240,7 +213,6 @@ it(
         yearTwo.totals.map((each) => [each.code, each.amount]),
       ),
     ).toEqual({ corporate: 1_942_400, local_corporate: 200_000, defence: 0 });
-    // The reduced rate is on the list of applied special measures.
     expect(returnBoxes(yearTwo, "corporate_special_measures")).toEqual({
       第42条の3の2第1項第1号: 8_000_000,
     });

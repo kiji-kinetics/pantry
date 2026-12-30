@@ -3,7 +3,6 @@ import { FileText, X } from "lucide-react";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { CHAT_MESSAGES } from "./chat-messages";
 
-/** One file in the composer before it is sent; an image shows a thumbnail. */
 export function ChatSelectedFile({
   file,
   disabled,

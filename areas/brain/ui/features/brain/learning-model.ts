@@ -15,7 +15,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { isRunInProgress } from "./evals-model";
 import { evidenceKindLabel, evidenceText } from "./model";
 
-/** The words of the learning flow and of each line of its log. */
 const MESSAGES = defineMessages({
   en: {
     source: {
@@ -82,24 +81,14 @@ function messages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/**
- * The learning loop as the records show it: what the agents learned from,
- * what was proposed, what was tried, what a person decided and what is in
- * use. Each number counts records that this person may read. Nothing here
- * reads a connected system.
- */
 export type LearningFlow = Readonly<{
-  /** The records that a Memory or an Eval cites, by their kind. */
   sources: readonly Readonly<{
     kind: MemoryEvidence["kind"];
     label: string;
     count: number;
   }>[];
-  /** Versions of a Memory that the agent or a person proposed. */
   proposed: number;
-  /** Runs of an Eval, in progress or settled. */
   runs: number;
-  /** Decisions of a person: accepted, declined or revoked. */
   decisions: number;
   memoriesInUse: number;
   evalsInUse: number;
@@ -108,15 +97,12 @@ export type LearningFlow = Readonly<{
 type LearningEventKind =
   "memory_proposed" | "eval_proposed" | "decision" | "eval_run";
 
-/** One line of the learning log. */
 export type LearningEvent = Readonly<{
   key: string;
   at: number;
   kind: LearningEventKind;
-  /** Where the event came from, in words. */
   source: string;
   sentence: string;
-  /** The record that the line is about. */
   target: Readonly<
     { kind: "memory"; memoryId: string } | { kind: "eval"; evalId: string }
   >;
@@ -135,7 +121,6 @@ function sourceLabel(kind: MemoryEvidence["kind"]): string {
     case "operator_instruction":
     case "case_observation":
       return messages().source[kind];
-    // The same words as the evidence of one Memory.
     case "case_context_collection":
       return evidenceKindLabel(kind);
     default:
@@ -154,7 +139,6 @@ function countDecisions(revisions: readonly MemoryRevisionState[]): number {
         decisions += 1;
         break;
       case "rejected":
-        // A reviewer's edit replaces a candidate. It decides nothing.
         if (revision.rejection.reason === "declined") decisions += 1;
         break;
       case "revoked":
@@ -216,7 +200,6 @@ function authorWords(
   return by.kind === "operator" ? messages().aPerson : messages().theAgent;
 }
 
-/** The decisions that the states of one version record, each with its time. */
 function decisionEvents(
   revision: MemoryRevisionState & Readonly<{ revision: number }>,
   subject: string,
@@ -291,7 +274,6 @@ function runSentence(run: EvalRunView, title: string): string {
   return words.runFinished(title, parts);
 }
 
-/** The learning log, the newest event first. */
 export function learningLog(
   memories: readonly MemoryView[],
   evals: readonly EvalView[],

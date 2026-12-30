@@ -1,12 +1,3 @@
-// Plan 24 S1: the counter stock level of a fresh product and its bake
-// proposals. The café sells financiers through its real QR order path, from
-// a declared morning of orders (scripts/plan-24/counter-day.json), and Commerce
-// restocks the counter. A fall of the counter stock below its level opens one
-// proposal on a real Case, with one Slack card in the operations channel whose
-// thread resolves to that Case. People decide the proposals in the Portal and
-// on the card through the same decision; the Portal chat agent proposes and
-// cannot approve. Slack, the gateway and the model are fakes that only record
-// or answer; every asserted outcome comes from product code.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -94,8 +85,6 @@ it(
     await applyFinancierWorkflow(ORGANISATION_ID, owner);
     const artifact: Artifact = { day: EVENTS };
 
-    // 1. An admin sets the level. An operator cannot, and a viewer sees no
-    //    edit control and is refused the write.
     const opening = await readBoard(ORGANISATION_ID, owner);
     const financier = productOf(opening);
     expect(financier.counterPieces).toBe(day.openingStock);
@@ -121,8 +110,6 @@ it(
     const set = await putLevel(ORGANISATION_ID, owner, level);
     expect(set.status, JSON.stringify(set.body)).toBe(200);
 
-    // 2. The morning runs. The first sale below the level opens exactly one
-    //    proposal on a Case; the sales after it open none.
     await shop.runUntil("first_fall");
     const first = await onlyProposal(ORGANISATION_ID, owner);
     expect(first).toMatchObject({
@@ -141,7 +128,6 @@ it(
       counterPieces: 8,
     });
 
-    // 3. One Slack card, in a thread that resolves to the proposal's Case.
     const cards = (): Record<string, string>[] =>
       slack.messages.filter((message) =>
         String(message.text).startsWith("Bake proposal:"),
@@ -154,7 +140,6 @@ it(
     expect(firstCard.text).toContain("Oven: none.");
     expect(await threadCase(String(firstCard.ts))).toBe(first.caseId);
 
-    // A Slack Reject by a viewer's link is refused, and nothing changes.
     await setActorRole("viewer");
     await clickCard(firstCard, "bake_proposal_reject", first, "Not today");
     await expect.poll(() => answers.length).toBe(1);
@@ -164,8 +149,6 @@ it(
       "open",
     );
 
-    // With no oven enrolled at the kitchen, the Portal refuses an approval
-    // with the reason. A Portal rejection keeps its reason.
     const noOven = await decide(ORGANISATION_ID, owner, first, {
       decision: "approve",
     });
@@ -186,11 +169,8 @@ it(
       .toContain("Rejected in the Portal");
     expect(buttonsOf(cards()[0] ?? {})).not.toContain("bake_proposal_approve");
 
-    // The kitchen's oven is enrolled on the Devices page.
     const gateway = await enrollOven(ORGANISATION_ID, owner);
 
-    // The stock recovers through Commerce and falls again: a new proposal,
-    // with the oven, and its own card.
     await shop.runUntil("second_fall");
     const proposals = await readBoard(ORGANISATION_ID, owner);
     const second = proposals.proposals.find(
@@ -200,8 +180,6 @@ it(
     expect(second.oven?.name).toBe(OVEN);
     expect(cards()).toHaveLength(2);
 
-    // 4. A fall while that proposal is open waits, with no card. When the
-    //    open one ends, the waiting one opens with its own card.
     await shop.runUntil("fall_while_open");
     const waiting = (await readBoard(ORGANISATION_ID, owner)).proposals.find(
       (proposal) => proposal.state === "waiting",
@@ -230,8 +208,6 @@ it(
       .toBe("open");
     await expect.poll(() => cards().length).toBe(3);
 
-    // 5. A Slack Approve by an operator's link approves it. A second click
-    //    changes nothing and tells only the clicker.
     const third = await proposalOf(ORGANISATION_ID, owner, waiting);
     const thirdCard = await cardOf(cards(), third);
     expect(await threadCase(String(thirdCard.ts))).toBe(third.caseId);
@@ -256,7 +232,6 @@ it(
     expect(cards()).toHaveLength(3);
     await gateway.close();
 
-    // 7. The artifact: each proposal, each card's text and each answer.
     const final = await readBoard(ORGANISATION_ID, owner);
     expect(final.proposals.map((proposal) => proposal.state).sort()).toEqual([
       "approved",
@@ -320,9 +295,6 @@ it(
       ).status,
     ).toBe(200);
 
-    // 6. The person asks the agent for a bake. The read is not in the
-    //    catalogue: a prompt asks, and after the allow the agent proposes.
-    //    The stock proposal is approved, so the new one waits.
     await chatThrough(fixture, author, "PROPOSEBAKE");
     const proposed = toolValue(lastOutput(journey, "PROPOSEBAKE"));
     expect(proposed).toMatchObject({
@@ -335,9 +307,6 @@ it(
     for (const name of journey.offered)
       expect(name).not.toMatch(/bake.*(approve|reject|decide|end)/u);
 
-    // The approved bake run ends (Plan 24 S4 calls this), and the agent's
-    // proposal opens. A viewer is refused its decision; the person who asked
-    // approves it in the Portal.
     const ended = await fixture.organisation.runBakeCommand({
       organisationId,
       command: {
@@ -369,8 +338,6 @@ it(
       decision: { via: "portal", role: "owner" },
     });
 
-    // The agent proposes a new level. It changes nothing until the admin who
-    // asked confirms the card; a viewer cannot set a level.
     const conversation = await chatDirect(fixture, author, "PROPOSELEVEL");
     const before = (await readBoard(organisationId, author.session)).levels[0];
     expect(before?.levelPieces).toBe(day.level.levelPieces);
@@ -380,7 +347,6 @@ it(
       conversation,
     );
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-    // The agent named the product and the pieces: each other part stays.
     expect(
       (await readBoard(organisationId, author.session)).levels[0],
     ).toMatchObject({
@@ -408,7 +374,6 @@ it(
   },
 );
 
-/** A gateway at the kitchen reports an oven, and the owner confirms it. */
 async function enrollOven(
   organisationId: string,
   session: IssuedControlSession,

@@ -22,15 +22,11 @@ export function catalogHarnessToolCatalogDigest(
   return sha256Hex(
     JSON.stringify({
       definitions: selectCatalogDefinitions(registry, selection),
-      // The key stays, always empty, because it is part of each pinned
-      // digest. It held the operations of the custom connectors, which
-      // Refactor 19 removed.
       customConnectorPins: [],
     }),
   );
 }
 
-/** The capabilities of the registered tools, each one time, in catalog order. */
 export function harnessBaseCapabilities(
   registry: ToolRegistry,
 ): readonly HarnessCapabilityName[] {
@@ -50,12 +46,6 @@ export function isSelectedCatalogToolName(
   return definitions.some((definition) => definition.name === name);
 }
 
-/**
- * The model definitions of one turn: the capability tools that the turn
- * holds, then the surface tools whose command the attached page installs,
- * then the tools of the turn's origin, the permission request and the turn
- * tools. Each group keeps the order of the registry.
- */
 export function selectCatalogDefinitions(
   registry: ToolRegistry,
   selection: HarnessCatalogSelection,

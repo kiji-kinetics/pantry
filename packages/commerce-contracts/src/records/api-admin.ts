@@ -1,7 +1,3 @@
-// The Commerce admin API records that packages/commerce-client
-// reads in admin-client.ts (Plan 78 step 2). Each schema follows its
-// hand-written reader: exact keys where the reader checks them, the reader's
-// own fields elsewhere, and the reader's cross-field rules as refinements.
 import { Type, type Static } from "typebox";
 import type {
   Checkout,
@@ -62,7 +58,6 @@ import { isDiscountCode, normalizeDiscountCode } from "../discount-code.ts";
 const text = normalizedTextSchema;
 const timestamp = utcTimestampSchema;
 
-/** The fields of `parseInventoryCommandContext`, shared by most commands. */
 const commandContext = {
   merchantId: text,
   expectedMerchantRevision: NonNegativeInteger,
@@ -70,7 +65,6 @@ const commandContext = {
   requestedAt: timestamp,
 };
 
-/** `parseCheckoutProfileReference`: exactly two fields. */
 export const wireCheckoutProfileReferenceSchema = Type.Object(
   { checkoutProfileId: text, revision: PositiveInteger },
   { additionalProperties: false },
@@ -88,8 +82,6 @@ const adjustOfferPriceCommandSchema = ReadonlyOpenObject({
   currency: currencyCodeTextSchema,
 });
 
-// The contracts derive these record types from their schemas; the static
-// type here is that derived type.
 const domainCheckoutSchema = Type.Unsafe<Checkout>(checkoutSchema);
 const domainPaymentAttemptSchema = Type.Unsafe<CheckoutPaymentAttempt>(
   checkoutPaymentAttemptSchema,
@@ -141,11 +133,6 @@ const paymentCaptureResultSchema = Type.Union([
   }),
 ]);
 
-/**
- * A new merchant (Plan 80 step 2). `externalReference` is the operator's
- * name for the merchant's owner, kept once; Commerce names the merchant
- * only by `merchantId` everywhere else.
- */
 const provisionMerchantCommandSchema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.provision-merchant.v2"),
   externalReference: text,
@@ -284,7 +271,6 @@ const placeChannelListingCommandSchema = ReadonlyOpenObject({
   shippingSpecification: Type.Optional(variantShippingSpecificationSchema),
 });
 
-/** `parsePickupCheckoutSelection`: modifier options are distinct. */
 const pickupCheckoutSelectionSchema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("catalog"), variantId: text }),
   ReadonlyOpenObject({
@@ -295,7 +281,6 @@ const pickupCheckoutSelectionSchema = Type.Union([
   }),
 ]);
 
-/** `parsePickupCheckoutLine`: a positive whole quantity of `each`. */
 const pickupCheckoutLineSchema = ReadonlyOpenObject({
   cartLineId: text,
   checkoutLineId: text,
@@ -373,7 +358,6 @@ const publishPointOfSaleConfigurationCommandSchema = ReadonlyStrictObject({
   ),
 });
 
-/** `normalizeDiscountCode`: trimmed, in upper case, 3 to 40 characters. */
 export const discountCodeSchema = Type.Codec(
   Type.Refine(Type.String(), isDiscountCode, discountCodeError),
 )
@@ -417,7 +401,6 @@ const beginCheckoutPaymentCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.begin-checkout-payment.v1"),
   ...checkoutPaymentFields,
   paymentBinding: wireOnlinePaymentBindingSchema,
-  /** The online method; `card` when absent. The binding must take it. */
   method: Type.Optional(commercePaymentMethodSchema),
 });
 
@@ -440,12 +423,6 @@ const recordCounterCashPaymentCommandSchema = ReadonlyStrictObject({
   cashReceived: wireMoneySchema,
 });
 
-/**
- * The Square Point of Sale app's answer for a counter payment, as the
- * Register's callback page read it (Plan 90 Phase 3B). Commerce keeps the
- * first answer as a hint and settles only after it reads the payment from
- * Square.
- */
 const commerceCounterSaleHandoffResultV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.counter-sale-handoff-result.v1"),
   paymentAttemptId: text,
@@ -526,8 +503,6 @@ const resolveCheckoutPaymentCommandSchema = ReadonlyOpenObject({
       reconcileAfter: timestamp,
     }),
     ReadonlyOpenObject({ kind: Type.Literal("declined"), reasonCode: text }),
-    // The provider ended the payment because the buyer pays another way: the
-    // checkout is quoted again while its quote lasts (Plan 98).
     ReadonlyOpenObject({ kind: Type.Literal("cancelled"), reasonCode: text }),
   ]),
 });
@@ -675,7 +650,6 @@ const reconcileInventoryCommandSchema = ReadonlyOpenObject({
 
 const count = NonNegativeInteger;
 
-/** `parseMigrationInventory`: exactly one classification counts as 1. */
 const migrationInventorySchema = Type.Refine(
   ReadonlyOpenObject({
     schemaVersion: Type.Literal("commerce.migration-inventory.v2"),
@@ -774,7 +748,6 @@ const offerPriceResultSchema = Type.Union([
   }),
 ]);
 
-/** `parseSquarePaymentAccount`: the Square location linked to a merchant. */
 const commerceSquarePaymentAccountV1Schema = ReadonlyStrictObject({
   provider: Type.Literal("square"),
   paymentProviderBindingId: text,
@@ -796,7 +769,6 @@ const squareEnvironment = Type.Union([
 ]);
 const nullableText = Type.Union([text, Type.Null()]);
 
-/** A merchant's Square connection (Plan 80 step 4); the tokens stay inside. */
 const commerceSquareConnectionV1Schema = ReadonlyStrictObject({
   provider: Type.Literal("square"),
   environment: squareEnvironment,
@@ -805,21 +777,12 @@ const commerceSquareConnectionV1Schema = ReadonlyStrictObject({
   businessName: nullableText,
   country: nullableText,
   currency: nullableText,
-  /**
-   * Why the connection works or stopped (Refactor 15): `connected`, a scope
-   * that Commerce uses is missing, Square refused to refresh the token, or
-   * the seller removed the application in Square.
-   */
   state: Type.Union([
     Type.Literal("connected"),
     Type.Literal("scope_missing"),
     Type.Literal("refresh_failed"),
     Type.Literal("revoked"),
   ]),
-  /**
-   * The scopes that Square granted, or null when Square did not show them.
-   * Optional so that a reader accepts a Commerce that has not sent it yet.
-   */
   scopes: Type.Optional(Type.Union([ImmutableArray(text), Type.Null()])),
   connectedAt: timestamp,
   updatedAt: timestamp,
@@ -828,7 +791,6 @@ export type CommerceSquareConnectionV1 = Static<
   typeof commerceSquareConnectionV1Schema
 >;
 
-/** The locations of the connected Square account. */
 const commerceSquareLocationsV1Schema = ReadonlyStrictObject({
   locations: ImmutableArray(
     ReadonlyStrictObject({
@@ -845,7 +807,6 @@ export type CommerceSquareLocationsV1 = Static<
   typeof commerceSquareLocationsV1Schema
 >;
 
-/** The devices of the connected Square account. */
 const commerceSquareDevicesV1Schema = ReadonlyStrictObject({
   devices: ImmutableArray(
     ReadonlyStrictObject({
@@ -860,7 +821,6 @@ export type CommerceSquareDevicesV1 = Static<
   typeof commerceSquareDevicesV1Schema
 >;
 
-/** A code that pairs a Square Terminal for Terminal API checkouts. */
 const commerceSquareDeviceCodeV1Schema = ReadonlyStrictObject({
   deviceCodeId: text,
   code: text,
@@ -874,11 +834,6 @@ export type CommerceSquareDeviceCodeV1 = Static<
   typeof commerceSquareDeviceCodeV1Schema
 >;
 
-/**
- * A KOMOJU account that the merchant connected with its own keys (Plan 98).
- * It holds no secret: the engine keeps the secret key and the webhook secret
- * sealed. The merchant enters `webhookUrl` in KOMOJU's dashboard.
- */
 const commerceKomojuPaymentAccountV1Schema = ReadonlyStrictObject({
   provider: Type.Literal("komoju"),
   paymentProviderBindingId: text,
@@ -900,7 +855,6 @@ export type CommerceKomojuPaymentAccountV1 = Static<
   typeof commerceKomojuPaymentAccountV1Schema
 >;
 
-/** The merchant's payment accounts at every provider. */
 const commercePaymentAccountsV1Schema = ReadonlyStrictObject({
   accounts: ImmutableArray(
     Type.Union([
@@ -913,7 +867,6 @@ export type CommercePaymentAccountsV1 = Static<
   typeof commercePaymentAccountsV1Schema
 >;
 
-// Parsers of the records above.
 export const parseCommerceCounterSaleHandoffResultV1Record = wireRecordParser(
   commerceCounterSaleHandoffResultV1Schema,
 );
@@ -1026,7 +979,6 @@ export const parseOfferPriceResultRecord = wireRecordParser(
   offerPriceResultSchema,
 );
 
-// The client types of the records above.
 export type AdjustCommerceOfferPriceV1 = Static<
   typeof adjustOfferPriceCommandSchema
 >;

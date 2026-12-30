@@ -408,7 +408,6 @@ function createCancellationAuthorityClient(
         ? jsonResponse(200, snapshot.value)
         : jsonResponse(503, { message: snapshot.error.message });
     }
-    // The authority asks the pickup queue if staff already made the order.
     if (new URL(url).pathname.endsWith("/food-service/pickup-queue")) {
       return jsonResponse(200, {
         schemaVersion: "commerce.pickup-queue.v2",

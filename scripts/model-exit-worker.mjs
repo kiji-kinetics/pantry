@@ -1,13 +1,6 @@
 import { readModelExitEnvironment } from "./worker-environment.mjs";
 import { checkAndDeploy, requireSmallScript } from "./lib/side-worker.mjs";
 
-// The model exit Worker sends each direct model-provider request of the
-// platform Worker from a data centre near AWS Tokyo (Plan 73). The platform
-// Worker binds it by name, so this Worker deploys first: a platform
-// deployment that names a missing Worker fails.
-
-// The Worker forwards requests and nothing else. A larger script means that
-// an import brought platform code into it.
 const MAXIMUM_SCRIPT_BYTES = 64 * 1024;
 
 const [operation, environment = "production", ...extra] = process.argv.slice(2);

@@ -33,27 +33,16 @@ import {
   type ShopLocationPatch,
 } from "../shop-location";
 
-/**
- * Two settings of the shop as operations (FND-12): the days that it ships
- * (Plan 190 phase 1) and its location (Plan 170 phase 4). An admin changes
- * them on the Orders page and on the Hours & roster page, and the agent
- * changes them for an admin.
- */
-
 const CLOCK_OR_NONE = "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|none)$";
 
-/** The parts of the schedule. Null in an input: no change. */
 const schedule = {
   state: oneOf(["on", "off"]),
   preparationDays: Type.Integer({ minimum: 0, maximum: 14 }),
-  /** `none`: an order of any time counts as one of its own day. */
   cutoff: Type.String({ pattern: CLOCK_OR_NONE }),
-  /** 0 is Monday. An empty list: each day that the shop is open. */
   shipWeekdays: Type.Array(Type.Integer({ minimum: 0, maximum: 6 }), {
     maxItems: 7,
   }),
   daysAhead: Type.Integer({ minimum: 1, maximum: 60 }),
-  /** 0: no limit. */
   shipDayCapacity: Type.Integer({ minimum: 0, maximum: 500 }),
   timeSlots: Type.Boolean(),
 };
@@ -67,7 +56,6 @@ const scheduleInput = Type.Object(
     daysAhead: orNull(schedule.daysAhead),
     shipDayCapacity: orNull(schedule.shipDayCapacity),
     timeSlots: orNull(schedule.timeSlots),
-    // The revision that a page showed. A later one refuses the change.
     expectedRevision: orNull(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
@@ -134,7 +122,6 @@ export const deliveryScheduleSet = defineOperation({
     {
       changed: Type.Boolean(),
       revision: Type.Integer({ minimum: 0 }),
-      /** The schedule before the change. */
       replaced: replacedSchedule,
     },
     { additionalProperties: false },
@@ -177,13 +164,11 @@ export const deliveryScheduleSet = defineOperation({
     role: "admin",
     readRole: "operator",
   },
-  // States, numbers and a time: the input holds no text.
   content: {
     scope: "delivery-schedule:shop",
     reaches: "organisation",
     readers: "asker",
   },
-  // Buyers choose their delivery dates from this schedule.
   level: 2,
   repeat: "value",
   undo: {
@@ -259,7 +244,6 @@ export const deliveryScheduleSet = defineOperation({
   },
 });
 
-/** The fields of the input that name a value. */
 function scheduleFields(input: ScheduleInput): Partial<ReplacedSchedule> {
   const { expectedRevision: _, ...fields } = input;
   return Object.fromEntries(
@@ -267,7 +251,6 @@ function scheduleFields(input: ScheduleInput): Partial<ReplacedSchedule> {
   );
 }
 
-/** The input as the command of the shop takes it. */
 function schedulePatch(input: ScheduleInput): DeliverySchedulePatch {
   const { cutoff, shipWeekdays, shipDayCapacity, ...others } =
     scheduleFields(input);
@@ -285,7 +268,6 @@ function schedulePatch(input: ScheduleInput): DeliverySchedulePatch {
   };
 }
 
-/** A policy in the words of the input, so an undo gives it back. */
 function replacedOf(
   policy: CommerceDeliverySchedulePolicyV1,
 ): ReplacedSchedule {
@@ -327,11 +309,8 @@ const locationInput = Type.Object(
         Type.String({ minLength: 1, maxLength: SHOP_ADDRESS_MAX_CHARACTERS }),
       ),
     ),
-    // The rule of the shop names a coordinate that is out of range, so the
-    // form shows the refusal at its field.
     latitude: orNull(Type.Number()),
     longitude: orNull(Type.Number()),
-    // The revision that a page showed. A later one refuses the change.
     expectedRevision: orNull(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
@@ -361,7 +340,6 @@ export const shopLocationSet = defineOperation({
   input: locationInput,
   outcome: Type.Object(
     {
-      /** False: the shop had this location already. */
       changed: Type.Boolean(),
       revision: Type.Integer({ minimum: 0 }),
       hasLocation: Type.Boolean(),
@@ -401,17 +379,13 @@ export const shopLocationSet = defineOperation({
   authority: {
     capability: CAPABILITY_KEYS.commerceShopLocationManage,
     role: "admin",
-    // Each member reads the location, as each member reads the shop hours.
     readRole: "viewer",
   },
-  // The address is text that each member and each buyer reads.
   content: {
     scope: "shop-location:shop",
     reaches: "organisation",
     readers: "every_member",
   },
-  // Buyers go to this address. The address before is text, so the answer
-  // cannot hold it for an undo: the person sets it again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -495,7 +469,6 @@ export const shopLocationSet = defineOperation({
   },
 });
 
-/** The input as the command of the shop takes it. Null: the parts do not fit. */
 function locationPatch(input: LocationInput): ShopLocationPatch | null {
   const { change, address, latitude, longitude } = input;
   if ((latitude === null) !== (longitude === null)) return null;
@@ -512,7 +485,6 @@ function locationPatch(input: LocationInput): ShopLocationPatch | null {
   };
 }
 
-/** The location after the change, or the refusal that the step gets today. */
 function nextLocation(
   location: ShopLocation | null,
   input: LocationInput,

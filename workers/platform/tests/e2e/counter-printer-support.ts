@@ -21,16 +21,8 @@ import {
 } from "./device-fleet-support";
 import { shopGatewayAdapter } from "./gateway-relay-support";
 
-/**
- * The receipt printer of a counter, for the Register journeys. The socket only
- * carries messages: each print or drawer task goes to the real gateway program
- * (`shop-gateway answer`), whose journal and simulated printer decide what
- * prints. `home` names the program's own folder of a journey.
- */
-
 export const PRINTER = "printer-1";
 export const PRINTER_NAME = "Counter printer";
-/** The printer with its drawer, as the gateway finds it. */
 export const COUNTER_PRINTER = found(PRINTER, PRINTER_NAME, {
   kind: "receipt_printer",
   model: "Simulated mC-Print3",
@@ -42,10 +34,6 @@ export const COUNTER_PRINTER = found(PRINTER, PRINTER_NAME, {
 
 type PrinterStatus = "ready" | "offline" | "paper_out" | "cover_open";
 
-/**
- * A gateway at this counter reports a receipt printer with a drawer, and the
- * owner confirms it on the Devices page.
- */
 export async function openCounterPrinter(
   shop: Readonly<{
     organisationId: OrganisationId;
@@ -85,11 +73,6 @@ export async function openCounterPrinter(
   return { relay, credential };
 }
 
-/**
- * Carries the Platform's printer tasks to the real gateway program and its
- * answers back. With `dropAfterNextPrint`, the socket closes after the
- * program printed, before its answer reaches the Platform.
- */
 export class GatewayRelay {
   status: PrinterStatus = "ready";
   dropAfterNextPrint = false;

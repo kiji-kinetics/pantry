@@ -30,18 +30,11 @@ type EmailOrderContextError = Readonly<{
     | "email_order_limit";
 }>;
 
-/** One order that a mailbox turn read, by identity, with its read evidence. */
 type EmailOrderRead = Readonly<{
   orderId: string;
   evidence: readonly EmailCommerceEvidence[];
 }>;
 
-/**
- * The orders of one mailbox turn. The turn reads an order only when an
- * admitted message names it by its exact reference, and only under the
- * mailbox agent's own grant to orders. Every read of the turn must stand at
- * the same commerce revision.
- */
 export class EmailOrderContext {
   private reads: EmailOrderRead[] = [];
   constructor(
@@ -54,7 +47,6 @@ export class EmailOrderContext {
     return this.reads;
   }
 
-  /** The evidence of every order read, each distinct receipt once. */
   receipts(): readonly EmailCommerceEvidence[] {
     const receipts: EmailCommerceEvidence[] = [];
     for (const read of this.reads)
@@ -132,7 +124,6 @@ export class EmailOrderContext {
   }
 }
 
-/** The read of one order by its reference, or null for an invalid one. */
 export function orderQuery(orderId: string): CommerceGraphQuery | null {
   try {
     const query = parseCommerceGraphQuery({
@@ -155,11 +146,9 @@ export function isOrder(orderId: string, entity: CommerceEntity): boolean {
   );
 }
 
-/** How a person reads one order: its name, and its facts on one line. */
 export function orderSummary(
   entity: CommerceEntity,
 ): Readonly<{ title: string; detail: string }> {
-  // An order's lifecycle is what a person calls its status.
   const facts = entity.attributes
     .map(replyFactDisplay)
     .map(
@@ -167,7 +156,6 @@ export function orderSummary(
         `${fact.label === "lifecycle" ? "Status" : capitalize(fact.label)}: ${fact.value.replaceAll("_", " ")}`,
     );
   return {
-    // The Inbox shows the name in its person's language (Plan 101).
     title: INBOX_TEXTS.text("Order {name}", { name: entity.displayName }),
     detail: facts.join(" · "),
   };

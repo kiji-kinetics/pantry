@@ -6,19 +6,10 @@ import {
 import type { ConversationDocument } from "@kiji-kinetics/conversation/chat/conversation";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
-/**
- * Why the chat could not read a documentation page. The model reads it, and
- * the chat shows it as a note.
- */
 type DocumentationReadError = Readonly<{ code: string; reason: string }>;
 
-/**
- * Reads the documentation pages that a person linked in the chat, through
- * the link fetch container. Each page must give text.
- */
 export async function readChatDocumentation(
   urls: readonly string[],
   egress: MessageLinkEgress,

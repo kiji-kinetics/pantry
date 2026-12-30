@@ -1,5 +1,3 @@
-/* The card of an operation (FND-12). It uses the draft card's shell; these
-   rules add the value before a change and the notes under the values. */
 .operation-card .draft-message-field dd {
   display: flex;
   flex-wrap: wrap;

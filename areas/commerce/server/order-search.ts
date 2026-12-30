@@ -1,7 +1,3 @@
-// The orders that a person names (FND-12 `orders.read`): by the code that
-// staff call out, such as E-857, by the order's ID, or the newest ones. A
-// person at the counter knows only the code, so the read takes it as they say
-// it. Two orders can share a code, and the answer then holds both.
 import {
   normalizeCommercePickupCode,
   type CommerceAdminClient,
@@ -14,19 +10,11 @@ import { paymentRefundableMinor } from "./order-refund-action";
 import { readOrderRecord, type OrderReadError } from "./order-review";
 
 type FoundOrders = Readonly<{
-  /** The code that the search named, as Pantry writes it; null for another search. */
   code: string | null;
-  /** Newest first. */
   records: readonly CommerceOrderRecordV1[];
-  /** True when the shop has more such orders than `records` holds. */
   more: boolean;
 }>;
 
-/**
- * The live orders of a code, the one order of an ID, or the newest live
- * orders when `search` is null. An ID that the shop does not have answers
- * `commerce_order_not_found`; a code that no order has answers no record.
- */
 export async function findOrders(
   client: CommerceAdminClient,
   merchantId: string,
@@ -52,10 +40,6 @@ export async function findOrders(
   };
 }
 
-/**
- * The most that a refund of one line gives back, with the tax that was added
- * to it: the rule of `planOrderRefund`, which refuses a larger amount.
- */
 export function orderLineRefundableMinor(
   order: CommerceOrderV1,
   line: CommerceOrderV1["lineItems"][number],
@@ -66,10 +50,6 @@ export function orderLineRefundableMinor(
   );
 }
 
-/**
- * The money that a refund of the order can still give back: what its
- * captured payments hold after the refunds that they gave.
- */
 export function orderRefundableMinor(record: CommerceOrderRecordV1): number {
   return record.payments
     .filter(

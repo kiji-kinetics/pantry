@@ -521,7 +521,6 @@ export async function importActorExport(input: {
       : null;
   const referencedObjects: ActorExportR2Object[] = [];
   for (const object of input.envelope.payload.r2) {
-    // Organisation restoration reads and validates backup pages directly from the archive.
     if (
       transientPrefix !== null &&
       object.sourceKey.startsWith(transientPrefix)
@@ -601,7 +600,6 @@ export async function parseActorExportEnvelope(
   if (!plainObject(value))
     return { ok: false, error: { code: "export_manifest_corrupt" } };
   const expected = parsed.value.payloadDigestB64;
-  // Verify the persisted shape before normalizing older metadata-free records.
   const matches =
     (await sha256Base64(canonicalJson(value.payload))) === expected ||
     (await sha256Base64(JSON.stringify(value.payload))) === expected;
@@ -766,7 +764,6 @@ async function copyReferencedR2Objects(input: {
   const uniqueKeys = [...new Set(input.keys)];
   uniqueKeys.sort(compareStrings);
   const objects: ActorExportR2Object[] = [];
-  // Bound open R2 operations and retained object bodies during export.
   const concurrency = 6;
   for (let offset = 0; offset < uniqueKeys.length; offset += concurrency) {
     const pending: Promise<Result<ActorExportR2Object, ActorExportError>>[] =
@@ -778,8 +775,6 @@ async function copyReferencedR2Objects(input: {
     ) {
       pending.push(copyReferencedR2Object(input, uniqueKeys[index]!, index));
     }
-    // Finish this batch before returning a failure so caller cleanup cannot
-    // delete temporary source pages while another copy still reads them.
     const results = await Promise.allSettled(pending);
     for (const result of results) {
       if (result.status === "rejected") throw result.reason;
@@ -1156,7 +1151,6 @@ function restoreActorSql(
   now: number,
   migration: ActorImportSqlMigration | undefined,
 ): void {
-  // Schema normalization and the import receipt share the row-import transaction.
   migration?.prepare(sql, envelope.payload.tables);
   const compatible = assertCompatibleTargetSchema(sql, envelope.payload.tables);
   if (!compatible.ok) throw new ActorImportSchemaError(compatible.error);
@@ -1168,7 +1162,6 @@ function restoreActorSql(
     now,
   );
   migration?.complete(sql);
-  // A fresh target starts at version 1. Preserve the source version with its rows.
   sql.exec(
     "UPDATE state_object_activation SET state_version = max(state_version, ?) WHERE singleton = 1",
     envelope.payload.source.stateVersion,
@@ -1601,7 +1594,6 @@ function parseExportR2Objects(
 function parseR2Metadata(
   value: unknown,
 ): Result<Readonly<Record<string, string>> | null, ActorExportError> {
-  // Missing metadata belongs to older persisted exports.
   if (value === undefined || value === null) return { ok: true, value: null };
   if (!plainObject(value))
     return { ok: false, error: { code: "export_manifest_corrupt" } };
@@ -1921,10 +1913,6 @@ function questionMark(): string {
   return "?";
 }
 
-/**
- * The payload digest covers canonical JSON, so it does not depend on the order
- * in which the producer or the parser happens to build the payload's fields.
- */
 function payloadDigest(payload: ActorExportPayloadV1): Promise<string> {
   return sha256Base64(canonicalJson(payload));
 }

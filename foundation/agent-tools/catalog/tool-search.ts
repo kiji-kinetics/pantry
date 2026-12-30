@@ -1,19 +1,9 @@
-/**
- * The order of the matches of `tool_search`. A question is in the words of
- * the person, in English or in Japanese, and a tool is described for the
- * model. So a word counts more when few tools have it, and the words that
- * people use for a tool (`search` of its definition) count three times, or two
- * times for another form of the word.
- */
-
 type SearchedTool = Readonly<{
   name: string;
   description: string;
-  /** The words that people use for the tool, in each language. */
   search: string | null;
 }>;
 
-/** The best matches first. A tool with no common word is not a match. */
 export function rankTools<Tool extends SearchedTool>(
   query: string,
   tools: readonly Tool[],
@@ -39,8 +29,6 @@ export function rankTools<Tool extends SearchedTool>(
   return documents
     .map(({ tool, own, described }) => {
       const name = foldText(tool.name);
-      // A query can name several tools: each named tool comes before a tool
-      // whose description only repeats the words of the names.
       let score =
         name === text
           ? 1000
@@ -70,11 +58,6 @@ function foldText(text: string): string {
   return text.normalize("NFKC").toLowerCase().trim();
 }
 
-/**
- * The terms of a text. Japanese has no space between its words, so each pair
- * of neighbour characters is a term. A pair of only Hiragana is grammar in
- * almost each case, so it is not one.
- */
 function searchTerms(text: string): Set<string> {
   const folded = foldText(text);
   const terms = new Set<string>(folded.match(/[a-z0-9]+/gu) ?? []);
@@ -91,13 +74,8 @@ function searchTerms(text: string): Set<string> {
   return terms;
 }
 
-/** A pair with one Hiragana is half of a word and half grammar: "ーは". */
 const HALF_GRAMMAR = /^\p{Script=Hiragana}|\p{Script=Hiragana}$/u;
 
-/**
- * The words of an English question that name nothing. Each question has some,
- * so they must not choose between two tools.
- */
 const ENGLISH_GRAMMAR: ReadonlySet<string> = new Set(
   (
     "a an the is are was were be been am do does did have has had can could " +
@@ -107,10 +85,8 @@ const ENGLISH_GRAMMAR: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
-/** The shortest word that also finds its longer forms: "sale" finds "sales". */
 const SHORTEST_STEM = 4;
 
-/** The word itself, another form of it ("waits" and "waiting"), or null. */
 function found(
   terms: ReadonlySet<string>,
   term: string,

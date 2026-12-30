@@ -14,7 +14,6 @@ import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { EXECUTION_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 import { brainMessages } from "./brain-messages";
 
-/** The words of a Memory and its versions. */
 const MESSAGES = defineMessages({
   en: {
     replacementToReview: "Replacement to review",
@@ -107,10 +106,6 @@ export function memoryStatuses(
   ];
 }
 
-/**
- * The state of a Memory or an Eval that nothing in use or waiting holds:
- * revoked, declined, or not in use.
- */
 export function endedLabel(
   head: MemoryRevisionState["kind"] | undefined,
 ): string {
@@ -172,7 +167,6 @@ export function authorLabel(revision: MemoryRevisionView): string {
     : words.person;
 }
 
-/** The records that a version cites, as one line of sentences. */
 export function evidenceText(evidence: readonly MemoryEvidence[]): string {
   return evidence
     .map((record) => evidenceKindLabel(record.kind))
@@ -195,7 +189,6 @@ export function effectiveLabel(validity: MemoryContent["validity"]): string {
   return words.effective(range, validity.timezone);
 }
 
-/** A calendar day with the month as a word: "Oct 13, 2026" for "2026-10-13". */
 function calendarDateLabel(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
@@ -205,7 +198,6 @@ function calendarDateLabel(day: string): string {
   });
 }
 
-/** What the Overview counts. A Memory can be in use and have a candidate. */
 export function overviewCounts(memories: readonly MemoryView[]): Readonly<{
   needsReview: number;
   inUse: number;
@@ -223,7 +215,6 @@ export function overviewCounts(memories: readonly MemoryView[]): Readonly<{
   return { needsReview, inUse, notInUse };
 }
 
-/** The reviewed content of a revision, without its lifecycle. */
 export function revisionContent(revision: MemoryRevisionView): MemoryContent {
   return {
     memoryKind: revision.memoryKind,

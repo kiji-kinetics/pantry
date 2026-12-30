@@ -21,7 +21,6 @@ type ProfileEditorDispatch = React.Dispatch<ProfileEditorAction>;
 
 type Choice = Readonly<{ value: string; label: string }>;
 
-/** Each choice of a record of labels, in the order of the record. */
 function choices(labels: Readonly<Record<string, string>>): readonly Choice[] {
   return Object.entries(labels).map(([value, label]) => ({ value, label }));
 }

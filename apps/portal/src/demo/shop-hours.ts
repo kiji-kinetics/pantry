@@ -15,19 +15,8 @@ import {
 import { localText } from "./language";
 import { isRead, ok, refused, type DemoArea } from "./answers";
 
-/*
- * The Hours & roster page of the demo (Plan 102): a café open from 08:00, closed
- * on Tuesday, with a late Christmas Eve and the New Year holiday, and four
- * people on its roster. The bakers start before the opening, and two people
- * share the counter. On Friday nobody works for one hour in the afternoon:
- * the one gap of a week. On Saturday the owner works a split shift: the early
- * bake, and the close of the shop. A save is refused, as each change of the
- * demo is.
- */
-
 const TIME_ZONE = "Asia/Tokyo";
 
-/** The demo shop's hours; the Google Maps section of Menu Designer reads them too. */
 export function demoHours(now: number): Readonly<{
   hours: ShopHours;
   specialDaysFrom: string;
@@ -44,7 +33,6 @@ export function demoHours(now: number): Readonly<{
     opensAtMinute: 8 * 60,
     closesAtMinute: 18 * 60,
   };
-  // The holidays of the year of today; after New Year, those of the next year.
   const holidayYear = today > `${year}-01-03` ? year : year - 1;
   return {
     hours: {
@@ -104,12 +92,9 @@ function demoPeople(): readonly StaffPerson[] {
   ];
 }
 
-/** Friday: the counter has an hour with nobody, from 15:00 to 16:00. */
 const GAP_WEEKDAY = 4;
-/** Saturday: the owner bakes early and comes back to close the shop. */
 const SPLIT_WEEKDAY = 5;
 
-/** The shifts of each open date of a week, from the hours of the date. */
 function demoShifts(hours: ShopHours, weekStart: string): StaffShift[] {
   return rosterWeekDates(weekStart).flatMap((date) => {
     const day = shopHoursOn(hours, date);
@@ -143,7 +128,6 @@ const NOT_SAVED_HOURS = refused(
   ),
 );
 
-/** The roster of the week of `week`, or of this week. */
 export const rosterArea: DemoArea = (request) => {
   if (request.path !== "/roster") return null;
   if (!isRead(request)) return NOT_SAVED_HOURS;

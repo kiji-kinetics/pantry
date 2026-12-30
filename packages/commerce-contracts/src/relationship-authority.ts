@@ -130,8 +130,6 @@ const definitionScope = OpenObject({
   kind: Type.Literal("relationship_definition"),
   relationshipDefinition: customRelationshipDefinitionRefSchema,
 });
-// Creation authority binds an identity before a definition revision is published.
-// Rust preserves the supplied revision here, including zero; publication matches it exactly.
 const definitionCreateScope = OpenObject({
   kind: Type.Literal("relationship_definition"),
   relationshipDefinition: OpenObject({

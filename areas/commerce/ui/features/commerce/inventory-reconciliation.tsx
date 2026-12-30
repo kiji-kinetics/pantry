@@ -269,9 +269,7 @@ export class InventoryReconciliationForm extends React.Component<
             });
           }
           return;
-        } catch {
-          // Keep the frozen submission until browser recovery storage can be cleared.
-        }
+        } catch {}
       }
       if (this.active) {
         this.setState({
@@ -514,7 +512,6 @@ export class InventoryReconciliationForm extends React.Component<
   }
 }
 
-/** A quantity of the stock read, with its unit in the person's language. */
 function contextAmount(
   commerce: (typeof COMMERCE_MESSAGES)["en"],
   value: string | null,
@@ -592,10 +589,6 @@ function reconciliationLotOption(
   );
 }
 
-/**
- * What the form sends: the change in the words of the person. The revision
- * says which stock the person saw, so a change by someone else refuses it.
- */
 function reconciliationChange(
   kind: Props["kind"],
   context: InventoryReceiptContext,
@@ -619,7 +612,6 @@ function reconciliationChange(
     expectedRevision: context.inventoryPositionRevision,
   };
   const note = draft.explanation.trim();
-  // A count explains itself. An adjustment needs the person's own words.
   if (kind === "count") {
     return {
       operation: "stock.count",
@@ -708,7 +700,6 @@ function reconciliationPreview(
   }
 }
 
-/** A quantity of the preview: grouped digits, up to six decimals. */
 function previewNumber(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 6 });
 }

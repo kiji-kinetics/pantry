@@ -20,20 +20,8 @@ export type BuyerPaymentCancellationResult =
   | Readonly<{ kind: "resolved"; result: CommerceBuyerPaymentCancellationV1 }>
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>;
 
-/** How long a buyer waits before asking again after no provider answer. */
 const RETRY_SECONDS = 60;
 
-/**
- * Stage 9 of a buyer checkout (Plan 98): a change of method. A buyer whose
- * payment is not paid (card fields, a voucher, a bank transfer or a wallet
- * app) can pay another way. The provider ends the payment first. If the
- * provider refuses because the buyer already paid, the payment is taken as
- * usual and the order is placed. After the end, the attempt is declined
- * (`payment_method_changed`). While the quote lasts, the checkout is quoted
- * again under its next revision and keeps its holds; later the checkout ends,
- * so the buyer's page quotes again. A payment that the provider still takes
- * later becomes an unplaced capture.
- */
 export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
   async cancelBuyerPayment(
     input: Readonly<{
@@ -79,7 +67,6 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
       attempt.binding.checkoutId !== input.checkoutId
     )
       return refused("buyerCheckout.paymentCancellation");
-    // A repeat answers what happened the first time.
     if (
       checkout.lifecycle.state === "accepted" &&
       checkout.lifecycle.paymentAttemptId === paymentAttemptId
@@ -113,7 +100,6 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
           },
         };
       case "paid": {
-        // The buyer paid before the change: the payment is taken as usual.
         const settled = await this.settleOnlineCheckoutPayment(
           merchantId,
           paymentAttemptId,
@@ -131,7 +117,6 @@ export abstract class BuyerMethodChangeStage extends BuyerReconcileStage {
           )
         )
           return answer("cancelled");
-        // Another tab or the provider's webhook moved the payment meanwhile.
         return readCheckoutPaymentAttempt(
           this.options.database,
           merchantId,

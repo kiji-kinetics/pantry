@@ -27,9 +27,7 @@ const ADDRESS = "orders@example.test";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const COALESCE_MS = 30_000;
 const HOUR_MS = 3_600_000;
-/** Gmail may return fewer records than asked. This mailbox returns two. */
 const HISTORY_PAGE_RECORDS = 2;
-/** The pages that one evaluation reads at most (MAX_HISTORY_PAGES). */
 const HISTORY_PAGES_PER_READ = 10;
 
 it(
@@ -45,7 +43,6 @@ type GmailMessage = {
   labels: string[];
 };
 
-/** One change that Gmail recorded, with the labels the message had after it. */
 type GmailChange = {
   readonly id: number;
   readonly messageId: string;
@@ -55,7 +52,6 @@ type GmailChange = {
   readonly labelsAfter: readonly string[];
 };
 
-/** The mailbox as Gmail holds it. Nothing here sends a push. */
 type GmailMailbox = {
   historyId: number;
   readonly messages: Map<string, GmailMessage>;
@@ -74,10 +70,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     historyQueries: [],
     metadataReads: [],
   };
-  // Before the mailbox is on. Two dozen read Inbox mails wait unread. One
-  // Inbox mail of five hours ago is archived. Three mails land in Spam: one
-  // of two hours ago, one of five days ago, and one that the person rescues
-  // at once, before the mailbox is on.
   for (let index = 0; index < 24; index += 1)
     deliver(
       gmail,
@@ -99,9 +91,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
   gmail.historyId = 1000;
   serveGmail(gmail);
 
-  // 1. The owner connects the mailbox, sets it up and turns it on. The
-  //    activation floor is the history id 1000. The first evaluation finds
-  //    nothing.
   const account = await connectGmailMailbox(organisationId, owner, {
     label: "rescue",
     address: ADDRESS,
@@ -142,8 +131,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     return { at, outcome };
   };
 
-  // 2. A mail lands in Spam. The evaluation reads the history and admits
-  //    nothing.
   deliver(gmail, "spam_message", ["SPAM", "UNREAD"], startedAt - 60_000);
   const inSpam = await evaluate();
   expect(inSpam.outcome).toEqual({
@@ -160,12 +147,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
   );
   expect(await threadCases(organisationId, account)).toEqual([]);
 
-  // 3. The person presses "Not spam" on that mail and on the mail of two
-  //    hours ago, which came into Spam before the mailbox was on. Gmail may
-  //    write a press as two records; here the second press is written so,
-  //    and its records fall on two history pages. The person also presses
-  //    "Not spam" on the mail of five days ago, and moves the archived mail
-  //    back to the Inbox. One evaluation reads all of it.
   notSpam(gmail, "spam_message");
   relabel(gmail, "archived_message", { add: ["INBOX"] });
   notSpam(gmail, "stale_spam");
@@ -175,7 +156,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
   const rescued = await evaluate();
   const spamCase = `case_gmail_${account}_spam_message_thread`;
   const earlyCase = `case_gmail_${account}_early_spam_thread`;
-  // The older mail comes first, as in every evaluation.
   expect(rescued.outcome).toEqual({
     kind: "evaluated",
     admitted: 2,
@@ -198,8 +178,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     acceptedHistoryId: String(gmail.historyId),
     processing: { kind: "waiting" },
   });
-  // The archived mail is not a candidate: its metadata is never read. The
-  // mail of five days ago is read and passed over.
   const readsInRescue = gmail.metadataReads.slice(metadataReadsBefore).sort();
   expect(readsInRescue).toEqual(["early_spam", "spam_message", "stale_spam"]);
   const expectedCases = [
@@ -212,14 +190,10 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     { messageId: "spam_message", caseId: spamCase },
   ];
   expect(await receipts(organisationId, account)).toEqual(expectedReceipts);
-  // Each admitted mail is owed a reply turn, as a delivered mail is.
   expect(await runInDurableObject(connector, readReplyTurns)).toEqual(
     expectedReceipts,
   );
 
-  // 4. The person reports the rescued mail as spam and presses "Not spam"
-  //    again. The next history read names the same mail as a rescue. It is
-  //    not admitted a second time.
   relabel(gmail, "spam_message", { add: ["SPAM"], remove: ["INBOX"] });
   notSpam(gmail, "spam_message");
   const again = await evaluate();
@@ -234,12 +208,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     expectedReceipts,
   );
 
-  // 5. The person marks the two dozen Inbox mails read. Then a new mail
-  //    lands in Spam and the person presses "Not spam" on it. The read
-  //    changes fill more history pages than one evaluation reads. The first
-  //    evaluation stops at its page limit and moves the cursor to the last
-  //    record it read. The evaluation scheduled after it reads the rest and
-  //    admits the mail.
   const cursorBeforeNoise = gmail.historyId;
   for (let index = 0; index < 24; index += 1)
     relabel(gmail, `inbox_${index}`, { remove: ["UNREAD"] });
@@ -286,8 +254,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     { threadId: "late_spam_thread", caseId: lateCase },
     { threadId: "spam_message_thread", caseId: spamCase },
   ]);
-  // Neither the archived mail, the mail of five days ago, the mail rescued
-  // before the mailbox was on, nor a read Inbox mail has a Case.
   const finalReceipts = await receipts(organisationId, account);
   expect(finalReceipts.map((receipt) => receipt.messageId)).toEqual([
     "early_spam",
@@ -295,7 +261,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
     "spam_message",
   ]);
 
-  // The record names the account by a placeholder, so two runs compare.
   const record = (value: unknown): unknown =>
     JSON.parse(JSON.stringify(value).replaceAll(account, "<account>"));
   Object.assign(task.meta, {
@@ -325,7 +290,6 @@ async function spamRescueJourney({ task }: TestContext): Promise<void> {
   });
 }
 
-/** Gmail delivers a message with these labels. */
 function deliver(
   gmail: GmailMailbox,
   id: string,
@@ -349,7 +313,6 @@ function deliver(
   });
 }
 
-/** One label change, recorded as one history record. */
 function relabel(
   gmail: GmailMailbox,
   id: string,
@@ -374,18 +337,10 @@ function relabel(
   });
 }
 
-/** The "Not spam" press: INBOX added and SPAM removed in one record. */
 function notSpam(gmail: GmailMailbox, id: string): void {
   relabel(gmail, id, { add: ["INBOX"], remove: ["SPAM"] });
 }
 
-/**
- * Gmail for this mailbox: its profile, its watch, its history and the
- * metadata of each message. The history keeps the change types asked for,
- * and a record whose changes were not asked for stays as its id and messages.
- * A label filter keeps a record when the message has the label after the
- * change, or when the change adds or removes it.
- */
 function serveGmail(gmail: GmailMailbox): void {
   network.use(
     http.get(`${GMAIL}/profile`, () =>

@@ -16,13 +16,6 @@ import {
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { isNonNegativeInteger, parseJsonOrNull } from "@kiji-kinetics/std";
 
-/**
- * The commerce cue outbox of the Organisation Actor (COM-01). The feed drain
- * records each low-stock fact of the engine feed here one time, sends it to
- * the cue queue, and sends it again until the queue settles it.
- */
-
-/** A low-stock crossing of the engine feed (`low-stock-cues.ts`). */
 export type CommerceLowStockCueFact = Readonly<{
   kind: "inventory_low_stock";
   stockPolicyId: string;
@@ -37,13 +30,10 @@ export type CommerceLowStockCueFact = Readonly<{
   locationId: string;
 }>;
 
-/** Where a set of cue facts comes from: one feed delivery. */
 export type CommerceCueFactSource = Readonly<{
   organisationId: OrganisationId;
   integrationAccountId: IntegrationAccountId;
-  /** The id of the feed delivery. */
   eventId: string;
-  /** When the facts happened. */
   occurredAt: string;
   createdAt: number;
 }>;
@@ -74,12 +64,6 @@ type CueRow = Record<string, SqlStorageValue> & {
   readonly enqueuedAt: number | null;
 };
 
-/**
- * The tables of the read copy of commerce records that Refactor 19 step 5
- * removed: the projection and its receipts, the relations that the
- * Platform's query read, the lab's state and the Shopify locations. The views
- * go first, because they read the tables.
- */
 const RETIRED_VIEWS = [
   "commerce_entity",
   "commerce_relationship_relation",
@@ -100,11 +84,6 @@ const RETIRED_TABLES = [
 ] as const;
 const RETIRED_PLAN_KEYS = ["commerce_projection", "commerce_query"] as const;
 
-/**
- * Version 1 is the outbox that the commerce projection kept before Refactor
- * 19 step 5. On an Actor from before, the same step drops the read copy and
- * the lab's column of the outbox, and it keeps every outbox row.
- */
 const COMMERCE_CUE_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: "commerce_cue",
   currentVersion: 1,
@@ -188,10 +167,6 @@ function tableHasColumn(
     .some(Boolean);
 }
 
-/**
- * Writes each fact to `commerce_cue_outbox` as `pending`, one time for each
- * native id, and answers the cues that it wrote now, for the caller to send.
- */
 export function insertCueFacts(
   sql: SqlStorage,
   source: CommerceCueFactSource,
@@ -215,8 +190,6 @@ export function insertCueFacts(
       JSON.stringify(event),
       source.createdAt,
     );
-    // A fact that is already in the outbox is sent again only by the sweep
-    // of pending cues: a replayed delivery adds no message.
     if (inserted.rowsWritten === 0) continue;
     cues.push({
       organisationId: source.organisationId,
@@ -258,7 +231,6 @@ function lowStockCueEvent(
   };
 }
 
-/** The cues that wait for the queue, or that the queue has not settled in time. */
 export function readRecoverableCommerceCues(
   sql: SqlStorage,
   input: Readonly<{
@@ -303,7 +275,6 @@ export function readRecoverableCommerceCues(
   return parseCueRows(input.organisationId, rows);
 }
 
-/** Records that the queue has each cue now. */
 export function markCommerceCuesEnqueued(
   sql: SqlStorage,
   input: Readonly<{
@@ -326,7 +297,6 @@ export function markCommerceCuesEnqueued(
   return { ok: true, value: null };
 }
 
-/** Records that the queue is done with each cue, so recovery stops sending it. */
 export function settleCommerceCues(
   sql: SqlStorage,
   input: Readonly<{

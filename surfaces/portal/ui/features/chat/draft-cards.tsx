@@ -1,10 +1,5 @@
 import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import { Select } from "@kiji-kinetics/ui/select";
-/**
- * Messages the agent drafted in this conversation for another app. Each one
- * shows as a card in the timeline at the moment it was drafted, and nothing
- * is sent until a person selects Send on it.
- */
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
@@ -144,14 +139,11 @@ type EmailDraftContext = Readonly<{
   actions: EmailReviewActions;
   canManage: boolean;
   onChanged: () => Promise<void>;
-  /** The pages that a reply's sources open; null where there are none. */
   sourceLinks: MailSourceLinks | null;
 }>;
 
-/** The card's text and its language, for the parts of a card. */
 type DraftWords = Readonly<{ language: Language; text: DraftText }>;
 
-/** Claim Trace on a reply draft: open or closed, and the claim in focus. */
 type TraceState = Readonly<{
   id: string;
   open: boolean;
@@ -160,7 +152,6 @@ type TraceState = Readonly<{
   onFocus: (focus: ClaimFocus | null) => void;
 }>;
 
-/** A draft that a newer version replaced has no card of its own. */
 export function emailDraftInserts(
   queue: EmailReviewQueue,
   context: EmailDraftContext,
@@ -222,7 +213,6 @@ function ChatEmailDraftCard(
   };
   const awaiting = draft.item.lifecycleKind === "awaiting_approval";
   const loadKey = `${draft.item.proposalId}:${draft.item.version}:${draft.item.lifecycleKind}`;
-  // After a save, the draft is read again even when its version is the same.
   const cardContext: EmailDraftContext = {
     ...context,
     onChanged: async () => {
@@ -231,9 +221,6 @@ function ChatEmailDraftCard(
     },
   };
   React.useEffect(() => {
-    // A settled draft keeps the text that was last shown, so a sent message
-    // stays readable on its card. Only an owner or admin may read a draft
-    // that is waiting.
     if (!awaiting || !context.canManage) return;
     let current = true;
     setPreview({ kind: "loading" });
@@ -447,10 +434,6 @@ function replyView(
   };
 }
 
-/**
- * The claims of a reply draft and the records behind them. While the person
- * edits, the claims follow the text in the editor.
- */
 function replyReview(
   result: Variant<EmailReplyPreviewResult, "current">,
   trace: TraceState,
@@ -610,7 +593,6 @@ function operationalFields(
   ];
 }
 
-/** The text that was last shown for a draft that is now settled. */
 function currentProposal(
   preview: Preview,
   text: DraftText,
@@ -634,7 +616,6 @@ function currentProposal(
   return null;
 }
 
-/** What the queue says about the recipient before the draft text loads. */
 function targetFields(
   draft: EmailDraft,
   text: DraftText,
@@ -778,7 +759,6 @@ function ChatSlackDraftCard(
 ): React.ReactNode {
   const { context } = props;
   const text = useMessages(DRAFT_MESSAGES);
-  // The answer of the last action shows at once; the next chat read replaces it.
   const [answered, setAnswered] = React.useState<SlackDraftView | null>(null);
   const draft =
     answered !== null && answered.version >= props.draft.version

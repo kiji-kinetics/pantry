@@ -1,9 +1,3 @@
-// The order list, as staff read it on the Orders page: when each order was
-// placed and what it costs now. Staff add a tin to Aki's order twenty minutes
-// after Aki paid. The list keeps the time that Aki placed the order and shows
-// the new total. An order that the engine stored before orders kept their
-// placed time still shows it, from its checkout. Set ORDER_LIST_ARTIFACT_DIR
-// to keep the evidence.
 import {
   CommerceEntityPlaneClient,
   type CommerceAdminClient,
@@ -57,7 +51,6 @@ class OrderListDesk extends StaffDesk {
   }
 }
 
-/** What the Orders page shows for one order. */
 function listed(entity: CommerceEntity) {
   const value = (attributeId: string) =>
     entity.attributes.find((attribute) => attribute.attributeId === attributeId)
@@ -120,7 +113,6 @@ it(
       await desk.addLargeTin(aki);
       expect(await desk.revision(aki)).toBe(2);
 
-      // Aki's order costs more now, and still says when Aki placed it.
       const afterEdit = await orderList();
       expect(afterEdit).toEqual(
         [
@@ -139,9 +131,6 @@ it(
         ].sort((left, right) => left.id.localeCompare(right.id)),
       );
 
-      // Ben's order as the engine stored it before orders kept their placed
-      // time. The next order that the shop takes brings the list up to date,
-      // and Ben's placed time comes from the checkout that Ben paid.
       backend.database
         .prepare(
           `UPDATE commerce_order

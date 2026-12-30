@@ -162,18 +162,11 @@ type Props = Readonly<{
   conversation: InboxWhatsAppConversation;
   canManage: boolean;
   heading: React.RefObject<HTMLHeadingElement | null>;
-  /** The list reads again. */
   onChanged: () => Promise<void>;
-  /** A reply went, and the next conversation that needs a person can open. */
   onSent: (caseId: string) => void;
   navigation: MailCaseNavigation;
 }>;
 
-/**
- * One WhatsApp conversation in the Inbox's pane. The text is read when the
- * person opens it and stays in memory only. Each action uses the same route and
- * send ladder as before, so the recipient always comes from the Case.
- */
 export function WhatsAppConversation(props: Props): React.ReactNode {
   const { conversation, organisationId } = props;
   const language = useLanguage();
@@ -244,7 +237,6 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
       setBusy(false);
     }
   };
-  /** Who answers the conversation, or its end: an operation (FND-12). */
   const takeStep = (step: "take_over" | "return_to_agent" | "close") =>
     requestOperation(
       organisationId,
@@ -279,7 +271,6 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
     setBusy(true);
     setProblem(null);
     try {
-      // The composer is one person action: it takes the Case, then sends.
       if (load.kind === "ready" && load.view.ownershipKind !== "human_owned")
         await takeStep("take_over");
       const answer = await controlMutation(`${casePath}/human-reply`, "POST", {
@@ -315,7 +306,6 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
     (humanOwned ||
       conversation.state === "no_reply_yet" ||
       conversation.state === "handoff_requested");
-  // An answered chat has nothing to write or decide, so it has no box.
   const hasReplyBox =
     showComposer ||
     preview?.kind === "current" ||
@@ -675,10 +665,6 @@ function wasSent(answer: unknown): boolean {
   return resultKind(answer) === "sent";
 }
 
-/**
- * The send ladder can answer without a send. The person must know why, and
- * only a send that can still work asks them to try again.
- */
 function notSentText(answer: unknown): string {
   const text = WHATSAPP_TEXT[portalLanguage()].notSent;
   const kind = resultKind(answer);
@@ -697,7 +683,6 @@ function notSentText(answer: unknown): string {
   }
 }
 
-/** Why Pantry refused a send before it reached WhatsApp. */
 function refusedText(reason: unknown): string {
   const text = WHATSAPP_TEXT[portalLanguage()].refused;
   switch (reason) {
@@ -721,7 +706,6 @@ function windowText(text: WhatsAppText, expiresAt: number): string {
 
 function problemText(error: unknown): string {
   const text = WHATSAPP_TEXT[portalLanguage()];
-  // An operation that refused says why, in the language of the page.
   const refusal = operationRefusalWords(error);
   if (refusal !== null) return refusal[portalLanguage()];
   if (error instanceof ControlApiError) {

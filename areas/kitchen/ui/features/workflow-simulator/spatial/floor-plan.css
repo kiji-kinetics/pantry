@@ -1,4 +1,3 @@
-/* Selection and fit colours, shared with details hosted outside the plan. */
 .spatial-workspace,
 .spatial-inspector-content {
   --spatial-selected: var(--pantry-accent, #b86a1f);
@@ -23,10 +22,6 @@
   min-height: 0;
   pointer-events: none;
 }
-/*
- * One floating surface whose flat buttons it clips: a lone button is the
- * surface itself, and Floor plan with 3D view read as two segments.
- */
 .spatial-view-controls {
   position: absolute;
   inset-block-start: var(--spatial-toolbar-top);
@@ -63,7 +58,6 @@
   background: var(--pantry-selected);
   color: var(--pantry-on-selected);
 }
-/* The surface clips an outer ring, so focus draws inside the button. */
 .spatial-workspace
   .spatial-view-controls
   button:not(:where(.pantry-select-trigger)):focus-visible {
@@ -179,7 +173,6 @@
 .spatial-plan-drawing[data-variant="panel"] .spatial-floor-map {
   border-radius: 0;
 }
-/* The viewport clips a drawing that pans and zooms in world metres. */
 .spatial-floor-map {
   position: relative;
   flex: none;
@@ -204,7 +197,6 @@
   width: 100%;
   height: 100%;
 }
-/* Strokes stay one screen pixel wide at every zoom level. */
 .spatial-floor-svg * {
   vector-effect: non-scaling-stroke;
 }
@@ -231,7 +223,6 @@
 .spatial-footprint[data-draggable="true"] {
   cursor: grab;
 }
-/* A 2 px edge under an opaque fill leaves a 1 px outline of the union only. */
 .spatial-footprint-edge {
   fill: none;
   stroke: var(--spatial-equipment-edge);
@@ -270,7 +261,6 @@
 .spatial-footprint[data-fit="blocked"] .spatial-footprint-fill {
   fill: color-mix(in srgb, var(--spatial-blocked) 12%, var(--paper));
 }
-/* The world-axis envelope that fit checks use, distinct from the outline. */
 .spatial-check-envelope {
   fill: none;
   stroke: var(--ink-2);
@@ -487,7 +477,6 @@
 .spatial-layout-controls:empty {
   display: none;
 }
-/* The room frame follows the drawing; the SVG paints floor, grid and wall. */
 .spatial-room-boundary {
   position: absolute;
   box-sizing: border-box;
@@ -507,7 +496,6 @@
   outline: 2px solid var(--spatial-selected);
   outline-offset: 3px;
 }
-/* Architectural dimension lines: a thin rule with end ticks. */
 .spatial-room-width {
   inset-block-end: calc(100% + 10px);
   inset-inline: 0;
@@ -568,17 +556,11 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* The scale bar tracks the current zoom; the view controls stand above its row. */
 .spatial-plan-nav {
   position: relative;
   display: flex;
   align-items: flex-end;
 }
-/*
- * Map-style controls at the plan's edge. Zoom stays put; Fit room and Fit
- * selection stack above it only while they would change the view. A hosted
- * pane's Minimize sits below zoom, in the corner.
- */
 .spatial-plan-stack {
   position: absolute;
   inset-inline-end: 0;
@@ -633,13 +615,11 @@
   button:not(:where(.pantry-select-trigger))[hidden] {
   display: none;
 }
-/* The zoom surface clips an outer ring, so focus draws inside the button. */
 .spatial-workspace
   .spatial-plan-zoom
   button:not(:where(.pantry-select-trigger)):focus-visible {
   outline-offset: -3px;
 }
-/* A hosted plan's details open over the drawing from beside the scale bar. */
 .spatial-workspace .spatial-plan-details-toggle {
   display: inline-flex;
   align-items: center;
@@ -734,7 +714,6 @@
   position: absolute;
   transform: translateX(-50%);
   width: max-content;
-  /* Neighbouring stations sit about a metre apart; wrap long names. */
   max-width: 68px;
   white-space: normal;
   color: var(--ink);
@@ -742,7 +721,6 @@
   font-weight: 500;
   line-height: 1.25;
   text-align: center;
-  /* A halo in the room colour keeps names legible over grid lines. */
   text-shadow:
     0 0 3px var(--spatial-room),
     0 0 3px var(--spatial-room),
@@ -755,17 +733,12 @@
 .spatial-footprint-label[data-fit="blocked"] {
   display: none;
 }
-/* Hidden, not removed, so the next arrangement can still measure it. */
 .spatial-footprint-label[data-collides="true"] {
   visibility: hidden;
 }
 .spatial-footprint-label[data-context="true"] {
   color: var(--ink-2);
 }
-/*
- * A fixed-size marker centered on the footprint. It carries the reference
- * number, focus and the accessible name, and never sets physical size.
- */
 .spatial-floor-map .spatial-footprint-marker {
   position: absolute;
   display: inline-grid;
@@ -796,7 +769,6 @@
 .spatial-footprint-label[data-selected="true"] {
   font-weight: 700;
 }
-/* Live station state, matching the dot on the 3D label. */
 .spatial-footprint-marker[data-state]::after {
   content: "";
   position: absolute;
@@ -920,7 +892,6 @@
   flex: 1;
   min-height: 36px;
   padding: 6px;
-  /* A label can take two lines, so the button is a box and not a pill. */
   border-radius: 10px;
   font-size: inherit;
   white-space: normal;
@@ -931,7 +902,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* Corner overview: the same plan drawing, moved here while the panel is shut. */
 .spatial-minimap {
   position: absolute;
   inset-inline-end: 12px;
@@ -1036,7 +1006,6 @@
   .spatial-workspace button:not(:where(.pantry-select-trigger)):focus-visible {
     outline-color: Highlight;
   }
-  /* Forced colours drop the shadows that edge the floating controls. */
   .spatial-view-controls,
   .spatial-plan-zoom,
   .spatial-workspace

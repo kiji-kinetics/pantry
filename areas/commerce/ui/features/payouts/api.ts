@@ -20,7 +20,6 @@ type PayoutExceptionPage = Readonly<{
   nextCursor: number | null;
 }>;
 
-/** The work queue: every payout whose outcome Pantry does not yet know. */
 export async function readUnresolvedPayouts(
   organisationId: string,
   read: PayoutReadTransport = controlRead,
@@ -40,7 +39,6 @@ export async function readSupplierPayouts(
   );
 }
 
-/** The payouts that were moving at any time in a window, for the timeline. */
 export async function readPayoutsInWindow(
   organisationId: string,
   window: Readonly<{ from: number; to: number }>,
@@ -66,7 +64,6 @@ export async function readPayoutsInWindow(
   };
 }
 
-/** Contradictory provider evidence that requires operator investigation. */
 export async function readPayoutExceptions(
   organisationId: string,
   after = 0,
@@ -96,7 +93,6 @@ export async function readPayoutExceptions(
   };
 }
 
-/** Viewer-authorized attachment produced by the payout audit route. */
 export function supplierPayoutAuditPath(
   organisationId: string,
   payoutId: string,
@@ -104,7 +100,6 @@ export function supplierPayoutAuditPath(
   return `${payoutsPath(organisationId)}/${encodeURIComponent(payoutId)}/audit`;
 }
 
-/** What an operator should understand about a payout in each state. */
 const GUIDANCE = defineMessages<
   Readonly<Record<SupplierPayout["state"], string>>
 >({
@@ -145,7 +140,6 @@ const GUIDANCE = defineMessages<
   },
 });
 
-/** What an operator should understand about a payout in this state. */
 export function payoutGuidance(
   payout: SupplierPayout,
   language: Language = portalLanguage(),
@@ -153,7 +147,6 @@ export function payoutGuidance(
   return GUIDANCE[language][payout.state];
 }
 
-/** Whether this payout is waiting on a person rather than on a provider. */
 export function needsOperator(payout: SupplierPayout): boolean {
   return (
     payout.state === "approval_pending" ||

@@ -24,14 +24,6 @@ CREATE TABLE IF NOT EXISTS commerce_list_entry (
 ) STRICT;
 `;
 
-/**
- * Entity-plane state is a sidecar to the typed aggregate tables. The tables
- * below intentionally contain no copied order, inventory, payment, or
- * shipment state.
- */
-// One merchant revision can hold several changes: a plugin installation
-// publishes each of its entity types at the installation's revision (Plan 77
-// step 4). Schema 76 removed the rule of one change for each revision.
 export const ENTITY_PLANE_CHANGE_SCHEMA = `CREATE TABLE IF NOT EXISTS entity_plane_change (
   merchant_id TEXT NOT NULL,
   change_id TEXT NOT NULL,

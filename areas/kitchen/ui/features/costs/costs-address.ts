@@ -1,17 +1,10 @@
 import type { CostsOverview } from "@kiji-kinetics/kitchen-control-api";
 import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
 
-/*
- * The record that a link to Costs & margins names. Stock levels links to an
- * ingredient (`?inventoryItem=`), and Recipes links to a recipe (`?recipe=`).
- * The page opens the stage of that record with the record selected.
- */
-
 type CostsAddressView =
   | Readonly<{ tab: "supplies"; selectedSupplyItemId: string; lotsOpen: true }>
   | Readonly<{ tab: "recipes"; recipesView: "one"; selectedProductId: string }>;
 
-/** The stage and the record that the address names, or null for a plain link. */
 export function costsViewFromAddress(
   overview: CostsOverview,
   search: string,
@@ -39,7 +32,6 @@ export function costsViewFromAddress(
       };
 }
 
-/** A page address that names one record, such as a recipe on Recipes. */
 export function recordHref(
   href: string,
   parameter: "inventoryItem" | "recipe",

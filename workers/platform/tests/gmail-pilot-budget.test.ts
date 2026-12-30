@@ -28,12 +28,6 @@ function pilotBudgetSuite(): void {
   it("keeps the slot of a revoked mailbox spent", revocationTest);
 }
 
-/**
- * Google's allowance counts Google accounts that have ever consented, and does
- * not give a slot back when one is removed. Counting live mailboxes instead
- * would quietly overstate remaining capacity and let the project run out mid
- * pilot, so the count has to survive revocation.
- */
 async function revocationTest(): Promise<void> {
   const fixture = await createFixture();
   const integrationAccountId = await connect(fixture, "google-sub-alpha");

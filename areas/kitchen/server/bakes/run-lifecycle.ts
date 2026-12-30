@@ -29,7 +29,6 @@ export type BakeRunDevice = Readonly<{
   role: "cobot" | "oven";
 }>;
 
-/** Who approved the run: one approval covers the run (D1). */
 export type BakeRunApproval = Readonly<{
   by: string;
   role: BakeDeciderRole;
@@ -42,41 +41,22 @@ type BakeRunFacts = Readonly<{
   runId: string;
   proposalId: string;
   productName: string;
-  /** A shadow run (S5) watches its devices and sends them nothing. */
   mode: BakeAuthorityMode;
   input: BakeRunInput;
   devices: readonly BakeRunDevice[];
   approval: BakeRunApproval;
   physical: PhysicalRun;
-  /**
-   * When the run last started to wait for evidence: its start, a dispatch, a
-   * resume or a settle. The watch counts silence from here or from the last
-   * new line of the device, whichever is later.
-   */
   lastEvidenceAt: number;
-  /**
-   * S6: the last sequence of each device that the run took in, and when it
-   * rose. A repeated or stale line does not move it, so a frozen device
-   * holds the run even while the gateway still sends its last clock.
-   */
   progress: Readonly<
     Record<string, Readonly<{ sequence: number; at: number }>>
   >;
-  /** A shadow run's observed moves, in the order of their arrival. */
   observed: readonly CobotObserved[];
-  /**
-   * S6: an unload that does not start this long after the bake ends shows
-   * the over-bake risk. The recipe's step between the bake and the unload
-   * gives it.
-   */
   unloadGraceSeconds: number;
-  /** The over-bake risk that the run found, once, and when it told Slack. */
   overBake: Readonly<{
     step: string;
     lateSeconds: number;
     detectedAt: number;
   }> | null;
-  /** Each hold that a person settled, oldest first. */
   settlements: readonly BakeRunSettlement[];
   startedAt: number;
 }>;

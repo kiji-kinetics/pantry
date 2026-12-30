@@ -19,11 +19,6 @@ type CodeModeRouteDecision = {
   readonly placement: CodeModePlacement;
 };
 
-/**
- * The pinned Pi Code Mode package that the sandbox Worker serves and that
- * the Session Actor calls. Change it with the pin in `package.json`: an
- * execution that another package admitted does not resume.
- */
 const SANDBOX_PACKAGE_VERSION = "1.11.0";
 
 export async function routeCodeModeExecution(

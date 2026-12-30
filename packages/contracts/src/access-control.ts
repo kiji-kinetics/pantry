@@ -7,10 +7,6 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { hasLoneSurrogate, isRecord } from "@kiji-kinetics/std";
 
-// Plan 78: TypeScript port of access_control.rs. Rust validates these values
-// with serde alone, so each schema is the derived serde shape: every listed
-// field, exact integer ranges, and no unknown field where Rust denies them.
-
 const u32 = Type.Integer({ minimum: 0, maximum: 0xffff_ffff });
 const u64 = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 const strict = { additionalProperties: false } as const;
@@ -62,7 +58,6 @@ const grantSubjectSchema = Type.Union([
   ),
 ]);
 
-// FileResourceScope has no deny_unknown_fields.
 export const fileResourceScopeSchema = Type.Union([
   Type.Object({
     kind: Type.Literal("gdrive_file"),
@@ -121,7 +116,6 @@ const capabilityPolicyModesSchema = Type.Union([
   Type.Literal("approval_required_disabled"),
   Type.Literal("enabled_approval_required_disabled"),
 ]);
-// serde ignores extra fields of a unit variant, even with deny_unknown_fields.
 const capabilityProviderDependencySchema = Type.Union([
   Type.Object({ kind: Type.Literal("none") }),
   Type.Object(
@@ -162,10 +156,6 @@ export type CapabilityProviderDependency = Static<
   typeof capabilityProviderDependencySchema
 >;
 
-// ---------------------------------------------------------------------------
-// Decoders with the result form of the browser validators
-// ---------------------------------------------------------------------------
-
 export type AccessDecodeError = Readonly<{
   kind: "validation_rejected" | "input_invalid";
   code: "invalid_access_contract" | "invalid_json" | "invalid_json_integer";
@@ -188,10 +178,6 @@ function refused(reason: string): AccessDecodeResult<never> {
   };
 }
 
-/**
- * The value as JSON reaches the Rust core: refuses what JSON.stringify cannot
- * write and a bigint or an integer beyond the safe range.
- */
 function jsonInput(value: unknown): AccessDecodeResult<unknown> {
   let text: string | undefined;
   try {
@@ -239,7 +225,6 @@ function checkShape(schema: TSchema, value: unknown): AccessDecodeResult<true> {
   );
 }
 
-/** serde round trip: the matching union member, with unknown fields dropped. */
 function serdeValue(schema: TSchema, value: unknown): unknown {
   const members = (schema as { anyOf?: TSchema[] }).anyOf;
   if (members !== undefined) {

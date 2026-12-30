@@ -6,12 +6,6 @@ import { readMailboxSetupPlan } from "../../mail-inbox/mailbox-setup";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
-/**
- * What a connected mailbox still needs before its agent writes a reply.
- *
- * The read is for a person who can make the changes it names, so it asks for
- * the role that each of those changes asks for.
- */
 export async function handleAgentMailboxSetup(
   request: Request,
   env: Env,

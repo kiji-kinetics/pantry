@@ -43,9 +43,6 @@ export function readEntityPlaneChanges(
   const merchant = readMerchant(database, request.merchantId);
   if (merchant === undefined)
     throw new EntityPlaneHttpError(404, "Merchant not found");
-  // A page holds whole merchant revisions, up to `limit` of them: one
-  // revision can hold several changes (a plugin's entity types), and the
-  // cursor is a revision, so a page that split one would lose changes.
   const revisions = database
     .prepare(
       `SELECT DISTINCT merchant_revision AS merchantRevision

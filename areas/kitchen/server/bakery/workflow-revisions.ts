@@ -18,12 +18,6 @@ import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rp
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { WorkflowRevisionReceipt } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
-/**
- * Plan 84: a recipe's applied workflow. Each revision is immutable in R2 under its
- * own digest, and the regional database holds the index and the receipt. A run
- * pins a revision by digest. Applying needs the digest that the person last saw, so
- * a change that nobody saw cannot be overwritten.
- */
 export const MAX_WORKFLOW_DOCUMENT_BYTES = 1024 * 1024;
 const WORKFLOW_ID = /^[a-z0-9][a-z0-9-]{0,127}$/u;
 
@@ -35,7 +29,6 @@ export function bakeryWorkflowPrefix(organisationId: OrganisationId): string {
   return `bakery-workflows/${encodeURIComponent(organisationId)}/`;
 }
 
-/** What an approved proposal adds to the receipt of its revision. */
 type WorkflowRevisionOrigin = Readonly<{
   proposalId: string;
   sessionId: string;
@@ -84,7 +77,6 @@ async function readCurrentRow(
     .first<RevisionRow>();
 }
 
-/** Null when nobody applied this recipe yet. A damaged revision throws. */
 export async function readCurrentWorkflow(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -112,10 +104,6 @@ export type AppliedWorkflowHead = Readonly<{
   digest: string;
 }>;
 
-/**
- * The current revision of a recipe workflow, without its document. A bake
- * proposal names it (Plan 24 S1). Null when nobody applied the recipe yet.
- */
 export async function readAppliedWorkflowHead(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -137,7 +125,6 @@ export async function readAppliedWorkflowHead(
   return row === null ? null : { workflowId, ...row };
 }
 
-/** A stored document by its digest: a revision or an open proposal. */
 export async function readWorkflowDocument(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -155,7 +142,6 @@ export async function readWorkflowDocument(
   return parsed.value;
 }
 
-/** Keeps a proposal's exact content. Nothing that a person or a run uses reads it. */
 export async function storeWorkflowDocument(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -206,7 +192,6 @@ function findingsKey(
   return `${bakeryWorkflowPrefix(organisationId)}findings/${workflowId}`;
 }
 
-/** The last run of a revision. A newer run replaces it. */
 export async function writeWorkflowFindings(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -220,7 +205,6 @@ export async function writeWorkflowFindings(
   );
 }
 
-/** Findings of another revision say nothing about this one, so they read as none. */
 export async function readWorkflowFindings(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -267,7 +251,6 @@ export async function applyWorkflowRevision(
   const content = canonicalJson(parsed.value);
   const digest = await sha256Hex(content);
   const current = await readCurrentRow(db, organisationId, workflowId);
-  // A lost reply repeats the same apply. It returns the first receipt.
   if (current !== null && current.digest === digest)
     return { kind: "applied", receipt: { workflowId, ...current } };
   if ((current?.digest ?? null) !== baseDigest)
@@ -323,7 +306,6 @@ export async function applyWorkflowRevision(
         origin?.operationId ?? null,
       ),
   ]);
-  // Another person applied between the read and this batch.
   if ((results[1]?.meta.changes ?? 0) === 0) {
     const latest = await readCurrentRow(db, organisationId, workflowId);
     return { kind: "stale", currentDigest: latest?.digest ?? null };
@@ -352,12 +334,6 @@ function problemSummary(
   return { code: problem.code, where: problem.where };
 }
 
-/**
- * Tells the open Workflow pages of a recipe to read it again, after a new
- * revision or a new proposal is stored. The stored change does not depend on
- * the signal: a lost signal waits for the page's next read, and a failure is
- * traced, not thrown.
- */
 export async function signalBakeryWorkflowApplied(
   env: Env,
   organisationId: OrganisationId,

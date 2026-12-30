@@ -25,11 +25,6 @@ import { attachmentPrefix } from "../../messages/attachment-reachability";
 
 import type { SessionShared } from "./session-shared";
 
-/**
- * The cleanup of a Portal chat in its Session: the erasure of the content,
- * and the wait for the work that runs (Refactor 17, step A1.9). It is a
- * module of the Session actor and gets the shared state.
- */
 export class SessionPortalChatCleanup {
   constructor(private readonly shared: SessionShared) {}
 
@@ -78,7 +73,6 @@ export class SessionPortalChatCleanup {
           ],
         };
       }
-      // A placement read may finish after export has closed local admission.
       if (!canAdmitSessionWork(this.shared.ctx.storage.sql, input))
         return { ok: false, error: { code: "chat_cleanup_conflict" } };
       if (erasure.kind === "erased") return { ok: true, value: undefined };
@@ -98,8 +92,6 @@ export class SessionPortalChatCleanup {
   ): Promise<void> {
     await this.shared.activeMessagePreparation?.cancel();
     await this.shared.activeEmbeddedHarnessTurn?.turn.cancel();
-    // An archive write that is in flight would put the checkpoint back after
-    // the delete below.
     await this.shared.checkpointPublication;
     await this.shared.ctx.storage.deleteAlarm();
     this.shared.ctx.storage.transactionSync(
@@ -110,8 +102,6 @@ export class SessionPortalChatCleanup {
       if (key !== PORTAL_CHAT_ERASURE_KEY) keys.push(key);
     }
     if (keys.length > 0) await this.shared.ctx.storage.delete(keys);
-    // The files of the chat stay for the daily file collection: another chat
-    // may name the same stored file (Plan 112).
     const files = attachmentPrefix(erasure.organisationId);
     const owned = erasure.objectKeys.filter((key) => !key.startsWith(files));
     if (owned.length > 0) await this.shared.env.ARCHIVE.delete(owned);
@@ -122,16 +112,6 @@ export class SessionPortalChatCleanup {
     } satisfies PortalChatErasure);
   }
 
-  /**
-   * Removes the whole database of an erased Session (Plan 112). The row
-   * erase keeps the tables and indexes, about 80% of the stored bytes. The
-   * caller retired the registry row first, so no route wakes the Actor
-   * again. Only the erasure record stays, so that a later call still knows
-   * that this Session held a chat that is gone. An object with no
-   * activation holds no history: an earlier release emptied it, or a
-   * placement move copied the retired row to a new, empty object. The
-   * tables that this call's wake made go too.
-   */
   async releaseErasedPortalChatStorage(
     activation: ActorActivationIdentity,
   ): Promise<Result<void, PortalChatCleanupError>> {
@@ -149,7 +129,6 @@ export class SessionPortalChatCleanup {
         return { ok: false, error: { code: "chat_cleanup_conflict" } };
       if (hasActorActivation(storage.sql)) {
         const current = inspectActorActivation(storage.sql, activation);
-        // A placement move that exports this Actor keeps its database.
         if (
           erasure?.kind !== "erased" ||
           current.kind !== "match" ||
@@ -208,7 +187,6 @@ export class SessionPortalChatCleanup {
       }
       const execution = await this.shared.canonicalTurn;
       if (execution !== null && !execution.ok) return execution;
-      // A checkpoint's archive write continues after its turn's call.
       await this.shared.checkpointPublication;
       for (const transient of transientExecutions) {
         const settled = await transient.settlement;

@@ -27,7 +27,6 @@ import {
 const KITCHEN_EXCLUDED =
   "The person sent this request with the screen chip off on Kitchen, so Kitchen is not part of it. Ask them to turn the chip on and send again.";
 
-/** The id of a target, as a job row holds it. */
 function targetId(target: KitchenSimulationJobTarget): string {
   switch (target.kind) {
     case "preset":
@@ -39,7 +38,6 @@ function targetId(target: KitchenSimulationJobTarget): string {
   }
 }
 
-/** A job as the agent reads it: the title of a workflow is a person's text. */
 function jobAnswer(job: KitchenSimulationJob, quota: KitchenSimulationQuota) {
   return {
     job: {
@@ -56,12 +54,6 @@ function jobAnswer(job: KitchenSimulationJob, quota: KitchenSimulationQuota) {
   };
 }
 
-/**
- * Plan 107 Phase 4: a server MuJoCo job for the person who asked, from Portal
- * chat or Slack. A status is a read that every member may do. A submit and a
- * cancel are effects for an operator, an administrator or an owner: they
- * pass the turn's authority check with the capability `kitchen.physics.run`.
- */
 export async function verifyKitchenPhysicsForEmbeddedHarness(
   context: KitchenToolContext,
   request: KitchenPhysicsVerifyRequest,
@@ -159,7 +151,6 @@ export async function verifyKitchenPhysicsForEmbeddedHarness(
           receiptId: submitted.value.job.jobId,
           ...jobAnswer(submitted.value.job, submitted.value.quota),
         };
-      // The same call again, after a lost process, finds its job.
       if (submitted.error.code === "simulation_job_running") {
         const { jobs, quota } = await listKitchenSimulationJobs({ scope, now });
         const active = jobs.find(

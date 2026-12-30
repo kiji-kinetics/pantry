@@ -1,5 +1,3 @@
-// Plan 78 step 2: the order edit records that packages/commerce-client
-// reads in src/order-edits.ts. Each schema follows its hand-written reader.
 import { Type, type Static, type TProperties } from "typebox";
 import {
   NonNegativeInteger,
@@ -20,7 +18,6 @@ import {
 
 const text = normalizedTextSchema;
 
-/** `parseManualTender`: a bank transfer names its reference. */
 const commerceManualTenderV1Schema = Type.Union([
   ReadonlyStrictObject({ method: Type.Literal("cash") }),
   ReadonlyStrictObject({
@@ -202,7 +199,6 @@ const commerceOrderEditV1Schema = ReadonlyStrictObject({
 });
 export type CommerceOrderEditV1 = Static<typeof commerceOrderEditV1Schema>;
 
-/** The edit fields and the exchange's own, with no other key. */
 function exchangeChange<Properties extends TProperties>(
   properties: Properties,
 ) {
@@ -250,7 +246,6 @@ export type CommerceOrderChangesV1 = Static<
   typeof commerceOrderChangesV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseEditCommerceOrderV1 = wireRecordParser(
   editCommerceOrderV1Schema,
 );

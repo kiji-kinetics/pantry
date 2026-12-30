@@ -327,7 +327,6 @@ type ActorRelocationInspectionItem =
 type ActorRelocationInspection = {
   readonly relocation: ActorRelocation;
   readonly items: readonly ActorRelocationInspectionItem[];
-  /** The operator receipts of the quarantined Actors that the move left out. */
   readonly exclusions: readonly ActorRelocationExclusion[];
 };
 
@@ -387,11 +386,6 @@ type RelocationItemRow = {
   updatedAt: unknown;
 };
 
-/**
- * The RPC method of the Organisation Actor that settles an observed provider
- * receipt before a frozen relocation copies its state. The class of the
- * Worker implements it.
- */
 export interface RelocationReceiptOrganisationRpc
   extends Rpc.DurableObjectBranded {
   reconcileRelocationReceipt(
@@ -404,10 +398,6 @@ export interface RelocationReceiptOrganisationRpc
   ): Promise<Result<null, RelocationReceiptError>>;
 }
 
-/**
- * The RPC method of the Session Actor that settles its Code Mode work before
- * a frozen relocation copies its state. The Session class implements it.
- */
 export interface RelocationSettlementSessionRpc
   extends Rpc.DurableObjectBranded {
   reconcileRelocationSettlements(
@@ -446,15 +436,12 @@ export async function startActorRelocation(input: {
   readonly target: OrganisationPlacementMoveTarget;
   readonly now: number;
 }): Promise<Result<ActorRelocation, ActorRelocationError>> {
-  // One open move for each Organisation: a restore holds the placement.
   const openRestore = await placementMoveOpenOfOtherKind(
     input.env.DB,
     input.organisationId,
     "relocation",
   );
   if (openRestore !== null) return { ok: false, error: openRestore };
-  // A previous source remains a recovery point until its cleanup completes.
-  // Reject reuse before reserving or freezing the current placement.
   if (
     await hasRetainedSourceData(
       input.env.DB,
@@ -492,7 +479,6 @@ export async function startActorRelocation(input: {
   }
 
   for (const entry of inventory.value) {
-    // A retired entry is copied as a tombstone; a quarantined one stays out.
     if (!isMovedRegistryEntry(entry)) continue;
     if (entry.lifecycleStatus !== "active") {
       return { ok: false, error: { code: "relocation_inventory_changed" } };
@@ -569,7 +555,6 @@ export async function startActorRelocation(input: {
   );
 
   if (!operation.ok) {
-    // A restore that started since the check above holds the placement.
     const open = await placementMoveOpenOfOtherKind(
       input.env.DB,
       input.organisationId,
@@ -611,7 +596,6 @@ async function hasRetainedSourceData(
   return retained !== null;
 }
 
-/** Freeze admission before the final inventory. Keep existing export identities on retry. */
 async function recordRelocationInventory(
   directory: GlobalDatabase,
   relocationId: ActorRelocationId,
@@ -693,7 +677,6 @@ export async function reconcileActorRelocationReceipt(input: {
   return { ok: false, error: { code: "relocation_receipt_rejected" } };
 }
 
-/** The Actors of a frozen relocation that may settle a receipt. */
 export async function resolveFrozenReceiptActors(
   env: RelocationBindings,
   relocationId: ActorRelocationId,
@@ -730,7 +713,6 @@ export async function resolveFrozenReceiptActors(
   return { ok: true, value: { relocationId, entries: entries.value } };
 }
 
-/** Recover through new Actors in the source cell. Never reopen a frozen source epoch. */
 export async function abandonActorRelocation(input: {
   readonly env: RelocationBindings;
   readonly relocationId: ActorRelocationId;
@@ -837,8 +819,6 @@ async function relocationPublicationExpired(
     return false;
   if (now < operation.frozenAt + ORGANISATION_RELOCATION_PUBLICATION_BUDGET_MS)
     return false;
-  // A recovery of an abandoned move, of either kind, has no budget: its
-  // source froze long ago, and it is the way back to an active placement.
   const recovery = await directory
     .prepare(`SELECT ${abandonedMoveRecoversSql("?")} AS recovers`)
     .bind(operation.relocationId, operation.relocationId)
@@ -846,7 +826,6 @@ async function relocationPublicationExpired(
   return recovery?.recovers !== 1;
 }
 
-/** Explicit administrator consent to discard the retained recovery copy. */
 export async function waiveActorRelocationRetention(input: {
   readonly env: RelocationBindings;
   readonly relocationId: ActorRelocationId;
@@ -1260,9 +1239,6 @@ async function cleanupRetainedRelocation(
       .first();
     if (waiver === null) return { ok: true, value: operation };
   }
-  // The source is retired. The target is active, or a later move (a restore,
-  // or the recovery of an abandoned one) retired it; either way the source
-  // copy is no longer the Organisation's data.
   const sourcePlacement = await readPlacementByEpoch(
     input.env.DB,
     operation.organisationId,
@@ -1291,7 +1267,6 @@ async function cleanupRetainedRelocation(
     input.env.DB,
     operation.organisationId,
   );
-  // With no active placement, an open move owns the Organisation; wait.
   if (!activePlacement.ok) return { ok: true, value: operation };
   const active = selectOrganisationPlacementDatabase(
     input.env,
@@ -1299,7 +1274,6 @@ async function cleanupRetainedRelocation(
     activePlacement.value,
   );
   if (!active.ok) return active;
-  // Provider work that ended, done or left to a person, holds nothing.
   const unresolved = await providerWorkReads
     .use()
     .unresolved(active.value, operation.organisationId);
@@ -1447,7 +1421,6 @@ async function cleanupAbandonedRelocationArtifacts(
   return { ok: true, value: null };
 }
 
-/** A rejected local freeze has exported nothing. Restore admission so issued work can recover. */
 async function restoreAdmissionBeforeRegionalFreeze(
   directory: GlobalDatabase,
   source: D1Database,
@@ -2067,7 +2040,6 @@ async function retireRelocationSources(input: {
   }
 
   for (const source of sources.value) {
-    // A quarantined source was left out of the move and keeps its entry.
     if (source.lifecycleStatus === "quarantined") continue;
     if (
       source.lifecycleStatus !== "exporting" &&

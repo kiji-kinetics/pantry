@@ -1,23 +1,4 @@
 async (page) => {
-  // The Recipes page with two people, in real browsers against a local
-  // Worker with its own D1 (Plan 111, phase 3). The recipes are the example
-  // recipes of the Kitchen preview; the room is the real one.
-  //
-  // Aiko (the owner) has a wide window. Ben (an administrator) has a narrow
-  // window.
-  //
-  // 1. Each page shows both people.
-  // 2. Both open the same recipe. Aiko selects a quantity: Ben sees the mark
-  //    with her name on the same cell. She selects a read-only cell, the cost
-  //    or the share of a line: Ben sees that mark too.
-  // 3. Aiko's pointer over a cell shows on the same cell of Ben's page.
-  // 4. Ben types a quantity. Aiko saves a new revision: Ben's page shows
-  //    "Owner saved a new revision of …" with Load it, and his typed
-  //    quantity stays. Load it keeps it too.
-  // 5. Ben closes his sheet and goes to Aiko's place from her chip: his page
-  //    opens her recipe and shows her cell.
-  // 6. Ben follows Aiko. She opens another recipe: his page opens it too.
-  //    Ben presses Escape: the follow stops.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -40,7 +21,6 @@ async (page) => {
     }
   }
 
-  /** Signs a person in and opens the Recipes page. */
   async function open(target, user, viewport) {
     const session = await target.request.post(
       `${WORKER}/test/session?user=${user}`,
@@ -106,7 +86,6 @@ async (page) => {
   const benContext = await browser.newContext();
   const ben = await benContext.newPage();
   try {
-    // 1. Both people open the Recipes page.
     await open(aiko, "Owner", { width: 1440, height: 900 });
     await open(ben, "Other", { width: 1100, height: 700 });
     await until(
@@ -115,7 +94,6 @@ async (page) => {
       ([a, b]) => a === 2 && b === 2,
     );
 
-    // 2. Both open the first recipe; Aiko selects its first quantity.
     const row = aiko.locator(".recipe-list-item").first();
     const panel = await row.getAttribute("aria-controls");
     const recipeId = panel.replace(/^recipe-sheet-/u, "");
@@ -142,7 +120,6 @@ async (page) => {
         markOf.left + markOf.width >= markCell.left + markCell.width - 2,
       { markOf, markCell },
     );
-    // A read-only cell of the same line: its cost, else its share.
     const firstLine = first.slice(0, -":quantity".length);
     const readOnly = aiko
       .locator(
@@ -162,7 +139,6 @@ async (page) => {
         marks.some((each) => each.key === readOnlyKey && each.tag === "Owner"),
     );
     await capture(ben, "recipes-read-only-mark-ben");
-    // Back to the quantity, as the steps below expect.
     await aiko.locator(`[data-sheet-key="${first}"]`).focus();
     await until(
       "Ben sees Aiko's quantity again",
@@ -170,7 +146,6 @@ async (page) => {
       (marks) => marks.some((each) => each.key === first && each.tag === "Owner"),
     );
 
-    // 3. Aiko's pointer over the second quantity.
     const onAiko = await cellRect(aiko, second);
     const onBen = await cellRect(ben, second);
     check(
@@ -186,7 +161,6 @@ async (page) => {
       onAiko.top + onAiko.height * 0.5,
       { steps: 4 },
     );
-    // The pointer glides to its place: the check waits until it is there.
     const onCell = (each) =>
       each.anchor === second &&
       each.x >= onBen.left - 2 &&
@@ -206,7 +180,6 @@ async (page) => {
     );
     await capture(ben, "recipes-pointer-ben");
 
-    // 4. Ben types a quantity; Aiko saves a new revision.
     const typed = ben.locator(`[data-sheet-key="${second}"]`);
     await typed.fill("987");
     await ben.getByText("Not saved").first().waitFor({ state: "visible" });
@@ -225,7 +198,6 @@ async (page) => {
     );
     check("the line names Aiko and the recipe", true, line);
     check("Ben's typed quantity stays", (await typed.inputValue()) === "987");
-    // The line moved the sheet down: the mark of Aiko's cell moved with it.
     const movedCell = await cellRect(ben, first);
     const moved = await until(
       "the mark follows its cell after the line",
@@ -252,7 +224,6 @@ async (page) => {
         "987",
     );
 
-    // 5. Ben closes his sheet and goes to Aiko's place from her chip.
     await ben
       .getByRole("button", { name: "Discard" })
       .first()
@@ -274,12 +245,9 @@ async (page) => {
     check("Ben's page opened Aiko's recipe from her chip", true, recipeId);
     await capture(ben, "recipes-jump-ben");
 
-    // 6. Ben follows Aiko; she opens the second recipe. (The chips are at
-    //    the top of the page: Ben scrolls up to them first.)
     await ben.mouse.move(500, 400);
     await ben.mouse.wheel(0, -3000);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    // A press and a release where the chip is, as a person clicks it.
     const box = await chip.boundingBox();
     await ben.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await ben.getByRole("menuitem", { name: "Follow Owner" }).click();

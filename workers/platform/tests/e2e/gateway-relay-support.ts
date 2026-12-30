@@ -7,15 +7,6 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import type { SimulatedGateway } from "./device-fleet-support";
 
-/**
- * The real shop gateway behind a journey's socket. The node side
- * (`tests/shop-gateway-adapters.ts`) runs `shop-gateway relay` with the device
- * beside it (the cobot controller simulator, or a LoRaWAN broker); this side
- * carries each message between the relay and a `SimulatedGateway` socket.
- * The relay decides every answer.
- */
-
-/** One request to the node side, such as `relay/send` or `lorawan/uplink`. */
 export async function shopGatewayAdapter(
   path: string,
   home: string,
@@ -31,11 +22,6 @@ export async function shopGatewayAdapter(
   return answer;
 }
 
-/**
- * Pumps messages between one socket and the relay: each Platform message
- * goes to the relay's input, and each relay message goes to the socket.
- * `fromRelay` keeps every relay message in order.
- */
 export class GatewayRelayPump {
   readonly fromRelay: GatewayMessage[] = [];
   #forward: Promise<unknown> = Promise.resolve();
@@ -53,7 +39,6 @@ export class GatewayRelayPump {
     this.#loop = this.#pump();
   }
 
-  /** One message to the relay, after the messages before it. */
   toRelay(message: unknown): Promise<unknown> {
     this.#forward = this.#forward.then(() =>
       shopGatewayAdapter("relay/send", this.home, { message }),
@@ -61,7 +46,6 @@ export class GatewayRelayPump {
     return this.#forward;
   }
 
-  /** Resolves when the relay's input holds each Platform message so far. */
   async forwarded(): Promise<void> {
     await this.#forward;
   }

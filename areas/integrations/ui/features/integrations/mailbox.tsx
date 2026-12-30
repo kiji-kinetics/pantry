@@ -44,7 +44,6 @@ import type { IntegrationsPageActions } from "@kiji-kinetics/area-integrations-c
 import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 
-/** The text of the Email dialog: its list of mailboxes and one mailbox. */
 export const MAILBOX_MESSAGES = defineMessages({
   en: {
     mailboxes: "Mailboxes",
@@ -71,7 +70,6 @@ export const MAILBOX_MESSAGES = defineMessages({
     finishSetup: "Finish setup",
     acceptTermsAgain:
       "The agent answers no new mail until you accept the terms of the AI model again. The model changed, or Kiji's review of it ended.",
-    /** Follows the hint that says that Kiji has not reviewed the model. */
     notReviewed: (hint: string) =>
       `${hint} The agent answers no new mail with it.`,
     lostAccess: (agent: string) =>
@@ -150,11 +148,6 @@ export const MAILBOX_MESSAGES = defineMessages({
   },
 });
 
-/**
- * The email onboarding card, built like the consent sheet: three short points
- * and one action. The points are the consent, so the action opens Google
- * itself. The send-only choice is one secondary button.
- */
 export function GmailConnectionSetup(props: {
   readonly connected: boolean;
   readonly sendOnlyConnected: boolean;
@@ -232,19 +225,11 @@ export function GmailConnectionSetup(props: {
   );
 }
 
-/**
- * One mailbox's own view, in one column: the switch, what holds the mailbox
- * back, the emails that wait for review, and one remove action. Every
- * control names or carries this mailbox's account and no other mailbox
- * renders, so an action cannot reach the wrong one.
- */
 export function GmailMailboxDetail(props: {
   readonly panel: GmailIntegrationPanelProps;
   readonly entry: GmailMailboxEntry;
   readonly listHref: string;
-  /** The back link's label; the dialog's list of mailboxes by default. */
   readonly backLabel?: string;
-  /** A page of its own: the address is the page's heading. */
   readonly page?: boolean;
 }): React.ReactNode {
   const messages = useMessages(MAILBOX_MESSAGES);
@@ -271,8 +256,6 @@ export function GmailMailboxDetail(props: {
     kind: "agent_mailbox",
     integrationAccountId: entry.integrationAccountId,
   });
-  // A person who can change the mailbox sees what it still needs. The setup
-  // is read for a mailbox whose Gmail connection works.
   const setup = useMailboxSetup(
     panel.actions.readMailboxSetup,
     mailbox !== null &&
@@ -317,7 +300,6 @@ export function GmailMailboxDetail(props: {
               {entry.address}
             </h3>
           )}
-          {/* The sentence starts with the state, so the view needs no chip. */}
           <p>{gmailMailboxEntrySummary(panel.installations, entry)}</p>
         </div>
       </header>
@@ -376,15 +358,6 @@ function proposalBelongsToAccount(
   return proposal.integrationAccountId === integrationAccountId;
 }
 
-/**
- * The one control of the mailbox. While it is off, Turn on makes every change
- * that the mailbox needs and turns it on with the default limits, in one
- * press. Kiji must have reviewed the workspace's AI model for email, and
- * the checkbox above Turn on accepts its data terms. While it is on, Turn
- * off stops it. Finish setup shows only when someone removed access that
- * the agent needs, and Continue only when the model changed or its review
- * ended, so its terms need a new acceptance.
- */
 function GmailMailboxSwitch(props: {
   readonly mailbox: AgentMailboxView;
   readonly busy: boolean;
@@ -502,13 +475,6 @@ function GmailMailboxSwitch(props: {
   );
 }
 
-/**
- * What holds the mailbox back, with the one action that repairs it. A mail
- * sync that Gmail stopped comes first, with Restart. A Gmail connection that
- * Google refuses comes next, with Reconnect, because no resume works before
- * it. A pause comes last, with Resume. A mailbox that works shows nothing
- * here.
- */
 function GmailMailboxRepair(props: {
   readonly entry: GmailMailboxEntry;
   readonly commands: IntegrationAccountCommands | null;
@@ -520,8 +486,6 @@ function GmailMailboxRepair(props: {
   const language = useLanguage();
   const account = props.entry.account;
   const mailbox = props.entry.kind === "mailbox" ? props.entry.mailbox : null;
-  // Gmail no longer serves the point where the mail sync stopped. The
-  // sign-in still works, so the sync starts again from now.
   if (
     mailbox !== null &&
     mailbox.policy.kind === "enabled" &&
@@ -565,8 +529,6 @@ function GmailMailboxRepair(props: {
       : null;
   if (mailbox === null || paused === null) return null;
   const reason = paused.reason;
-  // Gmail refused the sign-in and works again after a reconnect. The mail
-  // sync starts again from where it stopped, so no mail is skipped.
   if (reason.kind === "authorization_expired") {
     return (
       <div className="notice notice-warning mailbox-banner" role="status">
@@ -618,7 +580,6 @@ function GmailMailboxRepair(props: {
   );
 }
 
-/** Google refuses Kiji Pantry, so only a new Google sign-in repairs it. */
 function gmailRefuses(lifecycle: string): boolean {
   return (
     lifecycle === "degraded" ||
@@ -627,12 +588,6 @@ function gmailRefuses(lifecycle: string): boolean {
   );
 }
 
-/**
- * The one action that cuts a mailbox off. It is destructive, so it confirms
- * in place and names every consequence before it runs. Turn off already
- * pauses a mailbox, so no second, softer remove action exists. A send-only
- * connection has no mailbox: it shows the account's own remove action.
- */
 function GmailRemoveSection(props: {
   readonly address: string;
   readonly mailbox: AgentMailboxView | null;

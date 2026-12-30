@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
 import { resourceIdSchema } from "./identifiers.ts";
@@ -15,8 +13,6 @@ const buyerContactPolicySchema = Type.Union([
 ]);
 export type BuyerContactPolicy = Static<typeof buyerContactPolicySchema>;
 
-// Every refund waits for a merchant approval. A profile names that rule, so
-// that a later rule is a new kind and not a change of meaning.
 const checkoutRefundGovernancePolicySchema = OpenObject({
   kind: Type.Literal("approval_required"),
 });
@@ -87,7 +83,6 @@ export type CheckoutFulfillmentPolicy = Static<
   typeof checkoutFulfillmentPolicySchema
 >;
 
-/** One payment method and the binding that takes it (Plan 98). */
 const checkoutPaymentMethodRouteSchema = OpenObject({
   method: commercePaymentMethodSchema,
   paymentProviderBindingId: resourceIdSchema,
@@ -96,9 +91,6 @@ export type CheckoutPaymentMethodRoute = Static<
   typeof checkoutPaymentMethodRouteSchema
 >;
 
-// `external_provider` sends every method to one binding. Published revisions
-// never change, so the engine still reads it; an editor writes only
-// `method_routes`, which sends each method to its own binding.
 const checkoutPaymentPolicySchema = Type.Union([
   OpenObject({
     kind: Type.Literal("external_provider"),
@@ -111,9 +103,7 @@ const checkoutPaymentPolicySchema = Type.Union([
 ]);
 export type CheckoutPaymentPolicy = Static<typeof checkoutPaymentPolicySchema>;
 
-/** The look and the help of the checkout page and the order page (Plan 170). */
 export const checkoutDesignSchema = OpenObject({
-  /** `#rrggbb`, or null: the colour that the shop's own buttons have. */
   accentColor: Type.Union([Type.String(), Type.Null()]),
   corners: Type.Union([
     Type.Literal("square"),
@@ -125,28 +115,15 @@ export const checkoutDesignSchema = OpenObject({
     Type.Literal("serif"),
     Type.Literal("rounded"),
   ]),
-  /** The pictures of the products beside the lines of the order. */
   orderPictures: Type.Boolean(),
-  /** A postal code of Japan fills the prefecture, the city and the town. */
   postalCodeFill: Type.Boolean(),
-  /**
-   * An address that does not agree with its postal code: the page says
-   * nothing, warns, or stops the order.
-   */
   addressProblem: Type.Union([
     Type.Literal("ignore"),
     Type.Literal("warn"),
     Type.Literal("block"),
   ]),
-  /** The order page links a parcel to the carrier's page. */
   trackButton: Type.Boolean(),
-  /** The page has a field for a discount code. */
   discountCode: Type.Boolean(),
-  /**
-   * What the page offers for a gift (Plan 190): nothing, a card message, or
-   * a card message and a noshi. The engine refuses what the page does not
-   * offer.
-   */
   gift: giftOptionSchema,
 });
 export type CheckoutDesign = Static<typeof checkoutDesignSchema>;
@@ -157,7 +134,6 @@ const checkoutPresentationPolicySchema = OpenObject({
   termsPolicyId: resourceIdSchema,
   privacyPolicyId: resourceIdSchema,
   supportContact: Type.String(),
-  /** Absent: the default design. */
   design: Type.Optional(checkoutDesignSchema),
 });
 export type CheckoutPresentationPolicy = Static<

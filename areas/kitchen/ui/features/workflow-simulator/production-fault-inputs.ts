@@ -4,9 +4,6 @@ import {
   type OutageResource,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 
-// The fault inputs of the production workspace: an absent resource, a failed
-// handling task and a time in whole seconds, read from their form values.
-
 export function outageChoice(value: string): OutageResource | null {
   if (/^human-[1-9][0-9]*$/.test(value))
     return `human-${Number(value.slice(6))}`;

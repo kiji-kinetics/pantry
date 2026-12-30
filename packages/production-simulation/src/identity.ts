@@ -4,7 +4,6 @@ import { err, ok, type Result } from "./result.ts";
 declare const idBrand: unique symbol;
 declare const digestBrand: unique symbol;
 
-/** Every identity kind the engine distinguishes. A raw string is none of them. */
 export type IdKind =
   | "run"
   | "execution"
@@ -39,9 +38,7 @@ export type IdKind =
 
 export type Id<Kind extends IdKind> = string & { readonly [idBrand]: Kind };
 
-/** Production ancestry, shared by an execution and its continuations. */
 export type RunId = Id<"run">;
-/** One independent writer. A fresh-host continuation receives a new one. */
 export type ExecutionId = Id<"execution">;
 export type SnapshotId = Id<"snapshot">;
 export type HostSessionId = Id<"host-session">;
@@ -70,7 +67,6 @@ export type CellId = Id<"cell">;
 export type SkillId = Id<"skill">;
 export type HoldModelId = Id<"hold-model">;
 export type BoundaryId = Id<"boundary">;
-/** A quantity a native controller measures and reports at completion. */
 export type MeasurementId = Id<"measurement">;
 
 export type Sha256Hex = string & { readonly [digestBrand]: "Sha256Hex" };
@@ -82,7 +78,6 @@ export type IdError = Readonly<{
 }>;
 export type DigestError = Readonly<{ code: "invalid_digest"; value: unknown }>;
 
-// Authored identities exclude the separators that derived identities add.
 const AUTHORED = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 
@@ -95,7 +90,6 @@ export function parseId<Kind extends IdKind>(
     : err({ code: "invalid_identity", kind, value: raw });
 }
 
-/** Restores authored and engine-derived identities without accepting arbitrary text. */
 export function parseStoredId<Kind extends IdKind>(
   kind: Kind,
   raw: unknown,
@@ -131,10 +125,6 @@ export function parseStoredId<Kind extends IdKind>(
     : authored;
 }
 
-/**
- * An identity written in adapter source, such as a resource a recipe names.
- * A malformed one is a programming error. Data goes through {@link parseId}.
- */
 export function authoredId<Kind extends IdKind>(
   kind: Kind,
   literal: string,
@@ -150,10 +140,6 @@ export function parseSha256Hex(raw: unknown): Result<Sha256Hex, DigestError> {
     : err({ code: "invalid_digest", value: raw });
 }
 
-/**
- * Instance identities derive from the arrival source and its sequence, so a
- * resumed run can neither duplicate nor skip an arrival.
- */
 export function workflowInstanceId(
   source: ArrivalSourceId,
   sequence: number,
@@ -167,7 +153,6 @@ export function taskId(instance: WorkflowInstanceId, key: TaskKey): TaskId {
   return `${instance}/${key}` as TaskId;
 }
 
-/** A resource's changeover tasks are numbered from one in the order they start. */
 export function changeoverTaskId(
   resource: ResourceId,
   sequence: number,
@@ -177,21 +162,17 @@ export function changeoverTaskId(
   return `${resource}~${sequence}` as TaskId;
 }
 
-/** Attempts of one task are numbered from one; a retry never reuses a number. */
 export function attemptId(task: TaskId, attempt: number): AttemptId {
   if (!isPositiveInteger(attempt))
     throw new RangeError("An attempt number is a positive integer");
   return `${task}@${attempt}` as AttemptId;
 }
 
-/** The first attempt of a task. Each later one is {@link nextAttemptId}. */
 export function firstAttemptId(task: TaskId): AttemptId {
   return attemptId(task, 1);
 }
 
-/** The attempt of the same task after `attempt`. */
 export function nextAttemptId(attempt: AttemptId): AttemptId {
-  // A task identity has no "@" (`parseStoredId`), so the last one ends it.
   const at = attempt.lastIndexOf("@");
   return attemptId(
     attempt.slice(0, at) as TaskId,
@@ -199,10 +180,6 @@ export function nextAttemptId(attempt: AttemptId): AttemptId {
   );
 }
 
-/**
- * A carrier entering or leaving a cell through one step of one task. The
- * identity is the same however often the boundary is prepared.
- */
 export function boundaryId(
   task: TaskId,
   carrierStep: number,

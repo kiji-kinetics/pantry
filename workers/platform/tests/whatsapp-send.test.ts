@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
@@ -66,15 +65,6 @@ function whatsappSendSuite(): void {
   it("sends once when two approvals race", concurrentApprovalTest);
 }
 
-/**
- * A Durable Object is single-threaded but yields at every await, so two
- * approvals arriving together can both clear every gate before either sends.
- * The customer must still receive exactly one message.
- *
- * The provider call stays open until the losing approval settles, so the loser
- * always meets the claim. A loser that arrived after the receipt would replay
- * `sent` and prove nothing about the claim.
- */
 async function concurrentApprovalTest(): Promise<void> {
   const fixture = await createSendFixture();
   const proposal = await seedProposal(fixture);
@@ -91,8 +81,6 @@ async function concurrentApprovalTest(): Promise<void> {
     init?: RequestInit,
   ): Promise<Response> => {
     providerCalls += 1;
-    // A second provider call is the defect. Release both so the assertions
-    // below report it instead of a timeout.
     if (providerCalls > 1) providerCall.resolve();
     await providerCall.promise;
     return graph.fetcher(input, init);
@@ -116,7 +104,6 @@ async function concurrentApprovalTest(): Promise<void> {
   providerCall.resolve();
   const [first, second] = await Promise.all(approvals);
 
-  // Exactly one provider call, and exactly one recorded receipt.
   expect(graph.sentBodies()).toHaveLength(1);
   const stored = latestWhatsAppProposal(fixture.sql, proposal.proposalId);
   expect(stored).toMatchObject({ state: "sent", sentMessageId: "wamid.RACE1" });
@@ -291,7 +278,6 @@ async function indeterminateTest(): Promise<void> {
     runtime?.processing.kind === "paused" && runtime.processing.reason.kind,
   ).toBe("send_indeterminate");
 
-  // The fenced Case never retries automatically.
   const retried = await dispatchWhatsAppReply({
     authorizeExecution: authorizeWhatsAppFixture,
     scope: fixture.scope,
@@ -357,7 +343,6 @@ async function rejectedTest(): Promise<void> {
     kind: "rejected",
     providerCode: "131047",
   });
-  // The proposal is still approvable: nothing was delivered.
   expect(latestWhatsAppProposal(fixture.sql, proposal.proposalId)?.state).toBe(
     "awaiting_approval",
   );
@@ -531,13 +516,11 @@ async function expiredProposalTest(): Promise<void> {
   expect(graph.sentBodies()).toHaveLength(0);
 }
 
-/** A proposal frozen against the previous organisation credential must be re-approved. */
 async function generationTest(): Promise<void> {
   const fixture = await createSendFixture();
   const proposal = await seedProposal(fixture, { credentialGeneration: 1 });
   const graph = createFakeGraph();
 
-  // The organisation reconnected and rotated to generation 2 while approval waited.
   await fixture.world.db
     .prepare(
       `UPDATE provider_credential_generation SET lifecycle = 'superseded', superseded_at = ?
@@ -583,10 +566,6 @@ async function generationTest(): Promise<void> {
   expect(graph.sentBodies()).toHaveLength(0);
 }
 
-/**
- * Reassigning the agent or republishing the ingress policy supersedes the
- * authority a waiting proposal was produced under.
- */
 async function assignmentTest(): Promise<void> {
   const reassigned = await createSendFixture();
   const first = await seedProposal(reassigned);

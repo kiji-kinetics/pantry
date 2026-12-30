@@ -1,4 +1,3 @@
-// The members and the turn reads of the journeys of a held exit (Plan 27C).
 import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
@@ -40,11 +39,6 @@ export async function registeredActors(
   return rows.results.map((row) => row.name);
 }
 
-/**
- * Add a read to the running turn, through the commit that a tool read uses. A
- * running turn is the newest turn binding of all Sessions. `writer` makes it
- * the read of a text that a person outside the Organisation wrote (Plan 89).
- */
 export async function raiseLabel(
   policy: FlowPolicyInput,
   writer?: FlowWriter,
@@ -124,7 +118,6 @@ export function admin(
   return member(joining, displayName, "admin");
 }
 
-/** A person who joins the Organisation with this role. */
 export async function member(
   joining: Awaited<ReturnType<typeof joiner>>,
   displayName: string,
@@ -172,7 +165,6 @@ function heldPath(
   return `${accessControlPath(organisationId)}/held-outputs/${requestId}`;
 }
 
-/** The person reads one held output in the Portal. */
 export function readHeld(
   person: Pick<Person, "session">,
   requestId: string,
@@ -183,7 +175,6 @@ export function readHeld(
   });
 }
 
-/** The person allows or denies one held output in the Portal. */
 export function decide(
   person: Person,
   requestId: string,
@@ -196,7 +187,6 @@ export function decide(
   });
 }
 
-/** The held outputs that wait for this person, as the Portal lists them. */
 export async function pendingOf(
   person: Pick<Person, "session">,
   organisationId: string = ORGANISATION_ID,
@@ -210,9 +200,6 @@ export async function pendingOf(
   if (!isRecord(body) || !Array.isArray(body.heldOutputs))
     throw new Error("Pending list invalid");
   const held = body.heldOutputs.filter(isRecord);
-  // The one read over every store loses no held output and shows each one
-  // one time. A turn can add a request between the two reads, so the one
-  // read may hold more.
   const decisions = await pendingDecisionsOf(organisationId, person.session);
   const ids = decisions
     .filter((decision) => decision.kind === "held_output")
@@ -222,7 +209,6 @@ export async function pendingOf(
   return held;
 }
 
-/** The stored status of one held output. */
 export async function heldStatus(requestId: string): Promise<unknown> {
   const row = await fixtureDatabase()
     .prepare(

@@ -65,31 +65,17 @@ import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { PAGE_CONTENTS } from "../page-contents";
 import { READ_REGISTRY } from "../reads";
 
-/**
- * The services of the families that an area owns. With the families of the
- * Session it is the whole set, so a tool that the model sees has a handler.
- */
 type AreaToolServices = Omit<ToolServices, keyof SessionOwnToolServices>;
 
-/**
- * The Worker gives this value to the Session: the one list of the agent
- * tools, and for each turn the part of each area. Each area builds its own
- * services. This file only joins them, and it gives one area the part of
- * another area that it needs.
- */
 export const SESSION_TOOL_WIRING: SessionToolWiring = {
   registry: TOOL_REGISTRY,
   areaServices(turn): AreaToolServices {
-    // The Organisation area stages a configuration draft. Commerce gives the
-    // price reference of an allowance, and Slack gives the words.
     const stage = stageConfigurationDraft.bind(null, turn, {
       bindReference: bindAllowanceReference.bind(null, turn),
       present: presentConfigurationCommand,
       previewCode,
     });
     const commerce = commerceToolServices(turn, stage);
-    // One executor runs the view commands of each page (Plan 87): Costs &
-    // margins, the Pastry Bench, Café › Register and the Portal navigation.
     const executePageViewCommand = pageViewCommandExecutor(turn);
     return {
       integrations: integrationToolServices(turn, commerce.costs),
@@ -115,7 +101,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       menu: {
         ...menuToolServices(turn),
       },
-      // The reads of the pages, through the one read gate (FND-12).
       reads: {
         runRead: withToolContext(turn)(
           readForEmbeddedHarness.bind(null, READ_REGISTRY),
@@ -127,8 +112,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
           }),
         ),
       },
-      // The activity, with the state of the card drafts that the
-      // Organisation area holds.
       activity: {
         readActivity: withToolContext(turn)(
           readActivityForEmbeddedHarness.bind(
@@ -146,7 +129,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
           ),
         ),
       },
-      // The events that wake a chat. An area says if a record is there.
       watches: {
         watchEvent: withToolContext(turn)(
           watchEventForEmbeddedHarness.bind(null, {
@@ -159,7 +141,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         ),
         stopEventWatch: withToolContext(turn)(stopEventWatchForEmbeddedHarness),
       },
-      // The gate of every operation (FND-12).
       operations: {
         runOperation: (operationId, input, call) =>
           runOperationForEmbeddedHarness(
@@ -174,7 +155,6 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
   },
   proposeMemory: proposeMemoryFromInstruction,
   ownServices: sessionOwnToolServices,
-  // An effect of a registered tool is a `ToolEffect`: its family defined it.
   settleEffect: (context, effect) =>
     settleToolEffect(context, effect as ToolEffect),
   mayRequestPermission: turnMayRequestPermission,
@@ -182,7 +162,5 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
   pageEffects: KITCHEN_PAGE_EFFECTS,
   slackThreadSideCase: { propose: proposeSlackSideCaseForHarness },
   conversation: sessionConversation(slackThreadSideCase),
-  // Plan 40B phase 7: a board edit shows on the board while the model writes
-  // it.
   argumentObserver: createMenuBoardDraftPreview,
 };

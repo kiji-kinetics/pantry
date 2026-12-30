@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-// Large files that live in R2 instead of git (Refactor 10, step 0B).
-//
-// repo-binaries.json names each file with its SHA-256 and size. A folder entry
-// (a path that ends with "/") names each file of an immutable folder, such as a
-// Kitchen physics bundle (Refactor 16, step 9B). The bucket keeps each file
-// under sha256/<hash>, so a key never changes its content.
-//
-//   node scripts/repo-binaries.mjs fetch [--jobs N] [path-prefix]
-//                                                        download missing or changed files
-//   node scripts/repo-binaries.mjs check                 report files that are missing or changed
-//   node scripts/repo-binaries.mjs upload [--dry-run] [--again] [--jobs N] <path>...
-//                                                        upload files or folders and add them to the manifest;
-//                                                        --dry-run lists what an upload sends and contacts nothing;
-//                                                        --again also sends files that the manifest already names
-//   node scripts/repo-binaries.mjs ignore                write the .gitignore block from the manifest
-//
-// Upload uses Wrangler, and only in the account of scripts/repo-files/wrangler.jsonc.
-// Wrangler signs in as a production deployment does (wranglerEnvironment): with the
-// token of .env.local.kiji, or else with the Cloudflare sign-in of this machine. In a
-// GitHub job that may ask for an identity token, fetch reads through the Worker of
-// scripts/repo-files, with no key.
-// It uses the R2 S3 API when R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT
-// are set (`node --env-file=.env.local.production ...`), and Wrangler otherwise.
-//
-// Upload and fetch run N transfers at the same time (default 8). Each file that
-// passes through this machine also goes into a local cache under its SHA-256
-// (REPO_BINARIES_CACHE, default ~/.cache/repo-binaries). A fetch copies a cached
-// file (a copy-on-write clone where the disk supports it), so a new worktree on
-// the same machine downloads nothing again.
 import { execFile } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import {
@@ -51,14 +22,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = join(root, "repo-binaries.json");
 const BUCKET = "pantry-repo-binaries-apac";
 
-/** The manifest: `files` maps a path to its entry, `folders` maps a folder ("…/") to the entries of its files. */
 export function readManifest(path = MANIFEST) {
   if (!existsSync(path)) return { bucket: BUCKET, files: {}, folders: {} };
   const manifest = JSON.parse(readFileSync(path, "utf8"));
   return { ...manifest, folders: manifest.folders ?? {} };
 }
 
-/** Every file that the manifest names, with its folder files flattened: [path, { sha256, bytes }]. */
 export function manifestEntries(manifest) {
   return [
     ...Object.entries(manifest.files),
@@ -85,7 +54,6 @@ function writeManifest(manifest) {
     MANIFEST,
     `${JSON.stringify({ bucket: manifest.bucket, files, ...(Object.keys(folders).length > 0 ? { folders } : {}) }, null, 2)}\n`,
   );
-  // Git ignores each file and folder in the manifest, so a fetched file is never committed again.
   const text = readFileSync(IGNORE, "utf8");
   const start = text.indexOf(IGNORE_START);
   const end = text.indexOf(IGNORE_END);
@@ -107,7 +75,6 @@ function sha256(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-/** The files of a folder, relative to it, with "/" separators, in sorted order. */
 function folderFiles(absolute) {
   return readdirSync(absolute, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -119,7 +86,6 @@ function folderFiles(absolute) {
     .sort();
 }
 
-/** One manifest entry for each path argument: a file, or a folder with each of its files. */
 function describe(arg) {
   const absolute = resolve(arg);
   const path = relative(root, absolute).split(sep).join("/");
@@ -149,9 +115,7 @@ function describe(arg) {
 
 const execFileAsync = promisify(execFile);
 
-/** One Wrangler command that runs beside others. Its error carries Wrangler's own message. */
 async function wranglerAsync(args) {
-  // Loaded here, because a fetch from the cache or in a GitHub job needs no installed packages.
   const { wranglerEnvironment } = await import("./worker-environment.mjs");
   try {
     await execFileAsync("pnpm", ["-s", "exec", "wrangler", ...args], {
@@ -164,7 +128,6 @@ async function wranglerAsync(args) {
   }
 }
 
-/** Runs task(item) for each item, with at most `jobs` tasks at the same time. */
 async function inPool(items, jobs, task) {
   let next = 0;
   const worker = async () => {
@@ -175,19 +138,16 @@ async function inPool(items, jobs, task) {
 
 const CACHE = process.env.REPO_BINARIES_CACHE ?? join(homedir(), ".cache", "repo-binaries");
 
-/** The cached copy of an entry, or null. A wrong size means a broken copy: it is not used. */
 function cachedCopy(entry) {
   const path = join(CACHE, entry.sha256);
   return existsSync(path) && statSync(path).size === entry.bytes ? path : null;
 }
 
-/** Copies a file into place, as a copy-on-write clone where the disk supports it. */
 function copyInto(source, absolute) {
   mkdirSync(dirname(absolute), { recursive: true });
   copyFileSync(source, absolute, constants.COPYFILE_FICLONE);
 }
 
-/** Puts a checked file into the local cache under its SHA-256. */
 function remember(absolute, hash) {
   const path = join(CACHE, hash);
   if (existsSync(path)) return;
@@ -217,11 +177,9 @@ const githubIdentity =
       }
     : null;
 
-/** An identity token is used until this long before its end, because a transfer takes time. */
 const IDENTITY_MARGIN_MS = 60_000;
 let identity = null;
 
-/** The token that GitHub signs for this job. All transfers share one request for it. */
 function identityToken() {
   if (identity === null || Date.now() > identity.until) {
     const asked = { until: Infinity, token: askIdentityToken() };
@@ -252,7 +210,6 @@ async function askIdentityToken() {
   return (await response.json()).value;
 }
 
-/** One file from the Worker of scripts/repo-files. */
 async function readerRequest(key) {
   return fetch(`${READER_ORIGIN}/${key}`, {
     headers: { authorization: `Bearer ${await identityToken()}` },
@@ -263,7 +220,6 @@ function hmac(key, text) {
   return createHmac("sha256", key).update(text).digest();
 }
 
-/** One request to the R2 S3 API, signed with AWS Signature Version 4 (region auto). */
 async function s3Request(manifest, method, key, body = new Uint8Array()) {
   const url = new URL(
     `${s3.endpoint.replace(/\/$/, "")}/${manifest.bucket}/${key}`,
@@ -311,21 +267,14 @@ async function s3Request(manifest, method, key, body = new Uint8Array()) {
   });
 }
 
-/** A transfer fault that a later try can pass: no connection, or an HTTP 429 or 5xx answer. */
 class TransientTransferError extends Error {}
 
-/**
- * The waits before the second, third and fourth try. A GitHub runner lost its
- * connection to R2 for minutes on 19 November 2026, and the CI job failed at
- * the first file. Large uploads can hit the same transient disconnect.
- */
 const TRANSFER_RETRY_DELAYS_MS = [2_000, 8_000, 30_000];
 
 const TRANSIENT_WRANGLER_FAULT = /\b5\d\d\b|internal server error/i;
 const PERMANENT_WRANGLER_FAULT =
   /not found|does not exist|\b40[134]\b|authenticat|unauthori[sz]ed/i;
 
-/** Runs one Wrangler R2 transfer and rethrows permanent faults untouched, wrapping transient ones. */
 async function wranglerTransfer(args) {
   try {
     await wranglerAsync(args);
@@ -339,7 +288,6 @@ async function wranglerTransfer(args) {
   }
 }
 
-/** Retries one transfer on transient faults up to four tries; any other fault stops at once. */
 async function withTransferRetry(task) {
   for (let attempt = 0; ; attempt += 1) {
     try {
@@ -378,7 +326,6 @@ async function downloadOnce(manifest, entry, absolute) {
       githubIdentity === null
         ? await s3Request(manifest, "GET", key)
         : await readerRequest(key);
-    // The body can break in the middle too, so it is read inside the try.
     if (response.ok) body = new Uint8Array(await response.arrayBuffer());
   } catch (error) {
     throw new TransientTransferError(
@@ -394,7 +341,6 @@ async function downloadOnce(manifest, entry, absolute) {
   writeFileSync(absolute, body);
 }
 
-/** Downloads one file. A transient fault gets three more tries; any other fault stops at once. */
 function download(manifest, entry, absolute) {
   return withTransferRetry(() => downloadOnce(manifest, entry, absolute));
 }
@@ -410,12 +356,6 @@ function state(path, entry) {
   return "ok";
 }
 
-/**
- * Uploads each file whose key the bucket may not hold yet: a hash that the
- * manifest already names, or that an earlier file of this upload had, is sent
- * one time only. A dry run prints the same list and sends nothing. `again`
- * also sends a hash that the manifest names, for an entry whose upload is missing.
- */
 async function upload(manifest, args, { dryRun, again, jobs }) {
   if (args.length === 0) throw new Error("name at least one file or folder");
   const described = args.map(describe);
@@ -541,7 +481,6 @@ async function main() {
       `repo binaries: .gitignore lists ${Object.keys(manifest.files).length} files and ${Object.keys(manifest.folders).length} folders`,
     );
   } else if (command === "probe-write") {
-    // Proves that the S3 credentials cannot write: exits 1 when a PUT succeeds.
     if (s3 === null)
       throw new Error(
         "set R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT",

@@ -1,10 +1,6 @@
 import { Type, type Static } from "typebox";
 import { fileResourceScopeSchema } from "./access-control.ts";
 
-// Plan 78: TypeBox schemas of the Case goal, the Portal chat stream record and
-// the file context. Only their types leave this file, so no parser checks a
-// value against them; goal.ts keeps its own TypeScript checks.
-
 const caseGoalStateSchema = Type.Union([
   Type.Object({ kind: Type.Literal("active") }),
   Type.Object({ kind: Type.Literal("paused") }),

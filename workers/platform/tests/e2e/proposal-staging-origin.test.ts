@@ -85,7 +85,6 @@ async function proposalJourney(boundary: Boundary, { task }: TestContext) {
   try {
     await expect.poll(proposalPhase.bind(null, probe)).toBe("paused");
     if (boundary === "placement") {
-      // Freeze after origin authorization completes, immediately before D1 dispatch.
       for (const database of [env.DB, fixtureDatabase()])
         await database
           .prepare(
@@ -171,8 +170,6 @@ async function authorizeProposal(
 ): Promise<void> {
   probe.checks++;
   const captured = await authorize();
-  // The placement case deliberately returns a captured authorization, so SQL
-  // must reject the freeze that occurs after that asynchronous check.
   if (probe.checks === probe.pauseAt && probe.phase === "armed") {
     probe.phase = "paused";
     while (probe.phase === "paused") await scheduler.wait(5);

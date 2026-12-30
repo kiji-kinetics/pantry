@@ -15,17 +15,10 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The payment accounts of an organisation's merchant (Plan 80 step 5): an
- * owner or an admin reads which Square and KOMOJU accounts take its
- * payments in Commerce, and connects the shop's own KOMOJU account with its
- * keys (Plan 98).
- */
 export type CommercePaymentAccountControlRoute =
   | Readonly<{ kind: "commercePaymentAccounts"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceKomojuAccount"; organisationIdRaw: string }>;
 
-/** The payment binding of the shop's KOMOJU account, which routes name. */
 const KOMOJU_PAYMENT_BINDING_ID = "payment_binding_komoju";
 
 export function matchCommercePaymentAccountControlRoute(
@@ -77,12 +70,6 @@ export async function handleCommercePaymentAccountControlRoute(
     : commerceErrorResponse(listed.error);
 }
 
-/**
- * Passes the shop's KOMOJU keys to Commerce, which seals them. The keys are
- * in this request only: Pantry stores, logs and answers none of them, and
- * the answer is the account with its webhook URL. KOMOJU has no restricted
- * key, so the secret key reaches the whole KOMOJU account.
- */
 async function connectKomojuAccount(
   request: Request,
   merchant: MerchantControlContext,
@@ -96,7 +83,6 @@ async function connectKomojuAccount(
     { paymentProviderBindingId: KOMOJU_PAYMENT_BINDING_ID, ...input },
   );
   if (connected.ok) return controlJson({ ok: true, account: connected.value });
-  // Commerce names the field of a refusal, never its value.
   if (connected.error.kind === "http" && connected.error.status === 422)
     return controlJson(
       {
@@ -117,7 +103,6 @@ type KomojuAccountInput = Readonly<{
   offlinePaymentDays: number;
 }>;
 
-// Only the shape here; Commerce checks the keys, the methods and the days.
 function parseKomojuAccountInput(
   raw: Readonly<Record<string, unknown>>,
 ): KomojuAccountInput | null {
@@ -154,8 +139,6 @@ function parseKomojuAccountInput(
 }
 
 function commerceErrorResponse(error: CommerceClientError): Response {
-  // Commerce refuses an account that another binding holds; the owner
-  // cannot fix it here.
   if (error.kind === "http" && (error.status === 409 || error.status === 422))
     return controlJson(
       { ok: false, error: "payment_account_refused", detail: error.message },

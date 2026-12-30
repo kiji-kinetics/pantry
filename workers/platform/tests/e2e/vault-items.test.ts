@@ -17,9 +17,6 @@ it(
 );
 
 async function vaultItemJourney({ task }: TestContext): Promise<void> {
-  // The owner and a second administrator manage the Vault. A member without a
-  // management role reads it. An administrator whom the account authority
-  // does not admit gets nothing.
   const {
     organisationId,
     author: owner,
@@ -40,7 +37,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     return { status: response.status, body: JSON.parse(text) };
   };
 
-  // A site that is not https is refused before anything is stored.
   expect(
     await send(owner, items, {
       kind: "website_login",
@@ -51,7 +47,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     }),
   ).toMatchObject({ status: 422, body: { error: "vault_item_invalid" } });
 
-  // The owner saves the supplier login and the shop's contact details.
   const created = await send(owner, items, {
     kind: "website_login",
     label: "Supplier portal",
@@ -88,7 +83,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
   });
   expect(contact.status).toBe(200);
 
-  // The vault holds the sign-in encrypted, ready for a fill.
   const firstHandle = await loginHandle(organisationId, login.itemId);
   expect(await storedCiphertextContains(organisationId, FIRST_PASSWORD)).toBe(
     false,
@@ -99,9 +93,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     password: FIRST_PASSWORD,
   });
 
-  // A member reads both items, logins first. A member cannot add one (the
-  // refusal does not reveal the Organisation), and a person outside the
-  // account authority cannot read the Vault.
   const listed = await send(viewer, items, null);
   expect(listed.status).toBe(200);
   expect(
@@ -128,8 +119,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     parseVaultItemList((await send(owner, items, null)).body)?.items,
   ).toHaveLength(2);
 
-  // The owner and the admin edit the same login at the same time. The second
-  // change, made against the old revision, is refused and changes nothing.
   const commands = `${items}/${login.itemId}/commands`;
   const ownerEdit = await send(owner, commands, {
     kind: "edit_login",
@@ -153,8 +142,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     body: { error: "vault_item_revision_conflict" },
   });
 
-  // The admin then replaces the sign-in on the current revision. The new
-  // generation resolves, and the first one stops working.
   const replaced = await send(admin, commands, {
     kind: "replace_sign_in",
     expectedRevision: 2,
@@ -182,8 +169,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
     error: "vault_secret_revoked",
   });
 
-  // Removal on a stale revision is refused; on the current one, the login
-  // leaves the Vault and its sign-in stops working.
   expect(
     (await send(owner, commands, { kind: "remove", expectedRevision: 2 }))
       .status,
@@ -201,7 +186,6 @@ async function vaultItemJourney({ task }: TestContext): Promise<void> {
       .status,
   ).toBe(404);
 
-  // No response of the whole journey carried a password.
   const everything = seen.join("\n");
   expect(everything).not.toContain(FIRST_PASSWORD);
   expect(everything).not.toContain(SECOND_PASSWORD);

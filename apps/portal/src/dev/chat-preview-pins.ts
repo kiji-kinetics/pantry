@@ -1,8 +1,3 @@
-/**
- * Pin and Unpin in the chat preview. The sample store keeps each choice for
- * the page, so a pinned chat moves to the pinned rows and back, as it does
- * against the Worker.
- */
 import type {
   ChatConversationSummary,
   ChatPageData,
@@ -10,7 +5,6 @@ import type {
 
 const pins = new Map<string, boolean>();
 
-/** Answers `PATCH .../chat/conversations/:id` with `pin` or `unpin`. */
 export async function previewPinResponse(
   url: URL,
   init: RequestInit | undefined,
@@ -36,7 +30,6 @@ export async function previewPinResponse(
     : Response.json(summary);
 }
 
-/** The page data with the pins of this preview. */
 export function withPreviewPins<
   T extends Pick<ChatPageData, "conversations" | "pinnedConversations">,
 >(data: T): T {

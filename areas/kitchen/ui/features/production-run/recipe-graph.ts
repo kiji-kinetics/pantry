@@ -26,7 +26,6 @@ import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { prepareNativeRecipe } from "./oven-recipe-file";
 import type { SpannerRunMode } from "./spanner-oven-cobot";
 
-/** Which recipe a recipe simulation shows. */
 export type RecipeGraphSource = StrictUnion<
   | Readonly<{ kind: "latte"; milkG: number }>
   | Readonly<{ kind: "financier"; part: "batter" | "bake" | "pack" }>
@@ -39,7 +38,6 @@ export type RecipeGraphSource = StrictUnion<
       espressoOrders: number;
     }>
   | Readonly<{
-      /** A recipe that runs in the engine workspace. It has no fixed animation. */
       kind: "compiled";
       title: string;
       scenario: CompiledScenario;
@@ -52,7 +50,6 @@ export type RecipeGraphNode = Readonly<{
   workflow: string;
   key: string;
   label: string;
-  /** The animation stages of this step. One long step can span several. */
   stages: readonly string[];
   role:
     "work" | "process" | "machine" | "robot" | "check" | "accept" | "reject";
@@ -63,7 +60,6 @@ export type RecipeGraphEdge = Readonly<{
   from: string;
   to: string;
   branch: WorkflowEdge["branch"];
-  /** A prerequisite across workflows belongs to the demand, not the draft. */
   crossing: boolean;
 }>;
 export type RecipeGraph = Readonly<{
@@ -72,13 +68,10 @@ export type RecipeGraph = Readonly<{
 }>;
 export type RecipeSource = Readonly<{
   document: BakeryWorkflowDocument;
-  /** Null when no fixed animation binds the steps, so every step shows. */
   binding: StageBinding | null;
-  /** The prepared cells that a run of this recipe needs. */
   cells: readonly PersistentCell[];
 }>;
 
-/** Stage IDs of a simulation, with the recipe's task keys that each one shows. */
 export type StageBinding = Readonly<Record<string, readonly string[]>>;
 
 const FILL_MOULD = [
@@ -111,7 +104,6 @@ const LATTE: StageBinding = {
   pour: ["pour-latte"],
   serve: ["return-pitcher"],
 };
-/** One recipe `mix` task covers three stages of the batter animation. */
 const FINANCIER_BATTER: StageBinding = {
   "brown-butter": WEIGH_AND_BROWN,
   "charge-dry-whites": ["mix"],
@@ -313,7 +305,6 @@ async function nativeDocument(
     : prepared;
 }
 
-/** A recipe and its stage binding. A bound key that the recipe lacks refuses it. */
 export async function loadRecipeSource(
   source: RecipeGraphSource,
 ): Promise<Result<RecipeSource, string>> {
@@ -358,14 +349,9 @@ function roleOf(
   }
 }
 
-/**
- * What a view shows of a draft. A financier view shows one part of its recipe, so
- * a step shows when its view binds it, or when a person added it to the recipe.
- */
 export function recipeGraph(
   source: RecipeSource,
   snapshot: DraftSnapshot,
-  /** One workflow of a large recipe, or null for all of them. */
   workflow: string | null = null,
 ): RecipeGraph {
   const stagesOfKey = new Map<string, string[]>();
@@ -427,7 +413,6 @@ export function recipeGraph(
     crossing.add(key);
     edges.push({ from, to, branch: null, crossing: true });
   }
-  // A view shows from its own first step, wherever the recipe's layout placed it.
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   for (const node of raw) {
@@ -454,7 +439,6 @@ type RecipeOverview = Readonly<{
   edges: readonly Readonly<{ from: string; to: string }>[];
 }>;
 
-/** A large recipe at a glance: one node for each workflow, and what links them. */
 export function recipeOverview(
   document: RecipeSource["document"],
   snapshot: DraftSnapshot,

@@ -1,6 +1,3 @@
-// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
-// The main pages and the records at 320 px, and at 720 px in the dark theme.
-// Real routes use the fixture APIs. Dedicated previews cover commerce records.
 async function reviewPortalPages(page) {
   const origin = new URL(page.url()).origin;
   const workspace = "/portal/cafe-browser-lab/main";
@@ -90,7 +87,6 @@ async function reviewPortalPages(page) {
       path: `${artifacts}/${entry.name}-wide-after.png`,
     });
     await page.setViewportSize({ width: 320, height: 800 });
-    // Let responsive springs settle before recording the final layout.
     await page.waitForTimeout(450);
     if (!(await page.evaluate("pageFits()"))) {
       throw new Error(`${entry.name} exceeds the 320px viewport.`);
@@ -134,7 +130,6 @@ async function reviewPortalPages(page) {
       "document.documentElement.dataset.portalTheme = 'dark'",
     );
     await page.waitForTimeout(450);
-    // The width of a 1440 px screen at 200% zoom.
     if (!(await page.evaluate("pageFits()"))) {
       throw new Error(`${entry.name} exceeds the 720px viewport.`);
     }

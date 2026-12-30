@@ -6,10 +6,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { HarnessCodeModeExecutionLease } from "@kiji-kinetics/agent-tools/catalog/types";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The counters of one admitted Code Mode execution. The Session keeps them
- * as the state projection of the execution's row in `actor_outbox`.
- */
 export type CodeModeExecutionCounter = {
   readonly capabilityCalls: number;
   readonly inputBytes: number;

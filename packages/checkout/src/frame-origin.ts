@@ -1,22 +1,14 @@
-// What the commerce engine serves on the checkout origin: the document of the
-// payment frame with its policy, and the theme of KOMOJU's card fields.
 import { PROVIDER_SCRIPTS } from "./shared/provider-scripts.ts";
 import { parseTheme, type CheckoutTheme } from "./shared/theme.ts";
 
 export { CHECKOUT_PARENT_HEADER } from "./shared/parent-header.ts";
 
-/** The folder of the frame's built files on the checkout origin. */
 const ASSETS = "/assets/";
 const FRAME_SCRIPT = "checkout-frame.js";
 const KOMOJU_THEME = "komoju-theme.css";
 
 const KOMOJU_FIELDS = new URL(PROVIDER_SCRIPTS.komoju).origin;
 
-/**
- * The document of the frame. It is static: the page that embeds it gives it
- * the checkout. The same document answers at `return`, where a provider sends
- * the buyer back.
- */
 const FRAME_DOCUMENT = `<!doctype html>
 <html lang="en">
   <head>
@@ -30,17 +22,10 @@ const FRAME_DOCUMENT = `<!doctype html>
 </html>
 `;
 
-/**
- * The Content-Security-Policy of the document. Scripts come only from the
- * checkout origin and KOMOJU Fields: no analytics and no other company. `frameAncestors` are Kiji's own pages and the sites of the
- * storefront, so only they can embed the frame.
- */
 function checkoutFramePolicy(frameAncestors: readonly string[]): string {
   return [
     "default-src 'none'",
     `script-src 'self' ${KOMOJU_FIELDS}`,
-    // KOMOJU Fields put a style element into the document. A style cannot
-    // read a card number: it is in a frame of the provider.
     `style-src 'self' 'unsafe-inline' ${KOMOJU_FIELDS}`,
     `frame-src ${KOMOJU_FIELDS} https://komoju.com`,
     "connect-src 'self' https://komoju.com",
@@ -52,7 +37,6 @@ function checkoutFramePolicy(frameAncestors: readonly string[]): string {
   ].join("; ");
 }
 
-/** What a request of the checkout origin asks for. */
 type CheckoutOriginRequest =
   | Readonly<{ kind: "document"; merchantId: string; storefrontId: string }>
   | Readonly<{ kind: "script" }>
@@ -77,7 +61,6 @@ export function checkoutOriginRequest(url: URL): CheckoutOriginRequest {
   }
 }
 
-/** The frame's document, for the sites that may embed it. */
 export function checkoutFrameDocument(
   frameAncestors: readonly string[],
 ): Response {
@@ -92,11 +75,6 @@ export function checkoutFrameDocument(
   });
 }
 
-/**
- * The theme of KOMOJU's card fields, which take a stylesheet address. KOMOJU
- * has one variable, for the chosen colour; the font and the radius override
- * its own rules.
- */
 export function komojuThemeStylesheet(theme: CheckoutTheme): Response {
   const root = [
     ...(theme.accent === undefined ? [] : [`--selected-color:${theme.accent}`]),
@@ -112,14 +90,12 @@ export function komojuThemeStylesheet(theme: CheckoutTheme): Response {
     headers: {
       "content-type": "text/css; charset=utf-8",
       "cache-control": "public, max-age=3600",
-      // KOMOJU reads it from its own frame.
       "access-control-allow-origin": "*",
       "x-content-type-options": "nosniff",
     },
   });
 }
 
-/** The address of the theme on the checkout origin. */
 export function komojuThemePath(theme: CheckoutTheme): string {
   const query = new URLSearchParams();
   if (theme.accent !== undefined) query.set("accent", theme.accent);

@@ -39,13 +39,6 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 
-/**
- * Plan 24: the café counter of the bake journeys. The café sells financiers
- * through its real QR order path, from the declared morning of
- * scripts/plan-24/counter-day.json, and Commerce restocks the counter. The
- * Bakes page reads and writes through the Portal's routes.
- */
-
 export const day = counterDay;
 
 export type DayEvent = Readonly<{
@@ -59,13 +52,10 @@ const EVENTS = day.events as readonly DayEvent[];
 
 export type Artifact = Record<string, unknown>;
 
-/** The café of a demo shop, with a counted financier on its menu. */
 export async function openCounterShop(
   organisationId: string,
   ownerUserId: string,
-  /** The merchant that the shop's fixture already connected, if any. */
   connected: string | null = null,
-  /** The day's events and its opening count, if not the declared morning. */
   dayOf: Readonly<{
     openingStock: number;
     events: readonly DayEvent[];
@@ -224,7 +214,6 @@ export async function openCounterShop(
   let next = 0;
   return {
     merchantId,
-    /** Runs the declared day's events up to the named checkpoint. */
     async runUntil(checkpoint: string): Promise<void> {
       for (; next < dayOf.events.length; next += 1) {
         const event = dayOf.events[next];
@@ -258,10 +247,6 @@ export async function openCounterShop(
   };
 }
 
-/**
- * An item that the café counts in pieces, with its position at the café:
- * the financier of the counter, or an ingredient such as a box of eggs.
- */
 export async function openCountedItem(
   merchantId: string,
   item: Readonly<{
@@ -324,10 +309,6 @@ async function applied(
     throw new Error(JSON.stringify(value.error));
 }
 
-/**
- * The financier recipe in Kitchen, with one applied revision (Plan 84). Its
- * bake step gives a bake run its oven program, in seconds.
- */
 export async function applyFinancierWorkflow(
   organisationId: string,
   session: IssuedControlSession,
@@ -364,10 +345,6 @@ export function levelOf(inventoryItemId: string) {
   };
 }
 
-/**
- * A level as a journey names it: each part of the one level, and the revision
- * that the page read (null: the product has no level yet).
- */
 export type JourneyLevel = Readonly<{
   inventoryItemId: string;
   productName: string;
@@ -376,12 +353,10 @@ export type JourneyLevel = Readonly<{
   workflowId: string | null;
   kitchenLocation: string | null;
   expectedRevision: number | null;
-  /** Left out keeps the deadline or the limit that the level has. */
   decideByMinute?: number | null;
   limitPieces?: number | null;
 }>;
 
-/** The input of `bake_level.set` that the level drawer sends for a level. */
 export function levelChange(level: JourneyLevel): BakeLevelChange {
   return {
     inventoryItemId: level.inventoryItemId,
@@ -407,7 +382,6 @@ export function levelChange(level: JourneyLevel): BakeLevelChange {
   };
 }
 
-/** What an agent sends to change the pieces of a level that exists. */
 export function piecesAlone(
   inventoryItemId: string,
   levelPieces: number,
@@ -425,7 +399,6 @@ export function piecesAlone(
   };
 }
 
-/** Sets a level as the Bakes page does: the operation `bake_level.set`. */
 export function setLevel(
   organisationId: string,
   session: IssuedControlSession,
@@ -519,11 +492,6 @@ export async function writeArtifact(
   expect(response.status, await response.clone().text()).toBe(200);
 }
 
-/**
- * The Organisation Actor's connection to Commerce loses answers: Commerce
- * makes the first stock change, its answer is lost, and no receipt can be
- * read. The commerce engine itself runs as it is.
- */
 export async function loseCommerceAnswers(
   organisation: MemoryFixture["organisation"],
 ) {
@@ -569,7 +537,6 @@ export type Script = Readonly<{
   tool: string;
   args: () => Record<string, unknown>;
   ask?: readonly string[];
-  /** The record reads that the ask names with its capabilities. */
   reads?: readonly string[];
 }>;
 
@@ -584,10 +551,6 @@ export function lastOutput(
   return output;
 }
 
-/**
- * One chat message that pauses on `pauses` requests, one after the other,
- * and the person allows each one in place.
- */
 export async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
@@ -634,11 +597,6 @@ export async function chatDirect(
 
 let replies = 0;
 
-/**
- * The fake model of an agent journey (bakes, costs, sell-outs): it calls each word's tool, asks
- * for the tool's capability when the turn does not offer it, and keeps each
- * tool output. It only answers; the tools produce every outcome.
- */
 export async function replyToModel(
   journey: Pick<Journey, "outputs" | "offered">,
   scripts: () => Readonly<Record<string, Script>>,
@@ -651,14 +609,11 @@ export async function replyToModel(
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   for (const name of offeredToolNames(body)) journey.offered.add(name);
-  // The turn that tells the agent the end of its card has no script.
   if (approvalFollowUpInput(body) !== null)
     return reply("I read the end of the card.");
   const all = scripts();
   const word = messageWord(body, ["GETREADY", ...Object.keys(all)]);
   const called = lastCalledTool(body);
-  // A commerce tool needs the shop's commerce context: the person allows it
-  // once in a chat of its own.
   if (word === "GETREADY")
     return called === null
       ? openRouterToolCall(

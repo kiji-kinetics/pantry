@@ -1,6 +1,3 @@
-/* The views of a commerce page as tabs, with the page's actions at the end of
-   the row. On Purchasing a Payouts tab joins them, marked when a payout waits
-   on someone. The tab row opens the page, right under its title. */
 .commerce-purchasing:where(.portal-band) {
   padding-top: 8px;
   border-top: 0;
@@ -11,7 +8,6 @@
   padding-top: 0;
 }
 
-/* The column never grows past the screen; the tab row scrolls instead. */
 .commerce-collection {
   grid-template-columns: minmax(0, 1fr);
 }

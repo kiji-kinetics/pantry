@@ -1,7 +1,3 @@
-/**
- * The draft cells of the costs sheet that one saved record settles. A Portal
- * save and an agent save settle the same cells for the same record.
- */
 import {
   FORECAST_CAPEX_MINOR_CELL_KEY,
   FORECAST_DEMAND_CURVE_CELL_KEY,
@@ -25,7 +21,6 @@ import {
 } from "@kiji-kinetics/costs-sheet-crdt";
 import { COST_FORMULA_COLUMNS } from "@kiji-kinetics/kitchen-control-api";
 
-/** The pack and bulk tier cells of one stock item. */
 export function supplyItemCellKeys(inventoryItemId: string): string[] {
   return [
     supplyFieldCellKey(inventoryItemId, "packQuantity"),
@@ -37,7 +32,6 @@ export function supplyItemCellKeys(inventoryItemId: string): string[] {
   ];
 }
 
-/** The invoice cells of one lot. */
 export function lotInvoiceCellKeys(lotId: string): string[] {
   return [
     lotInvoiceFieldCellKey(lotId, "invoiceReference"),
@@ -45,12 +39,6 @@ export function lotInvoiceCellKeys(lotId: string): string[] {
   ];
 }
 
-/**
- * The cells of a saved cost plan: the scenario preset, labor and rent when the
- * save set them, the forecast when the save carried one, and the cells of each
- * product of the save. The sales fall level of a product is one of them only
- * when the save carried it: a save without it keeps the saved level.
- */
 export function costPlanCellKeys(
   plan: Readonly<{
     dailyLaborMinor: number | null;

@@ -5,7 +5,6 @@ import type { CheckoutTheme } from "../shared/theme.ts";
 
 export type Child = Node | string | null;
 
-/** Makes an element with its properties, its attributes and its children. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   properties: Partial<Omit<HTMLElementTagNameMap[K], "attributes">> & {
@@ -21,7 +20,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-/** Black or white: the text with the larger contrast on the accent (WCAG). */
 function textOn(accent: string): string {
   const hex = accent.slice(1);
   const pairs =
@@ -59,10 +57,6 @@ function applyTheme(root: HTMLElement, theme: CheckoutTheme): void {
   );
 }
 
-/**
- * Puts the root into the document with the page's theme and language, and
- * tells the page each new height of it.
- */
 export function showRoot(
   root: HTMLElement,
   open: Pick<OpenMessage, "theme" | "locale">,
@@ -76,7 +70,6 @@ export function showRoot(
   }).observe(root);
 }
 
-/** An amount of minor units as text for a person. */
 export function formatAmount(
   amountMinor: number,
   currency: string,

@@ -105,30 +105,9 @@ import {
   setReceiptPostLimit,
 } from "./requests";
 
-/*
- * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and seven sheets: the Journal, the Accounts, the Documents,
- * the Close (the close of the month of phase 7, then the close of its
- * business year), the Assets, and the Year and the Returns of the business
- * year (Plan 113). A gear beside the actions opens the Settings dialog. A new
- * entry, a correction and the rows that wait for a person are rows of the
- * journal; a document shows in a band above the sheet, and a new receipt is
- * a dialog. Undo, redo and "Back to default" cover the changes that are not
- * saved; a save clears the changes of its row.
- *
- * The sheet tabs, the gear and the two actions of every day (Add a receipt,
- * New entry) share the row of the page heading. One toolbar follows: the
- * month switch (a year switch on the Year and the Returns), the tools of
- * the sheet, the next tax date, and the people and the undo of the page.
- * The work of the month end (the payouts, the fixed entries, the stock and
- * the download of the month) is in the toolbar of the Close sheet.
- */
-
-/** The sheets in the order of their tabs; each name is a key of the text. */
 const SHEETS = PORTAL_PAGE_TABS.books;
 type Sheet = PortalPageTab<"books">;
 
-/** The open document, or the account whose ledger or statement shows. */
 function openBooksRecord(
   place: Readonly<{
     sheet: Sheet;
@@ -148,11 +127,6 @@ function sheetOf(name: string): Sheet | undefined {
   return SHEETS.find((each) => each === name);
 }
 
-/**
- * The typed changes that are not saved: the new entry or the entry in edit,
- * and the edits of the rows that wait, by their draft. One history keeps
- * them, so undo walks back through each of them.
- */
 type Typed = Readonly<{
   entry: EntryDraft | null;
   waiting: Readonly<Record<string, EntryDraft>>;
@@ -160,7 +134,6 @@ type Typed = Readonly<{
 
 const NOTHING_TYPED: Typed = { entry: null, waiting: {} };
 
-/** A change of the books that the workbook sends. */
 type BooksChange =
   | Readonly<{ kind: "post"; request: BooksManualEntryRequest }>
   | Readonly<{
@@ -192,10 +165,6 @@ type BooksChange =
   | Readonly<{ kind: "stock"; month: string }>
   | Readonly<{ kind: "fixed"; month: string }>;
 
-/**
- * What a change answers: the month to show, a new row that waits, and the
- * words of the notice when the answer decides them.
- */
 type Changed = Readonly<{
   month: string;
   draft: LedgerDraft | null;
@@ -204,7 +173,6 @@ type Changed = Readonly<{
 
 const CHANGE = "change";
 
-/** The row of a change as the room of the page names it (Plan 111). */
 function roomRowOf(change: BooksChange): string | null {
   switch (change.kind) {
     case "correct":
@@ -224,10 +192,8 @@ function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
   );
 }
 
-/** The months of the books, the newest first, with the month of today. */
 function monthsOf(view: SetUpBooks): string[] {
   const months = view.periods.map((period) => period.month);
-  // The month of today, from its first day, when the books have begun.
   const today = currentMonth(view.timeZone);
   const begun = months.some((month) => month <= today);
   return [...new Set([...months, ...(begun ? [today] : [])])].sort().reverse();
@@ -236,11 +202,6 @@ function monthsOf(view: SetUpBooks): string[] {
 export function Workbook(
   props: Readonly<{
     organisationId: string;
-    /**
-     * Whether the controls that need the server show: the download of the
-     * month pack, the post of the payouts and the post of the month-end
-     * stock (not in the demo).
-     */
     live: boolean;
     view: SetUpBooks;
     reload: () => Promise<void>;
@@ -256,10 +217,8 @@ export function Workbook(
       : (months[0] ?? currentMonth(view.timeZone)),
   );
   const [sheet, setSheet] = React.useState<Sheet>("journal");
-  // The Settings are a dialog over the sheet that shows.
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [account, setAccount] = React.useState<string | null>(null);
-  /** The bank account or card whose statement lines show on the Close sheet. */
   const [statement, setStatement] = React.useState<string | null>(null);
   const history = useSheetHistory<Typed>(NOTHING_TYPED);
   const typed = history.value;
@@ -267,20 +226,15 @@ export function Workbook(
   const unsaved = draft !== null || Object.keys(typed.waiting).length > 0;
   const [reversing, setReversing] = React.useState<ReverseDraft | null>(null);
   const [band, setBand] = React.useState<BandState | null>(null);
-  /** The part of the shown bill for each lot that it pays for. */
   const [lotParts, setLotParts] = React.useState<Record<string, string>>({});
   const bandDraft = band?.kind === "document" ? band.draftId : null;
   React.useEffect(() => setLotParts({}), [bandDraft]);
   const [notice, setNotice] = React.useState<string | null>(null);
-  /** The middle of the toolbar, where the shown sheet puts its tools. */
   const [toolsSlot, setToolsSlot] = React.useState<HTMLElement | null>(null);
   const [changes, setChanges] = React.useState(0);
-  /** The row that the last change was about, for its error. */
   const [changeAt, setChangeAt] = React.useState("entry");
-  /** The same row as the room names it, for a save that came too late. */
   const [changeRow, setChangeRow] = React.useState<string | null>(null);
   const surface = React.useRef<HTMLElement>(null);
-  // Plan 111: the other people in the books, and a read when they change it.
   const room = useBooksRoom({
     organisationId,
     surface,
@@ -303,8 +257,6 @@ export function Workbook(
       if (months.includes(place.month)) setMonth(place.month);
       const next = sheetOf(place.sheet);
       if (next !== undefined) setSheet(next);
-      // The ledger of an account opens on the Accounts sheet, and the
-      // lines of a statement on the Close sheet.
       if (place.sheet === "accounts") setAccount(place.account);
       if (place.sheet === "close") setStatement(place.account);
     },
@@ -424,8 +376,6 @@ export function Workbook(
   );
   const state = write.state(CHANGE);
   const busy = state.kind === "running";
-  // A save that the engine refused because another person changed the row
-  // first says who it was; the page then shows the row as it is now.
   const editor =
     state.kind === "failed" && isStaleRefusal(state.error) && changeRow !== null
       ? room.lastEditor(changeRow)
@@ -441,10 +391,6 @@ export function Workbook(
         }
       : null;
 
-  /**
-   * Sends one change. On success the history starts again from what stays
-   * typed: a decision on a waiting row keeps the other typed rows.
-   */
   const send = (
     change: BooksChange,
     at: string,
@@ -456,7 +402,6 @@ export function Workbook(
     setChangeRow(roomRowOf(change));
     void write.run(CHANGE, change).then((outcome) => {
       if (outcome.kind === "failed" && isStaleRefusal(outcome.error)) {
-        // Another person changed the row: read it again; the typed row stays.
         room.settle();
         setChanges((count) => count + 1);
       }
@@ -478,8 +423,6 @@ export function Workbook(
             ? null
             : { kind: "document", documentId, draftId: added.draftId },
         );
-        // Sous Chef reads a photo; the room tells the page when it filled the
-        // row (Plan 111).
         const photo =
           change.kind === "receipt" && change.file.type !== "application/pdf";
         setNotice(
@@ -500,7 +443,6 @@ export function Workbook(
   };
   const read = monthRead.read.kind === "ready" ? monthRead.read.value : null;
   const entries: readonly LedgerEntry[] = read?.entries ?? [];
-  // A row's edit counts while the row keeps the version that it was typed on.
   const waiting: WaitingRow[] = (read?.drafts ?? []).map((each) => {
     const edited = typed.waiting[each.draftId];
     return {
@@ -599,7 +541,6 @@ export function Workbook(
     }
     const ready = readyEntry(row.current);
     if (ready === null) return;
-    // A supplier's bill takes the T-number of the Supplier Directory.
     const { registrationNumber: _typed, ...billEntry } = ready;
     const entry =
       booksBillSubAccount(row.draft.lines) === null ? ready : billEntry;
@@ -628,7 +569,6 @@ export function Workbook(
     band?.kind === "document" && band.draftId !== null
       ? waiting.find((each) => each.draft.draftId === band.draftId)
       : undefined;
-  // A supplier's bill can name the lots that it pays for.
   const billAccount =
     waitingOfBand === undefined
       ? null
@@ -718,7 +658,6 @@ export function Workbook(
     />
   );
 
-  /** Shows a document in the band, with the row that waits for it. */
   const showDocument = (documentId: string) =>
     setBand({
       kind: "document",
@@ -728,7 +667,6 @@ export function Workbook(
           .draftId ?? null,
     });
 
-  /** A sheet changed the books by itself: each read runs again. */
   const booksChanged = () => {
     setChanges((count) => count + 1);
     void props.reload();
@@ -744,8 +682,6 @@ export function Workbook(
       : month < currentMonth(view.timeZone)
         ? text.ended
         : text.open;
-  // The Year and the Returns are of a business year: their switch steps a
-  // year, to the newest month of the books in it.
   const byYear = sheet === "year" || sheet === "returns";
   const business = ledgerBusinessYear(view.books, month);
   const yearOf = (each: string) => ledgerBusinessYear(view.books, each).year;
@@ -757,10 +693,6 @@ export function Workbook(
   const yearAt = years.indexOf(business.year);
   const yearBefore = newestMonthOf(years[yearAt - 1]);
   const yearAfter = newestMonthOf(years[yearAt + 1]);
-  /**
-   * Shows a sheet. The Close opens at the first month that can close, when
-   * the shown month has not ended: its close is the next work there.
-   */
   const showSheet = (next: Sheet) => {
     if (next === "close" && sheet !== "close" && month >= today) {
       const first = view.periods
@@ -853,7 +785,6 @@ export function Workbook(
         </Button>
       </PageHeadingActions>
       <div className="books-toolbar">
-        {/* The documents are not of one month. */}
         {sheet === "documents" ? null : byYear ? (
           <div className="books-head">
             <div className="books-month">
@@ -1023,7 +954,6 @@ export function Workbook(
           </p>
         ) : null}
       </div>
-      {/* The words of a month-end action, on the sheet where it ran. */}
       {sheet === "journal" ||
       notice === null ||
       (changeAt !== "payouts" && changeAt !== "fixed") ? null : (
@@ -1184,11 +1114,6 @@ export function Workbook(
   );
 }
 
-/**
- * The confirm of a row that waits, in the band of its document: with the
- * check of the supplier that a bill from a mail sender with no link needs,
- * as on the row's bar.
- */
 function BandConfirm(
   props: Readonly<{
     row: WaitingRow;

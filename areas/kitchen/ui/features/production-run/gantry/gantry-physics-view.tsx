@@ -262,7 +262,6 @@ function receiptSummary(
   );
 }
 
-/** Live MuJoCo 4.0.0 ceiling gantry station driven strictly by accepted WASM samples. */
 export function GantryPhysicsView(props: Props): React.ReactNode {
   const { sample, setup } = props;
   const text = useMessages(MESSAGES);

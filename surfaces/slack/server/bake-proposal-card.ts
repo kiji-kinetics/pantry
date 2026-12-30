@@ -6,16 +6,7 @@ import {
   type PortalWorkspaceAddress,
 } from "./portal-links";
 
-/**
- * One Slack card for one bake proposal (Plan 24 S1). The card opens the
- * proposal's thread, and that thread resolves to the proposal's Case. An open
- * proposal shows Approve, Reject and a field for the reason of a rejection; a
- * decision or the end of the bake run updates the same card. The text names
- * only what an admin set and what a person confirmed on the Devices page.
- */
-
 export const BAKE_PROPOSAL_CARD = cardDeliveryIds("bake_proposal");
-/** Plan 106 D11: the deadline card of the bake plan, a notice with a link. */
 export const BAKE_PLAN_CARD = cardDeliveryIds("bake_plan");
 export const SLACK_BAKE_APPROVE_ACTION = "bake_proposal_approve";
 export const SLACK_BAKE_REJECT_ACTION = "bake_proposal_reject";
@@ -67,7 +58,6 @@ export function bakeProposalCardText(proposal: BakeProposal): string {
       lines.push(decisionLine(proposal));
       break;
     case "ended":
-      // The end names what happened: the check, the stop or the shadow run.
       lines.push(
         decisionLine(proposal),
         proposal.endReason ?? "The bake run ended.",
@@ -150,7 +140,6 @@ export function bakeProposalCardBlocks(
   ];
 }
 
-/** The proposal of an open card's notice, or null for every other delivery. */
 export function bakeProposalOfNotice(deliveryId: string): string | null {
   return BAKE_PROPOSAL_CARD.isCard(deliveryId) &&
     BAKE_PROPOSAL_CARD.noticeOfUpdate(deliveryId) === null

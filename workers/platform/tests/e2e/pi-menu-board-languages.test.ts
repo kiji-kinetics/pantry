@@ -1,14 +1,3 @@
-// Plan 103 phase 2: one board plays on two screens in two languages. The
-// owner writes the café menu in Japanese, adds English and gives each item
-// and the drinks section an English name. The owner makes a board and writes
-// its heading detail in Japanese. Sous Chef reads the board, sees which texts
-// have no English, and translates the heading title in one call, through the
-// owner's own grant. A write in the menu's source language is refused in
-// words that the model can act on. The owner publishes the board and pairs
-// two TVs: one in English, one in 日本語 with English under each name. Each
-// TV shows what its languages give: the English TV shows the English title
-// and names and the Japanese detail, which has no English (D6); the
-// two-language TV shows Japanese with the English names on the second line.
 import { expect, it, type TestContext } from "vitest";
 import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt";
 import type { MenuScreenFeed } from "@kiji-kinetics/cafe-control-api";
@@ -52,7 +41,6 @@ const BOARD_TITLE_EN = "Today's menu";
 const DETAIL = "価格は税込です";
 const PICKUP_TITLE = "お受け取り";
 
-/** The menu as the owner writes it, in Japanese, with each English name. */
 const ITEMS = [
   {
     id: "item_taro",
@@ -72,14 +60,10 @@ type Script = {
   boardId: string;
   headingId: string;
   steps: number;
-  /** What the board read gave for the heading, before the translation. */
   headingBefore: unknown;
   refusal: string;
-  /** The board's texts after the translation. */
   written: unknown;
-  /** The record of the translation of Sous Chef. */
   translationEdit: string;
-  /** The board with the pickup codes. */
   pickupId: string;
 };
 
@@ -101,8 +85,6 @@ it(
       respond(script, body),
     );
 
-    // 1. The owner writes the menu in Japanese, adds English, and names the
-    //    drinks section and each item in English.
     await changeDraft(journey.owner, "japanese-menu", (draft) => {
       const product = (title: string): string => {
         const id = journey.products.get(title);
@@ -141,7 +123,6 @@ it(
       );
     });
 
-    // 2. The owner makes a board and writes its heading detail in Japanese.
     const created = await createBoard(BASE, journey.owner, {
       title: BOARD_TITLE,
       layout: "three_columns",
@@ -160,8 +141,6 @@ it(
         peer.doc.updateElement(heading.id, { detail: DETAIL }),
       );
 
-      // 3. Sous Chef reads the board and translates the heading title. The
-      //    open editor gets the translation at once; no source text changes.
       await sendListingMessage(
         "app_mention",
         "EvPiBoardTranslate",
@@ -202,8 +181,6 @@ it(
       expect(translated).toMatchObject({ title: BOARD_TITLE, detail: DETAIL });
       expect(translated.translations?.en?.detail).toBeUndefined();
 
-      // 4. The owner publishes the board and pairs two TVs: one English, and
-      //    one in Japanese with English under each name.
       await publishBoard(journey.owner, script.boardId, null);
       const englishToken = await pairScreen(
         journey.owner,
@@ -218,7 +195,6 @@ it(
       await setLanguages(journey.owner, englishToken, ["en"]);
       await setLanguages(journey.owner, bilingualToken, ["ja", "en"]);
 
-      // 5. Each TV shows the board in its own languages.
       const english = shown(await feed(englishToken));
       const bilingual = shown(await feed(bilingualToken));
       expect(english.languages).toEqual(["en"]);
@@ -248,9 +224,6 @@ it(
         },
       });
 
-      // 6. The owner makes a board for the pickup codes and publishes it.
-      //    Sous Chef is asked to show it on the Window TV: the other board
-      //    waits on one card for the owner, and the TV keeps its menu.
       const pickupMade = await createBoard(BASE, journey.owner, {
         title: PICKUP_TITLE,
         layout: "pickup_board",
@@ -265,8 +238,6 @@ it(
         "Show the pickup board on the Window TV.",
         ROOT_TS,
       );
-      // The turn read the names of the screens, so its words to the channel
-      // wait for an approval of their own. The card of the step is there.
       const owner = { session: journey.owner };
       await expect
         .poll(async () => (await waitingOperations(BOARD_SHOP, owner)).length, {
@@ -302,7 +273,6 @@ it(
           },
         },
       ]);
-      // The turn that tells Sous Chef the end of the card ends in the thread.
       await expect
         .poll(() => journey.slack.messages.length, { timeout: 45_000 })
         .toBeGreaterThan(posts);
@@ -311,12 +281,8 @@ it(
         boardId: script.pickupId,
         layout: "pickup_board",
       });
-      // The Counter TV keeps the menu.
       expect((await feed(bilingualToken)).release?.boardId).toBe(script.boardId);
 
-      // 7. A viewer may not change a screen. The owner puts the menu back on
-      //    the Window TV with the undo of the step, and the same request a
-      //    second time changes nothing.
       const back = { screenId: windowScreen, boardId: script.boardId };
       const viewerAssign = await boardOperation(
         BASE,
@@ -347,8 +313,6 @@ it(
       );
       expect(again.body).toMatchObject({ outcome: { changed: false } });
 
-      // 8. The owner takes the translation of Sous Chef back with its undo.
-      //    The heading has no English title, and the source texts stay.
       const untranslated = await boardOperation(
         BASE,
         journey.owner,
@@ -426,9 +390,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         (text: unknown) =>
           isRecord(text) && text.elementId === script.headingId,
       );
-      // The texts give each translation once: no element carries its own.
       expect(JSON.stringify(board.elements)).not.toContain('"translations"');
-      // The model first writes the source language, which the menu refuses.
       return openRouterToolCall(
         "menu_board_translation_write",
         boardTitle(script, "ja", BOARD_TITLE),
@@ -443,7 +405,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "pi_board_languages_write",
       );
     case 5: {
-      // The answer names the edit and holds no text of the board.
       expect(last).toContain("operation_done");
       expect(last).not.toContain(BOARD_TITLE_EN);
       const answer: unknown = JSON.parse(last);
@@ -465,7 +426,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
       return openRouterText("PI_BOARD_TRANSLATED", "pi_board_languages_done");
     }
-    // The second request: another board on one TV.
     case 7:
       return openRouterToolCall(
         "tool_search",
@@ -490,7 +450,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       );
     }
     case 10:
-      // Guests see another board at once, so the step waits for the owner.
       expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
       return openRouterText("PI_SCREEN_WAITS", "pi_board_screen_waits");
     default:
@@ -498,7 +457,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
-/** One translation of the heading title, as the model writes it. */
 function boardTitle(script: Script, language: string, text: string) {
   return {
     boardId: script.boardId,
@@ -517,7 +475,6 @@ function headingOf(
   return heading;
 }
 
-/** The translations of an element's texts in English, by prop. */
 function textsOf(written: unknown, elementId: string): Record<string, unknown> {
   const texts =
     isRecord(written) && Array.isArray(written.texts) ? written.texts : [];
@@ -531,7 +488,6 @@ function textsOf(written: unknown, elementId: string): Record<string, unknown> {
   );
 }
 
-/** The owner sets a TV's languages, as the Screens sheet does. */
 async function setLanguages(
   session: IssuedControlSession,
   token: string,
@@ -545,10 +501,6 @@ async function setLanguages(
   expect(set.status, JSON.stringify(set.body)).toBe(200);
 }
 
-/**
- * What a guest sees on one TV: the board as its player localizes it with the
- * screen's languages, reduced to the heading and the drinks section.
- */
 function shown(screen: MenuScreenFeed) {
   const release = screen.release;
   if (release === null) throw new Error("The screen shows no release");

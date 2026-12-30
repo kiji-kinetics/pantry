@@ -17,7 +17,6 @@ import {
 } from "@kiji-kinetics/agent/typesafe/system-one-client";
 
 export const SCREEN_RELEVANCE_JEV_MODEL = "jev-1.13.0";
-/** The most that one check sends: the draft, the last answer and the titles. */
 export const SCREEN_RELEVANCE_MAX_REQUEST_BYTES = 8_192;
 
 type ScreenRelevanceScores = Readonly<{
@@ -44,7 +43,6 @@ const QUESTIONS = {
   },
 } as const;
 
-/** Transient: the exact request body, authorized before the reservation. */
 export class JevScreenRelevanceRequest {
   private constructor(readonly disclosure: TypeSafeDisclosure) {
     Object.freeze(this);

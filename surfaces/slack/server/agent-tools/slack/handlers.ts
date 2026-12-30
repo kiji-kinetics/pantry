@@ -24,11 +24,6 @@ import {
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
-/**
- * Saves a Slack message draft for a person to send from the conversation's
- * card. The draft goes only to a channel that the organisation connected,
- * and nothing is posted here: Send on the card posts it.
- */
 export async function proposeSlackMessageForEmbeddedHarness(
   context: SessionToolContext,
   request: HarnessSlackMessagePropose,
@@ -84,8 +79,6 @@ export async function proposeSlackMessageForEmbeddedHarness(
           "No Slack channel is connected to Kiji Pantry in this workspace. Ask an owner or admin to connect a channel in Integrations.",
         );
       }
-      // An unknown channel is refused without naming the connected ones: their
-      // names have not entered this turn.
       const matched =
         request.channel === null
           ? null

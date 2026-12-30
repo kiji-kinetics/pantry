@@ -1,6 +1,3 @@
-// Coupled two-arm MBCO-4ME bake cell browser journey (Plan 24):
-// verifies the overlapped pipelined swap completes with zero collisions,
-// and that the interlock-off negative control detects the collision and blocks.
 async function verifyTwoArmBakeBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });

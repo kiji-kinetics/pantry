@@ -46,10 +46,6 @@ export async function saveInferenceSelection(
   );
 }
 
-/**
- * The sign-in of the account that the owner chose also selects it, with the
- * same command and checks as the save button.
- */
 export async function selectSignedInAccount(
   context: IntegrationsRouteMutationContext,
   selection: SignedInInferenceSelection,
@@ -62,7 +58,6 @@ export async function selectSignedInAccount(
   );
 }
 
-/** Each key field of the form is a password field: none keeps its key. */
 function clearSubmittedInferenceSecret(form: HTMLFormElement): void {
   for (const input of form.querySelectorAll<HTMLInputElement>(
     'input[type="password"]',

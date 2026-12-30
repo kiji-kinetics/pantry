@@ -6,55 +6,31 @@ import { disposeObject } from "./dispose";
 import { FramePace } from "./frame-pace";
 import { createWarmBakeryHdriTexture } from "./bakery-post";
 
-/** The renderer setup of a recipe station. The simulator's lighting rig sets its own. */
 type StationLook = Readonly<{
   exposure: number;
-  /** The clear colour, or null for a transparent canvas. */
   background: number | null;
-  /** The intensity of the room environment map, or null for the three.js default. */
   environmentIntensity: number | null;
-  /** Environment IBL preset: generic studio room (default) or sunlit Tokyo bakery HDRI. */
   environment?: "room" | "bakery";
-  /** Black Sesame and Ginger Tea set the output colour space by name. */
   outputColorSpace?: THREE.ColorSpace;
 }>;
 
 export type SceneHostOptions = Readonly<{
-  /** The element that holds the canvas; the canvas follows its size. */
   view: HTMLElement;
-  /** A scene that the page made first, for example for its floor plan. */
   scene?: THREE.Scene;
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
   renderer?: THREE.WebGLRendererParameters;
-  /** Set for a recipe station: tone mapping, soft shadows and a room environment. */
   look?: StationLook;
-  /**
-   * "pan": a left drag pans and a right drag rotates; Alt with a left drag
-   * rotates, and Ctrl, Cmd or Shift with a right drag pans. One finger pans.
-   */
   pointer?: "pan";
-  /** "replace" removes the view's other children; "append" keeps them. */
   attach?: "append" | "replace" | "none";
   size?: Readonly<{
-    /** The smallest drawing height in CSS pixels. */
     minHeight?: number;
-    /** false keeps the canvas CSS size to the stylesheet. */
     style?: boolean;
-    /** "settle" waits until a layout animation ends to reallocate the buffer. */
     buffer?: "now" | "settle";
-    /** True while the view must keep its size, for example while the layout moves. */
     hold?: () => boolean;
   }>;
-  /** Changes the camera and the scene after a size change, before the frame. */
   resized?: (width: number, height: number) => void;
-  /** Moves the scene content for one frame; true asks for one more frame. */
   step?: (now: number) => boolean;
-  /** Draws the frame; the default renders the scene with the camera. */
   draw?: () => void;
-  /**
-   * false keeps the scene content on dispose: the simulator scenes hold
-   * cached models and dispose their own parts. The default disposes it all.
-   */
   disposeContent?: boolean;
 }>;
 
@@ -68,15 +44,6 @@ type CameraMove = Readonly<{
   toTarget: THREE.Vector3;
 }>;
 
-/**
- * The one owner of a WebGL renderer in Kitchen (Refactor 18, step 9). It owns
- * the renderer, the environment, the camera controls, the resize and the
- * frames of one 3D view. A scene changes its content and asks for a frame.
- * Frames are drawn on demand: requests coalesce into one frame. The next
- * frame waits until the GPU has drawn the last one, and as long as a usual
- * frame takes (FramePace), because one frame can take seconds without a GPU.
- * A paused, unchanged scene draws no frame.
- */
 export class SceneHost {
   readonly scene: THREE.Scene;
   readonly renderer: THREE.WebGLRenderer;
@@ -90,10 +57,8 @@ export class SceneHost {
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly pace = new FramePace();
-  /** Signals when the GPU has drawn the last frame. */
   private fence: WebGLSync | null = null;
   private size = { width: 0, height: 0 };
-  /** A frame was asked for while the view was hidden. */
   private missed = false;
   private disposed = false;
 
@@ -150,7 +115,6 @@ export class SceneHost {
     return this.renderer.domElement;
   }
 
-  /** The signal of this view: it aborts on dispose. */
   get signal(): AbortSignal {
     return this.abort.signal;
   }
@@ -159,7 +123,6 @@ export class SceneHost {
     return this.disposed;
   }
 
-  /** Asks for one frame. Requests before the frame join it. */
   requestFrame(): void {
     if (this.disposed || this.frame !== 0 || this.timer !== null) return;
     const wait = this.pace.wait();
@@ -170,7 +133,6 @@ export class SceneHost {
     this.timer = setTimeout(this.afterWait, wait);
   }
 
-  /** Moves the camera to a new view in a short animation. */
   moveCamera(
     position: THREE.Vector3,
     target: THREE.Vector3,
@@ -189,7 +151,6 @@ export class SceneHost {
     this.requestFrame();
   }
 
-  /** Places the camera at its first view and sets the damped orbit's limits. */
   startAt(
     view: Readonly<{
       position: readonly [number, number, number];
@@ -213,7 +174,6 @@ export class SceneHost {
     this.orbit.update();
   }
 
-  /** Moves the camera to a preset view, for example a station close-up. */
   moveCameraTo(
     view: Readonly<{
       position: readonly [number, number, number];
@@ -234,7 +194,6 @@ export class SceneHost {
     this.cameraMove = null;
   }
 
-  /** Uses another camera, for example an orthographic top view. */
   useCamera(camera: THREE.PerspectiveCamera | THREE.OrthographicCamera): void {
     if (this.camera === camera) return;
     this.camera = camera;
@@ -242,14 +201,9 @@ export class SceneHost {
     this.requestFrame();
   }
 
-  /**
-   * Measures the view again now, for example after a layout change. True
-   * when the size changed.
-   */
   resize(): boolean {
     if (this.disposed || this.options.size?.hold?.() === true) return false;
     const view = this.options.view;
-    // A hidden view keeps its buffer; it draws again when it shows.
     if (view.getClientRects().length === 0) return false;
     if (this.missed) {
       this.missed = false;
@@ -273,7 +227,6 @@ export class SceneHost {
     return true;
   }
 
-  /** Draws one frame now, in place of a frame that waits. */
   drawNow(): void {
     if (this.disposed) return;
     cancelAnimationFrame(this.frame);
@@ -283,7 +236,6 @@ export class SceneHost {
     this.draw(performance.now());
   }
 
-  /** Reallocates a deferred drawing buffer now. */
   flushResize(): void {
     this.settle?.flush();
   }
@@ -302,8 +254,6 @@ export class SceneHost {
       this.scene.traverse(disposeObject);
     this.environment?.dispose();
     this.renderer.dispose();
-    // The browser keeps a few WebGL contexts; give this one back now, not
-    // when the canvas is collected. The listeners on the signal are gone.
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
@@ -334,11 +284,6 @@ export class SceneHost {
     if (!this.disposed) this.frame = requestAnimationFrame(this.animationFrame);
   };
 
-  /**
-   * A frame sent while the GPU still draws the last one waits in its queue
-   * and blocks the page: with SwiftShader, for 10 to 12 s after a frame that
-   * compiled shaders. Requests join this frame until the GPU is free.
-   */
   private readonly animationFrame = (now: number): void => {
     this.frame = 0;
     if (this.disposed) return;
@@ -347,7 +292,6 @@ export class SceneHost {
   };
 
   private draw(now: number): void {
-    // A hidden view draws nothing; its resize asks for a frame when it shows.
     if (this.options.view.getClientRects().length === 0) {
       this.missed = true;
       return;
@@ -355,7 +299,6 @@ export class SceneHost {
     const started = performance.now();
     let more = this.stepCameraMove(started);
     if (this.options.step?.(now) === true) more = true;
-    // With damping, the controls keep moving after a gesture and report it.
     if (this.orbit.update()) more = true;
     if (this.options.draw !== undefined) this.options.draw();
     else this.renderer.render(this.scene, this.camera);
@@ -371,7 +314,6 @@ export class SceneHost {
     return this.renderer.getContext() as WebGL2RenderingContext;
   }
 
-  /** True while the GPU still draws the last frame. A lost context is free. */
   private gpuBusy(): boolean {
     if (this.fence === null) return false;
     const gl = this.gl;

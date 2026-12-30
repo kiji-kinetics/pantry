@@ -12,7 +12,6 @@ function pageUrl(page: string): string {
   return `${docsOrigin}${pagePath(page).replace(/\/$/, "")}`;
 }
 
-/** The address of the page in each language, for the search engines. */
 function alternateLinks(page: string, pages: readonly string[]): HeadConfig[] {
   const other = translatedPage(page, pages);
   if (other === null || isErrorPage(page)) return [];
@@ -92,8 +91,6 @@ export default defineConfig({
     ["meta", { name: "twitter:card", content: "summary" }],
   ],
   transformPageData(pageData, { siteConfig }) {
-    // The browser shows the theme's error view for an address with no page, so
-    // the file of the error page shows the same view.
     if (isErrorPage(pageData.relativePath)) {
       pageData.isNotFound = true;
       Object.assign(pageData.frontmatter, { layout: "page", sidebar: false });

@@ -28,13 +28,11 @@ const STATE = oneOf(["working", "suspended", "not_started", "archived"]);
 const SCHEDULE = Type.Object({
   every: oneOf(["hour", "day", "week"]),
   weekday: orNull(oneOf(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])),
-  /** `07:30`, or the minute of each hour as `:15`. */
   time: writtenText("pantry", 10),
   timeZone: orNull(writtenText("pantry", 60)),
   on: Type.Boolean(),
   place: orNull(writtenText("member", 200)),
   task: orNull(writtenText("member", 400)),
-  /** The last time that it was due and started, in the time of the schedule. */
   lastStart: orNull(writtenText("pantry", 200)),
 });
 const SKILL = Type.Object({
@@ -43,7 +41,6 @@ const SKILL = Type.Object({
   revision: Type.Integer(),
 });
 
-/** The agents of the shop, with what they do and when. */
 export const agentsRead = defineRead({
   id: "agents.read",
   title: { en: "Agents of the shop", ja: "エージェント" },
@@ -89,7 +86,6 @@ export const agentsRead = defineRead({
   },
 });
 
-/** One agent, with its instructions and its earlier versions. */
 export const agentRead = defineRead({
   id: "agent.read",
   title: { en: "One agent", ja: "エージェントの詳細" },
@@ -312,7 +308,6 @@ function scheduleView(
   };
 }
 
-/** A bounded list with its `more`, as the view of this file nests them. */
 function bounded<Item>(items: readonly Item[], limit: number) {
   return { list: items.slice(0, limit), more: items.length > limit };
 }

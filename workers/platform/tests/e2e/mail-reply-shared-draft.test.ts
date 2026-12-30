@@ -85,10 +85,6 @@ const THREAD_ID = "t_shared_reply";
 const SHIPPING = "We ship it on Friday.";
 const AGENT_SHIPPING = "We ship it on Friday morning, packed by hand.";
 const REPLY = `Thank you for your order of Ginger financiers. ${SHIPPING}`;
-/**
- * The owner's own change starts the reply. Concurrent inserts at one anchor
- * are ordered by replica, so the two changes are at different places.
- */
 const GREETING = "Dear customer,\n\n";
 const MERGED = `${GREETING}${REPLY.replace(SHIPPING, AGENT_SHIPPING)}`;
 
@@ -109,13 +105,6 @@ it(
   rejectedReplyJourney,
 );
 
-/**
- * Refactor 17, step A2.1: a refused Gmail reply through the real routes. The
- * owner's chat drafts the reply and the owner reads its review, so the owner
- * holds a send challenge. A viewer may not reject. An administrator rejects:
- * Gmail loses the draft and nothing is sent, also when the owner then
- * approves with the challenge from before the rejection.
- */
 async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
   const { organisationId, owner, admin, viewer, gmail, proposalId } =
     await draftReply();
@@ -133,8 +122,6 @@ async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
   await ownerRoom.sync();
   const reviewed = await reviewBody(owner, proposalId);
 
-  // 1. A viewer may not reject, and a rejection carries no reason. The reply
-  //    still waits, and Gmail keeps the draft.
   const byViewer = await sendAs(viewer, rejectPath, {});
   expect(byViewer).toEqual({
     status: 404,
@@ -150,8 +137,6 @@ async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
     await pendingDecisionsOf(organisationId, admin.session),
   ).toContainEqual(waiting);
 
-  // 2. The administrator rejects. Gmail loses the draft, and the shared
-  //    draft of the owner ends.
   const ownerClosed = ownerRoom.closed();
   const rejected = await sendAs(admin, rejectPath, {});
   expect(rejected).toEqual({
@@ -162,8 +147,6 @@ async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
   await ownerClosed;
   expect(ownerRoom.failures).toEqual(["draft_closed"]);
 
-  // 3. The owner approves with the review from before the rejection. Nothing
-  //    is sent.
   const late = await sendAs(
     owner,
     `${replyPath(organisationId, proposalId)}/approve`,
@@ -177,7 +160,6 @@ async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
   expect(late.body).toMatchObject({ ok: false });
   expect(gmail.sent).toEqual([]);
 
-  // 4. The reply waits for nobody.
   for (const person of [owner, admin])
     expect(
       await pendingDecisionsOf(organisationId, person.session),
@@ -197,19 +179,6 @@ async function rejectedReplyJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Refactor 11 part 2 (F3). An agent edit can add sources to a reply, so the
- * room forgets each participant's mailbox check before the edit. A check that
- * started before the edit ends after it, and it must not be kept: the edit's
- * broadcast checks each participant again.
- *
- * The owner accepts a Memory that the administrator may not read, and a new
- * chat of the owner is shown it. The administrator opens a second tab, and
- * its mailbox check waits at the Connector. The chat's agent edits the
- * reply, so the reply now rests on the owner's Memory too. The check then
- * ends with its old answer. Neither of the administrator's tabs may get the
- * agent's words.
- */
 async function staleParticipantCheckJourney(): Promise<void> {
   const {
     organisationId,
@@ -232,10 +201,6 @@ async function staleParticipantCheckJourney(): Promise<void> {
   expect(await adminRoom.sync()).toMatchObject({ access: "edit" });
   await ownerRoom.sync();
 
-  // The owner states a Memory from the chat that drafted the reply, and
-  // accepts it. It applies to Portal chats, so a new chat of the owner is
-  // shown it. The administrator may not read it: it rests on the owner's
-  // private chat.
   const cited = (
     await caseEntry(
       owner,
@@ -277,8 +242,6 @@ async function staleParticipantCheckJourney(): Promise<void> {
   ).toMatchObject({ status: 200 });
   const chat = newConversationId();
 
-  // The administrator opens a second tab. Its mailbox check waits at the
-  // Connector.
   const check = holdMailboxCheck(admin.userId);
   const edits = countRoomEdits();
   const late: DraftServerMessage[] = [];
@@ -292,7 +255,6 @@ async function staleParticipantCheckJourney(): Promise<void> {
     const opening = openSocket(socketUrl, adminTab);
     await expect.poll(() => check.held, { timeout: 10_000 }).toBe(true);
 
-    // The chat's agent edits the reply while the check waits.
     const edited = await post(
       owner,
       paths.chat,
@@ -316,8 +278,6 @@ async function staleParticipantCheckJourney(): Promise<void> {
       .poll(() => ownerRoom.doc.read())
       .toBe(REPLY.replace(SHIPPING, AGENT_SHIPPING));
 
-    // The reply now rests on the owner's Memory, which the administrator
-    // may not read. Both of the administrator's tabs are refused.
     const replyContext = await runInDurableObject(
       connector,
       (_actor: unknown, durable: DurableObjectState) =>
@@ -347,10 +307,6 @@ async function staleParticipantCheckJourney(): Promise<void> {
   }
 }
 
-/**
- * Holds the answer of the first mailbox check of one person at the Connector
- * until `release()`. The check itself runs unchanged, at once.
- */
 function holdMailboxCheck(userId: string) {
   const prototype = ConnectorEmail.prototype;
   const original = prototype.authorizeEmailProposalDelivery;
@@ -393,7 +349,6 @@ function holdMailboxCheck(userId: string) {
   return hold;
 }
 
-/** Counts the edits that reach a collaboration room. */
 function countRoomEdits() {
   const prototype = CollaborationRoom.prototype;
   const original = prototype.mutate;
@@ -413,20 +368,6 @@ function countRoomEdits() {
   return edits;
 }
 
-/**
- * A private Portal chat of the owner drafts a reply to a customer's mail; its
- * context showed the Base Project. The owner and an administrator open the
- * reply's shared draft; a viewer, who may not read the mailbox, is refused.
- * A chat filed in another Project was never shown Base, so it may not read
- * the draft. The owner types a greeting that has not reached
- * the server yet, and a second chat asks the agent to improve the shipping
- * sentence: the agent reads the draft and edits it, and both people see its
- * named cursor and its change. The owner's greeting then arrives. A send
- * before a save is refused, because the Gmail draft lacks the shared text.
- * The save writes the merged text as Gmail version 2 and records no
- * correction, because the agent and the owner both wrote it. The send sends
- * exactly that text, the room ends each socket, and it keeps no reply text.
- */
 async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   const {
     organisationId,
@@ -442,8 +383,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
     proposalId,
   } = await draftReply();
 
-  // 2. The owner and the administrator open the shared draft; the viewer may
-  //    not read the mailbox and is refused before any text.
   const socketUrl = `https://localhost/v1/control/organisations/${organisationId}/email-replies/${proposalId}/draft/socket`;
   const ownerRoom = new ReplyRoomClient(
     await openSocket(socketUrl, owner.session),
@@ -471,9 +410,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   await expect.poll(() => viewerRoom.failures).toEqual(["access_revoked"]);
   expect(viewerRoom.doc.read()).toBe("");
 
-  // 3. A chat of the owner filed in the Project "Kitchen notes" asks for the
-  //    same edit. Its context never showed Base, which the reply rests on, so
-  //    it may not read the draft, and nobody sees an agent cursor.
   const projectId = newProjectId();
   const created = await post(owner, paths.projects, {
     kind: "create_project",
@@ -511,8 +447,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
     expect(room.agentFrames.flat()).toEqual([]);
   expect(adminRoom.doc.read()).toBe(REPLY);
 
-  // 4. The owner types a greeting. It has not reached the server when the
-  //    agent edits the shipping sentence in a second private chat.
   const greeting = requireUpdate(ownerRoom.doc.edit(`${GREETING}${REPLY}`));
   model.refusal = "";
   const editing = newConversationId();
@@ -538,8 +472,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   }
   expect(model.readResult).toContain("Thank you for your order");
   expect(model.editResult.replaceAll("\\", "")).toContain(AGENT_SHIPPING);
-  // Both people saw the agent's named cursor on the reply body, and it
-  // cleared after the room's hold.
   for (const room of [ownerRoom, adminRoom]) {
     const shown = room.agentFrames.flat();
     expect(shown.length).toBeGreaterThan(0);
@@ -553,7 +485,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
     .poll(() => adminRoom.doc.read())
     .toBe(REPLY.replace(SHIPPING, AGENT_SHIPPING));
 
-  // The reply now also rests on what the editing chat read.
   const replyContext = await runInDurableObject(
     connector,
     (_actor: unknown, durable: DurableObjectState) =>
@@ -561,13 +492,10 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   );
   expect(replyContext.projects).toEqual([baseProjectId]);
 
-  // 5. The owner's greeting arrives after the agent's edit. Both changes
-  //    stay, and everyone holds the same text.
   await ownerRoom.submit("owner-greeting", greeting);
   await expect.poll(() => adminRoom.doc.read()).toBe(MERGED);
   expect(ownerRoom.doc.read()).toBe(MERGED);
 
-  // 6. A send before a save is refused: Gmail still holds version 1.
   const unsaved = await reviewBody(owner, proposalId);
   const early = await sendAs(
     owner,
@@ -584,8 +512,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   });
   expect(gmail.sent).toEqual([]);
 
-  // 7. The save writes the merged text as Gmail version 2. The agent and the
-  //    owner both wrote it, so it records no correction.
   const saved = await sendAs(
     owner,
     `${replyPath(organisationId, proposalId)}/draft-save`,
@@ -610,8 +536,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   const savedReview = await reviewBody(owner, proposalId);
   expect(savedReview).toMatchObject({ version: 2, body: MERGED });
 
-  // 8. The send sends exactly the saved text. The room ends each socket and
-  //    keeps no reply text; a socket opened after the send is closed too.
   const ownerClosed = ownerRoom.closed();
   const adminClosed = adminRoom.closed();
   const sent = await sendAs(
@@ -691,10 +615,6 @@ async function sharedReplyDraftJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * A private Portal chat of the owner drafts a reply to a customer's mail. The
- * reply rests on the Base Project, which the administrator may read.
- */
 async function draftReply() {
   const {
     organisationId,
@@ -744,7 +664,6 @@ async function draftReply() {
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   await grantOwnerReplyTools(organisationId, account);
-  // A member who accepts an invitation joins the Base Project (Plan 95).
   const baseProjectId = await readDefaultProjectId(
     (await requireOrganisationExecutionScope(env, organisationId)).database,
     organisationId,
@@ -755,7 +674,6 @@ async function draftReply() {
     CAPABILITY_KEYS.emailReplyPropose,
   ]);
 
-  // 1. A private Portal chat of the owner drafts the reply.
   const drafting = newConversationId();
   const drafted = await post(
     owner,
@@ -788,7 +706,6 @@ async function draftReply() {
   };
 }
 
-/** Creates an empty chat of the owner and files it in the Project. */
 async function fileChat(
   owner: Member,
   chatPath: string,
@@ -837,17 +754,11 @@ function chatMessage(
   };
 }
 
-/**
- * A chat model. The first chat drafts the reply. The second chat reads the
- * reply's shared draft and replaces its shipping sentence. A large catalogue
- * hides tools behind tool_search, so the model searches first.
- */
 class SharedReplyModel {
   account: IntegrationAccountId | null = null;
   proposalId: string | null = null;
   readResult = "";
   editResult = "";
-  /** The refused read of the last chat, if any. */
   refusal = "";
   refusalSeen = "";
   searches = 0;
@@ -937,7 +848,6 @@ class SharedReplyModel {
   }
 }
 
-/** One person's socket on the reply's shared draft, with a local replica. */
 class ReplyRoomClient {
   readonly doc: MailReplyDoc;
   readonly agentFrames: (readonly CollaborationAgentActivity[])[] = [];
@@ -952,7 +862,6 @@ class ReplyRoomClient {
     socket.addEventListener("message", this.receive);
   }
 
-  /** Syncs with the room and returns what the room reported. */
   async sync(): Promise<
     Readonly<{ access: string; savedVersion: number; unsaved: boolean }>
   > {
@@ -978,7 +887,6 @@ class ReplyRoomClient {
     };
   }
 
-  /** Sends a local change and waits for the room to accept it. */
   async submit(updateId: string, update: MailReplyUpdate): Promise<void> {
     const accepted = this.next(
       (message) =>
@@ -990,7 +898,6 @@ class ReplyRoomClient {
     await accepted;
   }
 
-  /** Resolves when the room closes this socket. */
   closed(): Promise<void> {
     return new Promise((resolve) => {
       if (this.socket.readyState === WebSocket.CLOSED) return resolve();
@@ -1058,17 +965,13 @@ function requireApplied(result: ReturnType<MailReplyDoc["apply"]>): void {
   if (!result.ok) throw new Error(result.error.code);
 }
 
-/** Gmail for this mailbox: the customer's mail, the reply draft, the send. */
 class ReplyMailbox {
   drafts = new Map<
     string,
     { raw: string; threadId: string; message: number }
   >();
-  /** The body of each draft update, in order. */
   updates: string[] = [];
-  /** The body of each sent message, in order. */
   sent: string[] = [];
-  /** The Gmail drafts that a rejection deleted. */
   deleted: string[] = [];
   unexpected: string[] = [];
 
@@ -1217,7 +1120,6 @@ async function requestRaw(
   };
 }
 
-/** The one reply that the first chat drafted. */
 async function replyProposalId(
   organisationId: OrganisationId,
 ): Promise<string> {
@@ -1234,7 +1136,6 @@ async function replyProposalId(
   return proposalId;
 }
 
-/** The reply as the owner's review reads it, with the send challenge. */
 async function reviewBody(
   person: Member,
   proposalId: string,
@@ -1270,7 +1171,6 @@ async function reviewBody(
   };
 }
 
-/** Turns capabilities on as the owner, then publishes the policy. */
 async function enableCapabilities(
   owner: Member,
   capabilityIds: readonly ActiveCapabilityId[],
@@ -1317,7 +1217,6 @@ async function enableCapabilities(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** Owners may propose replies in this mailbox from a chat. */
 async function grantOwnerReplyTools(
   organisationId: OrganisationId,
   account: IntegrationAccountId,

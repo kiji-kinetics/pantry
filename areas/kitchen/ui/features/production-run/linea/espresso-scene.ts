@@ -102,11 +102,6 @@ export function preloadEspressoVisual(appliance: EspressoModel): void {
   preloadRobotVisual("fairino-fr10");
 }
 
-/**
- * Prepared espresso station sample at `t = 0 s` so the 3D scene (espresso machine,
- * barista counter, porcelain cups, LED shot timers, and FAIRINO FR10 Cobot) renders
- * immediately in review state before execution starts.
- */
 export function initialEspressoSample(
   appliance: EspressoModel,
 ): ApplianceSample {
@@ -260,7 +255,6 @@ export function initialEspressoSample(
   };
 }
 
-/** Parses live controller state from `sample.telemetryText` for UI and fluid/robot animation. */
 export function parseEspressoLiveTelemetry(
   sample: ApplianceSample | null,
 ): EspressoLiveTelemetry {
@@ -345,10 +339,6 @@ export function parseEspressoLiveTelemetry(
   };
 }
 
-/**
- * Rich golden-hazelnut espresso crema texture with dark-roast mahogany tiger-striping
- * and micro-foam sheen for the rising beverage meniscus inside the demitasse cup.
- */
 function createEspressoCremaTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -363,7 +353,6 @@ function createEspressoCremaTexture(): THREE.CanvasTexture {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
 
-    // Concentric tiger-stripe mottling streaks characteristic of 9-bar espresso extraction.
     for (let i = 0; i < 420; i++) {
       const angle = i * 1.6180339 * Math.PI * 2;
       const radius = 14 + ((i * 59) % 98);
@@ -406,12 +395,9 @@ type CupVisual = Readonly<{
   innerRadius: number;
 }>;
 
-/** Shared visual for the appliance rehearsal and accepted scheduler observations. */
-
 const PLAYBACK: StationPlayback<ApplianceSample> = {
   durationMs: INTERPOLATION_MS,
   interpolate: interpolateApplianceSample,
-  // One sample, a step back or a gap of more than 4 s shows the last sample at once.
   jumps: (shown, samples) => {
     const last = samples.at(-1)!;
     return (
@@ -430,7 +416,6 @@ export class EspressoScene extends StationScene<
   EspressoParts
 > {
   private readonly model = new THREE.Group();
-  /** Z-up station root (`rotation.x = -PI / 2`) matching MuJoCo and FR10 kinematics. */
   private readonly zUpRoot = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly gripper = new THREE.Group();
@@ -521,7 +506,6 @@ export class EspressoScene extends StationScene<
       this.cupVisuals.push(cupVisual);
     }
 
-    // Create 3 additional served demitasse cups for multi-order service tray presentation (Orders 1..3 while Order 2..4 runs).
     const serviceY = appliance === "linea" ? -0.375 : -0.35;
     const serviceCupZ = appliance === "linea" ? 0.225 : 0.168;
     for (const [slotIdx, slotX] of [-0.032, 0.054, 0.14].entries()) {
@@ -600,19 +584,13 @@ export class EspressoScene extends StationScene<
     this.hotWaterStream.visible = false;
     this.model.add(this.hotWaterStream);
 
-    // Apply prepared t = 0 state immediately so cups, timers, and arm pose are ready.
     this.show(initialEspressoSample(appliance), performance.now());
 
     this.host.requestFrame();
   }
 
-  /**
-   * Builds the café barista counter, service tamping mat, knock-box, calibrated tamper,
-   * studio floor, and FAIRINO FR10 mounting pedestal in Z-up station coordinates.
-   */
   private buildBaristaStation(): void {
     const [floor, grid] = studioFloor(5.2, [3.8, 19]);
-    // Walnut barista counter, steel front trim, and the slate legs down to `mz = -0.78`.
     const [counterTop, frontTrim] = baristaCounter(this.zUpRoot);
 
     const underShelf = new THREE.Mesh(
@@ -626,8 +604,6 @@ export class EspressoScene extends StationScene<
     underShelf.position.set(0.02, -0.09, -0.46);
     underShelf.receiveShadow = true;
 
-    // Guided cup transfer deck & silicone barista service mat (`mz = 0 .. cupBaseZ`)
-    // bridging from the front service zone (`my = -0.375`) to the drip tray edge (`my = -0.255`).
     const cupDeckTopZ = this.appliance === "linea" ? 0.189 : 0.132;
     const serviceRiser = new THREE.Mesh(
       new THREE.BoxGeometry(0.48, 0.19, cupDeckTopZ),
@@ -652,7 +628,6 @@ export class EspressoScene extends StationScene<
     siliconeMat.position.set(-0.04, -0.365, cupDeckTopZ + 0.002);
     siliconeMat.receiveShadow = true;
 
-    // Multi-cup brass service coaster rings along the front service bar (Slot 0 active handoff + Slots 1..3 served orders).
     const serviceX = this.appliance === "linea" ? -0.12 : -0.094;
     const serviceY = this.appliance === "linea" ? -0.375 : -0.35;
     const coasterMat = new THREE.MeshStandardMaterial({
@@ -674,7 +649,6 @@ export class EspressoScene extends StationScene<
       this.zUpRoot.add(ring);
     }
 
-    // Calibrated 58 mm stainless-steel & walnut barista tamper resting at the back-right of the service mat.
     const tamperGroup = new THREE.Group();
     tamperGroup.position.set(0.145, -0.312, cupDeckTopZ + 0.004);
     const tamperBase = new THREE.Mesh(
@@ -706,7 +680,6 @@ export class EspressoScene extends StationScene<
     tamperGroup.add(tamperBase, tamperHandle);
     enableShadows(tamperGroup);
 
-    // Open-top stainless-steel knock-box with rubberized knock bar & spent espresso pucks (`mx = -0.36, my = -0.34`).
     const knockBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.136, 0.146, 0.088),
       new THREE.MeshStandardMaterial({
@@ -736,7 +709,6 @@ export class EspressoScene extends StationScene<
     knockBar.position.set(-0.36, -0.34, 0.086);
     this.zUpRoot.add(knockWell);
 
-    // Compacted 58 mm spent coffee pucks inside the knock-box (revealed per completed order).
     const puckMat = new THREE.MeshStandardMaterial({
       color: 0x2b170c,
       roughness: 0.94,
@@ -765,7 +737,6 @@ export class EspressoScene extends StationScene<
       this.spentPucks.push(puck);
     }
 
-    // Heavy steel pedestal column & mounting plate for the FAIRINO FR10 Cobot at `ROBOT_BASE_ZUP`.
     const pedestalMat = new THREE.MeshStandardMaterial({
       color: 0x4c545b,
       roughness: 0.44,
@@ -807,11 +778,6 @@ export class EspressoScene extends StationScene<
     );
   }
 
-  /**
-   * High-fidelity CNC parallel barista gripper mounted to the FAIRINO FR10 wrist:
-   * ISO 9409-1 quick tool changer with green status LED ring, M8 umbilical cable,
-   * chamfered gunmetal/titanium servo palm, linear rail, and contoured silicone cup-cradle pads.
-   */
   private buildParallelGripper(): void {
     const titaniumMat = new THREE.MeshStandardMaterial({
       color: 0xbac4ce,
@@ -903,7 +869,6 @@ export class EspressoScene extends StationScene<
       );
       armBeam.position.set(0.104, signY * 0.003, 0);
 
-      // Contoured silicone pad that cradles the porcelain demitasse cup wall (`x = 0.13 m`).
       const cradlePad = new THREE.Mesh(
         new THREE.BoxGeometry(0.028, 0.006, 0.036),
         siliconePadMat,
@@ -921,7 +886,6 @@ export class EspressoScene extends StationScene<
     enableShadows(this.gripper);
   }
 
-  /** Loads the machine visual; a rehearsal loads the visual of a saved run. */
   override load(
     reference: ApplianceVisual = {
       url: this.appliance === "linea" ? modelUrl : eagleUrl,
@@ -976,7 +940,6 @@ export class EspressoScene extends StationScene<
     this.scene.updateMatrixWorld(true);
     this.model.traverse(applyRecordedAppliancePose.bind(null, sample));
 
-    // 1. Update LED shot timers on the group heads.
     for (const display of sample.displays) {
       if (display.name !== "left_timer" && display.name !== "right_timer")
         continue;
@@ -1014,7 +977,6 @@ export class EspressoScene extends StationScene<
       plane.quaternion.set(p[4], p[6], -p[5], p[3]);
     }
 
-    // 2. Parse live controller telemetry for fluid volume, crema, spout streams, and FR10 Cobot tracking.
     const telemetry = parseEspressoLiveTelemetry(sample);
     const prefix = this.appliance === "linea" ? "lcs" : "eo";
     const cupRadius = this.appliance === "linea" ? 0.032 : 0.027;
@@ -1028,7 +990,6 @@ export class EspressoScene extends StationScene<
         ? [leftCupPose[0]!, leftCupPose[1]!, leftCupPose[2]!]
         : defaultLeftCupZUp;
 
-    // 3. Update porcelain cup interior liquid, tiger-striped crema meniscus, and surface ripples.
     const leftCupVisual = this.cupVisuals[0];
     const effectiveCupMassG =
       telemetry.leftCup.massG > 0.1
@@ -1045,7 +1006,6 @@ export class EspressoScene extends StationScene<
       leftCupVisual.meniscusRing.visible = hasLiquid;
 
       if (hasLiquid) {
-        // Tapered thick-walled demitasse interior fills non-linearly from narrow base to wide rim.
         const linearFill = THREE.MathUtils.clamp(massG / 36, 0.05, 1.04);
         const fillFraction = Math.pow(linearFill, 0.68);
         const minY = -0.006;
@@ -1093,7 +1053,6 @@ export class EspressoScene extends StationScene<
       }
     }
 
-    // 3b. Update multi-order served cups on brass coasters (Slots 1..3) and spent pucks in knock-box.
     const servedOrders = Math.min(
       4,
       Math.floor((telemetry.servedG + 0.5) / 36),
@@ -1133,7 +1092,6 @@ export class EspressoScene extends StationScene<
       puck.visible = puckIdx < servedOrders;
     }
 
-    // 4. Update dual mouse-tail espresso streams from the left portafilter spouts into the cup.
     const dispensing = telemetry.leftShot.kind === "dispensing";
     const spoutBaseY = this.appliance === "linea" ? 0.285 : 0.246;
     const fillFractionForStream = Math.pow(
@@ -1145,7 +1103,6 @@ export class EspressoScene extends StationScene<
     const streamDrop = Math.max(0.014, spoutBaseY - cupSurfaceWorldY);
     const elapsedS = telemetry.leftShot.elapsedS;
     if (dispensing) {
-      // Evolve stream color from dark ristretto (0-3s) -> rich hazelnut heart (3-13s) -> golden crema blonde (13-18s).
       const ristretto = new THREE.Color(0x280902);
       const heart = new THREE.Color(0x7c310c);
       const blonde = new THREE.Color(0xb86822);
@@ -1167,7 +1124,6 @@ export class EspressoScene extends StationScene<
       }
     }
 
-    // Hot water stream if active in appliance rehearsal.
     const hwActive = telemetry.hotWater.kind === "dispensing";
     this.hotWaterStream.visible = hwActive;
     if (hwActive) {
@@ -1177,19 +1133,9 @@ export class EspressoScene extends StationScene<
       this.hotWaterStream.position.set(hwX, hwY, hwZ);
     }
 
-    // 5. Solve FAIRINO FR10 Cobot arm & parallel gripper trajectory from accepted sample state.
     this.updateCobotKinematics(telemetry, cupZUp, cupRadius);
   }
 
-  /**
-   * Computes the FAIRINO FR10 Cobot end-effector target in Z-up station coordinates:
-   * - During `PlaceCup` & `RemoveCup`: cradles the active porcelain demitasse cup along its
-   *   MuJoCo slide trajectory (`my = -0.375 <-> -0.195`).
-   * - At shot start (`elapsed_s < 1.1 s`): lifts to press the group manual brew button
-   *   (`lcs_left_dose_3` / `eo_left_dose_3`) and retracts to an observation hover pose.
-   * - During `Brew`: observes the extraction from a clear barista hover pose, then descends
-   *   at `elapsed_s > 16.8 s` to grasp the filled cup for service removal.
-   */
   private updateCobotKinematics(
     telemetry: EspressoLiveTelemetry,
     cupZUp: Vec3,
@@ -1225,7 +1171,6 @@ export class EspressoScene extends StationScene<
       const e = leftShot.elapsedS;
       const cupGrasp: Vec3 = [cupZUp[0], cupZUp[1], cupZUp[2] + 0.002];
       if (e < 0.45) {
-        // Press the manual brew button on the left group head.
         const t = smooth(e / 0.45);
         targetTool = lerpVec(
           buttonZUp,
@@ -1234,16 +1179,13 @@ export class EspressoScene extends StationScene<
         );
         fingerOpening = 0.008;
       } else if (e < 1.6) {
-        // Retract smoothly from the brew button to the barista observation hover pose.
         const t = smooth((e - 0.45) / 1.15);
         targetTool = lerpVec(buttonZUp, hoverZUp, t);
         fingerOpening = THREE.MathUtils.lerp(0.008, openFingerOpening, t);
       } else if (e < leftShot.durationS - 1.2) {
-        // Hold steady in observation hover while the 9-bar shot extracts into the cup.
         targetTool = hoverZUp;
         fingerOpening = openFingerOpening;
       } else {
-        // Descend back to the drip grate and close fingers around the filled cup.
         const t = smooth((e - (leftShot.durationS - 1.2)) / 1.2);
         targetTool = lerpVec(hoverZUp, cupGrasp, t);
         fingerOpening = THREE.MathUtils.lerp(
@@ -1257,7 +1199,6 @@ export class EspressoScene extends StationScene<
       leftCup.travelM < 0.004 &&
       leftShot.kind === "idle"
     ) {
-      // Cup has just settled on the drip grate (`PlaceCup` final 0.5 s): release and rise to brew button.
       const settleProgress = smooth(1 - leftCup.travelM / 0.004);
       const cupGrasp: Vec3 = [cupZUp[0], cupZUp[1], cupZUp[2] + 0.002];
       targetTool = lerpVec(cupGrasp, buttonZUp, settleProgress * 0.85);
@@ -1267,7 +1208,6 @@ export class EspressoScene extends StationScene<
         settleProgress,
       );
     } else if (leftCup.position === "removed" && leftCup.travelM >= 0.176) {
-      // Prepared or completed on the front service mat: cradle gently with slightly relaxed fingers.
       const releaseFactor = smooth((leftCup.travelM - 0.176) / 0.004);
       targetTool = [
         cupZUp[0],
@@ -1280,7 +1220,6 @@ export class EspressoScene extends StationScene<
         releaseFactor * 0.65,
       );
     } else {
-      // Active cup transfer (`PlaceCup` or `RemoveCup` slide along `my`): firm grasp on the cup.
       targetTool = [cupZUp[0], cupZUp[1], cupZUp[2] + 0.002];
       fingerOpening = closedFingerOpening;
     }
@@ -1290,10 +1229,6 @@ export class EspressoScene extends StationScene<
   }
 }
 
-/**
- * Thick-walled Italian glazed porcelain demitasse cup with a tapered foot, rolled lip,
- * front ear handle, and interior espresso + tiger-striped crema meshes.
- */
 function createPorcelainCup(
   label: string,
   appliance: EspressoModel,
@@ -1312,7 +1247,6 @@ function createPorcelainCup(
     clearcoatRoughness: 0.08,
   });
 
-  // Sculpted thick-walled porcelain cup profile (`y = -0.035 .. +0.032 m`).
   const cupProfile = [
     new THREE.Vector2(0.0001, -0.035),
     new THREE.Vector2(outerRadius * 0.72, -0.035),
@@ -1332,7 +1266,6 @@ function createPorcelainCup(
   cupMesh.castShadow = true;
   cupMesh.receiveShadow = true;
 
-  // Classic demitasse loop ear handle on the `+Z` (Three.js front) face so left/right gripper jaws clear it.
   const handleCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.018, outerRadius - 0.001),
     new THREE.Vector3(0, 0.02, outerRadius + 0.013),
@@ -1346,7 +1279,6 @@ function createPorcelainCup(
   );
   handleMesh.castShadow = true;
 
-  // Accent saucer/coaster lip ring at the base foot.
   const footBand = new THREE.Mesh(
     new THREE.CylinderGeometry(
       outerRadius * 0.75,
@@ -1361,7 +1293,6 @@ function createPorcelainCup(
   );
   footBand.position.y = -0.0335;
 
-  // Interior dark-roast espresso liquid column (`height = 1` scaled dynamically).
   const liquidBody = new THREE.Mesh(
     new THREE.CylinderGeometry(innerRadius * 0.94, innerRadius * 0.82, 1, 40),
     new THREE.MeshPhysicalMaterial({
@@ -1373,7 +1304,6 @@ function createPorcelainCup(
   );
   liquidBody.visible = false;
 
-  // Golden-hazelnut tiger-striped crema surface disc.
   const cremaDisc = new THREE.Mesh(
     new THREE.CircleGeometry(innerRadius * 0.95, 44).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({
@@ -1384,7 +1314,6 @@ function createPorcelainCup(
   );
   cremaDisc.visible = false;
 
-  // Capillary golden crema meniscus ring against the inner porcelain wall.
   const meniscusRing = new THREE.Mesh(
     new THREE.RingGeometry(innerRadius * 0.84, innerRadius * 0.96, 44).rotateX(
       -Math.PI / 2,
@@ -1398,7 +1327,6 @@ function createPorcelainCup(
   );
   meniscusRing.visible = false;
 
-  // Dual surface ripples where the two portafilter spout streams enter the crema.
   const ripples = [0, 1].map(() => {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.0018, 0.0044, 28).rotateX(-Math.PI / 2),
@@ -1413,7 +1341,6 @@ function createPorcelainCup(
     return ring;
   });
 
-  // Rising aromatic steam wisps above the hot espresso cup.
   const steamWisps = [0, 1, 2].map(() => {
     const wisp = new THREE.Mesh(
       new THREE.RingGeometry(0.005, 0.015, 24).rotateX(-Math.PI / 2),

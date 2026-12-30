@@ -7,7 +7,6 @@ import type { ExecutionRequest } from "@kiji-kinetics/area-kitchen/ui/features/p
 
 export type { ExecutionWorker };
 
-/** Evidence fixtures collect strings for their portable JSON comparisons. */
 class CollectingWorker implements ExecutionWorker {
   private readonly collected = new Set<string>();
   constructor(private readonly worker: ExecutionWorker) {}

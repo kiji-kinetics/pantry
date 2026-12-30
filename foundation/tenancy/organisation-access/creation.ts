@@ -12,11 +12,6 @@ import type { InitialOrganisationPlacement } from "../placement";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationCreationRequest } from "@kiji-kinetics/control-api";
 
-/**
- * Plan 95 step 2: a signed-in person makes an organisation in Pantry, with no
- * outside account. The person becomes its owner. A person owns at most this
- * many active organisations, so that one person cannot make many.
- */
 const ORGANISATION_OWNER_LIMIT = 5;
 
 export type OrganisationCreationError = Readonly<{
@@ -29,14 +24,6 @@ export type OrganisationCreationError = Readonly<{
     | "authority_unavailable";
 }>;
 
-/**
- * A test organisation lives in the development environment on any
- * deployment, so it takes provider test accounts (Plan 91 phase 4). Only a
- * person whose verified
- * Google email is on the secret `PANTRY_TEST_ORGANISATION_OWNERS` (emails
- * separated by commas) may make one. Every other organisation follows the
- * deployment profile.
- */
 function organisationEnvironment(
   env: Pick<
     Env,
@@ -64,17 +51,11 @@ export type CreatedOrganisation = Readonly<{
   organisationHandle: string;
 }>;
 
-/**
- * Makes the organisation, or returns the organisation that an earlier request
- * with the same operation id made. A repeat makes no second organisation, and
- * the owner limit does not refuse it.
- */
 export async function createOwnedOrganisation(
   input: Readonly<{
     env: Env;
     owner: User;
     request: OrganisationCreationRequest;
-    /** The deployed cell nearest to the person (`selectOrganisationHomePlacement`). */
     placement: InitialOrganisationPlacement;
     now: number;
   }>,
@@ -92,7 +73,6 @@ export async function createOwnedOrganisation(
         canonicalJson({
           name: request.name,
           placementCellId: placement.placementCellId,
-          // A business request keeps the hash that it had before tests.
           ...(request.purpose === "test" ? { purpose: "test" } : {}),
         }),
       ),
@@ -154,7 +134,6 @@ export async function createOwnedOrganisation(
   }
 }
 
-/** The active organisations that the person owns, in every placement cell. */
 async function countOwnedActiveOrganisations(
   env: Env,
   owner: User,

@@ -1,10 +1,7 @@
 export const NODE_WIDTH = 176;
 export const NODE_HEIGHT = 68;
-/** The steps of a chain leave room for two ports and a wire between them. */
 export const NODE_COLUMN = 248;
-/** A row leaves room for the label above each step. */
 export const NODE_ROW = 108;
-/** A long chain wraps, so a recipe stays on one screen and a person reads it in rows. */
 const BAND_RANKS = 5;
 export const BAND_GAP = 28;
 
@@ -16,11 +13,6 @@ type PlacedNode = Readonly<{
 }>;
 type NodePlace = Readonly<{ id: string; x: number; y: number }>;
 
-/**
- * Rank by longest path. A node stays in a prerequisite's column when it can, so a
- * chain draws straight. A node on a cycle keeps rank zero, because a draft may
- * hold a cycle.
- */
 export function layoutGraph(
   nodes: readonly string[],
   links: readonly Link[],
@@ -79,7 +71,6 @@ export function layoutGraph(
   return placed;
 }
 
-/** The flow reads from left to right. Each band of ranks starts below the last one. */
 export function placeGraph(
   nodes: readonly string[],
   links: readonly Link[],

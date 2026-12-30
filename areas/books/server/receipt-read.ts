@@ -1,20 +1,3 @@
-// The one-time read of a receipt photo (Plan 110, phase 5): what Sous Chef
-// is told, the answer that it must give, and how Books fills the row that
-// waits with it. The row posts with no person only when each rule of the plan
-// holds: each field read, a known shop whose earlier entries give the
-// account, the printed tax of each rate fits its amount and the lines sum to
-// the total, the date is in the last 60 days, no other entry or row has the
-// same shop, date and total, a T-number that was read is one that an earlier
-// entry of the shop has and whose earlier entries name the same shop, a
-// receipt with no T-number is of a shop whose earlier entries have none, the
-// total is under the limit (D4), and the member said who paid. Otherwise the
-// filled row waits for a person, and its reason names each check that
-// failed; a check that cannot read the earlier entries fails too. A person
-// who confirms a row with a new T-number makes it known for the shop's later
-// receipts. A supplier's bill on account (from Add a receipt or from the
-// Inbox) only gets its lines and keeps the T-number of the Supplier
-// Directory: a person confirms it. A field that the engine would refuse (a
-// date before the books) drops, and the rest of the read stays.
 import { Type, type Static } from "typebox";
 
 import {
@@ -55,12 +38,9 @@ import {
 import { purchaseLines } from "./invoice-state";
 import { setUpState } from "./receipts";
 
-/** The confirmer of a row that the rule of D4 posts. */
 const RECEIPT_RULE: LedgerActor = { kind: "app", id: "books.receipt_rule" };
 
-/** The oldest receipt that posts with no person: 60 days before today. */
 const RECEIPT_POST_DAYS = 60;
-/** A printed tax fits its amount when it is within 1 yen of the exact tax. */
 const PRINTED_TAX_TOLERANCE = 1;
 
 const DATE = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$";
@@ -81,7 +61,6 @@ const receiptReadSchema = StrictObject({
         Type.Literal(0),
       ]),
       amount: YEN,
-      /** The consumption tax that the receipt prints for the rate, or null. */
       tax: Type.Union([NonNegativeInteger, Type.Null()]),
     }),
     { maxItems: 3 },
@@ -92,18 +71,12 @@ const receiptReadSchema = StrictObject({
     Type.Null(),
   ]),
 });
-/** What the model read from a receipt. A field that it could not read is null. */
 export type BooksReceiptRead = Static<typeof receiptReadSchema>;
 const parseReceiptReadRecord = recordParser(
   receiptReadSchema,
   "books.receipt_read",
 );
 
-/**
- * The model's answer as a read, or null when it is not one. A date that the
- * calendar lacks (2026-02-30) is a misread: it reads as no date, and the
- * other fields stay.
- */
 export function parseReceiptRead(body: string): BooksReceiptRead | null {
   let raw: unknown;
   try {
@@ -132,7 +105,6 @@ export const RECEIPT_READ_INSTRUCTIONS =
   "Read each tax as printed; never calculate it from the amount. " +
   "Amounts are whole yen. Give null for each field that you cannot read with confidence; never guess a number or a date.";
 
-/** The prompt of the read: the expense accounts that the model may choose. */
 export function receiptReadPrompt(
   accounts: readonly Readonly<{
     code: string;
@@ -149,17 +121,11 @@ export function receiptReadPrompt(
   });
 }
 
-/** What the read did to the row. */
 export type ReceiptFill = Readonly<{
   outcome: "posted" | "filled";
   draft: LedgerDraft;
 }>;
 
-/**
- * Fills a waiting row of a receipt with what the model read, as Sous Chef for
- * the member who added it, and posts it when the rule of D4 allows. `now` is
- * the instant of the read; today is its date on the clock of the books.
- */
 export async function fillReceiptRow(
   scope: BooksScope,
   input: Readonly<{
@@ -188,11 +154,6 @@ export async function fillReceiptRow(
       (category) =>
         category.group === "purchase" && category.ratePercent === ratePercent,
     )?.code;
-  // A supplier's bill on account names its supplier already, with the
-  // T-number of the Supplier Directory: the read fills its lines, and a
-  // person confirms it (a bill never posts by itself). A T-number that the
-  // bill prints never replaces the directory's; a different one only shows
-  // the person the difference.
   const bill = booksBillSubAccount(draft.value.lines) !== null;
   const shop: ReceiptShop = bill
     ? {
@@ -209,8 +170,6 @@ export async function fillReceiptRow(
     known ?? (isExpense(read.accountCode) ? read.accountCode : null);
   const sum = read.lines.reduce((total, line) => total + line.amount, 0);
   const total = read.total ?? (read.lines.length > 0 ? sum : null);
-  // A date before the first month of the books cannot be a row's date: the
-  // row keeps its own date and waits.
   const beforeBooks =
     read.bookDate !== null &&
     read.bookDate.slice(0, 7) < state.value.books.firstMonth;
@@ -263,7 +222,6 @@ export async function fillReceiptRow(
     memo,
     counterparty,
     ...(registrationNumber === null ? {} : { registrationNumber }),
-    // A bill from a mail sender with no link keeps that fact for the confirm.
     reason: keepUnlinkedSender(
       draft.value.reason,
       booksReason("receipt", failed),
@@ -340,25 +298,17 @@ export async function fillReceiptRow(
     lines: stated.value,
     actor: RECEIPT_RULE,
   });
-  // A refusal, such as a closed month, leaves the filled row for a person.
   return {
     ok: true,
     value: posted.ok ? { outcome: "posted", draft: posted.value } : filled,
   };
 }
 
-/** The shop of a receipt: the name that the model read, and the T-number. */
 type ReceiptShop = Readonly<{
   name: string | null;
   registrationNumber: string | null;
 }>;
 
-/**
- * The checks of the amounts, when the lines and the total are read: each
- * rate has its printed tax, each printed tax fits its amount within 1 yen,
- * and the lines sum to the total. For a receipt of one rate the sum always
- * agrees, so the printed tax is the check that finds a misread amount.
- */
 function amountChecks(read: BooksReceiptRead): BooksReceiptCheck[] {
   if (read.lines.length === 0 || read.total === null) return [];
   const failed: BooksReceiptCheck[] = [];
@@ -375,23 +325,11 @@ function amountChecks(read: BooksReceiptRead): BooksReceiptCheck[] {
   return failed;
 }
 
-/** What the earlier entries of a shop say about a receipt of it. */
 type ShopHistory = Readonly<{
-  /** The account of the shop's newest live entry with an expense debit. */
   account: string | null;
-  /** The check that the read T-number, or its absence, fails; or null. */
   registration: Extract<BooksReceiptCheck, `registration_${string}`> | null;
 }>;
 
-/**
- * The earlier live entries of the shop, by its T-number first, then by its
- * exact name, each read to its last page: the account of the newest with an
- * expense debit, and the check of the read T-number. With `checkName`, the
- * earlier entries of the T-number must name the same shop as the receipt
- * (`sameShopName`); else the T-number is another shop's, the receipt does not
- * take that shop's account, and it waits. A failed read of the engine is a
- * failure, never "no earlier entry".
- */
 async function shopHistory(
   ledger: LedgerClient,
   booksId: string,
@@ -415,7 +353,6 @@ async function shopHistory(
   const numberAccount = otherShop
     ? null
     : expenseAccount(byNumber.value, isExpense);
-  // The name tells nothing more when the T-number gave the shop's account.
   const byName =
     name === null || numberAccount !== null
       ? ({ ok: true, value: [] } as const)
@@ -436,7 +373,6 @@ async function shopHistory(
   };
 }
 
-/** The live entries of a query, newest first, from each page. */
 async function liveEntries(
   ledger: LedgerClient,
   booksId: string,
@@ -452,10 +388,6 @@ async function liveEntries(
   };
 }
 
-/**
- * A name for comparison: full-width forms, case, spaces, punctuation and
- * the words of a company form (株式会社, Inc.) do not count.
- */
 function plainShopName(name: string): string {
   return name
     .normalize("NFKC")
@@ -465,24 +397,12 @@ function plainShopName(name: string): string {
     .replace(/[\s\p{P}\p{S}]/gu, "");
 }
 
-/**
- * Whether two names can be of one shop: one holds the other after
- * `plainShopName`, such as a shop and one of its branches ("Corner shop" and
- * "CORNER SHOP 駅前店").
- */
 function sameShopName(first: string, second: string): boolean {
   const a = plainShopName(first);
   const b = plainShopName(second);
   return a !== "" && b !== "" && (a.includes(b) || b.includes(a));
 }
 
-/**
- * The check of the read T-number. A T-number that an earlier entry has
- * passes, as a person confirmed it. A new one waits: for its check digit,
- * for a shop whose earlier entries by name have another T-number, or as new.
- * No T-number waits when the earlier entries of the shop by name have one,
- * as a blurry photo is the usual cause; it passes for a shop with none.
- */
 function registrationCheck(
   number: string | null,
   byNumber: number,
@@ -494,7 +414,6 @@ function registrationCheck(
   return numberedByName ? "registration_changed" : "registration_new";
 }
 
-/** The account of the first entry with an expense debit, or null. */
 function expenseAccount(
   entries: readonly LedgerEntry[],
   isExpense: (code: string) => boolean,
@@ -508,13 +427,6 @@ function expenseAccount(
   return null;
 }
 
-/**
- * Whether another live entry or another row that waits has the same shop
- * (its T-number or its name), the same date and the same total: the same
- * receipt added twice, or a "No receipt" expense that the receipt proves.
- * Each list is read to its last page; a failed read is a failure, so the row
- * waits.
- */
 async function hasDuplicate(
   ledger: LedgerClient,
   booksId: string,
@@ -567,7 +479,6 @@ async function hasDuplicate(
   };
 }
 
-/** The sum of the amounts on one side of the lines; a missing amount is 0. */
 function sideTotal(
   lines: readonly Readonly<{ side: string; amount: number | null }>[],
   side: "debit" | "credit",

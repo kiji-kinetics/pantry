@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Builds the page of a menu board's screenshot: the board renderer of the
-// editor and the TV, with all of its code and styles in one file. The Worker
-// writes a draft into the page and gives it to a browser
-// (areas/cafe/server/menu-board-screenshot.ts). The page loads only the fonts
-// of the boards, from the Portal: the build writes them beside the page, at
-// the paths that the Portal's own build gives them. A second directory takes
-// the fonts in the place of <directory>/fonts: the builds of the journeys
-// share one, because a font file has the hash of its content in its name.
-// Usage: node build-menu-board-screenshot.mjs <directory> [<font directory>]
 import {
   existsSync,
   mkdirSync,
@@ -34,7 +25,6 @@ if (directory === undefined)
     "Name a directory: build-menu-board-screenshot.mjs <directory>",
   );
 
-// A test runner sets another value, and React then gives its development code.
 process.env.NODE_ENV = "production";
 const { output } = await build({
   root: portal,
@@ -73,7 +63,6 @@ const page = readFileSync(join(source, "page.html"), "utf8")
   .replace("<style></style>", () => `<style>${styles[0].source}</style>`)
   .replace(
     "<script></script>",
-    // No text of the code may end the element.
     () =>
       `<script>${code[0].code.replaceAll("</script", "<\\/script")}</script>`,
   );
@@ -83,9 +72,7 @@ mkdirSync(fontDirectory, { recursive: true });
 writeFileSync(join(directory, MENU_BOARD_SCREENSHOT_PAGE), page);
 for (const font of fonts) {
   const file = join(fontDirectory, basename(font.fileName));
-  // The Portal's own build, or another build of the page, made this file.
   if (existsSync(file)) continue;
-  // No reader gets a part of a file.
   const part = `${file}.${String(process.pid)}.part`;
   writeFileSync(part, font.source);
   renameSync(part, file);

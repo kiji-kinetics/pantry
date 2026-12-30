@@ -1,18 +1,3 @@
-// Refactor 18, step 10 (F17): an undo entry of the Simulator page is data.
-// Before this step an undo of an applied shift wrote the old scenario back
-// whole: the draft revision went down, so a draft that the agent had read
-// before looked current again, and the surface epoch stayed. The entries also
-// stayed in the history after the page unmounted, where they did nothing.
-// The journey edits Batches, applies it, undoes the run, and then mounts the
-// page again.
-//
-// Review of Refactor 18 (2026-12-07): the history is one store of the tab,
-// and a floor entry (an appliance move, a floor plan, a door, the customer
-// demand) holds the data of the Organisation that made it. Before the fix
-// the history stayed when another Organisation opened in the same tab: Undo
-// and Redo there wrote the layout of the first Organisation into the saved
-// layout of the second. The last step turns and moves the oven in one
-// Organisation and then opens another one.
 const pageUndoBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 
 async function servePageUndoStyles(route) {
@@ -22,7 +7,6 @@ async function servePageUndoStyles(route) {
   });
 }
 
-/** The oven of an Organisation: its saved pose and its place on the floor plan. */
 function pageUndoOven(organisationId) {
   const raw = localStorage.getItem(
     `pantry:floor-plan-workspace:v2:${organisationId}`,
@@ -42,12 +26,6 @@ function pageUndoOven(organisationId) {
   };
 }
 
-/**
- * The oven on the floor plan, with the plan open. The Floor plan button is a
- * toggle, and the page opens with the dock that the tab remembers. So the
- * journey reads the button's state: a plan that is still drawing (its
- * markers wait for their size) is open, and a second click would close it.
- */
 async function showPageUndoFloorPlan(page) {
   const toggle = page.getByRole("button", { name: "Floor plan", exact: true });
   if ((await toggle.getAttribute("aria-expanded")) !== "true")
@@ -59,7 +37,6 @@ async function showPageUndoFloorPlan(page) {
   return oven;
 }
 
-/** The page of one Organisation leaves, and the page of another one opens. */
 async function openPageUndoOrganisation(page, organisationId) {
   const play = page.getByRole("button", { name: "Play shift", exact: true });
   await page.evaluate(function unmount() {
@@ -84,8 +61,6 @@ function pageUndoContext(page) {
 }
 
 async function verifyPageUndoBrowser(page) {
-  // The journey mounts its own connected page, so the preview entry only
-  // loads the styles.
   await page.route("**/src/dev/workflow-preview.tsx", servePageUndoStyles, {
     times: 1,
   });
@@ -115,7 +90,6 @@ async function verifyPageUndoBrowser(page) {
     async function mutate() {
       throw new Error("This journey saves nothing");
     }
-    // The Portal gives each Organisation its own page (the key).
     function element(organisationId) {
       return React.createElement(
         MemoryRouter,
@@ -156,7 +130,6 @@ async function verifyPageUndoBrowser(page) {
     throw new Error("Undo must start disabled on a clean page.");
   const start = await pageUndoContext(page);
 
-  // 1. Edit Batches and apply it: the shift runs again.
   await openSimulatorInputs(page);
   const batches = page.locator("#workflow-field-batchCount");
   const batchesBefore = await batches.inputValue();
@@ -182,7 +155,6 @@ async function verifyPageUndoBrowser(page) {
   if (finishApplied === finishBefore)
     throw new Error("Apply changes did not run the shift again.");
 
-  // 2. Undo the run. The engine runs the kept inputs again.
   const undoTitle = await undo.getAttribute("title");
   await undo.click();
   await page.waitForFunction(
@@ -213,7 +185,6 @@ async function verifyPageUndoBrowser(page) {
     throw new Error("The draft edit must stay in the history after the undo.");
   await page.screenshot({ path: "page-undo-undone.png" });
 
-  // 3. The page unmounts and mounts again: its entries leave the history.
   await page.evaluate(function unmount() {
     window.pageUndo.unmount();
   });
@@ -229,8 +200,6 @@ async function verifyPageUndoBrowser(page) {
     );
   await page.screenshot({ path: "page-undo-remounted.png" });
 
-  // 4. A person turns and moves the oven, and undoes the move. Then another
-  // Organisation opens in the same tab.
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   const oven = await showPageUndoFloorPlan(page);
   await oven.click();
@@ -265,7 +234,6 @@ async function verifyPageUndoBrowser(page) {
     throw new Error(
       `Another Organisation is offered the edits of the first one: ${JSON.stringify(offered)}`,
     );
-  // The shortcuts find no entry either: the oven stays where it is.
   await otherOven.click();
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+Shift+Z");
@@ -278,7 +246,6 @@ async function verifyPageUndoBrowser(page) {
     throw new Error(
       `The second Organisation must keep its own layout: ${JSON.stringify({ arrived, afterKeys })}`,
     );
-  // Its own edit is its own entry.
   await otherOven.press("r");
   const otherTurned = await page.evaluate(pageUndoOven, "page-undo-other");
   const otherUndo = await undo.getAttribute("title");
@@ -295,7 +262,6 @@ async function verifyPageUndoBrowser(page) {
     );
   await page.screenshot({ path: "page-undo-other-organisation.png" });
 
-  // The first Organisation opens again with the layout that it saved.
   await openPageUndoOrganisation(page, "page-undo");
   const back = await page.evaluate(pageUndoOven, "page-undo");
   if (

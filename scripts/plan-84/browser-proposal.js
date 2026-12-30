@@ -1,11 +1,4 @@
 async (page) => {
-  // Plan 84 Journey J7 on the page: a person reviews an agent's proposal, runs the
-  // comparison and approves it. The other person's page has only the shared draft.
-  // /test/propose runs the tool's own preparation, so no model turn is needed here.
-  // `tests/e2e/bakery-workflow-agent.test.ts` covers the turn itself.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-84/browser-proposal.js \
-  //   --entry /workflow-draft-preview.html --artifacts output/acceptance/plan-84/j7-browser
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -16,10 +9,6 @@ async (page) => {
     if (!passed) throw new Error(`${name}: ${JSON.stringify(detail ?? null)}`);
   };
   const entry = `${PORTAL}/workflow-draft-preview.html?organisation=${fixtures.organisationId}&chat=/chat-page`;
-  // The Portal Select (foundation/ui/select.tsx) is a button with role
-  // combobox that opens a listbox popup. Choose by { value }, { label } or
-  // { index }. { values } sets the items of a multiple Select, then Escape
-  // closes its popup.
   async function chooseOption(page, trigger, choice) {
     await trigger.click();
     const popup = page.locator('.pantry-select-popup[data-open]');
@@ -127,7 +116,6 @@ async (page) => {
   await signIn(other, "Other");
   await openDraft(other);
 
-  // 1. The proposal reaches the owner's open page with no reload, and only theirs.
   await propose(page, warm("warm-cup", "Warm the cup"), "The cup is cold.");
   await list(page).waitFor({ timeout: 15_000 });
   check(
@@ -141,8 +129,6 @@ async (page) => {
     (await step(other, "warm-cup").count()) === 0,
   );
 
-  // 2. Review draws it over the applied revision. The badge comes from the diff, and
-  //    no number appears before a comparison.
   await list(page).getByRole("button", { name: "Review" }).click();
   await panel(page).waitFor();
   await step(page, "warm-cup").waitFor();
@@ -175,7 +161,6 @@ async (page) => {
   );
   await page.screenshot({ path: `${ARTIFACTS}/01-review.png` });
 
-  // 3. The numbers are the comparison's own.
   await tool(page, "Run proposal").click();
   const table = page.getByRole("region", { name: "Draft comparison" });
   await table.waitFor({ timeout: 240_000 });
@@ -200,7 +185,6 @@ async (page) => {
   );
   await page.screenshot({ path: `${ARTIFACTS}/02-compared.png` });
 
-  // 4. Approve writes the revision. Both pages read it, and the draft has the step.
   await panel(page).getByRole("button", { name: "Approve" }).click();
   await page
     .getByRole("status", { name: "Proposal result" })
@@ -224,7 +208,6 @@ async (page) => {
   check("no proposal waits", (await list(page).count()) === 0);
   await page.screenshot({ path: `${ARTIFACTS}/03-approved.png` });
 
-  // 4b. A re-run starts from the new revision, with the proposal's end time.
   await tool(page, "Run draft").click();
   await table.waitFor({ timeout: 240_000 });
   await page
@@ -233,7 +216,6 @@ async (page) => {
     .waitFor({ timeout: 240_000 });
   check("the applied run now ends at the proposal's time", true, draftEnd);
 
-  // 4c. A reload keeps the badge, and Fit shows the whole graph.
   await page.reload();
   await openDraft(page);
   check(
@@ -248,7 +230,6 @@ async (page) => {
   check("Fit shows the whole width", fitted);
   await tool(page, "Fit").click();
 
-  // 4d. A phone shows the steps as a list, and a step opens the same drawer.
   await page.setViewportSize({ width: 375, height: 800 });
   const phone = await page.evaluate(() => ({
     position: getComputedStyle(
@@ -269,7 +250,6 @@ async (page) => {
   await page.getByRole("button", { name: "Close step details" }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // 4e. The drawer sets the earliest start, and the draft carries it to the other page.
   await step(page, "warm-cup").click();
   const fields = page.getByRole("complementary", { name: "Step details" });
   const earliest = fields.getByLabel("Earliest start, seconds", {
@@ -294,7 +274,6 @@ async (page) => {
     .locator('[data-draft-status="synced"]')
     .waitFor({ timeout: 15_000 });
 
-  // 5. Decline changes nothing.
   await propose(
     page,
     warm("rest-milk", "Rest the milk"),
@@ -312,7 +291,6 @@ async (page) => {
     (await step(page, "rest-milk").count()) === 0,
   );
 
-  // 6. The other person changes the same step during a review. Their work wins.
   await propose(
     page,
     [
@@ -353,8 +331,6 @@ async (page) => {
     .waitFor({ timeout: 15_000 });
   await page.screenshot({ path: `${ARTIFACTS}/04-person-wins.png` });
 
-  // 7. A decision that rejects is a finding. Ask the agent puts words in the chat box,
-  //    and the person sends them.
   await other
     .getByRole("complementary", { name: "Step details" })
     .getByRole("button", { name: "Close step details" })
@@ -412,7 +388,6 @@ async (page) => {
     words,
   );
 
-  // A person's own words from the canvas reach the chat box as a draft. No turn starts.
   await other.route("**/chat-page", (route) =>
     route.fulfill({ contentType: "text/html", body: "<p>Chat</p>" }),
   );
@@ -420,7 +395,6 @@ async (page) => {
     .getByRole("textbox", { name: "Tell the agent what to change" })
     .fill("Shorten the longest wait");
   await other.keyboard.press("Enter");
-  // The draft's own address names the chat page too, so match the path.
   await other.waitForURL((url) => url.pathname === "/chat-page");
   const asked = await other.evaluate(() =>
     sessionStorage.getItem("connector-chat-draft:/chat-page"),

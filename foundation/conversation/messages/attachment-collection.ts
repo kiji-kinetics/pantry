@@ -21,26 +21,8 @@ import {
 } from "@kiji-kinetics/agent/messages/attachment-reachability";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { assertNever } from "@kiji-kinetics/std";
-/**
- * The scheduled attachment collection pass.
- *
- * Runs from the Worker's cron. Each pass takes a bounded number of active
- * organisations whose last collection is older than the interval. One list of
- * the organisation's attachments comes first: with no object past the grace
- * period, the pass asks no actor. Otherwise it asks every live Case and
- * Session actor which attachment objects it still names, adds retained fork
- * references from D1, and hands the union to the collector. The receipt — deletions, or the reason nothing
- * was deleted — is written to R2 outside the attachment prefix, and the
- * latest one is what paces the next pass. No D1 schema is involved.
- *
- * Deletion needs a complete inventory. An organisation whose registry holds a
- * reserved, exporting, or quarantined actor, or whose actor does not answer,
- * is skipped whole and the receipt says why; a retired actor is superseded by
- * its successor and contributes nothing.
- */
 
 export const ATTACHMENT_COLLECTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
-/** Younger objects are kept regardless: in-flight staging, a trigger being written. */
 export const ATTACHMENT_COLLECTION_GRACE_MS = 24 * 60 * 60 * 1_000;
 const ATTACHMENT_COLLECTION_ORGANISATIONS_PER_PASS = 4;
 
@@ -50,7 +32,6 @@ type OrganisationAttachmentCollectionOutcome =
       readonly receipt: AttachmentCollectionReceipt;
     }
   | {
-      /** One list found no object past the grace period: no inventory. */
       readonly kind: "nothing_old";
     }
   | {
@@ -71,7 +52,6 @@ type OrganisationAttachmentCollectionOutcome =
       readonly actors: readonly string[];
     };
 
-/** What is written beside the organisation's attachments after each pass. */
 type OrganisationAttachmentCollectionRecord = {
   readonly schemaVersion: "plan37.attachment-collection-pass.v1";
   readonly organisationId: OrganisationId;
@@ -93,9 +73,6 @@ export async function collectOrganisationAttachments(input: {
       reason: "organisation_placement_conflict",
       actors: [],
     };
-  // One list first. With no object past the grace period, nothing can be
-  // deleted, so no Case or Session Actor is woken for an inventory. A list
-  // that fails leaves the decision to the collection, which reports it.
   const pastGrace = await hasAttachmentsPastGrace({
     archive: input.archive,
     organisationId: input.scope.organisationId,
@@ -155,7 +132,6 @@ export async function collectOrganisationAttachments(input: {
     try {
       keys = await reachableKeysOf(input.namespaces, entry);
     } catch {
-      // Silence is not an inventory.
       return {
         kind: "skipped",
         reason: "actor_unreachable",
@@ -189,11 +165,6 @@ export async function collectOrganisationAttachments(input: {
   return organisationCollectionErrorOutcome(collected.error);
 }
 
-/**
- * Other daily work of one Organisation. It runs in the Organisation's daily
- * pass after the collection, so that no other cron wakes an idle
- * Organisation. A step that has nothing to do writes nothing.
- */
 export type OrganisationDailyStep = (
   env: Env,
   scope: OrganisationExecutionScope,
@@ -251,10 +222,6 @@ export async function runAttachmentCollection(
   }
 }
 
-/**
- * The daily pass of one Organisation: the attachment collection, its record,
- * which paces the next pass, and then each daily step.
- */
 export async function runOrganisationDailyPass(
   input: Readonly<{
     env: Env;
@@ -298,7 +265,6 @@ export async function runOrganisationDailyPass(
     });
   }
 
-  // A step writes only in the active placement of the Organisation.
   if (!(await scope.isActive())) return;
   for (const step of input.dailySteps) {
     try {
@@ -394,7 +360,6 @@ async function readLatestRecord(
 
     return isAttachmentCollectionRecord(parsed) ? parsed : null;
   } catch {
-    // An unreadable record paces nothing: the organisation is simply due.
     return null;
   }
 }

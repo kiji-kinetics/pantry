@@ -17,12 +17,6 @@ type GmailInferenceEligibility =
       readonly reviewExpiresAt: number;
     };
 
-/**
- * Recheck the exact pinned model at dispatch. Mail goes to the model only
- * while Kiji's review of the route stands (`gmail-model-reviews.ts`) and
- * an owner or admin accepted that review's terms: a new provider or model,
- * new terms, an ended review or a withdrawn acceptance blocks it.
- */
 export async function readGmailInferenceEligibility(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -72,13 +66,6 @@ export async function readGmailInferenceEligibility(input: {
   };
 }
 
-/**
- * The acceptance of one review, written in the batch of the mutation's
- * receipt and after it: it is written only when the receipt is.
- * `consentReference` is that receipt, and `consentedBy` the person who
- * accepted. A new acceptance of the same route replaces the earlier one and
- * ends its withdrawal.
- */
 export function prepareGmailModelConsentAfterReceipt(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -128,11 +115,6 @@ export function prepareGmailModelConsentAfterReceipt(
     );
 }
 
-/**
- * Withdraws each acceptance of the Organisation once none of its mailboxes
- * is on: the next Turn on asks again. While another mailbox stays on, its
- * acceptance stands. A run that finds nothing to withdraw writes nothing.
- */
 export async function withdrawGmailModelConsentsWhenNoMailboxIsOn(
   input: Readonly<{
     db: OrganisationDatabase;

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
@@ -254,7 +253,6 @@ async function verifiesAndRevokes(): Promise<void> {
     }),
   ).toEqual({ ok: true, value: { revision: 2 } });
   expect(await resolve(f)).toMatchObject({ ok: false });
-  // A replay describes the prior decision; it never reinstates verification.
   expect(await publish(f)).toEqual({ ok: true, value: { revision: 1 } });
   expect(await resolve(f)).toMatchObject({ ok: false });
 }

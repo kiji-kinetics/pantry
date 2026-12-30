@@ -240,7 +240,6 @@ export function recoverInterruptedInboxResponses(
   sql: SqlStorage,
   now: number,
 ): void {
-  // A draft POST may have succeeded without a receipt. Recovery never repeats it.
   for (const row of sql.exec<{ body: string }>(
     "SELECT body FROM mail_response_owner WHERE phase = 'processing'",
   )) {

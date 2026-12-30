@@ -70,18 +70,6 @@ import {
 } from "./organisation-fixture";
 import { openRouterText } from "./slack-journey-support";
 
-/**
- * Plan 82 Phase 1: the Platform side of Portal voice control, with a real
- * chat turn. A manager enrolls a shop Mac, and the Mac places its private
- * address in DNS. A member's device gets a grant that the Mac can check alone.
- * When the Mac does not answer, the device posts the command to the fallback,
- * and Whisper on Workers AI returns the text. The text enters the chat as a
- * spoken command, and the agent receives one message. The Organisation then
- * turns voice off: while a grant is still valid, nothing reaches the agent or
- * Workers AI. Revocation removes the Mac's names and stops its credential.
- *
- * The fake Workers AI and the fake DNS API only record and answer.
- */
 it(
   "enrolls a Mac, sends a fallback command to one chat turn, and stops at the off switch",
   voiceControlJourney,
@@ -237,7 +225,6 @@ function voicePath(user: Member, tail: string): string {
   return `/v1/control/organisations/${user.organisationId}/voice/${tail}`;
 }
 
-/** A tab from before the Japanese commands names no language. */
 function sendAudio(
   user: Member,
   audio: Uint8Array,
@@ -258,7 +245,6 @@ function sendAudio(
   );
 }
 
-/** The Worker's 15-minute cron trigger, with every job that it starts. */
 async function runFifteenMinuteJobs(): Promise<void> {
   const context = createExecutionContext();
   gateway.scheduled(
@@ -283,11 +269,6 @@ function heartbeat(
   });
 }
 
-/**
- * Plan 82C Phase 2: a manager chooses the Mac's speech engine among the ones
- * that its service reports, and the Mac reads the choice in its heartbeat
- * answer. A viewer cannot choose. The Mac ends on Whisper.
- */
 async function engineChoiceSteps(
   fixture: Awaited<ReturnType<typeof installMemoryFixture>>,
   macId: string,
@@ -321,7 +302,6 @@ async function engineChoiceSteps(
   const QWEN3 = "qwen3-asr-1.7b";
   const WHISPER = "whisper-large-v3-turbo";
 
-  // A service from before Phase 2 runs only its engine, so it has no choice.
   expect(await listMac()).toMatchObject({
     engines: [WHISPER],
     engineChoice: WHISPER,
@@ -334,8 +314,6 @@ async function engineChoiceSteps(
   expect(await beat(WHISPER, [WHISPER, QWEN3])).toBe(WHISPER);
   expect(await listMac()).toMatchObject({ engines: [WHISPER, QWEN3] });
 
-  // Only an owner or an admin chooses. An engine that Pantry does not know is
-  // refused.
   await expectError(
     post(fixture.viewer, enginePath(fixture.viewer), { engine: QWEN3 }),
     404,
@@ -349,7 +327,6 @@ async function engineChoiceSteps(
   const chosen = await post(owner, enginePath(owner), { engine: QWEN3 });
   expect(chosen.status, await chosen.clone().text()).toBe(200);
 
-  // The Mac reads the choice, keeps Whisper while its files come, then changes.
   expect(await beat(WHISPER, [WHISPER, QWEN3])).toBe(QWEN3);
   expect(await listMac()).toMatchObject({
     engine: WHISPER,
@@ -358,7 +335,6 @@ async function engineChoiceSteps(
   expect(await beat(QWEN3, [WHISPER, QWEN3])).toBe(QWEN3);
   expect(await listMac()).toMatchObject({ engine: QWEN3, engineChoice: QWEN3 });
 
-  // The manager changes back. The steps after this one use Whisper.
   expect(
     (await post(owner, enginePath(owner), { engine: WHISPER })).status,
   ).toBe(200);
@@ -424,10 +400,6 @@ async function verifyGrant(
   >;
 }
 
-/**
- * Spoken confirmation (Plan 82 Phase 3): only the exact words confirm one
- * card, one time, for the member who holds the phrase.
- */
 async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
   const fixture = await installMemoryFixture();
   const owner = fixture.author;
@@ -467,8 +439,6 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
   );
   expect((await issue(owner)).phrase).toBe(phrase);
 
-  // Whisper's other ways to write the same words are the same phrase. These
-  // near misses, in the bench's four kinds, are not.
   const words = phrase.split(" ");
   const digit = (word: string) =>
     ({ three: "3", five: "5", six: "6", seven: "7", nine: "9" })[word];
@@ -498,7 +468,6 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
     ],
   });
 
-  // Five refusals spend a phrase, so a guess cannot go on against one phrase.
   const again = { kind: "slack_draft", id: "draft_spent" };
   const issueAgain = async () => {
     const issued = await post(owner, voicePath(owner, "confirmations"), {
@@ -508,7 +477,6 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
     return ((await issued.json()) as { phrase: string }).phrase;
   };
   const first = await issueAgain();
-  // Another member's phrase is theirs alone.
   const otherPhrase = await issue(other);
   expect(await check(owner, otherPhrase.phrase)).toEqual({
     outcome: "refused",
@@ -518,7 +486,6 @@ async function voiceConfirmationJourney(_test: TestContext): Promise<void> {
     await check(owner, "send message");
   expect(await check(owner, first)).toEqual({ outcome: "refused" });
 
-  // The off switch also stops a spoken confirmation.
   await setVoicePolicy(owner, "disabled");
   await expectError(
     post(owner, voicePath(owner, "confirmations/check"), {
@@ -551,7 +518,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   );
   await setVoicePolicy(owner, "enabled");
 
-  // 1. A manager starts the enrollment. A viewer cannot.
   await expectError(
     post(fixture.viewer, voicePath(fixture.viewer, "macs"), {}),
     404,
@@ -562,7 +528,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   const enrollment = await json(started);
   const macId = String(enrollment.macId);
 
-  // 2. The code works one time, and only the right code works.
   const attempt = {
     organisationId: owner.organisationId,
     macId,
@@ -593,13 +558,11 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     "voice_mac_refused",
   );
 
-  // 3. A shop with no heartbeat has no Mac that answers: the device falls back.
   const before = await post(owner, voicePath(owner, "grants"), {
     deviceId: DEVICE,
   });
   expect(await json(before)).toEqual({ mac: null });
 
-  // 4. The credential cannot place a public address under a Pantry name.
   await expectError(
     heartbeat(credential, "93.184.216.34"),
     400,
@@ -616,7 +579,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
       proxied: false,
     },
   ]);
-  // A Mac from before Plan 82C reports no engine. It runs Whisper.
   const listed = await json(
     await exports.default.fetch(
       `https://localhost${voicePath(owner, "macs")}`,
@@ -628,14 +590,12 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   expect(listed.macs).toMatchObject([
     { macId, engine: "whisper-large-v3-turbo" },
   ]);
-  // A new address moves the same record.
   expect((await heartbeat(credential, "192.168.1.31")).status).toBe(200);
   expect(records.filter((record) => record.type === "A")).toMatchObject([
     { content: "192.168.1.31" },
   ]);
   await engineChoiceSteps(fixture, macId, credential);
 
-  // 5. The certificate challenge is one TXT record that the Mac can remove.
   const value = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   expect(
     (
@@ -653,7 +613,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   ).toBe(200);
   expect(records.filter((record) => record.type === "TXT")).toEqual([]);
 
-  // 6. The Mac can check the grant with its own key, and only for this member.
   await expectError(
     post(fixture.viewer, voicePath(fixture.viewer, "grants"), {
       deviceId: DEVICE,
@@ -661,9 +620,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     404,
     "organisation_role_insufficient",
   );
-  // An operator gives the short commands of the bench, so an operator gets a
-  // grant and the names. An operator has no chat: no phrase, and no Mac to
-  // manage.
   const operatorClient = await commerceClient(
     `voice-operator-${crypto.randomUUID()}`,
   );
@@ -678,7 +634,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     }),
   );
   if (!isRecord(operatorGrant.mac)) throw new Error("No Mac for the operator");
-  // The grant is the operator's own, for the operator's device.
   const operatorClaims = await verifyGrant(
     String(operatorGrant.mac.grant),
     String(mac.grantKey),
@@ -711,7 +666,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     "organisation_role_insufficient",
   );
   expect(ai.calls).toHaveLength(0);
-  // The names of the Portal's text check go to members who may use voice.
   await expectError(
     exports.default.fetch(
       `https://localhost${voicePath(fixture.viewer, "vocabulary")}`,
@@ -720,8 +674,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     404,
     "organisation_role_insufficient",
   );
-  // This shop has no Commerce merchant yet. The Mac and the Portal still get
-  // the agent's names, so the Mac does not ask again at each heartbeat.
   const macVocabulary = await voiceMacRequest(credential, "vocabulary", "GET");
   expect(macVocabulary.status, await macVocabulary.clone().text()).toBe(200);
   expect(await json(macVocabulary)).toEqual({ terms: ["Sous Chef", "Pantry"] });
@@ -747,7 +699,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     deviceId: DEVICE,
     macId,
   });
-  // The grant and the Mac's credential have no authority at the Platform.
   for (const token of [String(granted.mac.grant), credential])
     expect(
       (
@@ -760,8 +711,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
       ).status,
     ).toBe(401);
 
-  // 7. The fallback: exact audio to Whisper, in English for a device that
-  // names no language, and no bad audio.
   const audio = wav(3);
   const heard = await sendAudio(owner, audio);
   expect(heard.status, await heard.clone().text()).toBe(200);
@@ -779,13 +728,11 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   );
   expect(ai.calls).toHaveLength(1);
 
-  // 8. Workers AI fails: a typed refusal, and the member's next call still runs.
   ai.answer = () => Promise.reject(new Error("provider down"));
   await expectError(sendAudio(owner, wav(1)), 503, "transcription_unavailable");
   ai.answer = () => Promise.resolve({ text: SPOKEN });
   expect((await sendAudio(owner, wav(1))).status).toBe(200);
 
-  // 9. One request at a time on one device. Another device is not held.
   const release = Promise.withResolvers<Readonly<{ text: string }>>();
   ai.answer = () => release.promise;
   const held = sendAudio(owner, wav(1));
@@ -798,7 +745,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   release.resolve({ text: SPOKEN });
   expect((await held).status).toBe(200);
 
-  // 10. Each billed second is recorded, with no audio and no transcript.
   const database = (
     await requireOrganisationExecutionScope(env, owner.organisationId)
   ).database;
@@ -811,14 +757,12 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     .first<{ calls: number; billed: number }>();
   expect(usage).toEqual({ calls: 5, billed: 6000 });
 
-  // 11. The sixty-first command in ten minutes is refused before Workers AI.
   for (let sent = usage?.calls ?? 0; sent < VOICE_REQUEST_LIMIT; sent += 1)
     expect((await sendAudio(owner, wav(0.1))).status).toBe(200);
   const calls = ai.calls.length;
   await expectError(sendAudio(owner, wav(1)), 429, "rate_limited");
   expect(ai.calls).toHaveLength(calls);
 
-  // 12. The transcript enters the chat as one spoken command.
   const conversationId = newConversationId();
   await createConversation(owner, conversationId, fixture.route);
   const chatPath = controlPaths(owner.organisationId).chat;
@@ -877,8 +821,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     ]),
   });
 
-  // An operator's speech becomes text, for a short command of the bench. It
-  // enters no chat: the chat refuses the operator, and no model runs.
   const operatorHeard = await sendAudio(operator, wav(1), OPERATOR_DEVICE);
   expect(operatorHeard.status, await operatorHeard.clone().text()).toBe(200);
   expect(await json(operatorHeard)).toEqual({ text: SPOKEN, audioSeconds: 1 });
@@ -897,9 +839,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   );
   expect(modelRequests).toHaveLength(1);
 
-  // A baker whose device takes Japanese commands: Whisper hears Japanese, and
-  // the Japanese text comes back. A language that voice does not take is
-  // refused before Workers AI. A device that names English gets English.
   ai.answer = () => Promise.resolve({ text: SPOKEN_JAPANESE });
   const beforeJapanese = ai.calls.length;
   const japaneseHeard = await sendAudio(
@@ -927,7 +866,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   ).toBe(200);
   expect(ai.calls.at(-1)).toMatchObject({ language: "en" });
 
-  // 13. The off switch: the grant stays valid at the Mac, and nothing else runs.
   await setVoicePolicy(owner, "disabled");
   const aiCalls = ai.calls.length;
   await expectError(
@@ -957,7 +895,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     ),
   ).toHaveLength(1);
 
-  // 14. Typed text does not depend on the voice capability.
   const typed = await post(owner, chatPath, command("request_typed"));
   expect(typed.status, await typed.clone().text()).toBe(200);
   await expect
@@ -965,7 +902,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     .toBe("ready");
   expect(modelRequests).toHaveLength(2);
 
-  // A spoken command that arrives during a turn keeps its mark in the chat.
   await setVoicePolicy(owner, "enabled");
   hold = Promise.withResolvers<void>();
   const running = await post(owner, chatPath, command("request_running"));
@@ -997,9 +933,6 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     ]),
   });
 
-  // 15. Revocation stops the Mac's credential at once. DNS is down, so the
-  // Mac's name keeps its private address until the next 15-minute run. The
-  // operator's log names the refused DNS call, and never the token.
   dnsDown = true;
   const warnings = vi.spyOn(console, "warn");
   const revoked = await post(
@@ -1039,24 +972,12 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   ).toEqual({ mac: null });
 }
 
-/**
- * The vocabulary holds the names that a baker says and every member may read:
- * the menu, the recipes, the stock items and the confirmed devices. The Mac,
- * the fallback and the Portal's text check read the same list, and the
- * fallback's engine rule drops the segments that Whisper invents on noise, as
- * the Mac's does. The Portal journey (`scripts/shop-voice/portal-browser.cjs`)
- * proves that the text check drops the names read back (Plan 82C D1).
- */
 it(
   "gives the Mac, the fallback and the Portal the same shop names, and drops noise on the fallback",
   vocabularyJourney,
   180_000,
 );
 
-/**
- * An Organisation ends with DNS down. Its Mac stops at once, and the purge waits
- * for the names, because it deletes the only rows that name them.
- */
 async function organisationEndJourney(_test: TestContext): Promise<void> {
   const fixture = await installMemoryFixture();
   const owner = fixture.author;
@@ -1125,7 +1046,6 @@ async function organisationEndJourney(_test: TestContext): Promise<void> {
     };
   };
 
-  // 1. The owner archives the Organisation while DNS is down. The Mac stops anyway.
   dnsDown = true;
   const archived = await archiveOrganisation({
     identityDatabase: env.DB,
@@ -1145,7 +1065,6 @@ async function organisationEndJourney(_test: TestContext): Promise<void> {
   expect((await heartbeat(credential, "192.168.1.21")).status).toBe(401);
   expect(records).toHaveLength(1);
 
-  // 2. The purge cannot remove the name, so it keeps the rows that name it.
   const deleted = await deleteArchivedOrganisation({
     directory: env.DB,
     execution: await requireOrganisationExecutionScope(
@@ -1163,7 +1082,6 @@ async function organisationEndJourney(_test: TestContext): Promise<void> {
   expect(await voiceRows()).toBe(rowsBefore);
   expect(records).toHaveLength(1);
 
-  // 3. DNS returns. The next run removes the name and purges the voice rows.
   dnsDown = false;
   await runScheduledOnboardingReconciliation(env, blockedAt + 15 * 60_000);
   expect(records).toEqual([]);
@@ -1199,7 +1117,6 @@ async function vocabularyJourney(): Promise<void> {
   });
   if (!provisioned.ok) throw new Error("The demo merchant was not provisioned");
   await activateOrganisation(organisationId);
-  // A gateway finds two devices. A person confirms one, and the other waits.
   const gatewayStart = await startGateway(
     organisationId,
     owner.session,
@@ -1255,7 +1172,6 @@ async function vocabularyJourney(): Promise<void> {
   if (!Array.isArray(terms)) throw new Error("No terms");
   expect(terms.length).toBeLessThanOrEqual(60);
   expect(terms[0]).toBe("Sous Chef");
-  // A menu item, a recipe, a stock item and the confirmed device.
   expect(terms).toEqual(
     expect.arrayContaining([
       "Taro Milk Tea",
@@ -1280,8 +1196,6 @@ async function vocabularyJourney(): Promise<void> {
   expect(heard.status, await heard.clone().text()).toBe(200);
   expect(ai.calls[0]?.initial_prompt).toBe(terms.join(", "));
 
-  // Whisper returns the command and words that it invented on the noise after
-  // it. Only the command reaches the person.
   ai.answer = () =>
     Promise.resolve({
       text: ` ${SPOKEN} Matcha Tea, Matcha Tea.`,
@@ -1298,7 +1212,6 @@ async function vocabularyJourney(): Promise<void> {
   expect(mixed.status, await mixed.clone().text()).toBe(200);
   expect((await json(mixed)).text).toBe(SPOKEN);
 
-  // Noise alone gives an empty text, so the Portal sends nothing.
   ai.answer = () =>
     Promise.resolve({
       text: " Black sesame, black sesame, black sesame, black sesame.",

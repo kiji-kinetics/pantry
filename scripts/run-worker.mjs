@@ -50,13 +50,6 @@ if (extra.some(isTargetOverride)) {
   );
 }
 const root = resolve(import.meta.dirname, "..");
-// A Portal build without the shop gateway builds ships an installer that fails
-// on every shop computer, so a production upload refuses it (Plan 85). It also
-// refuses gateway builds whose record names other gateway source than the
-// release, because they would ship an old gateway. A
-// Portal build without a Kitchen physics bundle of a manifest, or with a
-// changed file, cannot resume a saved run, so the upload refuses it too
-// (Refactor 16, step 9B).
 if (
   service === "platform" &&
   operation === "deploy" &&
@@ -66,10 +59,6 @@ if (
   requireGatewayBuilds(resolve(root, "apps/portal/dist/shop-gateway"));
   await requirePhysicsBundles(resolve(root, "apps/portal/dist"));
 }
-// The image of the Kitchen simulation container (Plan 107, Phase 4) takes the
-// job server and the model files of the runner from a staged folder. A deploy
-// stages it from the commit that it deploys. A local run stages it when the
-// model files are there; without them only the container cannot build.
 if (service === "platform" && (operation === "deploy" || operation === "dev")) {
   try {
     await stageSimulationImage();
@@ -78,7 +67,6 @@ if (service === "platform" && (operation === "deploy" || operation === "dev")) {
     console.warn(`The simulation image is not staged: ${error.message}`);
   }
 }
-// The engine serves the script of the payment frame (Plan 98) as an asset.
 if (service === "commerce" && (operation === "dev" || operation === "deploy")) {
   const built = spawnSync(
     "pnpm",
@@ -111,7 +99,6 @@ switch (operation) {
     commands = config.d1_databases.map(databaseMigrationCommand);
     break;
   case "schema":
-    // check-d1-schema.mjs compares each bound database with its baseline.
     commands = [];
     break;
   case "deploy":
@@ -155,13 +142,6 @@ function runWrangler(args) {
   return result.status ?? 1;
 }
 
-/**
- * The platform Worker binds the class of the Code Mode sandbox Worker, the
- * model exit Worker and the ChatGPT exit Worker by name. Local development
- * runs the four Workers in one process: the first configuration is the Worker
- * that answers requests. Without the ChatGPT exit Worker, every turn on the
- * ChatGPT subscription route fails with a 503.
- */
 function boundWorkerDevelopmentConfigs() {
   if (service !== "platform") return [];
   readCodeModeSandboxEnvironment(environment);

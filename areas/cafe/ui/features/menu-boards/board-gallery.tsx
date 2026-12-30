@@ -17,21 +17,6 @@ import { SHOP_PLACES, SHOP_PLACE_MESSAGES, ShopPlaceStage, type ShopPlace } from
 import "./start-board.css";
 import "./board-gallery.css";
 
-/**
- * The home of Menu Designer (Plan 40B, board removal): every design of the
- * shop on one sheet. It shows when no board is open, and over an open board
- * when the address names the gallery. Each board has a picture, its name,
- * its screens and its publication, and a press opens it in the editor. The
- * QR order page is a design too: its card opens its step of the start. Below
- * the designs, each place of the shop starts a new design. An owner or admin
- * deletes a board that no screen shows, and restores it from "Deleted menus"
- * on the same sheet.
- *
- * "Delete" here is the archive of the server: the board leaves the list, the
- * editor and the screen picker, and nothing is destroyed, so Restore brings
- * it back with its draft, versions, comments and releases.
- */
-
 export type ArchivedBoard = Readonly<{ boardId: string; title: string; archivedAt: number }>;
 
 export function parseArchivedBoards(raw: unknown): readonly ArchivedBoard[] {
@@ -43,7 +28,6 @@ export function parseArchivedBoards(raw: unknown): readonly ArchivedBoard[] {
       : []);
 }
 
-/** The active boards that a shop can have (`BOARD_LIMIT` on the server). */
 const BOARD_LIMIT = 12;
 
 const MESSAGES = defineMessages({
@@ -132,7 +116,6 @@ function refusalMessage(error: unknown, messages: Messages): string {
   }
 }
 
-/** A kind of design, for the filter: a board for a menu or for pickup codes, or the order page. */
 type DesignKind = "menu" | "pickup" | "order";
 
 function boardKind(board: MenuBoardSummary): "menu" | "pickup" {
@@ -143,18 +126,13 @@ export function BoardGallery(props: Readonly<{
   organisationId: string;
   boards: readonly MenuBoardSummary[];
   archived: readonly ArchivedBoard[];
-  /** The board that the editor shows under the sheet. */
   openBoardId: string | null;
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
-  /** The buttons that open the Menu Designer sheets: the sheet covers the board list. */
   menuLinks?: React.ReactNode;
   onOpen: (boardId: string) => void;
-  /** Starts a new design: at the shop floor, or at the step of a place. */
   onNewDesign: (place: ShopPlace | null) => void;
-  /** Back to the open board, or to the start with no board; null when the home is the page. */
   onClose: (() => void) | null;
-  /** Reads the boards again after a delete or a restore. */
   onChanged: () => Promise<void>;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -163,17 +141,14 @@ export function BoardGallery(props: Readonly<{
   const places = useMessages(SHOP_PLACE_MESSAGES);
   const [filter, setFilter] = React.useState<DesignKind | null>(null);
   const kinds = new Set(props.boards.map(boardKind));
-  // The filter helps only a shop with both kinds of board.
   const filters: readonly DesignKind[] = kinds.size > 1 ? ["menu", "pickup", "order"] : [];
   const shown = props.boards.filter((board) => filter === null || boardKind(board) === filter);
   const orderUrl = props.facts?.orderUrl ?? null;
-  // One write for each board at a time; the boards are read again after it.
   const change = useMutation(
     (archived: boolean, idempotencyKey: string, boardId: string) =>
       setBoardArchived(props.organisationId, boardId, archived, idempotencyKey),
     props.onChanged,
   );
-  // Where the shop serves its images, for a board with an image.
   const { mediaBase } = useShopImages(props.organisationId);
   const picture = (boardId: string, revision: number | null): React.ReactNode => <BoardPicture
     key={`${boardId}:${revision ?? "archived"}`}
@@ -307,7 +282,6 @@ export function BoardGallery(props: Readonly<{
   </div>;
 }
 
-/** Whether the screens show the board's newest draft, an older one, or none. */
 function publicationState(board: MenuBoardSummary): "published" | "changed" | "draft" {
   if (board.release === null) return "draft";
   return board.release.documentRevision === board.documentRevision ? "published" : "changed";
@@ -328,7 +302,6 @@ function day(at: number): string {
   return new Date(at).toLocaleDateString(portalLocale(), { day: "numeric", month: "short" });
 }
 
-/** A small picture of a board's draft, as the editor's preview draws it. */
 function BoardPicture(props: Readonly<{
   organisationId: string;
   boardId: string;

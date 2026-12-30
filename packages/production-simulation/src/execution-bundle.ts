@@ -16,22 +16,8 @@ import {
 import { err, ok, type Result } from "./result.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * An execution bundle: the engine and adapter build, and the controller
- * runtime it drives, kept together under one identity. A saved run names the
- * bundle that made it. A host of that bundle restores the checkpoints of the
- * save. A host of another bundle never reads those checkpoints: it runs the
- * inputs of the save again (`replay.ts`).
- */
-
 export const EXECUTION_MANIFEST_SCHEMA_VERSION = 1;
-/**
- * The operations a host calls on an engine module. Version 7 added
- * parametric robot/station cell definitions, oven shelf selection,
- * externalized pour-over/espresso recipes, and data-driven robots/appliances.
- */
 export const HOST_PROTOCOL_VERSION = 7;
-/** Version 2 added the rest observation a settled hold is entered from. */
 export const CELL_CHECKPOINT_SCHEMA_VERSION = 4;
 
 export type RetainedFile = Readonly<{
@@ -42,11 +28,8 @@ export type RetainedFile = Readonly<{
 
 export type ExecutionManifest = Readonly<{
   schemaVersion: typeof EXECUTION_MANIFEST_SCHEMA_VERSION;
-  /** Its `id` is the digest of everything else in this manifest. */
   bundle: ExecutionBundle;
-  /** The engine, host loop and adapter as one module. */
   engine: RetainedFile;
-  /** The controller's runtime bundle, by its own identity and files. */
   runtime: Readonly<{ id: Sha256Hex; files: readonly RetainedFile[] }>;
 }>;
 
@@ -69,10 +52,6 @@ async function contentIdentity(content: Content): Promise<Sha256Hex> {
   return digest.value;
 }
 
-/**
- * Names a bundle by its contents. The engine's hash is its retained file's,
- * so the identity binds the exact engine and runtime bytes together.
- */
 export async function executionManifest(
   identity: Omit<ExecutionBundle, "id" | "engineHash">,
   engine: RetainedFile,
@@ -104,7 +83,6 @@ function parseFile(raw: unknown): RetainedFile | null {
     return null;
   const sha256 = digestAt(raw, "sha256");
   const { file, byteLength } = raw;
-  // A retained file is named, never addressed by a path or a URL.
   return sha256 !== null &&
     typeof file === "string" &&
     /^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(file) &&
@@ -113,7 +91,6 @@ function parseFile(raw: unknown): RetainedFile | null {
     : null;
 }
 
-/** A saved run's claim of the bundle it resumes through. */
 export function parseExecutionBundle(raw: unknown): ExecutionBundle | null {
   if (
     !isRecord(raw) ||
@@ -156,7 +133,6 @@ export function parseExecutionBundle(raw: unknown): ExecutionBundle | null {
     : null;
 }
 
-/** Reads a retained manifest and checks that its identity is its content. */
 export async function parseExecutionManifest(
   raw: unknown,
 ): Promise<Result<ExecutionManifest, ManifestProblem>> {
@@ -204,7 +180,6 @@ export async function parseExecutionManifest(
   });
 }
 
-/** What a host finds where a retained file should be, or null for nothing. */
 export type RetainedMeasure = (
   manifest: ExecutionManifest,
   file: RetainedFile,
@@ -219,11 +194,6 @@ export type ResolveProblem =
   | Readonly<{ code: "file_missing"; file: string }>
   | Readonly<{ code: "file_altered"; file: string }>;
 
-/**
- * Finds the retained bundle a saved run names and checks that every one of
- * its files is present and unaltered. Only the exact bundle resolves: a
- * newer build, another backend or an edited file never substitutes.
- */
 export async function resolveExecution(
   saved: ExecutionBundle,
   backend: ExecutionBackend,

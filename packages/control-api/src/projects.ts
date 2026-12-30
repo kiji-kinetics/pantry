@@ -10,7 +10,6 @@ import {
 } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// A chat's Project is its Case's Project. The revision is that association's.
 export type ChatPlacement = Readonly<{
   projectId: ProjectId;
   membershipRevision: number;
@@ -64,8 +63,6 @@ export type Project = ProjectContent &
 
 export type ProjectDirectory = Readonly<{
   revision: number;
-  // Where a member's work goes when they name no Project. They may not be
-  // able to open it: `projects` lists only the Projects they can.
   defaultProjectId: ProjectId;
   projects: readonly Project[];
   placements: readonly Readonly<{
@@ -75,8 +72,6 @@ export type ProjectDirectory = Readonly<{
   }>[];
 }>;
 
-// General Project commands. They are fenced by the Project's own revisions and
-// answered from a receipt, so they need no chat directory.
 export type ProjectCommand =
   | Readonly<{
       kind: "create_project";
@@ -98,7 +93,6 @@ export type ProjectCommand =
       expectedProjectRevision: number;
       expectedAccessRevision: number;
     }>
-  // Later work with no named Project goes to this one. Cases already filed stay where they are.
   | Readonly<{
       kind: "set_default_project";
       operationId: string;
@@ -120,13 +114,11 @@ export type ProjectCommandResult =
         | "project_operation_conflict";
     }>;
 
-// What a member may see of the Organisation's Projects.
 export type ProjectCatalogue = Readonly<{
   defaultProject: Readonly<{ projectId: ProjectId; revision: number }>;
   projects: readonly Project[];
 }>;
 
-// A member's own sidebar: Project order and the position of their chats.
 export type ChatDirectoryCommand =
   | Readonly<{
       kind: "set_project_placement";
@@ -154,7 +146,6 @@ export type ChatDirectoryResult =
         | "chat_directory_conflict"
         | "chat_destination_unavailable"
         | "chat_running"
-        // A failed turn awaits its retry, or messages are queued.
         | "chat_work_unfinished"
         | "chat_not_found"
         | "chat_operation_conflict";
@@ -170,7 +161,6 @@ export type CaseOriginKind =
   | "inbox_assistant"
   | "commerce_approval";
 
-// One Case's Project, as its reader may see it.
 export type CaseProjectView = Readonly<{
   caseId: string;
   projectId: ProjectId;
@@ -178,12 +168,9 @@ export type CaseProjectView = Readonly<{
   origin: CaseOriginKind;
 }>;
 
-// A Case filed in a Project, as one reader may list it. It carries no title or
-// preview: those belong to the Case's source and its own access rules.
 export type ProjectCaseEntry = CaseProjectView &
   Readonly<{
     filedAt: number;
-    // The chat that presents the Case, when the reader may open it.
     conversationId: ConversationId | null;
   }>;
 
@@ -198,8 +185,6 @@ export type CaseProjectResult =
   | Readonly<{
       kind: "accepted";
       placement: CaseProjectView;
-      // A move grants the handling agent nothing. No agent holds Project
-      // access yet, so the Case runs without the destination's context.
       agentProjectContext: "none";
     }>
   | Readonly<{
@@ -208,8 +193,6 @@ export type CaseProjectResult =
         | "case_not_found"
         | "case_project_conflict"
         | "case_running"
-        // The chat that presents the Case has a failed turn awaiting its
-        // retry, or queued messages.
         | "case_work_unfinished"
         | "case_destination_unavailable"
         | "case_move_requires_audience_review"

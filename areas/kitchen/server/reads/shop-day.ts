@@ -15,7 +15,6 @@ import type { ShopDayView } from "@kiji-kinetics/kitchen-control-api";
 import { Type } from "typebox";
 import { readShopDayView } from "../bakes/shop-day";
 
-/** The most lines of one list of the day. */
 const LINES = 200;
 
 const MONEY = Type.Object({
@@ -24,7 +23,6 @@ const MONEY = Type.Object({
 });
 const CHANNEL = oneOf(["counter", "online", "marketplace", "agent"]);
 const WINDOW = Type.Object({ start: ISO_TIME, end: ISO_TIME });
-/** `card`, `konbini`, `felica`, and so on; null when it is not known. */
 const METHOD = { provider: orNull(CODE_WORD), method: orNull(CODE_WORD) };
 const TENDER = {
   tender: oneOf(["cash", "bank_transfer", "stored_value", "provider"]),
@@ -57,7 +55,6 @@ const SUMMARY = Type.Object({
   refunds: lines({
     ...TENDER,
     channel: CHANNEL,
-    /** Null when the order has lines at several rates. */
     ratePercent: orNull(Type.Integer()),
     amount: MONEY,
     tax: MONEY,
@@ -76,12 +73,10 @@ const SUMMARY = Type.Object({
     provider: orNull(CODE_WORD),
     amount: MONEY,
   }),
-  /** True when a list of the day has more than 200 lines. */
   more: Type.Boolean(),
   cash: Type.Object({ openingFloat: MONEY, sales: MONEY, refunds: MONEY }),
 });
 
-/** The day of the shop, as the Close the day sheet shows it (KIT-05). */
 export const shopDayRead = defineRead({
   id: "shop_day.read",
   title: { en: "The shop's day", ja: "本日の営業" },
@@ -174,7 +169,6 @@ export const shopDayRead = defineRead({
   },
 });
 
-/** The day without the names of its wire record. */
 function summaryOf({
   schemaVersion: _schemaVersion,
   window,

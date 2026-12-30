@@ -5,7 +5,6 @@ import {
   COLLABORATION_PONG_TIMEOUT_MS,
 } from "@kiji-kinetics/collaboration";
 
-/** How often a page pings its socket, and how long it waits for an answer. */
 export type SocketPings = Readonly<{ everyMs: number; timeoutMs: number }>;
 
 const USUAL_PINGS: SocketPings = {
@@ -13,12 +12,6 @@ const USUAL_PINGS: SocketPings = {
   timeoutMs: COLLABORATION_PONG_TIMEOUT_MS,
 };
 
-/**
- * Pings a collaboration socket and reports a connection that stopped
- * answering. The server's runtime answers the ping without waking the room, so
- * an idle open tab costs the room no time. Any frame from the server also
- * shows that the connection is alive.
- */
 export class SocketLiveness {
   readonly #socket: WebSocket;
   readonly #lost: () => void;
@@ -33,7 +26,6 @@ export class SocketLiveness {
     this.#timer = setInterval(this.#tick.bind(this), pings.everyMs);
   }
 
-  /** Records a frame from the server. Returns `true` for a pong, which needs no other handling. */
   received(data: unknown): boolean {
     this.#answeredAt = Date.now();
     return data === COLLABORATION_PONG;

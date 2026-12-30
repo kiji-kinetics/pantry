@@ -1,11 +1,3 @@
-// A merchant's connection to its Square seller account (Plan 80 step 4).
-// Commerce exchanges the OAuth authorization code with the Square
-// application's client secret, keeps the tokens sealed with the merchant key
-// of the customer vault, refreshes them and revokes them. Locations that take
-// payments, Terminals and their device codes are read through it. A partner
-// may hand over tokens that the same application issued instead of a code.
-// The connection keeps the scopes that Square granted and why it stopped
-// working (`SQUARE_CONNECTION_MACHINE`); `#move` is its one writer.
 import { isRecord } from "@kiji-kinetics/std";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
@@ -23,10 +15,8 @@ import {
   type SquareConnectionState,
 } from "./square-connection.machine.ts";
 
-/** A token this close to its expiry is refreshed before use. */
 const REFRESH_BEFORE_MS = 24 * 60 * 60 * 1_000;
 
-/** The scopes that Commerce's own Square calls use. */
 const SQUARE_SCOPES_IN_USE: readonly string[] = [
   "DEVICE_CREDENTIAL_MANAGEMENT",
   "DEVICES_READ",
@@ -45,7 +35,6 @@ export type SquareConnectionV1 = Readonly<{
   country: string | null;
   currency: string | null;
   state: SquareConnectionState;
-  /** The scopes that Square granted; null when Square did not show them. */
   scopes: readonly string[] | null;
   connectedAt: string;
   updatedAt: string;
@@ -118,16 +107,12 @@ type Grant =
     }>
   | Readonly<{ kind: "tokens"; tokens: Tokens }>;
 
-/** Each merchant's Square connection, in the merchant's own database. */
 export class SquareConnections {
   readonly #database: CommerceDatabase;
   readonly #vault: CustomerVault;
   readonly #api: SquareApi;
   readonly #oauth: SquareOAuthClient | undefined;
   readonly #now: () => string;
-  // One refresh at a time for each merchant: Square answers a second
-  // refresh of the same token with the same new token, but a request that
-  // reads the old row while the first refresh writes would keep a stale one.
   readonly #refreshing = new Map<string, Promise<Tokens | undefined>>();
 
   constructor(
@@ -150,11 +135,6 @@ export class SquareConnections {
     return this.#api;
   }
 
-  /**
-   * Connects the merchant's Square account from an authorization code or
-   * from tokens of this application. A new account replaces the old one,
-   * and the old account's locations stop taking payments here.
-   */
   async connect(
     merchantId: string,
     body: unknown,
@@ -270,11 +250,6 @@ export class SquareConnections {
     return row === undefined ? undefined : summary(row);
   }
 
-  /**
-   * Revokes the application's tokens for the seller at Square and forgets
-   * the connection and its locations. A connection that Square already
-   * forgot is forgotten here too.
-   */
   async disconnect(merchantId: string): Promise<SquareResult<null>> {
     const row = this.#row(merchantId);
     if (row === undefined)
@@ -312,18 +287,10 @@ export class SquareConnections {
     return { kind: "ok", value: null };
   }
 
-  /**
-   * The connection's environment, account and a token that is valid now: a
-   * token close to its expiry is refreshed first, and the new tokens are kept.
-   */
   async credential(merchantId: string): Promise<SquareCredential | undefined> {
     return (await this.#current(merchantId))?.credential;
   }
 
-  /**
-   * The credential and the stored token that it came from. Square refuses a
-   * revoked connection's token, so it is not sent again.
-   */
   async #current(
     merchantId: string,
   ): Promise<
@@ -412,7 +379,6 @@ export class SquareConnections {
     };
   }
 
-  /** A code that pairs a Square Terminal with the location for Terminal API checkouts. */
   async createDeviceCode(
     merchantId: string,
     body: unknown,
@@ -456,7 +422,6 @@ export class SquareConnections {
       : { kind: "ok", value: code };
   }
 
-  /** A read with the merchant's token, for a caller that sorts the answer. */
   async readProvider(
     merchantId: string,
     path: string,
@@ -488,11 +453,6 @@ export class SquareConnections {
       : refusedOrUnavailable(response);
   }
 
-  /**
-   * One call with the connection's token; undefined when there is no token
-   * to send. A refusal that names the token or its scopes moves the
-   * connection.
-   */
   async #send(
     merchantId: string,
     method: "GET" | "POST",
@@ -515,12 +475,6 @@ export class SquareConnections {
     return response;
   }
 
-  /**
-   * The one writer of the connection's state after it is stored: the move
-   * that the machine allows from the stored state, kept only while the
-   * stored token is the one that Square answered for. `scopes` replaces the
-   * kept scope list.
-   */
   #move(
     merchantId: string,
     sealedAccessToken: string,
@@ -548,7 +502,6 @@ export class SquareConnections {
       );
   }
 
-  /** The scopes that Square shows for a token; null when it does not say. */
   async #grantedScopes(
     environment: SquareEnvironment,
     accessToken: string,
@@ -607,7 +560,6 @@ export class SquareConnections {
       ...refreshed.tokens,
       refreshToken: refreshed.tokens.refreshToken ?? tokens.refreshToken,
     };
-    // Kept only while the connection is the one that was refreshed.
     this.#database
       .prepare(
         `UPDATE square_connection
@@ -734,7 +686,6 @@ export class SquareConnections {
   }
 }
 
-/** A Square location as Square's location object describes it. */
 function parseLocation(raw: unknown): SquareLocationV1 | undefined {
   if (
     !isRecord(raw) ||
@@ -903,7 +854,6 @@ function summary(row: ConnectionRow): SquareConnectionV1 {
   };
 }
 
-/** The state that `event` moves `state` to; undefined when it may not move. */
 function nextState(
   state: SquareConnectionState,
   event: SquareConnectionEvent,
@@ -912,7 +862,6 @@ function nextState(
   return move.allowed ? move.to : undefined;
 }
 
-/** A grant with no known scope list counts as a grant of every scope. */
 function grantEvent(
   scopes: readonly string[] | null,
 ): "grant" | "grant_without_scope" {
@@ -922,11 +871,6 @@ function grantEvent(
     : "grant_without_scope";
 }
 
-/**
- * Square answers 401 for a token that it no longer accepts, and 403 with
- * INSUFFICIENT_SCOPES for a scope that the seller did not grant. An expired
- * token is refreshed, not revoked.
- */
 function refusalEvent(
   response: SquareResponse,
 ): "token_refused" | "scope_refused" | undefined {

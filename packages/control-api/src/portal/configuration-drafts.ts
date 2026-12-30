@@ -1,6 +1,5 @@
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-/** A setup change or a price allowance that the agent staged in this chat. */
 export type ConfigurationDraftView = Readonly<{
   draftId: string;
   summary: string;
@@ -9,7 +8,6 @@ export type ConfigurationDraftView = Readonly<{
   state: "pending" | "confirmed" | "settled" | "cancelled" | "expired";
   receiptCode: string | null;
   requestedByViewer: boolean;
-  /** Work of the day, such as a bake: an operator confirms it too. */
   staffMayConfirm: boolean;
   createdAt: number;
 }>;
@@ -17,7 +15,6 @@ export type ConfigurationDraftView = Readonly<{
 export function parseConfigurationDrafts(
   raw: unknown,
 ): readonly ConfigurationDraftView[] {
-  // A server without these cards sends none.
   if (raw === undefined) return [];
   if (!Array.isArray(raw))
     throw new Error("The server returned an invalid list of setup changes.");

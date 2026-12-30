@@ -12,11 +12,6 @@ import {
 } from "./entity-plane-messages";
 import "./activity-panel.css";
 
-/**
- * The Activity section of a record page: what happened to the record, as one
- * framed list with the time at the end of each row.
- */
-
 export type CommerceActivityRouteState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "ready"; result: CommerceActivityResult }>
@@ -111,10 +106,6 @@ function commerceActivityEventKey(
   }
 }
 
-/**
- * What happened, said the way an operator would say it. The identifiers and
- * receipts that prove it live in each row's technical details.
- */
 function commerceActivityEventLabel(
   text: ActivityText,
   event: CommerceActivityResult["events"][number],

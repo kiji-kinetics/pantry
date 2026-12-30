@@ -1,11 +1,3 @@
-// The corporate tax return and the Tokyo return of a company (Plan 113
-// phases 5 and 6), and the tax entries of the year end. The calculation is
-// in the contract (`company-return.ts`); this module reads what it starts
-// from: the statements of the engine, the entries of the year, the assets
-// with their write-off and the facts that a person typed. The taxes of a
-// year carry into the next one (its losses, the business tax that the next
-// year deducts), so a return is calculated from the first year of the books
-// on. It is a calculation on read and stores nothing.
 import {
   ledgerBusinessStart,
   ledgerBusinessYears,
@@ -43,7 +35,6 @@ import {
 } from "./year-books";
 import { directorPayItems } from "./year-checks";
 
-/** The source kind of the tax entries that Books posts at a year end. */
 export const YEAR_END_SOURCE = "books.year_end";
 
 const INCOME_TAXES = "income_taxes";
@@ -60,7 +51,6 @@ function lineAmount(lines: readonly LedgerStatementLine[], code: string) {
   return lines.find((each) => each.code === code)?.amount ?? 0;
 }
 
-/** What the calculation of one year starts from, read from the books. */
 async function companyYearInputs(
   bound: Bound,
   business: LedgerBusinessYear,
@@ -82,9 +72,6 @@ async function companyYearInputs(
   let entertainment = 0;
   for (const entry of entries.value)
     for (const line of entry.lines) {
-      // A provision credits the account and a payment debits it. A reversal
-      // takes back what its entry did, so it counts against the same sum:
-      // the reversal of a provision of an earlier year is no payment.
       if (line.accountCode === INCOME_TAXES_PAYABLE) {
         const back = entry.reversesEntryId !== null;
         const added = line.side === (back ? "debit" : "credit");
@@ -173,7 +160,6 @@ async function companyReturns(
   const { ledger, booksId, state } = bound;
   const target = await ledger.readYear(booksId, year);
   if (!target.ok) return { ok: false, error: failure(target) };
-  // The return of a sole proprietor is phase 9.
   if (state.books.form !== "company")
     return {
       ok: true,
@@ -200,7 +186,6 @@ async function companyReturns(
     : { ok: true, value: result };
 }
 
-/** The corporate tax return or the Tokyo return of a business year; it writes nothing. */
 export async function readCompanyReturn(
   scope: BooksScope,
   year: string,
@@ -218,19 +203,9 @@ type TaxEntry = Readonly<{
   lines: LedgerLineInput[];
 }>;
 
-/** The memo of a tax entry that the year end took back: its tax is 0 now. */
 const TAKEN_BACK = "決算整理の再計算（税額なし）";
-/** Each source of one tax entry: the first, then `.2`, `.3` after a take-back. */
 const SOURCE_TURNS = 20;
 
-/**
- * Posts one tax entry of a year end on the last day of the year, or changes
- * the live entry of its source to the new amount. The same amount again
- * writes nothing. A tax of 0 takes the live entry back; a tax after that
- * posts under the next source of the entry (`<year>.<id>.2`), because a
- * source keeps one first entry. An entry that a person reversed stays
- * reversed: the person decided.
- */
 async function putTaxEntry(
   bound: Bound,
   input: Readonly<{
@@ -244,7 +219,6 @@ async function putTaxEntry(
   const actor = personActor(input.userId);
   const bookDate = ledgerLastDay(year.lastMonth);
   const amount = entry.lines[0]?.amount ?? 0;
-  // The newest source of the entry that has entries, and the next one.
   let turn = 1;
   let entries: readonly LedgerEntry[] = [];
   const sourceOf = (each: number) => ({
@@ -302,8 +276,6 @@ async function putTaxEntry(
       );
     });
   if (same) return { ok: true, value: false };
-  // The live entry is the key: each correction replaces it, so the next
-  // correction has a new key, also back to an earlier amount.
   const corrected = await ledger.correct(booksId, live.entryId, {
     requestKey: `year-end:${live.entryId}`,
     reason: "決算整理の再計算",
@@ -329,14 +301,6 @@ function twoLines(
   ];
 }
 
-/**
- * The tax entries of a year end, in the order of the plan: the consumption
- * tax of the year first (租税公課 against 未払消費税等, or a refund as 未収入金
- * against 雑収入), because it changes the profit; then the corporate and
- * local taxes of the year (法人税、住民税及び事業税 against 未払法人税等).
- * A return that is outside the scope posts nothing. The answer is the count
- * of the entries that this call wrote.
- */
 export async function postYearTaxEntries(
   scope: BooksScope,
   input: Readonly<{ userId: string; year: string }>,
@@ -366,7 +330,6 @@ export async function postYearTaxEntries(
   const due = consumption.value.totals.find(
     (each) => each.code === "consumption_total",
   )?.amount;
-  // A due of 0 takes back an entry of an earlier calculation.
   if (consumption.value.state === "ready" && due !== undefined) {
     const put = await putTaxEntry(bound, {
       userId: input.userId,

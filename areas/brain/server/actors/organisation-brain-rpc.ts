@@ -21,12 +21,6 @@ import type {
   SerializedEvalRunResult,
 } from "../evals/store";
 
-/**
- * The RPC methods of the Organisation Actor that Brain calls: the Memories,
- * the Evals and the effects of a Case execution. `OrganisationDO`, the class
- * of the Worker, implements this interface, and Brain names it, not the
- * class. The class gives the comment of each method.
- */
 export interface OrganisationBrainRpc {
   readMemories(
     input: Readonly<{ organisationId: OrganisationId }>,
@@ -155,8 +149,6 @@ export interface OrganisationBrainRpc {
   ): Promise<CaseExecutionEffectRecords | null>;
 }
 
-/** The Organisation Actor as Brain sees it: its placement and its Brain RPC. */
 export type BrainOrganisationActor = PlacedActorRpc & OrganisationBrainRpc;
 
-/** The stub of the Organisation Actor that Brain calls. */
 export type BrainOrganisationStub = DurableObjectStub<BrainOrganisationActor>;

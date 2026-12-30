@@ -10,14 +10,6 @@ import {
 
 export { createTransientHarnessSinks } from "../transient-turn";
 
-/**
- * A transient turn whose result is the harness's final message: the body of
- * an email, or the JSON answer of a one-time read. The body bound is enforced
- * here rather than in the shared runner. Transcripts are not persisted;
- * teardown failure still supersedes the outcome. The error codes keep the
- * names of the Inbox, where this turn began.
- */
-
 export type TransientBodyTurnError =
   | {
       readonly code: "transient_email_construction_failed";

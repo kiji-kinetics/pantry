@@ -13,13 +13,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The Slack channels of the Organisation that a draft thread link can name
- * (Refactor 17). The Organisation area owns them, and the Worker registers
- * its read (`worker-ports.ts`).
- */
 export type OrganisationSlackChannels = Readonly<{
-  /** The workspace and the account of each record of a channel. One D1 read. */
   listChannelAccounts(
     db: OrganisationDatabase,
     organisationId: OrganisationId,

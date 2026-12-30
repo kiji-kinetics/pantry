@@ -66,7 +66,6 @@ import {
 } from "./turn-support";
 import { booksYearToolServices } from "./year-end-turn-services";
 
-/** What a turn gets for the Books tools (Plan 110). */
 export function booksToolServices(turn: ToolTurnContext): BooksToolServices {
   return {
     readLedger: withToolContext(turn)(readLedgerForEmbeddedHarness),
@@ -75,7 +74,6 @@ export function booksToolServices(turn: ToolTurnContext): BooksToolServices {
   };
 }
 
-/** The books for the agent, under the admin-only label of the books. */
 function readLedgerForEmbeddedHarness(
   context: SessionToolContext,
   request: LedgerReadRequest,
@@ -90,7 +88,6 @@ function readLedgerForEmbeddedHarness(
   );
 }
 
-/** One view of the books with the fields that the agent needs. */
 async function readLedgerView(
   scope: BooksScope,
   request: LedgerReadRequest,
@@ -203,13 +200,6 @@ async function readLedgerView(
   }
 }
 
-/**
- * The bank and card lines with no entry. An admin and the owner read each
- * one, under the label of the books, with whom Sous Chef asked for its
- * receipt. An operator reads only the lines that Sous Chef asked them
- * about, under a label with that person as its one reader: Sous Chef told
- * them these lines already, but nobody else in a shared channel.
- */
 async function readOpenLines(
   context: SessionToolContext,
   scope: BooksScope,
@@ -268,7 +258,6 @@ async function readOpenLines(
   });
 }
 
-/** An entry with the fields the agent needs. */
 function entryText(entry: LedgerEntry) {
   return {
     entryId: entry.entryId,
@@ -290,15 +279,6 @@ function entryText(entry: LedgerEntry) {
   };
 }
 
-/**
- * Stages an expense from the person's words as a row that waits on the Books
- * page, with the photo or the PDF of the receipt when the person's message
- * carries it (the Portal chat or Slack). The person who asked must be an
- * operator, an admin or the owner now. The exit check reads the label of the
- * turn: content that is private to one person stays out of the books, which
- * every admin reads. The file, else the key of the call, is the source of the
- * row, so a call again adds nothing.
- */
 async function proposeDraftForEmbeddedHarness(
   context: ToolTurnContext,
   request: LedgerDraftProposeRequest,
@@ -353,7 +333,6 @@ async function proposeDraftForEmbeddedHarness(
     run: async () => {
       if (request.statementLineId !== null) {
         const scope = scopeOf(context);
-        // An operator stages only a line that Sous Chef asked them about.
         if (
           !roleMayConfigure(member.role) &&
           !(
@@ -419,10 +398,6 @@ async function proposeDraftForEmbeddedHarness(
   };
 }
 
-/**
- * The receipt file at `place` among the files of the turn's own message: a
- * photo or a PDF of at most 10 MB, after its digest check.
- */
 async function receiptFileOf(
   context: ToolTurnContext,
   place: number,

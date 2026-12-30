@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Fails when a large source file grows (Refactor 10, step 0A).
-//
-// A source file over LIMIT lines may not grow, and a new file may not pass
-// LIMIT. The baseline in scripts/file-size-ratchet.json lists each file over
-// LIMIT with its line count. Put new code in a new module beside the file
-// instead. When a listed file gets smaller, lower its entry with --update, so
-// that the file cannot grow back.
-//
-//   node scripts/check-file-size-ratchet.mjs            check
-//   node scripts/check-file-size-ratchet.mjs --update   lower entries, drop small or deleted files
-//   node scripts/check-file-size-ratchet.mjs --init     write the baseline from the current tree
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,11 +10,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = "scripts/file-size-ratchet.json";
 const LIMIT = 3000;
 
-// Source code only: tests, generated files and data tables are not checked.
-// Since Refactor 16 step 14 the ratchet also covers the Rust crates and the
-// scripts (journeys, builders and tools). Since Refactor 17 step A2.3 it
-// covers the style sheets. Each JavaScript or TypeScript form counts, also a
-// CommonJS file such as scripts/shop-voice/portal-browser.cjs.
 const SCRIPT = "ts|tsx|mts|cts|js|jsx|mjs|cjs";
 const SOURCE = [
   new RegExp(`^(${SOURCE_ROOTS.join("|")})/.+\\.(${SCRIPT}|css)$`),
@@ -64,7 +48,7 @@ for (const file of files) {
   try {
     text = readFileSync(join(root, file), "utf8");
   } catch {
-    continue; // listed by git but deleted in the working tree
+    continue;
   }
   const lines = lineCount(text);
   if (lines > LIMIT) current.set(file, lines);

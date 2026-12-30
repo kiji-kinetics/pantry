@@ -24,14 +24,6 @@ declare module "vitest" {
 
 const REVIEWED = "Six cookies, baked each morning with sesame from Kagoshima.";
 
-/**
- * Refactor 19 step 4. The owner opens the description draft of the cookie
- * box, sends the reviewed text for approval, approves it and runs it. The
- * draft page reads the product from Commerce, so it shows the new revision
- * and the new text at once, with no run of Pantry's feed reader between. The
- * product's history, as the record page asks for it by the engine's id,
- * shows the proposal, its approval and the change in Commerce's own events.
- */
 it(
   "shows the published description on the draft page and in the product's history at once, from Commerce",
   { timeout: 180_000 },
@@ -45,7 +37,6 @@ async function draftPublishJourney({ task }: TestContext): Promise<void> {
     "price",
   );
 
-  // 1. The draft page reads the product as Commerce has it.
   const before = await draftSource(session);
   expect(before).toEqual({
     productId: PRODUCT,
@@ -54,7 +45,6 @@ async function draftPublishJourney({ task }: TestContext): Promise<void> {
     revision: 1,
   });
 
-  // 2. The owner sends the reviewed text, approves it and runs it.
   const productId = commerceCanonicalResourceId(MERCHANT, PRODUCT);
   const proposed = await propose(
     session,
@@ -70,12 +60,9 @@ async function draftPublishJourney({ task }: TestContext): Promise<void> {
   const nonce = actionNonce(proposed.body);
   await approveAndExecuteAsOwner(session, nonce, "draft-publish");
 
-  // 3. With no feed run, the draft page shows the published revision.
   const after = await draftSource(session);
   expect(after).toEqual({ ...before, description: REVIEWED, revision: 2 });
 
-  // 4. The product's history holds the proposal, its approval and
-  //    Commerce's event of the change.
   const history = await productHistory(session, PRODUCT);
   const change = history.find(
     (event) => event.kind === "commerce_event" && event.revision === 2,
@@ -102,7 +89,6 @@ async function draftPublishJourney({ task }: TestContext): Promise<void> {
   );
 }
 
-/** The product as the draft page reads it. */
 async function draftSource(session: IssuedControlSession): Promise<
   Readonly<{
     productId: string;
@@ -141,7 +127,6 @@ function actionNonce(body: unknown): string {
   throw new Error(`No action nonce: ${JSON.stringify(body)}`);
 }
 
-/** The product's history, as the record page reads it. */
 async function productHistory(
   session: IssuedControlSession,
   entityId: string,

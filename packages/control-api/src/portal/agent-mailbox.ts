@@ -65,14 +65,9 @@ export type EmailReplyQueueItem = {
   readonly lifecycleKind: string;
   readonly createdAt: number;
   readonly updatedAt: number;
-  /**
-   * The mail that a waiting draft answers. Null when the queue names none:
-   * the draft does not wait, or its mailbox cannot be read now.
-   */
   readonly headline: EmailReplyHeadline | null;
 };
 
-/** One accepted memory a draft's turn was shown. */
 export type EmailReplyMemory = {
   readonly memoryId: string;
   readonly revision: number;
@@ -94,12 +89,7 @@ export type EmailReplyPreviewResult =
         readonly expiresAt: number;
       };
       readonly challenge: string;
-      /** The accepted memories the agent was shown when it wrote the draft. */
       readonly memory: readonly EmailReplyMemory[];
-      /**
-       * The records the agent checked for the draft that this person may
-       * read: the cited ones with their spans, then uncited Memory.
-       */
       readonly sources: readonly MailReplySource[];
     }
   | { readonly kind: "proposal_missing" }

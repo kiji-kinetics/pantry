@@ -9,8 +9,6 @@ type PlaybackToggleProps = {
   readonly onToggle: () => void;
 };
 
-// Both labels share one grid cell, so the button keeps the wider width and the
-// transport controls beside it stay put while the icon and label swap.
 export function PlaybackToggle(props: PlaybackToggleProps): React.ReactNode {
   return (
     <button

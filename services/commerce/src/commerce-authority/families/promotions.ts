@@ -7,9 +7,6 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { CustomerFamily } from "./customers.ts";
 
-/**
- * Discounts and stored value: gift cards and store credit.
- */
 export abstract class PromotionFamily extends CustomerFamily {
   createDiscount(rawCommand: unknown): CommerceMutationResultV1 {
     return this.discounts.createDiscount(rawCommand);

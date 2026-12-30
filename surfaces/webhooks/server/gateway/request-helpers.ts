@@ -23,13 +23,6 @@ import {
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The request helpers of a gateway route (Refactor 17): the path segments, the
- * admin bearer, the body fields and the error answers. Only the routes of the
- * webhook surface read them since Refactor 19, so they live here; the Slack
- * ingress keeps its own secret and origin reads.
- */
-
 export type SegmentDecodeError = { code: "bad_path_encoding"; value: string };
 
 export type RouteParamError =
@@ -194,10 +187,6 @@ export function routeParamErrorResponse(error: RouteParamError): Response {
   }
 }
 
-/**
- * The execution scope of the Organisation that an admin request names, or the
- * 503 answer when the Organisation has no active region.
- */
 export async function resolveAdminOrganisationScope(
   env: Env,
   organisationId: OrganisationId,

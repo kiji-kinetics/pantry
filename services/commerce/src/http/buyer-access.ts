@@ -1,6 +1,3 @@
-// The start of a buyer route: the storefront that the route names, and the
-// buyer token that the request carries for it. A missing storefront answers
-// 404, and a missing or wrong token 401.
 import type { BuyerSessionClaims } from "../buyer-session.ts";
 import type { BuyerStorefrontContext } from "../commerce-authority.ts";
 import type { HttpRouteContext } from "./context.ts";
@@ -19,7 +16,6 @@ type BuyerAccess<TClaims> =
   | Readonly<{ ok: true; context: BuyerStorefrontContext; claims: TClaims }>
   | Readonly<{ ok: false; response: Response }>;
 
-/** A buyer session for the storefront's current revision. */
 export function verifyBuyerAccess(
   ctx: HttpRouteContext,
   request: Request,
@@ -30,7 +26,6 @@ export function verifyBuyerAccess(
   );
 }
 
-/** The order recovery token of the route's checkout. */
 export function verifyOrderRecoveryAccess(
   ctx: HttpRouteContext,
   request: Request,
@@ -44,7 +39,6 @@ export function verifyOrderRecoveryAccess(
   );
 }
 
-/** The claims of the request's buyer session, or undefined without one. */
 export function buyerSessionClaims(
   ctx: HttpRouteContext,
   request: Request,

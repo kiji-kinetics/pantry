@@ -202,18 +202,11 @@ export async function handleOrganisationPing(
   return jsonResponse(result);
 }
 
-/** The actor class that the ORGANISATION binding names. */
 type OrganisationActor =
   Env["ORGANISATION"] extends DurableObjectNamespace<infer TActor>
     ? TActor
     : never;
 
-/**
- * The head of a route that arms, reads or clears an acceptance fault: GET,
- * POST or DELETE, a local request or the fault injection bearer, and an
- * Organisation in the development environment. A failure is the answer of
- * the route.
- */
 async function readAcceptanceFaultRequest(
   request: Request,
   env: Env,

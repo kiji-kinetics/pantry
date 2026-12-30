@@ -1,14 +1,3 @@
-// Plan 40B phase 4: Sous Chef works on the shop's menu boards. In a Slack thread the
-// agent puts an item on the menu draft; the owner publishes the menu and a
-// board, and pairs a TV. The agent then reads the boards with their live
-// prices, changes the board's featured label in the room that people edit (a
-// stale edit is refused), and asks for a deal on the item with the operation
-// `menu_item_price.change` (FND-12). Nothing changes on the TV before an owner
-// or an admin allows the card, which shows the price before and after. An
-// operator cannot answer it, and nothing changes. The allow of the owner sets
-// the deal in Commerce, and the TV shows the new price with the earlier
-// price struck through, with no new board release. The board's text change
-// reaches the TV only when a person publishes the board.
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import type { MenuScreenFeed } from "@kiji-kinetics/cafe-control-api";
@@ -80,7 +69,6 @@ it(
     if (taroProductId === undefined) throw new Error(`No product ${ITEM}`);
     script.taroProductId = taroProductId;
 
-    // Turn 1: the agent puts the item on the menu draft.
     await sendListingMessage(
       "app_mention",
       "EvBoardItem",
@@ -91,8 +79,6 @@ it(
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
       .toContain("PB_ITEM_IN_DRAFT");
 
-    // The owner publishes the menu and a two-column board from it, and pairs
-    // a TV with the board.
     const menuPublished = await send(
       `${BASE}/operations/cafe_menu.publish`,
       owner,
@@ -121,9 +107,6 @@ it(
     });
     expect(featuredLabel(before)).toBe(FEATURED_LABEL);
 
-    // Turn 2: the agent reads the boards, renames the featured card, and
-    // proposes a deal. A stale text and a deal that is not lower are refused
-    // in words that it can act on.
     await sendListingMessage(
       "message",
       "EvBoardDeal",
@@ -134,9 +117,6 @@ it(
     await expect
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
       .toContain("PB_DEAL_WAITING");
-    // The card of the owner shows the item and its price before and after.
-    // The name of the item is text of a person: the card in the thread
-    // shows the prices and no name.
     const shop = { organisationId: ORGANISATION_ID };
     const person = { session: owner };
     const [card, ...others] = await waitingOperations(shop, person);
@@ -162,21 +142,17 @@ it(
     expect(inThread.blocks).toContain("¥700 → ¥600");
     expect(inThread.blocks).not.toContain(ITEM);
 
-    // Nothing changed yet: the TV keeps the price and the published label.
     const waiting = await feed(token);
     expect(entryOf(waiting, script.itemId)?.price.amountMinor).toBe(700);
     expect(featuredLabel(waiting)).toBe(FEATURED_LABEL);
     expect(waiting.release?.releaseRevision).toBe(firstRelease);
 
-    // An operator has no card and cannot answer this one. Nothing moves.
     await setRole("operator");
     expect(await waitingOperations(shop, person)).toEqual([]);
     const byOperator = await decideOperation(shop, person, card, "allow");
     expect(byOperator.status).toBe(404);
     expect((await offer(script.itemId)).price.amountMinor).toBe(700);
 
-    // The owner allows the card: the deal is set. The TV shows it with no
-    // new release.
     await setRole("owner");
     const allowed = await decideOperation(shop, person, card, "allow");
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
@@ -201,13 +177,11 @@ it(
     expect(dealt.release?.releaseRevision).toBe(firstRelease);
     expect(featuredLabel(dealt)).toBe(FEATURED_LABEL);
 
-    // The same answer again changes nothing a second time.
     const offerRevision = (await offer(script.itemId)).revision;
     const again = await decideOperation(shop, person, card, "allow");
     expect(again.status).toBe(409);
     expect((await offer(script.itemId)).revision).toBe(offerRevision);
 
-    // The owner publishes the board: the TV shows the agent's label.
     const boards = await send(`${BASE}/menu-boards`, owner, "GET");
     const secondRelease = await publishBoard(
       owner,
@@ -269,7 +243,6 @@ async function respond(
         }),
         "pb_add_item",
       );
-    // An edit answers with its record. The read gives the new item.
     case 3:
       return menuDraftReadCall("pb_read_draft");
     case 4:
@@ -303,7 +276,6 @@ async function respond(
       const featured = read.featured;
       expect(featured.label).toBe(FEATURED_LABEL);
       script.featuredId = featured.id;
-      // The agent starts from a text that is not on the board now.
       return openRouterToolCall(
         "menu_board_edit",
         boardEdit(script, { before: "Pick of the week" }),
@@ -311,8 +283,6 @@ async function respond(
       );
     }
     case 8:
-      // The refusal names the change and holds no text of the board. The
-      // agent reads the board again for the text of today.
       expect(last).toContain("A person changed that text after you read it");
       expect(last).toContain('"index":0');
       return openRouterToolCall(
@@ -327,13 +297,10 @@ async function respond(
         "pb_edit",
       );
     case 10: {
-      // The answer names the element. The screen shows the new label after
-      // the next publication.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: { changed: true, elements: [script.featuredId] },
       });
-      // A deal must be lower than the price that it replaces.
       return openRouterToolCall(
         "menu_item_price_change",
         {

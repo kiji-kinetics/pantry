@@ -1,7 +1,6 @@
 import type { BakeBoard } from "@kiji-kinetics/kitchen-control-api";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/** The words for the state of a bake run, on the Bakes page and on Today. */
 type BakeRunFacts = Pick<BakeBoard["runs"][number], "state" | "mode">;
 
 const RUN_WORDS = defineMessages({
@@ -31,7 +30,6 @@ const RUN_WORDS = defineMessages({
   },
 });
 
-/** A shadow run only watches, so its end is not a bake. */
 export function runStateWords(run: BakeRunFacts, language: Language): string {
   const words = RUN_WORDS[language];
   return run.mode === "shadow" && run.state === "completed"

@@ -24,12 +24,6 @@ type LinkAction =
   | Readonly<{ kind: "link"; indicatorId: string }>
   | Readonly<{ kind: "unlink" }>;
 
-/**
- * Japan indicator ingredient price picker & benchmark section inside the
- * supply drawer (Plan 140). Lets operators link an unpriced stock item to a
- * curated Japan market indicator, or inspect the market band beside a real
- * supplier pack price.
- */
 export function CostsMarketIndicatorPanel(
   props: Readonly<{
     organisationId: string;

@@ -91,7 +91,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The verified contacts that a scenario can name as its sender. */
 export type SenderChoices =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed"; message: string }>
@@ -110,16 +109,10 @@ const CRITERION_KINDS: readonly CriterionDraft["kind"][] = [
 ];
 const SCENARIO_ROLES = ["target", "control"] as const;
 
-/**
- * The scenarios of one Eval as a form. A person adds, changes and removes
- * scenarios. Saving makes a new version to review: runs keep the reviewed
- * scenarios until someone accepts it.
- */
 export function ScenarioEditor(props: {
   readonly drafts: readonly ScenarioDraft[];
   readonly senders: SenderChoices;
   readonly busy: boolean;
-  /** What a person must correct before the scenarios can be saved. */
   readonly problem: string | null;
   readonly onChange: (drafts: readonly ScenarioDraft[]) => void;
   readonly onSave: () => void;
@@ -131,13 +124,10 @@ export function ScenarioEditor(props: {
   const choices = props.senders.kind === "ready" ? props.senders.choices : [];
   const replace = (index: number, next: ScenarioDraft): void =>
     props.onChange(drafts.map((draft, at) => (at === index ? next : draft)));
-  // The control that opened the form is gone, so the keyboard moves here.
   const form = React.useRef<HTMLFormElement>(null);
   React.useLayoutEffect(() => {
     form.current?.focus();
   }, []);
-  // A field that was added takes the keyboard in the render that shows it.
-  // A control that was removed gives it to the element named here.
   const focusNext = React.useRef<string | null>(null);
   React.useLayoutEffect(() => {
     if (focusNext.current === null) return;
@@ -230,7 +220,6 @@ function ScenarioFields(props: {
   readonly removable: boolean;
   readonly disabled: boolean;
   readonly onChange: (draft: ScenarioDraft) => void;
-  /** Names the element that takes the keyboard after the next change. */
   readonly onFocus: (id: string) => void;
   readonly onRemove: () => void;
 }): React.ReactNode {

@@ -1,10 +1,3 @@
-// node run-file-execution.mjs RETAINED_ROOT BUNDLE_ID INPUT_JSON STORE UNTIL_MICROSECONDS [replay]
-// RETAINED_ROOT contains executions/ and bundles/, as the Portal assets do.
-// BUNDLE_ID is the execution bundle of this release: the one build it runs.
-// INPUT_JSON is a saved document or { scenario, cells } for a new run. A save
-// of this build restores its checkpoints. A save of another build, or any
-// save with "replay", gives its inputs to this build, which runs them again
-// to the place where the save stopped (Refactor 16, step 8).
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -66,7 +59,6 @@ const peak = { heapUsed: 0, arrayBuffers: 0, rss: 0, wasm: 0 };
 recordMemory(peak, host);
 let driveCalls = 0;
 let driveMaxMs = 0;
-// The inputs of a save of another build run first, to where the save stopped.
 let replay = began.replay ?? null;
 let replayMs = null;
 while (replay?.state === "replaying") {
@@ -82,7 +74,6 @@ while (replay?.state === "replaying") {
 if (replay !== null) {
   replayMs = performance.now() - started;
   replay = { ...replay, time: view.time, status: view.status.kind };
-  // A person resumes a replayed run in the Portal. This host goes on at once.
   if (view.status.kind === "paused" && view.time < until) {
     const resumed = await host.handle({
       kind: "resume",
@@ -107,7 +98,6 @@ requireReply(saved, "saved");
 const snapshot = await host.publish(saved.document, join(store, "snapshots"));
 recordMemory(peak, host);
 const elapsedMs = performance.now() - started;
-// An explicit --expose-gc run measures retained data after the timed journey.
 let retainedMemory = null;
 if (typeof globalThis.gc === "function") {
   globalThis.gc();

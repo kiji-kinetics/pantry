@@ -14,10 +14,8 @@ import {
 } from "./memory-support";
 import { openRouterText } from "./slack-journey-support";
 
-/** The chat of a queued steer journey: its first model request waits. */
 type Model = {
   readonly requests: Record<string, unknown>[];
-  /** When each model request arrived. */
   readonly requestedAt: number[];
   readonly firstStarted: PromiseWithResolvers<void>;
   readonly releaseFirst: PromiseWithResolvers<void>;
@@ -69,7 +67,6 @@ async function replyToModel(
   const number = model.requests.length;
   if (number > 1)
     return openRouterText(replyText(`Answer ${number}`), `answer_${number}`);
-  // The run is busy while this request waits.
   model.firstStarted.resolve();
   await model.releaseFirst.promise;
   return model.first();
@@ -147,10 +144,6 @@ export function isCancellation(event: TimelineEvent): boolean {
 export const TAB = "5b726c04-dfcb-4e24-9a0e-1f8e5c6d2a31";
 export const OTHER_TAB = "6c837d15-e0dc-4f35-8b1f-2a9f6d7e3b42";
 
-/**
- * The browser binding that the Portal sends with every message of a chat,
- * also with a steer.
- */
 export function portalBrowser(
   conversationId: string,
   browserInstanceId: string = TAB,

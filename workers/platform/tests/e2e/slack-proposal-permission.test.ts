@@ -46,19 +46,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An agent asks for the permission to propose a commerce change, instead of
- * answering that it has no tool (Plan 27B, Plan 56).
- *
- * The shop is connected and its records are readable in the channel, but
- * nobody may propose a commerce change. An owner asks the Slack agent to
- * publish a listing. The agent asks for proposals, and the thread gets the
- * permission notice with its Portal link; the request waits in the pending
- * list. The owner allows it as the Portal prompt does: proposals are turned
- * on and granted to owners for the whole shop. The request continues in the
- * thread, the agent proposes the listing, and its approval card carries the
- * Approve button. Nothing changes in the shop until the owner clicks it.
- */
 it(
   "lets a Slack agent ask for commerce proposals and continues to an approval card after an owner allows it",
   { timeout: 180_000 },
@@ -71,11 +58,6 @@ const ASKED = "I asked an owner to let me propose commerce changes.";
 const ALLOWED_NOTICE =
   "An owner or admin allowed the permission. Sous Chef continues the request now.";
 
-/**
- * An owner denies the request from its card, with no visit to the Portal. An
- * operator's click on Deny is refused, to that member only. The one card then
- * says that the request stopped, and the agent does not run again.
- */
 it(
   "denies a permission request from its Slack card for an owner and refuses an operator",
   { timeout: 120_000 },
@@ -114,7 +96,6 @@ it(
     );
     await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(1);
     const card = slack.messages[0];
-    // The answer settles on the card's message, so its turn has ended.
     await expect
       .poll(receiptsOfMessage.bind(null, fixture.connectorId, card?.ts ?? ""), {
         timeout: 30_000,
@@ -199,7 +180,6 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. The agent asks for proposals and says so; nothing is proposed.
   await sendListingMessage("app_mention", "EvProposalAsk", ROOT_TS, QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(model.offeredProposal).toBe(true);
@@ -243,7 +223,6 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
     ],
   });
 
-  // 2. The owner allows it as the Portal prompt does.
   const allowed = await allowAsPortal(ORGANISATION_ID, owner, requestId);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
   expect(await readRequest(ORGANISATION_ID, owner, requestId)).toMatchObject({
@@ -255,8 +234,6 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
   });
   const grant = await proposalGrant();
 
-  // 3. The request continues: the agent proposes, and the card waits for a
-  //    click. The shop is unchanged.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(4);
   const texts = slack.messages.map(textOf);
   expect(texts[0]).toBe(ALLOWED_NOTICE);
@@ -284,7 +261,6 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
   );
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
 
-  // 4. The owner's click approves the change, and the card says so.
   const click = await exports.default.fetch(
     await signedButtonClick({
       actionId: "commerce_action_approve",
@@ -316,10 +292,6 @@ async function proposalPermissionJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * The model asks for proposals first. After the allow, the continued turn
- * reads the listing and proposes it, as the listing journeys do.
- */
 class AskThenPropose {
   readonly listing = new ListingProvider();
   offeredProposal = false;
@@ -347,7 +319,6 @@ class AskThenPropose {
   }
 }
 
-/** The capabilities that the request tool of one model request offers. */
 function requestableIds(body: Record<string, unknown>): string[] {
   if (!Array.isArray(body.tools)) return [];
   for (const tool of body.tools) {
@@ -370,7 +341,6 @@ function requestableIds(body: Record<string, unknown>): string[] {
   return [];
 }
 
-/** The one proposal grant that the allow added. */
 async function proposalGrant(): Promise<unknown> {
   const scope = await OrganisationExecutionScope.resolve(env, ORGANISATION_ID);
   if (!scope.ok) throw new Error("E2E organisation scope missing");

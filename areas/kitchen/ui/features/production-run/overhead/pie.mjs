@@ -8,8 +8,6 @@ const tinMetal = new THREE.MeshStandardMaterial({
   metalness: 0.84,
   roughness: 0.27,
 });
-// A narrow contact shadow under the tin fills the sub-pixel gap that screen-space
-// occlusion misses. The shadow travels with the measured tin, including slip.
 function contactMaterial() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
@@ -52,7 +50,6 @@ export function makePie(cooked, index = 0) {
   tin.position.z = 0.0165;
   pie.add(tin);
   const pastry = cooked ? baked : fresh;
-  // Turn each pastry inside the tin, keeping the body pose and tin axis intact.
   const top = new THREE.Group();
   top.rotation.z = [0.04, -0.17, 0.21][index];
   pie.add(top);

@@ -1,7 +1,3 @@
-// Product media bytes in R2 (Plan 76A step 1). An upload is kept under its
-// SHA-256, so the same image uploaded twice is one object and a media record
-// can name its bytes by digest. Only raster images whose first bytes match
-// the declared type are kept.
 import { createHash } from "node:crypto";
 
 import {
@@ -24,7 +20,6 @@ export interface MediaStore {
   delete(key: string): Promise<void>;
 }
 
-/** The R2 bucket binding, as far as media uses it. */
 export type R2MediaBucket = Readonly<{
   head: (key: string) => Promise<R2MediaObject | null>;
   put: (
@@ -90,7 +85,6 @@ type MediaUploadOutcome =
   | Readonly<{ kind: "stored"; upload: CommerceMediaUploadV1 }>
   | Readonly<{ kind: "refused"; status: 413 | 415; message: string }>;
 
-/** Checks and keeps one upload; a repeat of the same bytes writes nothing. */
 export async function storeMediaUpload(
   store: MediaStore,
   merchantId: string,

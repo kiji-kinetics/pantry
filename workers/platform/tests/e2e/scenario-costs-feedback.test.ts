@@ -1,13 +1,3 @@
-// Plan 107 (Phase 2): Reverse loop from Tier-1 custom simulation into Plan 86
-// Costs & margins (`GET .../kitchen/scenarios/:id/costs-projection`).
-//
-// Proves:
-// 1. Simulated labor minutes (from ResourceHistoryView), appliance energy kWh
-//    (exact active duty seconds / 3600 * ratedKw), predicted waste, and
-//    stockout lost margin compute against live Plan 86 Commerce product prices.
-// 2. Output is explicitly tagged `source: "simulated"`.
-// 3. Both owner and viewer can read the projection, and zero live Commerce
-//    stock or Cost Plan records are mutated.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -76,7 +66,6 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
 
   const base = controlBase(organisationId);
 
-  // Snapshot live Costs overview before running simulations.
   const overviewBefore = await send(
     `${base}/commerce/costs`,
     owner.session,
@@ -84,7 +73,6 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
   );
   expect(overviewBefore.status, JSON.stringify(overviewBefore.body)).toBe(200);
 
-  // Save a custom floor layout with known oven (4.2 kW) and mixer (0.75 kW).
   const layoutDigest = await savedLayoutDigest({ organisationId }, owner, {
     schema: "floor_layout.v1",
     layoutId: LAYOUT_ID,
@@ -129,12 +117,6 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
     ],
   });
 
-  // Save a scenario whose product matches live Commerce "Hotcake financier":
-  // 2 batches × (600 s mixer @ 0.75 kW + 1800 s oven @ 4.2 kW)
-  // Exact expected energy:
-  //   mixer: 1200 s / 3600 * 0.75 kW = 0.25 kWh
-  //   oven:  3600 s / 3600 * 4.20 kW = 4.20 kWh
-  //   total: 4.45 kWh
   const scenarioRes = await saveScenario({ organisationId }, owner, {
     schema: "customer_scenario.v1",
     scenarioId: SCENARIO_ID,
@@ -207,7 +189,6 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
   });
   expect(scenarioRes.status, JSON.stringify(scenarioRes.body)).toBe(200);
 
-  // Viewer & owner can read the simulated Costs & margins projection.
   const viewerProj = await send(
     `${base}/kitchen/scenarios/${SCENARIO_ID}/costs-projection`,
     viewer.session,
@@ -222,13 +203,10 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
 
   expect(projection.source).toBe("simulated");
   expect(projection.currency).toBe("JPY");
-  // Exact energy: 1200/3600*0.75 (0.25) + 3600/3600*4.2 (4.20) = 4.45 kWh.
   expect(projection.totalEnergyKwh).toBeCloseTo(4.45, 2);
   expect(projection.totalEnergyCostMinor).toBe(Math.round(4.45 * 32));
-  // 2 batches × 600s = 20 minutes hands-on staff time.
   expect(projection.totalHandsOnStaffMinutes).toBeCloseTo(20, 1);
   expect(projection.totalLaborCostMinor).toBeGreaterThan(0);
-  // 24 pieces × 10% shelf waste = 2 pieces wasted.
   expect(projection.totalPredictedWastePieces).toBe(2);
   expect(projection.totalPredictedWasteCostMinor).toBeGreaterThan(0);
   expect(projection.skuProjections).toHaveLength(1);
@@ -239,7 +217,6 @@ async function scenarioCostsFeedbackJourney(): Promise<void> {
     stockoutPieces: 0,
   });
 
-  // Live Costs overview is completely unchanged (excluding rolling window timestamps).
   const overviewAfter = await send(
     `${base}/commerce/costs`,
     owner.session,

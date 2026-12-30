@@ -10,18 +10,10 @@ import {
   type StoredBakeRun,
 } from "./run-lifecycle";
 
-/**
- * The storage of one bake run's Durable Object (Plan 24 S4): one row with the
- * engine state, and one action record for each dispatch. Every value is the
- * plain JSON of the physical execution adapter, so the run reads back exactly
- * what it wrote.
- */
-
 type DispatchProgress =
   | Readonly<{ state: "written" | "refused" | "unsent"; sentAt: null }>
   | Readonly<{ state: "sent"; sentAt: number }>;
 
-/** The record of one dispatch, written before the task is sent. */
 export type BakeRunAction = Readonly<{
   requestId: string;
   step: string;
@@ -33,7 +25,6 @@ export type BakeRunAction = Readonly<{
 }> &
   DispatchProgress;
 
-/** S6: the revision of the run's Slack card, one up for each update. */
 const CARD_TABLE = `CREATE TABLE IF NOT EXISTS bake_run_card (
   singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
   revision INTEGER NOT NULL
@@ -84,7 +75,6 @@ const SCHEMA: SchemaMigrationPlan = {
       ]);
     },
   },
-  // No bake run has been released, so the baseline holds every table.
   steps: [],
 };
 
@@ -96,7 +86,6 @@ export function runBakeRunSchemaMigrations(
   );
 }
 
-/** The next revision of the run's Slack card. */
 export function nextBakeRunCardRevision(sql: SqlStorage): number {
   const row = sql
     .exec<{ revision: number }>(
@@ -172,7 +161,6 @@ export function listBakeRunActions(sql: SqlStorage): readonly BakeRunAction[] {
     .map(actionOf);
 }
 
-/** Writes the action record before the send. A known identity keeps its row. */
 export function writeBakeRunAction(
   sql: SqlStorage,
   action: Omit<BakeRunAction, "state" | "sentAt">,

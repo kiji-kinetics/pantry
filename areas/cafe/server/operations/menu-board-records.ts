@@ -37,12 +37,6 @@ import { Type } from "typebox";
 import { BOARD_LIMIT as BOARD_LIMIT_COUNT } from "../actors/menu-boards";
 import { boardCommand } from "./menu-boards";
 
-/**
- * A menu board as a record (CAFE-01), as operations (FND-12): a new board, its
- * archive, and the comments on its elements. A comment changes no draft, no
- * release and no screen. `menu_board.edit` changes the draft of a board.
- */
-
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const COMMENT_KEY = "^[A-Za-z0-9_-]{1,64}$";
 const COMMENT_TEXT_LIMIT = 1000;
@@ -88,14 +82,12 @@ type Boards = Readonly<{
   archivedBoards: readonly ArchivedMenuBoard[];
 }>;
 
-/** The boards of now. An error: a card with no read shows nothing. */
 async function readBoards(context: OperationCardContext<Env>): Promise<Boards> {
   const listed = await boardCommand(context, { kind: "list_boards" });
   if (!listed.ok) throw new Error(listed.error.code);
   return listed.value;
 }
 
-// The title of a board is text of a person, so it is the value of the line.
 function boardFact(title: string): OperationFact {
   return { label: LABELS.board, before: null, after: title, written: true };
 }
@@ -167,13 +159,11 @@ export const menuBoardCreate = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The name goes on a board that each member reads.
   content: {
     scope: "cafe:menu-boards",
     reaches: "organisation",
     readers: "every_member",
   },
-  // No step takes a board away again: an archive keeps it among the deleted.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -183,7 +173,6 @@ export const menuBoardCreate = defineOperation({
     { title, layout, start },
   ): Promise<OperationCard<"menu_board_limit">> => {
     const { boards } = await readBoards(context);
-    // The same number as the room: a board of this call is not there yet.
     if (boards.length >= BOARD_LIMIT_COUNT)
       return refused("menu_board_limit");
     return {
@@ -244,9 +233,7 @@ export const menuBoardArchive = defineOperation({
     {
       boardId,
       archived: Type.Boolean(),
-      /** False: the board had this state already. */
       changed: Type.Boolean(),
-      /** The active boards after the change. */
       boards: Type.Integer({ minimum: 0 }),
     },
     { additionalProperties: false },
@@ -270,19 +257,16 @@ export const menuBoardArchive = defineOperation({
     role: "admin",
     readRole: "viewer",
   },
-  // An id and a state: the input holds no text.
   content: {
     scope: "cafe:menu-boards",
     reaches: "organisation",
     readers: "asker",
   },
-  // The images of the board stop being public, and its editors lose the room.
   level: 2,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "menu_board.archive",
-    // A call that changed nothing has nothing to take back.
     input: ({ boardId: id, archived }, { changed }) => ({
       boardId: id,
       archived: changed ? !archived : archived,
@@ -388,7 +372,6 @@ type CommentRefusal =
   | "menu_board_comment_not_author"
   | "menu_board_access_ended";
 
-/** The answers of the comment store that each comment operation has. */
 function commentRefusal(
   code: MenuBoardEditError["code"],
 ): OperationRefused<CommentRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -449,7 +432,6 @@ const COMMENT_REFUSALS = {
   },
 } as const;
 
-/** What each change of a comment has: an operator of the board makes it. */
 const COMMENT_STEP = {
   refusals: COMMENT_REFUSALS,
   subject: ({ boardId: id }: Readonly<{ boardId: string }>) => ({
@@ -463,14 +445,12 @@ const COMMENT_STEP = {
   },
 } as const;
 
-/** The input of a step that names a comment: ids and a state, and no text. */
 const COMMENT_IDS = {
   scope: "menu-board:comments",
   reaches: "organisation",
   readers: "asker",
 } as const;
 
-/** The threads of a board, as the person who acts reads them. */
 async function readThreads(
   context: OperationCardContext<Env>,
   id: string,
@@ -483,7 +463,6 @@ async function readThreads(
   const listed = await boardCommand(context, {
     kind: "list_comments",
     boardId: id,
-    // A run with no person reads the threads as nobody's own.
     userId: actor.kind === "person" ? actor.member.userId : null,
   });
   return listed.ok
@@ -491,7 +470,6 @@ async function readThreads(
     : commentRefusal(listed.error.code);
 }
 
-/** The thread that an id names: its own id, or the id of one of its comments. */
 function threadOf(
   threads: readonly MenuBoardCommentThread[],
   commentId: string,
@@ -503,7 +481,6 @@ function threadOf(
   );
 }
 
-/** A card has a refusal or its facts: a read that failed is thrown. */
 function cardRefusal<Refusal extends string>(
   answer: OperationRefused<Refusal> | Readonly<{ kind: "unavailable" }>,
 ): OperationRefused<Refusal> {
@@ -512,7 +489,6 @@ function cardRefusal<Refusal extends string>(
   return answer;
 }
 
-/** The name of the agent that writes for the person, or null for a person. */
 async function agentName(
   context: OperationContext<Env>,
 ): Promise<string | null> {
@@ -531,11 +507,6 @@ type CommentInput = Readonly<{
   commentKey: string | null;
 }>;
 
-/**
- * The id that one comment of one person has. A page gives the key of its
- * form. With none, the key is the comment itself: the same words of the same
- * person at the same place are one comment.
- */
 async function commentIdOf(
   userId: UserId,
   input: CommentInput,
@@ -573,7 +544,6 @@ export const menuBoardCommentAdd = defineOperation({
       text: Type.String(
         textLimit({ minLength: 1, maxLength: COMMENT_TEXT_LIMIT }),
       ),
-      // The Comments panel gives the key of its form, so that a second press sends one comment.
       commentKey: orNull(Type.String({ pattern: COMMENT_KEY })),
     },
     { additionalProperties: false },
@@ -583,7 +553,6 @@ export const menuBoardCommentAdd = defineOperation({
       boardId,
       commentId: Type.String({ pattern: RECORD_ID }),
       threadId: Type.String({ pattern: RECORD_ID }),
-      /** False: the board had this comment already. */
       added: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -593,13 +562,11 @@ export const menuBoardCommentAdd = defineOperation({
       ? "menu_board_comment_invalid"
       : null,
   ...COMMENT_STEP,
-  // The words go beside a board that each member reads.
   content: {
     scope: "menu-board:comments",
     reaches: "organisation",
     readers: "every_member",
   },
-  // A note beside the draft. The delete of that comment takes it away again.
   level: 1,
   repeat: "value",
   undo: {
@@ -666,7 +633,6 @@ export const menuBoardCommentAdd = defineOperation({
     });
     if (!added.ok) return commentRefusal(added.error.code);
     const thread = threadOf(added.value.threads, commentId);
-    // The store has the comment, and its read does not show it: not known.
     if (thread === undefined)
       throw new Error("The menu board did not confirm the comment");
     return {
@@ -703,14 +669,12 @@ export const menuBoardCommentResolve = defineOperation({
       boardId,
       threadId: Type.String({ pattern: RECORD_ID }),
       resolved: Type.Boolean(),
-      /** False: the thread had this state already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
   ),
   ...COMMENT_STEP,
   content: COMMENT_IDS,
-  // The other state takes it back.
   level: 1,
   repeat: "value",
   undo: {
@@ -819,14 +783,12 @@ export const menuBoardCommentDelete = defineOperation({
     {
       boardId,
       commentId: Type.String({ pattern: RECORD_ID }),
-      /** False: the board had no such comment. */
       deleted: Type.Boolean(),
     },
     { additionalProperties: false },
   ),
   ...COMMENT_STEP,
   content: COMMENT_IDS,
-  // The words are gone, and the replies of a thread with them.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -878,7 +840,6 @@ export const menuBoardCommentDelete = defineOperation({
     });
     if (deleted.ok)
       return { kind: "done", outcome: { boardId: id, commentId, deleted: true } };
-    // A second run finds the comment gone: the first run deleted it.
     if (deleted.error.code === "menu_board_comment_missing")
       return { kind: "done", outcome: { boardId: id, commentId, deleted: false } };
     return commentRefusal(deleted.error.code);

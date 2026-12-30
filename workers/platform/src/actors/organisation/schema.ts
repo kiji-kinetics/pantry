@@ -55,8 +55,6 @@ export function createOrganisationSchema(storage: DurableObjectStorage): void {
   transaction(createCaseContextCollectionEvidenceSchema.bind(null, sql));
   transaction(createMemorySchema.bind(null, sql));
   transaction(createEvalSchema.bind(null, sql));
-  // Kitchen's memory first: it keeps the counter pieces of the read copy that
-  // the commerce schema drops (Refactor 19 step 5).
   transaction(createBakeCounterMemorySchema.bind(null, sql));
   createCommerceCueSchema(sql, transaction);
 }

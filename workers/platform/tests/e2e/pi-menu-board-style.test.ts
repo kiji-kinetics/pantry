@@ -1,9 +1,3 @@
-// Plan 40B phase 5, slice 2: style tokens and a type scale. The owner sets
-// the colours, the fonts and the text size of the open board. Sous Chef reads
-// the style, and an invalid type scale is refused in words that it can act
-// on before it sets a valid one. Only the next release carries the style to
-// the TV. `pi-menu-board-together` proves that people and Sous Chef converge
-// and that a viewer's change is refused.
 import { expect, it, type TestContext } from "vitest";
 import type { MenuBoardStyle } from "@kiji-kinetics/menu-board-crdt";
 import { isRecord } from "@kiji-kinetics/std";
@@ -75,8 +69,6 @@ it(
         ownerPeer.doc.setStyle({ ...COLOURS, ...TYPE }),
       );
 
-      // Sous Chef reads the style and changes the type scale; an invalid ratio is
-      // refused with the values that it may use.
       await sendListingMessage(
         "app_mention",
         "EvStyleScale",
@@ -96,7 +88,6 @@ it(
         typeRatio: "1.414",
       });
 
-      // Nothing reached the TV before a person published.
       expect((await feed(token)).release?.releaseRevision).toBe(first);
       const second = await publishBoard(journey.owner, script.boardId, first);
       const styled = await feed(token);
@@ -147,7 +138,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       const read: unknown = JSON.parse(last);
       const board =
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
-      // The read carries the owner's style.
       expect(board).toMatchObject({ style: { ...COLOURS, ...TYPE } });
       return openRouterToolCall(
         "menu_board_edit",
@@ -164,7 +154,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "st_ratio",
       );
     case 5:
-      // The answer holds facts, and the room holds the style.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: { changed: true, elements: [null] },

@@ -2,15 +2,6 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { isNonEmptyString, isNonNegativeInteger } from "@kiji-kinetics/std";
 
-/**
- * Evidence that one payout rail actually works, for one exact account.
- *
- * Kept apart from checkout certification because the thing being proved is
- * different. A checkout packet proves Pantry can take money from a customer; a
- * payout packet proves it can send money to a third party who has no obligation
- * to give it back. Sharing a store would let evidence for one activate the
- * other.
- */
 export const SUPPLIER_PAYOUT_ADAPTER_VERSIONS = {
   gmo_aozora_private: "gmo_aozora_private@unreleased",
   wise_enterprise_payouts: "wise_enterprise_payouts@unreleased",
@@ -18,14 +9,6 @@ export const SUPPLIER_PAYOUT_ADAPTER_VERSIONS = {
 
 export type SupplierPayoutRail = keyof typeof SUPPLIER_PAYOUT_ADAPTER_VERSIONS;
 
-/**
- * Where a packet's evidence came from.
- *
- * These are not interchangeable. A fixture proves the adapter's own logic; a
- * sandbox run proves Pantry and the provider agree on shapes; only a controlled
- * live run against the real account, with real money, proves the path that
- * actually pays a supplier.
- */
 const PAYOUT_EVIDENCE_SOURCES = [
   "deterministic_fixture",
   "provider_sandbox",
@@ -34,14 +17,6 @@ const PAYOUT_EVIDENCE_SOURCES = [
 
 type PayoutEvidenceSource = (typeof PAYOUT_EVIDENCE_SOURCES)[number];
 
-/**
- * What a payout rail must evidence.
- *
- * The four beyond a happy path are the ones that cost money when wrong: an
- * interrupted submission whose outcome is unknown, a duplicate delivery, a
- * return after apparent success, and a reversal. A rail that has not shown all
- * four has not shown it can be trusted with a supplier's payment.
- */
 export const PAYOUT_CERTIFICATION_CHECKS = [
   "transfer_success",
   "transfer_rejection",
@@ -59,7 +34,6 @@ export type SupplierPayoutCertification = Readonly<{
   testRunId: string;
   rail: SupplierPayoutRail;
   integrationAccountId: string;
-  /** The Wise profile or GMO source account this run actually used. */
   sourceReference: string;
   fundingMode: "balance";
   environment: "development" | "production";
@@ -67,7 +41,6 @@ export type SupplierPayoutCertification = Readonly<{
   evidenceSource: PayoutEvidenceSource;
   checks: readonly PayoutCertificationCheck[];
   certifiedCurrency: string;
-  /** The largest amount this run proved. Anything above it is uncertified. */
   certifiedMaximumMinor: number;
   evidenceDigest: string;
   certifiedAt: number;
@@ -82,13 +55,6 @@ type PayoutCertificationError = Readonly<{
   field?: string;
 }>;
 
-/**
- * Whether this evidence can certify a rail in this environment.
- *
- * Production sends real money to a third party. Only a controlled live run
- * against the actual account proves that; activating it on a fixture or a
- * sandbox packet would be certifying a simulation.
- */
 function payoutEvidenceSupportsEnvironment(
   source: PayoutEvidenceSource,
   environment: "development" | "production",
@@ -114,8 +80,6 @@ export async function recordSupplierPayoutCertification(
     (check) => !certification.checks.includes(check),
   );
   if (missing.length > 0) {
-    // A partial matrix is not a smaller certification, it is no certification:
-    // the checks it skipped are exactly the ones that cost money.
     return {
       ok: false,
       error: { code: "payout_certification_incomplete", field: missing[0] },
@@ -136,8 +100,6 @@ export async function recordSupplierPayoutCertification(
     certification.adapterVersion !==
     SUPPLIER_PAYOUT_ADAPTER_VERSIONS[certification.rail]
   ) {
-    // Evidence is per adapter version. A packet for an older build says nothing
-    // about the one deployed.
     return {
       ok: false,
       error: { code: "payout_certification_invalid", field: "adapterVersion" },
@@ -177,14 +139,6 @@ export async function recordSupplierPayoutCertification(
   }
 }
 
-/**
- * Whether one exact payout may be sent.
- *
- * Every dimension is matched exactly. A packet for another organisation, another
- * source account, another funding mode, another environment, or a smaller
- * amount does not cover this payout — and a payout above what was tested is
- * uncertified however much smaller evidence exists.
- */
 export async function payoutIsCertified(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -223,7 +177,6 @@ export async function payoutIsCertified(
   return row?.certified === 1;
 }
 
-/** Every packet recorded for one organisation, newest first, for the operator view. */
 export async function listSupplierPayoutCertifications(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -244,8 +197,6 @@ export async function listSupplierPayoutCertifications(
     )
     .bind(organisationId)
     .all<Record<string, unknown>>();
-  // A row the recorder could not have written is not evidence. It is left out
-  // rather than read back under a type it does not have, or failing the view.
   return (result.results ?? []).flatMap((row) => {
     const certification = parseCertificationRow(row);
     return certification ? [certification] : [];

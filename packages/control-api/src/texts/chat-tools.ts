@@ -1,11 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 import type { PORTAL_PAGE_LABELS, PortalPage } from "../portal-pages";
 
-/**
- * The names of the Portal pages, as the agent's "Open page" step names its
- * page. The Japanese is the navigation label of `foundation/ui/page-names.ts`;
- * a new page without Japanese stops the build.
- */
 const PAGE_NAMES = {
   Today: "今日",
   Chat: "チャット",
@@ -43,22 +38,12 @@ const PAGE_NAMES = {
   "Workspace settings": "ワークスペース設定",
 } as const satisfies Record<(typeof PORTAL_PAGE_LABELS)[PortalPage], string>;
 
-/**
- * The words of the tool steps that a Portal chat shows in a turn's activity
- * line: the action, the object and the destination of each step, and the
- * summary of its result. The server keeps the English (`CHAT_TOOL_TEXTS.text`),
- * which the agent reads too, and each reader sees their own language
- * (`CHAT_TOOL_TEXTS.in`). Ids, names and numbers in a value stay as they are.
- */
 export const CHAT_TOOL_TEXTS = defineServerTexts({
   ...PAGE_NAMES,
 
-  // Documentation that a person linked in the chat. The summary of the read
-  // is a note of the chat too, so it is in `CHAT_TEXTS`.
   "Read documentation": "ドキュメントを読む",
   "API documentation": "API ドキュメント",
 
-  // Commands on a Portal page: the destination, the action and the object.
   Kitchen: "キッチン",
   "Café Register": "カフェのレジ",
   "Open tab": "タブを開く",
@@ -89,7 +74,6 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "{action} on {destination}: {object}. Nothing was saved.":
     "{destination}: 「{action}」を実行しました（{object}）。何も保存していません。",
 
-  // Kitchen commands: the actions.
   "Load Kitchen": "キッチンを読み込む",
   "Prepare Kitchen rack placement": "キッチンのラックの配置を準備",
   "Prepare robot rehearsal": "ロボットのリハーサルを準備",
@@ -134,7 +118,6 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "Discard Kitchen recording candidate": "キッチンの記録の候補を破棄",
   "Accept Kitchen recording": "キッチンの記録を確定",
 
-  // Kitchen commands: the objects.
   "Current browser workspace": "現在のブラウザーのワークスペース",
   "Current workspace": "現在のワークスペース",
   "Current draft": "現在の下書き",
@@ -191,7 +174,6 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "café furnishings shown": "カフェの家具を表示",
   "café furnishings hidden": "カフェの家具を非表示",
 
-  // Kitchen commands: the result summaries.
   "Kitchen browser readiness confirmed.":
     "キッチンのブラウザーの準備ができたことを確認しました。",
   "View ready": "表示の準備完了",

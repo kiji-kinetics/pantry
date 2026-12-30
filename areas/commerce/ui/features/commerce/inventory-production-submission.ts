@@ -9,7 +9,6 @@ import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 type ProductionInput =
   ProductionRequestCreateInput | ProductionRequestAdvanceInput;
 
-/** A request or a step that this tab sent, with the key of its operation. */
 export type ProductionSubmission<T extends ProductionInput = ProductionInput> =
   Readonly<{
     idempotencyKey: string;
@@ -19,7 +18,6 @@ export type ProductionSubmissionScope = Readonly<{
   userId: string;
   organisationId: string;
   kind: "create" | "transition";
-  /** The stock position of a new request, or the request of a step. */
   targetId: string;
 }>;
 
@@ -59,7 +57,6 @@ export function readProductionSubmission(
     throw new Error(productionText().notRestored);
   if (scope.kind === "transition" && input.requestId !== scope.targetId)
     throw new Error(productionText().mismatch);
-  // The tab wrote this record itself, and the operation checks it again.
   return {
     idempotencyKey: raw.idempotencyKey,
     input: input as ProductionInput,
@@ -95,8 +92,6 @@ function productionText(): StockText["production"] {
   return STOCK_MESSAGES[portalLanguage()].production;
 }
 
-// The name differs from the one of the route that these changes used before:
-// a record of that time has another shape, and this tab does not read it.
 function storageKey(scope: ProductionSubmissionScope): string {
   return `pantry:production-request:${JSON.stringify([scope.userId, scope.organisationId, scope.kind, scope.targetId])}`;
 }

@@ -165,7 +165,6 @@ export function planPickupReady(
       },
     };
   }
-  // An edited order that still owes money waits for its balance payment.
   if (
     orderBalance(order, commandHistory(resources).paymentsOf(order.id))
       .outstanding.amountMinor > 0
@@ -178,8 +177,6 @@ export function planPickupReady(
       },
     };
   }
-  // Only this fulfillment's lines; an exchange hands over its lines in a
-  // fulfillment of their own.
   const preparedLineIds = order.lineItems
     .filter(
       (line) =>
@@ -304,8 +301,6 @@ export function planPickupCompletion(
   ) {
     return pickupCompletionRejected("pickupCompletion.lifecycle");
   }
-  // Only this fulfillment's lines; an exchange hands over its lines in a
-  // fulfillment of their own.
   const preparedLineIds = order.lineItems
     .filter(
       (line) =>
@@ -333,8 +328,6 @@ export function planPickupCompletion(
         },
       };
   }
-  // Counter handover uses this same pickup path. Both channels record their
-  // Checkout on the origin; only the online branch pins a storefront profile.
   const originCheckoutId = orderOriginCheckoutId(order.origin);
   if (originCheckoutId === undefined) {
     return pickupCompletionRejected("pickupCompletion.orderOrigin");
@@ -352,8 +345,6 @@ export function planPickupCompletion(
   ) {
     return pickupCompletionRejected("pickupCompletion.checkout");
   }
-  // The lines to hand over are the ones the last order change accepted: the
-  // checkout quote, or the last edit.
   const accepted = readAcceptedOrder(database, command.merchantId, order);
   if (accepted === undefined || !orderMatchesAccepted(order, accepted))
     return pickupCompletionRejected("pickupCompletion.acceptedOrder");
@@ -369,7 +360,6 @@ export function planPickupCompletion(
   const allocationIds = new Set<string>();
   for (const acceptedLine of accepted.lines) {
     const orderLineId = acceptedLine.orderLineId;
-    // Lines an earlier fulfillment handed over keep their committed stock.
     if (!fulfillment.lineItems.some((item) => item.lineItemId === orderLineId))
       continue;
     for (const allocationId of acceptedLine.allocationIds) {
@@ -452,8 +442,6 @@ function pickupCompletionRelationshipsAreValid(
   );
 }
 
-// The named payment is one the order holds: the first, or a balance payment.
-// The order's balance, not this one payment, says the order is paid.
 function paymentWasCapturedBy(
   payment: CommercePaymentV1,
   requestedAt: string,
@@ -471,8 +459,6 @@ function paymentWasCapturedBy(
   }
 }
 
-// The fulfillment hands over what its lines still owe; every other line was
-// handed over in full by an earlier fulfillment.
 function validatePickupCompletionLines(
   order: CommerceOrderV1,
   fulfillment: CommerceFulfillmentV1,
@@ -633,10 +619,6 @@ function planPickupAllocationCommit(
   };
 }
 
-/**
- * The order after a pickup or a carrier hands over `fulfillment`: fulfilled
- * when every line is handed over, or partially fulfilled.
- */
 function fulfilledOrder(
   order: CommerceOrderV1,
   fulfillment: CommerceFulfillmentV1,
@@ -766,7 +748,6 @@ type ShipmentLabelRatePlanResult =
 type ShipmentShippingRouteAuthority = Readonly<{
   routeBinding: ShippingRouteBinding;
   acceptedCarrierRate: ShippingQuoteSnapshot["carrierRate"];
-  /** The date and the slot that the buyer chose. */
   requestedDelivery?: DeliveryChoice;
   packagePlanDigest: string;
 }>;
@@ -920,7 +901,6 @@ export function planFulfillmentTrackingAttachment(
   const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
-  // A record that moved since the approval is stale, as in every command.
   const stale = [
     shipment === undefined
       ? undefined
@@ -1115,7 +1095,6 @@ export function planShippingTracking(
     command.event.state === "in_transit" ? "hand_over" : "deliver",
   );
   if (!handover.allowed) return { kind: "rejected", error: handover.refusal };
-  // A delivery moves the order, so it must be one that the order allows.
   if (command.event.state !== "in_transit") {
     const deliver = commerceTransition("order", order.lifecycle, "deliver");
     if (!deliver.allowed) return { kind: "rejected", error: deliver.refusal };

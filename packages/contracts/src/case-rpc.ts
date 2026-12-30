@@ -7,16 +7,8 @@ import {
   positiveCountSchema,
 } from "./connector-rpc.ts";
 
-// Refactor 10 step 2: the stored records and RPC inputs of CaseDO as TypeBox
-// schemas. As for the Connector, a schema checks the shape and the parser then
-// copies the named fields; extra fields stay allowed. A field that the old
-// parser read with `String(value)` stays `Unknown` here, and the parser keeps
-// that check, so no stored record reads differently.
-
 const strict = { additionalProperties: false } as const;
-/** A lowercase SHA-256 digest in hexadecimal. */
 const digestSchema = Type.String({ pattern: "^[0-9a-f]{64}$" });
-/** A field that must be absent or undefined. */
 const absent = Type.Optional(Type.Never());
 
 export const caseTriggerSchema = Type.Object({
@@ -94,7 +86,6 @@ export const caseAssignmentSchema = Type.Object({
   caseId: nonBlankTextSchema,
   caseRevision: countSchema,
   sessionId: nonBlankTextSchema,
-  // Read with String(): see the note at the top.
   role: Type.Unknown(),
   objective: Type.Object({ instruction: nonBlankTextSchema }),
   authority: Type.Object({
@@ -273,7 +264,6 @@ export const proposalDispositionSchema = Type.Union([
     ]),
     revision: countSchema,
   }),
-  // The reason is read with String(): see the note at the top.
   Type.Object({ kind: Type.Literal("rejected"), reason: Type.Unknown() }),
 ]);
 
@@ -308,8 +298,6 @@ export const goalMessageSchema = Type.Object({
   requestAuthority: Type.Optional(Type.Unknown()),
   authorityPartition: Type.Optional(Type.Unknown()),
 });
-
-// RPC inputs of CaseDO.
 
 export const caseEnsureRequestSchema = Type.Object({
   identity: Type.Object({

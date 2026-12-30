@@ -1,19 +1,4 @@
 async (page) => {
-  // The board gallery (Plan 40B), in a real browser against a local Worker
-  // with its own D1 (the Plan 74 harness). The boards, their pictures, the
-  // screen pairing, the delete (an archive) and the restore go through the
-  // real Worker routes.
-  //
-  // The owner makes two boards and pairs a TV with one of them. The gallery
-  // shows both boards with a picture and their screens. The board on the TV
-  // has no delete. The owner deletes the other board, which needs a second
-  // press, and restores it from "Deleted menus" on the same sheet. A press on
-  // a board opens it in the editor. With the TV removed and every board
-  // deleted, the start screen leads back to the gallery, which restores one.
-  // The address opens the gallery after a reload.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-gallery.js \
-  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-gallery
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -40,7 +25,6 @@ async (page) => {
     return value;
   };
   const boardUrl = `${PORTAL}/menus-preview.html?organisation=${fixtures.organisationId}`;
-  // The harness Worker has no shop: the browser answers the image list.
   await page.context().route("**/commerce/media", (route) => route.request().method() === "GET"
     ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, mediaBase: null, images: [] }) })
     : route.continue());
@@ -66,7 +50,6 @@ async (page) => {
   const titles = async () => (await chips.allTextContents()).map((text) => text.replace(/\d+ screens?$/u, "").trim());
   await until("both boards are in the board list", titles, (list) => list.includes("Window") && list.includes("Counter"));
 
-  // A TV pairs with Window, through the Screens sheet and its real code.
   const pairing = await (await page.request.post(`${WORKER}/v1/screens/pairings`)).json();
   check("the TV got a pairing code", typeof pairing.code === "string", pairing);
   const pair = async () => {
@@ -85,18 +68,15 @@ async (page) => {
   await page.keyboard.press("Escape");
   await screens.waitFor({ state: "detached", timeout: 15_000 });
 
-  // 1. The gallery lists every board with a picture and its screens.
   await page.getByRole("button", { name: "All menus", exact: true }).click();
   const gallery = page.getByRole("region", { name: "Your designs", exact: true });
   await gallery.waitFor({ timeout: 15_000 });
   const active = gallery.getByRole("list", { name: "Menus", exact: true });
   const card = (list, name) => list.getByRole("listitem").filter({ has: page.locator(".menu-board-gallery-name strong", { hasText: name }) });
-  // A card of a board; the QR order page is a card of the same list.
   const names = async (list) => (await list.locator("li[data-board]").locator(".menu-board-gallery-name strong").allTextContents()).sort();
   await until("the gallery lists both boards", () => names(active), (list) => list.join() === "Counter,Window");
   for (const name of ["Counter", "Window"])
     await card(active, name).locator('.menu-board-gallery-picture[data-state="ready"]').waitFor({ timeout: 15_000 });
-  // The picture is the board's own draft: the template's heading names it.
   const counterPicture = await card(active, "Counter").locator(".menu-board-gallery-picture").evaluate((node) => node.textContent ?? "");
   check("the picture of Counter draws its draft", counterPicture.includes("Counter"), counterPicture.slice(0, 200));
   check("Window is on one screen", (await card(active, "Window").getByText("On 1 screen", { exact: true }).count()) === 1);
@@ -104,7 +84,6 @@ async (page) => {
   check("the board on a screen has no delete", await card(active, "Window").getByRole("button", { name: "Delete Window", exact: true }).isDisabled());
   await capture("01-gallery");
 
-  // 2. A delete needs a second press. The board moves to Deleted menus.
   await card(active, "Counter").getByRole("button", { name: "Delete", exact: true }).click();
   const question = card(active, "Counter").getByRole("group", { name: "Delete Counter?" });
   await question.waitFor();
@@ -118,7 +97,6 @@ async (page) => {
   await card(deleted, "Counter").locator('.menu-board-gallery-picture[data-state="ready"]').waitFor({ timeout: 15_000 });
   await capture("03-deleted");
 
-  // 3. A restore brings it back, and a press on its picture opens it.
   await card(deleted, "Counter").getByRole("button", { name: "Restore Counter", exact: true }).click();
   await until("Counter is back in the boards", () => names(active), (list) => list.join() === "Counter,Window");
   check("Deleted menus is gone", (await deleted.count()) === 0);
@@ -128,8 +106,6 @@ async (page) => {
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   await capture("04-opened");
 
-  // 4. With the TV removed, Window can go. With every board deleted, the
-  //    start screen leads to the gallery, and a restore still works.
   await page.getByRole("navigation", { name: "Menu views" }).getByRole("button", { name: "Screens", exact: true }).click();
   const row = page.getByRole("region", { name: "Screens" }).locator(".menu-screens-row");
   await row.getByRole("button", { name: "Remove", exact: true }).click();
@@ -152,7 +128,6 @@ async (page) => {
   await card(deleted, "Window").getByRole("button", { name: "Restore Window", exact: true }).click();
   await until("Window is back", () => names(active), (list) => list.join() === "Window");
 
-  // 5. The address names the gallery: a reload opens it again.
   await page.goto(`${boardUrl}&tab=all-menus`);
   await gallery.waitFor({ timeout: 15_000 });
   await until("the gallery after a reload", () => names(active), (list) => list.join() === "Window");

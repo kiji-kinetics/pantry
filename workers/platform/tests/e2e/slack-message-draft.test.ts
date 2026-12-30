@@ -53,10 +53,8 @@ it(
   slackDraftJourney,
 );
 
-/** Stands in for Slack's chat.postMessage and records each post. */
 class SlackPosts {
   readonly posts: { channel: string; text: string; clientMsgId: string }[] = [];
-  /** Answers that Slack gives before it accepts posts again. */
   refusals: string[] = [];
 
   async respond({
@@ -64,7 +62,6 @@ class SlackPosts {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     expect(request.headers.get("authorization")).toBe(`Bearer ${BOT_TOKEN}`);
     const body: unknown = await request.json();
-    // The agent's draft is posted as Markdown.
     const text = isRecord(body) ? (body.markdown_text ?? body.text) : undefined;
     if (
       !isRecord(body) ||
@@ -91,11 +88,6 @@ class SlackPosts {
 
 type Turn = Readonly<{ channel: string | null; text: string }>;
 
-/**
- * A model that drafts the message of the current turn. It finds the tool,
- * reads the Slack account reference from integration_list, drafts once and
- * then replies with the tool's answer.
- */
 class DraftingModel {
   readonly toolOutputs: string[][] = [];
   turn: Turn | null = null;
@@ -177,7 +169,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   ])
     await setCapabilityMode(author, capability, "enabled");
 
-  // A channel that the organisation did not connect gets no draft.
   const refused = newConversationId();
   const refusedOutputs = await draft(
     model,
@@ -194,7 +185,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   expect(JSON.stringify(refusedOutputs)).not.toContain(FINANCE);
   expect(await drafts(author, paths.chat, refused)).toEqual([]);
 
-  // The agent drafts for #kitchen. Nothing reaches Slack.
   const conversation = newConversationId();
   await draft(model, author, route.model, conversation, paths.chat, {
     channel: "kitchen",
@@ -210,7 +200,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
     version: 1,
   });
   expect(slack.posts).toEqual([]);
-  // An agent that reads the chat sees that the message waits for its person.
   const waits = await readOnPage(author, "chat.read", {
     chatId: conversation,
     before: null,
@@ -229,7 +218,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   });
   const draftPath = `${paths.chat}/conversations/${conversation}/slack-messages/${String(kitchen?.proposalId)}`;
 
-  // Only the person who can open the chat can read or send its drafts.
   const card = await postJson(author, draftPath, null);
   expect(card.status).toBe(200);
   expect(channelsOf(card.body)).toEqual([
@@ -244,7 +232,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   expect([403, 404]).toContain(viewerSend.status);
   expect(slack.posts).toEqual([]);
 
-  // An edit makes a new version. A Send for the old text is refused.
   const edited = await mutate(author, `${draftPath}/edit`, {
     version: 1,
     text: EDITED_TEXT,
@@ -255,12 +242,10 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   expect(editedDraft).toMatchObject({ version: 2, body: EDITED_TEXT });
   const stale = await send(author, draftPath, kitchen, KITCHEN);
   expect(stale.status).toBe(409);
-  // A channel outside the connected ones is refused before any post.
   const unconnected = await send(author, draftPath, editedDraft, FINANCE);
   expect(unconnected.status).toBe(409);
   expect(slack.posts).toEqual([]);
 
-  // Send posts the edited text once. A repeated Send answers with the same post.
   const sent = await send(author, draftPath, editedDraft, KITCHEN);
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
   expect(draftOf(sent.body)).toMatchObject({
@@ -278,8 +263,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   });
   expect(discardSent.status).toBe(409);
 
-  // Slack refuses a post when the app is not in the channel. The draft says
-  // so, takes a new version, and posts once after the app joins.
   await draft(model, author, route.model, conversation, paths.chat, {
     channel: GENERAL,
     text: GENERAL_TEXT,
@@ -326,11 +309,6 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Connects the Slack workspace "Noix de Beurre" with #kitchen and #general,
- * as the Integrations page leaves it, and grants the owner role the right to
- * list integrations and to draft Slack messages.
- */
 async function connectSlack(owner: Member): Promise<string> {
   const now = Date.now();
   const scope = await requireOrganisationExecutionScope(
@@ -452,7 +430,6 @@ async function connectSlack(owner: Member): Promise<string> {
   return install.integrationAccountId;
 }
 
-/** Sends one chat message and waits until its turn has finished. */
 async function draft(
   model: DraftingModel,
   person: Member,
@@ -511,7 +488,6 @@ function send(
   });
 }
 
-/** A Portal mutation with the CSRF header that the card sends. */
 async function mutate(
   person: Member,
   path: string,
@@ -535,7 +511,6 @@ function channelsOf(body: unknown): unknown {
   return isRecord(body) ? body.channels : null;
 }
 
-/** The Slack account reference that integration_list returned. */
 function slackAccountRef(outputs: readonly string[]): string | null {
   for (const output of outputs) {
     const match =

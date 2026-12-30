@@ -11,7 +11,6 @@ import type {
 } from "@kiji-kinetics/authority/slack/installation-store";
 import { readSlackConnectionIntegrationAccountId } from "@kiji-kinetics/authority/data/slack-installation-records";
 
-/** False when the channel's connection or its account cannot be read. */
 export async function grantSlackChannelBaseline(
   env: Env,
   scope: OrganisationExecutionScope,

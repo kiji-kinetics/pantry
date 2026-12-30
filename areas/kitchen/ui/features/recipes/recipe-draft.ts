@@ -10,41 +10,23 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 import { quantityText } from "./api";
 
-/*
- * The draft of one recipe sheet: what a person typed, as text. The engine
- * keeps each quantity in the base unit of its inventory item. A line of the
- * draft also has an entry unit: the unit that the person types in (kg for an
- * item in gram, L for an item in milliliter). A save converts the text to the
- * base unit with a shift of the decimal point, so that no digit changes.
- */
-
 export type DraftLine = Readonly<{
   key: string;
   itemId: string;
   amount: string;
-  /** The entry unit; null until the line has an item. */
   unit: CostUnit | null;
 }>;
-/** One step of the method. Its text names an ingredient as a mention. */
 export type DraftStep = Readonly<{
   key: string;
   text: string;
-  /** A time or a temperature; empty for a step with none. */
   detail: string;
-  /** The recipe of the one flavour that the step is for; null for all. */
   flavour: string | null;
-  /** How long the step takes, as a person types it; empty for no time. */
   minutes: string;
-  /** The step needs no hands: a rest, an oven, a chill. */
   waiting: boolean;
 }>;
-/** The set that a recipe is a flavour of. */
 type DraftFlavour = Readonly<{
-  /** The recipe that the set is built on. The base names itself. */
   baseRecipeId: string;
-  /** The name of the flavour, the header of its column. */
   name: string;
-  /** The name of the set; the base holds it, another flavour has "". */
   setName: string;
 }>;
 type DraftOutput =
@@ -55,11 +37,9 @@ export type RecipeDraft = Readonly<{
   lines: readonly DraftLine[];
   output: DraftOutput;
   method: readonly DraftStep[];
-  /** Null for a recipe that is in no set of flavours. */
   flavour: DraftFlavour | null;
 }>;
 
-/** The entry unit that a person chose, by `entryUnitKey`. */
 export type EntryUnits = Readonly<Record<string, CostUnit>>;
 
 export function entryUnitKey(recipeId: string, itemId: string): string {
@@ -80,7 +60,6 @@ export function blankStep(): DraftStep {
   };
 }
 
-/** The draft of a saved recipe, or of a new one (`source` null). */
 export function recipeDraft(
   source: RecipeRevision | null,
   units: EntryUnits,
@@ -88,7 +67,6 @@ export function recipeDraft(
   if (source === null)
     return {
       name: "",
-      // A fixed key: the draft of a new recipe is the same on each render.
       lines: [{ ...blankLine(), key: "new" }],
       output: { kind: "immediate" },
       method: [],
@@ -105,7 +83,6 @@ export function recipeDraft(
           ? chosen
           : base;
       return {
-        // An ingredient appears once in a recipe, so its item names its line.
         key: `saved:${input.inventoryItemId}`,
         itemId: input.inventoryItemId,
         amount:
@@ -125,7 +102,6 @@ export function recipeDraft(
             amount: quantityText(source.output.yieldQuantity),
           },
     method: (source.method ?? []).map((step, index) => ({
-      // A saved step has no id: its place names it until the next save.
       key: `saved:${index}`,
       text: step.text,
       detail: step.detail ?? "",
@@ -144,17 +120,11 @@ export function recipeDraft(
   };
 }
 
-/**
- * The places that the decimal point moves when a quantity goes from one unit
- * to another: 3 from kg to g, -3 from g to kg, 0 for the same unit. Null for
- * two units that do not convert.
- */
 function decimalShift(from: CostUnit, to: CostUnit): number | null {
   const factor = convertCostQuantity(1, from, to);
   return factor === null ? null : Math.round(Math.log10(factor));
 }
 
-/** A decimal text with its point moved; null for text that is no number. */
 function shiftDecimal(text: string, places: number): string | null {
   if (!/^(?:\d+\.?\d*|\.\d+)$/u.test(text)) return null;
   const [whole = "", fraction = ""] = text.split(".");
@@ -170,7 +140,6 @@ function shiftDecimal(text: string, places: number): string | null {
   return after === "" ? before : `${before}.${after}`;
 }
 
-/** The same quantity of a line in another entry unit. */
 export function lineInUnit(line: DraftLine, unit: CostUnit): DraftLine {
   const places = line.unit === null ? null : decimalShift(line.unit, unit);
   return {
@@ -183,18 +152,12 @@ export function lineInUnit(line: DraftLine, unit: CostUnit): DraftLine {
   };
 }
 
-/** The amount of a line in the base unit of its item, as text. */
 function baseAmountText(line: DraftLine, item: RecipeItem): string {
   const places =
     line.unit === null ? 0 : (decimalShift(line.unit, item.baseUnit) ?? 0);
-  // Text that is no number goes on as it is: the parser names the fault.
   return shiftDecimal(line.amount, places) ?? line.amount;
 }
 
-/**
- * The quantity of a line in the base unit of its item; null for a line with
- * no item or no number.
- */
 export function lineBaseQuantity(
   line: DraftLine,
   items: RecipeCollection["items"],
@@ -206,10 +169,8 @@ export function lineBaseQuantity(
 }
 
 export type DraftCost = Readonly<{
-  /** The cost of each line in minor units, by line key; null with no price. */
   lines: ReadonlyMap<string, number | null>;
   total: number;
-  /** A line has no item, no number or no price: the total is not complete. */
   complete: boolean;
 }>;
 
@@ -233,19 +194,12 @@ export function draftCost(
 }
 
 export type DraftWeights = Readonly<{
-  /** The weight of each line in grams, by line key; null with no weight. */
   lines: ReadonlyMap<string, number | null>;
   total: number;
 }>;
 
-/**
- * The grams of one millilitre. The page knows no density of an item, and the
- * liquids that a kitchen measures by volume (water, milk, cream) weigh close
- * to this.
- */
 const GRAMS_PER_MILLILITRE = 1;
 
-/** The weight in grams of a quantity in the base unit of its item. */
 function gramsOf(quantity: number, unit: CostUnit): number | null {
   const millilitres = convertCostQuantity(quantity, unit, "milliliter");
   return millilitres === null
@@ -253,11 +207,6 @@ function gramsOf(quantity: number, unit: CostUnit): number | null {
     : millilitres * GRAMS_PER_MILLILITRE;
 }
 
-/**
- * The weight of each line. A line by volume weighs as water does, so that a
- * drink of milk and water has a weight. A line by piece has no weight: the
- * page knows no piece weight.
- */
 export function draftWeights(
   draft: RecipeDraft,
   items: RecipeCollection["items"],
@@ -277,22 +226,14 @@ export function draftWeights(
   return { lines, total };
 }
 
-/** One ingredient whose share of the cost is far from its share of the weight. */
 export type ShareGap = Readonly<{
   key: string;
-  /** Whole percents of the batch. */
   weight: number;
   cost: number;
 }>;
 
-/** The least difference of the two shares that is worth a sentence, in points. */
 const SHARE_GAP_POINTS = 10;
 
-/**
- * The ingredient that costs the most for its weight, and the one that costs
- * the least. Null for each when no line is that far from its weight, and for
- * both when a line has no price.
- */
 export function shareGaps(
   cost: DraftCost,
   weights: DraftWeights,
@@ -324,7 +265,6 @@ export function shareGaps(
   return { costly, cheap };
 }
 
-/** The yield of a stocked draft as a number; null when it makes to order. */
 export function draftYield(draft: RecipeDraft): number | null {
   if (draft.output.kind !== "stocked") return null;
   const amount = Number(draft.output.amount);
@@ -342,7 +282,6 @@ function activeItem(
   return item;
 }
 
-/** The minutes of a step as a whole number; null for no time. */
 export function stepMinutes(step: DraftStep): number | null {
   const minutes = Number(step.minutes);
   return step.minutes.trim() !== "" && Number.isInteger(minutes) && minutes > 0
@@ -350,10 +289,6 @@ export function stepMinutes(step: DraftStep): number | null {
     : null;
 }
 
-/**
- * The steps of a method that have a time, for the timeline: the steps that
- * each flavour shares, and the steps of one flavour.
- */
 export function timedSteps(
   method: readonly DraftStep[],
   flavour: string | null,
@@ -367,7 +302,6 @@ export function timedSteps(
   });
 }
 
-/** The time of a step, as a save names it. Text that is no time is no time. */
 function stepTime(step: DraftStep): Readonly<{
   minutes?: number;
   waiting?: boolean;
@@ -377,10 +311,6 @@ function stepTime(step: DraftStep): Readonly<{
   return step.waiting ? { minutes, waiting: true } : { minutes };
 }
 
-/**
- * The set of a draft, as a save names it. A draft with no set says so only
- * when the saved recipe is in one: null takes the recipe out of its set.
- */
 function flavourWrite(
   input: Readonly<{
     collection: RecipeCollection;
@@ -405,15 +335,10 @@ function flavourWrite(
   };
 }
 
-/**
- * The write of a draft. It throws an error with a message for the person
- * when the draft is not a complete recipe.
- */
 export function recipeWrite(
   input: Readonly<{
     collection: RecipeCollection;
     recipeId: string;
-    /** The revision that the draft started from; null for a new recipe. */
     baseRevision: number | null;
     draft: RecipeDraft;
     chooseActive: string;
@@ -450,8 +375,6 @@ export function recipeWrite(
       };
     }),
     output,
-    // The sheet always names the method: a step that a person removed must
-    // not come back from the revision before. A step with no text is no step.
     method: draft.method
       .filter((step) => step.text.trim() !== "")
       .map((step) => ({

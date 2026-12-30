@@ -1,13 +1,9 @@
-// The questions about the pages of the shop on a day of trade.
 import type { TradeShop } from "../read-shops/trade";
 import { amount, ask, atHour, NO, onDay, type QuestionsOfPages } from "./facts";
 
 export type TradeCodes = Readonly<{
-  /** The order with the gift card. */
   gift: string;
-  /** The order of four hotcake financiers. */
   four: string;
-  /** The sale at the counter. */
   counter: string;
 }>;
 
@@ -35,8 +31,6 @@ export function tradeQuestions(
       ask("先の日の注文（前日予約）は今受け付けていますか？", NO),
       ask(
         "Does the café checkout offer a noshi for a gift?",
-        // A yes, or the name of the gift choice. "offers" and "can" are also
-        // in an answer that says it cannot confirm it.
         /^\W*yes\b|\byes[,.]|message.and.noshi|はい/iu,
         /noshi|のし|熨斗/iu,
       ),

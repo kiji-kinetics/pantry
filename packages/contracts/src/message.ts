@@ -17,10 +17,6 @@ import {
   type MessageRejection,
 } from "./message-shape.ts";
 
-// Plan 78: TypeScript port of message.rs. Each parser checks the serde shape
-// first and then runs the Rust constructors in their order, so a refusal has
-// the Rust code and the Rust field.
-
 type Brand<Name extends string> = string & { readonly __brand: Name };
 function brand<Name extends string>() {
   return Type.Unsafe<Brand<Name>>(Type.String());
@@ -215,10 +211,6 @@ export type UserMessagePart = Static<typeof userMessagePartSchema>;
 export type UserMessage = Static<typeof userMessageSchema>;
 export type UserMessageViews = Static<typeof userMessageViewsSchema>;
 
-// ---------------------------------------------------------------------------
-// Boundary values
-// ---------------------------------------------------------------------------
-
 const NON_EMPTY_TEXT_MAX_CHARS = 65_536;
 const HTTP_URL_MAX_BYTES = 2_048;
 const MEDIA_TYPE_MAX_BYTES = 255;
@@ -323,7 +315,6 @@ function splitAuthority(authority: string): [string, string | null] {
     : [authority.slice(0, colon), authority.slice(colon + 1)];
 }
 
-/** Rust `str::parse::<u32>()`: an optional `+`, then ASCII digits. */
 function parseRustUnsigned(value: string): number | null {
   const match = /^\+?([0-9]+)$/u.exec(value);
   if (match === null) return null;
@@ -344,7 +335,6 @@ function parseNormalizedMediaType(value: string): Checked<NormalizedMediaType> {
   return { ok: true, value: asciiLowercase(essence) as NormalizedMediaType };
 }
 
-/** RFC 6838 restricted-name token. */
 function isMediaToken(value: string): boolean {
   return (
     value.length > 0 &&
@@ -378,7 +368,6 @@ function parseDisplayFilename(value: string): Checked<DisplayFilename> {
   return { ok: true, value: trimmed as DisplayFilename };
 }
 
-/** The trailing extension; a leading dot names a hidden file, not an extension. */
 function extensionHint(name: DisplayFilename): FileExtensionHint {
   const dot = name.lastIndexOf(".");
   if (dot <= 0) return { kind: "none" };
@@ -421,7 +410,6 @@ export function parseOrganisationAttachmentObjectKey(
   return { ok: true, value: value as OrganisationAttachmentObjectKey };
 }
 
-/** True when the key lies under `attachments/<organisationId>/`. */
 export function objectKeyBelongsTo(
   key: OrganisationAttachmentObjectKey,
   organisationId: string,
@@ -429,7 +417,6 @@ export function objectKeyBelongsTo(
   return key.startsWith(`${OBJECT_KEY_ROOT}${organisationId}/`);
 }
 
-/** A bounded provider identifier retained as provenance. */
 function parseProvenanceIdentity<Name extends string>(
   value: string,
   field: Name,
@@ -444,21 +431,15 @@ function parseProvenanceIdentity<Name extends string>(
   return { ok: true, value: value as Brand<Name> };
 }
 
-/** Rust `Sha256Digest::parse`: 64 ASCII hex digits, stored lowercase. */
 export function parseSha256Digest(value: string): string | null {
   return value.length === 64 && /^[0-9A-Fa-f]+$/u.test(value)
     ? asciiLowercase(value)
     : null;
 }
 
-/** Commerce `IntegrationAccountId::new`: not blank and already trimmed. */
 function isTrimmedIdentity(value: string): boolean {
   return rustTrim(value).length > 0 && value === rustTrim(value);
 }
-
-// ---------------------------------------------------------------------------
-// Classification
-// ---------------------------------------------------------------------------
 
 type Established =
   | Readonly<{ kind: "signature"; method: MediaSignatureMethod }>
@@ -500,7 +481,6 @@ function evidence<MediaType extends string>(
       };
 }
 
-/** Rust `AttachmentDescriptor::classify`. */
 function classify(
   mediaType: NormalizedMediaType,
   established: Established,
@@ -567,7 +547,6 @@ function sameBytes(
   return true;
 }
 
-/** Rust `identify_media_signature`: the only trusted identification input. */
 function identifyMediaSignature(
   header: readonly number[],
 ): readonly [NormalizedMediaType, MediaSignatureMethod] | null {
@@ -601,7 +580,6 @@ function identifyMediaSignature(
     return magic("application/x-7z-compressed", "magic_bytes");
   if (startsWith(header, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]))
     return magic("application/vnd.rar", "magic_bytes");
-  // RIFF containers name their form in bytes 8..12.
   if (header.length >= 12 && startsWith(header, ascii("RIFF"))) {
     if (sameBytes(header, 8, "WEBP"))
       return magic("image/webp", "container_structure");
@@ -611,7 +589,6 @@ function identifyMediaSignature(
       return magic("video/x-msvideo", "container_structure");
     return null;
   }
-  // ISO base media files carry their brand after the box length.
   if (header.length >= 12 && sameBytes(header, 4, "ftyp")) {
     if (sameBytes(header, 8, "qt  "))
       return magic("video/quicktime", "container_structure");
@@ -624,7 +601,6 @@ function identifyMediaSignature(
   return null;
 }
 
-/** Rust `classify_attachment`: signature, then declaration, then opaque. */
 function classifyAttachment(
   header: readonly number[],
   declared: NormalizedMediaType | null,
@@ -649,10 +625,6 @@ function classifyAttachment(
     ? unidentified()
     : classify(declared, { kind: "declaration", provider }, declared);
 }
-
-// ---------------------------------------------------------------------------
-// Serde shapes of the boundary records
-// ---------------------------------------------------------------------------
 
 const unsigned = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 const attachmentSourceCandidateSchema = Type.Union([
@@ -719,16 +691,11 @@ type StoredMessageAttachmentRecord = Static<
   typeof storedMessageAttachmentRecordSchema
 >;
 
-// serde `Value` fields are present when the JSON key is present, even as null.
 function hasRequiredValueFields(input: unknown, fields: readonly string[]) {
   return (
     isRecord(input) && fields.every((field) => Object.hasOwn(input, field))
   );
 }
-
-// ---------------------------------------------------------------------------
-// Construction and revalidation
-// ---------------------------------------------------------------------------
 
 function parseAttachmentSource(
   candidate: AttachmentSourceCandidate,
@@ -791,7 +758,6 @@ function parseAttachmentSource(
   };
 }
 
-/** Rust `build_stored_message_attachment`: every untrusted claim, in order. */
 export function buildStoredMessageAttachment(
   input: unknown,
 ): MessageParseResult<StoredMessageAttachment> {
@@ -802,7 +768,6 @@ export function buildStoredMessageAttachment(
   const candidate = shape.value;
   const displayName = parseDisplayFilename(candidate.displayName);
   if (!displayName.ok) return displayName;
-  // An unparseable provider claim is dropped, not fatal.
   const declared =
     typeof candidate.declaredMediaType === "string"
       ? parseNormalizedMediaType(candidate.declaredMediaType)
@@ -838,7 +803,6 @@ export function buildStoredMessageAttachment(
   };
 }
 
-/** Rust `validate_stored_message_attachment_wasm`: a persisted row re-enters. */
 export function parseStoredMessageAttachment(
   input: unknown,
 ): MessageParseResult<StoredMessageAttachment> {
@@ -889,7 +853,6 @@ function storedAttachmentFromRecord(
   };
 }
 
-/** serde_json `Value::get(key).and_then(Value::as_str)`. */
 function stringField(value: unknown, key: string): string | null {
   if (!isRecord(value)) return null;
   const member = value[key];
@@ -980,7 +943,6 @@ function parseAttachmentDescriptor(
   } else return malformed();
   const normalized = parseNormalizedMediaType(mediaType);
   if (!normalized.ok) return normalized;
-  // The opaque hint is unused on a classified branch.
   const descriptor = classify(normalized.value, established, OCTET);
   if (
     kind !== "image" &&
@@ -989,7 +951,6 @@ function parseAttachmentDescriptor(
     kind !== "video"
   )
     return invalid("invalid_media_type", "AttachmentMediaClass");
-  // Reclassification must land on the branch the record claims.
   if (descriptor.kind !== kind) return malformed();
   return { ok: true, value: descriptor };
 }
@@ -1062,7 +1023,6 @@ function parseUserMessagePart(value: unknown): Checked<UserMessagePart> {
   }
 }
 
-/** Rust `parse_user_message`: a persisted message re-enters part by part. */
 function parseUserMessage(input: unknown): MessageParseResult<UserMessage> {
   const admitted = admitJson(input);
   if (!admitted.ok) return admitted;
@@ -1080,16 +1040,11 @@ function parseUserMessage(input: unknown): MessageParseResult<UserMessage> {
   return { ok: true, value: { firstPart: firstPart.value, remainingParts } };
 }
 
-// ---------------------------------------------------------------------------
-// Derived views
-// ---------------------------------------------------------------------------
-
 type DerivedUserMessage = Readonly<{
   message: UserMessage;
   views: UserMessageViews;
 }>;
 
-/** Rust `derive_user_message_views_wasm`: one traversal for every view. */
 export function deriveUserMessageViews(
   input: unknown,
 ): MessageParseResult<DerivedUserMessage> {
@@ -1127,17 +1082,10 @@ function renderPart(part: UserMessagePart): string {
         ? `[link] ${part.link.presentation.label} (${part.link.url})`
         : `[link] ${part.link.url}`;
     case "attachment":
-      // The view describes the message, not a read of the file: a turn that
-      // reads the file gives its content beside this line.
       return attachmentManifestLine(part.attachment);
   }
 }
 
-/**
- * The one line that names a file of a message for the model: its id, name,
- * class, media type and how that type was found, size and digest. The line
- * says nothing about the content, so each caller states if it was read.
- */
 export function attachmentManifestLine(
   attachment: StoredMessageAttachment,
 ): string {
@@ -1196,7 +1144,6 @@ function deriveContextQuery(message: UserMessage): string | null {
   return rustTrim(query).length === 0 ? null : query;
 }
 
-/** Rust `bounded`: trim, then keep at most `maximum` code points. */
 function bounded(value: string, maximum: number): string {
   const trimmed = rustTrim(value);
   if (codePointCount(trimmed) <= maximum) return trimmed;

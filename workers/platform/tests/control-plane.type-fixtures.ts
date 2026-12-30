@@ -110,7 +110,6 @@ function requireParsed<TValue>(
   return parsed.value;
 }
 
-// Control admission must retain its captured placement through continuations.
 function rejectMissingExecutionScope(
   admitted: import("@kiji-kinetics/control/worker/authorization").AuthorizedOrganisationRequest,
 ) {

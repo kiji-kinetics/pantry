@@ -56,7 +56,6 @@ function readUsage(raw: unknown): StorageUsage {
   };
 }
 
-/** Older retained builds have no storage history. Absence never means zero use. */
 export function readStorageHistory(raw: unknown): StorageHistoryView {
   if (raw === undefined) return { kind: "unavailable" };
   d.requireValue(isRecord(raw));

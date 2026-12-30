@@ -1,5 +1,3 @@
-// The routes of the customers built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -93,7 +91,6 @@ export const CUSTOMERS_ROUTES: readonly RouteDefinition<CustomersRoute>[] = [
   ),
 ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const CUSTOMERS_BUYER_ROUTE_KINDS = [
   "request_customer_sign_in",
   "verify_customer_sign_in",
@@ -101,10 +98,6 @@ export const CUSTOMERS_BUYER_ROUTE_KINDS = [
   "save_customer_address",
 ] as const satisfies readonly CustomersRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const CUSTOMERS_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

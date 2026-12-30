@@ -1,28 +1,3 @@
-// The shared production plan through the gate (FND-12): the planned
-// quantities of one request of a person are one operation, and so is the
-// undo of one such call. People edit the same plan on its page through the
-// socket of its room (FND-10).
-//
-// The kitchen has three requests for cookies that wait for acceptance. An
-// operator plans two of them with one press. The same list a second time
-// writes nothing, a list with one wrong line sets none of its quantities,
-// and a viewer changes nothing. She then plans the third request by hand on
-// the open page. An administrator asks the agent in her private chat to plan
-// two requests. The agent sends both quantities in one call, and she allows
-// one card, which names each item with its quantity before and after. The
-// open page then shows both quantities. The operator changes one of the two
-// lines by hand. The administrator asks the agent to take its call back, and
-// no card waits for an undo: the line that nobody touched gets its quantity
-// from before the call, and the line of the operator stays. The undo of an
-// undo sets the quantity of the agent again, and a second undo of one call
-// has the answer of the first.
-// At the end the operator accepts the plan, and the requests in the shop have
-// the planned quantities.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code reads the requests, sets the quantities in the room, keeps the record
-// of each call and takes it back. The artifact is
-// `output/operations/production-plan.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -53,7 +28,6 @@ import { LOCATION, PlanRoomClient } from "./production-plan-support";
 
 const MERCHANT = "merchant_production_plan_operation";
 const DAY = 86_400_000;
-/** A line of a card: the item with the day of its request, then the quantity. */
 function line(quantity: string): unknown {
   return expect.stringMatching(
     new RegExp(String.raw` \(\d{4}-\d{2}-\d{2}\) · ${quantity}$`, "u"),
@@ -63,7 +37,6 @@ function line(quantity: string): unknown {
 type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
-/** The input of one call: the quantities of one request of a person. */
 function plan(...lines: readonly (readonly [string, string])[]) {
   return {
     locationId: LOCATION,
@@ -90,7 +63,6 @@ it(
     const model = new ChatSteps();
     model.install();
     const base = `${controlBase(organisationId)}/commerce`;
-    /** What the Production requests page lists. */
     const requests = async () => {
       const read = await send(
         `${base}/inventory/production-requests`,
@@ -112,7 +84,6 @@ it(
     };
     const results: Record<string, unknown> = {};
 
-    // 1. The kitchen has three requests for cookies: 24, 12 and 36 pieces.
     const setup = await operate(fixture, owner, "production.set_up", {});
     expect(setup.status, JSON.stringify(setup.body)).toBe(200);
     const cookieItemId = await cookie();
@@ -139,9 +110,6 @@ it(
     if (first === undefined || second === undefined || third === undefined)
       throw new Error("The kitchen has no three requests");
 
-    // 2. The operator has the plan open. One press plans the first two
-    //    requests. The same list again writes nothing and names the record
-    //    of the first press. A viewer changes nothing.
     const page = new PlanRoomClient(
       await openSocket(
         `https://localhost/v1/control/organisations/${organisationId}/commerce/inventory/production-plan/${LOCATION}/socket`,
@@ -185,9 +153,6 @@ it(
         error: "organisation_role_insufficient",
       });
 
-      // 3. A list with one wrong line sets none of its quantities: a request
-      //    that the shop does not have, half a cookie, and one request two
-      //    times.
       const unknown = await operate(
         fixture,
         operator,
@@ -228,15 +193,8 @@ it(
         refused: [unknown.body, half.body, twice.body],
       };
 
-      // 4. The operator plans the third request by hand on the page.
       await page.submit("hand-third", page.set(third, "40"));
 
-      // 5. The chat agent. The administrator asks in her private chat. The
-      //    agent reads the requests and sends both quantities in one call.
-      //    The quantities go into a plan that each member reads, so she
-      //    allows one card, and the server then sets them. Nobody else
-      //    decides what her chat read. The open page of the operator shows
-      //    both quantities.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -261,7 +219,6 @@ it(
         expect(
           (await decideOperation(fixture, owner, card, "allow")).status,
         ).toBe(404);
-        // The plan keeps its quantities until she allows the card.
         await page.sync();
         expect(page.lines()).toMatchObject({ [first]: "30", [second]: "18" });
         model.add(model.tell("It is in the plan."));
@@ -286,8 +243,6 @@ it(
           operation: "production_plan.edit",
           level: 1,
           facts: [
-            // One line for each request. Both are for the same cookie, so
-            // each line names the day that the kitchen needs it.
             {
               label: { en: "Planned quantity" },
               before: line("30"),
@@ -308,13 +263,8 @@ it(
         .poll(() => page.lines(), { timeout: 15_000 })
         .toEqual({ [first]: "48", [second]: "20", [third]: "40" });
 
-      // 6. The operator changes the first line by hand, after the agent.
       await page.submit("hand-first", page.set(first, "50"));
 
-      // 7. The agent takes its call back, and no card waits: an undo holds
-      //    two ids. The second line gets the quantity from before the call.
-      //    The first line is the operator's, and the third one was never the
-      //    agent's: both stay.
       const uncalled = await ask(
         "Take your plan back.",
         "production_plan_edit_undo",
@@ -326,9 +276,6 @@ it(
         .poll(() => page.lines(), { timeout: 15_000 })
         .toEqual({ [first]: "50", [second]: "18", [third]: "40" });
 
-      // 8. A press. The undo of the undo sets the quantity of the agent
-      //    again. A second undo of the first call has the answer of the
-      //    first undo, and an unknown record is refused.
       const redone = await operate(
         fixture,
         operator,
@@ -362,12 +309,6 @@ it(
       results.agent = { cards, called, uncalled };
       results.press = { redone: redone.body, again: second_undo.body };
 
-      // 9. The administrator asks the agent to accept the plan. No step
-      //    takes an acceptance back, so the agent gets a card that names
-      //    each request with its quantity before and after. Until she
-      //    allows it, each request waits. Another person cannot answer her
-      //    card. After her allow, the requests in the shop have the planned
-      //    quantities, and the plan is empty.
       const waiting = await requests();
       const planned = page.lines();
       await model.turn(fixture, admin, chat, "Accept the plan.", [
@@ -428,7 +369,6 @@ it(
         "accepted",
       ]);
       await expect.poll(() => page.lines(), { timeout: 15_000 }).toEqual({});
-      // A request that is accepted has no line: the agent hears it.
       const late = await operate(
         fixture,
         operator,
@@ -444,7 +384,6 @@ it(
       await page.close();
     }
 
-    // 10. One line of the activity for each call, whoever asked.
     const lines = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),
@@ -477,7 +416,6 @@ it(
   },
 );
 
-/** The cookie that the café makes from a recipe. */
 async function cookie(): Promise<string> {
   const stock = await providerClient().readStockSnapshot(MERCHANT);
   if (!stock.ok) throw new Error(JSON.stringify(stock.error));

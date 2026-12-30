@@ -6,9 +6,6 @@ import type {
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
-// The read and the move of a workflow canvas, as the Kitchen tool services
-// name them. A part of the Kitchen contract.
-
 export type WorkflowCanvasRead = Readonly<{
   documentId: string;
   documentRevision: number;

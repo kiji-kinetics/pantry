@@ -1,6 +1,3 @@
-// The café Register in journeys: the Register that sells the published menu,
-// and staff who ring up a sale, take cash and hand it over. A journey that
-// needs thousands of past sales copies one sale (`copyPastSales`).
 import type {
   CommerceAdminClient,
   CommerceOrderRecordV1,
@@ -18,7 +15,6 @@ import {
 
 export const REGISTER_MENU = "menu_cafe_main";
 
-/** The Register that sells the published menu, with consumption tax included. */
 export function publishMenuRegister(
   admin: CommerceAdminClient,
   input: Readonly<{
@@ -71,7 +67,6 @@ export function publishMenuRegister(
   );
 }
 
-/** The records of one Register sale, named before it is rung up. */
 export type RegisterSale = Readonly<{
   checkoutId: string;
   orderId: string;
@@ -79,11 +74,6 @@ export type RegisterSale = Readonly<{
   fulfillmentId: string;
 }>;
 
-/**
- * Register staff. Each step reads the merchant revision from the sold-out
- * marks and the revisions of a sale from its order record, so a step reads no
- * other order of the shop.
- */
 export class RegisterDesk extends StaffDesk {
   #sales = 0;
 
@@ -96,7 +86,6 @@ export class RegisterDesk extends StaffDesk {
     };
   }
 
-  /** Rings up one menu entry; the sale's records get the next sale number. */
   async ring(menuEntryId: string, pieces: number): Promise<RegisterSale> {
     const number = (this.#sales += 1);
     const sale: RegisterSale = {
@@ -132,7 +121,6 @@ export class RegisterDesk extends StaffDesk {
     return sale;
   }
 
-  /** Takes the exact total in cash, which places the order. */
   async payCash(sale: RegisterSale): Promise<void> {
     const rung = await required(
       this.admin.readCounterSale(merchantId, sale.checkoutId),
@@ -152,7 +140,6 @@ export class RegisterDesk extends StaffDesk {
     );
   }
 
-  /** Marks an order's pickup ready: a Register sale or an online order. */
   async ready(orderId: string): Promise<void> {
     const { order, fulfillment } = await this.#pickup(orderId);
     await this.apply(
@@ -166,7 +153,6 @@ export class RegisterDesk extends StaffDesk {
     );
   }
 
-  /** Hands a ready pickup over to its customer. */
   async complete(orderId: string): Promise<void> {
     const { order, payment, fulfillment } = await this.#pickup(orderId);
     await this.apply(

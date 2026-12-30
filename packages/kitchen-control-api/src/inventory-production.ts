@@ -123,7 +123,6 @@ export type InventoryProductionRequest = Readonly<{
   itemId: string;
   name: string;
   locationId: string;
-  /** The name of the location; its id when the shop has no such location. */
   locationName: string;
   recipeId: string;
   recipeRevision: number;
@@ -275,15 +274,10 @@ function parseInvalidRequest(value: unknown): { id: string; message: string } {
   return { id: text(value.id), message: text(value.message) };
 }
 
-/**
- * Plan 40D: the result of one line of "Accept plan", as the Production
- * requests page shows it. The operation `production_plan.accept` gives it.
- */
 type InventoryProductionPlanRefusal =
   "request_missing" | "request_changed" | "quantity_invalid";
 export type InventoryProductionPlanOutcome = Readonly<{
   requestId: string;
-  /** Whether this accept changed the request's quantity. */
   revised: boolean;
 }> &
   (

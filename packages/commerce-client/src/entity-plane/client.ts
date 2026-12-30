@@ -69,7 +69,6 @@ export type CommerceEntityPlaneFetch = (
 
 type CommerceEntityPlaneClientConfig = Readonly<{
   baseUrl: string;
-  /** The operator token, an API key, or a token for each merchant. */
   serviceToken: CommerceCredential;
   fetch?: CommerceEntityPlaneFetch;
 }>;

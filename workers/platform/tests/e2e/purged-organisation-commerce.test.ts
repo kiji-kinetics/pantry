@@ -33,14 +33,6 @@ it(
   purgedOrganisationCommerceJourney,
 );
 
-/**
- * Refactor 15, refactor 11. Pantry's installation on a café's merchant has a
- * webhook for the café's orders. The café's Organisation is archived and then
- * deleted. The purge closes the café's merchant on Commerce: Pantry's
- * installation is refused, no webhook subscription is left to post, and the
- * operator cannot install an app again. Before the fix a credential worked
- * after the purge.
- */
 async function purgedOrganisationCommerceJourney({
   task,
 }: TestContext): Promise<void> {
@@ -76,7 +68,6 @@ async function purgedOrganisationCommerceJourney({
   };
   expect(live).toEqual({ pantry: 200, subscribed: true });
 
-  // The owner archives the café, then deletes it; the purge runs.
   const execution = () =>
     requireOrganisationExecutionScope(env, organisationId);
   const archived = await archiveOrganisation({
@@ -101,7 +92,6 @@ async function purgedOrganisationCommerceJourney({
   await runScheduledOnboardingReconciliation(env, Date.now() + 1_000);
   expect(await cleanupStatus(organisationId)).toBe("purged");
 
-  // The café's merchant is closed: nothing that the café set up still works.
   const after = {
     pantry: (await commerceEngine("GET", `${merchantId}/snapshot`, pantryToken))
       .status,

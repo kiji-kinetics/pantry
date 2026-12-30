@@ -9,16 +9,6 @@ import {
   hostTool,
 } from "@kiji-kinetics/agent-tools/host-tools";
 
-/**
- * The tools of the mailbox agent: purpose-bound email tools for one admitted
- * Case. There is no inbox list, search, draft or send tool here. A turn
- * concludes with one outcome that the host records; the turn's completion,
- * not a tool, drafts or sends.
- *
- * Only the host `agent_mailbox` offers them, in the list that the turn's
- * response policy gives. Each service gets the input text of the call and
- * returns the host's own result, also for a refusal.
- */
 type MailboxAgentService = (
   inputJson: string,
 ) => Promise<AuthorizedHarnessToolResult>;
@@ -194,7 +184,6 @@ export const mailboxReplyForApproval = defineMailboxAgentTool({
   handler: ({ replyForApproval }) => replyForApproval,
 });
 
-/** The same tool in a turn that may only save a draft for review. */
 export const mailboxReviewDraftSave = defineMailboxAgentTool({
   ...hostTool(MAILBOX_AGENT_HOST),
   name: "email_reply_for_approval",

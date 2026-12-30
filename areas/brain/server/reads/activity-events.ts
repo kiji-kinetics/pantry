@@ -6,10 +6,6 @@ import {
 import { chatScopeOf } from "@kiji-kinetics/operations/read-member";
 import { readScheduleRunsDay } from "../case-execution/timeline";
 
-/**
- * The runs of the agent schedules. A run whose job the member may not read is
- * not in the answer.
- */
 export const scheduleRunEvents: ActivityEventSource<Env> = {
   about: "the runs of the schedules",
   read: async (context, { from, to, limit, subject, personId }) => {

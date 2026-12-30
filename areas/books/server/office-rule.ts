@@ -1,9 +1,3 @@
-// The office rule of the books (Plan 110): an admin or the owner adopts it
-// on the Books page or on the agent's card. The rule is a text document of
-// the books (kind `office_rule`) that names the business and the two people;
-// from the day of its first version, a receipt photo has the business cycle
-// and then about 7 business days. Each later version, such as new names, is
-// a new document; its first day stays.
 import {
   ledgerDocumentId,
   ledgerLocalDate,
@@ -25,10 +19,6 @@ import {
 } from "./ledger-scope";
 import { setUpState } from "./receipts";
 
-/**
- * Keeps the rule with these names as the rule of the books. The same text
- * again is the same document: it changes nothing and tells no open page.
- */
 export async function adoptOfficeRule(
   scope: BooksScope,
   input: Readonly<{
@@ -84,7 +74,6 @@ export async function adoptOfficeRule(
   const after = await setUpState(ledger, booksId);
   if (!after.ok) return after;
   const officeRule = after.value.officeRule;
-  // The other open pages read the books again: their sheet shows the rule.
   if (officeRule?.documentId !== current?.documentId)
     await scope.changed?.(null);
   return { ok: true, value: { officeRule } };

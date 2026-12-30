@@ -1,5 +1,3 @@
-// The headers and names in the CSV files of a month pack, in the language of
-// a pack. The core names no language; a pack gives one (`language`).
 import type {
   LedgerAccount,
   LedgerDocumentKind,

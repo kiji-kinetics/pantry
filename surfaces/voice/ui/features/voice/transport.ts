@@ -31,23 +31,18 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 
-/** The Portal checks the Mac this often while voice control is on (Plan 82 D1b). */
 const CHECK_MS = 30_000;
 const CHECK_WHILE_LOADING_MS = 3_000;
 const CHECK_TIMEOUT_MS = 3_000;
-/** The Portal asks for a new grant this long before the old one ends. */
 const GRANT_MARGIN_MS = 2 * 60_000;
-/** The wait for the Mac's voice before the browser's voice. */
 const SPEECH_DEADLINE_MS = 5_000;
 const VOCABULARY_TIMEOUT_MS = 3_000;
 
 type MacGrant = NonNullable<VoiceGrant["mac"]>;
 
-/** What the Mac said in its last check that answered. */
 type MacFacts = Readonly<{
   serviceVersion: string;
   engine: VoiceEngineId;
-  /** The command languages that the Mac listed. A service from before 0.6.0 lists none, and it hears English only. */
   languages: readonly string[];
 }>;
 
@@ -65,21 +60,11 @@ function errorCode(body: unknown): string | null {
   return isRecord(body) && typeof body.error === "string" ? body.error : null;
 }
 
-/**
- * The path of one command (Plan 82 D1b). The Mac comes first. The fallback runs only
- * after the Mac fails, so that audio leaves the shop only when it must. A person who
- * chooses the cloud for this device sends each command to the fallback, and this
- * device then sends no request to the Mac. A Mac also gets no command in a
- * language that its last check did not list: a Japanese command goes only to a
- * Mac that lists Japanese, and with the language header (VOX-01).
- */
 export class VoiceTransport {
   private grant: MacGrant | null = null;
   private macAnswers = false;
-  /** Null until a check of the Mac answers. */
   private mac: MacFacts | null = null;
   private vocabulary: readonly string[] = [];
-  /** A Mac on an older service version has no voice, until the next session. */
   private macHasVoice = true;
   private timer: number | null = null;
   private stopped = false;
@@ -92,24 +77,14 @@ export class VoiceTransport {
     private readonly onChange: () => void,
   ) {}
 
-  /**
-   * The shop vocabulary that the engines read, for the text check (Plan 82C
-   * D1). It is empty until the first read, and a failed read keeps the last.
-   */
   get names(): readonly string[] {
     return this.vocabulary;
   }
 
-  /** The path that the next command will use, for the "Cloud" mark. */
   get nextPath(): ChatTranscriptionPath {
     return this.macTakesCommand() ? "shop_mac" : "workers_ai";
   }
 
-  /**
-   * Why the Mac takes no command in the device's language, for the dialog and
-   * the "Cloud" mark. Null means that the Mac takes the language. Undefined
-   * means that no check of the Mac answered on this device.
-   */
   get macLanguageLimit(): VoiceMacLanguageLimit | null | undefined {
     if (this.mac === null) return undefined;
     if (this.macHears()) return null;
@@ -120,10 +95,6 @@ export class VoiceTransport {
     return this.mac?.engine ?? DEFAULT_MAC_VOICE_ENGINE;
   }
 
-  /**
-   * The Mac's own list decides, so the Portal needs no rule for a new service.
-   * A Mac that has not answered yet is taken as the oldest service.
-   */
   private macHears(): boolean {
     return (this.mac?.languages ?? parseVoiceMacLanguages(null)).includes(
       this.language,
@@ -151,14 +122,12 @@ export class VoiceTransport {
     this.cancelCheck();
   }
 
-  /** The person's choice for this device. It takes effect at the next command. */
   useHost(host: ChatTranscriptionPath): void {
     this.route(() => {
       this.host = host;
     });
   }
 
-  /** The language of the next command, which also decides if the Mac can take it. */
   useLanguage(language: Language): void {
     if (language === this.language) return;
     this.route(() => {
@@ -166,12 +135,10 @@ export class VoiceTransport {
     });
   }
 
-  /** A change of the host starts or ends the Mac checks. A change of the language can move the next command's path. */
   private route(change: () => void): void {
     const before = this.cloudOnly();
     change();
     if (before && !this.cloudOnly()) {
-      // The check reports the new path.
       this.schedule(0);
       return;
     }
@@ -182,7 +149,6 @@ export class VoiceTransport {
     this.onChange();
   }
 
-  /** The person chose the cloud for this device, so it sends nothing to the Mac. */
   private cloudOnly(): boolean {
     return this.host === "workers_ai";
   }
@@ -200,7 +166,6 @@ export class VoiceTransport {
 
   private async refreshGrant(): Promise<GrantRead> {
     try {
-      // Without a session Pantry refuses the grant.
       if (readCookie("pantry_csrf") === null) return "unavailable";
       let ok = true;
       let body: unknown;
@@ -213,7 +178,6 @@ export class VoiceTransport {
           },
         );
       } catch (error) {
-        // No answer, or one that is not JSON, reads as unavailable.
         if (!(error instanceof ControlApiError) || error.details === null)
           return "unavailable";
         ok = false;
@@ -242,13 +206,10 @@ export class VoiceTransport {
         ),
       );
       if (vocabulary !== null) this.vocabulary = vocabulary.terms;
-    } catch {
-      // The check keeps the last list, and the next grant reads it again.
-    }
+    } catch {}
   }
 
   private async checkMac(): Promise<void> {
-    // The cloud's device never calls the Mac, so it needs no check.
     if (this.cloudOnly()) return;
     let next = CHECK_MS;
     const before = this.nextPath;
@@ -285,7 +246,6 @@ export class VoiceTransport {
         this.macAnswers = false;
       }
     }
-    // The person chose the cloud while this check ran.
     if (this.cloudOnly()) {
       this.macAnswers = false;
       return;
@@ -295,7 +255,6 @@ export class VoiceTransport {
     this.schedule(next);
   }
 
-  /** The answer in the Mac's voice as a WAV file. Null means the browser's voice. */
   async speak(text: string): Promise<ArrayBuffer | null> {
     const grant = this.grant;
     if (grant === null || !this.macAnswers || !this.macHasVoice) return null;
@@ -327,7 +286,6 @@ export class VoiceTransport {
     return this.transcribeOnPlatform(wav);
   }
 
-  /** Null means that the Mac failed. Its late answer is dropped with the request. */
   private async transcribeOnMac(
     grant: MacGrant,
     wav: Blob,
@@ -339,7 +297,6 @@ export class VoiceTransport {
         headers: {
           authorization: `Bearer ${grant.grant}`,
           "content-type": "audio/wav",
-          // An English command sends what it sent before the header, so each service takes it.
           ...(this.language === "en"
             ? {}
             : { [VOICE_LANGUAGE_HEADER]: this.language }),

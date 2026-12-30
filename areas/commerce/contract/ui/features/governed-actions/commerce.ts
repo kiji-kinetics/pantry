@@ -9,12 +9,6 @@ import type {
   CommerceActionRecord,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
-/*
- * The title and the state of a governed commerce change, in each place that
- * shows one: the status band, the chat card and the approvals of Today and
- * Agents (Plan 101). A contract reads no Portal state, so each function takes
- * the language from its caller; English is the default.
- */
 const MESSAGES = defineMessages({
   en: {
     titles: {
@@ -90,13 +84,6 @@ function isTitledVerb(verb: string): verb is ActionVerb {
   return Object.hasOwn(MESSAGES.en.titles, verb);
 }
 
-/**
- * Renders a minor-unit price for a reader deciding whether to approve it.
- *
- * The action carries minor units and a code, not a decimal, so the exponent
- * has to come from the locale data rather than a fixed divisor: JPY has none,
- * most currencies have two, and a few have three.
- */
 export function formatOfferPrice(
   amountMinor: number,
   currency: string,

@@ -30,13 +30,6 @@ export function parseMessageCaseContent(
     : { kind: "record_message", message: derived.value.message, provenance };
 }
 
-/**
- * The attachments a Case entry owns.
- *
- * Attachments live in the message's own ordered parts, so there is one place
- * they can come from. Content that is not an admitted user message — a
- * generated entry, a terminal summary, a commerce reference — owns none.
- */
 export function caseContentAttachments(
   content: CaseContent,
 ): readonly StoredMessageAttachment[] {
@@ -59,13 +52,6 @@ function userMessageAttachments(
   return attachments;
 }
 
-/**
- * The authored instruction for a turn: text and links in canonical order.
- *
- * Attachments are deliberately excluded. They reach the harness as typed input
- * parts — a verified image as native image input, anything else as a manifest —
- * so rendering them here as well would show the agent every file twice.
- */
 export function caseContentInstruction(
   content: CaseContent,
   fallback: string,

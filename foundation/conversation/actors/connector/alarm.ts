@@ -9,10 +9,6 @@ import type { ChannelAlarmDue } from "./channel-adapter";
 import { invalid } from "./support";
 import type { ConnectorResult } from "./types";
 
-/**
- * Sets the alarm to the earliest due work. `channels` gives the due times
- * of each channel's work.
- */
 export async function armConnectorAlarm(
   storage: DurableObjectStorage,
   channels: readonly ChannelAlarmDue[],

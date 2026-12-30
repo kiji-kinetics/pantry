@@ -21,20 +21,6 @@ import {
   slackEnvelope,
 } from "./slack-journey-support";
 
-/**
- * A context search reads each distinct stored label one time. Every candidate
- * row names the row of the read that carries its label text.
- *
- * The journey fills one Slack thread and stores a second valid label on two
- * of its rows, so one search reads two labels. Then it opens a second thread
- * in the same channel. The turns of the second thread get the entries of the
- * first thread only from the search. Each of those context items must carry
- * the label that its own row stores.
- *
- * Then the journey changes the stored label of one row and keeps the digest
- * that the label claims. The row must leave the context of the next turn. It
- * must not take the label of a row that claims the same digest.
- */
 it(
   "gives each searched context item the label that its own row stores",
   searchedLabels,
@@ -78,7 +64,6 @@ async function searchedLabels(test: TestContext): Promise<void> {
     .spyOn(SessionDO.prototype, "startCanonicalEmbeddedHarnessTextTurn")
     .mockImplementation(captureBundle);
   try {
-    // The first thread stores six entries: three messages and three answers.
     await turn(posts, {
       eventType: "app_mention",
       eventId: "Ev55E_LABEL_A1",
@@ -110,8 +95,6 @@ async function searchedLabels(test: TestContext): Promise<void> {
     const storedLabels = new Set(firstThread.map(labelText));
     expect(storedLabels.size).toBe(2);
 
-    // The second thread is another Case. It gets the first thread's entries
-    // from the search only.
     await turn(posts, {
       eventType: "app_mention",
       eventId: "Ev55E_LABEL_B1",
@@ -124,8 +107,6 @@ async function searchedLabels(test: TestContext): Promise<void> {
     expectOwnLabels(before, firstThread);
     expect(new Set(before.map(labelDigest)).size).toBeGreaterThan(1);
 
-    // One searched row gets other label content under the same digest. It is
-    // not the first row of its label, so another row carries that label.
     const damaged = laterRowOfSharedLabel(before, firstThread);
     await damageStoredLabel(damaged);
     const afterDamage = await storedRows();
@@ -164,7 +145,6 @@ async function searchedLabels(test: TestContext): Promise<void> {
   }
 }
 
-/** Each searched item carries the label digest that its own row stores. */
 function expectOwnLabels(
   items: readonly SearchedItem[],
   rows: readonly StoredRow[],
@@ -175,10 +155,6 @@ function expectOwnLabels(
   }
 }
 
-/**
- * A searched row that is not the first row of its label, where another
- * searched row stores the same label.
- */
 function laterRowOfSharedLabel(
   items: readonly SearchedItem[],
   rows: readonly StoredRow[],
@@ -251,7 +227,6 @@ function organisationDatabase(): D1Database {
   return database.value;
 }
 
-/** The ready rows of the organisation, in the order they were written. */
 async function storedRows(): Promise<StoredRow[]> {
   const result = await organisationDatabase()
     .prepare(
@@ -286,10 +261,6 @@ async function storedRows(): Promise<StoredRow[]> {
   return rows;
 }
 
-/**
- * Give the third and the fourth row a valid label with one more reader than
- * the label that every row stores. The first label keeps four rows.
- */
 async function storeSecondLabel(rows: readonly StoredRow[]): Promise<void> {
   const stored = rows[0];
   if (stored === undefined) throw new Error("No stored row");
@@ -320,7 +291,6 @@ function withExtraReader(policy: FlowLabel["policies"][number]) {
   return { owner: policy.owner, readers: [...policy.readers, EXTRA_READER] };
 }
 
-/** Add one reader to the stored label and keep the digest that it claims. */
 async function damageStoredLabel(row: StoredRow): Promise<void> {
   const label: unknown = JSON.parse(row.labelText);
   if (!isRecord(label) || !Array.isArray(label.policies))
@@ -356,10 +326,6 @@ async function turn(
   await expect.poll(() => posts.length, { timeout: 30_000 }).toBe(expected);
 }
 
-/**
- * Each answer has its own text. The context keeps one entry for each text,
- * so equal answers would hide all rows but one.
- */
 async function replyToModel(
   answers: { count: number },
   { request }: Parameters<HttpResponseResolver>[0],

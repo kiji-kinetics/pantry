@@ -46,7 +46,6 @@ it(
 async function projectMembershipJourney(context: TestContext): Promise<void> {
   const organisationId = newOrganisationId();
   await insertOrganisation(organisationId, "Project team");
-  // The other team onboards in the Portal, which gives it its Base project.
   const { organisationId: otherOrganisationId } =
     await onboardFixtureOrganisation("Other team");
   await insertDefaultProject(fixtureDatabase(), organisationId);
@@ -203,7 +202,6 @@ async function createMember(
 ): Promise<Member> {
   const personId = `person_${crypto.randomUUID()}`;
   const now = Date.now();
-  // The account authority admits only verified Google members.
   const client = await commerceClient(`project-${crypto.randomUUID()}`);
   const userId = client.identity.userId;
   await fixtureDatabase().batch([
@@ -222,7 +220,6 @@ async function createMember(
   return { userId, session: client.session, client };
 }
 
-/** The first person of a journey owns its Organisation. */
 async function assignOwner(
   organisationId: OrganisationId,
   owner: Member,
@@ -364,7 +361,6 @@ async function projectDeletionJourney(context: TestContext): Promise<void> {
   expect((await requestAccess(viewer.session, projects, command)).status).toBe(
     409,
   );
-  // A Project designated as the Organisation's default cannot be deleted, even by its owner.
   const organisationDefault = await requireDefaultProjectId(
     fixtureDatabase(),
     ownerScope.organisationId,
@@ -1014,10 +1010,6 @@ function directoryProjectId(project: { readonly id: string }): string {
   return project.id;
 }
 
-/**
- * An Organisation row and its placement in its own database and in the
- * global one. The journey picks the id, so it does not use onboarding.
- */
 async function insertOrganisation(
   organisationId: OrganisationId,
   name: string,

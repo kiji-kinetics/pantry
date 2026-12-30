@@ -16,11 +16,6 @@ import {
 } from "./limits.ts";
 export { PLAN_STATE_VECTOR_LIMIT, PLAN_UPDATE_LIMIT } from "./limits.ts";
 
-/**
- * Plan 40D: the shared production plan of one location. Each line is a
- * production request's draft quantity, a decimal string. A request without a
- * line keeps its quantity. Two changes of one line keep the later one.
- */
 export const PRODUCTION_PLAN_SCHEMA = "production_plan_crdt.v1";
 
 type ProductionPlanLine = Readonly<{
@@ -30,10 +25,8 @@ type ProductionPlanLine = Readonly<{
 type ProductionPlanSnapshot = Readonly<{
   lines: readonly ProductionPlanLine[];
 }>;
-/** The line that a person works on. */
 export type ProductionPlanSelection = Readonly<{ requestId: string }>;
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = [
   "invalid_document_shape",
   "collection_limit",
@@ -77,7 +70,6 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
     return new ProductionPlanDoc(productionPlanDocument.emptyDocument());
   }
 
-  /** A new document with the same lines and none of their history. */
   static compact(
     snapshot: ProductionPlanSnapshot,
   ): ProductionPlanCrdtResult<ProductionPlanDoc> {
@@ -112,7 +104,6 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
     return typeof value === "string" ? value : null;
   }
 
-  /** Sets one request's draft quantity. */
   setQuantity(
     requestId: string,
     quantity: string,
@@ -122,10 +113,6 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
     return this.mutate(setLine.bind(null, requestId, quantity));
   }
 
-  /**
-   * Sets the draft quantity of each request of a list as one change. A list
-   * whose quantities the plan has already is a conflict, and writes nothing.
-   */
   setQuantities(
     lines: readonly ProductionPlanLine[],
   ): ProductionPlanCrdtResult<ProductionPlanUpdate> {
@@ -135,7 +122,6 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
     return this.mutate(setChangedLines.bind(null, lines));
   }
 
-  /** Removes lines, such as the lines of accepted requests. */
   clear(
     requestIds: readonly string[],
   ): ProductionPlanCrdtResult<ProductionPlanUpdate> {
@@ -143,15 +129,10 @@ export class ProductionPlanDoc extends productionPlanDocument.Doc {
   }
 }
 
-/** A production request id, as Commerce stores list entry ids. */
 export function isPlanRequestId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:.-]{1,200}$/u.test(value);
 }
 
-/**
- * A positive decimal with at most nine digits before the point and six after
- * it, the scale that Commerce keeps for a requested quantity.
- */
 export function isPlanQuantity(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -201,7 +182,6 @@ function clearLines(
   return success(null);
 }
 
-/** The check of the content. The shared document checks the root first. */
 function validateDocument(doc: Y.Doc): ProductionPlanCrdtResult<null> {
   const lines = doc.getMap("lines");
   if (lines.size > PLAN_LINE_LIMIT) return failure("collection_limit");

@@ -1,6 +1,3 @@
-// Moves of the journeys' Organisation (`ORGANISATION_ID` of the Slack actor
-// fixture) to the `e2e` cell in `wnam`: the target, the start of a
-// relocation, its exported items and the registry entries of a placement.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import {
@@ -13,7 +10,6 @@ import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/dat
 import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
-/** The `e2e` cell in `wnam`, as a move target. */
 export function moveTarget() {
   const target = parseOrganisationPlacementMoveTarget({
     kind: "affinity",
@@ -24,7 +20,6 @@ export function moveTarget() {
   return target.value;
 }
 
-/** Starts the relocation of the Organisation to the move target. */
 export async function startMove(): Promise<ActorRelocationId> {
   const started = await startActorRelocation({
     env,
@@ -36,7 +31,6 @@ export async function startMove(): Promise<ActorRelocationId> {
   return started.value.relocationId;
 }
 
-/** How many items of a relocation are no longer pending. */
 export async function exportedItemCount(relocationId: string): Promise<number> {
   const row = await env.DB.prepare(
     "SELECT COUNT(*) AS count FROM state_object_relocation_item WHERE relocation_id = ? AND status <> 'pending'",
@@ -47,7 +41,6 @@ export async function exportedItemCount(relocationId: string): Promise<number> {
   return row.count;
 }
 
-/** The registry entries of the Organisation in one placement epoch. */
 export async function placementEntries(epoch: number) {
   const result = await listPlacementActorRegistryEntries({
     db: fixtureDatabase(),
@@ -58,7 +51,6 @@ export async function placementEntries(epoch: number) {
   return result.value;
 }
 
-/** How many export barriers the Connector holds: one while it exports. */
 export function readBarrier(
   connector: DurableObjectStub<ConnectorDO>,
 ): Promise<number> {

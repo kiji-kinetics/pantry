@@ -34,21 +34,6 @@ export type {
   BrowserPhysicsTask,
 } from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
 
-/**
- * The one-shot physics jobs of a page (Refactor 16, step 5): "Run in
- * browser", the agent's simulate_workcell, the robot comparison and the
- * espresso pages. Every job runs in one engine worker, which the page keeps
- * for the next job, so a second job fetches and compiles nothing. A job runs
- * as a host program in bounded calls: it reports its step, and Stop ends it
- * at the next step boundary and keeps the worker.
- *
- * The page runs one job at a time. Each job names the view that started it
- * (its owner), and only that view stops it: a view that a person closes or
- * replaces gives its job back (Refactor 18, step 5A). A job that runs past
- * its limit ends its worker, so the next job starts on a new worker (F21).
- */
-
-/** The view that started a job: the component or the page. */
 export type JobOwner = object;
 
 type BrowserPhysicsHandlers = Readonly<{
@@ -71,25 +56,20 @@ type Active = Readonly<{
   watchdog: number;
   failed(message: string): void;
 }> & {
-  /** The page's engine worker, once the job holds it. */
   worker: ExecutionWorker | null;
-  /** Ends the worker of an older appliance bundle (Plan 70B) while it runs. */
   endRetained: (() => void) | null;
 };
 
-/** About 40–80 ms of a transfer in Wasm: progress and Stop stay prompt. */
 const STEPS_PER_CALL = 2000;
 
 type Opening = {
   readonly worker: Promise<ExecutionWorker>;
   readonly abort: AbortController;
-  /** The worker, once it started. */
   opened: ExecutionWorker | null;
 };
 
 let shared: Opening | null = null;
 
-/** The page's engine worker, started by the first job. */
 function engineWorker(): Promise<ExecutionWorker> {
   if (shared !== null) return shared.worker;
   const abort = new AbortController();
@@ -106,7 +86,6 @@ function engineWorker(): Promise<ExecutionWorker> {
     }),
   };
   shared = opening;
-  // A failed start is tried again by the next job.
   opening.worker.catch(forget.bind(null, opening));
   return opening.worker;
 }
@@ -115,13 +94,11 @@ function forget(opening: Opening): void {
   if (shared === opening) shared = null;
 }
 
-/** A worker that failed is not used again; the next job starts a new one. */
 function drop(worker: ExecutionWorker): void {
   if (shared?.opened === worker) shared = null;
   worker.terminate();
 }
 
-/** A start that did not end in time: the next job starts a new worker. */
 function abandonOpening(): void {
   if (shared === null || shared.opened !== null) return;
   shared.abort.abort();
@@ -134,7 +111,6 @@ const JOB_STOPPED =
 
 class JobFailed extends Error {}
 
-/** A job reply, or the reason the worker gave for its refusal. */
 function expect(reply: unknown, kind: string): Record<string, unknown> {
   if (isRecord(reply) && reply.kind === kind) return reply;
   if (isRecord(reply) && reply.kind === "refused")
@@ -149,7 +125,6 @@ function expect(reply: unknown, kind: string): Record<string, unknown> {
 export class EngineJobs {
   private active: Active | null = null;
 
-  /** A job of any view runs. The page runs one job at a time. */
   get running(): boolean {
     return this.active !== null;
   }
@@ -191,16 +166,11 @@ export class EngineJobs {
     void this.runAppliance(job, request, handlers);
   }
 
-  /**
-   * Ends the owner's job at its next step boundary. The engine worker stays,
-   * and the job of another view goes on.
-   */
   stop(owner: JobOwner): void {
     const job = this.active;
     if (job !== null && job.owner === owner) this.halt(job);
   }
 
-  /** Ends the job of any view: the page that holds these jobs closes. */
   dispose(): void {
     if (this.active !== null) this.halt(this.active);
   }
@@ -319,7 +289,6 @@ export class EngineJobs {
         step: 0,
         planned: 0,
       });
-      // A saved state continues only on the bundle that saved it (Plan 70B).
       const file =
         bundle.id === worker.manifest.runtime.id
           ? String(
@@ -343,7 +312,6 @@ export class EngineJobs {
     }
   }
 
-  /** After a Wasm trap the module can be damaged: start a new one. */
   private async recover(
     worker: ExecutionWorker,
     reply: unknown,
@@ -353,12 +321,6 @@ export class EngineJobs {
     if (!isRecord(reset) || reset.kind !== "reset") drop(worker);
   }
 
-  /**
-   * A job past its limit can wait on a worker that no longer answers. Its
-   * worker ends, so the next job starts on a new one (Refactor 18, F21): the
-   * engine worker, the start of one, or the worker of an older appliance
-   * bundle, which `finish` ends.
-   */
   private expired(id: string): void {
     const job = this.active;
     if (job === null || job.id !== id) return;
@@ -373,7 +335,6 @@ export class EngineJobs {
   private fail(job: Active, error: unknown): void {
     if (this.active !== job) return;
     this.finish(job);
-    // Only a refusal leaves the worker sound; any other error ends it.
     if (!(error instanceof JobFailed) && job.worker !== null) drop(job.worker);
     job.failed(errorMessage(error, JOB_FAILED));
   }
@@ -385,13 +346,6 @@ export class EngineJobs {
   }
 }
 
-/**
- * The worker's result. The worker checked the recording's digest and parsed
- * it (Refactor 16, step 11), so the page takes the parsed recording and
- * checks only that it belongs to this attempt. A handoff job brings its
- * handoff file, which the page parses once: the parsed recording is its
- * predecessor.
- */
 function checkedOutcome(
   request: PhysicsRequest,
   raw: Record<string, unknown>,
@@ -434,11 +388,6 @@ function checkedOutcome(
   };
 }
 
-/**
- * A recording that this page's engine worker parsed with parsePhysicsReplay.
- * The structured clone keeps every field and drops only the symbol brand of
- * the parsed type, which no code reads at run time.
- */
 function workerReplay(value: unknown): PhysicsReplay {
   if (
     !isRecord(value) ||
@@ -450,10 +399,6 @@ function workerReplay(value: unknown): PhysicsReplay {
   return value as unknown as PhysicsReplay;
 }
 
-/**
- * One request on an older retained bundle, in a worker of its own. The job
- * ends the worker when it stops or runs past its limit.
- */
 function retainedAppliance(
   job: Active,
   bundle: ReturnType<typeof applianceRuntime>,

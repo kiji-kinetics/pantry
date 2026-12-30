@@ -53,11 +53,9 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 import { namedStages, type StageNames } from "../stage-names";
 import { PASTRY_BENCH_WORDS, pastryBenchItems } from "./pastry-bench-words";
 
-/** The pastry frame at the playback cursor. */
 type PastryLive = Readonly<{ frame: PastryBenchFrame }>;
 
 type ViewProps = Readonly<{
-  /** Null until the run arrives from the worker. */
   frames: LiveSource<PastryLive> | null;
   stages: readonly PastryBenchStage[];
   loading: boolean;
@@ -257,7 +255,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages, by stage id; the fault run names two apart. */
 const STAGE_NAMES: StageNames = {
   "press-dough": "3D の生地の塊を押して折る",
   "sheet-shortcrust": "ショートクラスト 330 g をのばして型に敷く",
@@ -278,10 +275,6 @@ const STAGE_TARGETS: StageNames = {
   "bake-oven": "200 °C · 黄金色に膨らむ",
 };
 
-/**
- * The stages of a pastry run in the Portal's language. A run with the
- * unfloured fault names its sheet and lid stages apart.
- */
 function pastryStages(
   stages: readonly PastryBenchStage[],
   faulted: boolean,
@@ -297,7 +290,6 @@ function pastryStages(
   );
 }
 
-/** The name of the stage at a frame, in the Portal's language. */
 function frameStageName(frame: PastryBenchFrame, faulted: boolean): string {
   if (portalLanguage() === "en") return frame.stageLabel;
   return (
@@ -320,7 +312,6 @@ function cameras(
   ];
 }
 
-/** Interactive Three.js MuJoCo 4.0.0 deformable pastry bench & Maruzen oven view. */
 class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
   state: ViewState = {
     error: null,
@@ -360,7 +351,6 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
     if (prevProps.frames !== this.props.frames) this.subscribe();
   }
 
-  /** The scene and the station attributes follow each frame outside React. */
   private subscribe(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -589,7 +579,6 @@ function stagePillState(
   return frame.timeS >= stage.endS ? "done" : "pending";
 }
 
-/** The station attributes that the journeys and the page view read. */
 function stationAttributes(
   frame: PastryBenchFrame | null,
 ): Readonly<Record<string, string>> {
@@ -627,7 +616,6 @@ type WorkspaceState = RecipeWorkspaceView &
     recipe: PastryBenchRecipeConfig;
     camera: PastryBenchCameraPreset;
     status: RecipeRunStatus;
-    /** The run of `recipe`. A new recipe always starts a new run. */
     run: PastryBenchCompletedRun | null;
     error: string | null;
     notice: string;
@@ -648,7 +636,6 @@ export class PastryBenchWorkspace extends React.Component<
   };
 
   private rafId = 0;
-  /** The playback cursor. It lives outside React state. */
   private readonly time = new LiveValue(0);
   private live: Readonly<{
     run: PastryBenchCompletedRun;
@@ -835,8 +822,6 @@ export class PastryBenchWorkspace extends React.Component<
   ): Promise<SurfaceCommandOutcome> {
     const token = ++this.runToken;
     cancelAnimationFrame(this.rafId);
-    // The run of the last recipe goes: the page and the agent never read a
-    // recipe with the run of another one.
     this.time.set(0);
     this.setState((prev) => ({
       recipe,
@@ -899,8 +884,6 @@ export class PastryBenchWorkspace extends React.Component<
       const { run, status } = this.state;
       const timeS = this.time.get();
       if (run === null || status !== "running") return;
-      // Keep recorded playback at 1x wall-clock speed on low-FPS software WebGL
-      // renderers while still capping huge jumps after tab suspension.
       const dtS = Math.min(2.0, Math.max(0, (nowMs - this.lastTickMs) / 1000));
       this.lastTickMs = nowMs;
       const nextTimeS = timeS + dtS;
@@ -934,7 +917,6 @@ export class PastryBenchWorkspace extends React.Component<
       void this.executeRun(this.state.recipe, true);
       return;
     }
-    // At the end, Run again replays the same run from its start.
     const ended = timeS >= run.totalDurationS - 0.02;
     if (ended) this.time.set(0);
     this.setState(
@@ -1010,7 +992,6 @@ export class PastryBenchWorkspace extends React.Component<
     );
   }
 
-  /** One live frame source for each run, so the views keep their subscriptions. */
   private liveRun(run: PastryBenchCompletedRun | null) {
     if (run === null) return null;
     if (this.live?.run !== run) {

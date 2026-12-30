@@ -134,8 +134,6 @@ export function acceptCaseTrigger(
   if (existing !== null) {
     const parsed = parseCaseTrigger(JSON.parse(existing.payload));
     if (parsed === null) return invalid("case_trigger_conflict");
-    // Retries retain the first acceptance time and the first title for the
-    // same trigger, so a trigger stored before titles existed still matches.
     const retried: CaseTriggerRecord = {
       triggerId: trigger.triggerId,
       caseId: trigger.caseId,
@@ -184,7 +182,6 @@ type CaseSteeringInput = Readonly<{
   caseId: string;
   assignmentId: string;
   inputId: string;
-  /** The journal entry of the turn's trigger, whose label the entry copies. */
   triggerEntryId: string;
   content: Variant<CaseContent, "user_message">;
   requestAuthority: RequestAuthority;
@@ -446,7 +443,6 @@ export function settleCaseAssignment(
   }
   if (lifecycle.kind === "assigned")
     return invalid("case_assignment_not_running");
-  // Only the abandon move ends an assignment as abandoned.
   if (input.disposition.kind === "abandoned")
     return invalid("case_assignment_settlement_invalid");
   if (lifecycle.start.startId !== input.expectedStartId)
@@ -473,14 +469,6 @@ export function settleCaseAssignment(
   return { ok: true, value: { kind: "settled", lifecycle: settled } };
 }
 
-/**
- * Ends an assignment that no live turn will finish (Refactor 15, refactor
- * 9). The caller brings the Session's proof that it runs no turn, read after
- * the assignment began. The assignment must also be older than the caller's
- * wait. A caller that holds the claim of the work waits for nothing; another
- * waits, so a delivery that is between its assignment and its turn's start
- * keeps its assignment. Only the state that the caller read is moved.
- */
 export function abandonCaseAssignment(
   sql: SqlStorage,
   input: AbandonAssignmentRequest,
@@ -548,10 +536,8 @@ export function abandonCaseAssignment(
   return { ok: true, value: { kind: "abandoned", lifecycle: settled } };
 }
 
-/** The start that an abandon move writes for an assignment that never began. */
 export const ABANDONED_START_PREFIX = "start_abandoned_";
 
-/** When the Case made the assignment. */
 function readAssignedAt(sql: SqlStorage, assignmentId: string): number {
   return sql
     .exec<{ assigned_at: number }>(
@@ -561,7 +547,6 @@ function readAssignedAt(sql: SqlStorage, assignmentId: string): number {
     .one().assigned_at;
 }
 
-/** When each active assignment began, or was made if it has not begun. */
 export function activeAssignmentTimes(sql: SqlStorage): readonly number[] {
   return sql
     .exec<{
@@ -579,7 +564,6 @@ export function activeAssignmentTimes(sql: SqlStorage): readonly number[] {
     });
 }
 
-/** One move of `CASE_ASSIGNMENT_MACHINE`, as a compare-and-set on its state. */
 function writeAssignmentMove(
   sql: SqlStorage,
   from: "assigned" | "running",

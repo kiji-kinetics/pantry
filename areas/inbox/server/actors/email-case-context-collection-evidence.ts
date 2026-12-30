@@ -138,10 +138,6 @@ export class EmailTurnInformationFlow {
     return { ok: true, value: null };
   }
 
-  /**
-   * Records one admitted Memory revision the model is about to be shown, so
-   * the turn's binding and every later sink check carry its restrictions.
-   */
   async observeMemory(
     observation: ObservationEvidence,
     inputLabel: FlowLabel,
@@ -499,10 +495,6 @@ export function recordEmailProposalFlow(
   return { ok: true, value: null };
 }
 
-/**
- * Removes the flow record of a proposal that has no draft receipt, so a
- * fresh attempt at its turn records the flow it produces.
- */
 export function clearEmailProposalFlow(
   sql: SqlStorage,
   proposalId: string,
@@ -542,7 +534,6 @@ export async function authorizeEmailProposalFlow(
     surface: "draft" | "preview" | "send";
     to: string;
     approvalSatisfied: boolean;
-    /** The Case and the admitted message the proposal replies to. */
     caseId: string;
     triggeringMessageId: string;
   }>,
@@ -560,7 +551,6 @@ export async function authorizeEmailProposalFlow(
   if (!execution.ok)
     return { ok: false, error: { code: execution.error.code } };
   const stored = readEmailProposalFlow(input.sql, input.proposalId);
-  // Existing source-only proposals are normalized at this persistence boundary.
   if (stored === null) return { ok: true, value: null };
   const binding = await FlowBinding.restore(stored.binding);
   if (
@@ -629,12 +619,6 @@ export async function authorizeEmailProposalFlow(
   return { ok: true, value: binding.value };
 }
 
-/**
- * The verified recipient a plain reply is bound to at one surface. It is
- * derived again each time from the admitted message and its verification as
- * they stand now. A reply addressed anywhere but the verified address is
- * bound to nobody.
- */
 async function plainReplyRecipient(
   db: OrganisationDatabase,
   input: Pick<
@@ -654,11 +638,6 @@ async function plainReplyRecipient(
     : null;
 }
 
-/**
- * The verified recipient a plain reply to one admitted message is bound to,
- * before its address is known. Mail admission bound the message to its
- * sender's verification only when a reply goes to that sender.
- */
 export async function readPlainReplyRecipient(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -683,12 +662,6 @@ export async function readPlainReplyRecipient(
   });
 }
 
-/**
- * The sink a proposal's flow passes before it is drafted, previewed or sent.
- * Every reply is a mailbox tool effect, including replies on collected
- * evidence. Recipient binding adds a restriction without changing which
- * organisation capability rules govern the effect.
- */
 function emailProposalSink(
   dependency: CaseContextCollectionEvidenceDependency,
   authority: MailboxAuthority,
@@ -710,13 +683,6 @@ function emailProposalSink(
   };
 }
 
-/**
- * Whether the draft this turn produces could carry content under `label`. It
- * is the sink check the stored proposal flow must pass when the draft is
- * created, before any approval. Optional context is offered to the turn only
- * when this allows it; the proposal's cumulative flow is still checked then.
- * `plainRecipient` is the verified recipient a plain reply is bound to.
- */
 export async function emailTurnDestinationMayReceive(
   db: OrganisationDatabase,
   authority: MailboxAuthority,

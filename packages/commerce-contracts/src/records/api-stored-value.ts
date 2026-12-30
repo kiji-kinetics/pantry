@@ -1,7 +1,3 @@
-// Plan 78 step 2: the gift card and store credit records that
-// packages/commerce-client reads in src/stored-value.ts. Each
-// schema follows its hand-written reader; a gift card code is checked and
-// then rewritten as `normalizeGiftCardCode` rewrites it.
 import { Type, type Static, type TProperties } from "typebox";
 import {
   NonNegativeInteger,
@@ -37,7 +33,6 @@ const storedValueCommandBaseSchema = ReadonlyOpenObject({
   requestedAt: utcTimestampSchema,
 });
 
-/** A command: the base fields and its own, with no other key. */
 function storedValueCommand<Properties extends TProperties>(
   properties: Properties,
 ) {
@@ -47,23 +42,16 @@ function storedValueCommand<Properties extends TProperties>(
   );
 }
 
-/** A gift card code that decodes to its `normalizeGiftCardCode` form. */
 export const giftCardCodeSchema = Type.Codec(
   Type.Refine(Type.String(), isGiftCardCode, giftCardCodeError),
 )
   .Decode(normalizeGiftCardCode)
   .Encode(sameText);
 
-/**
- * A gift card code as Commerce compares it: NFKC, so full-width forms are
- * ASCII, then upper case, with no spaces or hyphens. The storefront, the
- * client and the engine use this one function.
- */
 export function normalizeGiftCardCode(value: string): string {
   return value.normalize("NFKC").toUpperCase().replace(/[\s-]/gu, "");
 }
 
-/** True when the normalized code is 8 to 32 letters or digits. */
 export function isGiftCardCode(value: string): boolean {
   return /^[0-9A-Z]{8,32}$/u.test(normalizeGiftCardCode(value));
 }
@@ -175,10 +163,6 @@ export type CommerceStoredValueLiabilityV1 = Static<
   typeof commerceStoredValueLiabilityV1Schema
 >;
 
-/**
- * The stored value of a checkout quote, without the quote total. A gift card
- * tender names its last characters; a store credit tender does not.
- */
 export const wireCheckoutStoredValueSchema = Type.Object(
   {
     tenders: Type.Array(
@@ -209,7 +193,6 @@ export const wireCheckoutStoredValueSchema = Type.Object(
   { additionalProperties: false },
 );
 
-/** `parseStoredValueAccounts`: the accounts of the list. */
 const commerceStoredValueAccountsV1Schema = Type.Unsafe<
   readonly CommerceStoredValueAccountV1[]
 >(
@@ -236,7 +219,6 @@ function listOfAccounts(accounts: readonly CommerceStoredValueAccountV1[]) {
   };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCommerceStoredValueAccountsV1 = wireRecordParser(
   commerceStoredValueAccountsV1Schema,
 );
@@ -260,10 +242,6 @@ const parseWireCheckoutStoredValue = wireRecordParser(
 );
 type WireCheckoutStoredValue = Static<typeof wireCheckoutStoredValueSchema>;
 
-/**
- * `parseCheckoutStoredValue` for a quote `total`: distinct accounts, one
- * currency, an amount that sums the tenders and a due amount of the rest.
- */
 export function parseCheckoutStoredValueOfTotal(
   total: StoredValueMoney,
   input: unknown,

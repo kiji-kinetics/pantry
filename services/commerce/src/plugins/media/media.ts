@@ -49,7 +49,6 @@ export class MediaAuthority {
     this.#options = options;
   }
 
-  /** `uploaded` is what the store holds under the command's digest, if anything. */
   createMedia(
     rawCommand: unknown,
     uploaded: StoredMedia | null,
@@ -111,7 +110,6 @@ export class MediaAuthority {
     });
   }
 
-  // A product still showing the image keeps it; staff take it off first.
   deleteMedia(rawCommand: unknown): CommerceMutationResultV1 {
     return this.#run(rawCommand, parseDeleteMediaCommand, (command) => {
       const { database } = this.#options;
@@ -235,10 +233,6 @@ export class MediaAuthority {
   }
 }
 
-/**
- * The images a variant shows: its product's media for every variant or for
- * this one, in the product's order.
- */
 export function variantMedia(
   database: CommerceDatabase,
   merchantId: string,
@@ -268,7 +262,6 @@ export function readMedia(
   return row === undefined ? undefined : parseMediaRecord(JSON.parse(row.json));
 }
 
-/** How many media records still name these bytes; the last one out deletes them. */
 export function mediaUsingBytes(
   database: CommerceDatabase,
   merchantId: string,
@@ -419,7 +412,6 @@ function notFound(mediaId: string): CommerceMutationErrorV1 {
   return { code: "resource_not_found", kind: "media", id: mediaId };
 }
 
-/** Removes the media list of a deleted product. The images stay in the library. */
 export function removeProductMedia(
   database: CommerceDatabase,
   merchantId: string,

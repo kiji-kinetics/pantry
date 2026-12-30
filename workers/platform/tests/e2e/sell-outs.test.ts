@@ -1,14 +1,3 @@
-// Sell-outs (Plan 106) on the production Worker and Commerce. A pâtisserie
-// with costed recipes, and a second location for its online orders, sells its
-// six hotcake financiers through the QR order page. Staff tap "Customer
-// asked" on the Register's sold-out key; a repeated request counts once, Undo
-// takes a wrong tap back, a viewer records nothing and an item on sale is
-// refused. The Portal chat agent records an ask for a pie that staff marked
-// sold out, and takes a second one back. Staff close the day with the houjicha financiers left on the
-// counter as waste; a count that changed since the person looked is refused,
-// and a viewer cannot. Every member then reads the sell-outs, the asks, the
-// pieces lost and the waste, in yen, and so does the agent. Only the model
-// answers from a script. The artifact is `output/plan-106/sell-outs.json`.
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { parseSoldOutItems } from "@kiji-kinetics/control-api";
@@ -60,7 +49,6 @@ const PIE = "Steak and pepper pie";
 
 type SellOutJourney = Journey & { pieVariantId: string };
 
-/** The ids that the agent makes for its asks. */
 const AGENT_ASK = "ask_agent_pie_customer_1";
 const WRONG_ASK = "ask_agent_pie_customer_2";
 
@@ -77,7 +65,6 @@ function scripts(journey: SellOutJourney): Readonly<Record<string, Script>> {
       args: () => ({ variantId: journey.pieVariantId, askId: AGENT_ASK }),
       ask: ["commerce.sold_out.mark"],
     },
-    // The agent heard one customer two times, and takes the second ask back.
     PIETWICE: {
       tool: "sell_out_ask_record",
       args: () => ({ variantId: journey.pieVariantId, askId: WRONG_ASK }),
@@ -94,7 +81,6 @@ function scripts(journey: SellOutJourney): Readonly<Record<string, Script>> {
   };
 }
 
-/** The titles that no guest can buy now, from the page or from the agent. */
 function soldOutTitles(answer: unknown): readonly string[] {
   const items = parseSoldOutItems(isRecord(answer) ? answer.items : null);
   if (items === null) throw new Error(JSON.stringify(answer));
@@ -150,7 +136,6 @@ async function sellOutJourney(): Promise<void> {
         "GET",
       )
     ).body;
-  /** One tap on "Customer asked": the operation `sell_out_ask.record`. */
   const ask = (
     person: Member,
     variantId: string,
@@ -162,14 +147,11 @@ async function sellOutJourney(): Promise<void> {
     countedProduct(await readBoard(organisationId, staff.session), title)
       .counterPieces;
 
-  // 1. Two QR orders take the six hotcake financiers.
   await orderFromMenu(MERCHANT_ID, "first", "hotcake_financier", 2);
   await orderFromMenu(MERCHANT_ID, "second", "hotcake_financier", 4);
   await reconcileFeed();
   expect(await counter(HOTCAKE)).toBe(0);
 
-  // 2. Three customers ask at the counter. A request that the tablet sends
-  //    again counts once, and Undo takes a wrong tap back.
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 0 });
   const first = await ask(staff, hotcake, "ask_counter_first", "tap-first");
   expect(first.status, JSON.stringify(first.body)).toBe(200);
@@ -177,7 +159,6 @@ async function sellOutJourney(): Promise<void> {
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 1 });
   const again = await ask(staff, hotcake, "ask_counter_first", "tap-first");
   expect(again.body).toMatchObject({ outcome: { recorded: true } });
-  // A new request with the id of that tap finds the ask, and adds none.
   const sameId = await ask(staff, hotcake, "ask_counter_first", "tap-later");
   expect(sameId.body).toMatchObject({ outcome: { recorded: false } });
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 1 });
@@ -194,7 +175,6 @@ async function sellOutJourney(): Promise<void> {
     outcome: { withdrawn: true },
   });
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 2 });
-  // A second Undo finds no ask, and the count stays.
   const undoAgain = await withdraw();
   expect(undoAgain).toMatchObject({
     status: 200,
@@ -202,8 +182,6 @@ async function sellOutJourney(): Promise<void> {
   });
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 2 });
 
-  // 3. A viewer records nothing, and the shop refuses an ask for an item on
-  //    sale.
   const viewerAsk = await ask(viewer, hotcake, "ask_viewer_tap");
   expect(viewerAsk.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -213,8 +191,6 @@ async function sellOutJourney(): Promise<void> {
   expect(onSale.body).toMatchObject({ error: "sell_out_ask_on_sale" });
   expect(await asksToday(hotcake)).toEqual({ ok: true, asksToday: 2 });
 
-  // 4. Staff mark the pie sold out. The agent records one ask for it after
-  //    the owner allows the commerce context and the mark's capability.
   const marked = await operate(fixture, staff, "sold_out.mark", {
     variantId: journey.pieVariantId,
     soldOut: true,
@@ -222,8 +198,6 @@ async function sellOutJourney(): Promise<void> {
   });
   expect(marked.status, JSON.stringify(marked.body)).toBe(200);
   await chatThrough(fixture, owner, "GETREADY");
-  // The agent and the page both see the pie with its mark and the hotcake
-  // with no stock as sold out, and the houjicha financier on sale.
   await chatThrough(fixture, owner, "READSOLDOUT");
   const shown = await send(`${base}/commerce/sold-out`, staff.session, "GET");
   for (const answer of [
@@ -244,9 +218,6 @@ async function sellOutJourney(): Promise<void> {
     ok: true,
     asksToday: 1,
   });
-  // The agent records a second ask by mistake, and takes it back with the
-  // undo that the answer names. Nobody decides these steps: a card waits
-  // for no one.
   await chatDirect(fixture, owner, "PIETWICE");
   expect(toolValue(lastOutput(journey, "PIETWICE"))).toMatchObject({
     kind: "operation_done",
@@ -274,9 +245,6 @@ async function sellOutJourney(): Promise<void> {
     ]),
   );
 
-  // 5. Staff close the day with the houjicha financiers on the counter. A
-  //    discard from a page that shows one more is refused, and a viewer
-  //    cannot close the day.
   const left = (await counter(HOUJICHA)) ?? 0;
   expect(left).toBeGreaterThan(0);
   const { inventoryItemId } = countedProduct(
@@ -306,7 +274,6 @@ async function sellOutJourney(): Promise<void> {
   await reconcileFeed();
   expect(await counter(HOUJICHA)).toBe(0);
 
-  // 6. Every member reads the sell-outs of the last 7 days, in yen.
   const readSellOuts = async (person: Member): Promise<SellOutBoard> => {
     const read = await send(
       `${base}/bakes/sell-outs?days=7&timeZone=${encodeURIComponent(TIME_ZONE)}`,
@@ -334,7 +301,6 @@ async function sellOutJourney(): Promise<void> {
   expect(hotcakeRow.sellOuts).toEqual([
     expect.objectContaining({ source: "stock", backAt: null }),
   ]);
-  // At least the asks, at most the pieces it sold before the sell-out.
   expect(hotcakeRow.lostPieces).toBeGreaterThanOrEqual(2);
   expect(hotcakeRow.lostPieces).toBeLessThanOrEqual(6);
   const hotcakeMoney = hotcakeRow.money;
@@ -362,7 +328,6 @@ async function sellOutJourney(): Promise<void> {
   });
   expect(await readSellOuts(viewer)).toEqual(board);
 
-  // 7. The agent reads the page that the person sees.
   await chatThrough(fixture, owner, "READSELLOUTS");
   expect(toolValue(lastOutput(journey, "READSELLOUTS"))).toMatchObject({
     currency: "JPY",

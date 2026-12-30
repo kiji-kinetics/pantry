@@ -57,7 +57,6 @@ export function parseLooseTinRecipe(raw: unknown): LooseTinRecipe {
   return { revision, robot, regime, tinFriction, speedScale };
 }
 
-/** One 8-tin multi-body spanner tray carry on a prepared cell. */
 export async function compileLooseTin(
   input: LooseTinRecipe,
   cell: NativeCell,

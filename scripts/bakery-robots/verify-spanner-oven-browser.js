@@ -1,6 +1,3 @@
-// Plan 24 spanner-oven (Maruzen MBCO-4ME) browser parity journey.
-// Runs the 3-leg combined spanner cycle in browser MuJoCo, then compares
-// UR5e (with live load-chart estimate) and FANUC CRX-10iA/L in the spanner cell.
 const spannerEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan24-spanner-oven";
 

@@ -47,11 +47,6 @@ export function readDailyTypeSafeUsage(
   return row;
 }
 
-/**
- * The TypeSafe cost of Pantry's key this UTC month, across every Jev feature
- * (Plan 88 section 3). A settled call counts its measured cost; a call with no
- * measure yet counts its reservation.
- */
 export function readMonthlyPantryTypeSafeCost(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -74,7 +69,6 @@ export function readMonthlyPantryTypeSafeCost(
   return row.cost;
 }
 
-/** Pantry-funded calls of the Organisation in the last second (the fair share). */
 export function readRecentPantryTypeSafeCount(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -98,7 +92,6 @@ export function readTypeSafeInFlightCount(
   purpose: TypeSafePurpose,
   now: number,
 ): number {
-  // Invalidation prevents use of an answer; it does not cancel the provider request.
   const row = sql
     .exec<{ count: number }>(
       `SELECT COUNT(*) AS count FROM typesafe_evaluation
@@ -112,7 +105,6 @@ export function readTypeSafeInFlightCount(
   return row.count;
 }
 
-/** Called inside the owning Actor's synchronous schema transaction. */
 export function createTypeSafeUsageSchema(sql: SqlStorage): void {
   sql.exec(typeSafeEvaluationTable("typesafe_evaluation"));
   sql.exec(`CREATE INDEX IF NOT EXISTS typesafe_evaluation_budget
@@ -150,7 +142,6 @@ const TYPESAFE_EVALUATION_COLUMNS = [
 ] as const;
 
 function typeSafeEvaluationTable(name: string): string {
-  // Withdrawn Plan 48 purposes stay in the CHECK so retained historical usage rows remain valid.
   return `CREATE TABLE IF NOT EXISTS ${name} (
     organisation_id TEXT NOT NULL,
     purpose TEXT NOT NULL CHECK (purpose IN (

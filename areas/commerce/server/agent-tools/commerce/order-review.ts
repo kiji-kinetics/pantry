@@ -1,7 +1,3 @@
-// Sous Chef's Orders tools of Plan 98 Slice 3 (FND-09): the items that need
-// review, the resolution of a payment that placed no order, and the record
-// of a refund that staff made in KOMOJU. A proposal changes nothing before an
-// owner or admin approves it with a step-up sign-in.
 import { Type } from "typebox";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
@@ -112,11 +108,6 @@ export const providerRefundProposal = defineCommerceTool({
           proposeProviderRefund(request, { toolCallId: call.callId }),
 });
 
-/**
- * The review list as the Orders page shows it. Each capture is recorded as
- * observed at its revision, so that a resolution can name only one that this
- * session read.
- */
 export async function readOrdersNeedingReviewForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<OrdersNeedingReview> {
@@ -136,8 +127,6 @@ export async function readOrdersNeedingReviewForEmbeddedHarness(
   );
   await requireSessionExecution(execution, lease);
   if (!read.ok) throw new Error("review list unavailable");
-  // The list has no merchant revision of its own; the newest item revision
-  // stands for it, and an empty list for the first.
   const sourceRevision = Math.max(
     1,
     ...read.value.captures.map((capture) => capture.revision),

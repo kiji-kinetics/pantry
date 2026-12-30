@@ -1,11 +1,6 @@
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { isConversationId, type ConversationId } from "./ids.ts";
 
-/**
- * A side Case that an agent proposed in a Portal chat (Plan 74). The card
- * shows in the chat where the agent proposed it. A person starts it as a new
- * chat, or dismisses it.
- */
 export type ChatSideCaseView = Readonly<{
   proposalId: string;
   title: string;
@@ -15,29 +10,23 @@ export type ChatSideCaseView = Readonly<{
 }>;
 
 export type ChatSideCaseState =
-  /** `mayDecide` is false for a person who may only view the chat. */
   | Readonly<{ kind: "open"; expiresAt: number; mayDecide: boolean }>
-  /** The person who started it may start it again to finish the start. */
   | Readonly<{ kind: "starting"; mayRetry: boolean }>
-  /** The new chat, when this person may open it. */
   | Readonly<{ kind: "started"; conversationId: ConversationId | null }>
   | Readonly<{ kind: "dismissed" }>
   | Readonly<{ kind: "expired" }>;
 
-/** Where a side Case chat came from, as its reader may see it. */
 export type ChatSideCaseSource =
   | Readonly<{
       kind: "available";
       conversationId: ConversationId;
       title: string;
     }>
-  /** The source chat was deleted, or this person cannot open it. */
   | Readonly<{ kind: "unavailable" }>;
 
 export const SIDE_CASE_TITLE_MAX_LENGTH = 80;
 export const SIDE_CASE_BRIEF_MAX_LENGTH = 2_000;
 
-/** One accepted brief per proposal, including retries from a new browser. */
 export function sideCaseHereRequestId(proposalId: string): string {
   return `side_case_here_${proposalId}`;
 }

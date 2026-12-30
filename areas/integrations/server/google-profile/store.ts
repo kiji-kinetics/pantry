@@ -1,7 +1,3 @@
-// The one row of `google_profile_link` for an Organisation (Plan 105): the
-// sign-in that is in progress, the Vault handle of the tokens, the chosen
-// location and the profile as Pantry last read it. Each function is one
-// statement, and a read of the page writes at most one row.
 import {
   parseGoogleProfileSaved,
   type GoogleProfileSaved,
@@ -133,10 +129,6 @@ function savedOf(answer: GoogleProfileAnswer): GoogleProfileSaved | null {
   }
 }
 
-/**
- * The Organisation's name and its connection, in one read. The link is null
- * while nobody signed in. Null when the Organisation does not exist.
- */
 export async function readGoogleProfileLink(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -164,7 +156,6 @@ export async function readGoogleProfileLink(
   return { organisationName: row.organisationName, link: parseLink(row) };
 }
 
-/** Starts a sign-in. A second start replaces the first; a connection stays. */
 export async function saveGoogleProfileSignInStart(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -214,11 +205,9 @@ export type GoogleProfileSignIn = Readonly<{
   pkceVerifier: string;
   userId: string;
   returnPath: string;
-  /** The tokens of an earlier sign-in, which the new sign-in replaces. */
   earlierCredentialRef: VaultHandle | null;
 }>;
 
-/** The sign-in that this state started, while it has time left. */
 export async function readGoogleProfileSignIn(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -257,11 +246,6 @@ export async function readGoogleProfileSignIn(
   };
 }
 
-/**
- * Ends the sign-in of this state. With tokens it saves the new connection,
- * which has no location and no profile yet. With none it only ends the
- * sign-in. False when another callback used the state first.
- */
 export async function finishGoogleProfileSignIn(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -354,10 +338,6 @@ export async function saveGoogleProfileRead(
   return (await statement.run()).meta.changes === 1;
 }
 
-/**
- * The location that an admin chose. The saved profile goes, so the next read
- * of the page asks Google for this location.
- */
 export async function saveGoogleProfileLocation(
   db: OrganisationDatabase,
   input: Readonly<{

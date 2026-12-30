@@ -1,12 +1,9 @@
-// A microphone for a browser journey (Plan 82): macOS speech, played into the page's own
-// microphone stream at 16 kHz. portal-browser.cjs and recorder-proof.cjs use it.
 const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-/** Speech from macOS as a WAV file in base64. */
 function speech(voice, text) {
   const file = path.join(os.tmpdir(), `shop-voice-${crypto.randomUUID()}.wav`);
   execFileSync(
@@ -19,10 +16,6 @@ function speech(voice, text) {
   return data;
 }
 
-/**
- * An init script: the page's microphone is a stream that `window.__play(base64)` fills
- * with one WAV at a time. The worklet, the wake phrase model and the rest are the page's own.
- */
 function fakeMicrophone() {
   const audio = new AudioContext({ sampleRate: 16000 });
   const output = audio.createMediaStreamDestination();

@@ -1,7 +1,3 @@
-// Plan 78 step 2: the return records that packages/commerce-client
-// reads in src/returns.ts. Each schema follows its hand-written reader: exact
-// keys for commands, lines and returns, and a lifecycle that keeps the fields
-// of its state.
 import { Type, type Static } from "typebox";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import {
@@ -47,7 +43,6 @@ export type CommerceReturnRequestLineV1 = Static<
   typeof commerceReturnRequestLineV1Schema
 >;
 
-/** `parseRequestLines`: at least one line, each order line once. */
 const requestLinesSchema = Type.Refine(
   ImmutableArray(commerceReturnRequestLineV1Schema, { minItems: 1 }),
   hasDistinctLines,
@@ -217,7 +212,6 @@ type ReturnList = Readonly<{
   returns: readonly CommerceReturnV1[];
 }>;
 
-/** `parseReturns`: the returns of an order or a merchant. */
 const returnListSchema = Type.Unsafe<readonly CommerceReturnV1[]>(
   Type.Codec(
     ReadonlyStrictObject({
@@ -237,7 +231,6 @@ function returnList(returns: readonly CommerceReturnV1[]): ReturnList {
   return { schemaVersion: "commerce.returns.v1", returns };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseAuthorizeCommerceReturnV1 = wireRecordParser(
   authorizeCommerceReturnV1Schema,
 );

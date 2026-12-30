@@ -43,7 +43,6 @@ const MESSAGES = defineMessages({
     noCasesDetail:
       "A Case appears here at the time it was filed, when you may read it.",
     label: "Cases on a timeline",
-    /** The words around the bold count of the summary. */
     countBefore: "",
     countAfter: (count: number): string => (count === 1 ? " Case" : " Cases"),
     settled: "Settled",
@@ -100,12 +99,6 @@ export type ActivityTimeline =
   | Readonly<{ kind: "failed"; message: string }>
   | Readonly<{ kind: "ready"; timeline: CaseTimelineDay }>;
 
-/**
- * A day, a week or a month of Cases on a timeline. Each Case is one event: a bar in the
- * colour of whoever held it, its owner and its title. Cases that wait for a
- * person come first. A line joins a side Case to the Case that proposed it.
- * The details of a Case show in a card on hover, focus or click.
- */
 export function CaseTimeline(props: {
   readonly timeline: ActivityTimeline;
   readonly control: PeriodControl;
@@ -183,10 +176,6 @@ export function CaseTimeline(props: {
   );
 }
 
-/**
- * The number of Cases in the period. Each lane is a state and shows its own
- * count, so the summary does not repeat them.
- */
 function TimelineSummary(props: {
   readonly cases: readonly CaseTimelineCase[];
 }): React.ReactNode {
@@ -199,8 +188,6 @@ function TimelineSummary(props: {
     </span>
   );
 }
-
-/* ---------- Cases as timeline items ---------- */
 
 type Section = "waiting" | "failed" | "running" | "settled";
 
@@ -305,7 +292,6 @@ function stateOf(event: CaseTimelineCase): Section {
   }
 }
 
-/** When the event ends on the timeline: its last known time, or now. */
 function endOf(event: CaseTimelineCase, now: number | null): number {
   let end = event.startedAt;
   for (const at of [event.source.at, event.agent?.at, event.context?.at])
@@ -319,7 +305,6 @@ function endOf(event: CaseTimelineCase, now: number | null): number {
   return end;
 }
 
-/** Who holds the Case now, or who held it last. */
 function holderOf(event: CaseTimelineCase): Holder {
   if (stateOf(event) === "waiting") return "person";
   return event.agent?.role ?? "coordinator";
@@ -350,7 +335,6 @@ function suffixOf(
   }
 }
 
-/** What the Case's records show, in time order. */
 function stepsOf(
   event: CaseTimelineCase,
   now: number | null,
@@ -411,8 +395,6 @@ function stepsOf(
       (right.at ?? Number.MAX_SAFE_INTEGER),
   );
 }
-
-/* ---------- words ---------- */
 
 function holderLabel(holder: Holder, language: Language): string {
   const messages = MESSAGES[language];

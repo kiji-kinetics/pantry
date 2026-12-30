@@ -47,32 +47,26 @@ import {
   unitCell,
   type SheetFoot,
 } from "./sheet-cells";
-// The sheet is a Costs & margins grid: the same cells, borders and focus.
 import "../costs/styles.css";
 
 type Props = Readonly<{
   text: RecipesText;
   unitNames: Readonly<Record<CostUnit, string>>;
-  /** The flavours of the set, with the base first. */
   members: readonly SetMember[];
   items: RecipeCollection["items"];
   rates: ReadonlyMap<string, number | null> | null;
   currency: string;
   made: MadeItems;
   methodShown: boolean;
-  /** Replaces the drafts of some flavours, by recipe. */
   change(drafts: ReadonlyMap<string, RecipeDraft>): void;
-  /** The unit that a person types a row in, for each flavour. */
   chooseUnit(row: SetRow, unit: CostUnit): void;
   addFlavour(): void;
-  /** Takes a flavour out of the set: it becomes a recipe of its own. */
   removeFlavour(recipeId: string): void;
   openRecipe(recipeId: string): void;
   save(): void;
 }> &
   SheetFoot;
 
-/** A row of the grid: the names, the stock items, then the ingredients. */
 type GridRow =
   | Readonly<{ kind: "name" }>
   | Readonly<{ kind: "output" }>
@@ -82,17 +76,10 @@ function columnOf(member: SetMember): string {
   return `flavour:${member.id}`;
 }
 
-/**
- * A set of flavours as one sheet, in its row of the Recipes page: one grid
- * row for each ingredient and one column for each flavour. The first column
- * is the base. A quantity that is the same as the base is quiet; a quantity
- * that a flavour changes is filled.
- */
 export function FlavourSheet(props: Props): React.ReactNode {
   const { text, members, items, rates, currency } = props;
   const words = text.sheet;
   const base = members[0];
-  // A row that a person added and that no flavour has a quantity for yet.
   const [added, setAdded] = React.useState<readonly SetRow[]>([]);
   if (base === undefined) return null;
   const locked = props.status === "saving" || props.status === "uncertain";
@@ -115,21 +102,14 @@ export function FlavourSheet(props: Props): React.ReactNode {
     member.draft.flavour?.name.trim() || words.newFlavour;
   const one = (id: string, draft: RecipeDraft): void =>
     props.change(new Map([[id, draft]]));
-  /** The same change of each flavour. */
   const all = (change: (draft: RecipeDraft) => RecipeDraft): void =>
     props.change(
       new Map(members.map((member) => [member.id, change(member.draft)])),
     );
 
   const setName = base.draft.flavour?.setName ?? "";
-  /** The name that the recipe of a flavour gets from its set. */
   const recipeName = (set: string, flavour: string): string =>
     text.flavourRecipeName(set.trim(), flavour.trim());
-  /**
-   * The draft of a member with another name of its flavour or of its set. A
-   * recipe name that came from those names follows them; a name that a
-   * person gave stays.
-   */
   const renamed = (
     member: SetMember,
     next: Readonly<{ set: string; flavour: string }>,
@@ -535,7 +515,6 @@ export function FlavourSheet(props: Props): React.ReactNode {
             : []),
         ];
 
-  /** The quantity of an ingredient in a step: of one flavour, or of all. */
   const quantityOf = (
     itemId: string,
     flavour: string | null,
@@ -672,7 +651,6 @@ export function FlavourSheet(props: Props): React.ReactNode {
           words={text.timeline}
           recipeId={base.id}
           name={setName.trim() === "" ? words.newRecipe : setName}
-          // The steps that each flavour shares, and the steps of the base.
           steps={timedSteps(base.draft.method, base.id)}
           itemIds={rows.map((row) => row.itemId)}
           made={props.made}

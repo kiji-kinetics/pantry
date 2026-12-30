@@ -303,7 +303,6 @@ function hasControlSession(): boolean {
   return readControlCsrf() !== null;
 }
 
-/** The control CSRF token, or null when the cookie is missing or empty. */
 function readControlCsrf(): string | null {
   const csrf = readCookie("pantry_csrf");
   return csrf === "" ? null : csrf;

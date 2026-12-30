@@ -1,14 +1,4 @@
 async (opener) => {
-  // Plan 40B phase 2: two QR order pages on one shop Worker.
-  //
-  // menu.localhost/nuki-cafe/ is the café demo merchant; /petit-four/ is a
-  // second merchant with the pâtisserie menu, on the same origin. Each page shows its own shop's
-  // published menu, in the menu's own sections, and none of the demo copy.
-  // A buyer adds two items on the café page and asks for a quote; Commerce
-  // prices it, and the journey stops before payment. The second page never
-  // shows the café's items. On a phone the page has no sideways scroll.
-  //
-  // Run: python3 scripts/plan-40b/run-order-page-journey.py
   const CAFE_SITE = JOURNEY_CAFE_SITE;
   const PATISSERIE_SITE = JOURNEY_PATISSERIE_SITE;
   const ARTIFACTS = JOURNEY_ARTIFACTS;
@@ -69,7 +59,6 @@ async (opener) => {
   }
 
   async function journey() {
-    // 1. The café's page: its name, its sections and items, no demo copy.
     await openMenu(page, CAFE_SITE);
     const cafeName = (await page.locator("h1").first().innerText()).trim();
     const cafeSections = await texts(page, ".order-menu-heading h2");
@@ -103,7 +92,6 @@ async (opener) => {
     );
     await capture(page, "01-cafe-menu-desktop");
 
-    // 2. The buyer adds two items; Commerce quotes them.
     const available = page.locator(".order-menu-item:not([data-sold-out]) h3");
     const firstTitle = (await available.first().textContent()).trim();
     const secondTitle = (await available.nth(1).textContent()).trim();
@@ -144,7 +132,6 @@ async (opener) => {
     );
     await capture(page, "03-cafe-quote");
 
-    // 3. The second shop's page: its own items, none of the café's.
     requestedMerchants.clear();
     const second = await opener.context().newPage();
     second.on("response", (response) => {
@@ -186,7 +173,6 @@ async (opener) => {
     );
     await capture(second, "04-second-shop-desktop");
 
-    // 4. On a phone the café page fits the screen.
     const phone = await opener.context().newPage();
     await phone.setViewportSize({ width: 375, height: 812 });
     await openMenu(phone, CAFE_SITE);

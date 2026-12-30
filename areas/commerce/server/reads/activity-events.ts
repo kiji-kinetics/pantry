@@ -15,11 +15,6 @@ import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readDeclinedPayments } from "../declined-payments";
 
-/**
- * The records of the shop that an event names, with the tool that reads each.
- * `viewer`: a page that each member opens shows the record. The other records
- * belong to customers, money or stock, which the operators see.
- */
 const SHOP_RECORDS: Readonly<
   Record<string, Readonly<{ viewer: boolean; readWith: string | null }>>
 > = {
@@ -46,14 +41,8 @@ const SHOP_RECORDS: Readonly<
   inventory_position: { viewer: false, readWith: "commerce_entity_context" },
   shop_day_close: { viewer: false, readWith: "shop_day_read" },
 };
-/** The most changes that one read of the engine gives. */
 const MAX_CHANGES = 100;
 
-/**
- * What people and apps changed in the shop, from the receipts that the
- * commerce engine signed. A viewer reads the history of one record of the
- * catalogue. An operator also reads all changes of a time.
- */
 export const shopChanges: ActivityEventSource<Env> = {
   about: "the changes of the shop",
   read: async (context, query) => {
@@ -99,8 +88,6 @@ function shopEvent(
   merchantId: string,
   { eventId, receiptId, kind, occurredAt, resources, actor }: CommerceChangeV1,
 ): ActivityEvent {
-  // The record that a page shows, before a part of it that only the engine
-  // names: a stock change names its movement first, then its position.
   const first =
     resources.find(({ kind }) => SHOP_RECORDS[kind] !== undefined) ??
     resources[0];
@@ -120,14 +107,12 @@ function shopEvent(
   };
 }
 
-/** A provider reports a payment, a dispute, a refund or a parcel by itself. */
 function shopAuthor(kind: string): EventAuthor {
   return /^(?:payment|dispute|refund|shipment)\./u.test(kind)
     ? "provider"
     : "app";
 }
 
-/** The payments that a provider declined. Nobody signs a receipt for them. */
 export const failedPaymentEvents: ActivityEventSource<Env> = {
   about: "the declined payments",
   read: async (context, { from, to, limit, subject, personId }) => {

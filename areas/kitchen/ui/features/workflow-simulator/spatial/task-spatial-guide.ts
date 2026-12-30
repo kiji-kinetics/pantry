@@ -33,7 +33,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** One task/resource mapping supplies scene pins and their keyboard list. */
 export class TaskSpatialGuide {
   readonly root = new THREE.Group();
   readonly element = document.createElement("section");
@@ -106,7 +105,6 @@ export class TaskSpatialGuide {
       const pin = new CSS2DObject(pinButton);
       pin.element.tabIndex = -1;
       pin.element.classList.add("workflow-scene-label", "workflow-task-pin");
-      // Anchors derive from authored model solids, in the same world frame as the plan.
       pin.position.copy(bounds.getCenter(new THREE.Vector3()));
       pin.position.y = bounds.max.y + 0.12;
       this.root.add(pin);
@@ -212,7 +210,6 @@ function matchesResource(id: string, item: Readonly<{ id: string }>): boolean {
   return item.id === id;
 }
 function disposeArrow(object: THREE.Object3D): void {
-  // ArrowHelper shares its geometry across instances; only per-instance materials are owned here.
   if (object instanceof THREE.ArrowHelper) {
     for (const part of [object.line, object.cone]) {
       const materials = Array.isArray(part.material)

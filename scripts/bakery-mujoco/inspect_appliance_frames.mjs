@@ -1,5 +1,3 @@
-// Compare exported GLB body frames with the compiled native model at rest.
-// Read node transforms directly; textures and materials do not affect frames.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -88,7 +86,6 @@ function inspectMotion(reference) {
     }
     const originalPosition = object.position.clone();
     const originalRotation = object.quaternion.clone();
-    // Blender's exporter converts local transforms as well as world poses.
     const [x, y, z] = motion.visual_axis;
     const axis = new THREE.Vector3(x, z, -y);
     let positionError = 0;

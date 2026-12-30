@@ -32,16 +32,9 @@ type DiscountAuthorityOptions =
       commit: (request: DiscountCommitRequest) => CommerceMutationResultV1;
     }>;
 
-/** What a checkout asks of the discounts: its codes and its buyer. */
 export type CheckoutDiscountRequest = Readonly<{
   codes: readonly string[];
-  /** The buyer's customer, when known; one-use discounts need it. */
   customerId: string | null;
-  /**
-   * Code discounts that a refreshed checkout already holds. The buyer does
-   * not enter the code again; one that no longer applies drops from the
-   * new quote instead of refusing it.
-   */
   keptDiscountIds?: readonly string[];
 }>;
 
@@ -53,13 +46,8 @@ export type DiscountHold = Readonly<{
 type DiscountEvaluation =
   | Readonly<{
       kind: "applied";
-      /** The discount on each line, in the order of the lines given. */
       lineDiscounts: readonly number[];
       holds: readonly DiscountHold[];
-      /**
-       * The discount that gives free shipping, if one applies. The caller
-       * adds its hold after the carrier names the price.
-       */
       freeShippingId: string | null;
     }>
   | Readonly<{ kind: "rejected"; field: string }>;
@@ -211,13 +199,6 @@ export class DiscountAuthority {
   }
 }
 
-/**
- * The one discount evaluator for checkout quotes. Product discounts come
- * first, then order discounts on what is left. Each discount is spread over
- * its lines in proportion to their amounts; the units left by rounding go to
- * the lines with the largest remainders, then to the earlier line, so the
- * same cart always gives the same result.
- */
 export function evaluateCheckoutDiscounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -226,7 +207,6 @@ export function evaluateCheckoutDiscounts(
     request: CheckoutDiscountRequest;
     at: string;
     currency: string;
-    /** Where the order ships; null at a pickup and at the counter. */
     destinationCountry: string | null;
     lines: readonly Readonly<{
       productId: string | null;
@@ -264,11 +244,9 @@ export function evaluateCheckoutDiscounts(
         return { kind: "rejected", field: refusal };
       continue;
     }
-    // The buyer's code comes before an automatic discount, and one is enough.
     if (isAmountDiscount(discount)) candidates.push(discount);
     else freeShippingId ??= discount.id;
   }
-  // Product discounts, then order discounts; in each group, by identifier.
   candidates.sort(
     (left, right) =>
       ruleOrder(left) - ruleOrder(right) || (left.id < right.id ? -1 : 1),
@@ -310,7 +288,6 @@ export function evaluateCheckoutDiscounts(
   return { kind: "applied", lineDiscounts, holds, freeShippingId };
 }
 
-/** How many discounts are active, and how many checkouts hold their uses. */
 export function discountActivity(
   database: CommerceDatabase,
   merchantId: string,
@@ -332,7 +309,6 @@ export function discountActivity(
   return { discounts, heldCheckouts };
 }
 
-/** Records the uses a new checkout holds, in its transaction. */
 export function holdDiscounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -342,7 +318,6 @@ export function holdDiscounts(
   expiresAt: string,
   at: string,
 ): void {
-  // A refreshed checkout replaces what it held before.
   database
     .prepare(
       `DELETE FROM discount_redemption
@@ -368,11 +343,6 @@ export function holdDiscounts(
       );
 }
 
-/**
- * Gives the held uses of a new guest to the customer that the checkout made.
- * Without it, the same guest could hold a one-use code in a second checkout
- * until the first one is paid.
- */
 export function assignHeldDiscounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -388,7 +358,6 @@ export function assignHeldDiscounts(
     .run(customerId, merchantId, checkoutId);
 }
 
-/** The code discounts that a checkout holds. */
 export function heldCodeDiscounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -407,7 +376,6 @@ export function heldCodeDiscounts(
     .map((row) => row.discountId);
 }
 
-/** At placement: the held uses count, and they belong to the buyer. */
 export function redeemDiscounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -439,7 +407,6 @@ function refusalOf(
 ): string | undefined {
   const { conditions, rule } = discount;
   const at = Date.parse(input.at);
-  // A buyer learns only that the code does not apply, not that it is off.
   if (
     !commerceTransition("discount", { state: discount.status }, "apply")
       .allowed ||
@@ -457,7 +424,6 @@ function refusalOf(
         gross < conditions.minimumSubtotal.amountMinor))
   )
     return "discount.code.conditions";
-  // Uses count when redeemed, or held by another checkout that can still pay.
   const uses = database
     .prepare(
       `SELECT r.customer_id AS customerId FROM discount_redemption r
@@ -499,7 +465,6 @@ function spread(amount: number, weights: readonly number[]): number[] {
   return shares;
 }
 
-/** A discount that takes an amount off the lines. */
 type AmountDiscount = CommerceDiscountV1 &
   Readonly<{
     rule: Exclude<
@@ -555,7 +520,6 @@ function invalid(field: string): CommerceMutationErrorV1 {
   return { code: "resource_relationship_invalid", field };
 }
 
-/** Whether a discount's rule names this product. */
 export function discountCitesProduct(
   database: CommerceDatabase,
   merchantId: string,

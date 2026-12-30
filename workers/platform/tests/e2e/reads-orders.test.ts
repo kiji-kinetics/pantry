@@ -1,17 +1,3 @@
-// An agent finds an order from what staff say (FND-12 `orders.read`). An
-// afternoon at the counter of a pâtisserie:
-//
-// 1. A buyer orders a milk tea and two cookies online, and collects them.
-//    Later the buyer comes back: one cookie was broken. Staff know only the
-//    code on the buyer's screen. The agent finds the order with one read, and
-//    has the lines with their ids and the most that each one gives back.
-// 2. The same order answers on the Orders page with the code in the search
-//    field, by its id, and among the newest orders. A viewer gets nothing.
-// 3. After two thousand more sales, two orders share one code. The answer holds
-//    both, the newest first, so that the agent asks which one it is.
-//
-// Only the model answers from a script. The artifact is
-// `output/plan-200/reads-orders.json`.
 import { expect, it } from "vitest";
 import { commercePickupCode } from "@kiji-kinetics/commerce-client";
 import {
@@ -41,11 +27,6 @@ import {
   rowsOf,
 } from "./read-journey-support";
 
-/**
- * The sales of the days before: enough that two of them share a code. The
- * ids of the copies differ only in a number at their end, and the code is a
- * sum over the characters, so the first pair comes after 2,000 copies.
- */
 const PAST_SALES = 2_100;
 const BUYER = "mika-private@example.test";
 
@@ -67,7 +48,6 @@ it(
       quantity,
     });
 
-    // 1. The buyer collects a milk tea and two cookies. A second order waits.
     const collected = await placePickupOrder(
       shop.merchantId,
       CAFE_STOREFRONT_ID,
@@ -87,9 +67,6 @@ it(
       shop.native.readOrderRecord(shop.merchantId, collected.orderId),
     );
 
-    // 2. Staff say the code as they read it, in small letters and with no
-    //    hyphen. One read gives the order that was collected, as the Orders
-    //    page has it, and what a refund of a line needs.
     const found = await agent.ask(fixture, admin, {
       question: `A customer came back with ticket ${code}: one cookie was broken. What did they buy?`,
       tool: "orders_read",
@@ -135,16 +112,12 @@ it(
       "Taro Milk Tea",
       "Taro Cookie",
     ]);
-    // A refund of each whole line gives back what the buyer paid: the rule
-    // of a whole refund, which returns the payment and nothing more.
     expect(
       lines.reduce((sum, line) => sum + Number(line.refundableMinor), 0) +
         Number(page.slip.totals?.shipping.amountMinor),
     ).toBe(page.payments.payments[0]?.amount.amountMinor);
     expect(found.text).not.toContain("mika-private");
 
-    // 3. The Orders page with the code in its search field shows the same
-    //    order at once, before the agent calls another tool.
     const onPage = await agent.ask(fixture, admin, {
       question: `I look at ${code} on the Orders page. Was it collected?`,
       tool: "orders_read",
@@ -157,8 +130,6 @@ it(
     expect(shown?.view).toEqual(found.answer);
     expect(onPage.answer).toEqual(found.answer);
 
-    // 4. The order that waits answers by its id. With no search, the newest
-    //    order is first. Staff read it on the page route as the agent does.
     const byId = await readOnPage(staff, "orders.read", {
       search: waiting.orderId,
     });
@@ -182,8 +153,6 @@ it(
       collected.orderId,
     ]);
 
-    // 5. A viewer gets nothing of an order. A code that no order has and an
-    //    id that the shop does not have are both missing.
     const closed = await readOnPage(viewer, "orders.read", { search: code });
     expect(closed.status).toBe(403);
     expect(JSON.stringify(closed.body)).not.toContain(collected.orderId);
@@ -195,8 +164,6 @@ it(
         .status,
     ).toBe(404);
 
-    // 6. Two thousand sales later, two orders share one code. The answer holds
-    //    both, the newest first, and each one has its own time.
     await commerceScenario(shop.merchantId, "past_sales", {
       orderId: collected.orderId,
       count: PAST_SALES,
@@ -215,11 +182,8 @@ it(
     expect(times).toEqual([...times].sort((left, right) => right - left));
     expect(new Set(times).size).toBe(times.length);
     expect(both.answer).toMatchObject({ searchedCode: twins.code });
-    // The first order is still found by its code among all the sales.
     const later = await readOnPage(staff, "orders.read", { search: code });
     expect(orderIds(viewOf(later.body))).toContain(collected.orderId);
-    // The newest orders are a bounded list, and the answer says that the
-    // shop has more.
     const many = await readOnPage(staff, "orders.read", { search: null });
     expect(viewOf(many.body)).toMatchObject({ more: true });
     expect(orderIds(viewOf(many.body))).toHaveLength(10);
@@ -246,7 +210,6 @@ function orderIds(view: unknown): readonly string[] {
     .map(({ orderId }) => String(orderId));
 }
 
-/** The order as the Orders page has it: its slip and its payments. */
 async function orderOnPage(person: Member, orderId: string) {
   const base = `${controlBase(person.organisationId)}/commerce/orders/${orderId}`;
   const [slip, payments] = await Promise.all(
@@ -262,7 +225,6 @@ async function orderOnPage(person: Member, orderId: string) {
   };
 }
 
-/** The ids of the past sales that the fixture made from one sale. */
 function pastSaleIds(orderId: string): readonly string[] {
   return Array.from(
     { length: PAST_SALES },
@@ -270,13 +232,11 @@ function pastSaleIds(orderId: string): readonly string[] {
   );
 }
 
-/** A code that two or more of the past sales share, with them newest first. */
 function sharedCode(
   orderId: string,
   otherOrderId: string,
 ): Readonly<{ code: string; orderIds: readonly string[] }> {
   const byCode = new Map<string, string[]>();
-  // The last sale is the newest one.
   for (const id of pastSaleIds(orderId).toReversed())
     byCode.set(commercePickupCode(id), [
       ...(byCode.get(commercePickupCode(id)) ?? []),
@@ -288,7 +248,6 @@ function sharedCode(
   throw new Error("No two past sales share a code");
 }
 
-/** A code that none of these orders has. */
 function unusedCode(orderIds: readonly string[]): string {
   const used = new Set(orderIds.map(commercePickupCode));
   for (let digits = 0; digits < 1_000; digits += 1) {

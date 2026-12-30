@@ -366,7 +366,6 @@ export function calculateBakery12WeekForecast(
     1_000_000_000,
   );
 
-  // Baseline 100% weekly calculation to capture each SKU's Mon..Sun unit baseline & bulk tiers.
   const baselineCalc = calculateBakeryCostsAndMargins({
     overview: input.overview,
     demandMode: "weekly",
@@ -410,7 +409,6 @@ export function calculateBakery12WeekForecast(
       ? Math.ceil(baselineCalc.summary.breakEvenUnitsPerDay * 7)
       : null;
 
-  // Existing open D1 supplier payables settle on the first payable cycle.
   const openPayablesIncludedMinor = Math.round(
     input.overview.actuals?.windows.find((w) => w.windowDays === 30)
       ?.openPayablesMinor ??
@@ -424,7 +422,6 @@ export function calculateBakery12WeekForecast(
       null,
   );
 
-  // First pass: compute weekly accrual P&L and supply purchase requirements across W1..W12.
   const rawWeeks: Array<{
     weekIndex: number;
     weekCode: string;
@@ -575,7 +572,6 @@ export function calculateBakery12WeekForecast(
     });
   }
 
-  // Find peak week for milestone tagging.
   let peakIdx = 0;
   for (let w = 1; w < rawWeeks.length; w += 1) {
     if (
@@ -586,7 +582,6 @@ export function calculateBakery12WeekForecast(
     }
   }
 
-  // Second pass: simulate weekly bank cash inflows, supplier terms, monthly rent lump sums, and capex.
   const weeks: ForecastWeekColumn[] = [];
   let runningCashMinor = mergedPlan.openingCashMinor;
   let lowestCashMinor = mergedPlan.openingCashMinor;
@@ -601,7 +596,6 @@ export function calculateBakery12WeekForecast(
     const rw = rawWeeks[w]!;
     totalSupplyPurchasedMinor += rw.supplyPurchaseMinor;
 
-    // Monthly rent pays on 4-week month-end cycle: W3 (w=2), W7 (w=6), W11 (w=10).
     const isRentWeek = w === 2 || w === 6 || w === 10;
     const rentCashOutMinor = isRentWeek ? baseDailyRentMinor * 28 : 0;
 
@@ -622,7 +616,6 @@ export function calculateBakery12WeekForecast(
         totalNewSupplyPaidMinor += settled;
       }
     } else {
-      // net_30: monthly closing & month-end settlement on W3, W7, W11 alongside monthly rent.
       if (w === 2) {
         const w0w1 =
           (rawWeeks[0]?.supplyPurchaseMinor ?? 0) +
@@ -830,7 +823,7 @@ function resolveForecastStartMondayMs(isoOrNull: string | null): number {
     base.getUTCMonth(),
     base.getUTCDate(),
   );
-  const dayOfWeek = new Date(utcMidnight).getUTCDay(); // 0=Sun, 1=Mon...
+  const dayOfWeek = new Date(utcMidnight).getUTCDay();
   const daysUntilNextMonday =
     dayOfWeek === 1 ? 0 : dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
   return utcMidnight + daysUntilNextMonday * 86_400_000;

@@ -4,15 +4,12 @@ import {
   positiveIntegerOrNull,
 } from "@kiji-kinetics/std";
 
-/** A Slack message that the agent drafted in this conversation. */
 export type SlackDraftView = Readonly<{
   proposalId: string;
   version: number;
   workspaceName: string | null;
   channelId: string | null;
-  /** The channel name without "#", when the workspace's discovery knows it. */
   channelName: string | null;
-  /** What the agent named, such as "general", before a person chose. */
   channelHint: string | null;
   body: string;
   bodyDigest: string;
@@ -33,7 +30,6 @@ export type SlackChannelView = Readonly<{
 }>;
 
 export function parseSlackDrafts(raw: unknown): readonly SlackDraftView[] {
-  // A server without Slack drafts sends none.
   if (raw === undefined) return [];
   if (!Array.isArray(raw))
     throw new Error("The server returned an invalid list of Slack drafts.");

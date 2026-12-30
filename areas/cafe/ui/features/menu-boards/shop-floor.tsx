@@ -6,20 +6,8 @@ import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { OrderQr, money } from "./board-view";
 import "./shop-floor.css";
 
-/**
- * The shop floor of the Menu Designer start: the four places where a
- * customer meets the shop's menu, from the door to the customer's own phone.
- * Each device draws the shop's own menu, photos and live prices at a size
- * that a person can read: the menu screen as a board of sections, and the
- * kiosk, the table tablet and the phone as the order page, which they open
- * (the kiosk and the table tablet in its kiosk mode). A step of the start
- * shows one of the devices alone, on the same wall and floor.
- */
-
-/** A place in the shop where a customer meets the menu. */
 export type ShopPlace = "kiosk" | "tv" | "table" | "qr";
 
-/** The places in the order of a visit: the door, the counter, the table, the phone. */
 export const SHOP_PLACES: readonly ShopPlace[] = ["kiosk", "tv", "table", "qr"];
 
 type PlaceText = Readonly<{
@@ -100,7 +88,6 @@ export const SHOP_PLACE_MESSAGES = defineMessages({
 
 type Messages = (typeof SHOP_PLACE_MESSAGES)["en"];
 
-/** One item as a device draws it: the menu's name, the live price and the first photo. */
 type PreviewItem = Readonly<{
   id: string;
   sectionId: string;
@@ -135,12 +122,6 @@ export function ShopFloor(props: Readonly<{
   </fieldset>;
 }
 
-/**
- * One device alone on the wall and the floor, for the step of its place.
- * `screen` replaces what the place's screen draws: the menu screen step
- * draws the board of the chosen style there. As a `thumb`, the device is a
- * small picture of its place, for a card or a tile of the home.
- */
 export function ShopPlaceStage(props: Readonly<{
   place: ShopPlace;
   menu: MenuDraftSnapshot;
@@ -160,7 +141,6 @@ export function ShopPlaceStage(props: Readonly<{
   </span>;
 }
 
-/** A device and its stand; the screen is a picture, so it takes no focus. */
 function Device(props: Readonly<{ children: React.ReactNode }>): React.ReactNode {
   return <>
     <span className="shop-device" aria-hidden="true" inert>
@@ -170,7 +150,6 @@ function Device(props: Readonly<{ children: React.ReactNode }>): React.ReactNode
   </>;
 }
 
-/** What the screen of a place draws, from the shop's menu. */
 function PlaceScreen(props: Readonly<{
   place: ShopPlace;
   menu: MenuDraftSnapshot;
@@ -195,7 +174,6 @@ function PlaceScreen(props: Readonly<{
   }
 }
 
-/** The menu's items in menu order, with their live price and photo when the shop shows them. */
 function previewItems(menu: MenuDraftSnapshot, facts: MenuScreenFacts | null): PreviewItem[] {
   const entries = new Map((facts?.entries ?? []).map((entry) => [entry.menuEntryId, entry]));
   const sectionOrder = new Map(menu.sections.map((section) => [section.id, section.order]));
@@ -215,7 +193,6 @@ function previewItems(menu: MenuDraftSnapshot, facts: MenuScreenFacts | null): P
     });
 }
 
-/** The first `count` items, with empty tiles where the menu has fewer. */
 function firstItems(items: readonly PreviewItem[], count: number): readonly (PreviewItem | null)[] {
   return Array.from({ length: count }, (_, index) => items[index] ?? null);
 }
@@ -235,15 +212,9 @@ function Tile(props: Readonly<{ item: PreviewItem | null }>): React.ReactNode {
   </span>;
 }
 
-/** The columns of the menu screen, and the most rows of a column. */
 const MENU_SCREEN_COLUMNS = 3;
 const MENU_SCREEN_ROWS = 4;
 
-/**
- * The menu screen: three sections of the menu as columns of photo rows. The
- * sections with the most items show, in menu order, so that no column stands
- * nearly empty beside a full one.
- */
 function MenuScreen(props: Readonly<{
   title: string;
   sections: readonly Readonly<{ id: string; title: string }>[];
@@ -258,7 +229,6 @@ function MenuScreen(props: Readonly<{
     .sort((left, right) => right.items.length - left.items.length || left.index - right.index)
     .slice(0, MENU_SCREEN_COLUMNS)
     .sort((left, right) => left.index - right.index);
-  // A menu with no item yet shows the shape of the board.
   const columns = filled.length > 0
     ? filled
     : Array.from({ length: MENU_SCREEN_COLUMNS }, (_, index) => ({ id: String(index), title: "", items: [] as readonly PreviewItem[] }));

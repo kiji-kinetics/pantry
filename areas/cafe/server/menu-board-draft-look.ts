@@ -7,30 +7,14 @@ import { encodeBase64 } from "@kiji-kinetics/std";
 import { readPublishedCafeMenu } from "./control/routes/menu-screens";
 import { takeMenuBoardScreenshot } from "./menu-board-screenshot";
 
-/**
- * A look at the draft of a board with what the shop holds now (CAFE-01): the
- * library images that a screenshot carries, and the check of a draft before
- * an agent publishes it.
- */
-
-/** The most bytes of library images that one screenshot carries. */
 const SCREENSHOT_IMAGE_BYTES = 12 * 1024 * 1024;
-/** The most sets of screen languages that one publication check draws. */
 const CHECKED_LANGUAGE_SETS = 3;
 
-/** The texts that a draft cuts off: their elements, and the number of texts. */
 type MenuBoardCutText = Readonly<{
   elementIds: readonly string[];
   texts: number;
 }>;
 
-/**
- * The texts that a board's draft cuts off on the screens that play it, with
- * the live prices: the check before an agent publishes a board (CAFE-01). A
- * browser draws the draft one time for each set of languages of those
- * screens, at most three, or in the language of the menu when no screen
- * plays the board. Null when a browser gave no answer: nobody then knows.
- */
 export async function menuBoardCutText(
   env: Env,
   organisationId: OrganisationId,
@@ -73,10 +57,6 @@ export async function menuBoardCutText(
   return { elementIds: [...elementIds].sort(), texts };
 }
 
-/**
- * The library images that a board places, as data addresses by media ID. The
- * report of the page names an image that is not here as missing.
- */
 export async function screenshotImages(
   env: Env,
   organisationId: OrganisationId,

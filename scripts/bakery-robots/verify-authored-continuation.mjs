@@ -24,10 +24,6 @@ import { rehearsalSettings } from "../../packages/production-simulation/src/simu
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 import { physicsDuration } from "../../packages/production-simulation/src/recipes/bakery/physics-playback.ts";
 
-// Plan 42 authored continuation, on the production scheduler (Plan 42F F1d).
-// The native simulator runs loading, retrieval and racking; each result is
-// accepted into one rehearsal tray chain and its successor bound from the
-// handoff the native run wrote.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const binary =
   process.env.BAKERY_NATIVE_BINARY ??
@@ -160,7 +156,6 @@ assert.deepEqual(
     [rack, "rack"],
   ],
 );
-// Planned steps have no request, so no result can be accepted for them.
 assert.equal(
   acceptProductionRecording(
     plan,
@@ -179,7 +174,6 @@ assert.deepEqual(
 
 const loadingPath = execute("loading.json", ["load", requestPath]);
 const loading = parseNativeContinuation(read(loadingPath));
-// Binding needs the accepted predecessor; a handoff alone is not enough.
 assert.equal((await bindProductionSuccessor(plan, load)).kind, "rejected");
 plan = await accept(plan, load, loading.predecessor, loading);
 assert.equal(operation(plan, unload).start.kind, "continuation");
@@ -245,7 +239,6 @@ assert.equal(
 );
 plan = await roundtrip(plan, "completed.json");
 
-// A result must retain its exact accepted predecessor.
 const altered = JSON.parse(JSON.stringify(completedRecording));
 altered.loading.events[0].label = "different accepted history";
 const parsedAltered = parsePhysicsReplay(JSON.stringify(altered));
@@ -287,7 +280,6 @@ assert.equal(
   "rejected",
 );
 
-// A slip holds the cell; an independent tray cannot stage after reopening.
 let failed = ready(await compileRehearsalWorkcells(settings, [chain("slip")]));
 failed = await accept(failed, load, loading.predecessor, loading);
 failed = await accept(failed, unload, retrieval.predecessor, retrieval);
@@ -319,7 +311,6 @@ failed = ready(
     successors: [],
   }),
 );
-// Tray B is queued after A's slip, so it finds A holding the cell.
 failed = ready(
   await editRehearsalWorkcells(failed, {
     kind: "start",
@@ -339,7 +330,6 @@ assert.ok(
   ),
 );
 
-// Corrupted full integration state is rejected by the native resume boundary.
 const corrupt = JSON.parse(read(restoredRetrievalPath));
 corrupt.handoff.digest = "0".repeat(64);
 const corruptPath = join(output, "corrupt-handoff.json");

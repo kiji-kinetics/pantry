@@ -97,7 +97,6 @@ describe("supplier payable and destination persistence", function supplierStoreS
         now: 1,
       }),
     ).toBe(true);
-    // 6,000 in flight plus 5,000 settled is more than the 10,000 owed.
     await expect(
       writeSupplierPayable({
         db,
@@ -130,7 +129,6 @@ describe("supplier payable and destination persistence", function supplierStoreS
         now: 2,
       }),
     ).toBe(true);
-    // The loser read revision 1 too; it must not also commit money.
     expect(
       await writeSupplierPayable({
         db,
@@ -148,7 +146,6 @@ describe("supplier payable and destination persistence", function supplierStoreS
 
   it("refuses to activate an account its own author wrote", async function makerChecker() {
     expect(await propose(1)).toBe(true);
-    // The person who typed the bank details cannot be the one who approves them.
     expect(await activate(1, "operator_maker")).toBe(false);
     expect(await activate(1)).toBe(true);
     expect(

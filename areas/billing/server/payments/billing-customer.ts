@@ -12,10 +12,6 @@ import type { BillingSetupError } from "./billing-error";
 import { billingFailure, providerFailure } from "./billing-error";
 import { createStripeBillingCustomer } from "./stripe-client";
 
-/**
- * The billing account of an Organisation. The first payment page makes the
- * Stripe customer and the row; a later page keeps both.
- */
 export async function ensureBillingAccount(
   call: StripeBillingCall,
   input: Readonly<{

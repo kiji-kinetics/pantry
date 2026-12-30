@@ -757,7 +757,6 @@ it("shows the payment frame again after a reload, or Square's card", async () =>
     },
   };
   try {
-    // The frame starts nothing until the buyer sees it.
     capturedRequests.length = 0;
     cardProvider = "komoju_online";
     const app = new StorefrontApp({ config });

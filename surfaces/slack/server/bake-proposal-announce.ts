@@ -22,14 +22,6 @@ import { parseSlackUserId } from "./events";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 
-/**
- * Tells the shop about a bake proposal (Plan 24 S1). An open proposal gets a
- * real Case, bound to the operations channel, and one Slack card; the card's
- * message is pinned as the root of a thread that resolves to that Case, so a
- * click on the card and a reply in its thread reach the proposal. A decision
- * and the end of the bake run update the same card. A shop with no Slack
- * channel gets the Case only; its people decide on the Bakes page.
- */
 export async function announceBakeProposal(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -157,7 +149,6 @@ async function openProposalCase(
   if (!attached.ok) throw new Error(attached.error.code);
 }
 
-/** Makes the card's message the root of a thread that resolves to the Case. */
 async function pinCardThread(
   env: Env,
   channel: OperationsDestination,
@@ -169,7 +160,6 @@ async function pinCardThread(
     deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
     appId: env.SLACK_APP_ID,
   });
-  // The channel claim reads no person; Slack's own system user stands in.
   const system = parseSlackUserId("USLACKBOT", "user");
   if (!installation.ok || !system.ok) return;
   const route = await resolveOrClaimSlackThreadRoute(env.DB, {

@@ -1,5 +1,3 @@
-// The checks of the stored values of a menu draft: ids, texts and orders.
-// The document's root records and its option groups (Plan 108) share them.
 import { hasValidPlainTextShape } from "@kiji-kinetics/collaboration";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import * as Y from "yjs";

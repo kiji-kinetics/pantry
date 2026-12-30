@@ -9,31 +9,13 @@ import { createCommerceClient } from "./client";
 import { readMerchantBinding } from "./merchant-binding";
 import { commerceProviderResourceId } from "./resource-ids";
 
-/**
- * One change to how far an Offer's price may move without a fresh decision.
- *
- * The allowance is commerce state, so it keeps its own typed boundary rather
- * than becoming an arm of the agent configuration union: it is stored per
- * Offer in Commerce with a reference price captured at a named Offer
- * revision, and it binds every change to that Offer's price, not only an
- * agent's.
- */
 export type OfferPriceAllowanceCommand =
   | Readonly<{
       kind: "set_offer_price_allowance";
-      /** The canonical id, as every Portal commerce address names a record. */
       offerId: string;
-      /** Null when no allowance exists yet. */
       expectedRevision: number | null;
       maxMovementBps: number;
-      /**
-       * The Offer revision whose price the operator was shown. When present,
-       * applying refuses if the Offer has moved since, so the band is never
-       * measured from a price nobody approved. Absent only for a caller with
-       * no way to have seen a price.
-       */
       expectedOfferRevision?: number;
-      /** The price shown alongside it, carried so a preview can name it. */
       referencePriceMinor?: number;
       currency?: string;
     }>
@@ -47,13 +29,11 @@ export type OfferPriceAllowanceError = Readonly<{
   code:
     | "offer_price_allowance_invalid"
     | "offer_price_allowance_stale"
-    /** The Offer's price moved after the operator was shown it. */
     | "offer_price_allowance_price_moved"
     | "offer_price_allowance_not_connected"
     | "offer_price_allowance_unavailable";
 }>;
 
-/** Ten thousand basis points is the whole price; a wider band is not a band. */
 const MAX_MOVEMENT_BPS = 10_000;
 
 export function parseOfferPriceAllowanceCommand(
@@ -107,12 +87,6 @@ type AllowanceContext = Readonly<{
   offerId: string;
 }>;
 
-/**
- * Carries out one allowance change, for whichever surface asked.
- *
- * The Portal route and a confirmed Slack draft both call this, so the two
- * surfaces cannot apply an allowance differently.
- */
 export async function applyOfferPriceAllowance(
   env: Env,
   organisationId: OrganisationId,
@@ -169,16 +143,6 @@ export async function applyOfferPriceAllowance(
   return { ok: true, value: result.value.value };
 }
 
-/**
- * Whether the allowance already stands as this command asks.
- *
- * A confirmation interrupted after the write but before its record must not
- * re-drive: the retry would bind a revision its own first attempt advanced and
- * report a stale conflict for a change that landed. Commerce's policy
- * commands carry no idempotency key, so recovery reads the current allowance
- * and compares it instead — which the policy's own revision and value make
- * exact.
- */
 export async function offerPriceAllowanceAlreadyApplied(
   env: Env,
   organisationId: OrganisationId,
@@ -193,8 +157,6 @@ export async function offerPriceAllowanceAlreadyApplied(
   const view = await readViewIn(context.value);
   if (!view.ok) return view;
   const policy = view.value.policy;
-  // The command named the revision it expected to replace, so the write it
-  // asked for lands at exactly one revision higher.
   const expected = (command.expectedRevision ?? 0) + 1;
   return {
     ok: true,
@@ -247,10 +209,6 @@ async function resolveAllowanceContext(
   };
 }
 
-/**
- * The name of the product that one canonical Offer sells, as the shop has it
- * now, or null. A card names the product, not the Offer id.
- */
 export async function readOfferPriceAllowanceProductName(
   env: Env,
   organisationId: OrganisationId,
@@ -281,17 +239,14 @@ export async function readOfferPriceAllowanceProductName(
   return products.find(({ id }) => id === variant?.productId)?.title ?? null;
 }
 
-/** What one Offer's allowance currently is, beside the price it governs. */
 type OfferPriceAllowanceState = Readonly<{
   policy: Readonly<{ kind: string; revision: number; maxMovementBps?: number }>;
-  /** The prices that the allowance permits now, or null without one. */
   allowedRange: Readonly<{ minimumMinor: number; maximumMinor: number }> | null;
   currentOfferRevision: number;
   currentPriceMinor: number;
   currency: string;
 }>;
 
-/** Reads the current allowance for one canonical Offer id, or null. */
 export async function readOfferPriceAllowanceView(
   env: Env,
   scope: OrganisationExecutionScope,

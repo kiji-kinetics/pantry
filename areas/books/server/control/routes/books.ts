@@ -78,49 +78,6 @@ import {
   type BooksMember,
 } from "../../receipts";
 
-/**
- * The books of the shop (Plan 110). Only an admin and the owner read or
- * change them; an operator may add a receipt, from the Register; the archive
- * is the owner's:
- *
- *   GET  …/books                                  the state, the chart, the months
- *   POST …/books/setup                            the setup and the opening entry
- *   GET  …/books/months/<month>                   the trial balance and the entries
- *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
- *   GET  …/books/months/<month>/close             the checks of the month close and the entries that it posts;
- *                                                 with `safeCount` and `postSafeDifference`, those of a close with that count
- *   GET  …/books/archive                          the archive: each month and the owner's answer
- *   POST …/books/archive/release                  the owner's answer after the archive download
- *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
- *   GET, POST …/books/years…, POST …/books/assets…   the year end: `books-year.ts`
- *   GET  …/books/paper/<key>                      a blank form of the tax office: `books-paper.ts`
- *   GET  …/books/years/<year>/files…              the e-Tax files of a year: `books-year-files.ts`
- *   POST …/books/receipts                         Add a receipt: a file, who paid, and its row that waits
- *   GET  …/books/fixed-entries                    the fixed entries: rent, insurance, subscriptions, loans
- *   POST …/books/fixed-entries                    a new fixed entry with its contract file (a form)
- *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
- *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
- *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
- *   POST …/books/drafts/<draftId>/dismiss         a waiting row set aside
- *   GET  …/books/documents                        the documents by date, amount and counterparty
- *   GET  …/books/documents/<documentId>           the facts of a document
- *   GET  …/books/documents/<documentId>/file      the file of a document
- *   GET  …/books/statement-accounts               the bank accounts and cards of the shop
- *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
- *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
- *   POST …/books/statement-lines/<lineId>/receipt the receipt of a bank or card line, kept with its row
- *   POST …/books/payroll                          a payroll file: one entry for each pay run
- *
- * A receipt's file is its key, and a waiting row carries the version that the
- * page showed. The postings of each day are operations (FND-12,
- * `../../operations/`): a manual entry, a reversal, a correction, an expense
- * with no receipt, a bill and its payment, the fee of a payout, the payouts
- * and the stock of a month, the limit of D4 and the office rule. So are the
- * fixed entries with no contract file, the month close, the assets, the
- * write-off, the tax entries and the close of a year, and the bank accounts
- * and cards of the shop.
- */
-
 export type BooksControlRoute = Readonly<{
   kind: "books";
   organisationIdRaw: string;
@@ -137,7 +94,6 @@ const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const SUPPLIER_ID = /^[A-Za-z0-9_.:-]{1,256}$/u;
 const LINE_ID = /^stl_[0-9a-f]{32}$/u;
-/** The types that a browser gives a CSV file. */
 const CSV_TYPES = [
   "text/csv",
   "application/csv",
@@ -156,7 +112,6 @@ export function matchBooksControlRoute(
     match[1],
     ...(match[2] ?? "").split("/").filter((part) => part !== ""),
   ].map(decodeSegment);
-  // A segment that does not decode, such as "%E0", matches no route.
   if (segments.includes("")) return null;
   return {
     kind: "books",
@@ -171,10 +126,8 @@ export async function handleBooksControlRoute(
   route: BooksControlRoute,
 ): Promise<Response> {
   const [first, second, third, fourth] = route.rest;
-  // The room of the Books page lives in the Organisation actor (Plan 111).
   if (first === "socket" && route.rest.length === 1) {
     const organisationId = parseOrganisationId(route.organisationIdRaw);
-    // The socket of the Books room: an admin or the owner (Plan 111).
     return organisationId.ok
       ? forwardRoomSocket(
           request,
@@ -188,9 +141,7 @@ export async function handleBooksControlRoute(
   const mutation = request.method === "POST";
   if (!mutation && request.method !== "GET")
     return controlError("method_not_allowed", 405);
-  // An operator sends a receipt from the Register; no file goes in a chat.
   const receipt = mutation && first === "receipts" && route.rest.length === 1;
-  // The archive of an archived Organisation is the owner's (ORG-01).
   const archive = first === "archive";
   const authorized = await authorizeOrganisationRequest(
     request,
@@ -312,13 +263,9 @@ export async function handleBooksControlRoute(
       ...form,
       env,
     });
-    // The read fills the row; a supplier's bill still waits for a person,
-    // who can name its lots.
     if (added.ok) await startReceiptRead(env, authorized, added.value);
     return answer(added);
   }
-  // A statement file, a payroll file and the receipt of a statement line
-  // are forms; each keeps its file as a document of the books.
   if (
     first === "statements" &&
     length === 3 &&
@@ -379,10 +326,8 @@ export async function handleBooksControlRoute(
       }),
     );
   }
-  // Each change carries the key of its request, so a repeat is safe.
   const requestKey = request.headers.get("idempotency-key");
   const keyed = requestKey !== null && REQUEST_KEY.test(requestKey);
-  // A fixed entry with its contract file is a form; with none, JSON.
   if (
     first === "fixed-entries" &&
     length === 1 &&
@@ -401,7 +346,6 @@ export async function handleBooksControlRoute(
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
-  // The facts of a year that a person types for the returns (Plan 113).
   const yearChange = await changeBooksYearRoute(scope, {
     rest: route.rest,
     body: body.value,
@@ -458,10 +402,6 @@ export async function handleBooksControlRoute(
   return controlError("not_found", 404);
 }
 
-/**
- * The count of the safe in the query of the close read: null with no count,
- * `invalid` for a count that is not a whole amount.
- */
 function closeCount(
   params: URLSearchParams,
 ): BooksMonthCloseRequest | null | "invalid" {
@@ -476,7 +416,6 @@ function closeCount(
   };
 }
 
-/** The search of the documents in the query, or null when it is not valid. */
 function documentQuery(params: URLSearchParams): LedgerDocumentQuery | null {
   const query: Record<string, string | number> = {};
   for (const name of ["from", "to"] as const) {
@@ -499,7 +438,6 @@ function documentQuery(params: URLSearchParams): LedgerDocumentQuery | null {
   return query;
 }
 
-/** The query of the open items: an account, a sub-account and a date. */
 function openItemQuery(params: URLSearchParams) {
   const query: Record<string, string> = {};
   for (const name of ["accountCode", "subAccountCode"] as const) {
@@ -516,10 +454,6 @@ function openItemQuery(params: URLSearchParams) {
   return query;
 }
 
-/**
- * The file of Add a receipt, its date and who paid (optional): a photo or a
- * PDF, at most 10 MB. A bill on account names its supplier.
- */
 async function readReceiptForm(request: Request) {
   const read = await readImageForm(request, {
     field: "file",
@@ -566,10 +500,6 @@ async function readReceiptForm(request: Request) {
   };
 }
 
-/**
- * The form of a new fixed entry with its contract file: the request as JSON
- * in `request`, and a PDF or a photo of at most 10 MB in `contract`.
- */
 async function readFixedEntryForm(request: Request): Promise<Readonly<{
   request: BooksFixedEntryRequest;
   contract: BooksReceiptFile;
@@ -602,11 +532,6 @@ async function readFixedEntryForm(request: Request): Promise<Readonly<{
     : null;
 }
 
-/**
- * A form with a CSV file of at most 2 MB in `file` and, in `field`, an
- * optional JSON value that `parse` reads (null when the form has none).
- * The file is kept as `text/csv`, whatever type the browser gave it.
- */
 async function readCsvForm<T>(
   request: Request,
   field: string,
@@ -649,11 +574,6 @@ function parsePayroll(value: unknown): BooksPayrollRequest | null {
   return parsed.ok ? parsed.value : null;
 }
 
-/**
- * The bytes of a document for the page, which shows them from a blob. The
- * browser never renders the answer by itself: it is an attachment with no
- * sniffing.
- */
 function documentFile(result: Result<Response, BooksFailure>): Response {
   if (!result.ok) return controlError(result.error.code, result.error.status);
   return new Response(result.value.body, {
@@ -667,11 +587,6 @@ function documentFile(result: Result<Response, BooksFailure>): Response {
   });
 }
 
-/**
- * The pack of a month as a download. The ZIP file streams: a refusal answers
- * before the first byte, and a document that the engine cannot give stops
- * the stream, so the browser keeps no archive that looks whole.
- */
 function packFile(result: Result<BooksMonthPackFile, BooksFailure>): Response {
   if (!result.ok) return controlError(result.error.code, result.error.status);
   return new Response(result.value.body, {
@@ -690,12 +605,6 @@ function answer<T>(result: Result<T, BooksFailure>): Response {
     : controlError(result.error.code, result.error.status);
 }
 
-/**
- * Sous Chef reads the photo of a new receipt once (Plan 110, phase 5). The
- * Organisation actor starts the read and answers at once, so the row shows
- * now and fills when the read ends. A start that fails leaves the row for a
- * person: a photo never stops an expense.
- */
 async function startReceiptRead(
   env: Env,
   authorized: AuthorizedOrganisationRequest,

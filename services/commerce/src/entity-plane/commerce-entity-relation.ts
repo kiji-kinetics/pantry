@@ -174,7 +174,6 @@ export function initializeCommerceEntityRelation(
        WHERE relation_name = 'commerce_entity'`,
       )
       .get<RelationSchemaRow>();
-    // Versions 4 and 7 share the materialized relation; normalize its persisted marker.
     if (
       installed !== undefined &&
       installed.version !== 4 &&

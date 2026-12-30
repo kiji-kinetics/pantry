@@ -7,7 +7,6 @@ import {
 } from "@kiji-kinetics/std";
 import { isTimeZoneName } from "@kiji-kinetics/contract-schema/time-zone";
 
-/** One exact Memory revision. Turns, evals and receipts cite this pair. */
 export type MemoryRevisionRef = Readonly<{
   memoryId: string;
   revision: number;
@@ -15,24 +14,12 @@ export type MemoryRevisionRef = Readonly<{
 
 export type MemoryKind = "fact" | "preference" | "lesson";
 
-/**
- * The commerce entity that an entity scope names. Memory holds the reference
- * as it is; the parser that the commerce area gives checks its exact shape.
- */
 type MemoryEntityRef = Readonly<{
   origin: "system" | "custom";
   typeId: string;
   entityId: string;
 }>;
 
-/**
- * Where a Memory applies.
- *
- * A skill scope admits it only when that skill is loaded, and an entity scope
- * only for that exact commerce entity. A Portal chat scope admits it only to a
- * turn that a person started in a Portal conversation. Project placement
- * supplies neither applicability nor access.
- */
 export type MemoryApplicability =
   | Readonly<{
       kind: "portal_chat";
@@ -53,12 +40,6 @@ export type MemoryApplicability =
       skillId?: never;
     }>;
 
-/**
- * One record that justifies a Memory, named by exact identity and revision.
- *
- * A reference grants no access to the record it names, and the platform reads
- * the acting person from its own records, never from this shape.
- */
 export type MemoryEvidence =
   | Readonly<{
       kind: "case_context_collection";
@@ -82,11 +63,6 @@ export type MemoryEvidence =
       proposalId?: never;
       version?: never;
     }>
-  /**
-   * A reviewed edit of a mail reply draft: the mailbox that holds the
-   * proposal, the exact version the edit produced, and that version's body
-   * digest.
-   */
   | Readonly<{
       kind: "proposal_correction";
       caseId: string;
@@ -99,44 +75,22 @@ export type MemoryEvidence =
       entryId?: never;
     }>;
 
-/**
- * When a Memory holds, kept apart from where it applies.
- *
- * `dependsOn` names the evidence whose exact revisions its truth rests on. A
- * changed or erased dependency requires renewed review before the Memory is used.
- */
 export type MemoryValidity = Readonly<{
-  /** IANA zone the effective dates and any time of day in the statement are read in. */
   timezone: string;
-  /** First calendar date it holds, as YYYY-MM-DD in `timezone`. */
   effectiveFrom: string;
-  /** Last calendar date it holds, or null while no end is known. */
   effectiveUntil: string | null;
   dependsOn: readonly MemoryEvidence[];
 }>;
 
 export type MemoryContent = Readonly<{
   memoryKind: MemoryKind;
-  /** The reusable fact, preference or lesson, in the author's words. */
   statement: string;
   applicability: MemoryApplicability;
   validity: MemoryValidity;
   evidence: readonly MemoryEvidence[];
-  /** The Case the proposal came from, so its origin stays inspectable. */
   sourceCaseId: string;
 }>;
 
-/**
- * How a person submitted a revision, which decides who may read their words.
- *
- * `own_input` is a private submission: the revision carries the author's own
- * input label. `shared_review` is an explicit edit of the candidate under
- * review, or a proposed replacement for the accepted revision when no
- * candidate is open. The revision keeps every restriction of the one it
- * inherits from, joins any newly cited record, and is readable by that
- * revision's audience. An accepted revision stays in force until its
- * replacement is accepted.
- */
 type MemorySubmission = "own_input" | "shared_review";
 
 export type MemoryAuthor =
@@ -157,17 +111,12 @@ export type MemoryAuthor =
       sessionId?: never;
     }>;
 
-/** A reviewer's decision and the command receipt that recorded it. */
 export type MemoryDecision = Readonly<{
   reviewerPersonId: string;
   commandId: string;
   decidedAt: number;
 }>;
 
-/**
- * A candidate leaves review either declined or replaced by a reviewer's
- * revision, which names the candidate that took its place.
- */
 export type MemoryRejection = MemoryDecision &
   (
     | Readonly<{ reason: "declined"; replacementRevision?: never }>
@@ -179,10 +128,6 @@ type MemorySupersession = Readonly<{
   supersededAt: number;
 }>;
 
-/**
- * The lifecycle of one revision. Acceptance exists only on a revision a person
- * accepted, and stays on it after supersession or revocation.
- */
 export type MemoryRevisionState =
   | Readonly<{
       kind: "candidate";
@@ -230,17 +175,10 @@ export type MemoryRevisionView = MemoryContent &
 
 export type MemoryView = Readonly<{
   memoryId: string;
-  /** The latest revision number. Commands name it as their expected revision. */
   headRevision: number;
   revisions: readonly MemoryRevisionView[];
 }>;
 
-/**
- * One idempotent Memory command.
- *
- * `expectedRevision` is the head revision the sender last saw, and 0 for a new
- * Memory. A proposal on an existing Memory adds its next candidate revision.
- */
 export type MemoryCommand = Readonly<{
   commandId: string;
   expectedRevision: number;
@@ -265,7 +203,6 @@ export type MemoryCommand = Readonly<{
 export type MemoryCommandReceipt = Readonly<{
   commandId: string;
   memoryId: string;
-  /** The revision the command created or decided. */
   revision: number;
   headRevision: number;
   state: MemoryRevisionState["kind"];
@@ -274,15 +211,11 @@ export type MemoryCommandReceipt = Readonly<{
 export type MemoryCommandErrorCode =
   | "memory_invalid"
   | "memory_unavailable"
-  /** The expected revision or the revision's state no longer matches. */
   | "memory_conflict"
-  /** The command identity was already used for a different request. */
   | "memory_command_conflict"
-  /** A decision came from a principal that cannot review, such as an agent. */
   | "memory_reviewer_required"
   | "memory_capacity_exceeded";
 
-/** Parses a commerce entity reference, or returns null when it is not one. */
 type MemoryEntityRefParser = (raw: unknown) => MemoryEntityRef | null;
 
 const MAX_STATEMENT_LENGTH = 2_000;
@@ -317,7 +250,6 @@ export function parseMemoryCommand(
       (raw.memoryId !== null && !identifier(raw.memoryId)) ||
       (raw.memoryId === null) !== (raw.expectedRevision === 0) ||
       !memorySubmission(raw.submission) ||
-      // A shared review edits or replaces a revision of an existing Memory.
       (raw.memoryId === null && raw.submission !== "own_input")
     )
       return null;
@@ -629,7 +561,6 @@ function parseValidity(
   )
     return null;
   const dependsOn = parseEvidenceList(raw.dependsOn);
-  // A dependency is one of the cited records, so its restrictions are already joined.
   if (dependsOn === null || !dependsOn.every(citedIn.bind(null, evidence)))
     return null;
   return {
@@ -775,10 +706,6 @@ function calendarDate(raw: unknown): raw is string {
   );
 }
 
-/**
- * The identifier, time zone and evidence forms Memory accepts, for records
- * that are reviewed the same way.
- */
 export {
   identifier as isReviewedRecordId,
   isTimeZoneName as isIanaTimezone,

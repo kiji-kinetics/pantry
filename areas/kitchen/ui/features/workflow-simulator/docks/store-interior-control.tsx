@@ -364,7 +364,6 @@ export function StoreInteriorDesignControl(
   );
 }
 
-// The person and the agent change the interior through one command.
 function interior(action: BakeryStoreInteriorAction): void {
   applyFloorPlanCommand({ kind: "interior", action });
 }

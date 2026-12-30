@@ -7,16 +7,9 @@ use crate::contracts::{
 };
 use serde::Serialize;
 
-/// The ceiling for the JSON request inside the binary envelope.
 pub const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 
-/// The ceiling for an attachment carried in the binary envelope.
-///
-/// Deliberately far below the ingestion limit. Ingestion stores whatever the
-/// organisation sent; inspection reads it here under this container's memory, so the
-/// two limits answer different questions and must not be conflated.
 pub const MAX_ATTACHMENT_BYTES: usize = 32 * 1024 * 1024;
-/// The envelope's fixed header: an 8-byte big-endian JSON length.
 pub const ENVELOPE_HEADER_BYTES: usize = 8;
 const MAX_DEADLINE_AHEAD: Duration = Duration::from_secs(10 * 60);
 
@@ -50,12 +43,7 @@ enum ValidatedPreparationOperation {
     },
 }
 
-/// The largest picture this executor will decode. A decoder allocates the full
-/// frame, so an unbounded dimension is an unbounded allocation driven by an
-/// untrusted header.
 const MAX_DECODE_PIXELS: usize = 1920 * 1080;
-/// Total JPEG bytes across every frame in one response. The response itself is
-/// capped by the caller, so frames beyond this are counted, not sent.
 const MAX_FRAME_RESPONSE_BYTES: usize = 640 * 1024;
 const FRAME_JPEG_QUALITY: u8 = 75;
 
@@ -66,7 +54,6 @@ pub enum WorkspaceExecutorErrorCode {
     DeadlineExpired,
     DeadlineTooFarAhead,
     InputTooLarge,
-    /// The received bytes did not hash to the digest the request named.
     AttachmentDigestMismatch,
     InternalFailure,
 }
@@ -87,16 +74,6 @@ impl WorkspaceExecutorError {
     }
 }
 
-/// Executes a request whose attachment bytes travel beside its JSON.
-///
-/// The envelope is an 8-byte big-endian JSON length, the JSON request, then the
-/// raw attachment bytes. Keeping the bytes out of the JSON is what makes this
-/// path viable at all: base64 inside a JSON document inflates by a third and
-/// forces both sides to hold the whole thing as a string.
-///
-/// The digest in the request is checked against the bytes actually received
-/// before anything parses them, so a truncated transfer fails as a mismatch
-/// rather than as a malformed document.
 pub fn execute_envelope(
     envelope: &[u8],
     now: SystemTime,
@@ -209,7 +186,6 @@ fn split_envelope(envelope: &[u8]) -> Result<(&[u8], &[u8]), WorkspaceExecutorEr
     Ok((request_bytes, &body[json_len..]))
 }
 
-/// Reads what this build can read, and names the limit when it cannot.
 fn inspect_attachment(
     attachment_id: &str,
     media_class: AttachmentMediaClassWire,
@@ -226,8 +202,6 @@ fn inspect_attachment(
     };
 
     match media_class {
-        // Audio and opaque files have no reader here. Their facts come from
-        // the Worker-side header inspection, which needs no container.
         AttachmentMediaClassWire::Audio | AttachmentMediaClassWire::Opaque => {
             unreadable(AttachmentInspectionLimit::HandlerUnavailable)
         }
@@ -258,12 +232,6 @@ fn inspect_attachment(
     }
 }
 
-/// Decodes the keyframes the planner selected and returns them as JPEG.
-///
-/// Selection is the contracts crate's job and is deterministic; this only turns
-/// the chosen packets into pixels. Each packet is decoded on a fresh decoder so
-/// a malformed frame cannot poison the next, and the decoder's own bound on
-/// picture size is checked before any allocation the header could inflate.
 fn decode_video_frames(
     attachment_id: &str,
     bytes: &[u8],
@@ -336,12 +304,6 @@ fn decode_video_frames(
     }
 }
 
-/// One keyframe to one JPEG.
-///
-/// `None` means the decoder produced no picture for the packet, which happens
-/// for a truncated slice; the frame is skipped and the rest still decode.
-/// `Some(Err)` is a limit worth stopping on, such as a picture too large to
-/// allocate.
 fn decode_one_keyframe(
     annex_b: &[u8],
 ) -> Option<Result<(u32, u32, Vec<u8>), AttachmentInspectionLimit>> {
@@ -351,7 +313,6 @@ fn decode_one_keyframe(
     let picture = match decoder.decode(annex_b) {
         Ok(Some(picture)) => picture,
         Ok(None) => {
-            // A single IDR may be held back until flush; drain it.
             let mut remaining = decoder.flush_remaining().ok()?;
 
             if remaining.is_empty() {
@@ -643,7 +604,6 @@ mod envelope_tests {
             } => {
                 assert_eq!(text, "espresso,3.50\nlatte,4.25\n");
                 assert!(!truncated);
-                // The result names the bytes it came from.
                 assert_eq!(source_sha256, digest_hex(body));
             }
             other => panic!("expected attachment text, got {other:?}"),
@@ -676,8 +636,6 @@ mod envelope_tests {
         let delivered = b"different bytes of the same length";
         let json = request_json("document", "text/plain", declared, 1_000);
 
-        // A truncated or swapped transfer must fail as a mismatch, before any
-        // parser sees the body.
         let failure = execute_envelope(&envelope(&json, delivered), now())
             .expect_err("mismatched bytes are refused");
 
@@ -689,7 +647,6 @@ mod envelope_tests {
 
     #[test]
     fn names_the_limit_for_a_class_with_no_reader() {
-        // Video has a reader now, so it is exercised by its own tests below.
         for (class, media_type) in [("audio", "audio/wav"), ("opaque", "application/x-3ds")] {
             let body = b"\x00\x01\x02\x03";
             let response = execute_envelope(
@@ -747,7 +704,6 @@ mod envelope_tests {
         value["operation"]["byteLength"] = serde_json::json!(MAX_ATTACHMENT_BYTES as u64 + 1);
         let json = serde_json::to_string(&value).unwrap();
 
-        // The declared size is refused before any byte is examined.
         let failure = execute_envelope(&envelope(&json, &body), now())
             .expect_err("an oversized attachment is refused");
 
@@ -771,8 +727,6 @@ mod envelope_tests {
         );
     }
 
-    /// Four H.264 keyframes at 64x48 from ffmpeg. Real bytes: a decoder fed a
-    /// hand-built container would prove nothing about pictures.
     const KEYFRAMES_H264: &[u8] = include_bytes!("../fixtures/keyframes-h264.mp4");
 
     #[test]
@@ -804,7 +758,6 @@ mod envelope_tests {
         for frame in &frames {
             assert_eq!((frame.width, frame.height), (64, 48));
             assert_eq!(frame.media_type, "image/jpeg");
-            // The bytes really are a JPEG: SOI marker first, EOI last.
             let jpeg = base64_decode(&frame.jpeg_base64);
             assert_eq!(&jpeg[..2], &[0xff, 0xd8]);
             assert_eq!(&jpeg[jpeg.len() - 2..], &[0xff, 0xd9]);
@@ -814,7 +767,6 @@ mod envelope_tests {
 
     #[test]
     fn a_video_the_decoder_cannot_read_states_the_limit() {
-        // A valid envelope whose bytes are not a container at all.
         let body = b"not a video";
         let response = execute_envelope(
             &envelope(&request_json("video", "video/mp4", body, 0), body),

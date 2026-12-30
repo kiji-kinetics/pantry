@@ -12,7 +12,6 @@ import {
   vesselOriginFromLip,
 } from "../recipe-playback";
 
-/** The stages of the playback (Refactor 18, step 16B). */
 const FINANCIER_BATTER_STAGES = recipeStages([
   ["brown-butter", 14],
   ["charge-dry-whites", 14],
@@ -141,11 +140,6 @@ export type FinancierBatterSample = Readonly<{
 
 type Vec3 = readonly [number, number, number];
 
-/**
- * Shared Z-up workcell geometry calibrated to the loaded GLB meshes
- * (Ohaus Ranger 3000, Maruzen/Vollrath/Panasonic/Rinnai hobs,
- * Aicohsha KPL9000S mixer, and FAIRINO FR10 cobot).
- */
 export const FINANCIER_BATTER_GEOMETRY = {
   robotBaseZUp: [-0.04, 0.54, 0.0] as Vec3,
   scalePanCenterXY: [-0.42, -0.122] as readonly [number, number],
@@ -189,7 +183,6 @@ function vesselHandleTcp(
   ];
 }
 
-/** Fingertip-backed TCP touching the front-top of the Aicohsha KPL9000S tilt head. */
 function mixerHeadTouchTcp(headTiltRad: number, pitchRad: number): Vec3 {
   const dy = 0.35 - 0.1847;
   const dz = 0.14 - -0.1488;
@@ -246,12 +239,6 @@ export function financierBatterTimelineStages(): readonly FinancierBatterTimelin
   ];
 }
 
-/**
- * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
- * for the FAIRINO FR10 Financier Batter prep workcell (Ohaus Ranger 3000 weighing,
- * Maruzen MIH-02C / Vollrath 59500P beurre noisette Maillard browning, and
- * Hobart HL200 20 qt planetary mixing).
- */
 export class FinancierBatterSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<FinancierBatterSample>(
@@ -400,7 +387,7 @@ export class FinancierBatterSimulationEngine {
     let rpm = 0;
     let bowlLiftM = -0.02;
     let guardAngleRad = -1.95;
-    let headTiltRad = 0.68; // Tilted open for unobstructed bowl charging
+    let headTiltRad = 0.68;
     let speedDialRad = 0;
     let dryChargedG = 0;
     let whitesChargedG = 0;
@@ -432,7 +419,6 @@ export class FinancierBatterSimulationEngine {
       this.spinAngleRad = 0;
       this.peakButterTempC = 64.0;
     } else if (at.id === "brown-butter") {
-      // STAGE 1: Tare Ohaus scale, verify 395 g tant-pour-tant dry blend & brown butter to 152 °C (0..14 s)
       phase = "brown-butter";
       const u = clamp(at.progress, 0, 1);
       coilActive = true;
@@ -465,7 +451,6 @@ export class FinancierBatterSimulationEngine {
       butterMassG = rawButterG - evaporatedG;
       this.peakButterTempC = Math.max(this.peakButterTempC, butterTempC);
 
-      // Cobot taps Ohaus Tare button, arcs cleanly behind scale, and clamps dry pitcher handle
       if (t < 1.8) {
         const moveU = smoothstep(t / 1.8);
         const base = lerpVec3(homeParkZUp, tareApproachTcp, moveU);
@@ -536,7 +521,6 @@ export class FinancierBatterSimulationEngine {
         }
       }
     } else if (at.id === "charge-dry-whites") {
-      // STAGE 2: Charge 395 g almond-sugar dry blend & 181 g egg whites into open mixer bowl (14..28 s)
       phase = "charge-dry-whites";
       tared = true;
       evaporatedG = targetEvapG;
@@ -577,7 +561,6 @@ export class FinancierBatterSimulationEngine {
       );
 
       if (subT < 7.0) {
-        // 14..21 s: Carry dry pitcher over open bowl, spout-anchored pour, return & release
         wristPitchRad = 0.0;
         if (subT < 2.0) {
           dryVesselOnScale = false;
@@ -683,7 +666,6 @@ export class FinancierBatterSimulationEngine {
           stage = "Moving to tempered egg-white glass pitcher";
         }
       } else {
-        // 21..28 s: Approach egg-white pitcher from above, lift clear of scale, pour, return to mat
         dryPosZUp = emptyScalePanZUp;
         dryVesselOnScale = true;
         displayedG = 0;
@@ -820,7 +802,6 @@ export class FinancierBatterSimulationEngine {
         }
       }
     } else if (at.id === "mix-paste") {
-      // STAGE 3: Lower tilt head & guard, actuate speed dial (Speed 1 -> Speed 2), stage on pan handle (28..40 s)
       phase = "mix-paste";
       dryPosZUp = emptyScalePanZUp;
       tared = true;
@@ -977,7 +958,6 @@ export class FinancierBatterSimulationEngine {
         }
       }
     } else if (at.id === "temper-butter") {
-      // STAGE 4: Lift induction pan & stream 150 g warm beurre noisette into mixer on Speed 1 (40..51 s)
       phase = "temper-butter";
       dryPosZUp = emptyScalePanZUp;
       tared = true;
@@ -1069,7 +1049,6 @@ export class FinancierBatterSimulationEngine {
       wristRollRad = -Math.PI / 2 - panTiltRad;
       toolZUp = panHandleTcp(panPosZUp, panTiltRad);
     } else {
-      // STAGE 5: Final Speed 1 ribbon fold, stop speed dial, tilt mixer head open & park (51..60 s)
       const endT = clamp(at.elapsedS, 0, at.seconds);
       dryPosZUp = emptyScalePanZUp;
       tared = true;

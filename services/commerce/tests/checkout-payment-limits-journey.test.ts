@@ -1,29 +1,3 @@
-// Plan 98: a payment that is due comes to an end, whatever its provider
-// answers, and no stock goes back while somebody can still pay. KOMOJU and
-// Square only record calls and answer them.
-//
-// A café whose cards KOMOJU takes:
-// 1. Aya's start gets no answer. Her second press gets the same payment, and
-//    she pays. Ben's start gets no answer too, and he leaves: at the quote's
-//    end his tin goes back, and he reads that the order expired.
-// 2. Cho's page says that she paid, but she did not: KOMOJU ends the card
-//    session before her tin goes back. For Dai, KOMOJU does not answer the
-//    end, so his tin stays until it does. Emi's bank approves in that moment:
-//    her order is placed.
-// 3. Fay leaves her bank's check. An hour after the quote it ends, after a
-//    few questions to KOMOJU.
-//
-// A café whose cards Square takes, which sends no notification:
-// 6. Jun's payment waits at Square after her quote ended. Square takes it, and
-//    she asks: her order is there at once. Ken does not ask: his is there a few
-//    minutes later.
-// 7. Square takes Lea's money, and the answer is lost. Then the café's access
-//    is revoked: the payment is no decline, and her order is there when the
-//    access is back. Mio's card is refused, and his tin goes back.
-// 8. Another try of Neo's card runs (409): that is no decline. Oda's answer is
-//    lost, and Square refuses the card when she asks after her quote's end.
-// 9. Square refuses Pia's card in one question and takes it in another one:
-//    the order is gone, so staff get the money.
 import { expect, it } from "vitest";
 
 import {
@@ -40,7 +14,6 @@ import { DAY, HOUR, MINUTE, available, later, sales } from "./komoju-desk.ts";
 
 type Checkout = Awaited<ReturnType<typeof buyerCheckout>>;
 
-/** The page sends the card, or says that the provider's page took it. */
 async function saysPaid(
   cafe: CheckoutCafe,
   checkout: Checkout,
@@ -68,10 +41,6 @@ async function saysPaid(
   );
 }
 
-/**
- * Runs the alarm at each time that it asks for, until `isOver`. How long that
- * took and how often KOMOJU was asked.
- */
 async function runAlarms(
   cafe: CheckoutCafe,
   isOver: () => Promise<boolean> | boolean,
@@ -101,7 +70,6 @@ it(
     const orders = async () => (await sales(cafe)).orders.length;
     const pickup = later(cafe, 12 * DAY);
     try {
-      // 1. Aya and Ben.
       const stock = await available(cafe);
       const aya = await buyerCheckout(cafe, "aya", 1, pickup);
       komoju.loseNextAnswerOf = "/sessions";
@@ -130,7 +98,6 @@ it(
         reason: "expired",
       });
 
-      // 2. Cho, Dai and Emi.
       const cho = await buyerCheckout(cafe, "cho", 1, pickup);
       const choCard = await startedMethod(cafe, cho, "card");
       expect(await saysPaid(cafe, cho)).toMatchObject({ state: "declined" });
@@ -159,7 +126,6 @@ it(
       expect(await orders()).toBe(2);
       expect(await available(cafe)).toBe(stock - 2);
 
-      // 3. Fay.
       const fay = await buyerCheckout(cafe, "fay", 1, pickup);
       const fayCard = await startedMethod(cafe, fay, "card");
       komoju.cardPayment(fayCard.reference, "pending");
@@ -190,7 +156,6 @@ it(
         payment.status = "COMPLETED";
     };
     try {
-      // 6. Jun and Ken.
       const stock = await available(cafe);
       for (const name of ["jun", "ken"] as const) {
         const before = await orders();
@@ -219,7 +184,6 @@ it(
         expect(Date.parse(cafe.now()) - asked).toBeLessThanOrEqual(5 * MINUTE);
       }
 
-      // 7. Lea and Mio.
       square.paymentStatus = "COMPLETED";
       const lea = await buyerCheckout(cafe, "lea", 1, pickup);
       await startedMethod(cafe, lea, "card");
@@ -248,7 +212,6 @@ it(
       expect(await available(cafe)).toBe(stock - 3);
       expect(await orders()).toBe(3);
 
-      // 8. Neo and Oda.
       const neo = await buyerCheckout(cafe, "neo", 1, pickup);
       await startedMethod(cafe, neo, "card");
       square.paymentsFail = 409;
@@ -274,7 +237,6 @@ it(
       });
       expect(await available(cafe)).toBe(stock - 4);
 
-      // 9. Pia.
       const pia = await buyerCheckout(cafe, "pia", 1, pickup);
       const piaCard = await startedMethod(cafe, pia, "card");
       cafe.advance(15 * MINUTE);

@@ -2,15 +2,6 @@ import {
   d1TransitionApplied,
   prepareD1Transition,
 } from "@kiji-kinetics/tenancy/data/d1-transition";
-/**
- * The one writer of `paid_receipt` (Refactor 15, refactor 12). The shop's
- * feed records the Slack receipt of each paid online order here and moves on
- * to the next event; a receipt that cannot reach Slack never holds the order
- * queue or the stock. The feed tries each new receipt once at once. The
- * `paid_receipts` pass of the every-minute schedule tries each due receipt
- * again. The Connector delivery has the receipt's idempotency key, so Slack
- * gets one message for each paid order, also when two passes try it.
- */
 import {
   machineTransition,
   type MachineEvent,
@@ -48,14 +39,11 @@ import {
 type PaidReceiptState = MachineState<typeof PAID_RECEIPT_MACHINE>;
 type PaidReceiptEvent = MachineEvent<typeof PAID_RECEIPT_MACHINE>;
 
-/** The schedule's retry pass, named as the machine's `due` exits name it. */
 const PAID_RECEIPT_PASS = {
   name: "paid_receipts",
-  /** How long one attempt holds a receipt before another pass may try it. */
   leaseMs: 60_000,
   firstRetryMs: 60_000,
   maxRetryMs: 15 * 60_000,
-  /** A receipt that Slack did not get within a day is no longer news. */
   lifetimeMs: 24 * 60 * 60_000,
   page: 20,
 } as const;
@@ -71,12 +59,6 @@ type PaidReceiptRow = Readonly<{
   createdAt: number;
 }>;
 
-/**
- * Records the receipt of each paid placement in one feed delivery of the
- * engine, and tries each new receipt once. Only a failed write is an error: the feed must not
- * acknowledge an event whose receipt it lost. No outcome of the attempt
- * stops the feed.
- */
 export async function recordPaidReceipts(
   input: Readonly<{
     env: Env;
@@ -99,8 +81,6 @@ export async function recordPaidReceipts(
         ok: false,
         error: { code: "commerce_slack_receipt_destination_unavailable" },
       };
-    // A shop with no Slack channel has no one to tell here; its staff see
-    // the order in the queue. A damaged channel row is reported here.
     if (destination.error === "operations_destination_invalid")
       traceWarn("commerce.paid_receipt_destination_invalid", {
         requestId: newRequestId(),
@@ -149,8 +129,6 @@ export async function recordPaidReceipts(
             orderId,
             row.connectorId,
             JSON.stringify(row.delivery),
-            // The feed holds the new receipt while it tries it. If the run
-            // stops, the retry pass takes it when this lease ends.
             input.now + PAID_RECEIPT_PASS.leaseMs,
             input.now,
             input.now,
@@ -165,17 +143,12 @@ export async function recordPaidReceipts(
   }
   const connectors = new ConnectorStubs(input.env, input.scope, input.now);
   for (const [index, { row }] of rows.entries()) {
-    // A replayed feed event finds its receipt stored; the retry pass owns it.
     if (inserted[index]?.meta.changes !== 1) continue;
     await attemptPaidReceipt(input.scope, connectors, row, input.now);
   }
   return { ok: true, value: { recorded: rows.length } };
 }
 
-/**
- * The retry pass of every Organisation that has a due receipt. The
- * every-minute schedule runs it; each Organisation fails alone.
- */
 export async function runScheduledPaidReceiptDelivery(
   env: Env,
   now: number,
@@ -197,7 +170,6 @@ export async function runScheduledPaidReceiptDelivery(
           env,
           organisationId,
         );
-        // Another database owns this Organisation and runs its pass itself.
         if (!scope.ok || scope.value.database !== database) continue;
         await deliverDuePaidReceipts({ env, scope: scope.value, now });
       } catch {
@@ -211,7 +183,6 @@ export async function runScheduledPaidReceiptDelivery(
   }
 }
 
-/** Tries the oldest due receipts of one Organisation again, up to one page. */
 async function deliverDuePaidReceipts(
   input: Readonly<{
     env: Env;
@@ -229,8 +200,6 @@ async function deliverDuePaidReceipts(
       });
       continue;
     }
-    // The claim moves the next attempt past the lease: a second pass that
-    // reads the same row finds it taken and leaves it.
     const claimed = await input.scope.database
       .prepare(
         `UPDATE paid_receipt
@@ -265,8 +234,6 @@ async function attemptPaidReceipt(
 ): Promise<void> {
   const outcome = await sendToConnector(connectors, row, now);
   const attempted = { ...row, attempts: row.attempts + 1 };
-  // A lost write leaves the receipt held until its lease ends; the next pass
-  // then tries it again, and the Connector answers a repeat as delivered.
   try {
     switch (outcome.kind) {
       case "sent":
@@ -337,8 +304,6 @@ async function sendToConnector(
         kind: "failed",
         reason: `commerce_slack_receipt_retry_${result.value.reason}`,
       };
-    // The Connector keeps a refusal for the receipt's key: a later attempt
-    // gets the same answer.
     case "rejected":
       return {
         kind: "refused",
@@ -349,7 +314,6 @@ async function sendToConnector(
   }
 }
 
-/** One Connector stub for each connector of one pass. */
 class ConnectorStubs {
   readonly #stubs = new Map<
     ConnectorId,
@@ -397,11 +361,6 @@ class ConnectorStubs {
   }
 }
 
-/**
- * The one write of a move. It changes the row only while the row still has
- * the state and the revision that the caller read, so a second pass that
- * tried the same receipt cannot write over the first.
- */
 async function movePaidReceipt(
   database: OrganisationDatabase,
   row: PaidReceiptRow,
@@ -444,7 +403,6 @@ function lifetimeEnded(row: PaidReceiptRow, now: number): boolean {
   return now - row.createdAt >= PAID_RECEIPT_PASS.lifetimeMs;
 }
 
-/** One minute after the first failure, doubled to 15 minutes. */
 function retryDelay(attempts: number): number {
   return Math.min(
     PAID_RECEIPT_PASS.maxRetryMs,

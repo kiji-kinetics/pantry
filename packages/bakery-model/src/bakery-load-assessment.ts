@@ -14,7 +14,6 @@ export const UR5E_PAYLOAD_SOURCE = {
   readingAllowanceKg: 0.1,
 } as const;
 
-// Visual readings of the archived curve. Linear interpolation is an estimate.
 const UR5E_CHART = [
   { distanceMm: 0, massKg: 5 },
   { distanceMm: 350, massKg: 5 },
@@ -25,11 +24,6 @@ const UR5E_CHART = [
   { distanceMm: 600, massKg: 3.21 },
 ] as const;
 
-// Restrict the mass calculation to this verified fixture revision. A replacement
-// model needs a fresh mass-property check (scripts/bakery-robots/ur5e_mass_check.py)
-// before it can receive an assessment. The checks of this revision:
-// docs/evidence/refactor-16/ci-ur5e-mass-check.md and, for the nine appliance
-// entries that Refactor 16 step 9 added, docs/evidence/refactor-16/step-9.md.
 const ASSESSED_ASSETS_SHA256: string =
   "5962df95512961d100b6c91a97cb2350a11d950a6778201c94cf61cbeaf53879";
 
@@ -87,7 +81,6 @@ export async function assessRobotLoad(
     return { kind: "unassessed", reason: "unsupported-robot" };
   if (PHYSICS_ASSETS_SHA256 !== ASSESSED_ASSETS_SHA256)
     return { kind: "unassessed", reason: "unverified-model" };
-  // The engine runs pan staging with the FR10 only.
   const cell = await physicsCellOf(request);
   if (cell === null || cell === "pan-staging")
     return { kind: "unassessed", reason: "unverified-model" };
@@ -120,9 +113,6 @@ export async function assessRobotLoad(
 }
 
 function spannerCarriedLoad(ingredients: IngredientLoad) {
-  // Plan 24 overhead rim spanner (cell_gripper 0.85 kg + cell_upper_jaw 0.16 kg)
-  // carrying the 400x300 mm MBCO-4ME tray (0.85 kg shell, CoM +6 mm above deck).
-  // Gripper rotates local (x,y,z) to flange (z,-y,x) with zero mount spacer.
   const fixedMassKg = 0.85;
   const jawMassKg = 0.16;
   const toolMassKg = fixedMassKg + jawMassKg;
@@ -154,9 +144,6 @@ function ur5eCarriedLoad(ingredients: IngredientLoad) {
   const toolMassKg = fixed.massKg + jaw.massKg;
   const trayMassKg = 2;
   const totalMassKg = toolMassKg + trayMassKg + ingredients.massKg;
-  // Nominal closed grip: tool body rotates (x,y,z) to flange (z,-y,x),
-  // with a 120 mm spacer. Tray origin is 250 mm ahead of the 160 mm grasp
-  // site and 1 mm above it. Empty tray CoM adds 2 mm; contents add 20 mm.
   const flangeCenterOfMassM: readonly [number, number, number] = [
     (fixed.massKg * TOOL_CENTERS.fixedZ +
       jaw.massKg * TOOL_CENTERS.jawZ +

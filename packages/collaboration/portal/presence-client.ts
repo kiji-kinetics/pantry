@@ -7,17 +7,8 @@ import type { CollaborationParticipant } from "@kiji-kinetics/collaboration";
 import { RoomPresence, type DocumentParticipant } from "./document-client";
 import type { PointerAnchorFinder } from "./pointer-tracker";
 
-/**
- * The Portal's side of a room of presence only (FND-10, Plan 111): a page
- * with no shared document, such as the Books. The client joins the room on
- * each open of its socket, sends the person's pointer and selection, and
- * hands each event of the room, such as `changed`, to the page. The page
- * reads its data through its checked routes; the room sends no content.
- */
-
 export type PresenceState<Selection> = Readonly<{
   status: "connecting" | "connected" | "reconnecting" | "failed";
-  /** Why the room ended the socket, for a failed connection. */
   code: PresenceFailureCode | null;
   access: "read" | "edit";
   participants: readonly DocumentParticipant<Selection>[];
@@ -26,14 +17,10 @@ export type PresenceState<Selection> = Readonly<{
 type PresenceClientConfig<Selection, Event> = Readonly<{
   url: string;
   protocol: PresenceProtocol<Selection, Event>;
-  /** Pointer positions go to the room as shares of this element. */
   surface: HTMLElement;
-  /** Finds the named element under the pointer, such as a sheet cell. */
   pointerAnchor?: PointerAnchorFinder;
   emit(state: PresenceState<Selection>): void;
-  /** The socket joined the room: the page reads its data again. */
   joined(count: number): void;
-  /** An event of the room, such as a change of the data. */
   event(event: Event): void;
 }>;
 
@@ -49,7 +36,6 @@ export class PresenceClient<Selection, Event> {
   #joins = 0;
   #selection: Selection | null = null;
 
-  /** Call `connect` once the page holds the client. */
   constructor(config: PresenceClientConfig<Selection, Event>) {
     this.#config = config;
     const protocol = config.protocol;
@@ -80,13 +66,11 @@ export class PresenceClient<Selection, Event> {
     this.#presence.socket.close();
   }
 
-  /** Connects again after a failure that a retry can repair. */
   retry(): void {
     if (this.#presence.socket.failure === "storage_unavailable")
       this.#presence.socket.connect();
   }
 
-  /** The person's selection; null is no selection. */
   select(selection: Selection | null): void {
     if (JSON.stringify(selection) === JSON.stringify(this.#selection)) return;
     this.#selection = selection;

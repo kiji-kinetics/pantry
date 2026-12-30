@@ -28,9 +28,6 @@ describe("operator configuration drafts", () => {
     const db = createDatabase();
     const draft = await create(db, {});
     expect(draft.state).toBe("pending");
-    // The draft tags which family the command belongs to, because a price
-    // allowance and an agent configuration change are different kinds of
-    // state with different owners.
     expect(draft.command).toEqual({
       family: "agent_operation",
       operation: {
@@ -71,9 +68,6 @@ describe("operator configuration drafts", () => {
         maxSessionBudgetTokens: 40_000,
       },
     });
-    // Stand the world up exactly as an interrupted confirmation leaves it: the
-    // effect committed with its receipt, and the reply never reached the
-    // operator, so the draft is claimed but unsettled.
     await confirm(db, draft.draftId, draft.commandDigest, NOW + 10);
     await db
       .prepare(
@@ -96,8 +90,6 @@ describe("operator configuration drafts", () => {
     });
 
     expect(retried.ok).toBe(true);
-    // One confirmation, one revision. Re-running the upsert would have taken
-    // it to 2 and doubled a governance change the operator asked for once.
     expect(await governanceRevision(db)).toBe(1);
     const settled = await db
       .prepare(
@@ -117,9 +109,6 @@ describe("operator configuration drafts", () => {
     const draft = await create(db, {});
     await confirm(db, draft.draftId, draft.commandDigest, NOW + 10);
 
-    // The receipt is what a retry reads to know the change already ran. If it
-    // could be written after the effect, the window between them is exactly
-    // where a double-apply lives.
     const receipt = await db
       .prepare(
         `SELECT operation, idempotency_key AS idempotencyKey, request_hash AS requestHash
@@ -156,8 +145,6 @@ describe("operator configuration drafts", () => {
       false,
     );
     expect(refused.ok).toBe(false);
-    // A refusal changed nothing, so nothing may claim it did; otherwise the
-    // operator could never retry after fixing the cause.
     const receipts = await db
       .prepare(`SELECT COUNT(*) AS total FROM control_mutation_receipt`)
       .first<{ total: number }>();
@@ -166,9 +153,6 @@ describe("operator configuration drafts", () => {
 
   it("stages a responsibility-scope publication that used to be Portal-only", async () => {
     const db = createDatabase();
-    // Both of these were refused at draft creation, so an operator could not
-    // even be shown a preview. They now go through the same runner the Portal
-    // uses, so refusing them here would be a Slack-only restriction.
     const scope = await createOperatorConfigurationDraft({
       ...(await proposalFixtureAuthority(db, ORGANISATION)),
       draftId: "draft_scope",
@@ -210,7 +194,6 @@ describe("operator configuration drafts", () => {
     });
     expect(run.ok).toBe(true);
     if (!run.ok) return;
-    // The preview an operator would be shown, so they can confirm in words.
     expect(
       presentConfigurationCommand(run.value.command).actionLabel.length,
     ).toBeGreaterThan(0);
@@ -229,8 +212,6 @@ describe("operator configuration drafts", () => {
       },
     });
 
-    // The allowance is commerce state with its own owner, so the draft tags
-    // the family rather than forcing it into the configuration union.
     expect(draft.command).toEqual({
       family: "offer_price_allowance",
       allowance: {
@@ -242,9 +223,7 @@ describe("operator configuration drafts", () => {
     });
     const presented = presentConfigurationCommand(draft.command);
     expect(presented.actionLabel).toBe("Save price allowance");
-    // The band is the risk-bearing value, so the preview names it.
     expect(presented.summary).toContain("5.00%");
-    // Unbound at staging, so the band is measured when confirmed — and says so.
     expect(presented.consequence).toContain("at the moment this is confirmed");
   });
 
@@ -282,8 +261,6 @@ describe("operator configuration drafts", () => {
       now: NOW,
       expiresAt: EXPIRES,
     });
-    // Refused at staging, so an operator is never shown a preview for a change
-    // that would fail at the end.
     expect(refused).toEqual({
       ok: false,
       error: { code: "operator_draft_invalid", field: "allowance" },
@@ -293,8 +270,6 @@ describe("operator configuration drafts", () => {
   it("returns the pending draft when the same change is staged again", async () => {
     const db = createDatabase();
     const first = await create(db, { draftId: "draft_first" });
-    // Staging the identical change used to cancel the pending preview and then
-    // fail to insert its twin under the same id, leaving nothing to confirm.
     const again = await create(db, { draftId: "draft_second" });
     expect(again.draftId).toBe(first.draftId);
     expect(again.state).toBe("pending");
@@ -345,8 +320,6 @@ describe("operator configuration drafts", () => {
       },
     });
     const presented = presentConfigurationCommand(draft.command);
-    // The operator confirms a band around a price they can see, not around
-    // "whatever it is by then".
     expect(presented.summary).toContain("JPY");
     expect(presented.summary).toContain("1,000");
     expect(presented.consequence).toContain("refused");
@@ -434,7 +407,6 @@ describe("operator configuration drafts", () => {
     });
     expect(pending?.draftId).toBe(second.draftId);
 
-    // The earlier reading of the request can no longer be accepted.
     expect(
       await confirmOperatorConfigurationDraft({
         db,
@@ -494,7 +466,6 @@ describe("operator configuration drafts", () => {
       now: NOW + 10,
     });
     expect(confirmed).toMatchObject({ ok: false });
-    // A second attempt replays the recorded failure rather than retrying it.
     expect(
       await confirmOperatorConfigurationDraft({
         db,
@@ -525,7 +496,6 @@ async function governanceRevision(
   return row?.revision;
 }
 
-/** One active installation, so a governance change has something to govern. */
 async function seedInstallation(db: SingleDatabase): Promise<void> {
   await db
     .prepare(
@@ -594,13 +564,6 @@ function createDatabase(): SingleDatabase {
   return createAgentOperationsDatabase(ORGANISATION);
 }
 
-/**
- * The env a confirmation needs to carry out its command.
- *
- * Only the database is exercised here: the two commands that reach further —
- * a manual run's Case and a responsibility scope's published evidence — have
- * their own tests.
- */
 function fixtureEnv(db: SingleDatabase) {
   return {
     DB: db,

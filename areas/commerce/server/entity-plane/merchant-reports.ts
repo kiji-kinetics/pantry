@@ -6,13 +6,6 @@ import type {
 
 import { assertCommerceGraphQueryWithLexicon } from "../commerce-wasm";
 import { assertNever } from "@kiji-kinetics/std";
-/**
- * The named merchant reports the daily brief is built from.
- *
- * Each name is a fixed question with a fixed source, filter, and unit. The
- * agent chooses which report to run; it never composes a metric of its own, so
- * every reported number traces to one declared query.
- */
 export type MerchantReportName =
   | "open_orders"
   | "low_stock_exposure"
@@ -37,25 +30,12 @@ export function isMerchantReportName(
   );
 }
 
-/**
- * What the reported number counts and over which time span.
- *
- * `current_state` reports the population as it stands at the snapshot the read
- * returns; there is no time window to state, and reporting one would imply a
- * filter the query does not apply.
- */
 type MerchantReportWindow = Readonly<{ kind: "current_state" }>;
 
-/** The unit a headline value carries, so no number is presented bare. */
 type MerchantReportUnit =
   | Readonly<{ kind: "entity_count"; entityType: SystemCommerceEntityKind }>
   | Readonly<{ kind: "money"; currency: string }>;
 
-/**
- * A report the read surface cannot execute today, with the exact capability it
- * needs. Reporting this is the correct outcome; substituting a different
- * number would answer a question the merchant did not ask.
- */
 export type MerchantReportUnsupported = Readonly<{
   kind: "unsupported";
   reason:
@@ -68,25 +48,20 @@ export type MerchantReportUnsupported = Readonly<{
 
 type MerchantReportQueries = Readonly<{
   kind: "supported";
-  /** The headline aggregation. */
   headline: CommerceGraphQuery;
-  /** The exact population behind the headline, for drill-down. */
   population: CommerceGraphQuery;
 }>;
 
 type MerchantReportDefinition = Readonly<{
   name: MerchantReportName;
-  /** Merchant-readable statement of what the number measures. */
   metric: string;
   entityType: SystemCommerceEntityKind;
   window: MerchantReportWindow;
   unit: MerchantReportUnit;
-  /** The operating decision this report is fit to support, and only that one. */
   supportsDecision: string;
   queries: MerchantReportQueries | MerchantReportUnsupported;
 }>;
 
-/** The most records that one merchant report names. */
 export const POPULATION_LIMIT = 25;
 
 export function merchantReportDefinition(
@@ -114,9 +89,6 @@ export function merchantReportDefinition(
         unit: { kind: "entity_count", entityType: "inventory_position" },
         supportsDecision:
           "Which items need replenishment attention before they block fulfillment.",
-        // Shortages come from the stock snapshot that the stock pages read,
-        // because an item with no stock and no reorder point has no flag to
-        // count in the graph.
         queries: {
           kind: "unsupported",
           reason: "authorized_stock_snapshot_route_required",
@@ -154,7 +126,6 @@ export function merchantReportDefinition(
         unit: { kind: "money", currency: "unknown" },
         supportsDecision:
           "Which products are selling well enough to prioritise or discount.",
-        // Product sales uses its authorized line-level API instead of a graph count.
         queries: {
           kind: "unsupported",
           reason: "authorized_product_sales_route_required",
@@ -166,10 +137,6 @@ export function merchantReportDefinition(
   }
 }
 
-/**
- * The headline count and the population behind it, over the same filter, so a
- * reported number and its drill-down cannot describe different sets.
- */
 function statePair(
   typeId: SystemCommerceEntityKind,
   filter: CommerceFilter,
@@ -221,11 +188,6 @@ function lifecycleClause(value: string): unknown {
   };
 }
 
-/**
- * Brands one filter by validating it inside a complete query. The lexicon
- * check is the only place attribute and option identifiers become typed, so a
- * filter this module writes is proven before any report uses it.
- */
 function brandedFilter(filter: unknown): CommerceFilter {
   const query = checked({
     kind: "aggregation",
@@ -241,19 +203,11 @@ function brandedFilter(filter: unknown): CommerceFilter {
   return query.filter;
 }
 
-/** Validates one named query against the lexicon before it can be issued. */
 function checked(value: unknown): CommerceGraphQuery {
   assertCommerceGraphQueryWithLexicon(value);
   return value;
 }
 
-/**
- * What one named report returns to the agent.
- *
- * Every field the plan requires a factual answer to declare is present here, so
- * a grounded answer can be written from this value alone and an ungrounded one
- * has nothing to draw on.
- */
 export type MerchantReportResult =
   | import("./product-sales-report").MerchantProductSalesResult
   | Readonly<{
@@ -264,11 +218,8 @@ export type MerchantReportResult =
       window: MerchantReportWindow;
       unit: MerchantReportUnit;
       supportsDecision: string;
-      /** The headline number. */
       value: number;
-      /** The exact records behind it, truncated at the population limit. */
       population: readonly MerchantReportRecord[];
-      /** True when more records match than the population lists. */
       populationTruncated: boolean;
       merchantRevision: unknown;
       provenance: readonly unknown[];
@@ -278,7 +229,6 @@ export type MerchantReportResult =
       kind: "unavailable";
       name: MerchantReportName;
       metric: string;
-      /** Why no number can be given, in terms the operator can act on. */
       reason: string;
       dependency: string;
     }>;

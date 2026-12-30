@@ -1,9 +1,3 @@
-// Refactor 18, step 6: the production session has one activity with a token.
-// Before this step a draft edit during a file read moved the workspace's
-// generation; the read then never cleared `reading`, and Run, the file input
-// and navigation stayed refused. The journey holds the read of a file, edits
-// the draft during the read, releases the read, and checks that the page is
-// free again and that Run starts a browser run.
 const activityBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 
 function activityRunButton(page) {
@@ -53,7 +47,6 @@ async function verifySessionActivityBrowser(page) {
   if (!before.runEnabled)
     throw new Error("Run in browser must be enabled on a prepared production.");
 
-  // 1. A file read that waits.
   await holdFileReads(page);
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await activityFileInput(page).setInputFiles({
@@ -73,7 +66,6 @@ async function verifySessionActivityBrowser(page) {
       `A file read must hold the page: ${JSON.stringify(reading)}`,
     );
 
-  // 2. A draft edit during the read.
   await editInputs(page);
   const robot = page.getByRole("checkbox", {
     name: "Use Robot cold transfer",
@@ -85,7 +77,6 @@ async function verifySessionActivityBrowser(page) {
   if (robotAfter === robotBefore)
     throw new Error("The draft edit during the read did not apply.");
 
-  // 3. The read ends: the page is free again.
   const released = await releaseFileReads(page);
   await page
     .waitForFunction(
@@ -115,7 +106,6 @@ async function verifySessionActivityBrowser(page) {
       `The read must end and free the page: ${JSON.stringify(after)}`,
     );
 
-  // 4. Run starts a browser run; Stop ends it.
   await activityRunButton(page).click();
   await page.waitForFunction(
     () =>

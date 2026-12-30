@@ -74,7 +74,6 @@ function formatScheduleResult(
       verifiedNativeTasks: report.verification.verifiedNativeTasks,
       unverifiedNativeTasks: report.verification.unverifiedNativeTasks,
       notVerifiedTasks,
-      // Who measured each verified step: a server job or a person's browser.
       verifiedOnServer: verified.filter(
         (task) => task.provenance === "container_verified",
       ).length,
@@ -87,11 +86,6 @@ function formatScheduleResult(
   };
 }
 
-/**
- * Refactor 16 Step 10: runs a Kitchen recipe or applied workflow schedule on
- * the server with no open browser page. Works from Slack and Portal chat under
- * live membership, capability, and IFC checks.
- */
 export function runKitchenScheduleForEmbeddedHarness(
   context: KitchenToolContext,
   request: KitchenScheduleRunRequest,

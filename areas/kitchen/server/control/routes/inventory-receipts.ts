@@ -15,11 +15,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { resolveInventoryAccess } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 
-/**
- * What the receive and the count dialogs of the Stock page read of one
- * position. The changes themselves are the operations `stock.receive`,
- * `stock.count` and `stock.adjust` (FND-12).
- */
 export async function handleInventoryReceipt(
   request: Request,
   env: Env,
@@ -126,14 +121,8 @@ function lotContext(lot: CommerceStockSnapshot["lots"][number]) {
     quantity: lot.remainingQuantity,
   };
 }
-/** The pages of open purchases that one read carries: 500 purchases. */
 const MAX_DELIVERY_PAGES = 5;
 
-/**
- * Every open purchase of the shop with its delivery date, for the stock
- * timeline. The list keeps the date on the purchase, so one read serves a week
- * or a month. A person who may read stock may read this.
- */
 export async function handleInventoryDeliveries(
   request: Request,
   env: Env,
@@ -229,15 +218,6 @@ async function readPurchases(
   };
 }
 
-/**
- * The purchases that have not fully arrived, of the whole shop or of the
- * places that `only` names, at most `maxPages` pages of 100.
- *
- * A shop that did not turn purchasing on has no list, so Commerce refuses the
- * read. That is an answer and not a fault: `purchasing` is then false and
- * there is no purchase. Only a read that failed for another reason is
- * `unavailable`.
- */
 async function readOpenPurchases(
   client: CommerceEntityPlaneClient,
   organisationId: string,
@@ -261,7 +241,6 @@ async function readOpenPurchases(
       value: { kind: "status", value: "received" },
     },
   };
-  // Not received, and each attribute of `only` has its value.
   const filter = {
     kind: "not",
     filter: {
@@ -313,7 +292,6 @@ async function readOpenPurchases(
   };
 }
 
-/** True: Commerce answered, and the shop has no list of purchase requests. */
 async function purchasingIsOff(
   client: CommerceEntityPlaneClient,
   organisationId: string,
@@ -352,10 +330,6 @@ function purchasingClient(
   });
 }
 
-/**
- * A purchase stores its supplier as an id. This puts the name of the Supplier
- * Directory in its place. The id stays when the directory cannot be read.
- */
 async function withSupplierNames<T extends Readonly<{ supplier: string }>>(
   client: CommerceEntityPlaneClient,
   merchantId: string,

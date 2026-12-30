@@ -119,12 +119,6 @@ export function planSaleLotConsumption(
   };
 }
 
-/**
- * The state of a lot after a movement leaves `remaining` in it, through the
- * lot machine: a lot past its expiry expires, an expired lot stays expired,
- * and otherwise the lot is depleted at zero and available above it. A
- * quarantined lot keeps its state; no command moves it.
- */
 export function movedLotLifecycle(
   lot: CommerceInventoryLotV1,
   remaining: number,
@@ -170,9 +164,6 @@ export function usableInventoryQuantity(
   return { amount: Number(eligible), scale, unit: item.baseUnit };
 }
 
-// What a sale can promise: unexpired lots less the stock already held. A ticket
-// and a pickup completion consume with the same rule, so a sale that passes
-// here can be made.
 export function readUsableInventoryQuantity(
   database: CommerceDatabase,
   merchantId: string,
@@ -489,7 +480,6 @@ function timestampAtOrBefore(left: string, right: string): boolean {
   return Date.parse(left) <= Date.parse(right);
 }
 
-/** The one position of `positions` that a movement changes. */
 export function findPositionForMovement(
   positions: readonly CommerceInventoryPositionV1[],
   movement: CommerceInventoryMovementV1,

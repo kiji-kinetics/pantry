@@ -118,19 +118,16 @@ const GOAL_MESSAGES = defineMessages({
 
 type GoalText = (typeof GOAL_MESSAGES)["en"];
 
-/** The goal text in the Portal's language. */
 function goalText(): GoalText {
   return GOAL_MESSAGES[portalLanguage()];
 }
 
-/** Token budget that `/goal <objective>` uses when the chat has no goal yet. */
 export const DEFAULT_GOAL_TOKEN_BUDGET = 1_000_000;
 
 type Props = {
   organisationId: string;
   conversationId: ConversationId;
   observationVersion: number;
-  /** A request of this chat runs or starts. */
   busy: boolean;
 };
 type State = {
@@ -181,15 +178,10 @@ export class ChatGoalControl extends React.Component<Props, State> {
     if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
     syncDialog(this.dialog, false);
   }
-  /** Opens the drawer for the current goal. */
   openEditor(): void {
     this.setState({ open: true });
     if (this.state.view === null) void this.load();
   }
-  /**
-   * Sets the goal from `/goal <objective>`. Keeps the budget of an existing
-   * goal. Returns false, with the reason shown, when the goal was not set.
-   */
   async startGoal(objective: string): Promise<boolean> {
     const view = this.state.view ?? (await this.load());
     if (view === null) return false;
@@ -221,12 +213,6 @@ export class ChatGoalControl extends React.Component<Props, State> {
     if (view === null) throw new Error(goalText().readFailed);
     return view;
   }
-  /**
-   * The server can refuse this read while a request runs, starts or waits for a
-   * person. That is not a failure of the person's request, so a background read
-   * then says nothing and reads again. With no request running, every failure
-   * shows.
-   */
   private async load(
     source: "person" | "background" = "person",
   ): Promise<ChatGoalView | null> {
@@ -276,8 +262,6 @@ export class ChatGoalControl extends React.Component<Props, State> {
       )
         this.setState({ view });
     } catch {
-      // The bar keeps the goal that it has, and the next observation reads
-      // again.
     } finally {
       this.observing = false;
     }
@@ -316,9 +300,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
       let latest = view;
       try {
         latest = await this.read();
-      } catch {
-        // Keep the last known view; the error below explains the failure.
-      }
+      } catch {}
       if (version === this.version)
         this.setState({
           view: latest,
@@ -656,7 +638,6 @@ export class ChatGoalControl extends React.Component<Props, State> {
         <dialog
           ref={this.dialog}
           className="chat-goal-drawer"
-          // A drawer slides in from its edge instead of the modal fade.
           data-own-motion=""
           aria-labelledby={this.heading}
           onClick={this.closeFromBackdrop.bind(this)}

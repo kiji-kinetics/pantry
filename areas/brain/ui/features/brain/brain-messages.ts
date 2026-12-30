@@ -1,10 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The words that several views of the Brain pages share: Knowledge, its
- * Memories and its Evals (Plan 101). A word of one file stays in that file.
- */
 export const BRAIN_MESSAGES = defineMessages({
   en: {
     tryAgain: "Try again",
@@ -40,7 +36,6 @@ export const BRAIN_MESSAGES = defineMessages({
   },
 });
 
-/** The shared words, for code outside a component. */
 export function brainMessages(): (typeof BRAIN_MESSAGES)["en"] {
   return BRAIN_MESSAGES[portalLanguage()];
 }

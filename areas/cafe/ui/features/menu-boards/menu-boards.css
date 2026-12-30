@@ -1,15 +1,9 @@
-/* Menu Designer › Boards and Menu Designer › Screens (Plan 40B). One column of content with
-   a side drawer for the selected element; the primary action is a dark
-   pill. */
-
 .menu-tabs {
   display: flex;
   gap: 24px;
   border-bottom: 1px solid var(--border);
 }
 
-/* The tabs and the chips draw their own edge, so the Portal's global button
-   ring stays off them. */
 .menu-tabs button {
   margin-bottom: -1px;
   padding: 10px 2px;
@@ -29,8 +23,6 @@
   font-weight: 500;
 }
 
-/* The head of the Screens sheet: what a screen is, how many are live, and
-   the way to add one. */
 .menu-screens-header {
   display: flex;
   flex-wrap: wrap;
@@ -248,7 +240,6 @@
   gap: 8px;
 }
 
-/* The screens: one framed list of rows. */
 .menu-screens-list {
   margin: 0;
   padding: 0;
@@ -259,9 +250,6 @@
   overflow: hidden;
 }
 
-/* A screen: its picture, its name and state, what it plays, and Remove. The
-   last column keeps its width while the row asks about a remove, so the
-   menus of the screens stay in one line. */
 .menu-screens-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto minmax(64px, auto);
@@ -296,7 +284,6 @@
   gap: 8px;
 }
 
-/* One width, so the menus of the screens stand in one line down the list. */
 .menu-screens-controls .pantry-select-trigger {
   min-width: 148px;
 }
@@ -320,7 +307,6 @@
   font-size: var(--pantry-text-label);
 }
 
-/* The dot is green for a live screen and grey for one that is offline. */
 .menu-screens-status span {
   flex: none;
   width: 8px;
@@ -358,7 +344,6 @@
   color: var(--ink-2);
 }
 
-/* The code has the size that the TV shows it in, above the other fields. */
 .menu-screens-dialog .menu-screens-code {
   font-size: 1.6rem;
   letter-spacing: 0.4em;

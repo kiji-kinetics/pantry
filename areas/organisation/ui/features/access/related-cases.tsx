@@ -189,7 +189,6 @@ export class RelatedCases extends React.Component<Props, State> {
 
   render(): React.ReactNode {
     const state = this.state;
-    // The page around it re-renders on a change of language.
     const words = accessMessages().related;
     const busy = state.kind === "loading" || state.kind === "saving";
     return (

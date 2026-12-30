@@ -46,19 +46,12 @@ it(
 );
 
 type ModelRequest = Readonly<{
-  /** The request that this turn was given, after its history. */
   current: string;
-  /** Everything that the model was sent. */
   text: string;
   offered: readonly string[];
   toolOutputs: readonly string[];
 }>;
 
-/**
- * A model that teaches when the current request starts with "Remember:". It
- * finds the proposal tool, calls it two times with the same words, and then
- * replies. For any other request it replies at once.
- */
 class TeachingModel {
   readonly requests: ModelRequest[] = [];
 
@@ -94,7 +87,6 @@ class TeachingModel {
         JSON.stringify({ kind: "reply", text: "It waits for your review." }),
         id,
       );
-    // The tool is found first when the turn does not offer it at once.
     if (
       proposals === 0 &&
       !offered.includes("propose_memory") &&
@@ -116,9 +108,6 @@ class TeachingModel {
 type Person = Member;
 
 async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
-  // The owner, a second administrator and a viewer of an Organisation that
-  // the shared account authority knows. Each control request passes the real
-  // account check.
   const { organisationId, author, reviewer, viewer, route, paths } =
     await installMemoryFixture();
   const { chat: CHAT, projects: PROJECTS } = paths;
@@ -145,7 +134,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
       text,
       browserContext: { kind: "unavailable" },
     });
-  /** Sends one message and returns what the model was sent for that turn. */
   const say = async (
     person: Person,
     conversationId: ConversationId,
@@ -189,7 +177,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
         conversationId,
       ),
     );
-  /** The Case entry that holds one message, as a Memory cites it. */
   const instructionEntry = async (
     person: Person,
     conversationId: ConversationId,
@@ -197,7 +184,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   ) =>
     (await caseEntry(person, conversationId, text, "operator_instruction"))
       .evidence;
-  /** The Memory result that each turn of one conversation recorded. */
   const turnMemory = async (person: Person, conversationId: ConversationId) => {
     const execution = await readCaseExecution(
       organisationId,
@@ -207,12 +193,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     );
     return openNodes(execution, "turn").map((turn) => turn.memory);
   };
-  /**
-   * Asks one question and returns what the turn was sent and its Memory
-   * result. The Memory read of a chat turn stops at 250 ms. On a slow
-   * machine a turn can end with no answer from that read. Such a turn says
-   * so, and the question is asked again.
-   */
   const ask = async (
     person: Person,
     requestId: string,
@@ -243,8 +223,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     return first;
   };
 
-  // 1. The author teaches a rule in a private chat. The agent proposes one
-  // Memory. The second call with the same words makes no second Memory.
   const emptySummary = (await brainSummary(author)).text;
   const taught = await open(author);
   const teaching = await say(
@@ -267,8 +245,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     statement: PRIVATE_FACT,
     applicability: { kind: "portal_chat" },
     proposedBy: { kind: "agent", caseId: instruction.caseId },
-    // The platform cites the message that started the turn. The agent
-    // named no evidence.
     evidence: [instruction],
     validity: { dependsOn: [instruction] },
     sourceCaseId: instruction.caseId,
@@ -276,8 +252,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   expect(instruction.entryId.startsWith("trigger:")).toBe(true);
   expect((await brainSummary(author)).summary.memoriesToReview).toBe(1);
 
-  // Denied: another administrator does not read the private chat. They see
-  // no Memory, and their summary is that of an organisation with none.
   expect(await list(reviewer)).toHaveLength(0);
   expect((await brainSummary(reviewer)).text).toBe(emptySummary);
   const stolen = await command(reviewer, {
@@ -289,14 +263,12 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   });
   expect(stolen.status).not.toBe(200);
 
-  // 2. A candidate is not in use: a later chat of the author is not shown it.
   const early = await ask(author, "ask_before");
   expect(
     early.requests.some((entry) => entry.text.includes(PRIVATE_FACT)),
   ).toBe(false);
   expect(early.memory).toEqual({ kind: "none" });
 
-  // 3. The author accepts it.
   expect(
     await command(author, {
       commandId: "memory_teaching_accept",
@@ -307,23 +279,18 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     }),
   ).toMatchObject({ status: 200 });
 
-  // 4. Allowed: a new private chat of the author is shown the rule, and the
-  // turn records one revision.
   const later = await ask(author, "ask_after");
   expect(
     later.requests.every((entry) => entry.text.includes(PRIVATE_FACT)),
   ).toBe(true);
   expect(later.memory).toEqual({ kind: "admitted", revisions: 1 });
 
-  // 5. Denied: the reviewer's own chat is not shown the author's rule.
   const reviewerOwn = await ask(reviewer, "ask_reviewer");
   expect(
     reviewerOwn.requests.some((entry) => entry.text.includes(PRIVATE_FACT)),
   ).toBe(false);
   expect(reviewerOwn.memory).toEqual({ kind: "none" });
 
-  // 6. Denied: a chat that the author shares with the reviewer is not shown
-  // the rule, because its reply reaches a person who may not read it.
   const projectId = newProjectId();
   expect(
     await postJson(author, PROJECTS, {
@@ -363,8 +330,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   ).toBe(false);
   expect(sharedAsk.memory).toEqual({ kind: "none" });
 
-  // 7. The author teaches a second rule in the shared chat. Both people may
-  // review it. The reviewer accepts it.
   const sharedTeaching = await say(
     author,
     shared,
@@ -390,7 +355,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     }),
   ).toMatchObject({ status: 200 });
 
-  // Allowed: the reviewer's own chat is now shown the shared rule only.
   const reviewerLater = await ask(reviewer, "ask_reviewer_after");
   expect(
     reviewerLater.requests.every((entry) => entry.text.includes(SHARED_FACT)),
@@ -399,7 +363,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
     reviewerLater.requests.some((entry) => entry.text.includes(PRIVATE_FACT)),
   ).toBe(false);
   expect(reviewerLater.memory).toEqual({ kind: "admitted", revisions: 1 });
-  // Allowed: a private chat of the author is shown both rules.
   const authorLater = await ask(author, "ask_author_after");
   expect(
     authorLater.requests.every(
@@ -409,8 +372,6 @@ async function memoryTeachingJourney({ task }: TestContext): Promise<void> {
   ).toBe(true);
   expect(authorLater.memory).toEqual({ kind: "admitted", revisions: 2 });
 
-  // 8. Denied: a person below the admin role has no Portal chat, so no turn
-  // of theirs can propose a Memory. The route answers as for a missing page.
   const viewerChat = await open(viewer);
   const refused = await message(
     viewer,

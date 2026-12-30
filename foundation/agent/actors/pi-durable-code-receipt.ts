@@ -30,12 +30,6 @@ export type PendingCodeModeReceipt = {
 type UnstartedReceipt = {
   kind: "unstarted";
 };
-/**
- * A started script continues from the journal of Pi: Pi records each
- * delivered result before the script sees it, so a later process
- * reconstructs the script from that record. A stored receipt that names no
- * journal is not a receipt of this runner, and no script starts from it.
- */
 type StartedReceipt = {
   kind: "started";
   continuation: "journal";
@@ -44,15 +38,12 @@ type CompletedReceipt = {
   kind: "completed";
   result: AuthorizedResult;
 };
-// The library's JsonObject constraint rejects optional `never` fields.
-// Keep its serialized shape at this boundary and normalize the domain union on read.
 type StoredCodeModeReceipt =
   UnstartedReceipt | StartedReceipt | PendingCodeModeReceipt | CompletedReceipt;
 export type CodeModeReceipt = StrictUnion<
   UnstartedReceipt | StartedReceipt | PendingCodeModeReceipt | CompletedReceipt
 >;
 
-/** What recovery needs from a receipt, without its authorized content. */
 export type CodeModeReceiptPhase = StrictUnion<
   | { kind: "unstarted" }
   | { kind: "started" }
@@ -69,7 +60,6 @@ export function readCodeModeReceipt(
     case "unstarted":
       return { kind: "unstarted" };
     case "started":
-      // The stored document is not proven to hold what its type says.
       if (receipt.continuation !== "journal")
         throw new Error("Code Mode receipt names no journal");
       return { kind: "started", continuation: "journal" };
@@ -101,7 +91,6 @@ function initialReceipt(): { state: CodeModeReceipt } {
 function alwaysCheckpoint(): boolean {
   return true;
 }
-/** Pi records every result that it delivers, so a later process continues. */
 export async function startCodeModeReceipt(
   tx: Tx,
   harnessTaskId: TaskId,
@@ -112,11 +101,6 @@ export async function startCodeModeReceipt(
   receipt.state = { kind: "started", continuation: "journal" };
 }
 
-/**
- * Reads the phase of a receipt from the stored content of its document. The
- * recovery of a lost process reads receipts from Actor SQLite, before any
- * harness is open.
- */
 export function parseCodeModeReceiptPhase(
   content: unknown,
 ): CodeModeReceiptPhase | null {

@@ -239,7 +239,6 @@ function interruptingFetch(
   };
 }
 
-// Commerce stores an entity-plane command's commandId as its idempotency key.
 function namesCommand(value: unknown, commandId: string): boolean {
   if (Array.isArray(value))
     return value.some((item) => namesCommand(item, commandId));

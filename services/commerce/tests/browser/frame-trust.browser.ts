@@ -1,6 +1,3 @@
-// Plan 98: who the payment frame and the page believe, in Chromium and WebKit.
-// A page that is not Kiji's gets no frame and no answer of the engine. A message counts only from the exact window, at the exact origin, for
-// the exact request. A script of another company never runs in the frame.
 import { expect, it } from "vitest";
 
 import {
@@ -27,7 +24,6 @@ import {
 } from "./shop.ts";
 import type { Frame, Page } from "./playwright.ts";
 
-/** An order that no engine placed. */
 const FORGED = {
   orderId: "order_forged",
   recoveryToken: "forged",
@@ -36,12 +32,10 @@ const FORGED = {
 
 const status = (value: object) => ({ type: "status", status: value });
 
-/** A message as the SDK and the frame send it. */
 function envelope(request: string, body: object) {
   return { channel: "kiji-checkout-1", request, body };
 }
 
-/** The journey knows each request of the page, which no attacker does. */
 async function recordRequests(shop: Shop): Promise<void> {
   await shop.context.addInitScript(`
     window.requests = [];
@@ -63,7 +57,6 @@ async function requestNow(page: Page): Promise<string> {
   return request;
 }
 
-/** Another window inside the page. */
 async function addWindow(
   page: Page,
   name: string,
@@ -76,7 +69,6 @@ async function addWindow(
       document.body.appendChild(frame);
       return new Promise((resolve) => {
         frame.onload = () => resolve(undefined);
-        // A path that the checkout origin does not serve has no policy.
         frame.src = address;
       });
     },
@@ -104,8 +96,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       expectClean(shop);
 
-      // A page that is not Kiji's: the browser shows no frame, and the page
-      // learns that the checkout cannot be paid there.
       await openPage(page, STRANGER);
       const before = shop.calls.filter((call) =>
         call.path.startsWith("/v1/"),
@@ -128,7 +118,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
   });
 
   it("is refused by the engine also when the browser shows it", async () => {
-    // A release that forgot the policy: each page can embed the frame.
     const shop = await openShop(browser(), {
       policy: (policy) =>
         policy.replace(/frame-ancestors .*$/u, "frame-ancestors *"),
@@ -166,8 +155,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       const own = await frameWindow(page);
       const request = await requestNow(page);
       const paid = status({ kind: "paid", order: FORGED });
-      // Three more windows on the page: a stranger's, another one at the
-      // checkout origin, and another one at the page's own origin.
       const [stranger, checkout, sibling] = await Promise.all(
         [`${STRANGER}/`, `${CHECKOUT_ORIGIN}/assets/`, `${KIJI_PAGE}/`].map(
           (address, index) => addWindow(page, `window${index}`, address),
@@ -175,21 +162,18 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       );
       if (!stranger || !checkout || !sibling) throw new Error("No window");
 
-      // To the page: the right request, from each wrong window.
       await page.evaluate(
         (message) => window.postMessage(message, "*"),
         envelope(request, paid),
       );
       for (const from of [stranger, checkout, sibling])
         await tellPage(from, envelope(request, paid));
-      // The right window and origin, with a wrong request or a wrong form.
       await tellPage(own, envelope("0".repeat(32), paid));
       await tellPage(own, envelope(request, status({ kind: "paid" })));
       await tellPage(own, { ...envelope(request, paid), channel: "other" });
       await page.waitForTimeout(400);
       expect(await resultNow(page)).toBeNull();
 
-      // To the frame: another checkout, from each window but the page's.
       const open = {
         type: "open",
         checkoutId: other.checkoutId,
@@ -213,8 +197,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         for (const named of [request, "0".repeat(32)])
           for (const body of [{ type: "hello" }, open])
             await tellFrame(from, named, body);
-      // From the page itself, with another request, and a second checkout with
-      // the right one: a frame takes one checkout in its life.
       for (const named of ["1".repeat(32), request])
         await page.evaluate(
           ({ message, origin }) =>
@@ -246,8 +228,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       const kao = await buyerCheckout(cafe, "kao");
       await pay(page, kao, {}, "inline");
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
-      // Something sends the frame to a stranger's page. It is the same window,
-      // and it knows each request of the page.
       await page.evaluate((address) => {
         const frame = document.querySelector("iframe");
         if (frame === null) throw new Error("No frame");
@@ -260,7 +240,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         .frames()
         .find((item) => item.url().startsWith(STRANGER));
       if (stranger === undefined) throw new Error("No stranger");
-      // The page's messages, with the buyer's token, never reach it.
       const heard = await stranger.evaluate(
         () =>
           new Promise<number>((resolve) => {
@@ -300,7 +279,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       await frame.getByLabel("Card", { exact: true }).check();
       await frame.getByLabel("Card number").waitFor();
       expectClean(shop);
-      // The frame's document loaded only its own script and KOMOJU Fields.
       expect(shop.scripts).toEqual([
         {
           address: "https://multipay.komoju.com/fields.js",
@@ -308,7 +286,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         },
       ]);
       const own = await frameWindow(page);
-      // What an attacker who got into the frame would try.
       const tried = await own.evaluate(
         async (hosts) => {
           const outcome: Record<string, string> = {};
@@ -385,7 +362,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
       }, "https://collector.test");
       await page.waitForTimeout(500);
       expect(own.url()).toMatch(/^https:\/\/checkout\.test\/frame\//u);
-      // Nothing left the frame for an address that the policy does not name.
       expect(shop.strays).toEqual([]);
       expect(
         shop.calls.every(({ path }) =>
@@ -423,7 +399,6 @@ inEachBrowser("the trust of the payment frame", (browser) => {
         () => document.documentElement.outerHTML,
       );
       expect(onPage).not.toContain(rei.token.slice(0, 40));
-      // The page's own pending notices came in order.
       await until("the payment was pending", async () =>
         (await events(page)).some(
           (event) => (event as { pending?: boolean }).pending === true,

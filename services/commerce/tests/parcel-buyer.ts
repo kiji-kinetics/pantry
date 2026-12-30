@@ -1,5 +1,3 @@
-// A guest buyer of the Japan cookie shop who ships two boxes to Singapore,
-// or to another address, for the shipping journeys of Plan 77.
 import type {
   CommerceAdminClient,
   CommerceBuyerQuotedShippingCheckoutV1,
@@ -16,7 +14,6 @@ import { merchantId, organisationId, required } from "./journey-support.ts";
 export const PARCEL_SHOP = "storefront_cookie_store_sg";
 export const DOMESTIC_SHOP = "storefront_cookie_store_jp";
 
-/** A shipping address as the buyer types it. */
 export type ParcelAddress = Parameters<
   CommerceStorefrontClient["validateShippingAddress"]
 >[3]["address"];
@@ -54,7 +51,6 @@ export const TOKYO: ParcelAddress = {
   postalCode: "100-0005",
 };
 
-/** Staff quote and buy the carrier's label of a shipment. */
 export async function buyLabel(
   staff: CommerceAdminClient,
   shipmentId: string,
@@ -86,17 +82,13 @@ export async function buyLabel(
   );
 }
 
-/** A guest buyer who ships two boxes of cookies to Singapore. */
 export class ParcelBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #name: string;
   readonly #token: string;
   readonly #shop: string;
-  /** Discount codes this buyer enters at checkout. */
   discountCodes: readonly string[] = [];
-  /** The delivery date this buyer chooses; without one, as soon as possible. */
   delivery: DeliveryChoice | undefined;
-  /** The gift that this buyer makes of the parcel (Plan 190). */
   orderDetails: OrderDetails | undefined;
   #steps = 0;
 
@@ -126,7 +118,6 @@ export class ParcelBuyer {
     return new ParcelBuyer(client, name, session.token, shop);
   }
 
-  /** "open", or the kind of the catalog read's failure. */
   async catalogStatus(): Promise<string> {
     const result = await this.#client.readCatalog(
       merchantId,
@@ -136,7 +127,6 @@ export class ParcelBuyer {
     return result.ok ? "open" : result.error.kind;
   }
 
-  /** The delivery dates that the page offers for the carrier of a cart. */
   async deliveryDates({
     validation,
     serviceCode,
@@ -149,7 +139,6 @@ export class ParcelBuyer {
     );
   }
 
-  /** The quote, or the refusal of a market. */
   async quote(
     marketId?: string,
     address: ParcelAddress = SINGAPORE,
@@ -157,7 +146,6 @@ export class ParcelBuyer {
     return this.checkout(await this.prepare(address), marketId);
   }
 
-  /** Reads the catalog, fills the cart and has the address accepted. */
   async prepare(address: ParcelAddress = SINGAPORE): Promise<ParcelCart> {
     const catalog = await required(
       this.#client.readCatalog(merchantId, this.#shop, this.#token),
@@ -201,7 +189,6 @@ export class ParcelBuyer {
     return { cart, validation, serviceCode: service.service.code };
   }
 
-  /** The checkout of a prepared cart, or its refusal. */
   async checkout(
     { cart, validation, serviceCode }: ParcelCart,
     marketId?: string,
@@ -245,11 +232,6 @@ export class ParcelBuyer {
     return `${this.#name}_${step}_${(this.#steps += 1)}`;
   }
 
-  /**
-   * A new quote of the checkout for the same address and lines. It keeps the
-   * delivery date, unless `delivery` names another, or null for none, and the
-   * gift in the same way.
-   */
   async refresh(
     checkout: CommerceBuyerQuotedShippingCheckoutV1,
     { validation, serviceCode }: ParcelCart,
@@ -335,7 +317,6 @@ function parcelQuote(
   throw new Error(JSON.stringify(result.error));
 }
 
-/** The checkout of a quote that must not be refused. */
 export function quotedParcel(
   quote: ParcelQuote,
 ): CommerceBuyerQuotedShippingCheckoutV1 {
@@ -343,7 +324,6 @@ export function quotedParcel(
   return quote.checkout;
 }
 
-/** A second storefront of the shop that ships the cookies inside Japan. */
 export async function openDomesticShop(
   staff: CommerceAdminClient,
 ): Promise<void> {

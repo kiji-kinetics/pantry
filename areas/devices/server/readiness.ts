@@ -9,13 +9,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { DeviceEnrollmentState } from "@kiji-kinetics/area-devices-contract/server/device-reads";
 import type { GatewayPresence } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
-/**
- * The one answer to "can this device take the next task?" (Plan 85). The
- * Devices page and Plan 24 dispatch both call this function, so they cannot
- * disagree. Telemetry can block work. It can never complete a task.
- */
-
-/** The state of a gateway's connection, from its last message. */
 export function gatewayConnection(
   presence: GatewayPresence | null,
   now: number,
@@ -31,10 +24,6 @@ export function gatewayConnection(
   return { state: "connected", lastHeardAt };
 }
 
-/**
- * Pantry hears a device only through its gateway. A device behind a lost
- * gateway is unknown, and it may still be on.
- */
 export function deviceConnection(
   gateway: DeviceConnection,
   enrollment: DeviceEnrollmentState,
@@ -89,7 +78,6 @@ function blocked(
   return { kind: "blocked", reason };
 }
 
-/** A blocked device needs a person, unless a person already revoked it. */
 export function readinessNeedsAttention(readiness: DeviceReadiness): boolean {
   return readiness.kind === "blocked" && readiness.reason !== "revoked";
 }

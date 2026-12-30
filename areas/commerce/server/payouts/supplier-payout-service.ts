@@ -54,14 +54,6 @@ type PayoutProposalResult =
       existing?: SupplierPayoutRow;
     }>;
 
-/**
- * Lexicon's payable command port.
- *
- * Injected so this module stays free of the wasm runtime; production wires
- * `applySupplierPayableCommandWithLexicon`. A permissive stand-in here would
- * defeat the allocation rules entirely, which is why nothing in production
- * constructs one.
- */
 export type PayableCommandRunner = (
   input: Readonly<{
     payable: unknown;
@@ -76,7 +68,6 @@ type PayoutProposalInput = Readonly<{
   destinationId: string;
   payoutId: string;
   proposalId: string;
-  /** The stable request identity; one payout per key, per organisation. */
   idempotencyKey: string;
   recipientAmountMinor: number;
   feeCeilingMinor: number;
@@ -87,18 +78,9 @@ type PayoutProposalInput = Readonly<{
   applyPayableCommand: PayableCommandRunner;
 }>;
 
-/**
- * Propose a payout against an approved payable.
- *
- * Nothing is sent here and nothing is approved. The result is a payout awaiting
- * an approver, with the payable's money already held so that two proposals
- * cannot both spend the same remaining balance.
- */
 export async function proposeSupplierPayout(
   input: PayoutProposalInput,
 ): Promise<PayoutProposalResult> {
-  // A retry finds its own earlier payout rather than proposing a second one
-  // against the same payable.
   const existing = await readSupplierPayoutByIdempotencyKey(
     input.db,
     input.organisationId,
@@ -120,8 +102,6 @@ export async function proposeSupplierPayout(
     payable.lifecycle !== "approved" &&
     payable.lifecycle !== "partially_paid"
   ) {
-    // A draft has not been agreed and a void one is not owed. Neither can fund
-    // a payout, whatever its remaining balance arithmetic says.
     return { ok: false, error: "payable_not_payable" };
   }
 
@@ -152,8 +132,6 @@ export async function proposeSupplierPayout(
     return { ok: false, error: "insufficient_remaining" };
   }
 
-  // Lexicon decides whether the allocation is legal and what the payable
-  // becomes. The arithmetic above is a cheap pre-check, not the authority.
   const allocated = input.applyPayableCommand({
     payable: JSON.parse(payable.payableJson),
     command: {
@@ -220,8 +198,6 @@ async function persistSupplierPayoutProposal(persistence: {
 }): Promise<boolean> {
   const { proposal, payable, destination, nextPayable } = persistence;
 
-  // Inserting the proposal fences allocation. A failed insert or stale payable
-  // leaves both resources unchanged in the atomic D1 batch.
   const writes = await proposal.db.batch([
     proposal.db
       .prepare(
@@ -290,14 +266,6 @@ type PayoutApprovalError =
   | "approver_is_proposer"
   | "revision_conflict";
 
-/**
- * Approve a proposed payout by sealing the exact economics.
- *
- * The digest comes from Lexicon, computed over the plan itself, so what is
- * recorded is what an approver saw and not a summary of it. From here on any
- * change to the economics produces a different digest and a plan the executor
- * refuses.
- */
 export async function approveSupplierPayout(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -326,9 +294,6 @@ export async function approveSupplierPayout(
     return { ok: false, error: "not_awaiting_approval" };
   }
 
-  // Whoever wrote a supplier's bank details must not be the one who authorizes
-  // money to them. The schema enforces this for activation; it has to hold here
-  // too, or the separation is only as strong as its weakest gate.
   const destination = await readSupplierDestinationRevision(
     input.db,
     input.organisationId,
@@ -362,8 +327,6 @@ export async function approveSupplierPayout(
     return { ok: false, error: "plan_invalid" };
   }
   if (!validated.value.matchesApproval) {
-    // The plan does not carry the digest of its own economics, so sealing it
-    // would record an approval of something the plan does not describe.
     return { ok: false, error: "economics_changed" };
   }
 
@@ -376,10 +339,6 @@ export async function approveSupplierPayout(
     approvalDigest: validated.value.economicsDigest,
     payoutJson: JSON.stringify({
       ...JSON.parse(payout.payoutJson),
-      // The sealed plan is stored here and nowhere else. Recovery and the
-      // governed executor both need the exact economics that were approved,
-      // and rebuilding them from parts afterwards would reconstruct something
-      // adjacent to the approval rather than the approval itself.
       plan: input.plan,
       approval: {
         receiptId: input.approvalReceiptId,
@@ -408,13 +367,6 @@ export async function approveSupplierPayout(
     : { ok: true, payout: reread };
 }
 
-/**
- * Send an approved payout.
- *
- * The payout moves to `submitting` before the provider is called, so an
- * interruption leaves a payout that recovery can ask about rather than one that
- * still looks ready to send.
- */
 export async function submitSupplierPayout(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -422,7 +374,6 @@ export async function submitSupplierPayout(
     payoutId: string;
     attemptId: string;
     plan: SupplierPayoutExecutionPlan;
-    /** The Wise profile or GMO source account this payout is sent from. */
     sourceReference: string;
     environment: "development" | "production";
     now: string;
@@ -453,10 +404,6 @@ export async function submitSupplierPayout(
     return { ok: false, error: "not_approved" };
   }
 
-  // An approval says a person agreed to these economics. Certification says
-  // Pantry has evidence the rail can carry them — for this account, this
-  // currency, and at least this amount. Both are required, and neither
-  // substitutes for the other.
   const sealedPlan = readSealedPayoutPlan(payout, input.organisationId);
   if (
     sealedPlan === null ||
@@ -500,8 +447,6 @@ export async function submitSupplierPayout(
     }),
     now: Date.parse(input.now),
   });
-  // Losing this race means another writer is already submitting. Two submitters
-  // would send two transfers for one payable.
   if (!submitting.ok) {
     return { ok: false, error: "revision_conflict" };
   }
@@ -554,7 +499,6 @@ type PayoutFundingResumeError =
   | "payout_conflict"
   | "revision_conflict";
 
-/** Fund the exact Wise transfer named by a fresh governed action. */
 export async function resumeSupplierPayoutFunding(
   input: Readonly<{
     db: OrganisationDatabase;

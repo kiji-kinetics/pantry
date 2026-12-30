@@ -4,13 +4,6 @@ import { NOT_SAVED, isRead, type DemoArea } from "./answers";
 import { iso, localDay } from "./clock";
 import type { DemoShop } from "./shop";
 
-/*
- * Plan 110 phase 2 in the demo shop: the day on the Close the day sheet. The
- * day comes from the orders of today; each is takeaway at 8%, and its tax is
- * the tax in its amount, rounded down, as each receipt prints it. The drawer
- * started with a float of ¥20,000. A close is example data: it is not saved.
- */
-
 const FLOAT = 20_000;
 const RATE = 8;
 

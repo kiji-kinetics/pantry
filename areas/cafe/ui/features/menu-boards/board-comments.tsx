@@ -14,13 +14,6 @@ import { addBoardComment, deleteBoardComment, resolveBoardComment, type BoardCha
 import { CAFE_MESSAGES } from "../cafe-messages";
 import "./board-comments.css";
 
-/**
- * Comments pinned to a board's elements (Plan 40B phase 5, slice 6). Every
- * member reads them; staff and above write them. A pin on an element shows
- * its open threads; the element's drawer shows its threads, and the board
- * list shows every open thread. Comments never reach a screen.
- */
-
 const MESSAGES = defineMessages({
   en: {
     openComments: (count: number) =>
@@ -75,10 +68,8 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Why a comment change failed; the drawer names it in the person's language. */
 type CommentFailure = keyof (typeof MESSAGES)["en"]["failure"];
 
-/** Other people's comments appear within this time. */
 const COMMENT_POLL_MS = 5_000;
 const COMMENT_TEXT_LIMIT = 1000;
 
@@ -95,8 +86,6 @@ export function useBoardComments(organisationId: string, boardId: string): Board
   const [threads, setThreads] = React.useState<readonly MenuBoardCommentThread[]>([]);
   const [error, setError] = React.useState<CommentFailure | null>(null);
   const path = controlPath(organisationId, `menu-boards/${encodeURIComponent(boardId)}/comments`);
-  // A read that began before a change of this person's is older than the
-  // change's answer, so it is dropped.
   const generation = React.useRef(0);
   React.useEffect(() => {
     let current = true;
@@ -115,7 +104,6 @@ export function useBoardComments(organisationId: string, boardId: string): Board
   const apply = async (change: Promise<BoardChangeEnd>): Promise<boolean> => {
     generation.current += 1;
     const changed = await change;
-    // The threads after the change, as this person reads them.
     const read = changed.ok ? await readComments(path) : null;
     generation.current += 1;
     if (read?.ok === true) setThreads(read.threads);
@@ -166,7 +154,6 @@ function commentFailure(code: unknown): CommentFailure {
   }
 }
 
-/** The open threads on each element. */
 function openThreadsByElement(threads: readonly MenuBoardCommentThread[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const thread of threads)
@@ -174,15 +161,9 @@ function openThreadsByElement(threads: readonly MenuBoardCommentThread[]): Map<s
   return counts;
 }
 
-/**
- * A pin at the top right corner of each element with open threads, over the
- * board that the browser drew. The pins follow the drawn boxes, so they fit
- * a fixed layout and the free canvas alike.
- */
 export function CommentPins(props: Readonly<{
   area: React.RefObject<HTMLElement | null>;
   threads: readonly MenuBoardCommentThread[];
-  /** Changes whenever the board may have moved, so the pins measure again. */
   revision: unknown;
   onOpen: (elementId: string) => void;
 }>): React.ReactNode {
@@ -204,8 +185,6 @@ export function CommentPins(props: Readonly<{
       }
       setPins(next);
     };
-    // The board draws its new scale one frame after the area resizes, as
-    // when a person zooms the canvas, so each change measures twice.
     let frame = 0;
     const remeasure = (): void => {
       measure();
@@ -237,7 +216,6 @@ export function CommentPins(props: Readonly<{
   </button>);
 }
 
-/** The threads of one element, in its drawer, with a box for a new one. */
 export function ElementComments(props: Readonly<{
   elementId: string;
   comments: BoardComments;
@@ -264,7 +242,6 @@ export function ElementComments(props: Readonly<{
   </section>;
 }
 
-/** Every open thread of the board, for when no element is selected. */
 export function BoardCommentList(props: Readonly<{
   comments: BoardComments;
   elements: readonly MenuBoardElement[];

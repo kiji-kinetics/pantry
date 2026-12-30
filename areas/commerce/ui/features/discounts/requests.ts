@@ -12,8 +12,6 @@ import {
   readCheckoutProfiles,
 } from "../checkout-profiles/api";
 
-/** The Discounts page's calls to the Platform (Plan 190 phase 3). */
-
 function discountsPath(organisationId: string): string {
   return controlPath(organisationId, "commerce/discounts");
 }
@@ -27,10 +25,6 @@ export async function readDiscounts(
   );
 }
 
-/**
- * The shops whose live checkout page has no field for a code
- * (`design.discountCode` off): there a buyer cannot enter one.
- */
 export async function readShopsWithoutCodeField(
   organisationId: string,
   signal: AbortSignal,
@@ -47,7 +41,6 @@ export async function readShopsWithoutCodeField(
     .map(liveCheckoutName);
 }
 
-/** Makes a discount, or turns off the one that `turnOff` names. */
 export type DiscountChange =
   Readonly<{ draft: ShopDiscountDraft }> | Readonly<{ turnOff: string }>;
 

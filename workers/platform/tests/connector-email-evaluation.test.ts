@@ -215,12 +215,6 @@ async function sendOnlyConnectionTest(): Promise<void> {
   expect(credentialMocks.resolveGmailAccessToken).not.toHaveBeenCalled();
 }
 
-/**
- * An expired refresh token answers 400 on every retry, so deferring hourly
- * would leave the mailbox unattended while looking merely quiet. A 503 might
- * succeed next hour, so it must not pause and demand human attention. The
- * distinction is the whole point of classifying the failure.
- */
 async function authorizationExpiryTest(): Promise<void> {
   const expired = await accessFailure("expired", {
     code: "provider_oauth_exchange_failed",
@@ -238,7 +232,6 @@ async function authorizationExpiryTest(): Promise<void> {
       reasonCode: "connector_email_authorization_expired",
     },
   });
-  // The cursor is untouched, so reconnecting catches up on the outage.
   expect(expired.acceptedHistoryId).toBe("1000");
 
   const transient = await accessFailure("transient", {
@@ -288,13 +281,6 @@ async function accessFailure(
   };
 }
 
-/**
- * Every admission-time limit, each proven to stop processing and name itself.
- * The order matters and is asserted implicitly: budget before rate, rate
- * before size, size before Case count. A pause that misnamed its cause would
- * send the operator to the wrong control, so each reason carries the observed
- * value and the limit it crossed.
- */
 async function admissionLimitMatrixTest(): Promise<void> {
   const hourly = await pauseFor({
     slug: "hourly",
@@ -364,8 +350,6 @@ async function pauseFor(
     });
   }
   if (input.admitted !== undefined) {
-    // Earlier emails that are still in progress: each was admitted, and its
-    // reply turn waits, as the evaluation queues it.
     const admitted = Array.from({ length: input.admitted }, (_, index) => ({
       providerMessageId: `prior-${index}`,
       threadId: `prior-thread-${index}`,
@@ -413,20 +397,11 @@ async function pauseFor(
   });
   expect(outcome.kind).toBe("paused");
 
-  // A pause never advances the cursor: the message stays in Gmail, unread by
-  // any agent, until the operator resumes.
   expect(readEmailRuntime(storage.sql)?.acceptedHistoryId).toBe("1000");
   const processing = readEmailRuntime(storage.sql)?.processing;
   return processing?.kind === "paused" ? processing.reason : null;
 }
 
-/**
- * Gmail retains history for a bounded window. Once the stored cursor falls
- * outside it, Pantry cannot know what it missed, so the mailbox degrades and
- * stops rather than silently resuming from "now" — resuming would skip mail
- * the operator believes was processed, which is the one failure this design
- * refuses to hide.
- */
 async function cursorExpiryTest(): Promise<void> {
   const fixture = await createFixture("expiry");
   const storage = fakeStorage();
@@ -461,8 +436,6 @@ async function cursorExpiryTest(): Promise<void> {
     reason: "gmail_history_expired",
   });
 
-  // The account carries the reason so the Portal can explain it, and the
-  // cursor is left untouched rather than jumped forward.
   const account = await fixture.env.DB.prepare(
     `SELECT lifecycle, lifecycle_reason_code AS reasonCode
        FROM integration_account WHERE integration_account_id = ?`,

@@ -1,12 +1,3 @@
-// Plan 77 step 3, Japan export shipping as a built-in plugin: the Japan
-// cookie shop ships to Singapore, and the plugin list names the plugin that
-// does it. Ken pays for two boxes. The preview of a pause names the shipping
-// step that stops. While the plugin is paused, the shipping storefront
-// sells nothing: its catalog is gone, and Mei, who filled her cart before
-// the pause, cannot check out. Ken's order and shipment stay, and the tea
-// counter still sells for pickup. After a resume, Mei pays. Set
-// JAPAN_EXPORT_PAUSE_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -42,14 +33,12 @@ async function japanExportPause(): Promise<void> {
       contributions: { routes: [], pipelineSteps: ["shipping"] },
     });
 
-    // 1. Ken pays for two boxes to Singapore.
     const ken = await ParcelBuyer.start(buyer, "export_ken");
     const quoted = await ken.quote();
     if (quoted.outcome !== "quoted") throw new Error("Ken has no quote");
     const placed = await ken.pay(quoted.checkout);
     if (placed.state !== "placed") throw new Error("Ken has no order");
 
-    // 2. Mei fills her cart; then staff preview and pause the plugin.
     const mei = await ParcelBuyer.start(buyer, "export_mei");
     const cart = await mei.prepare();
     const preview = await required(
@@ -65,7 +54,6 @@ async function japanExportPause(): Promise<void> {
       outcome: "applied",
     });
 
-    // 3. The shipping storefront sells nothing.
     const meiToken = await ParcelBuyer.start(buyer, "export_mei_again");
     const closedCatalog = await meiToken.catalogStatus();
     const refused = await mei.checkout(cart);
@@ -77,7 +65,6 @@ async function japanExportPause(): Promise<void> {
       },
     });
 
-    // 4. Ken's order and shipment stay; the tea counter still sells.
     const shipments = await staff.shipmentsOf(placed.orderId);
     expect(shipments).toHaveLength(1);
     const tea = await (
@@ -85,7 +72,6 @@ async function japanExportPause(): Promise<void> {
     ).buyLines([catalogLine(SMALL_SENCHA)]);
     expect(tea).toMatch(/^order_/);
 
-    // 5. After a resume, Mei pays.
     expect(await staff.resume(before.revision + 1)).toMatchObject({
       outcome: "applied",
     });

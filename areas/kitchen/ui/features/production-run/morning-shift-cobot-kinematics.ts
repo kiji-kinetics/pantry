@@ -21,7 +21,6 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-/** The espresso arm's wrist IK with a wrist roll, rounded to 1 mrad. */
 function solveAnalyticalFr10Ik(
   targetTool: readonly [number, number, number],
   baseZUp: readonly [number, number, number],
@@ -150,7 +149,6 @@ export function computeCobotKinematicsAndDynamics(
     });
   }
 
-  // Pan & cold-carrier MuJoCo cell (`tea-pan-cell` / `cold-rack-cell`)
   const motion =
     frame !== null
       ? frame.purpose === "admission" || frame.purpose === "removal"
@@ -218,11 +216,6 @@ function roundedPose(
   ];
 }
 
-/**
- * The state of a beverage arm at a tool point: its joints, its rounded pose,
- * and a shoulder torque estimate in which the wrist roll costs
- * `rollTorqueNm` per radian.
- */
 function armState(
   tcp: readonly [number, number, number],
   baseZUp: readonly [number, number, number],
@@ -255,7 +248,6 @@ function armState(
   };
 }
 
-/** The brew tasks of one beverage workflow at `timeUs`. */
 function brewTasks(
   logistics: LogisticsView,
   timeUs: number,

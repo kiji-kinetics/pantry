@@ -73,26 +73,12 @@ import {
   effectEvidence,
 } from "./pi-sdk-effect-support";
 
-/**
- * The acceptance journey of the Case execution view (Plan 42J, B2). One Case
- * holds every step: two assignments side by side, a third that was given what
- * both proposed, its proposal, an approval wait, one governed effect, an
- * attempt that was interrupted and tried again, and Actors replaced before
- * the outcome is delivered. The owner reads every record in the open, and a
- * member without the Case read gets the answer of a missing Case. The
- * artifact is output/plan-42j/execution-journey.json.
- */
 const COMBINED_WORKFLOW = "combined-inventory";
 const STABLE_IDENTITY = `${ORGANISATION_ID}:cue:commerce:combined-inventory-1`;
 const COORDINATOR_MARK = "COMBINED-CASE-COORDINATOR";
 const SPECIALIST_MARK = "COMBINED-CASE-SPECIALIST";
 const COMBINED_MARK = "COMBINED-CASE-PROPOSAL";
 
-/**
- * The model of the combined Case. Each of the three Sessions names itself in
- * its objective. The two that run side by side answer with one observation.
- * The third reads the catalog and proposes the listing for approval.
- */
 class CombinedProvider {
   readonly requests: Record<string, unknown>[] = [];
   readonly combined: Record<string, unknown>[] = [];
@@ -164,8 +150,6 @@ it(
 );
 
 async function caseExecutionJourney(test: TestContext): Promise<void> {
-  // A member with the viewer role holds no Case read. The account attach of
-  // the fixture admits this person before the role exists.
   const outsider = await commerceClient(
     `execution-viewer-${crypto.randomUUID()}`,
   );
@@ -204,8 +188,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     "listing",
   );
   const now = Date.now();
-  // An inventory cue of this organisation, as the lab has it. The cue engine
-  // acts for this subscription.
   const channel = parseChannelId(CHANNEL_ID);
   const thread = parseThreadKey(`slack:${WORKSPACE_ID}:${CHANNEL_ID}:channel`);
   if (!channel.ok || !thread.ok) throw new Error("Cue destination invalid");
@@ -228,8 +210,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     organisationId: ORGANISATION_ID,
     now,
   });
-  // This workflow may read the Case and the catalog and may propose an
-  // action. A person still approves it.
   const workflow = {
     kind: "workflow",
     workflowKind: "cue_subscription",
@@ -292,8 +272,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     `connector_slack_${fixture.selectedIntegrationAccountId}`,
   );
   if (!connectorId.ok) throw new Error(connectorId.error.code);
-  // One delivery of the cue's command. Each delivery names the same trigger,
-  // as a queue retry does.
   const deliver = async () =>
     processTwoSessionDirectCaseCommand(env, {
       scope: await requireOrganisationExecutionScope(env, ORGANISATION_ID),
@@ -325,10 +303,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
       },
     });
 
-  // The first delivery runs the two assignments side by side and starts the
-  // third. The third Session's script reads the catalog, and that read gets
-  // no answer. The Session's instance is lost during the read, and the
-  // delivery ends with it. No model request is open then.
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: ORGANISATION_ID,
@@ -345,11 +319,7 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   await runInDurableObject(stopped.actor, abortActor).catch(ignoreLostActor);
   const stoppedDelivery = await delivery;
   expect(stoppedDelivery).not.toMatchObject({ result: { ok: true } });
-  // Each of the two side-by-side Sessions delivered its own message.
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
-  // The Session's next instance resumes the turn under a new attempt. The
-  // read runs again, and the turn proposes the listing and ends. The
-  // proposal posts the notice that it waits for approval.
   const turnId = `turn_trigger_${identities.value.digest}_combined`;
   await expect
     .poll(resumedTurnState.bind(null, stopped.sessionId, turnId), {
@@ -359,15 +329,12 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     .toEqual({ ok: true, value: { kind: "present", state: "complete" } });
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(3);
   expect(JSON.stringify(slack.messages)).toContain(APPROVAL_NOTICE);
-  // The next delivery gives the completed turn to the Case: the third
-  // Session's message is delivered and its assignment ends.
   const finished = await deliver();
   expect(finished).toMatchObject({
     ok: true,
     value: { kind: "duplicate_trigger", caseId },
   });
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(4);
-  // One more delivery adds no message and no model request.
   const modelRequests = provider.requests.length;
   expect(await deliver()).toMatchObject({
     ok: true,
@@ -375,7 +342,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   });
   expect(slack.visibleMessageCount()).toBe(4);
   expect(provider.requests).toHaveLength(modelRequests);
-  // The third Session was given what the other two proposed.
   expect(JSON.stringify(provider.combined[0])).toContain(
     "COORDINATOR_OBSERVATION",
   );
@@ -390,8 +356,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   });
   if (!action.ok) throw new Error(action.error.code);
   expect(action.value.caseId).toBe(caseId);
-  // The action waits for a person. Nothing runs before the approval, and the
-  // owner reads the wait as a wait: no decision and no effect that ran.
   const beforeApproval = await postControl(
     session,
     `/${nonce}/execute`,
@@ -434,9 +398,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     grant,
   );
   expect(approved.status, await approved.clone().text()).toBe(200);
-  // The provider applies the effect and its answer is lost. The Case's
-  // instance and the Organisation's instance are then replaced, before the
-  // outcome is delivered. The same command sent again settles one effect.
   const lost = await postControl(
     session,
     `/${nonce}/execute`,
@@ -472,15 +433,11 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   });
   const provided = await effectEvidence();
   expect(provided).toMatchObject({ mutations: 1, receiptReads: 1 });
-  // The outcome updates the one card; the thread gets no new message.
   await expect
     .poll(() => JSON.stringify(slack.messages), { timeout: 15_000 })
     .toContain("Kiji Pantry made the change.");
   expect(slack.visibleMessageCount()).toBe(4);
 
-  // The Case's execution, read on the control plane by the owner. The Case
-  // came from a cue, which belongs to the whole Organisation, so the owner
-  // reads every record of it, with no seat in its Project (Plan 27C).
   const canonical = await caseActor.value.inspect();
   if (!canonical.ok) throw new Error(canonical.error.code);
   const toolResults = [];
@@ -508,7 +465,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     ),
   ).toEqual(["completed", "completed", "completed"]);
   expect(toolResults).toHaveLength(4);
-  // Three turns ran under four attempts: the third turn has two.
   const execution = await verifyCommerceExecution({
     organisationId: ORGANISATION_ID,
     session,
@@ -525,9 +481,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     caseId,
   });
   const full = await readCaseExecution(ORGANISATION_ID, session, caseId, 100);
-  // The attempts of the third turn are the runtimes of its Session's
-  // journal: the first was interrupted at the recovery that fenced it, and
-  // the second ended.
   const thirdActor = (await sessionOf(stopped.sessionId)).actor;
   const journal = await runInDurableObject(thirdActor, readCanonicalRuntimes);
   const attempts = openNodes(full, "attempt").filter(
@@ -546,10 +499,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     [1, "interrupted"],
     [2, "ended"],
   ]);
-  // Each tool operation names the attempt that accepted its call and the one
-  // that accepted its result, as the Session's history holds them. The first
-  // attempt stopped during the catalog read: the second attempt accepted
-  // that call's result and made the proposal call.
   const tools = openNodes(full, "tool_operation").filter(
     (tool) => tool.sessionId === stopped.sessionId,
   );
@@ -568,7 +517,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     ["codemode", 1, 2],
     ["commerce_propose_action", 2, 2],
   ]);
-  // The proposal hangs from the tool call of the second attempt.
   const proposing = tools.filter((tool) =>
     full.edges.some(
       (edge) => edge.from === tool.nodeId && edge.basis === "tool_call",
@@ -577,8 +525,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   expect(proposing).toMatchObject([
     { tool: "commerce_propose_action", generation: 2, settledGeneration: 2 },
   ]);
-  // The approval wait moved from waiting to approved, with the times of the
-  // Case's own record. One effect is settled, with the provider's receipt.
   const wait = canonical.value.commerceApprovals[0];
   if (wait?.kind !== "decided") throw new Error("Expected a decided wait");
   const approval = openNodes(full, "approval");
@@ -591,8 +537,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
     },
   ]);
   const effects = openNodes(full, "effect");
-  // One effect is settled. It carries the receipt that the commerce
-  // provider committed.
   expect(effects).toMatchObject([{ actionId: nonce, state: "confirmed" }]);
   if (
     !isRecord(provided) ||
@@ -607,15 +551,11 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
   expect(deliveries.map((delivery) => delivery.state)).toEqual(
     deliveries.map(() => "delivered"),
   );
-  // After the Session's instance and the Case's instance are replaced, the
-  // owner reads the same projection.
   await evictDurableObject(thirdActor);
   await evictDurableObject(caseActor.value);
   expect(
     await readCaseExecution(ORGANISATION_ID, session, caseId, 100),
   ).toEqual(full);
-  // A member without the Case read gets the answer of a missing Case, for
-  // the projection, for a node of it and for the list.
   const firstNode = full.nodes[0];
   if (firstNode === undefined) throw new Error("No node");
   const denied = await verifyExecutionHidden(
@@ -708,7 +648,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
         list: lists.outsider.status,
       },
     },
-    // Each link that the records do not hold, as the read names it.
     absentLinks: full.limitations.map((limitation) => ({
       limitation,
       reason: ABSENT_LINKS[limitation] ?? "not explained",
@@ -729,7 +668,6 @@ async function caseExecutionJourney(test: TestContext): Promise<void> {
 const OUTSIDER_PERSON = "person_execution_journey_viewer";
 const APPROVAL_NOTICE = "Nothing changes until an owner or admin approves it.";
 
-/** Why the records hold no link, for each limitation this Case shows. */
 const ABSENT_LINKS: Readonly<Record<string, string>> = {
   effect_attempts_unrecorded:
     "The action ledger keeps the latest state of an effect. The lost try and the try that settled it are one record.",
@@ -747,11 +685,6 @@ function threw(error: unknown) {
 
 function ignoreLostActor(): void {}
 
-/**
- * The state of the turn in the Session's present instance. The lost instance
- * broke its stub, so each read takes a new one. The read also runs the
- * Session's alarm when one is due, as the runtime does.
- */
 async function resumedTurnState(sessionId: string, turnId: string) {
   const session = await sessionOf(sessionId);
   await runDurableObjectAlarm(session.actor);
@@ -779,7 +712,6 @@ async function sessionOf(raw: string) {
   return { sessionId: sessionId.value, actor: actor.value };
 }
 
-/** The Session of the one assignment of the Case that runs now. */
 async function runningSession(caseId: CaseId) {
   const caseActor = await resolveActiveCaseActor({
     env,

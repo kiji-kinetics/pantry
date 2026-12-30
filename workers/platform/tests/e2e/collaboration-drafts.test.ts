@@ -94,17 +94,8 @@ it(
   pointerAnchorJourney,
 );
 
-/** The owner's open tabs of the menu. The room sends an edit to each in turn. */
 const OWNER_TABS = 10;
 
-/**
- * The editor's agent renames the shared menu while the owner has the menu open
- * in several tabs. The room writes the edit and sends it to each tab, and then
- * checks the agent's person again. The editor loses the membership when the
- * first tab gets the edit. The edit stays: each tab and the stored draft show
- * it. The agent's result says only that the edit is stored, with no menu text,
- * and the same edit again is refused before the room reads its receipt.
- */
 async function storedAfterAccessEndedJourney({
   task,
 }: TestContext): Promise<void> {
@@ -135,7 +126,6 @@ async function storedAfterAccessEndedJourney({
         scenario.editor.identity.userId,
       ),
     );
-    // The change of the operation `menu_draft.edit`, as its step sends it.
     const edit = {
       organisationId: scenario.organisationId,
       change: {
@@ -176,17 +166,9 @@ async function storedAfterAccessEndedJourney({
   }
 }
 
-/** Rounds of typing at the start of the body, and the characters of each. */
 const LONG_HISTORY_ROUNDS = 6;
 const LONG_HISTORY_ROUND_CHARACTERS = 8_000;
 
-/**
- * The owner writes a long email body one character at a time at its start,
- * in six accepted updates, so the stored draft grows past 256 KiB while the
- * body stays inside its 50,000 characters. Then the editor opens the draft
- * with an empty document: the sync sends the whole stored state, and the
- * editor reads the same body.
- */
 async function longEmailHistoryJourney({ task }: TestContext): Promise<void> {
   const scenario = await installCollaborationScenario("email-history");
   const ownerSocket = await openSocket(
@@ -260,7 +242,6 @@ async function longEmailHistoryJourney({ task }: TestContext): Promise<void> {
   }
 }
 
-/** The answer to a sync request: the sync, a failure, or a closed socket. */
 function firstEmailSyncOutcome(
   socket: WebSocket,
   document: EmailDraftDoc,
@@ -437,8 +418,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       )
       .bind(Date.now(), scenario.organisationId)
       .run();
-    // A change of an operation (FND-12), as the gate sends it to the room:
-    // a list of passages, the key of the call and the person who asked.
     const editRequest = emailChange(scenario, "email-agent-operation", [
       { field: "subject", oldText: "Friday", newText: "Weekend" },
     ]);
@@ -447,8 +426,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       editorSocket,
       isEmailBroadcast,
     );
-    // The room checks the person again: someone who is no member changes
-    // nothing.
     const outsider = await createControlClient(
       "collaboration-email-outsider",
       "email Outsider",
@@ -475,8 +452,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       preview: "Order for Saturday pickup",
       body: "Fresh pastries are ready.",
     });
-    // The same call again, with the key of the first run, writes nothing and
-    // has the answer of that run.
     await expect(
       scenario.organisation.changeEmailDraft(editRequest),
     ).resolves.toEqual(edited);
@@ -485,8 +460,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
       preview: "Order for Saturday pickup",
       body: "Fresh pastries are ready.",
     });
-    // A list with one passage that the draft does not hold makes none of
-    // its changes, and names that change.
     await expect(
       scenario.organisation.changeEmailDraft(
         emailChange(scenario, "email-agent-half", [
@@ -519,9 +492,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
         },
       },
     });
-    // The record of a change outlives the Actor in memory: after a restart,
-    // the undo of the first change gives the subject back, and the later
-    // changes of the two agents stay. A second undo has the first answer.
     await evictDurableObject(scenario.organisation);
     const restored = await requireActiveOrganisationActor({
       env,
@@ -565,11 +535,6 @@ async function emailDraftJourney({ task }: TestContext): Promise<void> {
   }
 }
 
-/**
- * The record of a change answers an undo for 7 days. Eight days later the
- * undo finds no record, and the next change deletes the old record and keeps
- * its own. Only the latest review snapshot stays.
- */
 async function recordRetentionSteps(
   scenario: CollaborationScenario,
   firstEditId: string,
@@ -795,7 +760,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
     applyMenuUpdate(editorDoc, editorSync.missingUpdate);
     const silentSync = await requestMenuSync(silent, silentDoc);
 
-    // An open room keeps one sweep due, and the Organisation's alarm holds it.
     const opened = await runInDurableObject(
       scenario.organisation,
       readSocketSweep,
@@ -817,7 +781,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
     );
     await selected;
 
-    // The Organisation leaves memory. Its sockets stay open.
     await evictDurableObject(scenario.organisation);
     expect([owner, editor, silent].map(socketState)).toEqual([
       WebSocket.OPEN,
@@ -826,7 +789,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
     ]);
     await expectPong(editor);
 
-    // The first edit after the wake reaches the other editor.
     const broadcast = nextMenuMessage(editor, isMenuBroadcast);
     await submitMenuUpdate(
       owner,
@@ -849,7 +811,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
       order: 1,
     });
 
-    // Presence after the wake comes from the socket attachments.
     const restored = nextMenuMessage(editor, (message) =>
       hasPointer(message, ownerSync.sessionId),
     );
@@ -866,8 +827,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
       pointer: { position: { x: 0.5, y: 0.25 } },
     });
 
-    // While the room sleeps, the editor loses access and the second owner tab
-    // stops sending. The sweep closes both and keeps the answering owner.
     await evictDurableObject(scenario.organisation);
     await revokeMembership(
       scenario.organisationId,
@@ -904,7 +863,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
     );
     expect(swept.dueAt).toBeGreaterThan(Date.now() + 290_000);
 
-    // With no socket open, the next sweep ends the sweeps.
     await closeSocket(owner);
     await runInDurableObject(scenario.organisation, dueSocketSweepNow);
     await runArmedAlarm(scenario.organisation);
@@ -919,16 +877,6 @@ async function menuRoomHibernationJourney(): Promise<void> {
   }
 }
 
-/**
- * The owner moves a pointer over the shared menu, which the editor has open
- * in two tabs. A moving pointer refreshes presence many times a second, so
- * the room reuses each peer's last access check for ten seconds and reads D1
- * again only after that. The editor loses the membership. A sync from one
- * editor tab is refused at once, with no menu content. The owner's next
- * pointer frames still reach the other editor tab, which proves that they
- * checked nothing in D1. The first frame after the ten seconds refuses that
- * tab, and the owner then sees only itself.
- */
 async function presenceAccessReuseJourney({
   task,
 }: TestContext): Promise<void> {
@@ -943,7 +891,6 @@ async function presenceAccessReuseJourney({
   try {
     const ownerSync = await requestMenuSync(owner, ownerDoc);
     await requestMenuSync(contentTab, contentDoc);
-    // The last live check of the presence tab is its sync.
     await requestMenuSync(presenceTab, presenceDoc);
     const checkedAt = Date.now();
     await revokeMembership(
@@ -1029,18 +976,6 @@ async function presenceAccessReuseJourney({
   }
 }
 
-/**
- * Three pages have the Costs workbook open (Plan 111). The owner's page is
- * of the release that sends the cell under the pointer. The first tab of the
- * editor is of the release that only reads it. The second tab of the editor
- * is of a bundle from before both: it refuses a pointer with a third key, so
- * the room must send it none. Each page keeps its socket, each newer page
- * sees the cell of the owner's pointer, and the old page sees the pointers
- * that name no cell. A cell key that is too long ends only its own socket.
- * Then the owner and the editor move their pointers for twelve seconds: the
- * room reads D1 for its scope and for each socket at most one time in ten
- * seconds, not one time for each frame.
- */
 async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
   const scenario = await installCollaborationScenario("pointer-anchor");
   const meter = new WriteMeter();
@@ -1070,18 +1005,15 @@ async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
     const oldSync = await oldPage.sync();
     await longKey.sync();
 
-    // 1. The owner's pointer is over a price cell.
     const cell = "product:prod_croissant:price";
     owner.sendPointer({ x: 0.25, y: 0.5 }, cell);
     await expect
       .poll(() => pointerOf(editor, ownerSync.sessionId))
       .toMatchObject({ position: { x: 0.25, y: 0.5 }, anchor: cell });
-    // The old page gets the same people, and no pointer that names a cell.
     await expect.poll(() => oldPage.participants.length).toBe(4);
     expect(pointerOf(oldPage, ownerSync.sessionId)).toBeNull();
     expect(oldFrames.join("")).not.toContain('"anchor"');
 
-    // 2. The owner's pointer leaves the cells: each page sees it.
     owner.sendPointer({ x: 0.4, y: 0.6 });
     await expect
       .poll(() => pointerOf(oldPage, ownerSync.sessionId))
@@ -1090,7 +1022,6 @@ async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
       Object.keys(pointerOf(oldPage, ownerSync.sessionId) as object).sort(),
     ).toEqual(["position", "updatedAt"]);
 
-    // 3. The old page's own pointer reaches the newer pages.
     oldPage.sendPointer({ x: 0.1, y: 0.2 });
     await expect
       .poll(() => pointerOf(owner, oldSync.sessionId))
@@ -1098,14 +1029,12 @@ async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
     expect(oldPage.failures).toEqual([]);
     expect(oldSocket.readyState).toBe(WebSocket.OPEN);
 
-    // 4. A key of 257 characters is no cell key: only that socket ends.
     const refused = nextCloseCode(longKey.socket);
     longKey.sendPointer({ x: 0.5, y: 0.5 }, "k".repeat(257));
     await refused;
     expect(longKey.failures).toEqual(["invalid_message"]);
     await expect.poll(() => owner.participants.length).toBe(3);
 
-    // 5. Twelve seconds of two moving pointers, one frame each 100 ms.
     const before = meter.d1Statements();
     const startedAt = Date.now();
     let frames = 0;
@@ -1120,8 +1049,6 @@ async function pointerAnchorJourney({ task }: TestContext): Promise<void> {
       .poll(() => pointerOf(editor, ownerSync.sessionId))
       .toMatchObject({ anchor: cell });
     const statements = meter.d1Statements() - before;
-    // Three sockets and one scope, checked at most two times in 12 s. A
-    // check of a socket is five statements, as is a check of the scope.
     expect(
       statements,
       `D1 statements for ${frames} pointer frames`,
@@ -1175,8 +1102,6 @@ async function readSocketSweep(
   };
 }
 
-// The time that passes while a client stays silent: its last message becomes
-// old, and it never pinged. The sweep then sees it as lost.
 async function ageSocket(
   sessionId: string,
   _instance: OrganisationDO,
@@ -1518,11 +1443,6 @@ function menuSnapshotUrl(organisationId: OrganisationId): string {
   return `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/collaboration/menu-draft`;
 }
 
-/**
- * Two agents of one person change different fields at the same time. The
- * room makes one change after the other, so both stay, and an open page sees
- * each agent by its name while its change runs.
- */
 async function concurrentEmailAgents(
   scenario: CollaborationScenario,
   socket: WebSocket,
@@ -1577,7 +1497,6 @@ type EmailPassage = Readonly<{
   newText: string;
 }>;
 
-/** One change of the email draft as the gate of an operation sends it. */
 function emailChange(
   scenario: CollaborationScenario,
   key: string,
@@ -1594,7 +1513,6 @@ function emailChange(
   };
 }
 
-/** The stored draft holds these fields now. */
 async function expectEmailDraft(
   organisation: Pick<DurableObjectStub<OrganisationDO>, "readEmailDraft">,
   scenario: CollaborationScenario,

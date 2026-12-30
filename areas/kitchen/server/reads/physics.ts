@@ -24,15 +24,12 @@ import {
 } from "../simulation/jobs";
 
 const JOBS = 20;
-/** The robot cells that one job can have. */
 const CELLS = 16;
 const FILES = 20;
-/** One physics step is 2 ms of the run. */
 const STEPS_PER_SECOND = 500;
 
 const JOB = {
   jobId: RECORD_ID,
-  /** The recipe, the floor or the example that the job checked. */
   checked: Type.Object({
     kind: oneOf(["preset", "workflow", "layout"]),
     id: RECORD_ID,
@@ -46,7 +43,6 @@ const JOB = {
     "cancelled",
     "expired",
   ]),
-  /** How the run itself ended, such as `completed` or `blocked`. */
   result: orNull(writtenText("pantry", 80)),
   fault: orNull(CODE_WORD),
   failedTask: orNull(writtenText("pantry", 200)),
@@ -55,7 +51,6 @@ const JOB = {
   endedAt: orNull(ISO_TIME),
 };
 
-/** A job as it is now. A lost job reads as expired, and its row stays. */
 function jobOf(row: SimulationJobRow, now: number) {
   const state = simulationJobStateAt(row, now);
   return {
@@ -75,7 +70,6 @@ function jobOf(row: SimulationJobRow, now: number) {
   };
 }
 
-/** The robot checks that ran on the server. */
 export const physicsJobsRead = defineRead({
   id: "physics_jobs.read",
   title: { en: "Robot checks", ja: "ロボットの物理検証" },
@@ -106,7 +100,6 @@ export const physicsJobsRead = defineRead({
   },
 });
 
-/** What one robot check recorded, as facts about its files. */
 export const physicsRecordingRead = defineRead({
   id: "physics_recording.read",
   title: { en: "Recording of a robot check", ja: "ロボット検証の記録" },
@@ -193,7 +186,6 @@ export const physicsRecordingRead = defineRead({
   },
 });
 
-/** The robot cell of a stored scene: its id and the kind of its station. */
 function cellOf(
   scene: unknown,
 ): readonly Readonly<{ cellId: string; fixture: string }>[] {

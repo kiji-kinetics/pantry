@@ -87,12 +87,6 @@ export class CommerceSnapshotReader {
     }));
   }
 
-  /**
-   * The snapshot that a command plans against: the catalog as `readSnapshot`
-   * gives it, and the orders, payments, fulfillments and shipments read only
-   * when a planner asks for them (`withCommandHistory`). A command's cost
-   * does not grow with the merchant's sales.
-   */
   readCommandSnapshot(
     merchantId: string,
   ): CommerceMerchantSnapshotV1 | undefined {
@@ -108,7 +102,6 @@ export class CommerceSnapshotReader {
     };
   }
 
-  /** The merchant revision that a command names, without any record. */
   readMerchantRevision(
     merchantId: string,
   ): CommerceMerchantRevisionV1 | undefined {
@@ -124,7 +117,6 @@ export class CommerceSnapshotReader {
         };
   }
 
-  /** The catalog of the snapshot, without the order history. */
   readCatalog(merchantId: string) {
     const read = this.#catalog(merchantId);
     return read === undefined
@@ -136,7 +128,6 @@ export class CommerceSnapshotReader {
         };
   }
 
-  /** The snapshot with no history, and its catalog resources alone. */
   #catalog(merchantId: string) {
     const snapshot = this.#snapshot(merchantId, () => ({
       orders: [],
@@ -228,7 +219,6 @@ export class CommerceSnapshotReader {
     );
   }
 
-  /** The sell-outs of one location (Plan 106); undefined for an unknown merchant or location. */
   readSellOutReport(
     merchantId: string,
     query: SellOutQuery,

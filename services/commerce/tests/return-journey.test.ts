@@ -1,7 +1,3 @@
-// Plan 76A step 2C: a buyer returns part of a collected order; staff
-// authorize, receive, restock, refund with a restocking fee and close the
-// return. Set RETURN_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type {
   AuthorizeCommerceReturnV1,
   ReceiveCommerceReturnV1,
@@ -45,7 +41,6 @@ async function returnPartOfAnOrder(): Promise<void> {
     const staff = new ReturnStaff(admin);
     await staff.createTea();
 
-    // Lin buys three small tins and one large tin, and collects them.
     const lin = await Buyer.start(buyer, "lin");
     const orderId = await lin.buyLines([
       { ...catalogLine("variant_tea_small_sencha"), quantity: 3 },
@@ -70,7 +65,6 @@ async function returnPartOfAnOrder(): Promise<void> {
     const small = await staff.lineId(orderId, "TEA-S-SENCHA");
     const large = await staff.lineId(orderId, "TEA-L-SENCHA");
 
-    // Lin asks, with the order link, to return two small tins and the large.
     const requested = await required(
       buyer.requestReturn(
         merchantId,
@@ -92,7 +86,6 @@ async function returnPartOfAnOrder(): Promise<void> {
       requestedBy: "buyer",
       lifecycle: { state: "requested" },
     });
-    // The same request again returns the same return.
     const repeated = await required(
       buyer.requestReturn(
         merchantId,
@@ -110,7 +103,6 @@ async function returnPartOfAnOrder(): Promise<void> {
       ),
     );
     expect(repeated.id).toBe(requested.id);
-    // Lin cannot return more small tins than remain unreturned.
     expect(
       rejectionOf(
         await buyer.requestReturn(
@@ -126,7 +118,6 @@ async function returnPartOfAnOrder(): Promise<void> {
         ),
       ),
     ).toMatchObject({ field: "return.lines.quantity" });
-    // A request after the thirty-day window is refused.
     clock = "2026-09-14T10:00:01.000Z";
     expect(
       await staff.requestReturn("return_late", orderId, [
@@ -135,7 +126,6 @@ async function returnPartOfAnOrder(): Promise<void> {
     ).toMatchObject(rejectedWith({ field: "return.window" }));
     clock = NOW;
 
-    // Staff authorize the dented tins and reject the change of mind.
     expect(
       await staff.authorize(requested.id, 1, [
         { orderLineId: small, decision: "authorized" },
@@ -145,7 +135,6 @@ async function returnPartOfAnOrder(): Promise<void> {
       outcome: "applied",
       receipt: { commandKind: "authorize_return", resource: { revision: 2 } },
     });
-    // The receipt must name exactly the authorized lines.
     expect(
       await staff.receive(requested.id, 2, [
         { orderLineId: small, disposition: "restock" },
@@ -160,14 +149,11 @@ async function returnPartOfAnOrder(): Promise<void> {
       outcome: "applied",
       receipt: { commandKind: "receive_return" },
     });
-    // Both restocked tins are on hand again.
     expect(await staff.stock()).toBe(40 - 4 + 2);
 
-    // Staff refund the two tins less a 200 yen restocking fee, with tax.
     const refund = await staff.refund(orderId, small, 2 * 1_200 - 200, 220);
     expect(refund).toMatchObject({ outcome: "applied" });
     const refundAttemptId = "refund_return_lin";
-    // A return cannot close on a refund that does not exist.
     expect(await staff.close(requested.id, 3, "refund_missing")).toMatchObject(
       rejectedWith({ code: "resource_not_found" }),
     );
@@ -176,7 +162,6 @@ async function returnPartOfAnOrder(): Promise<void> {
       receipt: { commandKind: "close_return", resource: { revision: 4 } },
     });
 
-    // The last small tin can still be returned, once.
     expect(
       await staff.requestReturn("return_last", orderId, [
         returnLine(small, 1, "One more dent"),
@@ -190,12 +175,10 @@ async function returnPartOfAnOrder(): Promise<void> {
     await staff.authorize("return_last", 1, [
       { orderLineId: small, decision: "authorized" },
     ]);
-    // Damaged on arrival: no stock comes back.
     await staff.receive("return_last", 2, [
       { orderLineId: small, disposition: "damage" },
     ]);
     expect(await staff.stock()).toBe(40 - 4 + 2);
-    // One refund settles one return only.
     expect(await staff.close("return_last", 3, refundAttemptId)).toMatchObject(
       rejectedWith({ field: "return.refund.used" }),
     );
@@ -280,7 +263,6 @@ class ReturnStaff extends StaffDesk {
       : undefined;
   }
 
-  /** Staff hand over a paid pickup order: ready, then collected. */
   async collect(orderId: string): Promise<void> {
     for (const step of ["ready", "complete"] as const) {
       const resources = await this.snapshot();

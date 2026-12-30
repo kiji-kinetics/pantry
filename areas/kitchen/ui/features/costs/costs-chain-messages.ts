@@ -1,10 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the chain strip of Costs & margins (Plan 109): the four stages
- * from the ingredients to the profit, and the views of each stage. Money comes
- * from the formatters of `@kiji-kinetics/ui/formatting`.
- */
 export const COSTS_CHAIN_MESSAGES = defineMessages({
   en: {
     label: "From ingredients to profit",

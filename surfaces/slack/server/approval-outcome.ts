@@ -17,7 +17,6 @@ import type { OperationCardStep } from "./operation-card";
 
 type ConnectorEnv = OrganisationPlacementBindings & Pick<Env, "CONNECTOR">;
 
-/** The Connector of the thread that an agent works in. */
 async function threadConnector(
   env: ConnectorEnv,
   scope: OrganisationExecutionScope,
@@ -44,12 +43,6 @@ async function threadConnector(
   };
 }
 
-/**
- * Tell the agent of a Slack thread what happened to the card of a change that
- * it proposed there: the Connector queues one turn for the person who asked.
- * It answers `none` when the proposing turn kept no command, as for a
- * proposal that predates this follow-up.
- */
 export function startSlackApprovalFollowUp(
   env: ConnectorEnv,
   scope: OrganisationExecutionScope,
@@ -69,11 +62,6 @@ type ThreadFollowUp = Readonly<{
   text: string;
 }>;
 
-/**
- * Tell the agent of a Slack thread that an event happened which the thread
- * watches (FND-12). Each event starts its own turn from the command that the
- * watch kept.
- */
 export function startSlackEventWake(
   env: ConnectorEnv,
   scope: OrganisationExecutionScope,
@@ -122,10 +110,6 @@ async function startKeptCommand(
   return released.value.kind === "not_kept" ? "none" : "started";
 }
 
-/**
- * Shows the state of now on the card of an operation in its thread (FND-12):
- * its end, or its new values. It does nothing when no thread asked.
- */
 export async function updateSlackOperationCard(
   env: ConnectorEnv,
   scope: OrganisationExecutionScope,
@@ -143,7 +127,6 @@ export async function updateSlackOperationCard(
     identity,
     requestId: operationCardRequestId(decision.decisionId),
     noticeText: OPERATION_CARD_FALLBACK,
-    // Each new set of values is one more update of the same card.
     operationStep:
       step === "values_changed" ? decision.digest.slice(0, 12) : step,
   });

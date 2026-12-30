@@ -43,11 +43,6 @@ import {
   type CostsGoogleSheetWorkbook,
 } from "./workbook";
 
-/**
- * Write tabs in dependency order so wider data tabs (Menu has 30 columns,
- * A..AD) expand past Google Sheets' 26-column default before summary tabs
- * parse formulas referencing Menu!AA..AD.
- */
 const TAB_WRITE_ORDER: readonly CostsGoogleSheetTab[] = [
   "Supplies",
   "Weekly",
@@ -58,10 +53,6 @@ const TAB_WRITE_ORDER: readonly CostsGoogleSheetTab[] = [
   "Income_Statement",
 ];
 
-/**
- * The tabs that a pull reads. Income_Statement and BOM are read-only outputs
- * computed from the five editable tabs.
- */
 const EDITABLE_PULL_TABS: readonly CostsGoogleSheetTab[] = [
   "Assumptions",
   "Menu",
@@ -84,23 +75,15 @@ export type CostsGoogleSheetSyncError = Readonly<{
     | "costs_sheet_unavailable";
   status: number;
   detail: string;
-  /** Set when Google answered that the Sheet is not there or not open to Pantry. */
   noAccess?: true;
 }>;
 
-/**
- * Writes the pulled cells into the shared draft as one change. `ended`: the
- * person may no longer change the draft. `unavailable`: the room refused
- * before a write.
- */
 export type CostsSheetPullWrite = (
   changes: readonly CostsSheetCellChange[],
 ) => Promise<Result<CostsSheetChanged, "ended" | "unavailable">>;
 
-/** The reads of the saved Costs & margins model, as `readCostsOverview` takes them. */
 export type CostsOverviewSource = Parameters<typeof readCostsOverview>[0];
 
-/** One person's sync: the Organisation, the person and the saved model's reads. */
 export type CostsGoogleSheetContext = Readonly<{
   env: Env;
   scope: OrganisationExecutionScope;
@@ -110,7 +93,6 @@ export type CostsGoogleSheetContext = Readonly<{
   fetcher?: typeof fetch;
 }>;
 
-/** A Sheets action of the Costs & margins page or of the chat agent. */
 export type CostsGoogleSheetAction =
   | Readonly<{ kind: "google_sheets_create"; title: string | null }>
   | Readonly<{
@@ -135,7 +117,6 @@ export type CostsGoogleSheetActionResult = Readonly<{
   counts?: CostsGoogleSheetWorkbook["counts"];
   changedCount?: number;
   skippedCount?: number;
-  /** The change of the draft that a pull made: its undo takes it. */
   draft?: CostsSheetChanged;
 }>;
 
@@ -147,11 +128,6 @@ type LinkedAccess = Readonly<{
   integrationAccountId: string;
 }>;
 
-/**
- * The Costs & margins page: the saved model and the state of its Google
- * Sheet link. The link is null when the Organisation Actor does not answer:
- * the page still shows the model. The read writes nothing.
- */
 export async function readCostsPage(
   input: Readonly<{
     env: Env;
@@ -181,7 +157,6 @@ export async function readCostsPage(
   };
 }
 
-/** Runs one Sheets action for the person of the context. */
 export async function runCostsGoogleSheetAction(
   context: CostsGoogleSheetContext,
   action: CostsGoogleSheetAction,
@@ -200,11 +175,6 @@ export async function runCostsGoogleSheetAction(
   }
 }
 
-/**
- * Save changes of the page. After the save commits, a linked Sheet with
- * auto-push gets the saved model. A failed push does not undo the save: the
- * result names the failure, and the link keeps it for the Sheets popover.
- */
 export async function saveCostsSheetAndPushGoogleSheet(
   save: Parameters<typeof saveCostsSheet>[0],
   context: CostsGoogleSheetContext,
@@ -389,7 +359,6 @@ async function pullSheet(
     overview: overview.value,
     sheets: read.value,
   });
-  // A Sheet that matches the saved model changes nothing in the draft.
   const written = await write(diff.changes);
   if (!written.ok)
     return written.error === "ended"
@@ -434,7 +403,6 @@ async function changeSettings(
   const existing = await readLink(context.env, context.scope, context.nowMs);
   if (!existing.ok) return existing;
   if (existing.value === null) return notLinked();
-  // A setting that does not change writes nothing.
   if (
     autoPushOnSave === null ||
     autoPushOnSave === existing.value.autoPushOnSave
@@ -449,7 +417,6 @@ async function changeSettings(
   });
 }
 
-/** Writes the saved model into the Sheet, and gives the counts of its rows. */
 async function pushWorkbook(
   context: CostsGoogleSheetContext,
   accessToken: string,
@@ -536,7 +503,6 @@ async function writeWorkbook(
     fetcher,
   });
   if (!formatted.ok) {
-    // The values are written; a Sheet without the styles still computes.
     traceWarn("commerce.costs_google_sheets_format_failed", {
       requestId: newRequestId(),
       spreadsheetId,
@@ -630,7 +596,6 @@ async function organisationActor(
   }
 }
 
-/** The link of the Costs & margins page as a person reads it, or null. */
 export async function readCostsGoogleSheetLink(
   context: Pick<CostsGoogleSheetContext, "env" | "scope" | "nowMs">,
 ): Promise<SyncResult<CostsGoogleSheetLink | null>> {
@@ -696,7 +661,6 @@ async function saveLink(
   };
 }
 
-/** Keeps the failure on the link for the Sheets popover, then returns it. */
 async function recordSyncError(
   context: CostsGoogleSheetContext,
   existing: CostsGoogleSheetLinkRecord,

@@ -20,7 +20,6 @@ type ExampleState =
   | "rejected";
 type State = { readonly commerce: ExampleState; readonly revision: number };
 
-/** The preview feeds sample records to the same component as the commerce review. */
 function sampleAction(state: ExampleState): CommerceActionRecord {
   const receipt = sampleReceipt(state);
   const action = {
@@ -56,7 +55,6 @@ function sampleAction(state: ExampleState): CommerceActionRecord {
   );
 }
 function sampleReceipt(state: ExampleState): CommerceProviderReceipt | null {
-  // The engine gives a receipt only for an accepted effect.
   if (state !== "confirmed") return null;
   return {
     kind: "commerce_provider_receipt",

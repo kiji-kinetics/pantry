@@ -42,18 +42,6 @@ import {
   prepareVaultSecretRevocation,
 } from "./secret-revocation";
 
-/**
- * The Vault's stores (Plan 79). An Organisation keeps its items in Pantry
- * Vault, or connects one 1Password vault through a service account; then
- * new items go to 1Password, and the list shows both stores until the
- * Pantry items move. The routes, the page and later the agent tools call
- * this module and do not know which store holds an item: a Pantry item ID
- * has 32 hex digits, a 1Password item ID has 26 characters.
- *
- * Pantry stores one 1Password secret: the service account token, as a
- * bearer row in Pantry Vault. 1Password holds every item value of its store.
- */
-
 export type VaultItemStoreError =
   | VaultItemError
   | { readonly code: "vault_store_not_connected" }
@@ -91,18 +79,9 @@ type VaultMoveOutcome = Readonly<{
   remaining: number;
 }>;
 
-/**
- * One move request tries at most this many items, to stay inside rate limits.
- * An item that cannot move is passed over, so the items after it still move.
- */
 const MOVE_BATCH = 10;
-/** A list of events gives the newest ones up to this number. */
 export const VAULT_EVENT_LIMIT = 50;
-/** A 1Password list costs one read for each item; reuse it for a while. */
 const LIST_LIFETIME_MS = 30_000;
-// Each entry names the vault and token that answered it. A list that was in
-// flight when the owner connected another vault writes the old vault's items
-// after the connect cleared the entry, so a read must match the store.
 const listCache = new Map<
   string,
   Readonly<{
@@ -117,7 +96,6 @@ function isOnePasswordItemId(itemId: string): boolean {
   return /^[0-9a-z]{26}$/.test(itemId);
 }
 
-/** Where the items live, from Pantry alone: this read never calls 1Password. */
 export async function readVaultStoreSummary(
   scope: OrganisationExecutionScope,
 ): Promise<VaultStoreSummary> {
@@ -202,7 +180,6 @@ export async function commandVaultStoreItem(
     return { ok: false, error: { code: "vault_item_not_found" } };
   const { command } = input;
   if (command.kind === "remove") {
-    // The revision check needs the current version, not the cached list.
     listCache.delete(input.scope.organisationId);
     const items = await listOnePasswordItems(input.env, input.scope, store);
     const current = items?.find((item) => item.itemId === input.itemId);
@@ -210,7 +187,6 @@ export async function commandVaultStoreItem(
       return { ok: false, error: { code: "vault_item_not_found" } };
     if (current.revision !== command.expectedRevision)
       return { ok: false, error: { code: "vault_item_revision_conflict" } };
-    // Removal archives the item in 1Password, where people can restore it.
     const archived = await callOnePassword(input, store, {
       op: "archive_item",
       vaultId: store.vaultId,
@@ -251,11 +227,6 @@ export async function commandVaultStoreItem(
   return { ok: true, value: { kind: "item", item: answer.value.item } };
 }
 
-/**
- * Connects a 1Password service account. The token must reach the vault; a
- * token that reaches several vaults and names none asks to choose one, and
- * nothing is stored until it is chosen.
- */
 export async function connectOnePassword(
   input: StoreInput & Readonly<{ token: string; vaultId: string | null }>,
 ): Promise<Result<VaultStoreConnectOutcome, VaultItemStoreError>> {
@@ -314,8 +285,6 @@ export async function connectOnePassword(
         input.now,
         ...placement.bindings,
       ),
-    // The previous token stops only when the row names the new one: a
-    // placement change that refused the row write keeps the previous token.
     ...(previous === null
       ? []
       : [
@@ -334,7 +303,6 @@ export async function connectOnePassword(
   listCache.delete(input.scope.organisationId);
   const store = await readOnePasswordStore(input.scope);
   if (store === null || store.tokenHandle !== handle.value) {
-    // No row names the new token, so it has no owner: revoke it.
     await db.batch([revokeStatement(input, handle.value)]);
     return unavailable();
   }
@@ -342,7 +310,6 @@ export async function connectOnePassword(
   return { ok: true, value: { kind: "store", store: storeView(store, true) } };
 }
 
-/** Pantry stops using the 1Password vault; its items stay in 1Password. */
 export async function disconnectOnePassword(
   input: StoreInput,
 ): Promise<Result<VaultStoreView, VaultItemStoreError>> {
@@ -363,11 +330,6 @@ export async function disconnectOnePassword(
   return { ok: true, value: { kind: "pantry" } };
 }
 
-/**
- * Moves one batch of items into a store from the other. Each item is copied,
- * and only a copy that the target store accepted removes the source: a Pantry
- * item's sign-in is revoked, a 1Password item is archived.
- */
 export async function moveVaultItems(
   input: StoreInput & Readonly<{ to: VaultStoreKind }>,
 ): Promise<Result<VaultMoveOutcome, VaultItemStoreError>> {
@@ -380,8 +342,6 @@ export async function moveVaultItems(
     const ids = await pantryVaultItemIds(input.scope);
     for (const itemId of ids) {
       if (tried === MOVE_BATCH) break;
-      // An item whose sign-in Pantry cannot read stays in Pantry. Reading it
-      // costs no 1Password call, so it does not count against the batch.
       const source = await vaultItemForMove(input.scope, input.env, itemId);
       if (source === null) continue;
       tried += 1;
@@ -404,8 +364,6 @@ export async function moveVaultItems(
         command: { kind: "remove", expectedRevision: source.revision },
       });
       if (!removed.ok) {
-        // The Pantry item changed during the move; the copy stays in 1Password
-        // and the next move copies the item again.
         break;
       }
       await recordVaultEvent(
@@ -428,7 +386,6 @@ export async function moveVaultItems(
   for (const item of items.filter(movableToPantry)) {
     if (tried === MOVE_BATCH) break;
     tried += 1;
-    // A login whose secret 1Password does not give stays there.
     const create = await onePasswordItemForMove(input, store, item);
     if (create === null) continue;
     const copied = await createVaultItem({
@@ -448,7 +405,6 @@ export async function moveVaultItems(
       itemId: item.itemId,
     });
     if (!archived.ok) {
-      // Two copies are better than none: remove the Pantry copy again.
       await commandVaultItem({
         scope: input.scope,
         keys: input.env,
@@ -477,10 +433,6 @@ export async function moveVaultItems(
   };
 }
 
-/**
- * A Pantry login needs a website, so a 1Password login without one stays in
- * 1Password, and the remaining count of a move leaves it out.
- */
 function movableToPantry(item: VaultItemView): boolean {
   return item.kind === "contact_profile" || item.origins.length > 0;
 }
@@ -521,7 +473,6 @@ export async function listVaultEvents(
   );
 }
 
-/** The newest events of the Vault, each with the person who made it. */
 export async function listAttributedVaultEvents(
   scope: OrganisationExecutionScope,
   itemId: string | null,

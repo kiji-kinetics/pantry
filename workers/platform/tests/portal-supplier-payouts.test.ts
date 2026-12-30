@@ -100,8 +100,6 @@ describe("Portal supplier-payout boundary", function payoutBoundarySuite() {
   });
 
   it("refuses a payload carrying anything it does not model", async function exactKeys() {
-    // The platform never sends bank details; a payload that tries is refused
-    // rather than rendered.
     const read: PayoutReadTransport = async () =>
       envelope([payout({ destinationAccountNumber: "12345678901" })]);
     await expect(readUnresolvedPayouts(ORGANISATION, read)).rejects.toThrow(

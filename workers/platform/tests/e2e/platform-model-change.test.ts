@@ -9,18 +9,6 @@ import { controlFetch, preparePortalChatJourney } from "./chat-journey-support";
 import { network } from "./network";
 import { ORGANISATION_ID, openRouterText } from "./slack-journey-support";
 
-/**
- * A Portal chat keeps working when a release changes the default model of
- * Pantry's paid route (spec FND-04).
- *
- * Before the release, the route runs Kimi K3, and an owner's chat gets an
- * answer from it. The release changes the default to Gemini 4 Hydrogen. The
- * same chat then opens with Gemini 4 Hydrogen in its model menu, not with a
- * request to connect an AI provider. A message from a page that was loaded
- * before the release still names Kimi K3; it gets one answer, from Gemini 4
- * Hydrogen. A message that names a model the route does not run is refused
- * before any model request.
- */
 it(
   "moves an open Portal chat to the new default model of the paid route",
   modelChangeJourney,
@@ -42,7 +30,6 @@ async function modelChangeJourney(test: TestContext): Promise<void> {
     ),
   );
 
-  // Before the release: the paid route runs the earlier default.
   env.PANTRY_PLATFORM_PI_MODEL = EARLIER_DEFAULT;
   test.onTestFinished(() => {
     delete env.PANTRY_PLATFORM_PI_MODEL;
@@ -55,14 +42,12 @@ async function modelChangeJourney(test: TestContext): Promise<void> {
   await answered(session, "ANSWER_1");
   expect(model.requests.map(requestedModel)).toEqual([EARLIER_DEFAULT]);
 
-  // The release: the variable is gone, and the code default applies.
   delete env.PANTRY_PLATFORM_PI_MODEL;
   expect(await shownModel(session)).toEqual({
     selected: PLATFORM_DEFAULT_PI_MODEL,
     name: "Gemini 4 Hydrogen",
   });
 
-  // A page from before the release still names the earlier default.
   expect((await send(session, 2, EARLIER_DEFAULT)).status).toBe(200);
   await answered(session, "ANSWER_2");
   expect(model.requests.map(requestedModel)).toEqual([
@@ -70,7 +55,6 @@ async function modelChangeJourney(test: TestContext): Promise<void> {
     PLATFORM_DEFAULT_PI_MODEL,
   ]);
 
-  // A model that the route does not run is refused, and no request leaves.
   const refused = await send(session, 3, "anthropic/claude-opus-5-5");
   expect(refused.status).toBe(422);
   expect(errorOf(await refused.json())).toBe("chat_model_invalid");
@@ -133,7 +117,6 @@ async function readChat(
   return body;
 }
 
-/** The model that the chat's menu shows. */
 async function shownModel(
   session: IssuedControlSession,
 ): Promise<Record<string, unknown>> {
@@ -144,7 +127,6 @@ async function shownModel(
   return { selected: shown.selected, name: shown.name };
 }
 
-/** Waits until the chat is at rest with an answer that holds `text`. */
 async function answered(
   session: IssuedControlSession,
   text: string,

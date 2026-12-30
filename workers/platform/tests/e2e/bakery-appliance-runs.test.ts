@@ -134,7 +134,6 @@ async function savedApplianceJourney(): Promise<void> {
   });
   expect((await send(viewer.session, `${path}/move`, move)).status).toBe(404);
   expect((await send(foreign.session, path)).status).toBe(404);
-  // A saved-run canvas whose run this Organisation never saved has no source.
   expect((await send(owner.session, path.replace(id, "f".repeat(64)))).status).toBe(503);
   const invalidMove = await mutate(owner.session, `${path}/move`, {
     ...move,

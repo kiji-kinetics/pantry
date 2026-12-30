@@ -9,18 +9,12 @@ import {
 } from "@kiji-kinetics/control-api";
 import { CHAT_TOOL_TEXTS } from "@kiji-kinetics/control-api/texts/chat-tools";
 
-// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
 const chatToolText = CHAT_TOOL_TEXTS.text;
 
-/**
- * How a chat names an agent command on a Portal page (Plan 87 phase 4). The
- * commands change only the view, so the chat shows them as reads.
- */
 export function pageCommandDestination(command: SurfacePageCommandV1): string {
   if (command.surface === COSTS_SURFACE) return chatToolText("Costs & margins");
   if (command.surface === REGISTER_SURFACE)
     return chatToolText("Café Register");
-  // "Portal" is a name: it stays the same in each language.
   if (command.surface === PORTAL_SURFACE || command.surface === SCREEN_SURFACE)
     return "Portal";
   return chatToolText("Kitchen");
@@ -80,7 +74,6 @@ function pageObject(command: PageViewCommand): string {
     case "select_product":
       return command.productId;
     case "configure_pastry_bench": {
-      // The parts are ids and numbers; they stay as they are.
       const parts: string[] = [];
       if (command.pieType !== undefined) parts.push(command.pieType);
       if (command.targetThicknessMm !== undefined)
@@ -109,7 +102,6 @@ function pageObject(command: PageViewCommand): string {
     case "read_screen":
       return chatToolText("Changes that are not saved");
     case "open_page": {
-      // The record, the tab and the filter are ids and typed words.
       const { recordId, tab, filter } = command;
       return [recordId, tab, filter].reduce<string>(
         (page, part) =>

@@ -18,7 +18,6 @@ import { expect } from "vitest";
 import type { CaseSnapshot } from "@kiji-kinetics/conversation/actors/case/types";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
-/** A whole projection, read page by page through the control route. */
 export type ReadCaseExecution = Readonly<{
   pages: number;
   basis: string;
@@ -51,13 +50,6 @@ export async function executionRequest(
   return { status: response.status, body: (await response.json()) as unknown };
 }
 
-/**
- * Reads every page of a Case's execution as one person. A page that is not
- * the contract's shape, a node returned twice and an edge that names a node
- * no page carried all fail the read. So does an open node at the end of an
- * edge from a withheld node: nothing is open below a record its reader may
- * not read.
- */
 export async function readCaseExecution(
   organisationId: string,
   session: IssuedControlSession,
@@ -155,7 +147,6 @@ export async function listExecutionCases(
   };
 }
 
-/** The Case Timeline of a window, as one person reads it. */
 export async function readCaseTimeline(
   organisationId: string,
   session: IssuedControlSession,
@@ -175,7 +166,6 @@ export async function readCaseTimeline(
   };
 }
 
-/** The open nodes of one kind, in the order the projection returned them. */
 export function openNodes<Kind extends CaseExecutionNodeKind>(
   execution: ReadCaseExecution,
   kind: Kind,
@@ -193,7 +183,6 @@ function isKind<Kind extends CaseExecutionNodeKind>(
   return node.kind === kind;
 }
 
-/** The recorded references that lead into one node, as `basis:kind` pairs. */
 export function incoming(
   execution: ReadCaseExecution,
   nodeId: string,
@@ -207,7 +196,6 @@ export function incoming(
     .sort();
 }
 
-/** The shape of a projection with no identity in it, for a comparison. */
 export function executionShape(execution: ReadCaseExecution) {
   const count = (access: CaseExecutionNode["access"]) => {
     const kinds: Record<string, number> = {};
@@ -243,13 +231,6 @@ function base64Url(text: string): string {
     .replaceAll("=", "");
 }
 
-/**
- * The same Case read in small pages gives the same projection. A cursor that
- * is not one is refused, and a cursor from another projection is refused as
- * changed, so a reader never joins pages of two projections. A page inside a
- * Session names that Session's records as they were: a cursor that names
- * other records, or none, is refused as changed too.
- */
 async function verifyExecutionPaging(
   organisationId: string,
   session: IssuedControlSession,
@@ -365,10 +346,6 @@ async function verifyExecutionPaging(
   };
 }
 
-/**
- * A person who may not know of the Case gets the answer of a missing Case,
- * for the projection and for a node of it.
- */
 export async function verifyExecutionHidden(
   organisationId: string,
   session: IssuedControlSession,
@@ -399,19 +376,12 @@ export async function verifyExecutionHidden(
   return { status: hidden.status };
 }
 
-/**
- * A Portal chat Case in which each turn replied in text. Every reader of the
- * chat reads the same open projection. It is compared with the Case's own
- * records: one assignment and one Session for each turn, the proposal each
- * turn made, and the entries each later assignment was given.
- */
 export async function verifyChatCaseExecution(
   input: Readonly<{
     organisationId: string;
     caseId: string;
     readers: readonly IssuedControlSession[];
     canonical: CaseSnapshot;
-    /** What the last turn was asked and what it answered. */
     lastTurn: Readonly<{ input: string; reply: string }>;
   }>,
 ) {
@@ -454,13 +424,9 @@ export async function verifyChatCaseExecution(
   expect(turns.map((turn) => turn.sessionId)).toEqual(
     assignments.map((assignment) => assignment.sessionId),
   );
-  // Each turn ran once: one runtime, which ended.
   expect(attempts.map((attempt) => [attempt.turnId, attempt.state])).toEqual(
     turns.map((turn) => [turn.turnId, "ended"]),
   );
-  // Every edge stands for one recorded reference. A trigger has none. The
-  // first assignment was given its trigger. Each later one was given its own
-  // trigger and what the turn before it proposed.
   const references = (nodes: readonly { nodeId: string }[]) =>
     nodes.map((node) => incoming(full, node.nodeId));
   expect(references(triggers)).toEqual(triggers.map(() => []));
@@ -482,9 +448,6 @@ export async function verifyChatCaseExecution(
       proposals.length,
   );
   expect(full.limitations).toEqual([]);
-  // The detail of a node gives its stored content: what the turn was asked,
-  // what it proposed, and the entries its assignment was given with the
-  // node that made each. A turn has no content of its own.
   const detailOf = async (node: OpenCaseExecutionNode | undefined) => {
     if (node === undefined) throw new Error("node missing");
     const read = await readCaseExecutionDetail(
@@ -530,14 +493,12 @@ export async function verifyChatCaseExecution(
   };
 }
 
-/** One accepted tool result, as the Session's history holds it. */
 export type CanonicalToolResult = Readonly<{
   callId: string;
   tool: string;
   outcome: string;
 }>;
 
-/** Reads the accepted tool results of a Session from its own storage. */
 export function readCanonicalToolResults(
   _actor: unknown,
   state: DurableObjectState,
@@ -554,17 +515,12 @@ export function readCanonicalToolResults(
     .toArray();
 }
 
-/** The attempt that accepted a tool call and the one that accepted its result. */
 export type CanonicalToolAttempt = Readonly<{
   callId: string;
   called: number | null;
   settled: number | null;
 }>;
 
-/**
- * Reads, for each tool call of a Session's history, the runtime generation
- * its call was accepted under and the one its result was accepted under.
- */
 export function readCanonicalToolAttempts(
   _actor: unknown,
   state: DurableObjectState,
@@ -585,12 +541,6 @@ export function readCanonicalToolAttempts(
     .toArray();
 }
 
-/**
- * A Portal chat Case whose one turn called tools. Each tool operation is one
- * accepted call with its accepted result, joined by the call identity, and
- * it hangs from the turn that made it. The detail of an operation gives the
- * arguments and the result. Each operation names the one attempt of the turn.
- */
 export async function verifyToolTurnExecution(
   input: Readonly<{
     organisationId: string;
@@ -632,8 +582,6 @@ export async function verifyToolTurnExecution(
       proposals.map((proposal) => incoming(full, proposal.nodeId)),
     ).toEqual([["turn:turn"]]);
   } else {
-    // A turn that failed made no proposal, and its assignment records the
-    // failure code. Neither is a result of the work.
     expect(assignments).toMatchObject([{ state: "failed" }]);
     expect(assignments[0]?.failureCode).not.toBeNull();
     expect(turns[0]?.failureCode).not.toBeNull();
@@ -673,18 +621,14 @@ export async function verifyToolTurnExecution(
   };
 }
 
-/** One runtime transition of a Session, as its journal records it. */
 export type CanonicalRuntime = Readonly<{
   kind:
     "runtime_activated" | "execution_resumed" | "execution_recovery_started";
   at: number;
-  /** The generation an activation or a resumption starts. */
   generation: number | null;
-  /** The generation a recovery fences. */
   fenced: number | null;
 }>;
 
-/** Reads the runtime transitions of a Session from its own journal. */
 export function readCanonicalRuntimes(
   _actor: unknown,
   state: DurableObjectState,
@@ -704,11 +648,6 @@ export function readCanonicalRuntimes(
     .toArray();
 }
 
-/**
- * The attempts that a Session's journal records: one for each runtime that
- * an activation or a resumption starts, interrupted at the time of the
- * recovery that fenced its generation.
- */
 export function journalAttempts(runtimes: readonly CanonicalRuntime[]) {
   const fenced = new Map<number, number>();
   for (const runtime of runtimes)
@@ -729,34 +668,20 @@ export function journalAttempts(runtimes: readonly CanonicalRuntime[]) {
     }));
 }
 
-/**
- * A Portal chat Case whose turn was interrupted and went on to complete. The
- * turn has one attempt for each runtime the Session's journal records, and an
- * attempt is interrupted where the journal records the recovery that fenced
- * it, at that recovery's time. An attempt that ended has no end time. The
- * tool operations are the Session's accepted results. A tool operation that
- * was a Kitchen command carries the receipt that the chat timeline shows for
- * the same command, with the same outcome.
- */
 export async function verifyResumedTurnExecution(
   input: Readonly<{
     organisationId: string;
     session: IssuedControlSession;
     caseId: string;
-    /** The Session of the turn that was interrupted. */
     sessionId: string;
     runtimes: readonly CanonicalRuntime[];
     tools: readonly CanonicalToolResult[];
-    /** The state of each assignment of the Case, in order. */
     assignments: readonly string[];
-    /** The state of each attempt of the interrupted turn, in order. */
     attempts: readonly ("interrupted" | "ended")[];
-    /** The settled tool items of the chat timeline. */
     timeline: readonly Readonly<{
       receiptId: string | null;
       outcome: string;
     }>[];
-    /** How many timeline items prepared the browser and were no tool call. */
     preparations: number;
   }>,
 ) {
@@ -776,8 +701,6 @@ export async function verifyResumedTurnExecution(
     (attempt) => attempt.sessionId === input.sessionId,
   );
   expect(attempts.map((attempt) => attempt.state)).toEqual(input.attempts);
-  // Each attempt is one runtime of the journal, and the journal's recovery
-  // of a generation is what interrupted it.
   const recorded = journalAttempts(input.runtimes);
   expect(
     attempts.map((attempt) => ({
@@ -805,8 +728,6 @@ export async function verifyResumedTurnExecution(
       outcome: tool.state,
     })),
   ).toEqual(input.tools);
-  // Each tool operation names an attempt of this turn, for its call and for
-  // its result.
   const generations = attempts.map((attempt) => attempt.generation);
   for (const tool of tools) {
     expect(incoming(full, tool.nodeId)).toEqual(["turn:turn"]);
@@ -814,7 +735,6 @@ export async function verifyResumedTurnExecution(
     expect(generations).toContain(tool.settledGeneration);
   }
   expect(full.limitations).toEqual([]);
-  // The chat timeline and the graph name a Kitchen command by one receipt.
   const commands = tools.filter((tool) => tool.authority === "surface_effect");
   expect(commands.length).toBeGreaterThan(0);
   for (const command of commands) {
@@ -858,13 +778,6 @@ export async function verifyResumedTurnExecution(
   };
 }
 
-/**
- * A Case with a governed action in it, from a source of the whole
- * Organisation, so each member reads every record of it (Plan 27C). The
- * projection holds one open node for each record and each recorded edge. It
- * is compared with the Case's own records and the Session's history, and each
- * node's detail opens.
- */
 export async function verifyCommerceExecution(
   input: Readonly<{
     organisationId: string;
@@ -873,7 +786,6 @@ export async function verifyCommerceExecution(
     canonical: CaseSnapshot;
     triggers: number;
     turns: number;
-    /** The attempts of all turns. Each turn has one unless this says more. */
     attempts?: number;
     toolResults: readonly CanonicalToolResult[];
   }>,
@@ -903,9 +815,6 @@ export async function verifyCommerceExecution(
       .filter((node) => node.kind === kind)
       .map((node) => incoming(full, node.nodeId).join(","))
       .sort();
-  // The one commerce proposal hangs from the tool call that made it. The
-  // approval wait hangs from that proposal, the effect from the wait, and the
-  // outcome's delivery from the effect.
   expect(references("proposal")).toEqual(
     [
       ...canonical.acceptedProposalIds.map(() => "turn:turn"),
@@ -938,12 +847,10 @@ export async function verifyCommerceExecution(
   expect(references("attempt")).toEqual(
     Array.from({ length: attempts }, () => "turn:turn"),
   );
-  // Each tool operation names its attempt, so that link is no longer absent.
   expect(full.limitations).toEqual([
     "delivery_attempts_unrecorded",
     "effect_attempts_unrecorded",
   ]);
-  // Each node's detail opens; a node that is not one answers as missing.
   const missing = await executionRequest(
     organisationId,
     session,
@@ -977,13 +884,6 @@ export async function verifyCommerceExecution(
   };
 }
 
-/**
- * A Case in which two assignments ran side by side and a third was given
- * what both proposed. The third assignment's governed action so follows from
- * both. The projection holds the join: the third assignment has an edge from each of the two proposals, and the one
- * effect of the Case is reached from each of the two side-by-side
- * assignments.
- */
 export async function verifyCombinedProposalExecution(
   input: Readonly<{
     organisationId: string;
@@ -1001,9 +901,6 @@ export async function verifyCombinedProposalExecution(
   const given = assignments.map((assignment) =>
     incoming(full, assignment.nodeId),
   );
-  // The third assignment also held the trigger. Both earlier assignments
-  // carried it, so the graph reaches the trigger through them and draws no
-  // third edge.
   expect(
     [...given].sort((left, right) => left.length - right.length),
     JSON.stringify(given),
@@ -1032,7 +929,6 @@ export async function verifyCombinedProposalExecution(
   const reached = sideBySide.map((assignment) => after(assignment.nodeId));
   for (const branch of reached)
     expect(branch.has(effects[0]?.nodeId ?? "")).toBe(true);
-  // Neither of the two follows from the other.
   expect(reached[0]?.has(sideBySide[1]?.nodeId ?? "")).toBe(false);
   expect(reached[1]?.has(sideBySide[0]?.nodeId ?? "")).toBe(false);
   return {
@@ -1042,7 +938,6 @@ export async function verifyCombinedProposalExecution(
   };
 }
 
-/** The time of an Actor's next wakeup, or null when it has none. */
 export function readAlarm(
   _actor: unknown,
   state: DurableObjectState,
@@ -1050,7 +945,6 @@ export function readAlarm(
   return state.storage.getAlarm();
 }
 
-/** Every table row and stored value of an Actor, as one JSON text. */
 export async function storedContent(
   _actor: unknown,
   state: DurableObjectState,
@@ -1070,10 +964,6 @@ export async function storedContent(
   return JSON.stringify({ tables: rows, values: [...values.entries()] });
 }
 
-/**
- * Writes `count` settled and uncertain Kitchen effects of a Session,
- * whose request recovery cannot read.
- */
 export function seedDamagedSurfaceEffects(
   organisationId: string,
   count: number,
@@ -1104,7 +994,6 @@ export function seedDamagedSurfaceEffects(
   };
 }
 
-/** How many of the damaged effects recovery may still read, and has ended. */
 export function readDamagedSurfaceEffects(
   _actor: unknown,
   state: DurableObjectState,

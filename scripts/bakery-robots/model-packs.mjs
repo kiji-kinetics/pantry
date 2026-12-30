@@ -1,19 +1,8 @@
-// Refactor 16 step 11: the model packs of a runtime bundle. The pack format
-// and the index belong to packages/production-simulation/src/native/model-packs.ts.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, posix, resolve, sep } from "node:path";
 import { writePack } from "../../packages/production-simulation/src/native/model-packs.ts";
 
-/**
- * The model files of assets.json, and the grinder models that the espresso
- * and pour-over cells read, and the files of the component packs, in packs
- * (Refactor 16, step 11): one pack for
- * each robot folder and one for each appliance with meshes, with every file
- * that its models name, and a core pack for the rest. A file that models of
- * two packs name goes to the core pack. Visuals stay out: Three.js fetches
- * and checks each GLB itself.
- */
 export function modelPacks(root) {
   const manifest = JSON.parse(
     readFileSync(
@@ -25,9 +14,6 @@ export function modelPacks(root) {
     Object.keys(manifest).filter((asset) => !asset.endsWith(".glb")),
   );
   paths.add("assets/bakery-mujoco/fr10-workcell/native/assets.json");
-  // The files of the curated component packs (Plan 107 Phase 5): a composed
-  // workcell reads its parts from them. A robot's meshes stay in the pack of
-  // that robot; the model files of the parts go to the core pack.
   const components = JSON.parse(
     readFileSync(
       join(root, "crates/bakery-native/component-packs.json"),
@@ -78,8 +64,6 @@ export function modelPacks(root) {
       /^assets\/bakery-mujoco\/([a-z0-9-]+)\/native\.xml$/u.exec(path);
     return appliance ? appliance[1] : null;
   };
-  // Each model and the files that it names, relative to its folder, go to
-  // the model's pack. A file that two packs claim goes to the core pack.
   const owner = new Map();
   const claim = (path, name) => {
     const known = owner.get(path);
@@ -100,7 +84,6 @@ export function modelPacks(root) {
   }
   for (const path of contents.keys()) {
     if (owner.has(path)) continue;
-    // The setup files beside a robot's models (and gantry/two-arm workcells) belong to its pack.
     const name = own(path);
     owner.set(
       path,

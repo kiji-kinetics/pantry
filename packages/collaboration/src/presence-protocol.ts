@@ -12,16 +12,6 @@ import {
 } from "./presence-frames.ts";
 import type { SyncMessageFields, SyncParsed } from "./sync-protocol.ts";
 
-/**
- * The protocol of a room of presence only (FND-10, Plan 111): a page with no
- * shared document, such as the Books, whose people see each other and hear
- * that the data changed. A client joins, then sends its pointer and its
- * selection. The room answers the join, sends the participants, and sends
- * the events of the page, such as `changed`. An event carries no content: a
- * page reads the content through its checked routes.
- */
-
-/** The failures of a presence room. */
 export type PresenceFailureCode =
   "invalid_message" | "access_revoked" | "storage_unavailable" | "room_full";
 
@@ -45,7 +35,6 @@ type PresenceRoomServerMessage<Selection, Event> =
   | Readonly<{ kind: "failure"; code: PresenceFailureCode }>
   | Event;
 
-/** The fields of each event, in this order on the wire, and their check. */
 type PresenceEvents<Event extends Readonly<{ kind: string }>> = Readonly<
   Record<Event["kind"], SyncMessageFields>
 >;

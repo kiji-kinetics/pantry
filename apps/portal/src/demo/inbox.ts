@@ -19,10 +19,6 @@ import { supplierName } from "./catalogue";
 import { DAY, HOUR, MINUTE } from "./clock";
 import { demoText } from "./language";
 
-/*
- * The Inbox of the demo shop: one mailbox and one WhatsApp number. Each
- * address is an `.example` address, which nobody can own.
- */
 const MAILBOX = "account_demo_gmail";
 const SHOP_ADDRESS = "Demo Pâtisserie <hello@demo.example>";
 const WHATSAPP = "account_demo_whatsapp";
@@ -35,7 +31,6 @@ type Thread = Readonly<{
   minutesAgo: number;
   unread: boolean;
   body: string;
-  /** The reply that the agent drafted; a person sends it. */
   draft: string | null;
   answered: string | null;
 }>;
@@ -55,7 +50,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The mail of each thread, by the thread's ID. */
 const MAIL = demoText(
   defineMessages({
     en: {
@@ -202,7 +196,6 @@ const THREADS: readonly Thread[] = [
   },
 ];
 
-/** What a person decided about a draft in this tab. */
 const decided = new Map<string, "sent" | "rejected">();
 
 function at(thread: Thread): number {
@@ -257,7 +250,6 @@ function lifecycle(thread: Thread): "awaiting_approval" | "sent" | "rejected" {
   return decided.get(thread.id) ?? "awaiting_approval";
 }
 
-/** What the Needs you tab of the Inbox holds: emails to review, and chats. */
 export function inboxWaiting(): Readonly<{ emails: number; chats: number }> {
   return {
     emails: THREADS.filter(
@@ -540,7 +532,6 @@ export const inboxArea: DemoArea = (request) => {
   }
   if (/^\/agent-mailboxes\/[^/]+\/sender-links\/read$/u.test(path))
     return ok({ link: { supplier: null, revision: 0 } });
-  // Check now is an operation (FND-12): the example mailbox has no new mail.
   const checked = operationInput(request, "agent_mailbox.check");
   if (checked !== null)
     return ok({

@@ -5,21 +5,13 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { requireSessionExecution } from "../session-execution-admission";
 
-/**
- * How long a staged change stays confirmable.
- *
- * Long enough for someone to read it and reply, short enough that a preview
- * nobody answered cannot be confirmed days later against state that moved.
- */
 export const OPERATOR_DRAFT_TTL_MS = 60 * 60 * 1000;
 
-/** The turn of a proposal: its admission, its lease and its Case assignment. */
 export type ProposalTurn = Pick<
   SessionToolContext,
   "execution" | "lease" | "assignment"
 >;
 
-/** Who stages a proposal, and for which Case. */
 export type ProposalStaging = Readonly<{
   caseId: string;
   actorPersonId: string;
@@ -27,11 +19,6 @@ export type ProposalStaging = Readonly<{
   now: number;
 }>;
 
-/**
- * Writes one configuration draft for a person to confirm, and returns the
- * words that the model gets. The Organisation area owns the draft. The Worker
- * gives this function to each tool family that stages one.
- */
 export type StageConfigurationDraft = (
   staging: Pick<
     ProposalStaging,
@@ -41,12 +28,6 @@ export type StageConfigurationDraft = (
   extra: Readonly<Record<string, unknown>>,
 ) => Promise<unknown>;
 
-/**
- * The identity and lease checks every proposal shares.
- *
- * Proposing is a write, so it needs a live turn lease and a requester the
- * organisation currently recognises — not the identity the Case was opened with.
- */
 export async function beginProposalStaging(
   input: ProposalTurn,
   label: string,
@@ -67,8 +48,6 @@ export async function beginProposalStaging(
   ) {
     throw new Error(`${label} requester is not a person`);
   }
-  // Staging a change an admin will be shown is itself an operator act; the
-  // rank that may confirm it is checked again at confirmation.
   if (!parseControlRole(authority.role).ok) {
     throw new Error(`${label} requester role is unrecognised`);
   }

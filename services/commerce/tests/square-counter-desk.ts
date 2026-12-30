@@ -1,7 +1,3 @@
-// The counter steps of the Square journeys (Plan 77 step 8, Plan 80 step 4):
-// a tin listed in the location's currency, the counter policy, a sale rung
-// up and collected on a Square Terminal, and a part refund. Each run passes
-// its own id, because Square keeps idempotency keys from run to run.
 import type {
   CommerceAdminClient,
   CommerceCounterSaleV1,
@@ -58,7 +54,6 @@ export class SquareCounterDesk extends StaffDesk {
       }),
     );
   }
-  /** A tin that the counter sells in the Square location's currency. */
   async listTin(currency: string) {
     return this.edit(
       this.admin.placeChannelListing({

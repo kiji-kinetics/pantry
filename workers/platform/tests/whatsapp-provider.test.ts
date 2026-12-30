@@ -28,13 +28,6 @@ import {
   requireWhatsAppPhoneNumberId,
 } from "./test-ids";
 
-/**
- * The trusted provider boundary. These exercise the exact calls onboarding
- * and the send ladder make, at the same `fetcher` seam production uses, and
- * assert that the customer token is used as a credential and never
- * returned, embedded in an error, or placed in a query string.
- */
-
 describe("whatsapp provider boundary", whatsappProviderSuite);
 
 function whatsappProviderSuite(): void {
@@ -296,7 +289,6 @@ async function credentialHandlingTest(): Promise<void> {
   });
   expect(JSON.stringify(outcome)).not.toContain(CREDENTIAL.customerAccessToken);
   const sendCall = graph.calls().at(-1);
-  // The send carries its credential in the Authorization header, never the URL.
   expect(sendCall?.path).not.toContain(CREDENTIAL.customerAccessToken);
   expect(sendCall?.authorization).toBe(
     `Bearer ${CREDENTIAL.customerAccessToken}`,
@@ -335,7 +327,6 @@ function configurationTest(): void {
   );
 }
 
-/** Runs the request until its deadline expires on a fake clock. */
 async function afterRequestDeadline<T>(start: () => Promise<T>): Promise<T> {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
@@ -347,7 +338,6 @@ async function afterRequestDeadline<T>(start: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A fetch that rejects as AbortError when its signal aborts, as some runtimes do. */
 function timeoutGraphFetcher(
   _input: RequestInfo | URL,
   init?: RequestInit,
@@ -367,10 +357,6 @@ function requireWabaId(
   return parsed.value;
 }
 
-/**
- * Subscribing and being subscribed are different facts, so onboarding reads
- * the WABA's subscribed-app list back before it calls the webhook healthy.
- */
 async function subscriptionVerificationCases(): Promise<void> {
   const live = createFakeGraph({ subscribedAppIds: ["1000000000000001"] });
   expect(

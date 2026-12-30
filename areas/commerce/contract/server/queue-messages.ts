@@ -1,8 +1,3 @@
-// The queue messages of commerce: an outbox reconcile, which drains the engine
-// feed of one merchant, and an outbox sweep, which continues the scheduled
-// read after a shop. This file holds their types, constructors and parsers.
-// `ingress-queue.ts` calls the parsers when it reads the event queue.
-
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type {
   IntegrationAccountId,

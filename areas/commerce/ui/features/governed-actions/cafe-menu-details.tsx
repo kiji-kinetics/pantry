@@ -8,7 +8,6 @@ import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
-/** The exact menu that goes live, by section, with what changes. */
 export function CafeMenuPublicationDetails(input: {
   readonly details: Variant<CommerceActionDetails, "publish_cafe_menu">;
 }): React.JSX.Element {

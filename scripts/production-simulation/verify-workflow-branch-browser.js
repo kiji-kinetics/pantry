@@ -1,11 +1,3 @@
-/**
- * Plan 84 Journeys J5 and J6, browser part: a person draws a decision with an arm on
- * the canvas, and the engine runs it. A rejected review runs the arm. An accepted one
- * marks it Skipped. A script decides with no review. A branch cannot hold a tray move.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-workflow-branch-browser.js \
- *   --url http://127.0.0.1:3184/factory-acceptance.html --output <directory> --timeout 600000
- */
 async function verifyWorkflowBranchBrowser(page) {
   const fixture = new URL(page.url()).href;
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -83,7 +75,6 @@ async function verifyWorkflowBranchBrowser(page) {
   }
   await openLatte();
 
-  // A decision after the milk, with an arm that steams again and rejoins at the pour.
   await step("steam-whirlpool").click();
   await tool("Add decision").click();
   await step("new-decision").waitFor();
@@ -135,7 +126,6 @@ async function verifyWorkflowBranchBrowser(page) {
   await page.screenshot({ path: "workflow-branch-accepted.png" });
   report.person = { rejected, accepted };
 
-  // A script decides with no review, whatever the review setting says.
   await step("new-decision").click();
   await chooseOption(
     page,
@@ -162,7 +152,6 @@ async function verifyWorkflowBranchBrowser(page) {
     });
   report.script = scripted;
 
-  // An arrow that leaves the arm and also reaches a step outside it is refused.
   await step("return-pitcher").click();
   await drawer().getByRole("checkbox", { name: "Is the foam right?" }).check();
   await chooseOption(
@@ -178,8 +167,6 @@ async function verifyWorkflowBranchBrowser(page) {
   if (!(await tool("Run draft").isDisabled())) fail("Run stays open", text);
   report.outsideArrow = text;
 
-  // A decision that skips a step of an animated stage: that stage takes no time, and
-  // the scene jumps over it.
   await openLatte();
   await step("steam-stretch").click();
   await tool("Add decision").click();

@@ -10,7 +10,6 @@ import { dateText } from "./page-text";
 import { SHOP_HOURS_MESSAGES } from "./shop-hours-messages";
 import "./open-status.css";
 
-/** If the shop is open now, by the saved hours, and when that changes. */
 export function OpenStatus(
   props: Readonly<{ hours: ShopHours; now: number }>,
 ): React.ReactNode {

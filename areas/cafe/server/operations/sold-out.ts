@@ -29,12 +29,6 @@ import { Type, type Static } from "typebox";
 import { readShopTimeZone } from "../data/shop-hours";
 import { signalShopScreens } from "../menu-screen-signal";
 
-/**
- * "Sold out today" (Plan 40B phase 3) and the customers who ask for a
- * sold-out item (Plan 106), as operations (FND-12). The order queue page, the
- * Register and the agent run the same commands of the shop.
- */
-
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const TIME_ZONE = "^[A-Za-z0-9_+/-]{1,64}$";
 const ASK_ID = SELL_OUT_ASK_ID.source;
@@ -90,7 +84,6 @@ export const soldOutMark = defineOperation({
     {
       variantId: Type.String({ pattern: RECORD_ID }),
       soldOut: Type.Boolean(),
-      // A page gives the zone of its device, for a shop that has no hours yet.
       deviceTimeZone: orNull(Type.String({ pattern: TIME_ZONE })),
     },
     { additionalProperties: false },
@@ -99,7 +92,6 @@ export const soldOutMark = defineOperation({
     {
       variantId: Type.String({ pattern: RECORD_ID }),
       soldOut: Type.Boolean(),
-      /** False: the item had this state already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -130,19 +122,16 @@ export const soldOutMark = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // An id and a state: the input holds no text.
   content: {
     scope: "sold-out:cafe",
     reaches: "organisation",
     readers: "asker",
   },
-  // The other state takes the mark back, and it moves no stock and no money.
   level: 1,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "sold_out.mark",
-    // A call that changed nothing has nothing to take back.
     input: ({ variantId, soldOut, deviceTimeZone }, { changed }) => ({
       variantId,
       soldOut: changed ? !soldOut : soldOut,
@@ -209,8 +198,6 @@ export const soldOutMark = defineOperation({
       timeZone === null ? { kind: "cleared" } : { kind: "today", timeZone },
       await shopKey("soldout", context.key),
     );
-    // The screens and the open pages read the marks again: a mark that
-    // nobody confirmed possibly stands too.
     if (marked.ok || marked.code === "commerce_unavailable")
       await signalShopScreens(
         context.env,
@@ -220,7 +207,6 @@ export const soldOutMark = defineOperation({
     if (marked.ok) return done(true);
     if (marked.code !== "commerce_unavailable") return refused(marked.code);
     if (marked.nothingChanged) return { kind: "unavailable" };
-    // The gate records "not known", and the agent reads the menu.
     throw new Error("Commerce did not confirm the sold out mark");
   },
 });
@@ -241,14 +227,8 @@ const askInput = Type.Object(
 
 type Ask = Static<typeof askInput>;
 
-/** An ask and its withdrawal name the same ask, and each takes the other back. */
 const sameAsk = ({ variantId, askId }: Ask): Ask => ({ variantId, askId });
 
-/**
- * What an ask and its withdrawal share. The input is two ids: it holds no
- * text and no customer data. Nobody decides the step, because the other
- * operation takes it back.
- */
 const ASK_STEP = {
   subject: ({ askId }: Ask) => ({ type: "sell_out_ask", id: askId }),
   authority: {
@@ -292,7 +272,6 @@ export const sellOutAskRecord = defineOperation({
     {
       askId: Type.String({ pattern: ASK_ID }),
       variantId: Type.String({ pattern: RECORD_ID }),
-      /** False: the shop had an ask with this id already. */
       recorded: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -311,7 +290,6 @@ export const sellOutAskRecord = defineOperation({
     sell_out_ask_busy: BUSY,
   },
   ...ASK_STEP,
-  // A count on the Bakes page, which the withdrawal takes back.
   undo: { kind: "operation", id: "sell_out_ask.withdraw", input: sameAsk },
   card: (context: OperationCardContext<Env>, { variantId }) =>
     askCard(context, variantId, "1"),
@@ -368,7 +346,6 @@ export const sellOutAskWithdraw = defineOperation({
   outcome: Type.Object(
     {
       askId: Type.String({ pattern: ASK_ID }),
-      /** False: the shop had no ask with this id. */
       withdrawn: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -380,7 +357,6 @@ export const sellOutAskWithdraw = defineOperation({
     sell_out_ask_busy: BUSY,
   },
   ...ASK_STEP,
-  // The ask again, with its id. The shop refuses it when the item is on sale.
   undo: { kind: "operation", id: "sell_out_ask.record", input: sameAsk },
   card: (context: OperationCardContext<Env>, { variantId }) =>
     askCard(context, variantId, "-1"),
@@ -419,34 +395,26 @@ type ShopMenu = Readonly<{
   menu: CafeSoldOutMenu;
 }>;
 
-/** The café menu with its marks of now. Null: Commerce gave no menu. */
 async function shopMenu(context: StepContext): Promise<ShopMenu | null> {
   const merchant = await operationMerchant(context);
   const menu = merchant === null ? null : await readCafeSoldOutMenu(merchant);
   return merchant === null || menu === null ? null : { merchant, menu };
 }
 
-/** The menu for a card. An error: a card with no read shows nothing. */
 async function openMenu(context: StepContext): Promise<ShopMenu> {
   const open = await shopMenu(context);
   if (open === null) throw new Error("Commerce gave no café menu");
   return open;
 }
 
-/** The engine ends a mark at its time, and the read can still hold it. */
 function isMarked(item: SoldOutItem, now: number): boolean {
   return item.soldOutUntil !== null && Date.parse(item.soldOutUntil) > now;
 }
 
-// The title of a product is text of a person, so it is the value of the line.
 function itemFact(item: SoldOutItem): OperationFact {
   return { label: LABELS.item, before: null, after: item.title, written: true };
 }
 
-/**
- * The time zone whose midnight ends a mark: the one of the opening hours,
- * then the one of the menu's serving hours, then the device of the page.
- */
 async function shopClock(
   { scope }: StepContext,
   menu: CafeSoldOutMenu,
@@ -460,7 +428,6 @@ async function shopClock(
   );
 }
 
-/** The key of one command of the shop for one call of an operation. */
 async function shopKey(kind: string, key: string): Promise<string> {
   return `${kind}_${(await sha256Hex(key)).slice(0, 32)}`;
 }
@@ -490,7 +457,6 @@ type AskChange =
   | "sell_out_ask_refused"
   | "sell_out_ask_busy";
 
-/** One ask, or its withdrawal. Null: Commerce did not answer before a change. */
 async function changeAsk(
   context: OperationContext<Env>,
   request: SellOutAskRequest,
@@ -505,6 +471,5 @@ async function changeAsk(
   if (changed.ok) return "done";
   if (changed.code !== "commerce_unavailable") return changed.code;
   if (changed.nothingChanged) return null;
-  // The gate records "not known", and the agent reads the asks.
   throw new Error("Commerce did not confirm the sell-out ask");
 }

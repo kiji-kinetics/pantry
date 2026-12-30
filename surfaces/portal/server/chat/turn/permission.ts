@@ -40,7 +40,6 @@ import {
 import { conversationStreamIdentity } from "./run";
 import { nextTimelineSequence } from "./timeline";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
 type ConversationPermissionOutcome =
@@ -55,13 +54,6 @@ type ConversationPermissionOutcome =
       readonly items: readonly ChatPermissionItem[];
     };
 
-/**
- * Settles a paused run. A resume first checks that every requested
- * capability is now enabled, so a premature resume costs no model step. It
- * then runs the paused step again under a new lease: the replay of the old
- * lease would finalize a completion accepted under the old authority. A
- * denial stops the run. Repeating the same decision returns the saved result.
- */
 export async function decideConversationPermission(input: {
   readonly placement: OrganisationExecutionScope;
   readonly scope: ConversationScope;
@@ -162,7 +154,6 @@ export async function decideConversationPermission(input: {
   return { kind: "conflict" };
 }
 
-/** The pause of a step whose agent asked a person for permission. */
 export function agentChatPermission(
   request: AgentPermissionRequest,
 ): ChatPermissionRequest {
@@ -272,12 +263,6 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-/**
- * Returns the request that would let this step through, or null when the
- * denial has another cause. Only a capability that is not enabled is
- * something a person can allow here; source and audience restrictions stay
- * failures.
- */
 export async function chatPermissionRequest(
   db: OrganisationDatabase,
   scope: ConversationScope,

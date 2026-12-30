@@ -1,18 +1,3 @@
-// Plan 107, Phase 4: the Portal plays the recording of a server MuJoCo job.
-// Run through scripts/bakery-robots/browser-acceptance.mjs on
-// server-job-preview.html?recording=<fixture>, where the fixture serves the
-// stored run that the journey server-mujoco-job wrote (the real job server
-// with the native runner made it, across a killed process and a restore).
-//
-// The journey checks what a person sees:
-//  - the player lists the six robot operations of the run;
-//  - the first operation, which the restore interrupted, lasts 29.5 s, and
-//    the last one 36.5 s;
-//  - at the end of an operation the carrier is one metre from its start, on
-//    the rack, and the carrier that Three.js draws is where the samples of
-//    MuJoCo record it;
-//  - Play moves the time forward, and Pause stops it;
-//  - the page fetches no engine file: no Wasm and no model pack.
 async function verifyServerMujocoJobBrowser(page) {
   page.setDefaultTimeout(240000);
   await page.setViewportSize({ width: 1200, height: 900 });
@@ -31,7 +16,6 @@ async function verifyServerMujocoJobBrowser(page) {
       first[1] - second[1],
       first[2] - second[2],
     );
-  /** Waits until the scene shows the carrier of the time on the page. */
   async function shown() {
     await page.waitForFunction(() => {
       const element = document.querySelector(".job-recording-viewport");
@@ -47,7 +31,6 @@ async function verifyServerMujocoJobBrowser(page) {
     };
   }
 
-  // The operations of the run, and the first one at its start.
   await page.locator("#job-recording-operation").click();
   await page.getByRole("option").first().waitFor();
   const operations = await page.getByRole("option").allTextContents();
@@ -62,7 +45,6 @@ async function verifyServerMujocoJobBrowser(page) {
   await page.locator(".job-recording-viewport canvas").waitFor();
   const start = await shown();
 
-  // The end of the operation: the carrier is on the rack.
   await range.focus();
   await page.keyboard.press("End");
   await page.waitForFunction(
@@ -84,7 +66,6 @@ async function verifyServerMujocoJobBrowser(page) {
     throw new Error("The drawn carrier differs from the recorded carrier.");
   await page.screenshot({ path: "server-job-recording-end.png" });
 
-  // Play from the start: the time moves, and Pause stops it.
   await page
     .getByRole("button", { name: "From the start", exact: true })
     .click();
@@ -104,7 +85,6 @@ async function verifyServerMujocoJobBrowser(page) {
   if (distance(playing.drawn, playing.recorded) > 1e-6)
     throw new Error("The drawn carrier differs from the samples while paused.");
 
-  // The last operation of the run.
   await page.locator("#job-recording-operation").click();
   await page.getByRole("option").last().click();
   await page.waitForFunction(

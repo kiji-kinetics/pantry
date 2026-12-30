@@ -1,25 +1,3 @@
-// Refactor 16 step 5: the one-shot commands as host programs.
-//
-//   node scripts/production-simulation/verify-host-programs.mjs NEW_OUTPUT_DIRECTORY
-//     [--runtime BUNDLE_DIRECTORY]
-//
-// The Portal runs each one-shot job (a transfer, an oven loading, a cycle, a
-// retrieval and a rack continuation) as a program of the persistent host, in
-// bounded calls. This journey runs each program through the native `serve`
-// host and through the Wasm module, in calls of 1,000 and 4,096 steps, and
-// checks that its output has the same bytes as its reference: on the native
-// runner the command line's file, in the Wasm module (which has no command
-// line since Refactor 16 step 11) the same program in one call. It
-// also closes a job in the middle of an operation and runs the next job in
-// the same host, which must give the same bytes again. This replaces the
-// bounded stepping journeys of Plan 70E E1: `Session` and the `step`
-// command are gone, and the host programs are their one bounded path.
-//
-// Refactor 16 step 7: each operation of each output reports its margins
-// against the robot's rated limits. An accepted operation stays below each
-// rated speed with no warning, except the UR5e's retrieval in the rack
-// cycle, which warns of a deep contact; the rack cycle's slip case fails
-// with the slip warning.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -54,7 +32,6 @@ assert.ok(
 );
 mkdirSync(output, { recursive: true });
 
-// Enough steps for any one-shot program in one call; a Wasm usize has 32 bits.
 const ONE_CALL = 1_000_000_000;
 let jobs = 0;
 function runJob(host, value, steps) {
@@ -86,8 +63,6 @@ for (const [name, open] of [
   const rackText = JSON.stringify(rack);
   const ovenText = JSON.stringify(oven);
   const combinedText = JSON.stringify(combined);
-  // The command line's file, or the program in one call where the runner
-  // has no command line.
   const reference = async (value, command, files) =>
     host.cli === undefined
       ? (await runJob(host, value, ONE_CALL)).output
@@ -157,9 +132,6 @@ for (const [name, open] of [
     const expected = await reference(value, command, files);
     limits[label] = outcomesIn(JSON.parse(expected)).map((outcome, index) => {
       const name = `${label} operation ${index + 1}`;
-      // The UR5e's right pad presses 1.1 mm into the tray's side wall as it
-      // takes the tray out of the oven (Refactor 16 step 7 evidence). The
-      // rack cycle and the rack continuation both hold that retrieval.
       const retrieval =
         (label === "rack cycle" || label === "rack continuation") &&
         index === 1;
@@ -183,7 +155,6 @@ for (const [name, open] of [
       rows.push({ label, steps, calls: run.calls, bytes: expected.length });
     }
   }
-  // Close a job inside an operation; the host runs the next job unchanged.
   const job = "closed-inside";
   await program(host, {
     op: "open",

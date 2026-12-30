@@ -6,18 +6,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 
-/**
- * The Session's `actor_outbox` after Refactor 15: a terminal `quarantined`
- * state and a count of failed recovery attempts. The Session baseline
- * (version 33) creates the table; this plan has its own key, so the change
- * moves no Session or registry schema version and needs no activation
- * advance. Version 1 is the table as the baseline creates it.
- *
- * Version 3 (Plan 95 step 3) deletes the rows of the turn billing that went
- * to the Console (effect ids `account_execution:*`). Pantry no longer bills a
- * turn, and an open row of a Console test account would keep a Session from
- * its end and from a relocation.
- */
 const SESSION_OUTBOX_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: "session_actor_outbox",
   currentVersion: 3,
@@ -58,7 +46,6 @@ function deleteConsoleBillingRows(sql: SqlStorage): void {
   sql.exec(`DELETE FROM actor_outbox WHERE ${CONSOLE_BILLING_ROWS}`);
 }
 
-/** Only the billing rows leave; the row count check allows no other loss. */
 function assertNoConsoleBillingRows(sql: SqlStorage): void {
   assertTableExists(sql, "actor_outbox");
   const left = sql
@@ -72,7 +59,6 @@ function assertNoConsoleBillingRows(sql: SqlStorage): void {
   }
 }
 
-/** Runs after the Session plan, in the same transaction. */
 export function runSessionOutboxSchemaMigrations(sql: SqlStorage): void {
   runSchemaMigrations(sql, SESSION_OUTBOX_SCHEMA_PLAN, (operation) =>
     operation(),

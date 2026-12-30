@@ -1,9 +1,3 @@
-// The day of the shop on the Close the day sheet (Plan 110 phase 2, KIT-05):
-// the day that is open now with the cash that the drawer should hold, and its
-// close with the cash count. The engine computes the day and keeps the close;
-// this module reads it with the shop's merchant binding and sends the close
-// that the person counted. The reads write nothing; a close writes what the
-// engine's close writes (one row and one feed event).
 import type {
   CommerceAdminClient,
   CommerceShopDayV1,
@@ -24,7 +18,6 @@ import type {
 
 export type { ShopDayErrorCode };
 
-/** A refusal with the English sentence; the page shows it in its language. */
 export type ShopDayError = Readonly<{
   code: ShopDayErrorCode;
   message: string;
@@ -33,9 +26,7 @@ export type ShopDayError = Readonly<{
 type ShopDayCaller = Readonly<{
   env: ShopDayEnv;
   scope: Pick<OrganisationExecutionScope, "database" | "organisationId">;
-  /** The person whom the engine records as the caller. */
   actor: string;
-  /** The fetch of a step that a lost turn must stop (FND-12). */
   fetcher?: typeof fetch;
 }>;
 
@@ -69,7 +60,6 @@ function refused(code: ShopDayErrorCode): Result<never, ShopDayError> {
   return { ok: false, error: { code, message: REFUSALS[code]() } };
 }
 
-/** The day of the shop that the sheet shows. */
 export async function readShopDayView(
   caller: ShopDayCaller,
 ): Promise<Result<ShopDayView, ShopDayError>> {
@@ -88,16 +78,6 @@ export async function readShopDayView(
     : { ok: true, value: openView(day.value.day) };
 }
 
-/**
- * Closes the open day with the person's cash count. The expected cash that
- * the person saw must still hold: a sale or a refund since then refuses the
- * close and closes nothing. Only the first close gives the opening float.
- * The engine's idempotency key comes from the request's key, so a repeat
- * answers the same close. A sale in the moment between the read and the
- * engine's close goes into the closed day; the close keeps the figures that
- * the engine computed. A card of the chat agent also gives the date of the
- * day that the person saw: another open day refuses the close in the same way.
- */
 export async function closeShopDayFromSheet(
   caller: ShopDayCaller,
   input: ShopDayCloseInput,
@@ -108,8 +88,6 @@ export async function closeShopDayFromSheet(
   if (!shop.ok) return refused(shop.error);
   const day = await readDay(shop.value);
   if (!day.ok) return refused(day.error);
-  // When the day is closed, the engine answers: a repeat of the close with
-  // its key, or `day_already_closed`.
   if (day.value.kind === "open") {
     const { day: open } = day.value;
     if (
@@ -182,7 +160,6 @@ async function shopClient(
     : { ok: true, value: { client, merchantId: binding.value.merchantId } };
 }
 
-/** The open day, or the close of today when the shop closed it already. */
 type Day = Readonly<{ currency: string }> &
   (
     | Readonly<{ kind: "open"; day: CommerceShopDayV1 }>
@@ -220,8 +197,6 @@ async function readDay(
     day.newestCloseId,
   );
   if (!newest.ok) return { ok: false, error: "commerce_unavailable" };
-  // After a close the open day starts at that close; it is the same local
-  // date until midnight, and the shop closes a date one time.
   return newest.value.businessDate === day.summary.businessDate
     ? {
         ok: true,
@@ -243,10 +218,6 @@ function openView(day: CommerceShopDayV1): ShopDayView {
   };
 }
 
-/**
- * The refusal of an engine close. The sheet sends the day's currency and the
- * float only on the first close, so another code is not the person's fault.
- */
 function closeRefusal(code: string): ShopDayErrorCode {
   return code === "shop_hours_not_set" || code === "day_already_closed"
     ? code

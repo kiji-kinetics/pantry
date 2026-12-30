@@ -30,11 +30,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The notices of a walk route update, which the production workspace shows
- * (Plan 101). The results of an agent's equipment placement stay in English:
- * they go to the agent.
- */
 const MESSAGES = defineMessages({
   en: {
     earlierEngine:
@@ -100,7 +95,6 @@ function readCommandedView(reply: unknown): HostView {
   return parsed.value;
 }
 
-/** Coordinates 3D floor-plan mutations with retained execution worker travel routes. */
 export class FloorPlanTravelSync {
   private readonly hooks: FloorPlanTravelSyncHooks;
   private syncTimer: ReturnType<typeof setTimeout> | null = null;

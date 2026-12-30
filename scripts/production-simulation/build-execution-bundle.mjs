@@ -1,11 +1,3 @@
-// Plan 70B: builds a retained execution bundle for the browser backend. The
-// worker, engine, host loop, adapter and the controller's loader are compiled
-// into one module and named, together with the controller runtime bundle
-// they drive, by one identity.
-//
-//   node build-execution-bundle.mjs RUNTIME_BUNDLE RETAINED_DIRECTORY
-//   node build-execution-bundle.mjs RUNTIME_BUNDLE --install-portal [--upload]
-//   node build-execution-bundle.mjs RUNTIME_BUNDLE --check
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,7 +24,6 @@ const PORTAL_PIN = join(
   "packages/production-simulation/src/execution-manifest.generated.ts",
 );
 
-// The Portal's own bundler compiles the engine, so both use one toolchain.
 const portal = createRequire(join(root, "apps/portal/package.json"));
 const { build } = createRequire(portal.resolve("vite"))("esbuild");
 
@@ -40,12 +31,6 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/**
- * A fresh instance of a runtime bundle's module: one worker's worth. A
- * bundle of descriptor schema 2 keeps its models in packs (model-packs.ts);
- * a Node host checks and mounts every pack before the first command. An
- * earlier bundle loads its one data file itself.
- */
 export async function runtimeModule(directory) {
   const descriptor = JSON.parse(
     readFileSync(join(directory, "bundle.json"), "utf8"),
@@ -65,7 +50,6 @@ export async function runtimeModule(directory) {
   return module;
 }
 
-/** The bytes of a bundle file, when they are what its descriptor names. */
 function checkedFile(directory, { file, sha256: digest, byteLength }) {
   const bytes = readFileSync(join(directory, file));
   if (bytes.length !== byteLength || sha256(bytes) !== digest)
@@ -73,7 +57,6 @@ function checkedFile(directory, { file, sha256: digest, byteLength }) {
   return bytes;
 }
 
-/** One host command on a runtime module; its reply. */
 export function hostCommand(module, command) {
   const encoder = new TextEncoder();
   return JSON.parse(
@@ -85,7 +68,6 @@ export function hostCommand(module, command) {
   );
 }
 
-/** One appliance request on a runtime module: the recording file. */
 export function runAppliance(module, file) {
   const reply = hostCommand(module, {
     op: "appliance",
@@ -100,7 +82,6 @@ function decodeText(bytes) {
   return new TextDecoder().decode(bytes);
 }
 
-/** The runtime's files as its own bundle descriptor lists them, verified. */
 export function runtimeFiles(directory) {
   const descriptor = JSON.parse(
     readFileSync(join(directory, "bundle.json"), "utf8"),
@@ -117,29 +98,20 @@ export function runtimeFiles(directory) {
   return { id: descriptor.id, files };
 }
 
-/** The UR5e oven-and-rack cell of the oven journeys. */
 export const OVEN_CELL = Object.freeze({
   fixture: "oven-rack",
   robot: "universal-robots-ur5e",
 });
 
-/** The Plan 24 MBCO-4ME spanner-oven-and-rack cell. */
 export const SPANNER_OVEN_CELL = Object.freeze({
   fixture: "spanner-oven-rack",
   robot: "fairino-fr10",
 });
 
-/**
- * A cell definition as this runtime pins it to its own build, through the
- * host's `define` command. `definition` holds the fixture and its options
- * (`{ fixture: "oven-rack", robot: "universal-robots-ur5e" }`); the default
- * is the FR10 rack cell.
- */
 export async function prepareCell(directory, cell, definition = {}) {
   return defineCell(await runtimeModule(directory), cell, definition);
 }
 
-/** A cell definition from a module that is already open (schema 2 host `define`). */
 export function defineCell(module, cell, definition = {}) {
   const fixture = definition.fixture ?? "rack";
   const reply = hostCommand(module, {
@@ -159,21 +131,15 @@ export function defineCell(module, cell, definition = {}) {
   return reply.definition;
 }
 
-/**
- * Builds the bundle into `retained/<bundle id>/`. `banner` stands for any
- * change to the engine build: it yields another engine and another identity.
- */
 async function compile(runtimeDirectory, banner) {
   const compiled = await build({
     absWorkingDir: root,
     entryPoints: [
       "areas/kitchen/ui/features/production-run/execution-worker.ts",
     ],
-    // The worker carries the loader of the runtime it is built against.
     alias: {
       "bakery-runtime-module": join(runtimeDirectory, "bakery-native.js"),
     },
-    // The loader's Node branch never runs in a worker.
     external: ["module", "node:*", "fs", "path", "url", "crypto"],
     bundle: true,
     format: "esm",
@@ -181,8 +147,6 @@ async function compile(runtimeDirectory, banner) {
     mainFields: ["module", "main"],
     target: "es2022",
     legalComments: "none",
-    // Source-path comments must not make identical runtime bytes name a
-    // different engine when built from a staging directory or Portal assets.
     minifyWhitespace: true,
     banner: banner === undefined ? {} : { js: banner },
     write: false,
@@ -219,7 +183,6 @@ export async function buildExecutionBundle(runtimeDirectory, retained, banner) {
     banner,
   );
   const directory = join(retained, manifest.bundle.id);
-  // A retained bundle is immutable: the same build writes the same bytes.
   mkdirSync(directory, { recursive: true });
   for (const [file, bytes] of [
     [ENGINE_FILE, engineBytes],
@@ -235,7 +198,6 @@ export async function buildExecutionBundle(runtimeDirectory, retained, banner) {
 
 function pinned() {
   const source = existsSync(PORTAL_PIN) ? readFileSync(PORTAL_PIN, "utf8") : "";
-  // The first identity in the file is the bundle's, formatted or not.
   return /"?id"?: "([a-f0-9]{64})"/u.exec(source)?.[1] ?? null;
 }
 
@@ -252,7 +214,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const runtimeDirectory = resolve(process.argv[2]);
   const mode = process.argv[3];
   if (mode === "--check") {
-    // The Portal's pinned bundle must be this source built on this runtime.
     const { manifest } = await describe(runtimeDirectory);
     if (pinned() !== manifest.bundle.id)
       throw new Error(

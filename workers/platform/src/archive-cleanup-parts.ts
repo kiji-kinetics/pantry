@@ -12,12 +12,7 @@ import {
   prepareArchivedOrganisationVoiceMacsRevocation,
 } from "@kiji-kinetics/surface-voice/server/store";
 
-/**
- * The Worker gives the archive cleanup of an Organisation the steps of the
- * voice Macs, Slack, the devices and the WhatsApp Connectors.
- */
 export const ARCHIVE_CLEANUP_PARTS: ArchiveCleanupParts = {
-  // Each part names its function when it runs, as the cleanup did before.
   removeVoiceMacNames: async (env, db, organisationId) =>
     removeVoiceMacNames(env, await listVoiceMacNameIds(db, organisationId)),
   revokeSlackConnections: (directory, input) =>

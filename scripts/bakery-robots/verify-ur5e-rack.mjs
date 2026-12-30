@@ -1,4 +1,3 @@
-// Exercise the complete shared Rust workflow, including rejected placements and recovery.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,8 +45,6 @@ for (const phase of ["lift", "transfer", "release"]) {
   assertSameResult(resumed.value, cycle.value, `rack resumed after ${phase}`);
   checkpoints.push(phase);
 }
-// The arm checks its reach before it moves, so the rack that is out of reach
-// is refused at step 0 and the tray stays on the table.
 const rejected = {};
 for (const cell of ["blocked-rack", "unreachable-rack"]) {
   const input = prepare(`${cell}-request`, cell);

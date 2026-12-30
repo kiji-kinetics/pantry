@@ -8,7 +8,6 @@ import { useData } from "vitepress";
 import { computed, type ComputedRef } from "vue";
 import { docsHome } from "../navigation";
 
-/** The text that the theme writes itself. The pages hold the rest. */
 export const DOCS_TEXT = defineMessages({
   en: {
     home: "Kiji documentation home",
@@ -51,7 +50,6 @@ export const DOCS_TEXT = defineMessages({
   },
 });
 
-/** The language of the page that the reader has open, and the theme's text in it. */
 export function useDocsText(): Readonly<{
   language: ComputedRef<Language>;
   text: ComputedRef<(typeof DOCS_TEXT)[Language]>;
@@ -61,10 +59,6 @@ export function useDocsText(): Readonly<{
   return { language, text: computed(() => DOCS_TEXT[language.value]) };
 }
 
-/**
- * The same page in the other language. A page that has one language, such as an
- * engineering page, gives the docs home of the other language.
- */
 export function useOtherLanguage(): ComputedRef<
   Readonly<{ language: Language; name: string; link: string }>
 > {

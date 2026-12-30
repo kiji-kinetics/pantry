@@ -12,11 +12,6 @@ import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { updateChatConversation } from "./api";
 import "./chat-expiry.css";
 
-/**
- * The expiry of an old chat in the Portal (Plan 112): its delete date, the
- * Keep action and the one line that states the rule. Keep restores the chat
- * and pins it for the person, so that no member's pin is needed again.
- */
 const EXPIRY_MESSAGES = defineMessages({
   en: {
     deletedOn: (date: string) => `Deleted on ${date}`,
@@ -42,7 +37,6 @@ function expiryText(): (typeof EXPIRY_MESSAGES)["en"] {
   return EXPIRY_MESSAGES[portalLanguage()];
 }
 
-/** "Deleted on 14 January", in the Portal's language. */
 export function chatDeleteDate(deleteAt: number): string {
   return expiryText().deletedOn(
     new Date(deleteAt).toLocaleDateString(portalLocale(), {
@@ -52,7 +46,6 @@ export function chatDeleteDate(deleteAt: number): string {
   );
 }
 
-/** The rule line at the top of the archived view; none with no rule. */
 export function ChatHistoryRuleLine(props: {
   readonly rule: ChatHistoryRule | null;
 }): React.ReactNode {
@@ -64,7 +57,6 @@ export function ChatHistoryRuleLine(props: {
   );
 }
 
-/** Keeps the chat: restores it and pins it for the person. */
 export async function keepChat(
   organisationId: string,
   conversation: Pick<ChatConversationSummary, "id" | "title">,
@@ -79,7 +71,6 @@ export async function keepChat(
   }
 }
 
-/** The Keep button of an old chat's row. */
 export function KeepChatButton(props: {
   readonly title: string;
   readonly disabled: boolean;
@@ -99,7 +90,6 @@ export function KeepChatButton(props: {
   );
 }
 
-/** The line above the timeline of an open old chat, with Keep. */
 export function ChatExpiryNotice(props: {
   readonly deleteAt: number;
   readonly busy: boolean;

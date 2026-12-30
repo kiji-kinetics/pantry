@@ -13,7 +13,6 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { JEV_MESSAGES, type JevMessages } from "./messages";
 
-/** A refusal that the page words itself, in the person's language. */
 class JevRefusal extends Error {
   constructor(readonly reason: JevRefusalReason) {
     super(JEV_MESSAGES.en[reason]);
@@ -51,14 +50,12 @@ export async function changeJevFeature(
         "POST",
         command,
         undefined,
-        // Each change is its own: off and on again are two changes.
         { kind: "prepared", idempotencyKey: `portal-${crypto.randomUUID()}` },
       ),
     ),
   );
 }
 
-/** Turns paid use on or off with its monthly limit. Only the owner may. */
 export async function changeJevPaidUse(
   organisationId: string,
   command: JevPaidUseCommand,
@@ -76,7 +73,6 @@ export async function changeJevPaidUse(
       ),
     );
   } catch (error) {
-    // The control role check hides the route from a member who is not the owner.
     if (error instanceof ControlApiError && error.status === 404)
       throw new JevRefusal("ownerOnlyPaidUse");
     if (
@@ -95,14 +91,12 @@ export async function changeJevPaidUse(
   }
 }
 
-/** The `value` of an `{ ok: true, value }` answer. */
 function answerValue(raw: unknown): unknown {
   if (!isRecord(raw) || raw.ok !== true)
     throw new JevRefusal("settingsUnavailable");
   return raw.value;
 }
 
-/** A short sentence for a refused read or change. */
 export function jevFeatureErrorMessage(
   error: unknown,
   language: Language,

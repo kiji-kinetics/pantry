@@ -14,34 +14,16 @@ export type SideDrawerProps = {
   readonly open: boolean;
   readonly title: React.ReactNode;
   readonly close: () => void;
-  /** Rendered while the drawer is open and during its exit. Wrap plain
-   * content in `.side-drawer-body`; a form that scrolls its own fields may
-   * skip it. */
   readonly children?: React.ReactNode;
-  /** The main action, pinned to the bottom edge. */
   readonly footer?: React.ReactNode;
   readonly className?: string;
-  /** For a caller that queries inside the drawer, such as focusing the first
-   * invalid field after a refused save. */
   readonly dialogRef?: React.RefObject<HTMLDialogElement | null>;
 };
 
-/**
- * A full-height panel that opens from the inline end. It is a modal
- * `<dialog>`: Escape and a click on the backdrop call `close`, and focus goes
- * back to the control that opened it. On a phone it fills the screen. It
- * slides out with what it showed when it closes.
- */
 export function SideDrawer(props: SideDrawerProps): React.ReactNode {
   return <ModalPanel {...props} placement="side" />;
 }
 
-/**
- * The same panel in the middle of the window, for a short task with a clear
- * end: a form of a few fields, or a question before an action that has no
- * way back. It fades with the other modals and follows the size of its
- * content. On a phone it takes the width of the screen.
- */
 export function CenterDialog(props: SideDrawerProps): React.ReactNode {
   return <ModalPanel {...props} placement="center" />;
 }
@@ -60,7 +42,6 @@ function ModalPanel(
     <dialog
       ref={dialog}
       className={`${props.placement === "side" ? "side-drawer" : "center-dialog"} ${props.className ?? ""}`}
-      // A drawer slides in from its edge instead of the modal fade.
       data-own-motion={props.placement === "side" ? "" : undefined}
       aria-labelledby={headingId}
       onPointerDown={(event) => {

@@ -370,8 +370,6 @@ async function prepareAndPersist(input: {
     });
     if (!validated.ok) return failed(identity, validated.error.code);
     const prepared: PreparedAttachment = { receipt: validated.value, inputs };
-    // Write the result before accepting its receipt. A restart can finish this
-    // acceptance without repeating the parser or reserving another allocation.
     const writeStartedAt = Date.now();
     await input.archive.put(input.objectKey, JSON.stringify(prepared), {
       httpMetadata: { contentType: "application/json" },

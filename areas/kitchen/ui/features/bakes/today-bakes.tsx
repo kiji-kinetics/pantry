@@ -38,31 +38,8 @@ import { clockOfMinute } from "./plan-words";
 import { runStateWords } from "./run-words";
 import "./today-bakes.css";
 
-/**
- * The bakes of the Today page, from one read of the bake board.
- *
- * `TodayBakes` is the Bake rows of the To do list: each fresh product below
- * its stock level, and how many pieces to bake now. A product that a person
- * bakes by hand shows the number of the Platform, and "Bake" opens the Bakes
- * page, which records the bake. A product with an open proposal shows its
- * quantity, and a person who may decide approves it here, as "Approve bake"
- * does on the Bakes page. The label is "Start" only where an approval sends
- * the bake to the oven; in shadow mode it is "Approve". A product whose
- * counted stock is at its level is no work, so it has no row. A level whose
- * deadline for tomorrow (Plan 106 D8) is later today says so on its row.
- *
- * `TodayCounter` is the "On the counter" card: each product with a level, its
- * photo in a ring that fills with the counter stock against the level, and
- * one word for what happens next.
- *
- * `TodayBakeBoard` reads the board for both, again each minute while the
- * page is on screen. A closed page reads nothing.
- */
-
 const REFRESH_MS = 60_000;
-/** The card shows this many products; the Bakes page shows each one. */
 const SHOWN_PRODUCTS = 8;
-/** The rings of the card of a shop with no level. */
 const GHOST_RINGS = [0, 1, 2, 3, 4, 5];
 
 function piecesEnglish(count: number): string {
@@ -78,7 +55,6 @@ const MESSAGES = defineMessages({
     failed: BAKES_MESSAGES.en.failed,
     noLevel: "No product to bake yet.",
     setLevels: "Add products",
-    /** The pieces baked today, and the products below their level. */
     counter: (pieces: number, below: number) =>
       `${piecesEnglish(pieces)} baked today. ${
         below === 0
@@ -92,7 +68,6 @@ const MESSAGES = defineMessages({
       unit: "to bake",
       failed: "Could not be read",
       noLevel: "No bake level yet",
-      /** The pieces baked today, and the products in the oven now. */
       note: (pieces: number, baking: number) =>
         [...(baking > 0 ? [`${baking} baking`] : []), `${pieces} baked`].join(
           " · ",
@@ -203,7 +178,6 @@ function useTodayBoard(): TodayBoard {
   return board;
 }
 
-/** Reads the bake board for the bake blocks of Today below it. */
 export function TodayBakeBoard(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -257,7 +231,6 @@ export function TodayBakes(
   );
 }
 
-/** The proposal of each product that is open or approved. */
 function activeProposals(
   board: BakeBoard,
 ): ReadonlyMap<string, BakeProposalView> {
@@ -269,7 +242,6 @@ function activeProposals(
   return active;
 }
 
-/** The good pieces of the bakes that ended since the start of the day. */
 function bakedToday(board: BakeBoard): number {
   const dayStart = startOfDay(board.readAt);
   let pieces = 0;
@@ -286,11 +258,6 @@ function bakedToday(board: BakeBoard): number {
 
 type CounterTone = "accent" | "ok" | "bad";
 
-/**
- * What the ring of one product says below its numbers, and the color of its
- * dot on the tile: gray is not counted, green is enough, blue bakes now,
- * amber waits for a bake, and red has no bake to wait for.
- */
 function counterState(
   level: BakeStockLevelView,
   proposal: BakeProposalView | undefined,
@@ -312,13 +279,8 @@ function counterState(
     : { tone: "bad", words: text.noBake, mark: "bad" };
 }
 
-/** The dots of the tile come in this order: the work first. */
 const MARK_ORDER: readonly StateTone[] = ["bad", "warn", "busy", "muted", "ok"];
 
-/**
- * The Counter tile of the strip: how many products wait for a bake, and their
- * photos. With no product to bake it is one dot for each product with a level.
- */
 export function TodayCounterTile(
   props: Readonly<{ bakesHref: string }>,
 ): React.ReactNode {
@@ -402,7 +364,6 @@ export function TodayCounter(
         }
         wide
       >
-        {/* With no level, the card keeps its shape: rings with no product. */}
         <ul className="today-counter" aria-hidden="true">
           {GHOST_RINGS.map((ring) => (
             <li key={ring}>
@@ -417,7 +378,6 @@ export function TodayCounter(
     level,
     state: counterState(level, active.get(level.inventoryItemId), text.state),
   }));
-  // The products with something to do come first, as in the To do list.
   const ordered = [
     ...items.filter((item) => item.state.tone !== "ok"),
     ...items.filter((item) => item.state.tone === "ok"),
@@ -498,7 +458,6 @@ function bakeContent(
   };
 }
 
-/** One row for each level, in the order of the levels, with its photo. */
 function bakeRows(
   board: BakeBoard,
   bakesHref: string,
@@ -530,10 +489,6 @@ function bakeRows(
   });
 }
 
-/**
- * Plan 106 D8: the time of the deadline of tomorrow's level, when it is on
- * the day before and still ahead on this screen's clock; else null.
- */
 function deadlineToday(level: BakeStockLevelView, now: number): string | null {
   const minute = level.decideByMinute;
   if (minute === null || minute >= 0) return null;
@@ -541,11 +496,6 @@ function deadlineToday(level: BakeStockLevelView, now: number): string | null {
   return now < at ? clockOfMinute(minute) : null;
 }
 
-/**
- * A product with no active proposal. Only a counted stock at its level means
- * that there is nothing to bake. A proposal opens on the first fall below the
- * level, so a stock can be low with none, for example after a rejection.
- */
 function levelRow(
   level: BakeStockLevelView,
   bakesHref: string,
@@ -598,7 +548,6 @@ function proposalRow(
     return { ...row, note: approvedNote(proposal, board, text, language) };
   if (proposal.oven === null)
     return { ...row, note: text.noOven(proposal.kitchenLocation) };
-  // A location with no authority of its own is in shadow mode.
   const bakes = board.authority.some(
     (item) =>
       item.kitchenLocation === proposal.kitchenLocation &&
@@ -622,7 +571,6 @@ function proposalRow(
   };
 }
 
-/** What became of an approved proposal. An approval alone is not a bake. */
 function approvedNote(
   proposal: BakeProposalView,
   board: BakeBoard,

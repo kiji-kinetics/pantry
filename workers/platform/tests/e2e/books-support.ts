@@ -1,5 +1,3 @@
-// The requests of the Books journeys (Plan 110): the control routes of the
-// Books page as the Portal sends them, and the answers as the page reads them.
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -54,27 +52,15 @@ import { operate } from "./operation-support";
 import { controlBase, send } from "./device-fleet-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
-/** The time zone of the books of the Japanese pack (services/ledger/src/packs). */
 const BOOKS_TIME_ZONE = "Asia/Tokyo";
 
-/**
- * A date on the clock of the books, as YYYY-MM-DD. The engine books each day
- * and reads today on this clock, not on UTC (areas/books/AGENTS.md, "Time"),
- * so a journey's today differs from the UTC date between 00:00 and 09:00 JST.
- */
 export function booksDate(date: Date = new Date()): string {
   return ledgerLocalDate(date.toISOString(), BOOKS_TIME_ZONE);
 }
 
-/** The Organisation of a Books journey. */
 type BooksOrganisation = Readonly<{ organisationId: OrganisationId }>;
-/** A person of a Books journey, by the Portal session. */
 type BooksPerson = Readonly<{ session: IssuedControlSession }>;
 
-/**
- * Add a receipt as the Portal sends it: a form with the file, its date and,
- * from the Register, who paid.
- */
 export async function addReceipt(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -91,7 +77,6 @@ export async function addReceipt(
   return postForm(fixture, person, "/receipts", form);
 }
 
-/** A form to a Books route, as the page sends it, with a new key. */
 async function postForm(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -108,7 +93,6 @@ async function postForm(
   return { status: response.status, body: await response.json() };
 }
 
-/** A new fixed entry with its contract file, as the drawer sends it. */
 export function addFixedEntryWithContract(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -125,14 +109,12 @@ export function addFixedEntryWithContract(
   return postForm(fixture, person, "/fixed-entries", form);
 }
 
-/** A CSV file in UTF-8 with a byte order mark, as a card company writes it. */
 export function utf8Csv(rows: readonly (readonly string[])[]): Uint8Array {
   const line = (row: readonly string[]) =>
     row.map((cell) => `"${cell}"`).join(",");
   return new TextEncoder().encode(`\ufeff${rows.map(line).join("\r\n")}\r\n`);
 }
 
-/** A form with a CSV file, as the Close sheet sends it. */
 export function uploadForm(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -148,7 +130,6 @@ export function uploadForm(
   return postForm(fixture, person, path, form);
 }
 
-/** The upload of a statement file that the books read. */
 export async function uploadStatement(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -170,7 +151,6 @@ export async function uploadStatement(
   return parsed.value;
 }
 
-/** The statement of an account and a month: `/statements/<sub-account>/<month>`. */
 export async function statement(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -183,7 +163,6 @@ export async function statement(
   return parsed.value;
 }
 
-/** **Post the payouts** of a month, as the Books page sends it. */
 export async function postPayouts(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -215,17 +194,11 @@ export function draftOf(body: unknown) {
   return parsed.value;
 }
 
-/** ¥1,000,000 of capital in the bank: the default opening entry. */
 const CAPITAL_IN_THE_BANK: BooksSetupRequest["openingLines"] = [
   { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
   { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
 ];
 
-/**
- * The setup of a company's books in Tokyo. The first month is this month,
- * and the opening entry is ¥1,000,000 of capital in the bank, unless the
- * journey gives others.
- */
 export async function setUpBooks(
   shop: BooksOrganisation & Readonly<{ owner: BooksPerson }>,
   firstMonth = booksDate().slice(0, 7),
@@ -243,16 +216,9 @@ export async function setUpBooks(
   expect((await view(shop, shop.owner)).state).toBe("set_up");
 }
 
-/**
- * The change of the Books page that an operation makes (FND-12), from the
- * path and the body of the request that the page had before: the operation
- * and its input, as the request module of the page builds it. Null: the path
- * is a route of the books still.
- */
 type PageOperation = Readonly<{
   operation: string;
   input: unknown;
-  /** The record that the page reads again after the change. */
   shown?:
     "asset" | "fixed_entry" | "month_close" | "year" | "statement_accounts";
 }>;
@@ -363,11 +329,6 @@ function pageOperation(path: string, body: unknown): PageOperation | null {
   return null;
 }
 
-/**
- * What the Books page shows after a change that is an operation: the page
- * reads its record again, so the answer here is that read. A month close
- * that a check refused shows the checks of a close with the same count.
- */
 async function shownAfter(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -430,11 +391,6 @@ async function shownAfter(
   return { status: 200, body: outcome };
 }
 
-/**
- * One request of the Books page. A change that is an operation goes to its
- * operation, as the page sends it: its answer here is the outcome of the
- * operation, or its refusal.
- */
 export async function books(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -489,7 +445,6 @@ export async function month(
   return parsed.value;
 }
 
-/** The entry that a change posted, as the journal of its month shows it. */
 export async function postedEntry(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -522,10 +477,6 @@ export function entryId(body: unknown): string {
 
 export { toolValue } from "./tool-answer-support";
 
-/**
- * A PNG that states width × height pixels. The engine reads only the header,
- * so the image needs no pixel data; `salt` makes each file new.
- */
 export function photo(width: number, height: number, salt: number): Uint8Array {
   const bytes = new Uint8Array(34);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
@@ -540,7 +491,6 @@ export function photo(width: number, height: number, salt: number): Uint8Array {
   return bytes;
 }
 
-/** Confirms a waiting row as one expense of supplies and its credit line. */
 export async function confirm(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -578,7 +528,6 @@ export async function confirm(
   return entry;
 }
 
-/** A tax return of a business year, as the Returns sheet reads it. */
 export async function readReturn(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -597,7 +546,6 @@ export async function readReturn(
   return parsed.value;
 }
 
-/** Pantry's client of the engine for the books of a journey. */
 async function engineBooks(fixture: BooksOrganisation, person: BooksPerson) {
   const books = await view(fixture, person);
   if (books.state !== "set_up") throw new Error("The books are not set up");
@@ -610,7 +558,6 @@ async function engineBooks(fixture: BooksOrganisation, person: BooksPerson) {
   return { ledger, booksId: books.books.booksId };
 }
 
-/** Each fixed asset as the books keep it. */
 async function engineAssets(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -621,12 +568,6 @@ async function engineAssets(
   return listed.value.fixedAssets;
 }
 
-/**
- * A fixed asset added through Pantry's client of the engine, for an asset
- * that the asset route of the page does not add: one from before the books
- * with the write-off of the years before them, or one whose life is not in
- * the table.
- */
 export async function addEngineAsset(
   fixture: BooksOrganisation,
   person: BooksPerson,
@@ -642,7 +583,6 @@ export async function addEngineAsset(
   return added.value;
 }
 
-/** The boxes of one form of a return: the first of its code, or the one of `numberJa`. */
 function formBoxes(view: BooksReturnView, code: string, numberJa?: string) {
   const form = view.forms.find(
     (each) =>
@@ -653,7 +593,6 @@ function formBoxes(view: BooksReturnView, code: string, numberJa?: string) {
   return form.boxes;
 }
 
-/** The text of each box of one form that has no amount, by its number. */
 export function returnTexts(
   view: BooksReturnView,
   code: string,
@@ -666,7 +605,6 @@ export function returnTexts(
   );
 }
 
-/** The amount of each box of one form that has an amount, by its number. */
 export function returnBoxes(
   view: BooksReturnView,
   code: string,
@@ -679,7 +617,6 @@ export function returnBoxes(
   );
 }
 
-/** The call of a ledger route: its path ends with `path`, and its method. */
 function ledgerCall(
   request: Request,
   path: string,
@@ -691,7 +628,6 @@ function ledgerCall(
   );
 }
 
-/** The Worker's bindings with a ledger engine that answers each call through `fetch`. */
 function withLedger(
   fetch: (request: Request) => Promise<Response>,
 ): typeof env {
@@ -703,10 +639,6 @@ function withLedger(
   });
 }
 
-/**
- * A ledger engine that does not answer the calls whose path ends with
- * `path` (and that have the method, when one is given).
- */
 export function ledgerFailing(path: string, method?: string): typeof env {
   return withLedger((request) =>
     ledgerCall(request, path, method)
@@ -724,11 +656,6 @@ function ledgerLosingAnswers(path: string, method?: string): typeof env {
   });
 }
 
-/**
- * A ledger engine that holds the first call whose path ends with `path`
- * (and that has the method, when one is given) until the journey releases
- * it; `reached` resolves when the call arrives.
- */
 export function ledgerHolding(path: string, method?: string) {
   let reach = () => {};
   let release = () => {};

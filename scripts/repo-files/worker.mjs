@@ -1,17 +1,11 @@
-// Gives the large files of repo-binaries.json to the CI jobs of this
-// repository (Plan 99). A job sends the OpenID Connect token that GitHub signs
-// for it, so neither side keeps a key. The Worker only reads.
 import { decodeBase64Url } from "../../packages/std/src/index.ts";
 import { ORIGIN } from "./origin.mjs";
 
 const ISSUER = "https://token.actions.githubusercontent.com";
-// The ids do not change when a person renames the organisation or the repository.
 const OWNER_ID = "358632792";
 const REPOSITORY_ID = "1462523488";
 
-/** The clock of GitHub and the clock here can differ by this many seconds. */
 const CLOCK_SKEW_S = 60;
-/** The keys of GitHub stay this long, and an unknown key id reads them again only after the second value. */
 const KEYS_TTL_MS = 10 * 60_000;
 const KEYS_RETRY_MS = 60_000;
 
@@ -52,7 +46,6 @@ function refuse(status) {
   });
 }
 
-/** "allowed", "refused", or "unavailable" when the keys of GitHub cannot be read. */
 async function verify(token) {
   const parts = token.split(".");
   if (parts.length !== 3) return "refused";
@@ -96,7 +89,6 @@ function claimsAllow(claims) {
   );
 }
 
-/** The key with this id, null when GitHub has none, undefined when its keys cannot be read. */
 async function githubKey(kid) {
   const age = Date.now() - keysReadAt;
   if (age > KEYS_TTL_MS || (!keys.has(kid) && age > KEYS_RETRY_MS)) {

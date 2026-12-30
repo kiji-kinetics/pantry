@@ -1,13 +1,3 @@
-// Plan 40B, the start screen: a new board starts from a layout's template,
-// a blank free canvas or a designed menu. The owner makes a blank canvas,
-// a Night market board, a Price list and a Leaflet through the Portal's
-// operation; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
-// board for a portrait TV with menu_board_create: a wrong start comes back
-// in words that it can act on, the board waits on one card for the owner who
-// asked, and the board that the allow makes has the Gallery
-// style, its photo row, and one band of the same size for each section,
-// which together fill the board's width. People open the board in its room
-// and see what Sous Chef made.
 import { expect, it, type TestContext } from "vitest";
 import {
   MENU_BOARD_STYLE_PRESETS,
@@ -54,7 +44,6 @@ it(
     const script: Script = { outputs: [], steps: 0, boardId: "" };
     const journey = await installBoardJourney("create", (body) => respond(script, body));
 
-    // A viewer cannot make a board; a design needs a free canvas layout.
     const viewer = await createBoard(BASE, journey.viewer, {
       title: "Viewer board",
       layout: "canvas_landscape",
@@ -71,13 +60,10 @@ it(
       { ok: false, error: "menu_board_start_unfit" },
     ]);
 
-    // The menu gets two more sections, so that a design has three bands.
     await addDraftSections(journey.owner, ["Coffee", "Pastries"]);
 
-    // The owner makes a blank canvas and a Night market board.
     const blank = await made(journey.owner, { title: "Blank", layout: "canvas_tablet", start: "blank" });
     const night = await made(journey.owner, { title: "Pickup", layout: "canvas_landscape", start: "night_market" });
-    // The template of the same shape lists the menu's sections, as a design does.
     const template = await made(journey.owner, { title: "Template", layout: "canvas_portrait", start: "template" });
     const templateKinds = template.elements.map((element) => element.kind);
     expect(blank.elements).toEqual([]);
@@ -91,14 +77,11 @@ it(
     ]);
     expect(night.elements.every((element) => element.placement.frameId === "canvas")).toBe(true);
 
-    // The Price list sets the three sections side by side in three columns.
     const prices = await made(journey.owner, { title: "Prices", layout: "canvas_landscape", start: "price_list" });
     expect(prices.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.newsprint.style, itemRow: "thumbnail" });
     const priceColumns = sectionsOf(prices);
     expect(priceColumns).toHaveLength(3);
     expect(new Set(priceColumns.map((section) => section.rect.x)).size).toBe(3);
-    // The Leaflet shows two bands of round photos, and the third section as a
-    // short list in a column at their right.
     const leaflet = await made(journey.owner, { title: "Leaflet", layout: "canvas_landscape", start: "leaflet" });
     expect(leaflet.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.white.style, itemRow: "round" });
     const leafletSections = sectionsOf(leaflet);
@@ -106,15 +89,12 @@ it(
     const [firstBand, , list] = leafletSections;
     expect(list !== undefined && firstBand !== undefined && list.rect.x >= firstBand.rect.x + firstBand.rect.width).toBe(true);
 
-    // Sous Chef makes a Gallery board for the window TV.
     await sendListingMessage(
       "app_mention",
       "EvCreateUrk",
       ROOT_TS,
       "<@U0PANTRY> Make a Gallery menu board for the portrait TV in the window. Call it Window.",
     );
-    // A new board waits on one card for the owner, who asked. The card shows
-    // the name, the layout and the start, and no board exists before the yes.
     await expect
       .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
       .toContain("CR_WAITS");
@@ -141,7 +121,6 @@ it(
     const listed = await send(`${BASE}/menu-boards`, journey.owner, "GET");
     const window = boardsOf(listed.body).find((board) => board.title === "Window");
     expect(window).toBeDefined();
-    // The answer of the allow names the board that the list shows.
     expect(allowed.body).toMatchObject({ outcome: { boardId: window?.boardId } });
     script.boardId = window?.boardId ?? "";
     const peer = await BoardPeer.open(`${BASE}/menu-boards/${script.boardId}/socket`, journey.staff);
@@ -149,10 +128,7 @@ it(
       const board = peer.read();
       expect(board.layout).toBe("canvas_portrait");
       expect(board.style).toMatchObject({ ...MENU_BOARD_STYLE_PRESETS.gallery.style, itemRow: "gallery" });
-      // The design shows each section of the template as one band, with no
-      // featured item, and the QR code beside the heading.
       const sections = templateKinds.filter((kind) => kind === "section").length;
-      // A new draft starts with one section; the journey added two.
       expect(sections).toBe(3);
       expect(board.elements.map((element) => element.kind)).toEqual([
         "heading",
@@ -161,8 +137,6 @@ it(
       ]);
       const bands = board.elements.flatMap((element) =>
         element.kind === "section" && element.placement.frameId === "canvas" ? [element.placement.rect] : []);
-      // No band lies on another one, and the bands span the board from margin
-      // to margin.
       const covered = bands.filter((rect, index) => bands.slice(index + 1).some((other) =>
         rect.x < other.x + other.width && other.x < rect.x + rect.width &&
         rect.y < other.y + other.height && other.y < rect.y + rect.height));
@@ -210,7 +184,6 @@ async function made(
   }
 }
 
-/** The sections of a canvas board in their order, with their row and rect. */
 function sectionsOf(
   board: MenuBoardSnapshot,
 ): readonly Readonly<{ row: string; rect: Readonly<{ x: number; y: number; width: number; height: number }> }>[] {
@@ -237,7 +210,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "cr_discover",
       );
     case 2:
-      // A designed menu on a fixed layout: the tool says what fits.
       return openRouterToolCall(
         "menu_board_create",
         { title: "Window", layout: "portrait_list", start: "gallery" },
@@ -251,7 +223,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "cr_make",
       );
     case 4:
-      // The board waits for the person who asked.
       expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
       return openRouterText("CR_WAITS", "cr_waits");
     default:

@@ -28,7 +28,6 @@ import {
 
 type Row = Record<string, SqlStorageValue>;
 
-/** The longest title a record gives its Case. */
 const MAX_TITLE = 120;
 
 function clipTitle(text: string): string | null {
@@ -37,11 +36,6 @@ function clipTitle(text: string): string | null {
   return line.length > MAX_TITLE ? `${line.slice(0, MAX_TITLE - 1)}…` : line;
 }
 
-/**
- * What a trigger is about: the title stored with it, else the first line a
- * person wrote in its message. A system manifest gives none. The record's
- * reader shows it only under the trigger's own label.
- */
 function triggerTitle(trigger: Record<string, unknown>): string | null {
   if (typeof trigger.title === "string") return clipTitle(trigger.title);
   const content = isRecord(trigger.content) ? trigger.content : null;
@@ -63,7 +57,6 @@ function triggerTitle(trigger: Record<string, unknown>): string | null {
       typeof part.text !== "string"
     )
       continue;
-    // Slack mentions and channel markers name no subject.
     const text = part.text.replace(/<[@#!][^>]*>/gu, " ");
     for (const line of text.split("\n")) {
       const title = clipTitle(line);
@@ -73,11 +66,6 @@ function triggerTitle(trigger: Record<string, unknown>): string | null {
   return null;
 }
 
-/**
- * What a commerce proposal asks for, in the words of its action kind. The
- * Activity timeline shows the title in its person's language: `BRAIN_TEXTS`
- * (Plan 101) has the Japanese of each title and of each known kind.
- */
 function commerceTitle(proposal: Record<string, unknown>): string | null {
   const plane = isRecord(proposal.proposal) ? proposal.proposal : null;
   if (plane !== null) {
@@ -101,12 +89,6 @@ function sentence(kind: string): string | null {
     : clipTitle(`${words[0]?.toUpperCase() ?? ""}${words.slice(1)}`);
 }
 
-/**
- * The execution records of this Case, as its tables hold them. Nothing is
- * inferred: a row that does not have the stored shape is left out, and a
- * missing reference stays missing. The newest rows are kept when a table
- * holds more than the bound.
- */
 export function readCaseExecutionRecords(
   sql: SqlStorage,
 ): CaseExecutionCaseRecords | null {
@@ -118,8 +100,6 @@ export function readCaseExecutionRecords(
   if (meta === undefined) return null;
   const labels = new ExecutionLabelTable();
   let truncated = false;
-  // The store reads each table newest first and stops at the bound, so a long
-  // Case costs the bound and no more. The rows come back in stored order.
   const newest = (select: string, limit: number, order = "rowid"): Row[] => {
     const rows = sql
       .exec<Row>(`${select} ORDER BY ${order} DESC LIMIT ?`, limit + 1)
@@ -299,7 +279,6 @@ export function readCaseExecutionRecords(
       : [];
   });
 
-  // Only the latest version of a mail proposal stands.
   const mailProposals: CaseMailProposalRecord[] = parsed(
     newest(
       `SELECT payload FROM case_email_proposal p
@@ -360,10 +339,6 @@ export function readCaseExecutionRecords(
   };
 }
 
-/**
- * The stored text behind one record of this Case. The caller has already
- * decided that its reader may see the record.
- */
 export function readCaseExecutionContent(
   sql: SqlStorage,
   target: CaseExecutionContentTarget,
@@ -428,11 +403,6 @@ function entryContent(
   return found;
 }
 
-/**
- * The text a stored Case content carries. A message gives its text parts,
- * and each link or attachment is named by its kind. Any other content is
- * named by its kind and not read.
- */
 function contentTexts(
   content: unknown,
   role: CaseExecutionStoredContent["role"],
@@ -516,7 +486,6 @@ function assignmentRecord(
       const disposition = isRecord(lifecycle.disposition)
         ? lifecycle.disposition
         : null;
-      // An abandoned assignment shows as a failure with its own code.
       const abandoned = disposition?.kind === "abandoned";
       const kind = abandoned ? "failed" : disposition?.kind;
       if (
@@ -632,7 +601,6 @@ function mailProposalState(lifecycle: string): CaseMailProposalRecord["state"] {
 
 const GMAIL_CONNECTOR_PREFIX = "connector_gmail_";
 
-/** The mailbox a Case is bound to, when exactly one Gmail binding names it. */
 function mailboxOfBindings(connectorIds: readonly string[]): string | null {
   const mailboxes = connectorIds.flatMap((connectorId) =>
     connectorId.startsWith(GMAIL_CONNECTOR_PREFIX)

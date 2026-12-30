@@ -48,12 +48,6 @@ import {
   type HarnessHistoryAcceptanceWithUsage,
 } from "../agent-session-harness-authority";
 
-/**
- * The RPC method of the Case Actor that journals one steering input of a
- * person in the Case. The input parses there. `CaseActor` of the
- * conversation module implements it; this module is below it, so the
- * Session names this interface and not the class.
- */
 export interface CaseSteeringRpc {
   acceptSteeringInput(
     raw: unknown,
@@ -65,32 +59,19 @@ export interface CaseSteeringRpc {
   >;
 }
 
-/**
- * The state that the modules of the Session actor share (Refactor 17, step
- * A1.9). The Actor makes one value in its constructor and gives it to each
- * module, so a module names its state and does not reach a field of a class
- * above or below it. The value lives as long as the Actor instance: it holds
- * no stored row, and a new instance starts with the values below.
- */
 export class SessionShared {
   constructor(
     private readonly actor: Readonly<{
       ctx(): DurableObjectState;
       env(): Env;
     }>,
-    /** The agent tools and the parts of the areas, from the Worker's class. */
     readonly sessionTools: () => SessionToolWiring,
   ) {}
 
-  /** The state of the Actor instance. */
   get ctx(): DurableObjectState {
     return this.actor.ctx();
   }
 
-  /**
-   * The bindings of the Actor, read at each use: a module sees the same
-   * bindings as a method of the Actor class.
-   */
   get env(): Env {
     return this.actor.env();
   }
@@ -104,17 +85,11 @@ export class SessionShared {
 
   canonicalTurn: Promise<Result<null, ActorExportError>> | null = null;
 
-  /**
-   * The payload of the checkpoint the turn being started restores, when its
-   * read began beside the turn's admission. Only the restore of that same
-   * checkpoint record takes it.
-   */
   startedCheckpointPayload: {
     readonly checkpoint: string;
     readonly payload: CanonicalHarnessCheckpointPayload;
   } | null = null;
 
-  /** The archive write of the last accepted checkpoint, while it runs. */
   checkpointPublication: Promise<
     Result<null, CheckpointPublicationError>
   > | null = null;
@@ -133,12 +108,6 @@ export class SessionShared {
     readonly turn: EmbeddedHarnessActiveTurn;
   } | null = null;
 
-  /**
-   * Releases the Code Mode executions that an ended turn left open. A turn
-   * that is cancelled, that fails, or that cannot resume settles no script,
-   * so its reservation is released at its owners. The alarm repeats a
-   * release that an owner deferred.
-   */
   async releaseEndedExecutions(): Promise<void> {
     const released = await releaseEndedCodeModeExecutions({
       env: this.env,
@@ -152,13 +121,6 @@ export class SessionShared {
       );
   }
 
-  /**
-   * Journal in the Case the steering inputs that a turn placed (Plan 71).
-   * The run calls this when the turn ends. An input that the turn did not
-   * place stays out of the Case, so a surface can run it as a new turn. A
-   * failed call leaves the input unjournaled, and a resumed run of the turn
-   * tries again.
-   */
   async journalPlacedSteeringInputs(
     input: {
       readonly execution: SessionExecutionAdmission;
@@ -221,7 +183,6 @@ export class SessionShared {
     }
   }
 
-  /** Accepts one event of the harness. The harness calls it as its sink. */
   async acceptCanonicalHarnessEvent(
     input: AcceptHarnessEventInput,
   ): Promise<Result<HarnessEventAcceptance, CanonicalHarnessEventError>> {

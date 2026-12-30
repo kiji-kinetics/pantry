@@ -1,7 +1,3 @@
-// Runs an approved stock action through the commands of the person's Stock
-// page. The action keeps what the approval signed; the merchant revision, and
-// for a delivery the item and position revisions, are read now, because a
-// delivery adds to whatever is on the shelf.
 import {
   parseListEntryReadRequest,
   parseReceiveInventoryCommand,
@@ -40,7 +36,6 @@ type StockReceiptFields = Readonly<{
 
 export type StockExecution =
   | Readonly<{ kind: "settled"; receipt: StockReceiptFields }>
-  /** Nothing changed. `refusal` is the reason that Commerce gave, if any. */
   | Readonly<{ kind: "absent"; refusal?: CommerceMutationErrorV1 }>
   | Readonly<{ kind: "indeterminate" }>;
 
@@ -54,7 +49,6 @@ type StockExecutionInput = Readonly<{
   nonce: string;
   action: StockOperationAction;
   now: number;
-  /** The stock that the caller read for this run. Without it, the run reads. */
   snapshot?: CommerceStockSnapshot;
 }>;
 
@@ -77,7 +71,6 @@ export function executeStockOperation(
   }
 }
 
-/** Whether the action committed under its key. Absent lets it run again. */
 export async function reconcileStockOperation(
   input: StockExecutionInput,
 ): Promise<StockExecution> {
@@ -105,14 +98,11 @@ export async function reconcileStockOperation(
         if (revision === operation.expectedRevision) return ABSENT;
         if (revision !== operation.expectedRevision + 1) return INDETERMINATE;
       }
-      // The same command under the same id answers with its first receipt.
-      // A change that someone else made is refused as a stale list entry.
       return commandListEntry(input, operation);
     }
   }
 }
 
-/** Whether a stock change committed under its key, by its receipt. */
 export async function readStockMutation(
   input: Pick<StockExecutionInput, "admin" | "merchantId" | "idempotencyKey">,
 ): Promise<StockExecution> {

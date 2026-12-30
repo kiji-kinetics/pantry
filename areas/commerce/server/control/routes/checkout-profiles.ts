@@ -203,8 +203,6 @@ async function handleProfileList(
     return checkoutProfileErrorResponse(storefrontIds.error);
   if (!paymentBindings.ok)
     return checkoutProfileErrorResponse(paymentBindings.error);
-  // The editor offers each binding for the methods that it takes; a binding
-  // holds no key.
   return controlJson({
     ok: true,
     profiles: await Promise.all(profiles.value.map(profileSummary)),
@@ -437,9 +435,6 @@ async function handleProfileActivation(
   return completeCheckoutProfileMutation(request, env, started, responseBody);
 }
 
-// A profile may go live only when each method goes to a binding that
-// Commerce can charge now and that takes the method: a linked Square
-// location or a KOMOJU account (Plan 80 step 5, Plan 98). Null when it may.
 async function checkoutProfilePaymentRouting(
   context: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
   configuration: CheckoutProfileConfiguration,
@@ -515,8 +510,6 @@ async function beginCheckoutProfileMutation(
     organisationIdRaw,
   );
   if (context instanceof Response) return context;
-  // The receipt is in the Organisation's database, beside its effect
-  // (recordCommerceMutationReceipt), so the replay reads it there.
   const admitted = await admitControlMutation({
     request,
     authorized: context.authorized,
@@ -623,9 +616,6 @@ function parseDraftReplacement(
     : { expectedRevision, name, configuration };
 }
 
-// A draft names a binding for each method (Plan 98). Published revisions of
-// the old `external_provider` kind stay readable, but Pantry writes no new
-// one.
 function parseEditableConfiguration(
   raw: unknown,
 ): CheckoutProfileConfiguration | null {

@@ -219,7 +219,6 @@ const MESSAGES = defineMessages({
 
 type ConsoleMessages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a row of the list. */
 function currentMessages(): ConsoleMessages {
   return MESSAGES[portalLanguage()];
 }
@@ -232,9 +231,7 @@ type AgentsPageProps = {
   readonly mutation: AgentOperationMutationState;
   readonly canConfigure: boolean;
   readonly loadRevisions: AgentRevisionLoader;
-  /** The Activity tab, where the whole history of agent work is. */
   readonly activityHref?: string;
-  /** The tabs of the page, shown under its heading. */
   readonly tabs?: React.ReactNode;
 };
 
@@ -242,7 +239,6 @@ type ConsoleView =
   | { readonly kind: "list" }
   | { readonly kind: "agent"; readonly agentDefinitionId: string };
 
-/** Creation flows render as modals layered over the current view. */
 type ConsoleDraft =
   | { readonly kind: "none" }
   | { readonly kind: "agent"; readonly templateId: string | null }
@@ -306,7 +302,6 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
   );
 }
 
-/** The heading of the Agents page, with an optional action beside it. */
 export function AgentsPageHeading(props: {
   readonly children?: React.ReactNode;
 }): React.ReactNode {
@@ -325,10 +320,6 @@ export function AgentsPageHeading(props: {
   );
 }
 
-/**
- * The tabs of the Agents page: the agents, the work they did, and the runs
- * of their schedules.
- */
 export function AgentsTabs(props: {
   readonly active: "agents" | "activity" | "schedules";
   readonly agentsHref: string;
@@ -338,7 +329,6 @@ export function AgentsTabs(props: {
   const language = useLanguage();
   const messages = MESSAGES[language];
   const agent = AGENT_MESSAGES[language];
-  // With the chat open, a tab changes the page beside the chat.
   const location = useLocation();
   const agents = pageLink(location, props.agentsHref);
   const activity = pageLink(location, props.activityHref);
@@ -615,7 +605,6 @@ function renderTemplateCard(
   );
 }
 
-/** One agent: its job, when it runs, and which tools it has. */
 function renderAgentRow(
   props: ConsoleViewProps,
   definition: AgentDefinition,
@@ -651,7 +640,6 @@ function renderAgentRow(
       <div className="agent-row-main">
         <h3>
           {definition.displayName}
-          {/* The triggers of a running agent say that it runs. */}
           {status.kind === "success" ? null : <StatusChip status={status} />}
         </h3>
         <p>{definition.purpose}</p>
@@ -853,8 +841,6 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
     ].some(bindingCanRun.bind(null, props.snapshot, installations));
     if (assigned && enabled) continue;
     if (!assigned) {
-      // One press makes the agent active. Its area and tools can be changed
-      // on its own page.
       const formKey = activateFormKey(definition.agentDefinitionId);
       return (
         <>
@@ -921,7 +907,6 @@ function activateAgent(
 function AgentActivity(props: {
   readonly cases: readonly AgentOperationsSnapshot["activeCases"][number][];
   readonly title: keyof ConsoleMessages["work"];
-  /** The Activity tab. Each row opens its Case there. */
   readonly activityHref?: string;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -981,7 +966,6 @@ function AgentCaseLink(props: {
   readonly href: string;
   readonly children: React.ReactNode;
 }): React.ReactNode {
-  // With the chat open, a row changes the page beside the chat.
   return (
     <PageLink className="agent-work-row" to={props.href}>
       {props.children}
@@ -1212,7 +1196,6 @@ function submitNewSkill(
   );
 }
 
-/** Closes a drawer once its create succeeded. */
 export function closeWhenCreated(close: () => void, created: boolean): void {
   if (created) close();
 }
@@ -1365,7 +1348,6 @@ function submitNewAgent(
       skillRefs: includeSkill ? newSkillRefs(current, initial) : [],
     }),
   });
-  // A new agent is active at once, with the tools the person chose for it.
   steps.push(...activateAgentSteps(newDefinition));
   void props
     .run(
@@ -1382,7 +1364,6 @@ function navigateWhenCreated(onCreated: () => void, created: boolean): void {
   if (created) onCreated();
 }
 
-/** The agent that the run created: the one the first snapshot did not have. */
 function newDefinition(
   current: AgentOperationsSnapshot,
   initial: AgentOperationsSnapshot,
@@ -1410,10 +1391,6 @@ function newSkillRefs(
     }));
 }
 
-/**
- * The skills that agents follow. The Knowledge page shows it as its Skills
- * view, so it has no page heading of its own.
- */
 export function SkillsLibraryPage(props: AgentsPageProps): React.ReactNode {
   const [draft, setDraft] = React.useState<ConsoleDraft>(NO_DRAFT);
   return (
@@ -1432,7 +1409,6 @@ function SkillsLibraryView(
   const messages = useMessages(MESSAGES);
   const agent = useMessages(AGENT_MESSAGES);
   const busy = props.mutation.kind === "submitting";
-  // The skill whose editor is open in the drawer.
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const editing = props.canConfigure
     ? (props.snapshot.skills.find((skill) => skill.skillId === editingId) ??
@@ -1441,7 +1417,6 @@ function SkillsLibraryView(
   const closeEditor = (): void => setEditingId(null);
   return (
     <div className="agent-console">
-      {/* The Skills tab names the view: the heading is for a screen reader. */}
       <h2 className="visually-hidden">{messages.skills}</h2>
       <div className="agent-library-heading">
         {props.canConfigure ? (
@@ -1545,7 +1520,6 @@ function renderSkill(
       <div className="agent-row-main">
         <h3>
           {skill.title}
-          {/* A published skill is the normal state: only another one is marked. */}
           {skill.lifecycle === "published" ? null : (
             <StatusChip status={lifecycleChip(skill.lifecycle)} />
           )}

@@ -11,7 +11,6 @@ import type {
   TaskDefinition,
 } from "./scenario.ts";
 
-/** Each batch storage has one owner and only its declared handling tasks. */
 export function checkBatches(
   scenario: CompiledScenario,
   problems: AdmissionProblem[],

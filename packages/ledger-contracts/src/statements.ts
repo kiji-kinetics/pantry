@@ -1,11 +1,3 @@
-// The statements of the books (Plan 110 phase 7; migration step 9). An app
-// names the accounts that have statements (a bank account, a card), reads a
-// statement file into lines, and links each line to the entries that it
-// proves. The engine keeps each line one time: a line is its account, its
-// date, its amount, its text, the balance after it and its place among
-// equal lines, so a second file over the same dates adds only the new lines.
-// A match is a link of a line to an entry with a part of the line's amount;
-// it counts while its entry is live, so a reversal opens the line again.
 import { Type, type Static } from "typebox";
 
 import {
@@ -34,10 +26,8 @@ import {
   type LedgerStatementKind,
 } from "./records.ts";
 
-/** The source kind of an entry or a draft whose source is a statement line. */
 export const LEDGER_STATEMENT_LINE_SOURCE = "statement_line";
 
-/** One statement file has at most this many lines. */
 const LEDGER_STATEMENT_LINE_LIMIT = 2_000;
 
 const requestKeySchema = textLimit(
@@ -55,11 +45,6 @@ export type LedgerStatementAccount = Static<
 export type LedgerStatementImport = Static<typeof ledgerStatementImportSchema>;
 export type LedgerStatementMatch = Static<typeof ledgerStatementMatchSchema>;
 
-/**
- * Names an account with statements, or changes its column map. The
- * sub-account exists; a card has its closing day. The kind and the closing
- * day stay once the account has a line.
- */
 const setLedgerStatementAccountSchema = StrictObject({
   accountCode: ledgerCodeSchema,
   subAccountCode: ledgerCodeSchema,
@@ -92,11 +77,6 @@ export const parseLedgerStatementAccountList = recordParser(
   "ledger.statement_accounts",
 );
 
-/**
- * The lines of one statement file for an account and the month that it
- * stands for, in the order of the file. The amount is above 0 when the
- * balance grows. The balance of a card is the sum of the lines of its cycle.
- */
 const addLedgerStatementLinesSchema = StrictObject({
   accountCode: ledgerCodeSchema,
   subAccountCode: ledgerCodeSchema,
@@ -127,10 +107,6 @@ export const parseAddLedgerStatementLines = recordParser(
   "ledger.add_statement_lines",
 );
 
-/**
- * A line as a read gives it: its live matches, the sum of their amounts,
- * and the waiting draft whose source is the line, if any.
- */
 const ledgerStatementLineViewSchema = StrictObject({
   ...ledgerStatementLineSchema.properties,
   matches: Type.Array(ledgerStatementMatchSchema),
@@ -141,7 +117,6 @@ export type LedgerStatementLineView = Static<
   typeof ledgerStatementLineViewSchema
 >;
 
-/** What a file added: the lines of the request in order, each new or known. */
 const ledgerStatementAddResultSchema = StrictObject({
   import: ledgerStatementImportSchema,
   added: Type.Integer({ minimum: 0 }),
@@ -161,10 +136,6 @@ export const parseLedgerStatementAddResult = recordParser(
   "ledger.statement_lines_added",
 );
 
-/**
- * The query of the statement lines: one account and month, or each open
- * line (of an account, or the one line `lineId` when it is open).
- */
 export type LedgerStatementLineQuery = Readonly<
   | { accountCode: string; subAccountCode: string; month: string }
   | {
@@ -175,14 +146,6 @@ export type LedgerStatementLineQuery = Readonly<
     }
 >;
 
-/**
- * The statement of an account for a month: its period (a calendar month
- * for a bank; for a card, from the day after the last closing day to the
- * closing day in the month), the files of the month, the balance before
- * and after the period, and its lines. A list of the open lines has no
- * account and no period; its lines are those whose matches do not cover
- * their amount, the oldest first.
- */
 const ledgerStatementListSchema = StrictObject({
   account: Type.Union([ledgerStatementAccountSchema, Type.Null()]),
   month: Type.Union([ledgerMonthSchema, Type.Null()]),
@@ -192,7 +155,6 @@ const ledgerStatementListSchema = StrictObject({
   openingBalance: Type.Union([Type.Integer(), Type.Null()]),
   closingBalance: Type.Union([Type.Integer(), Type.Null()]),
   lines: Type.Array(ledgerStatementLineViewSchema),
-  /** True when more than 500 lines are open. */
   truncated: Type.Boolean(),
 });
 export type LedgerStatementList = Static<typeof ledgerStatementListSchema>;
@@ -201,11 +163,6 @@ export const parseLedgerStatementList = recordParser(
   "ledger.statement_lines",
 );
 
-/**
- * Links statement lines to the entries that they prove. The entry is live
- * and has a line of the statement's account (and its sub-account, or none),
- * and the live matches of a line never exceed its amount. One call, one key.
- */
 const linkLedgerStatementMatchSchema = StrictObject({
   requestKey: requestKeySchema,
   actor: ledgerActorSchema,
@@ -237,7 +194,6 @@ export const parseLedgerStatementMatchResult = recordParser(
   "ledger.statement_matches",
 );
 
-/** The closing date of a card in a month: its closing day, or the last day. */
 export function ledgerCardClosingDate(
   month: string,
   closingDay: number,
@@ -248,11 +204,6 @@ export function ledgerCardClosingDate(
     : `${month}-${String(closingDay).padStart(2, "0")}`;
 }
 
-/**
- * The days of the statement of a month: the calendar month for a bank; for
- * a card, the day after the closing date of the month before to the
- * closing date of the month.
- */
 export function ledgerStatementPeriod(
   account: Readonly<{ kind: LedgerStatementKind; closingDay: number | null }>,
   month: string,
@@ -271,7 +222,6 @@ export function ledgerStatementPeriod(
   };
 }
 
-/** The month whose statement period holds a date (a card's cycle). */
 export function ledgerStatementMonthOf(
   account: Readonly<{ kind: LedgerStatementKind; closingDay: number | null }>,
   date: string,

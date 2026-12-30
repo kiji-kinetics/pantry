@@ -15,10 +15,6 @@ export type BrainView =
   | "activity"
   | "context";
 
-/**
- * The pages that hold the views: Knowledge holds most of them, and the
- * Agents page holds Activity as its second tab.
- */
 export type BrainSection = "knowledge" | "agents";
 
 const SECTION_OF_VIEW: Readonly<Record<BrainView, BrainSection>> = {
@@ -31,7 +27,6 @@ const SECTION_OF_VIEW: Readonly<Record<BrainView, BrainSection>> = {
   evals: "knowledge",
 };
 
-/** The view that a page opens when its address names none. */
 const SECTION_DEFAULT_VIEW: Readonly<Record<BrainSection, BrainView>> = {
   knowledge: "overview",
   agents: "activity",
@@ -41,22 +36,13 @@ export function brainViewSection(view: BrainView): BrainSection {
   return SECTION_OF_VIEW[view];
 }
 
-/**
- * Which view of the Brain page is open and which record is selected in it.
- * The address of the page holds it, so a link opens the same view.
- */
-/** A filter of the Knowledge list by what a record is doing now. */
 export type KnowledgeState = "review" | "in_use" | "not_in_use";
 
 export type BrainAddress = Readonly<{
   view: BrainView;
-  /** Knowledge: the selected Memory. */
   memoryId: string | null;
-  /** Knowledge: the state that the list is limited to, or null for all. */
   state: KnowledgeState | null;
-  /** Evals: the Eval that a link points at. */
   evalId: string | null;
-  /** Activity: the open Case, and the selected record of it. */
   caseId: string | null;
   nodeId: string | null;
 }>;
@@ -77,7 +63,6 @@ const STATES: Readonly<Record<KnowledgeState, true>> = {
   not_in_use: true,
 };
 
-/** The longest identity that an address may carry. */
 const MAX_IDENTITY = 256;
 
 function isBrainView(raw: string | null): raw is BrainView {
@@ -111,11 +96,6 @@ export function brainAddress(
   };
 }
 
-/**
- * Reads the address from a query string. An unknown view, or a view of
- * another page, opens the first view of the page. With no page named, it
- * opens Overview.
- */
 export function readBrainAddress(
   search: string,
   section: BrainSection | null = null,
@@ -137,10 +117,6 @@ export function readBrainAddress(
   });
 }
 
-/**
- * The query string of an address. Parameters that belong to another owner
- * of the same page stay as they are.
- */
 export function brainAddressSearch(
   address: BrainAddress,
   search: string,
@@ -150,8 +126,6 @@ export function brainAddressSearch(
     if (value === null) query.delete(name);
     else query.set(name, value);
   };
-  // Overview is the page's first view. The Agents page also needs the view
-  // in its address, to tell Activity from the list of agents.
   set("view", address.view === "overview" ? null : address.view);
   set("memory", address.memoryId);
   set("state", address.state);
@@ -162,7 +136,6 @@ export function brainAddressSearch(
   return text.length === 0 ? "" : `?${text}`;
 }
 
-/** One Case in the Activity view, from the address of that view. */
 export function brainCaseHref(activityHref: string, caseId: string): string {
   const query = activityHref.indexOf("?");
   const path = query === -1 ? activityHref : activityHref.slice(0, query);
@@ -170,18 +143,12 @@ export function brainCaseHref(activityHref: string, caseId: string): string {
   return `${path}${brainAddressSearch(brainAddress("activity", { caseId }), search)}`;
 }
 
-/** The Portal pages that hold Brain views; `brain` is the old address. */
 const BRAIN_PAGE_SEGMENTS: ReadonlySet<string> = new Set([
   "brain",
   "knowledge",
   "agents",
 ]);
 
-/**
- * The path of the page that holds a view, beside the page that is open. A
- * page outside the Portal pages, such as the Brain preview, holds every view
- * at its own path.
- */
 function brainSectionPath(pathname: string, view: BrainView): string {
   const slash = pathname.lastIndexOf("/");
   if (!BRAIN_PAGE_SEGMENTS.has(pathname.slice(slash + 1))) return pathname;
@@ -196,11 +163,6 @@ function brainAddressHref(
   return `${path}${brainAddressSearch(address, page.search)}${window.location.hash}`;
 }
 
-/**
- * The page that holds the Brain address. Brain moves between its own views
- * with history.pushState, which the router does not see, so without the chat
- * the browser address is the current one.
- */
 function brainPage(
   location: Parameters<typeof pageAddress>[0],
 ): Readonly<{ pathname: string; search: string }> {
@@ -211,19 +173,12 @@ function brainPage(
 
 type BrainNavigation = Readonly<{
   address: BrainAddress;
-  /** The link to an address, for a tab or a row. */
   href: (address: BrainAddress) => string;
-  /** Opens an address and adds it to the history of the tab. */
   open: (address: BrainAddress) => void;
 }>;
 
-/**
- * Keeps the Brain page's view in the address of the browser tab. The page
- * follows the Back and Forward buttons.
- */
 export function useBrainNavigation(section: BrainSection): BrainNavigation {
   const navigate = useNavigate();
-  // With the chat open, the page beside the chat holds the Brain address.
   const location = useLocation();
   const [address, setAddress] = React.useState<BrainAddress>(() =>
     readBrainAddress(brainPage(location).search, section),
@@ -234,8 +189,6 @@ export function useBrainNavigation(section: BrainSection): BrainNavigation {
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, [section]);
-  // A view change beside the open chat is a router entry; Back and Forward
-  // restore its address from the router state.
   React.useEffect(() => {
     if (parseChatReturnPath(location.state) !== null)
       setAddress(readBrainAddress(pageAddress(location).search, section));
@@ -247,12 +200,10 @@ export function useBrainNavigation(section: BrainSection): BrainNavigation {
   const open = React.useCallback(
     (next: BrainAddress): void => {
       const target = brainAddressHref(next, brainPage(location));
-      // A view of another page opens that page, which reads its own address.
       if (SECTION_OF_VIEW[next.view] !== section) {
         void navigate(target);
         return;
       }
-      // The chat stays open, and the page beside it shows the view.
       if (parseChatReturnPath(location.state) !== null) {
         const link = pageLink(location, target);
         void navigate(link.to, { state: link.state });
@@ -263,7 +214,6 @@ export function useBrainNavigation(section: BrainSection): BrainNavigation {
         target !==
         `${window.location.pathname}${window.location.search}${window.location.hash}`
       )
-        // The router's own state stays on the entry, as in the chat route.
         window.history.pushState(window.history.state, "", target);
       setAddress(next);
     },

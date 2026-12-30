@@ -1,8 +1,3 @@
-// What each governed change of a storefront's checkout shares (the payment
-// routes of Plan 98 and the design of Plan 170). The proposal names the live
-// profile revision. The approved action writes the change into a new draft of
-// that profile, publishes it and activates it, with the same engine commands
-// as the Portal.
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type {
   CheckoutProfile,
@@ -22,7 +17,6 @@ import {
   type EngineChangeOutcome,
 } from "./engine-receipt";
 
-/** A refusal that the agent can act on, returned as the tool's words. */
 export class CheckoutChangeRequestError extends ToolRequestError {}
 
 type ParseError = Readonly<{ code: "commerce_action_invalid"; field: string }>;
@@ -35,10 +29,6 @@ export function isCheckoutIdentity(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:.-]{1,255}$/u.test(value);
 }
 
-/**
- * A change from its signed definition: the live checkout, and the value
- * before and after, each read by `parseValue` (null refuses it).
- */
 export function parseCheckoutChange<Value>(
   raw: Record<string, unknown>,
   parseValue: (raw: unknown, side: "before" | "after") => Value | null,
@@ -91,7 +81,6 @@ export function parseCheckoutChange<Value>(
   };
 }
 
-/** The storefront that the arguments of a proposal name: an id, or null. */
 export function parseNamedStorefront(
   raw: unknown,
 ): Readonly<{ storefrontId: string | null }> | null {
@@ -117,10 +106,6 @@ export async function readActiveCheckoutProfile(
   return profile.value;
 }
 
-/**
- * The live checkout that a proposal changes: the one of the named storefront,
- * or the only one when the request names none.
- */
 export async function readCheckoutToChange(
   client: CommerceAdminClient,
   merchantId: string,
@@ -159,34 +144,23 @@ export async function readCheckoutToChange(
   };
 }
 
-/** Who runs an approved change, and how. */
 export type CheckoutChangeRun = Readonly<{
   merchantId: string;
   actionNonce: string;
-  /** The person who approved the change; the engine names them. */
   actor: string;
   now: number;
   mode: "execute" | "reconcile";
 }>;
 
-/**
- * Runs the change that the approval signed, or, in `reconcile` mode, only
- * reads whether it ran. The new profile's id comes from the action, so a
- * second run finds the draft or the revision of the first and goes on from
- * there. A storefront whose live checkout changed since the proposal is
- * refused.
- */
 export async function runCheckoutProfileChange(
   client: CommerceAdminClient,
   input: CheckoutChangeRun &
     Readonly<{
       target: LiveCheckoutTarget;
-      /** The start of the new profile's id, and of its receipt. */
       idPrefix: string;
       change: (
         configuration: CheckoutProfileConfiguration,
       ) => CheckoutProfileConfiguration;
-      /** Whether the draft can go live now; null when nothing can tell. */
       admit?: (
         configuration: CheckoutProfileConfiguration,
       ) => Promise<boolean | null>;

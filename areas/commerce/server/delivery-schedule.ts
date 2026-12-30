@@ -3,19 +3,12 @@ import type {
   CommerceDeliverySchedulePolicyV1,
 } from "@kiji-kinetics/commerce-client";
 
-/**
- * The delivery schedule of the shop (Plan 190 phase 1): the days that it ships
- * and the delivery dates that a buyer can choose. The Orders page and the
- * Portal chat agent run these commands, so the two cannot differ. Commerce
- * owns the rule and refuses a policy that makes no sense.
- */
 type DeliveryScheduleContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
 }>;
 
 export type ShopDeliverySchedule = Readonly<{
-  /** 0: the shop never set a schedule. */
   revision: number;
   policy: CommerceDeliverySchedulePolicyV1;
 }>;
@@ -26,7 +19,6 @@ export type DeliveryScheduleChange =
   | Readonly<{
       ok: true;
       schedule: ShopDeliverySchedule;
-      /** The policy before the change. It is the same policy when nothing changed. */
       before: CommerceDeliverySchedulePolicyV1;
       changed: boolean;
     }>
@@ -34,14 +26,11 @@ export type DeliveryScheduleChange =
       ok: false;
       code:
         | "commerce_unavailable"
-        /** The shop has no storefront that ships. */
         | "delivery_no_shipping"
-        /** Another person changed the schedule since this one read it. */
         | "delivery_schedule_changed"
         | "delivery_schedule_invalid";
     }>;
 
-/** The storefronts that ship, in a fixed order. Null: no answer. */
 async function shippingStorefronts({
   client,
   merchantId,
@@ -63,7 +52,6 @@ async function shippingStorefronts({
   return shipping;
 }
 
-/** `none`: the shop does not ship. Null: Commerce gave no answer. */
 export async function readShopDeliverySchedule(
   context: DeliveryScheduleContext,
 ): Promise<ShopDeliverySchedule | "none" | null> {
@@ -85,12 +73,6 @@ async function readSchedule(
     : null;
 }
 
-/**
- * Changes the named parts of the schedule. The shop has one schedule, so each
- * storefront that ships gets it. A storefront that has the policy already
- * gets no write, so a repeat changes nothing. `expectedRevision` is the
- * revision that a page showed.
- */
 export async function changeShopDeliverySchedule(
   context: DeliveryScheduleContext,
   patch: DeliverySchedulePatch,

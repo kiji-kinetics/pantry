@@ -15,17 +15,12 @@ const LANGUAGE_CHOICE_MESSAGES = defineMessages({
   ja: { language: "言語" },
 });
 
-/** Each language by its own name, so that a person finds their own. */
 const OPTIONS = LANGUAGES.map((language) => ({
   value: language,
   label: LANGUAGE_NAMES[language],
   lang: language,
 }));
 
-/**
- * The language of the Portal for this person, on each device. The choice
- * shows at once; the account preferences keep it.
- */
 export function LanguageChoice(): React.ReactNode {
   const owner = useUserPreferences("language");
   const language = useLanguage();

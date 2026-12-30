@@ -112,7 +112,6 @@ async function createBuyerSessionRoute(
   });
 }
 
-/** Storefront buyer routes, which need no service token. */
 export async function handleBuyerRoute(
   ctx: HttpRouteContext,
   request: Request,

@@ -1,5 +1,3 @@
-// Square's HTTP API as Commerce calls it: one version for every call,
-// and answers sorted into success, refusal and unavailability.
 import { isRecord } from "@kiji-kinetics/std";
 
 const SQUARE_API_VERSION = "2026-08-19";
@@ -16,7 +14,6 @@ export type SquareResponse =
     }>
   | Readonly<{ kind: "unavailable" }>;
 
-/** Square's API for one access token. */
 export class SquareApi {
   readonly #fetch: typeof fetch;
 
@@ -30,7 +27,6 @@ export class SquareApi {
     method: "GET" | "POST",
     path: string,
     body?: unknown,
-    // The OAuth revoke call names the application (`Client <secret>`).
     authorization?: string,
   ): Promise<SquareResponse> {
     const headers = new Headers({ "square-version": SQUARE_API_VERSION });
@@ -78,7 +74,6 @@ export class SquareApi {
   }
 }
 
-/** The client of the Square application that issued merchants' OAuth tokens. */
 export type SquareOAuthClient = Readonly<{
   clientId: string;
   clientSecret: string;

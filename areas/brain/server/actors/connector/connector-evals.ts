@@ -31,7 +31,6 @@ import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/acto
 import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
 import { type ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 
-/** The parts of an eval run that the agent turn of a task uses. */
 const EVAL_TASK_SERVICES: EvalTaskServices = {
   readEvalRunFixture,
   createEvalTurnMemoryReader,
@@ -46,16 +45,8 @@ type ConnectorEmailIdentityRequest = {
   readonly now: number;
 };
 
-/**
- * Eval runs and their settlement for the Connector. The mailbox level gives
- * the agent that an eval tries: it says if the agent is on, and it runs one
- * task as a turn of that agent.
- */
-/** The mailbox agent that an eval tries. The email channel gives it. */
 export type EvalAgent = Readonly<{
-  /** True when the mailbox agent that an eval tries is active. */
   evalAgentActive(): boolean;
-  /** Runs one claimed task as a turn of the mailbox agent. */
   runEvalTask(
     scope: OrganisationExecutionScope,
     claim: ClaimedEvalTask,
@@ -70,11 +61,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
     private readonly agent: EvalAgent,
   ) {}
 
-  /**
-   * Starts one eval run of this mailbox's agent. The caller has checked who
-   * asks and what they may try. The same command sent again answers with the
-   * run it made.
-   */
   async startEvalRun(
     input: ConnectorEmailIdentityRequest &
       Readonly<{
@@ -125,11 +111,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
     };
   }
 
-  /**
-   * The run that an earlier send of a start command made. Null means the
-   * command is new to this mailbox. The caller asks this before it checks
-   * the present state, so a repeated command gets its first answer.
-   */
   async readEvalRunCommand(
     input: ConnectorEmailIdentityRequest &
       Readonly<{ commandId: string; requestDigest: string }>,
@@ -158,10 +139,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
     };
   }
 
-  /**
-   * Cancels one eval run in progress. Tasks not yet started end as
-   * cancelled. Null means this mailbox holds no such run.
-   */
   async cancelEvalRun(
     input: ConnectorEmailIdentityRequest &
       Readonly<{ evalId: string; runId: string }>,
@@ -192,10 +169,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
     return { ok: true, value: { runId: run.runId, caseId: run.caseId } };
   }
 
-  /**
-   * The runs of one Eval in progress on this mailbox. They carry no result:
-   * a result is released only from the settled run, under its label.
-   */
   async readEvalRunProgress(
     input: ConnectorEmailIdentityRequest & Readonly<{ evalId: string }>,
   ): Promise<ConnectorResult<ReturnType<typeof readEvalRunProgress>>> {
@@ -224,8 +197,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
         claimDueEvalTask.bind(null, sql, now),
       );
       if (claim === null) break;
-      // A task that throws leaves its turn's end unknown. The next claim
-      // reads what it left on the Case.
       const end = await this.agent
         .runEvalTask(scope, claim, EVAL_TASK_SERVICES, now)
         .catch((): EvalTaskEnd => ({
@@ -262,11 +233,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
     await this.publishSettledEvalRuns(scope);
   }
 
-  /**
-   * Publishes each run whose tasks have all settled. The OrganisationActor
-   * receives the settled result alone. A run it cannot take now is tried
-   * again later, with the same result.
-   */
   private async publishSettledEvalRuns(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
@@ -307,7 +273,6 @@ export class ConnectorEvals implements ConnectorEvalWork {
   }
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type ConnectorEvalsRpc = Pick<
   ConnectorEvals,
   | "startEvalRun"

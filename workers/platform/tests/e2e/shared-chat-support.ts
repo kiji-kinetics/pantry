@@ -12,7 +12,6 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 
-/** The author opens a project for the week's supplies with the reviewer. */
 export async function shareProject(fixture: MemoryFixture): Promise<ProjectId> {
   const { author, reviewer, paths } = fixture;
   const projectId = newProjectId();
@@ -37,7 +36,6 @@ export async function shareProject(fixture: MemoryFixture): Promise<ProjectId> {
   return projectId;
 }
 
-/** A new chat of the author that every member of the project can read. */
 export async function sharedConversation(
   fixture: MemoryFixture,
   projectId: ProjectId,

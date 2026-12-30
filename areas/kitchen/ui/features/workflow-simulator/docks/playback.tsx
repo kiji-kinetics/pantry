@@ -221,11 +221,6 @@ type Props = Readonly<{
   actions: PlaybackActions;
 }>;
 
-/**
- * The run bar of the floor: the run control, the clock, the stage rail of the
- * batch that the person follows, and the step and timeline controls. The
- * timeline opens over the bar.
- */
 export function PlaybackDock(props: Props): React.ReactNode {
   const state = props.state;
   const messages = useMessages(MESSAGES);
@@ -453,18 +448,12 @@ export function PlaybackDock(props: Props): React.ReactNode {
   );
 }
 
-/**
- * The stages of the batch that the person follows, on the clock of the
- * shift: one stage for each station, from the first step there to the last.
- * A press goes to the start of the stage.
- */
 function ShiftRail(props: Props): React.ReactNode {
   const { run, state } = props;
   const messages = useMessages(MESSAGES);
   const time = React.useContext(PlaybackTimeContext);
   const batch =
     selectionContext(run, state.selection, state.time).batch ?? run.batches[0];
-  // The steps and their times change with the followed batch.
   const steps = financierOperations.flatMap((item) => {
     const task = operationTask(
       run,

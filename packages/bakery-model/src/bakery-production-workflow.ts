@@ -19,7 +19,6 @@ export type ProductionTaskChoice = Readonly<{
   predecessors: readonly string[];
 }>;
 
-// This graph includes the scheduler's fixed material order, including cell clearance.
 export function productionTaskChoices(
   settings: Settings,
   assignments: readonly Pick<ProductionAssignment, "batchId" | "tray">[],

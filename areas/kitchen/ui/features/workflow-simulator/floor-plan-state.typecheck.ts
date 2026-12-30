@@ -7,7 +7,6 @@ import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floo
 import type { SceneGesture } from "./scene";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Compile-only checks for invalid identities and mixed domain branches. */
 export function floorPlanTypeChecks(
   pose: AppliancePose,
   door: Variant<FloorPlanOpening, "door">,

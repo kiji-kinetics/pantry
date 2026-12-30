@@ -1,13 +1,3 @@
-/**
- * The organisation's capability rules: each tool that its policy denies or
- * sends for approval.
- *
- * These rules describe the organisation's tools, not the data, so no label
- * carries them. Every tool effect is judged by the rules of the policy that
- * the deciding authority runs under, whatever the label holds. Turning a
- * capability on therefore admits data that arrived while it was off, and
- * turning it off stops data that arrived while it was on.
- */
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -23,10 +13,6 @@ import type {
 
 declare const CURRENT_ORGANISATION_AUTHZ: unique symbol;
 
-/**
- * The capability rules of one organisation's current policy. The sink check
- * reads them for the organisation of the effect's own authority.
- */
 export type CurrentOrganisationAuthz = Readonly<{
   readonly deniedTools: ReadonlySet<string>;
   readonly approvalRequired: ReadonlySet<string>;
@@ -35,10 +21,6 @@ export type CurrentOrganisationAuthz = Readonly<{
 
 const RULE_PREFIX = "organisation.authz.";
 
-/**
- * The rules of a policy snapshot. Pass the snapshot that the deciding
- * authority runs under: the current one, or the one pinned for its turn.
- */
 export function organisationAuthzFromPolicy(
   policy: OrganisationPolicySnapshot,
 ): CurrentOrganisationAuthz {
@@ -67,10 +49,6 @@ export async function readCurrentOrganisationAuthz(
   };
 }
 
-/**
- * The decision of the organisation's rules on one tool effect. A denial wins
- * over an approval rule. A satisfied approval passes the approval rule only.
- */
 export function decideOrganisationToolEffect(
   authz: CurrentOrganisationAuthz,
   sink: ToolEffectSink,

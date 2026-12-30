@@ -17,10 +17,6 @@ import { assertNever } from "@kiji-kinetics/std";
 import { publicConversation } from "../../../chat/public-conversation";
 import { chatError, chatNotFoundError, requestText } from "./errors";
 
-/**
- * Resumes or stops a run that paused for a permission. The caller enables the
- * capability through Access first; this route only checks that it is on.
- */
 export async function handlePortalChatPermission(
   request: Request,
   env: Env,

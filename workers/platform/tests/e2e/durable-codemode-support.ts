@@ -34,10 +34,6 @@ import {
 } from "@kiji-kinetics/agent/actors/code-mode-governed-remote";
 import { ActorSqliteDatabase } from "@kiji-kinetics/agent/actors/pi-durable-database";
 
-/**
- * State that outlives a process: the providers behind the tools and the owner
- * of effect receipts. A process loss does not reset it.
- */
 export type World = {
   readonly dispatches: Map<string, string[]>;
   readonly holds: Map<string, PromiseWithResolvers<void>>;
@@ -73,14 +69,12 @@ const ORDERS: Record<string, { sku: string; quantity: number }[]> = {
   c: [{ sku: "flour", quantity: 1 }],
 };
 
-/** The kind of the document in which Pi journals delivered results. */
 const CODE_MODE_JOURNAL_KIND = "pi.codemode.journal";
 
 type GateState = {
   alive: boolean;
   readonly denials: CodeModeExchangeDenial[];
   readonly delivered: string[];
-  /** The journal as storage held it when the first denial occurred. */
   journalAtDenial: Promise<JournalSize | null> | null;
 };
 
@@ -99,7 +93,6 @@ export type ProbeProcess = {
   readonly root: Conversation;
   readonly storage: Storage;
   readonly gate: GateState;
-  /** Process loss: no further write, call, or result of this process counts. */
   kill(): void;
 };
 
@@ -269,13 +262,11 @@ function worldTools(world: World): ToolRegistration[] {
 }
 
 export type ScriptOutcome = {
-  /** The tool result of the script, as the model reads it. */
   readonly text: string;
   readonly isError: boolean;
   readonly modelCalls: number;
 };
 
-/** One accepted turn: the model writes `code`, then reads its result. */
 export function scriptTurn(code: string): {
   readonly faux: FauxProviderHandle;
   outcome(): ScriptOutcome;

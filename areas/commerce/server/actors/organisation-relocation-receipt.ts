@@ -16,11 +16,6 @@ import {
   type RelocationReceiptError,
 } from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 
-/**
- * The commerce receipt that an Organisation Actor settles while its
- * relocation is frozen. The Actor runtime gives the gate of the frozen
- * relocation; this step reads the action ledger and settles the receipt.
- */
 export type RelocationReceiptRequest = {
   readonly relocationId: ActorRelocationId;
   readonly expectedFenceToken: ActorFenceToken;
@@ -28,7 +23,6 @@ export type RelocationReceiptRequest = {
   readonly now: number;
 };
 
-/** Settle an observed receipt before any source snapshot can be accepted. Never dispatch an effect. */
 export async function reconcileFrozenOrganisationReceipt(
   directory: GlobalDatabase,
   storage: DurableObjectStorage,

@@ -1,16 +1,8 @@
-// The container of the ChatGPT exit (Plan 75). It forwards the chatgpt.com
-// requests of the ChatGPT subscription route, because chatgpt.com refuses
-// them from a Worker and accepts them from a container.
-//
-// The image places foundation/agent/chatgpt-exit/forward.ts next to this
-// file, and Node runs it with its own type stripping. The server never logs a
-// header, a body or a token.
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { exitRefusal, forwardChatGptRequest } from "./forward.ts";
 
 const PORT = 8080;
-/** OpenAI refuses requests from these locations. */
 const REFUSED_LOCATIONS = new Set(["CN", "HK", "MO"]);
 
 let location = null;
@@ -29,8 +21,6 @@ async function serve(incoming, outgoing) {
     return;
   }
   const { colo, loc } = await readLocation();
-  // An unknown location is refused too: the refusal must not depend on a
-  // trace read that worked. The next request reads the location again.
   const response =
     loc === null
       ? exitRefusal(503, "chatgpt_exit_location_unknown", colo)
@@ -60,11 +50,6 @@ async function toRequest(incoming) {
   });
 }
 
-/**
- * The data centre and country that the provider sees. A read that names a
- * country is kept; a failed read or a trace with no country is tried again
- * with the next request.
- */
 async function readLocation() {
   if (location !== null) return location;
   try {

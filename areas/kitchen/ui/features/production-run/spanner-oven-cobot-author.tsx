@@ -97,11 +97,6 @@ type State = Readonly<{
   notice: string;
 }>;
 
-/**
- * Plan 24 Maruzen MBCO-4ME spanner-oven cobot simulations in browser MuJoCo:
- * one-click 3D cobot runs across FR10, UR5e and FANUC CRX-10iA/L, plus a
- * persistent spanner-oven bake run in OvenWorkspace.
- */
 export class SpannerOvenCobotAuthor extends React.Component<Props, State> {
   state: State = {
     robot: "fairino-fr10",

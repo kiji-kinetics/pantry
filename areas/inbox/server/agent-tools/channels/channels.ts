@@ -360,7 +360,6 @@ function parseEmailReplyProposeArgs(
   if (!integrationAccountId.ok) {
     throw new TypeError("email_reply_propose account is invalid");
   }
-  // A malformed citation is dropped and counted, as for a mailbox draft.
   const cited = parseReplyCitations(args[0].sources);
   return {
     integrationAccountId: integrationAccountId.value,

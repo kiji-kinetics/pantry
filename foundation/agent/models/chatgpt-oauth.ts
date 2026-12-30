@@ -4,9 +4,6 @@ import { jwtClaims } from "@kiji-kinetics/kernel/lenient-base64";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
-// The ChatGPT sign-in of the Codex CLI, which pi-ai's legacy `openai-codex`
-// provider also uses. pi-ai keeps these flows internal, so Pantry owns them.
-// Each request takes the `providerFetch` of the model exit Worker (Plan 73).
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 const AUTH_ORIGIN = "https://auth.openai.com";
 const TOKEN_URL = `${AUTH_ORIGIN}/oauth/token`;
@@ -16,10 +13,6 @@ const DEVICE_VERIFICATION_URL = `${AUTH_ORIGIN}/codex/device`;
 const DEVICE_REDIRECT_URI = `${AUTH_ORIGIN}/deviceauth/callback`;
 const JWT_AUTH_CLAIM = "https://api.openai.com/auth";
 
-/**
- * The tokens of a Codex `auth.json`. The profile in the Vault keeps that file
- * as it is; `file` is the parsed file, so a write keeps its other fields.
- */
 export type ChatGptAuthProfile = Readonly<{
   idToken: string;
   accessToken: string;
@@ -70,7 +63,6 @@ export function parseChatGptAuthProfile(
   };
 }
 
-/** The profile as a Codex `auth.json`, with the file's other fields kept. */
 export function serializeChatGptAuthProfile(
   profile: ChatGptAuthProfile,
   refreshedAt: number,
@@ -89,7 +81,6 @@ export function serializeChatGptAuthProfile(
   });
 }
 
-/** When the access token expires, in Unix milliseconds; null if unknown. */
 export function chatGptAccessTokenExpiry(accessToken: string): number | null {
   const claims = jwtClaims(accessToken);
   return claims !== null &&
@@ -99,7 +90,6 @@ export function chatGptAccessTokenExpiry(accessToken: string): number | null {
     : null;
 }
 
-/** The plan that the sign-in names, from the ID token or the access token. */
 export function chatGptPlanType(profile: ChatGptAuthProfile): string | null {
   for (const token of [profile.idToken, profile.accessToken]) {
     const auth = jwtClaims(token)?.[JWT_AUTH_CLAIM];
@@ -144,10 +134,6 @@ export async function startChatGptDeviceAuthorization(
   };
 }
 
-/**
- * One poll of a device authorization. When the person has approved it, the
- * authorization code is exchanged for tokens at once: the code works once.
- */
 export async function pollChatGptDeviceAuthorization(
   providerFetch: typeof fetch,
   device: ChatGptDeviceAuthorization,
@@ -206,10 +192,6 @@ export async function pollChatGptDeviceAuthorization(
   };
 }
 
-/**
- * The allowance in the `x-codex-*` headers of a model response, or null when
- * the response carries none.
- */
 export function chatGptAllowanceFromHeaders(
   headers: Readonly<Record<string, string>>,
 ): Readonly<{ planType: string | null; allowance: CodexAllowance }> | null {
@@ -303,7 +285,6 @@ async function requestJson(
       value: { status: response.status, body: parseJsonOrNull(text) },
     };
   } catch {
-    // Provider response bodies can contain credentials. Do not expose or log them.
     return unavailable();
   } finally {
     deadline.end();
@@ -330,7 +311,6 @@ function unixMillis(raw: unknown): number | null {
   return seconds === null || seconds <= 0 ? null : seconds * 1000;
 }
 
-/** The backend writes these flags as `True` and `False`. */
 function headerFlag(raw: string | undefined): boolean {
   return raw?.trim().toLowerCase() === "true";
 }

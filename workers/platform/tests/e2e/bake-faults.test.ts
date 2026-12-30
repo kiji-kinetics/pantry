@@ -1,12 +1,3 @@
-// Plan 24 S6: the fault cases of an approved bake run, each with its own
-// outcome, through the real gateway relay and the controller simulator
-// (tests/shop-gateway-adapters.ts). The simulator's control port injects
-// each fault as the machine would show it: a duplicate delivery, a dropped
-// gateway socket, stale data, a revoke on the Devices page, a local emergency
-// stop and a move outside the plan in the oven door. The simulator's `state`
-// is the evidence of every move: each case counts the moves there. Exit: no
-// move without an approval, no duplicate move, and each uncertain outcome
-// stops the next dispatch with one visible hold that a person settles.
 import { expect, it } from "vitest";
 import type { CobotTask } from "@kiji-kinetics/control-api";
 import type { BakeRunRead } from "@kiji-kinetics/kitchen-control-api";
@@ -44,7 +35,6 @@ import {
   requireKitchenDevice,
 } from "./device-fleet-support";
 
-/** Ten times faster than the wall: a load takes about 4 s, the bake 12 s. */
 const TIME_SCALE = 10;
 const BAKE_SECONDS = 120;
 
@@ -69,7 +59,6 @@ async function faultKitchen(
   return { shop, kitchen };
 }
 
-/** An operator approves the first proposal in the Portal; the run starts. */
 async function approvedRun(shop: Shop, kitchen: CobotKitchen) {
   const proposal = await firstProposal(kitchen);
   const approved = await decide(
@@ -101,7 +90,6 @@ function settle(
   });
 }
 
-/** Each Platform task that the controller started, by device. */
 async function movesOf(kitchen: CobotKitchen) {
   const controller = await controllerState(kitchen.home);
   const count = (sourceKey: string) =>
@@ -131,7 +119,6 @@ it(
     const [first] = sentTasks(kitchen.sentToGateway);
     if (first === undefined) throw new Error("No first task");
     const before = kitchen.sentToGateway.length;
-    // The Platform sends the same identity again: the fleet's ledger answers.
     const fleet = await kitchenFleet(shop.organisationId);
     const again = await fleet.dispatchCobotTask({
       gatewayId: kitchen.gatewayId,
@@ -145,7 +132,6 @@ it(
     });
     expect(again.replayed).toBe(true);
     expect(sentTasks(kitchen.sentToGateway.slice(before))).toEqual([]);
-    // The same task arrives at the gateway a second time, during the move.
     await kitchen.pump.toRelay(first);
     await expect
       .poll(() => kitchen.pump.reports(first.requestId).some((r) => r.replayed))
@@ -189,7 +175,6 @@ it(
       state: "held",
       hold: { code: "result_unknown" },
     });
-    // The controller ends the move while Pantry cannot hear it.
     await expect
       .poll(
         async () =>
@@ -199,7 +184,6 @@ it(
         { timeout: 30_000 },
       )
       .toBe("completed");
-    // A settle before the gateway gave the task's end is refused.
     const early = await settle(shop, proposal.proposalId, "continue");
     expect(early.status).toBe(409);
     await reconnectGateway(kitchen);
@@ -219,8 +203,6 @@ it(
           .some((report) => report.state === "completed"),
       )
       .toBe(true);
-    // The run has the task's end, still holds and has sent nothing new
-    // until a person settles.
     await runUntil(kitchen, proposal.proposalId, taskIs("load-1", "completed"));
     expect(sentTasks(kitchen.sentToGateway)).toHaveLength(1);
     expect(
@@ -272,15 +254,12 @@ it(
     const { shop, kitchen } = await faultKitchen("stale");
     const proposal = await approvedRun(shop, kitchen);
     await runUntil(kitchen, proposal.proposalId, taskIs("load-1", "running"));
-    // The cobot's data stops: its clock and its reports stand still while
-    // its socket stays open, and the gateway still sends its last clock.
     expect(
       await controllerControl(kitchen.home, {
         op: "freeze",
         device: "cobot-1",
       }),
     ).toMatchObject({ ok: true });
-    // The device also sends an older line again: the run has it already.
     const stale = await controllerControl(kitchen.home, {
       op: "stale",
       device: "cobot-1",
@@ -297,8 +276,6 @@ it(
     });
     expect(heldRead.run.hold?.message).toContain("stale");
     expect(sentTasks(kitchen.sentToGateway)).toHaveLength(1);
-    // A person at the machine clears the cobot; the move ends, and the run
-    // sends nothing until the person settles.
     await controllerControl(kitchen.home, { op: "clear", device: "cobot-1" });
     await runUntil(kitchen, proposal.proposalId, taskIs("load-1", "completed"));
     await new Promise((resolve) => setTimeout(resolve, 2_000));
@@ -349,8 +326,6 @@ it(
       (read) => read.run.hold?.code === "device_revoked",
     );
     expect(heldRead.run.hold).toMatchObject({ sourceKey: "cobot-2" });
-    // A person checks and goes on with the other devices: the load ends and
-    // the oven bakes, but the unload of the revoked cobot holds the run.
     await runUntil(kitchen, proposal.proposalId, taskIs("load-1", "completed"));
     expect((await settle(shop, proposal.proposalId, "continue")).status).toBe(
       200,
@@ -420,14 +395,11 @@ it(
       (read) => read.run.hold !== null && read.run.view?.disposition !== null,
     );
     expect(taskOf(heldRead, "load-1")).toMatchObject({ state: "failed" });
-    // The run never sends the move again: continue is refused, and a stop
-    // needs the place where the person saw the mould group.
     const cont = await settle(shop, proposal.proposalId, "continue");
     expect(cont.status).toBe(409);
     const blind = await settle(shop, proposal.proposalId, "stop");
     expect(blind.status).toBe(409);
     expect(JSON.stringify(blind.body)).toContain("Say where you saw");
-    // A person at the machine clears the emergency stop and looks.
     await controllerControl(kitchen.home, { op: "clear", device: "cobot-1" });
     const stopped = await settle(shop, proposal.proposalId, "stop", "tool");
     expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
@@ -460,8 +432,6 @@ it(
   "S6.7: two mould groups need the oven door: Pantry sends the second door move only after the first one's receipt, so no two moves are in the door and the simulator raises no door conflict",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // A level of 14 with two pieces in a group: the first fall to 11 asks
-    // for two mould groups.
     const { shop, kitchen } = await faultKitchen("door", {
       levelPieces: 14,
       piecesPerGroup: 2,
@@ -484,7 +454,6 @@ it(
         end: task.observed.endSeconds ?? -1,
       };
     });
-    // Each door move started after the one before it ended.
     for (let index = 1; index < spans.length; index += 1)
       expect(spans[index]?.start ?? 0).toBeGreaterThanOrEqual(
         spans[index - 1]?.end ?? 0,
@@ -509,8 +478,6 @@ it(
   async (): Promise<void> => {
     const { shop, kitchen } = await faultKitchen("conflict");
     const proposal = await approvedRun(shop, kitchen);
-    // The approval sent the load of group 1 to cobot-1. At the same time a
-    // person at cobot-2's teach pendant loads group 3 into the oven.
     expect(sentTasks(kitchen.sentToGateway)).toHaveLength(1);
     expect(
       await controllerControl(kitchen.home, {

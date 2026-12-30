@@ -32,10 +32,6 @@ import {
   parseJsonOrNull,
 } from "@kiji-kinetics/std";
 
-/**
- * Slack messages are the Case work of a Connector. The queue holds each one
- * as a `SlackCaseCommand`, and this codec reads it.
- */
 export const SLACK_CASE_WORK: CaseWorkCodec<SlackCaseCommand> = {
   parse: parseSlackCaseCommand,
   eventId: slackCaseEventId,
@@ -45,7 +41,6 @@ export const SLACK_CASE_WORK: CaseWorkCodec<SlackCaseCommand> = {
 
 export type SlackCaseWorkRequest = ConnectorCaseWorkRequest<SlackCaseCommand>;
 
-/** Creates the tables of the Slack work that waits outside the queue. */
 export function createSlackCaseWorkSchema(sql: SqlStorage): void {
   createConnectorParkedCaseWorkTable(sql);
   createConnectorSideCaseTable(sql);
@@ -63,27 +58,13 @@ export function acceptCaseWorkTransaction(
   return acceptConnectorCaseWork(SLACK_CASE_WORK, sql, input);
 }
 
-/**
- * The message of a follow-up turn. The agent's note is not in it: the note
- * stays in the Session's history of the turn that scheduled it, under that
- * turn's label, and the follow-up turn reads it there. An Access change in
- * between gives the person a new Session without that history; the turn then
- * works from the person's earlier request in the thread.
- */
 export const SLACK_FOLLOW_UP_TEXT =
   "Scheduled follow-up. Earlier in this thread you called schedule_follow_up, and its time has come. Read the note of that call, do the follow-up now and answer in this thread. If that call is not in your history, do what the person asked earlier in this thread.";
 
-/** A Case holds at most this many follow-ups that wait for their time. */
 const MAX_PENDING_FOLLOW_UPS = 3;
 
 const FOLLOW_UP_EVENT_PREFIX = "followup_";
 
-/**
- * Work that Pantry queued for a person instead of a message of that person: a
- * follow-up, a request that continues after a permission was allowed, the
- * outcome of an approval card, an event that the thread watches, or the first
- * work of a side Case that a person started. Its requester's authority is read again when it runs.
- */
 export function isDeferredSlackCaseWork(eventId: string): boolean {
   return (
     eventId.startsWith(FOLLOW_UP_EVENT_PREFIX) ||
@@ -95,9 +76,7 @@ export function isDeferredSlackCaseWork(eventId: string): boolean {
 
 export type SlackFollowUpRequest = {
   readonly identity: ConnectorIdentity;
-  /** The Slack event of the running turn that schedules the follow-up. */
   readonly sourceEventId: string;
-  /** Stable for one call of the tool, so a replayed call schedules nothing more. */
   readonly followUpId: string;
   readonly dueAt: number;
 };
@@ -143,13 +122,6 @@ export function acceptSlackFollowUpTransaction(
   return acceptSlackFollowUp(sql, input);
 }
 
-/**
- * Queue a follow-up turn for the thread of a running turn. The follow-up is
- * that turn's command again, with a new event and the follow-up message, due
- * at its time. It keeps the requester and the request authority, which the
- * turn checks again when it runs. It waits in the Connector's Case work like
- * any message: it runs once, after the Case's earlier work, with retries.
- */
 function acceptSlackFollowUp(
   sql: SqlStorage,
   input: SlackFollowUpRequest,
@@ -180,7 +152,6 @@ function acceptSlackFollowUp(
     ) >= MAX_PENDING_FOLLOW_UPS
   )
     return { ok: true, value: { kind: "limit_reached" } };
-  // The work is stored in the boundary parser's form, as admitted messages are.
   const followUp = parseSlackCaseCommand(
     parseJsonOrNull(
       JSON.stringify(
@@ -212,10 +183,7 @@ function slackFollowUpCommand(
   dueAt: number,
   authored: SlackCaseCommand["event"]["authored"],
 ): SlackCaseCommand {
-  // A Slack timestamp of the due second. Its fraction makes it differ from the
-  // thread's root, so the turn finds the thread's Case.
   const ts = `${Math.floor(dueAt / 1_000)}.${eventId.slice(-6).replace(/[^0-9]/gu, "0")}`;
-  // The parser checks both identifiers when the work is stored.
   return {
     ...source,
     requestId: eventId as RequestId,
@@ -232,11 +200,6 @@ function slackFollowUpCommand(
   };
 }
 
-/**
- * The message of the turn that continues a request after a person allowed
- * the permission it needed. The new turn may run in a new Session, so the
- * person's own words follow the notice instead of a reference to the call.
- */
 export const SLACK_PERMISSION_RESUME_TEXT =
   "Permission allowed. Earlier in this thread you asked an owner or admin for permission, and they allowed it. Do the person's request below now and answer in this thread. The request was:";
 
@@ -244,20 +207,15 @@ const PERMISSION_EVENT_PREFIX = "permission_";
 
 type SlackPermissionParkRequest = {
   readonly identity: ConnectorIdentity;
-  /** The Slack event of the running turn that asks for the permission. */
   readonly sourceEventId: string;
-  /** Stable for one call of the tool, so a replayed call parks nothing more. */
   readonly requestId: string;
 };
 
 type SlackPermissionNotice = {
   readonly identity: ConnectorIdentity;
   readonly requestId: string;
-  /** Fixed platform text for the thread; it holds no model output. */
   readonly noticeText: string;
-  /** A permission request's card. A held step's notice stays plain text. */
   readonly card: boolean;
-  /** The step of an operation's card (FND-12). Null for another notice. */
   readonly operationStep: string | null;
 };
 
@@ -265,14 +223,8 @@ type SlackPermissionRelease = {
   readonly identity: ConnectorIdentity;
   readonly requestId: string;
   readonly decision: "allow" | "deny";
-  /**
-   * For an allow: the requester's authority now. An Access change supersedes
-   * the authority of the asking turn, so the continued turn carries this one.
-   */
   readonly requestAuthority: SlackCaseCommand["requestAuthority"] | null;
-  /** Fixed platform text for the thread; it holds no model output. */
   readonly noticeText: string;
-  /** The decision updates a permission request's card. */
   readonly card: boolean;
 };
 
@@ -362,13 +314,6 @@ function isPermissionNoticeText(value: unknown): value is string {
   return isNonBlankString(value) && value.length <= 1_000;
 }
 
-/**
- * Requests that wait for a person's decision: a permission request, or the
- * approval card of a change that the agent proposed. Each keeps the command
- * of the turn that asked, outside the work queue, so it never runs by itself.
- * A decision is stored once: a repeated release answers from it. An approval
- * card stores `allow` when its outcome is released, whatever the outcome is.
- */
 function createConnectorParkedCaseWorkTable(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_parked_case_work (
     request_id TEXT PRIMARY KEY CHECK (length(request_id) = 32),
@@ -404,12 +349,6 @@ export function parkSlackPermissionTransaction(
   return parkSlackPermissionRequest(sql, input, now);
 }
 
-/**
- * Keep the command of a running Slack turn until a person decides on the
- * permission that it asks for, or on the approval card that it made. It
- * returns that command, whose thread gets the notice. A repeated call returns
- * the first one.
- */
 function parkSlackPermissionRequest(
   sql: SqlStorage,
   input: SlackPermissionParkRequest,
@@ -468,12 +407,6 @@ export function releaseSlackPermissionTransaction(
   return releaseParkedSlackPermission(sql, input, now);
 }
 
-/**
- * Settle a parked request. Allow queues the turn that continues it, due now;
- * deny keeps nothing to run. The first decision is stored, and a repeated
- * release queues the same work again, which the queue answers as a
- * duplicate. It returns the asking command, whose thread gets the answer.
- */
 function releaseParkedSlackPermission(
   sql: SqlStorage,
   input: SlackPermissionRelease,
@@ -511,7 +444,6 @@ function releaseParkedSlackPermission(
   if (decision === "deny")
     return { ok: true, value: { kind: "denied", command: source.value } };
   const eventId = `${PERMISSION_EVENT_PREFIX}${input.requestId}`;
-  // A repeated release finds the queued turn, whatever authority it brings.
   if (caseWorkPresence(sql, eventId) !== null)
     return { ok: true, value: { kind: "allowed", command: source.value } };
   const authority = input.requestAuthority;
@@ -540,10 +472,6 @@ function releaseParkedSlackPermission(
   return { ok: true, value: { kind: "allowed", command: source.value } };
 }
 
-/**
- * Queue the turn that follows a person's decision, due at the decision. It is
- * queued once: a repeated release finds it and queues nothing.
- */
 function queueDecidedCaseWork(
   sql: SqlStorage,
   identity: ConnectorIdentity,
@@ -570,15 +498,8 @@ const APPROVAL_OUTCOME_EVENT_PREFIX = "outcome_";
 
 type SlackApprovalOutcomeRelease = {
   readonly identity: ConnectorIdentity;
-  /** The identifier that the proposing turn kept its command under. */
   readonly requestId: string;
-  /** Fixed platform text for the agent; it holds no model output. */
   readonly text: string;
-  /**
-   * An event watch starts more than one turn from one kept command (FND-12):
-   * 32 hexadecimal digits that name this turn. Null: the end of a card, which
-   * has one turn.
-   */
   readonly wakeId: string | null;
 };
 
@@ -602,14 +523,6 @@ export function parseSlackApprovalOutcomeRelease(
   };
 }
 
-/**
- * Queue the turn that tells the agent what happened to its approval card:
- * approved and applied, failed, rejected or expired. The turn is due now and
- * runs for the person who asked, in the thread of the proposing turn. An event
- * that the thread watches comes the same way, and its kept command stays for
- * the next event. A repeated release queues nothing more. `not_kept` means that no turn of this
- * Connector kept its command under this identifier.
- */
 export function releaseSlackApprovalOutcomeTransaction(
   sql: SqlStorage,
   input: SlackApprovalOutcomeRelease,
@@ -649,7 +562,6 @@ export function releaseSlackApprovalOutcomeTransaction(
   );
 }
 
-/** The command of the turn that asked, or null when nothing is parked. */
 export function readParkedSlackPermission(
   sql: SqlStorage,
   requestId: string,
@@ -675,20 +587,10 @@ function readParkedCaseWork(
 
 const SIDE_CASE_EVENT_PREFIX = "sidecase_";
 
-/**
- * The first work of a side Case (Plan 74): its brief, which the agent wrote.
- * It is not a person's message, so it is never read as a command.
- */
 export function isSlackSideCaseWork(eventId: string): boolean {
   return eventId.startsWith(SIDE_CASE_EVENT_PREFIX);
 }
 
-/**
- * Side Cases that an agent proposed in a thread of this Connector. Each keeps
- * the command of the proposing turn, outside the work queue: a start copies
- * it for the new thread. The Slack timestamps of the three posts of a side
- * Case are kept here, so a repeated step posts nothing more.
- */
 function createConnectorSideCaseTable(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_side_case (
     proposal_id TEXT PRIMARY KEY CHECK (length(proposal_id) = 32),
@@ -702,9 +604,7 @@ function createConnectorSideCaseTable(sql: SqlStorage): void {
 
 type SlackSideCaseParkRequest = {
   readonly identity: ConnectorIdentity;
-  /** The Slack event of the running turn that proposes the side Case. */
   readonly sourceEventId: string;
-  /** Stable for one call of the tool, so a replayed call parks nothing more. */
   readonly proposalId: string;
 };
 
@@ -744,11 +644,6 @@ export function parkSlackSideCaseTransaction(
   return parkSlackSideCaseCommand(sql, input, now);
 }
 
-/**
- * Keep the command of a running Slack turn that proposes a side Case. It
- * returns that command, whose thread holds the proposal. A repeated call
- * returns the first one.
- */
 function parkSlackSideCaseCommand(
   sql: SqlStorage,
   input: SlackSideCaseParkRequest,
@@ -788,11 +683,8 @@ function parkSlackSideCaseCommand(
 
 export type ParkedSlackSideCase = Readonly<{
   command: SlackCaseCommand;
-  /** The proposal message in the proposing thread. */
   proposalTs: string | null;
-  /** The root of the side Case's own thread. */
   threadTs: string | null;
-  /** The line in the proposing thread that links to the new thread. */
   linkTs: string | null;
 }>;
 
@@ -827,7 +719,6 @@ export function readParkedSlackSideCase(
   };
 }
 
-/** Keep the timestamp of one post of a side Case. The first one stays. */
 export function recordSlackSideCasePost(
   sql: SqlStorage,
   proposalId: string,
@@ -849,13 +740,6 @@ const SIDE_CASE_POST_COLUMNS: Readonly<Record<SlackSideCasePost, string>> = {
   link: "link_ts",
 };
 
-/**
- * The first work of a side Case: the proposing turn's command, copied to the
- * new thread. Its message is the brief, its requester is the person who
- * started the side Case, and its event is named by the proposal, so a
- * repeated start queues it once. The requester's authority is read again
- * when it runs, as for a follow-up.
- */
 export function slackSideCaseCommand(
   source: SlackCaseCommand,
   input: Readonly<{
@@ -873,7 +757,6 @@ export function slackSideCaseCommand(
   }>,
 ): SlackCaseCommand {
   const eventId = `${SIDE_CASE_EVENT_PREFIX}${input.proposalId}`;
-  // The parser checks both identifiers when the work is stored.
   return {
     ...source,
     requestId: eventId as RequestId,
@@ -898,10 +781,6 @@ export function slackSideCaseCommand(
   };
 }
 
-/**
- * Queue the first work of a side Case in the boundary parser's form, as
- * admitted messages are stored. A repeated call answers as a duplicate.
- */
 export function acceptSlackSideCaseWork(
   sql: SqlStorage,
   identity: ConnectorIdentity,

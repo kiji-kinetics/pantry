@@ -261,7 +261,6 @@ describe("Slack event boundary", function slackEventBoundarySuite() {
           type: "app_mention",
           channel: "C0BG0P4JF25",
           user: "U0BGUSER",
-          // Slack sends the same content twice; concatenating them would duplicate it.
           text: "see <https://example.com/spec|the spec> now",
           ts: "1780000000.000008",
           event_ts: "1780000000.000008",
@@ -329,7 +328,6 @@ describe("Slack event boundary", function slackEventBoundarySuite() {
     expect(event.authored).toEqual([
       { kind: "text", text: "price" },
       { kind: "link", url: "https://example.com/a", label: null },
-      // A user mention is not a link, and the entity is unescaped for the model.
       { kind: "text", text: "and <@U0BGOTHER> & friends" },
     ]);
   });
@@ -527,8 +525,6 @@ describe("Slack event boundary", function slackEventBoundarySuite() {
       ),
     );
 
-    // Delivery shape changes what is known about the file, never who the
-    // message belongs to.
     for (const event of [placeholder, fileShare]) {
       expect(event.sessionId).toBe(inline.sessionId);
       expect(event.threadKey).toBe(inline.threadKey);
@@ -537,7 +533,6 @@ describe("Slack event boundary", function slackEventBoundarySuite() {
       expect(event.eventId).toBe(inline.eventId);
     }
 
-    // A file-only root still opens the same thread a text root would.
     expect(fileShare.authored).toEqual([]);
     expect(fileShare.files).toEqual(inline.files);
   });

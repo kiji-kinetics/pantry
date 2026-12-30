@@ -7,12 +7,6 @@ import { waitingBookDrafts } from "./books";
 import { devicesThatNeedAttention } from "./devices";
 import { inboxWaiting } from "./inbox";
 
-/**
- * "What needs me" of the example shop (`needs_me.read`): the kinds that
- * Today lists from it. Each number comes from the data of its own page, so a
- * row of Today and the page that it opens agree. No step, permission request
- * or card waits in the example shop.
- */
 export const needsMeArea: DemoArea = (request) => {
   if (request.path !== "/reads/needs_me.read") return null;
   const inbox = inboxWaiting();

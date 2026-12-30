@@ -1,17 +1,3 @@
-/**
- * The `organisation` row (Refactor 12). It is in both baselines, and this
- * module holds every write of it. See docs/history/refactor-12.md.
- *
- * - Onboarding and a Slack install write both copies in the same request.
- * - The regional row is the record of name, status and plan. A rename, an
- *   archive, a restore, a deletion, a purge and a plan move (Plan 112) write
- *   it in their fenced batch, and the same request then copies name, status
- *   and plan to the global row (`copyOrganisationRowToDirectory`). If that copy fails, the scheduled
- *   onboarding run copies it (`publishOrganisationDirectoryRow`): the copies
- *   differ for at most one run, 15 minutes.
- * - A move provisions the row in the target cell (regional-move.ts) before
- *   the copy of the other rows, and cleanup blanks it in the old cell.
- */
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type {
   GlobalDatabase,
@@ -21,7 +7,6 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationBootstrapReservation } from "../control-plane";
 import type { OrganisationQuerySource, QuerySource } from "../query-source";
 
-/** A condition that the statement joins with AND, and its values. */
 export type RowGuard = Readonly<{
   sql: string;
   bindings: readonly unknown[];
@@ -35,14 +20,6 @@ type OrganisationRow = {
   readonly plan_changed_by_user_id: unknown;
 };
 
-/**
- * The global directory keeps a copy of each Organisation's row. Handle
- * allocation reads it, and so do the jobs that list every Organisation and
- * the chat rule of its plan (Plan 112). A rename, an archive, a restore, a
- * deletion, a purge and a plan move write the regional row. This copies its
- * name, status and plan to the directory. It reads the current regional
- * values, so it is safe to repeat.
- */
 export async function publishOrganisationDirectoryRow(input: {
   readonly directory: GlobalDatabase;
   readonly db: OrganisationDatabase;
@@ -65,7 +42,6 @@ export async function publishOrganisationDirectoryRow(input: {
       typeof row.plan_changed_by_user_id !== "string")
   )
     return false;
-  // A purge also gives up the handle, which handle allocation reads here.
   const result = await input.directory
     .prepare(
       `UPDATE organisation
@@ -93,11 +69,6 @@ export async function publishOrganisationDirectoryRow(input: {
   return result.meta.changes === 1;
 }
 
-/**
- * The request's own copy of name and status after its regional commit. A
- * failure leaves the copy to the scheduled run; the regional row is the
- * record, so the request still succeeds.
- */
 export async function copyOrganisationRowToDirectory(input: {
   readonly directory: GlobalDatabase;
   readonly db: OrganisationDatabase;
@@ -114,7 +85,6 @@ export async function copyOrganisationRowToDirectory(input: {
   }
 }
 
-/** Onboarding writes this row in both databases. */
 export function prepareBootstrapOrganisationRow(
   database: QuerySource,
   reservation: OrganisationBootstrapReservation,
@@ -134,7 +104,6 @@ export function prepareBootstrapOrganisationRow(
     );
 }
 
-/** A Slack install writes this row in both databases. */
 export function prepareSlackInstallOrganisationRow(
   db: QuerySource,
   input: Readonly<{
@@ -152,7 +121,6 @@ export function prepareSlackInstallOrganisationRow(
     .bind(input.organisationId, input.teamName, input.now);
 }
 
-/** An install that predates onboarding writes the regional row. */
 export function prepareInstallOrganisationRow(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -169,10 +137,6 @@ export function prepareInstallOrganisationRow(
     .bind(input.organisationId, input.name, input.createdAt);
 }
 
-/**
- * A repeat install renames and reactivates the regional row, under the
- * guard that the Organisation is in use (Refactor 15).
- */
 export function prepareInstallOrganisationRename(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -190,11 +154,6 @@ export function prepareInstallOrganisationRename(
     .bind(input.name, input.organisationId, ...input.guard.bindings);
 }
 
-/**
- * The move of the regional row to another plan (Plan 112 phase 4), under the
- * placement guard of the request. The move keeps its time and the staff
- * member. A move to the plan that the row has changes nothing.
- */
 export function prepareOrganisationPlanMove(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -220,7 +179,6 @@ export function prepareOrganisationPlanMove(
     );
 }
 
-/** A rename of the regional row, under the lifecycle batch's guard. */
 export function prepareOrganisationName(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -236,7 +194,6 @@ export function prepareOrganisationName(
     .bind(input.name, input.organisationId, ...input.guard.bindings);
 }
 
-/** An archive (`deleted`) or a restore (`active`) of the regional row. */
 export function prepareOrganisationStatus(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -252,10 +209,6 @@ export function prepareOrganisationStatus(
     .bind(input.status, input.organisationId, ...input.guard.bindings);
 }
 
-/**
- * An owner's deletion of an archived Organisation: the regional row loses its
- * name and stays `deleted` (archived) until its purge.
- */
 export function prepareOrganisationDeletion(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -270,12 +223,6 @@ export function prepareOrganisationDeletion(
     .bind(input.organisationId, ...input.guard.bindings);
 }
 
-/**
- * The purge: the regional row loses its name and its handle, so that a new
- * Organisation can take the handle, and says `purged`. `deleted` then means
- * only an archived Organisation (or a blank row in a retired cell). The guard
- * is the purge batch's lifecycle move.
- */
 export function prepareOrganisationPurge(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -292,7 +239,6 @@ export function prepareOrganisationPurge(
     .bind(input.organisationId, ...input.guard.bindings);
 }
 
-/** The old cell keeps a blank row after a move; its other rows are gone. */
 export function prepareRetiredCellOrganisationRow(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,

@@ -9,17 +9,8 @@ import type {
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOutsideAppId, type OutsideAppId } from "./apps";
 
-/**
- * The connections of the outside AI apps (MCP-01): the allow of the
- * Organisation, and one row for each person and app. A connection lives while
- * its row is here, so an end works from the next call. A new sign-in of the
- * same app keeps the row, and a sign-in after an end gets a new id.
- */
-
-/** A connection ends when it has no call and no sign-in in this time. */
 export const IDLE_CONNECTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1_000;
-/** A call writes the use of a read again only after this time. */
 const USE_RECORD_MS = 60_000;
 
 declare const connectionIdBrand: unique symbol;
@@ -35,7 +26,6 @@ function newConnectionId(): ConnectionId {
   return `oac_${crypto.randomUUID().replaceAll("-", "")}` as ConnectionId;
 }
 
-/** The time of the last use of each read, by the name of its tool. */
 type ReadsUsed = Readonly<Record<string, number>>;
 
 export type OutsideAppConnection = Readonly<{
@@ -58,7 +48,6 @@ function readsUsedOf(raw: unknown): ReadsUsed {
   );
 }
 
-/** The name of the shop, and if it allows outside apps now. */
 export async function readShopPermission(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -78,7 +67,6 @@ export async function readShopPermission(
   };
 }
 
-/** `changed` is false when the Organisation had this value already. */
 export async function setOutsideAppsAllowed(
   scope: OrganisationExecutionScope,
   change: Readonly<{ allowed: boolean; userId: UserId; now: number }>,
@@ -96,7 +84,6 @@ export async function setOutsideAppsAllowed(
     ]);
     return { changed: (saved?.meta.changes ?? 0) > 0, ended: 0 };
   }
-  // The end of the allow ends each connection: a later allow starts with none.
   const [, removed, ended] = await db.batch([
     scope.prepareMutationFence(),
     db
@@ -112,11 +99,6 @@ export async function setOutsideAppsAllowed(
   };
 }
 
-/**
- * The connection of a person and an app after a sign-in. `isNew` is false for
- * one that was there before. Null: the Organisation does not allow outside
- * apps now.
- */
 export async function openConnection(
   scope: OrganisationExecutionScope,
   connection: Readonly<{
@@ -131,7 +113,6 @@ export async function openConnection(
   const newId = newConnectionId();
   const [, , opened] = await db.batch<{ connectionId: unknown }>([
     scope.prepareMutationFence(),
-    // A connection that ended by time does not come back with its old tokens.
     db
       .prepare(
         `DELETE FROM outside_app_connection
@@ -156,7 +137,6 @@ export async function openConnection(
   return isConnectionId(id) ? { connectionId: id, isNew: id === newId } : null;
 }
 
-/** The live connections, the newest first. Null: those of each person. */
 export async function listConnections(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -189,7 +169,6 @@ export async function listConnections(
   );
 }
 
-/** Ends one connection. A connection that ended already stays ended. */
 export async function endConnection(
   scope: OrganisationExecutionScope,
   connectionId: ConnectionId,
@@ -205,7 +184,6 @@ export async function endConnection(
   ]);
 }
 
-/** The removal of a member ends the connections of the member in its batch. */
 export function prepareMemberConnectionsEnd(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -218,10 +196,6 @@ export function prepareMemberConnectionsEnd(
     .bind(organisationId, userId);
 }
 
-/**
- * The archive of an Organisation ends each connection and the allow in its
- * batch, so a restored Organisation starts with none.
- */
 export function prepareArchivedOrganisationOutsideAppsEnd(
   db: OrganisationQuerySource,
   input: Readonly<{ organisationId: OrganisationId; guard: RowGuard }>,
@@ -233,7 +207,6 @@ export function prepareArchivedOrganisationOutsideAppsEnd(
   ].map((sql) => db.prepare(sql).bind(organisationId, ...guard.bindings));
 }
 
-/** The daily pass removes the rows of the connections that ended by time. */
 export async function deleteIdleConnections(
   scope: OrganisationExecutionScope,
   now: number,
@@ -246,7 +219,6 @@ export async function deleteIdleConnections(
     .run();
 }
 
-/** Records the reads of a call. A read that it records again soon writes nothing. */
 export async function recordReadUse(
   scope: OrganisationExecutionScope,
   connection: CalledConnection,
@@ -271,14 +243,12 @@ export async function recordReadUse(
     .run();
 }
 
-/** A connection as a call needs it, with the live member behind it. */
 export type CalledConnection = Readonly<{
   connectionId: ConnectionId;
   app: OutsideAppId;
   readsUsed: ReadsUsed;
 }>;
 
-/** The columns of `connectionCallRead`. Each is null when its row is not there. */
 export type ConnectionCallRow = Readonly<{
   connectionId: unknown;
   app: unknown;
@@ -287,17 +257,11 @@ export type ConnectionCallRow = Readonly<{
 }> &
   Readonly<Record<string, unknown>>;
 
-/**
- * The connection of a call with the allow of the Organisation and the member
- * as they are now, in the one statement of the placement fence. The row has
- * no connection id when one of them is not there.
- */
 export function connectionCallRead(
   connectionId: ConnectionId,
   now: number,
 ): FencedRead {
   return {
-    // Each column has its name: SQLite gives a column of a nested join another.
     columns: `connection.connection_id AS connectionId, connection.app AS app,
             connection.reads_used AS readsUsed,
             organisation.name AS organisationName,

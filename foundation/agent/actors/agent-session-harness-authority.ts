@@ -53,7 +53,6 @@ const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const ENCODER = new TextEncoder();
 const CHECKPOINT_UPLOAD_CHUNK_BYTES = 1024 * 1024;
 
-// Completed messages occupy one logical row, including their JSON envelope.
 export const MAX_HARNESS_HISTORY_ENTRY_BYTES = MAX_DELIVERY_SEGMENT_BYTES;
 
 const MAX_HARNESS_HISTORY_ENTRIES = 100_000;
@@ -368,11 +367,6 @@ export type HarnessCheckpointPublication =
       readonly harnessLease?: never;
     };
 
-/**
- * A history table from before Plan 42J has no `runtime_generation`. An entry
- * of such a table keeps a null: no record says which attempt accepted it. A
- * table that has the column changes nothing, so a start writes nothing.
- */
 export function addHarnessHistoryRuntimeGeneration(sql: SqlStorage): void {
   addMissingColumn(
     sql,
@@ -611,7 +605,6 @@ export async function readHarnessHistory(
       },
     };
   }
-  // Capture the same prefix as the usage counters before asynchronous hashing.
   const rows = sql
     .exec<HistorySegmentRow>(
       `SELECT organisation_id, session_id, turn_id, sequence, previous_digest, entry_digest,
@@ -711,7 +704,6 @@ export async function readHarnessHistory(
   };
 }
 
-/** Returns content-addressed objects held only by accepted private history. */
 export function listHarnessHistoryObjectKeys(
   sql: SqlStorage,
 ): readonly string[] {
@@ -739,10 +731,6 @@ export function listHarnessHistoryObjectKeys(
   return keys;
 }
 
-/**
- * Removes only Actor-owned private history state. The caller owns the returned
- * object keys and deletes them through the existing reachability inventory.
- */
 export function eraseHarnessHistoryForOrganisation(
   storage: HarnessAuthorityStorage,
   organisationId: string,
@@ -967,11 +955,6 @@ export function preflightHarnessTurnLeaseInTransaction(
   return preflightHarnessTurnLeaseTransaction(sql, lease, now);
 }
 
-/**
- * Close the turn of an accepted checkpoint. The checkpoint and its payload
- * are in this Session's storage. Its archive write may still be pending:
- * the Session publishes it after the turn and before the next one.
- */
 export function closeCommittedHarnessTurnInTransaction(
   sql: SqlStorage,
   checkpoint: HarnessCheckpointRecord,
@@ -1138,12 +1121,6 @@ export function readHarnessCheckpointPublication(
   return { ok: true, value: { kind: "upload_pending", checkpoint, payload } };
 }
 
-/**
- * The payload the Session keeps for this checkpoint, or null when it keeps
- * none. The Session keeps the payload of its latest checkpoint, so that a turn
- * restores without a read of the archive. The caller compares the bytes with
- * the checkpoint's digest before it uses them.
- */
 export function readRetainedHarnessCheckpointPayload(
   sql: SqlStorage,
   checkpoint: HarnessCheckpointRecord,
@@ -1205,12 +1182,6 @@ function readStoredCheckpointPayload(
   return bytes.buffer;
 }
 
-/**
- * Delete each payload that the archive holds. A payload that still waits for
- * its archive write stays. The Session calls this when it accepts its next
- * checkpoint, and before an export, which carries no copy of an archive
- * object.
- */
 export function dropArchivedHarnessCheckpointPayloads(sql: SqlStorage): void {
   sql.exec(
     `DELETE FROM session_harness_checkpoint_payload
@@ -1224,11 +1195,6 @@ export function dropArchivedHarnessCheckpointPayloads(sql: SqlStorage): void {
   );
 }
 
-/**
- * The checkpoint whose payload the archive does not hold yet, with that
- * payload. A Session has one at most: a turn starts only after the last
- * checkpoint is published.
- */
 export function readUnpublishedHarnessCheckpoint(
   sql: SqlStorage,
 ): Result<
@@ -1262,7 +1228,6 @@ export function readUnpublishedHarnessCheckpoint(
   };
 }
 
-/** Whether a checkpoint of this Session still waits for its archive write. */
 export function hasUnpublishedHarnessCheckpoint(sql: SqlStorage): boolean {
   return (
     sql
@@ -1285,7 +1250,6 @@ export function retainHarnessCheckpointUploadInTransaction(
     return { ok: false, error: { code: "harness_checkpoint_invalid" } };
   if (payload.byteLength > MAX_CHECKPOINT_PLAINTEXT_BYTES)
     return { ok: false, error: { code: "harness_checkpoint_invalid" } };
-  // The Session keeps one payload: that of its latest checkpoint.
   dropArchivedHarnessCheckpointPayloads(sql);
   for (
     let offset = 0;
@@ -1332,7 +1296,6 @@ export function markHarnessCheckpointPublishedInTransaction(
     checkpoint.turn.turnId,
     checkpoint.cursor.lastSequence,
   );
-  // The payload stays: the next turn restores from it.
   const published = readHarnessCheckpointPublication(sql, checkpoint);
   return published.ok && published.value.kind === "published"
     ? { ok: true, value: checkpoint }
@@ -1499,10 +1462,6 @@ function appendHarnessHistoryTransaction(
     return { ok: false, error: budget };
   }
   sql.exec(
-    // The entry names the attempt that accepted it: the runtime generation of
-    // the lease it was accepted under (Plan 42J). The digest chain does not
-    // cover it, so a later attempt that sends the same entry again finds the
-    // first acceptance unchanged.
     `INSERT INTO session_harness_history (
        organisation_id, session_id, turn_id, sequence, previous_digest, entry_digest,
        payload, byte_length, accepted_at, runtime_generation
@@ -1941,12 +1900,6 @@ function initialHistoryOrderRejection(
   return "initial_input_required";
 }
 
-/**
- * A turn starts with its own input. A later input is a steering input that
- * the Session admitted for this turn (Plan 71): the harness queued or placed
- * it, its content is the admitted content, and no tool call of the turn is
- * open, because the harness places it between model requests.
- */
 function steeringInputOrderRejection(
   sql: SqlStorage,
   sessionId: string,

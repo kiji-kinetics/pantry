@@ -77,8 +77,6 @@ async function streamResponseError(response: Response): Promise<Error> {
     const raw: unknown = await response.json();
     if (isRecord(raw) && typeof raw.message === "string")
       return new Error(raw.message);
-  } catch {
-    // Fall through to the status-based message.
-  }
+  } catch {}
   return new Error(chatText().parts.streamOpenFailed(response.status));
 }

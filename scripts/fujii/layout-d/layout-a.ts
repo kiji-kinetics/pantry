@@ -1,10 +1,7 @@
-// Layout A is a separate fit study. All heights use the timber floor as datum.
 async function fitLongKitchen(parent, room, loader) {
   const steel = finish(0xc7d0d3, 0.52, 0.36);
-  // In the upper-floor run the prep bench is at the rear, coffee at the entrance.
   room.rotation.y = Math.PI / 2;
   room.scale.x = -1;
-  // Keep the controls and lettering on the actual appliance models readable.
   for (const name of ["pos", "espresso", "grinder", "PIES"]) {
     const item = room.getObjectByName(name);
     if (item) item.scale.x = -1;
@@ -18,7 +15,6 @@ async function fitLongKitchen(parent, room, loader) {
   back.add(bench);
   await iceAndDrawers(bench, loader, steel);
   if (contour.stations) {
-    // Leave the front of the compact fridge clear in the narrow return.
     block(back, steel, 0.6, 0.04, 0.65, -2.12, 0.83, 1.045, 0.004);
     block(back, steel, 0.58, 0.025, 0.63, -2.12, 0.18, 1.045);
     for (const x of [-2.38, -1.86])
@@ -67,7 +63,6 @@ async function fitLongKitchen(parent, room, loader) {
   hoodMount.position.set(-0.19, 0, contour.ovenX - 1.76);
   overhead.add(hoodMount);
   ovenHood(hoodMount);
-  // Soft reflected light from the window and the overhead task lights.
   fixtureLight(overhead, 1.33, 1.99, 1.24, 2.1, 4.2);
   fixtureLight(overhead, -1.22, 2.18, -0.72, 1.55, 3.6);
   fixtureLight(overhead, 0.65, 2.13, -0.58, 1.2, 3);
@@ -94,7 +89,6 @@ async function fitLongKitchen(parent, room, loader) {
   );
 }
 
-// A faces the entrance. B and C share its straight customer-side tile line.
 function entranceDisplay(room) {
   caseGlass.color.setHex(0xd5eced);
   caseGlass.opacity = 0.082;
@@ -167,7 +161,6 @@ function entranceDisplay(room) {
     -contour.coffeeSplit - 0.015;
 }
 
-// Local X follows the two bowls. The screen sits between the tap and the seats.
 function sinkScreen(room) {
   const screen = new THREE.Group();
   screen.name = "Sink splash screen";
@@ -198,7 +191,6 @@ function sinkScreen(room) {
     base + height / 2,
     0,
   ).name = "Clear sink glass";
-  // Suspend the drainer from the cabinet underside, clear of the glass.
   const rackTop = 1.65;
   for (const side of [-1, 1]) {
     for (const depth of [-0.11, -0.29]) {
@@ -236,7 +228,6 @@ function sinkScreen(room) {
   }
 }
 
-// Both faces carry the complete menu. The curved oak corner is free of text.
 function suspendedCornerMenu(parent, oak) {
   const mount = new THREE.Group();
   mount.name = "Wraparound menu";

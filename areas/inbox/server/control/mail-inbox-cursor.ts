@@ -7,7 +7,6 @@ type CursorBinding = Readonly<{
   query: string;
 }>;
 
-// Session-bound encryption keeps provider tokens and search text out of cursors.
 export async function sealMailInboxCursor(
   binding: CursorBinding,
   pageToken: string,

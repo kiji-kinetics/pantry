@@ -1,20 +1,3 @@
-/**
- * Plan 12 V6 — Credential Vault backup and restore.
- *
- * The backup envelope carries the already-encrypted vault rows plus the
- * rotation-job and credential-reference metadata needed to rebuild a clean
- * account. Root key material never enters the envelope: export reads only the
- * database and never receives `CredentialVaultBindings`, so no code path can
- * copy a root into an archive. Restore fails closed before writing anything
- * when a row names a key version the restore-side keyring cannot read, and
- * only ever targets a database holding no vault rows for the affected
- * organisations. Rotation jobs are root-level metadata without an organisation column, so
- * every scope includes them.
- *
- * The rotation jobs are in the global directory and the other rows in an
- * Organisation's regional database, so export and restore take both.
- */
-
 import type {
   GlobalDatabase,
   OrganisationDatabase,
@@ -147,7 +130,6 @@ export type VaultRestoreReceipt = {
 
 export async function exportVaultBackup(input: {
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the vault root rotation jobs.
   readonly directory: GlobalDatabase;
   readonly organisationId?: OrganisationId;
 }): Promise<Result<VaultBackupEnvelope, VaultBackupError>> {
@@ -206,7 +188,6 @@ export async function exportVaultBackup(input: {
 
 export async function importVaultBackup(input: {
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the vault root rotation jobs.
   readonly directory: GlobalDatabase;
   readonly envelope: VaultBackupEnvelope;
   readonly readableKeyVersions: ReadonlySet<VaultKeyVersion>;
@@ -273,10 +254,6 @@ export async function importVaultBackup(input: {
     statements.push(insertRevocationOperationStatement(input.db, row));
   }
 
-  // Two databases, so two batches. The rotation jobs go first, and a job the
-  // directory already holds is left as it is: the restore of a second regional
-  // database carries the same jobs, and so does a repeat after the regional
-  // batch failed.
   let restoredRotationJobCount = 0;
 
   try {
@@ -307,13 +284,6 @@ export async function importVaultBackup(input: {
   };
 }
 
-/**
- * The V6 "verified resolve": prove one restored row decrypts under the
- * restore-side bindings. `verifyStoredVaultSecret` additionally compares the
- * plaintext against a caller-supplied expected secret, which a restore
- * verifier must not carry; this wrapper walks the same keyring, decrypt, and
- * payload-parse path via `resolveVaultHandle` and discards the plaintext.
- */
 export async function verifyRestoredVaultBackup(input: {
   readonly db: OrganisationDatabase;
   readonly keys: CredentialVaultBindings;

@@ -1,23 +1,14 @@
-/*
- * The numbers of the generators. A stream comes from its seed alone, so the
- * same seed gives the same records on each load, in each browser.
- */
 export type Numbers = Readonly<{
-  /** The next number, from 0 to 1 and never 1. */
   next: () => number;
-  /** A whole number from `from` to `to`, both included. */
   whole: (from: number, to: number) => number;
-  /** True for the given share of the calls. */
   chance: (share: number) => boolean;
   pick: <Item>(items: readonly Item[]) => Item;
-  /** One item; an item with twice the weight comes twice as often. */
   weighted: <Item>(
     items: readonly Item[],
     weightOf: (item: Item) => number,
   ) => Item;
 }>;
 
-/** A text or a number as one seed (FNV-1a over its characters). */
 function hashed(parts: readonly (string | number)[]): number {
   let hash = 0x811c9dc5;
   for (const character of parts.join("|")) {
@@ -27,14 +18,8 @@ function hashed(parts: readonly (string | number)[]): number {
   return hash >>> 0;
 }
 
-/**
- * The stream of one generator. Name the generator and what it makes, such as
- * `numbers("orders", dayStart)`, so that two generators never share a stream
- * and a new generator changes no record of another one.
- */
 export function numbers(...seed: readonly (string | number)[]): Numbers {
   let state = hashed(seed);
-  // mulberry32
   const next = (): number => {
     state = (state + 0x6d2b79f5) >>> 0;
     let mixed = state;

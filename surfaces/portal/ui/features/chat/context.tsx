@@ -116,15 +116,9 @@ export type ChatWorkspaceContext = Readonly<{
   workspace: string;
   area: WorkspaceNavigationGroupName;
   view: string;
-  /** The page of the view, which names it in the Portal's language. */
   page?: PortalPage;
 }>;
 
-/**
- * Whether the next message lets the agent load Kitchen. The composer
- * chip decides (Plan 87 phase 2): with the chip off on the Kitchen page, the
- * message keeps the Kitchen out.
- */
 type ChatBakeryContext = "included" | "excluded";
 
 type Props = Readonly<{

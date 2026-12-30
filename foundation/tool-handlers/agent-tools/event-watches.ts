@@ -29,7 +29,6 @@ type RecordCheck = (
   recordId: string,
 ) => Promise<boolean>;
 
-/** The records of the areas that a watch may name: is one with this id there? */
 export type EventWatchRecords = Readonly<
   Record<"device" | "physics_job", RecordCheck>
 >;
@@ -39,13 +38,6 @@ const NOT_A_MEMBER =
 const NOT_PRIVATE =
   "Pantry wakes only a private chat of the person who asks: a Portal chat of that person or a Slack direct message. Nothing is watched. Tell the person to ask there.";
 
-/**
- * Starts an event watch for the person who asked, in the place where the person
- * asked (FND-12). The person must hold the role of the page that shows the
- * event, now and at each wake. A chat that other people read gets no watch: an
- * event is what the pages of one person show. The watch keeps the turn that
- * asked, and each wake runs with the live authority of that person.
- */
 export async function watchEventForEmbeddedHarness(
   records: EventWatchRecords,
   context: SessionToolContext,
@@ -131,7 +123,6 @@ export async function stopEventWatchForEmbeddedHarness(
   return { kind: "event_watch_stopped", receiptId: watchId, watchId };
 }
 
-/** A watch on a record that is not there would stay silent for ever. */
 async function requireRecord(
   records: EventWatchRecords,
   scope: OrganisationExecutionScope,
@@ -170,11 +161,6 @@ async function waitingDecision(
   return decision?.state === "waiting" && mayKnowDecision(decision, member);
 }
 
-/**
- * The place that a wake answers in: null for the Portal chat of this turn, or
- * the Connector of its Slack direct message, which keeps the command of this
- * turn for the wakes.
- */
 async function requirePrivatePlace(
   context: SessionToolContext,
   watchId: string,

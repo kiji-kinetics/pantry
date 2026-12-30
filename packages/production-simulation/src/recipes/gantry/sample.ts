@@ -7,7 +7,6 @@ import {
   type Pose7,
 } from "../station-sample.ts";
 
-/** A pose in MuJoCo order: position, then a WXYZ quaternion. */
 type GantryPose = Pose7;
 
 export type GantryStationReceipt = Readonly<{
@@ -36,7 +35,6 @@ type GantryOutcome =
     }>
   | Readonly<{ kind: "failed"; reason: string }>;
 
-/** One accepted 2 ms solver step of the 1–4 tray ceiling gantry cell. */
 export type GantrySample = Readonly<{
   step: number;
   railX: number;
@@ -228,7 +226,6 @@ function parseGantrySample(raw: unknown): GantrySample {
   };
 }
 
-/** The gantry cell's current state from the worker, before any recording. */
 export function readGantryObservation(
   raw: unknown,
   cell: PersistentGantryCell,
@@ -242,7 +239,6 @@ export function readGantryObservation(
   return parseGantrySample(raw.sample);
 }
 
-/** Every accepted sample of a ceiling gantry recording the engine retained. */
 export async function readGantrySamples(
   view: Exclude<PhysicsView, { kind: "unavailable" }>,
   cell: PersistentGantryCell,

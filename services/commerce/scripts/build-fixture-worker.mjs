@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Builds the fixture Worker (tests/fixture-worker/worker.ts) into an artifact
-// that client suites run with Miniflare: `<outdir>/worker.js` plus the module
-// files it imports. Usage: node scripts/build-fixture-worker.mjs <outdir>
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

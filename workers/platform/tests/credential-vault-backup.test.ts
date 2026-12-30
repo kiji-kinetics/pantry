@@ -25,14 +25,6 @@ import { schemaDatabase } from "./split-topology";
 import { requireOrganisationId, requireVaultHandle } from "./test-ids";
 import { TestSecretsStoreSecret } from "./secrets-store";
 
-/**
- * Plan 12 V6 — backup and restore of the Credential Vault.
- *
- * The envelope carries encrypted vault rows and rotation-job metadata only.
- * Root keys stay outside every archive, restore fails closed when a row names
- * an unreadable key version, and a clean-account restore ends with a verified
- * resolve under the restore-side bindings.
- */
 describe("Credential Vault backup and restore", vaultBackupSuite);
 
 const NOW = 1_790_000_000_000;
@@ -248,8 +240,6 @@ async function rejectsNonEmptyTarget(): Promise<void> {
   const source = await seededSource();
   const envelope = await requireExportedEnvelope(source.db);
 
-  // Importing back into the source database: the target already holds
-  // vault_secret rows for both envelope organisations, so the restore must refuse.
   const imported = await importVaultBackup({
     db: source.db,
     directory: source.db,
@@ -298,8 +288,6 @@ async function omitsRootKeyMaterial(): Promise<void> {
   expect(serialized).not.toContain("beta-secret-value");
 }
 
-// The deployed topology: the vault rows are in an Organisation's regional
-// database and the rotation jobs in the global one.
 async function restoresOnSplitTopology(): Promise<void> {
   const alphaOrganisation = requireOrganisationId(ORGANISATION_ALPHA);
   const betaOrganisation = requireOrganisationId(ORGANISATION_BETA);
@@ -356,7 +344,6 @@ async function restoresOnSplitTopology(): Promise<void> {
       restoredCredentialRefCount: 1,
     },
   });
-  // The second region's envelope carries the same rotation job.
   await expect(
     importVaultBackup({
       db: targetRegion.db,

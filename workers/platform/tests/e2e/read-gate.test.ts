@@ -1,9 +1,3 @@
-// The read gate (FND-12): one read, `order_times.read`, for a page and for an
-// agent. Staff and administrators may read how long the orders took, and a
-// viewer may not. The page and the agent get the same answer. In a public
-// Slack channel, where viewers read too, the answer waits for a person who
-// may read it. In a direct message it goes to the person who asked, and the
-// same question one more time gives the same answer.
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -66,8 +60,6 @@ it(
         asked,
       );
 
-    // 1. The page of the owner has the order. A viewer gets a refusal with
-    //    no word of it, and a closed window is refused.
     const read = await page(owner);
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     expect(read.body).toMatchObject({
@@ -113,8 +105,6 @@ it(
       return script.outcome();
     };
 
-    // 2. A member of staff asks in a direct message. The agent finds the read
-    //    and gets the answer of the page.
     const direct = await ask(
       "how long did the orders take today?",
       DM_CHANNEL_ID,
@@ -125,7 +115,6 @@ it(
     expect(ordersOf(direct.answer)).toEqual(ordersOf(viewOf(read.body)));
     expect(postsIn(DM_CHANNEL_ID).at(-1)).toBe(ANSWER);
 
-    // 3. The same question one more time gives the same orders.
     const again = await ask(
       "one more time: were the orders late?",
       DM_CHANNEL_ID,
@@ -133,8 +122,6 @@ it(
     );
     expect(ordersOf(again.answer)).toEqual(ordersOf(direct.answer));
 
-    // 4. In the public channel the answer waits, and the thread gets a
-    //    notice with no word of it. The owner may decide.
     const channel = await ask(
       "which orders were slow today?",
       CHANNEL_ID,
@@ -170,7 +157,6 @@ function viewOf(body: unknown): unknown {
   return isRecord(body) ? body.view : null;
 }
 
-/** The orders without the minutes, which go on while an order waits. */
 function ordersOf(view: unknown): readonly unknown[] {
   if (!isRecord(view) || !Array.isArray(view.orders))
     throw new Error(`No orders in ${JSON.stringify(view)}`);

@@ -1,5 +1,3 @@
-// The shop's design of the checkout page and of the order page (Plan 170
-// phase 3), as the CSS tokens of checkout.css and the theme of the frame.
 import type { CSSProperties } from "react";
 import {
   DEFAULT_CHECKOUT_DESIGN,
@@ -14,7 +12,6 @@ const RADIUS: Readonly<Record<CheckoutDesign["corners"], number>> = {
   round: 22,
 };
 
-/** Fonts that the buyer's device has: the page loads no font for a design. */
 const FONT: Readonly<Record<CheckoutDesign["font"], string | null>> = {
   sans: null,
   serif: "Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, Georgia, serif",
@@ -22,7 +19,6 @@ const FONT: Readonly<Record<CheckoutDesign["font"], string | null>> = {
     "Hiragino Maru Gothic ProN, ui-rounded, M PLUS Rounded 1c, Noto Sans JP, sans-serif",
 };
 
-/** The design of the session's checkout, or of the checkout of an order. */
 export function designOfState(state: StorefrontState): CheckoutDesign {
   const design =
     "context" in state
@@ -49,7 +45,6 @@ export function checkoutDesignStyle(design: CheckoutDesign): CSSProperties {
   } as CSSProperties;
 }
 
-/** What the payment frame takes of the design. */
 export function checkoutFrameDesign(
   design: CheckoutDesign,
 ): Readonly<{ radius: number; fontFamily?: string }> {

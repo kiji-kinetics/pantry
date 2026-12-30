@@ -43,8 +43,6 @@ async function main(): Promise<void> {
   await waitForCommerce();
   const serviceToken = requiredEnvironment("COMMERCE_SERVICE_TOKEN");
   const admin = new CommerceAdminClient({ baseUrl: BASE_URL, serviceToken });
-  // `--other-cafe <organisation_id> <merchant_id>` seeds one more café shop
-  // with the same menu, for journeys that need a second tenant.
   const other = process.argv.indexOf("--other-cafe");
   if (other !== -1) {
     const organisationId = process.argv[other + 1];
@@ -65,7 +63,6 @@ async function main(): Promise<void> {
   console.log("Local café and shipping storefronts are ready.");
 }
 
-/** A second café shop with the local café's products and menu. */
 async function seedOtherCafe(
   admin: CommerceAdminClient,
   organisationId: string,
@@ -84,7 +81,6 @@ async function seedOtherCafe(
     );
 }
 
-/** Seeds the local café and shipping storefronts, completing a partial seed. */
 export async function seedLocalCommerce(
   admin: CommerceAdminClient,
   buyer: CommerceStorefrontClient,
@@ -432,9 +428,7 @@ async function waitForCommerce(): Promise<void> {
     try {
       const response = await fetch(`${BASE_URL}/health`);
       if (response.ok) return;
-    } catch {
-      // Commerce may still be binding its local port.
-    }
+    } catch {}
     await delay(250);
   }
   throw new Error("Commerce did not become healthy within 30 seconds");

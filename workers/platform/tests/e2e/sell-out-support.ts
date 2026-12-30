@@ -18,20 +18,12 @@ import { connectCommerceFixture } from "./commerce-support";
 import type { Member } from "./memory-support";
 import { providerClient } from "./pi-sdk-effect-support";
 
-/**
- * Plan 106: the pâtisserie of the sell-out journeys (`sell-outs.test.ts` and
- * `bake-plan.test.ts`). It is the shop of the Costs journeys: 24 items with
- * recipes and supply prices, products in lots, served all day in Asia/Tokyo.
- * Its online orders ship from a second location, so an order counts at the
- * café only by its fulfillment there.
- */
 export const PATISSERIE_TIME_ZONE = "Asia/Tokyo";
 
 export async function openPatisserie(
   organisationId: string,
   owner: Member,
   merchantId: string,
-  /** The days that each lot of the opening stock keeps (D9 reads them). */
   stockDays = 14,
 ): Promise<void> {
   await connectCommerceFixture(organisationId, owner.userId, merchantId);
@@ -45,7 +37,6 @@ export async function openPatisserie(
       createdAt: new Date().toISOString(),
     }),
   );
-  // The journey gives the same result at any hour.
   await publishCafeMenu(merchantId, {
     kind: "schedule",
     timeZone: PATISSERIE_TIME_ZONE,
@@ -90,7 +81,6 @@ export async function openPatisserie(
   await reconcileFeed();
 }
 
-/** One paid QR pickup order for one item of the pâtisserie menu. */
 export function orderFromMenu(
   merchantId: string,
   key: string,
@@ -113,7 +103,6 @@ export function orderFromMenu(
   );
 }
 
-/** The variant of a pâtisserie product, by its title. */
 export function variantOf(
   snapshot: CommerceStockSnapshot,
   title: string,
@@ -128,7 +117,6 @@ export function variantOf(
   return variant.id;
 }
 
-/** A counted product of the Bakes page, by its name. */
 export function countedProduct(
   board: BakeBoard,
   name: string,

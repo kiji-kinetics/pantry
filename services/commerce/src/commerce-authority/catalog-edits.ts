@@ -25,7 +25,6 @@ export type CatalogEditPlan =
       kind: "variant";
       command: UpdateCommerceVariantV1;
       variant: CommerceVariantV1;
-      /** The revision whose shipping specification the new revision keeps. */
       previousRevision: number;
     }>
   | Readonly<{
@@ -129,7 +128,6 @@ export function planOfferUpdate(
       current.revision,
     );
   const { price, compareAtPrice, listing } = command.changes;
-  // An offer keeps one currency; another currency is a market (step 4A).
   if (
     (price !== undefined && price.currency !== current.price.currency) ||
     (compareAtPrice !== undefined &&
@@ -143,7 +141,6 @@ export function planOfferUpdate(
   }
   let lifecycle = current.lifecycle;
   if (listing !== undefined && listing !== current.lifecycle.state) {
-    // A prepared offer goes on sale only through the governed publish command.
     if (current.lifecycle.state === "prepared") {
       return rejected({
         code: "resource_relationship_invalid",
@@ -173,11 +170,6 @@ export function planOfferUpdate(
   };
 }
 
-/**
- * A new tax rule for a storefront. A pickup storefront takes a percentage,
- * added or included; a shipping storefront's carrier quote adds its tax, so
- * an included percentage is refused there.
- */
 export function planStorefrontTaxUpdate(
   command: UpdateCommerceStorefrontTaxV1,
   current: Storefront | undefined,

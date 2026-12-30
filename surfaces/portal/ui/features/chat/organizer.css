@@ -141,8 +141,6 @@
   font-size: 12px;
 }
 .chat-organizer-row {
-  /* How far a row sits in from the list. The highlight starts there too, so
-     a title never starts deep inside its own highlight. */
   --chat-row-inset: 0px;
   display: flex;
   position: relative;
@@ -159,12 +157,7 @@
 .chat-organizer-row:has(a[aria-current="page"]) {
   background: color-mix(in oklch, var(--ink) 11%, transparent);
 }
-/* A side Case under the chat it came from (Plan 74): one level in, joined to
-   its source chat by a rounded elbow that starts under the source's title.
-   The elbow stays outside this row's highlight. When another side Case
-   follows, the line runs on past this row to it. */
 .chat-organizer-row[data-side-case="true"] {
-  /* Under the source's title, which starts 24px to the left of this one's. */
   --chat-tree-x: -10px;
   --chat-tree-line: color-mix(in oklch, var(--ink) 24%, transparent);
   margin-inline-start: calc(var(--chat-row-inset) + 24px);
@@ -237,7 +230,6 @@
   flex-shrink: 0;
   color: var(--ink-3);
 }
-/* The pin on each row names the group; a hairline ends it. */
 .chat-pinned-rows {
   padding-block-end: 6px;
   border-block-end: 1px solid var(--border);
@@ -245,12 +237,9 @@
 .project-heading button:not(:where(.pantry-select-trigger)):hover {
   background: var(--surface);
 }
-/* On the row's own highlight, so a tint and not a second surface. */
 .chat-organizer-actions button:hover {
   background: color-mix(in oklch, var(--ink) 9%, transparent);
 }
-/* A long title slides left on hover. It may use the link's padding, so it
-   runs to the edge of the highlight and fades there. */
 .chat-organizer-row .chat-title-viewport {
   margin-inline-start: -8px;
   padding-inline-start: 8px;
@@ -338,9 +327,6 @@
 .project-dialog .access35-dialog-heading {
   margin-block-end: 20px;
 }
-/* A field of a project dialog is a label right in the form, with its text
-   control inside. A choice in a fieldset (the radios of Chat visibility) is
-   not a field: project-sharing.css lays it out. */
 .project-dialog form > label {
   display: grid;
   gap: 6px;

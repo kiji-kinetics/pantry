@@ -223,7 +223,6 @@ export async function runIntegrationsCommand(
   context: IntegrationsRouteMutationContext,
   command: IntegrationsCommand,
   mutation: OrganisationMutation,
-  /** Null for work that the page starts by itself: it says nothing when it ends. */
   successMessage: string | null,
 ): Promise<void> {
   const data = readyIntegrationsData(context.content);
@@ -257,18 +256,6 @@ export async function runIntegrationsCommand(
   }
 }
 
-/**
- * The configuration version is optimistic concurrency over every connection in
- * the organisation, so any change at all — including a background reconciliation the
- * operator never saw — makes an open page's version stale and fails its next
- * action. Re-reading and retrying once turns that into a no-op instead of an
- * error the operator can only clear by reloading. A conflict that survives the
- * retry is a genuine race and surfaces normally.
- *
- * Retrying is safe: the idempotency key is derived from the request including
- * its configuration version, so the second attempt is a distinct mutation
- * rather than a replay of the rejected one.
- */
 export async function executeIntegrationsCommand(
   context: IntegrationsRouteMutationContext,
   configurationVersion: number,
@@ -420,11 +407,6 @@ async function completeCodexAuthorization(
   );
 }
 
-/**
- * A first sign-in at a provider shows the consent dialog before it opens the
- * provider, unless its card already says the same. A reconnect of a known
- * account does not pass through here.
- */
 export async function runProviderConnection(
   context: IntegrationsRouteMutationContext,
   command: ProviderConnectionCommand,
@@ -439,10 +421,6 @@ export async function runProviderConnection(
   context.setConnectConsent({ command, mutation });
 }
 
-/**
- * Runs from the Continue click. The provider window must open before the
- * first await, or the browser blocks it as a popup the user did not ask for.
- */
 export function confirmProviderConnection(
   context: IntegrationsRouteMutationContext,
   pending: PendingProviderConnection | null,
@@ -450,9 +428,6 @@ export function confirmProviderConnection(
   if (pending === null) return;
   context.setConnectConsent(null);
   void startProviderConnection(context, pending.command, pending.mutation);
-  // The setup step starts Slack without its dialog. The dialog opens behind
-  // the Slack window and waits there, then moves on to the channel step by
-  // itself when Slack approves.
   if (pending.mutation.provider === "slack") context.openIntegration("slack");
 }
 
@@ -713,8 +688,6 @@ async function saveIntegrationsSetup(
   )
     return;
   context.setSetupFeedback({ kind: "idle" });
-  // The first channel completes the setup. A later one only binds the
-  // channel, so the setup, and an active workspace, stay as they are.
   const command: IntegrationsCommand =
     data.setupDefaults.channelId === ""
       ? { kind: "save_setup", selection: selection.value }

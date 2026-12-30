@@ -101,7 +101,6 @@ export function proposalFromCommand(
   }
 }
 
-/** Reconstructs the one command represented by a persisted Case proposal. */
 export function commandFromCommerceEntityPlaneProposal(
   proposal: CommerceEntityPlaneProposal,
 ): CommerceEntityPlaneCommand {

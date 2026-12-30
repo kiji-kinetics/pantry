@@ -71,17 +71,10 @@ import {
 
 const HOUR_MS = 3_600_000;
 const MAX_METADATA_FETCHES = 50;
-/** The oldest mail rescued from Spam that the evaluation admits. */
 const SPAM_RESCUE_MAX_AGE_MS = 72 * HOUR_MS;
 
 type ConnectorEmailAccessError = {
   readonly code: string;
-  /**
-   * True when the mailbox cannot recover without a human re-authorizing.
-   * A refresh token that Google has expired or revoked answers 400/401 and
-   * will answer the same way on every retry, so processing must fail closed
-   * and say so rather than deferring hourly and looking merely quiet.
-   */
   readonly authorizationExpired?: boolean;
 };
 
@@ -97,8 +90,6 @@ const TERMINAL_AUTHORIZATION_CODES: ReadonlySet<string> = new Set([
 function classifyGmailAccessFailure(
   error: Readonly<{ code: string; status?: number; lifecycle?: string }>,
 ): ConnectorEmailAccessError {
-  // An account that already records Google's refusal fails as the refusal
-  // did: processing stays paused until a person reconnects it.
   if (
     error.code === "integration_account_inactive" &&
     error.lifecycle === "reauth_required"
@@ -109,8 +100,6 @@ function classifyGmailAccessFailure(
     };
   if (error.code === "provider_oauth_exchange_failed") {
     const status = error.status ?? 0;
-    // Google answers 400 invalid_grant for an expired or revoked refresh
-    // token. Anything else — 429, 5xx, a transport failure — may still succeed.
     return status === 400 || status === 401
       ? {
           code: "connector_email_authorization_expired",
@@ -123,11 +112,6 @@ function classifyGmailAccessFailure(
     : { code: error.code };
 }
 
-/**
- * Resolves one short-lived Gmail access token for the mailbox behind this
- * Connector. Tokens stay inside this call chain: they reach the stateless
- * adapter and are never written to Actor storage or D1.
- */
 export async function resolveConnectorGmailAccess(
   input: Readonly<{
     env: Env;
@@ -188,8 +172,6 @@ export async function resolveConnectorGmailAccess(
     fetcher: input.fetcher,
   });
   if (token.ok) return token;
-  // The account then shows "Reconnect needed", and no later read asks Google
-  // again: each one stops at the account's state.
   if (gmailGrantRefused(token.error))
     await markIntegrationAccountReauthRequired({
       db: execution.value.database,
@@ -202,7 +184,6 @@ export async function resolveConnectorGmailAccess(
   return { ok: false, error: classifyGmailAccessFailure(token.error) };
 }
 
-/** The account's reason when Google refuses its sign-in (`invalid_grant`). */
 const GMAIL_GRANT_REFUSED_REASON = "provider_grant_refused";
 
 type ConnectorEmailActivation = {
@@ -210,8 +191,6 @@ type ConnectorEmailActivation = {
   readonly watchExpiresAt: number;
 };
 
-/** The profile fixes the floor before starting the watch; its acknowledgment
- * returns both values for the caller to retain before release or export. */
 export async function establishConnectorEmailWatch(
   input: MailConnectorContext &
     Readonly<{
@@ -260,11 +239,6 @@ export async function establishConnectorEmailWatch(
   };
 }
 
-/**
- * The mailbox's current Gmail history id, read with the mailbox's own
- * credential. A check for new mail admits it as a push would bring it, for a
- * push that is late or that never comes.
- */
 export async function readConnectorEmailHistoryId(
   input: MailConnectorContext &
     Readonly<{
@@ -371,7 +345,6 @@ export async function stopConnectorEmailWatch(
     fetcher,
   });
   if (!stopped.ok) return { ok: false, error: { code: stopped.error.code } };
-  // Keep an acknowledged stop in the export even when placement froze in flight.
   input.storage.transactionSync(settleEmailWatchCleanup.bind(null, sql));
   if (!(await isActorExecutionActive(sql, input.scope)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
@@ -396,13 +369,6 @@ type EmailEvaluationOutcome =
   | { readonly kind: "degraded"; readonly reason: string }
   | { readonly kind: "deferred"; readonly reason: string };
 
-/**
- * One push-triggered evaluation: reconcile Gmail history from the accepted cursor,
- * enforce every ingress limit before admission, coalesce messages by thread,
- * and record metadata-only admissions. A limit breach pauses processing
- * before the first unadmitted message and never advances the accepted
- * cursor past it.
- */
 export async function runConnectorEmailEvaluation(
   input: MailConnectorContext &
     Readonly<{ now: number; fetcher: typeof fetch }>,
@@ -434,9 +400,6 @@ export async function runConnectorEmailEvaluation(
   if (!(await isActorExecutionActive(sql, input.scope)))
     return { kind: "deferred", reason: "connector_placement_conflict" };
   if (!access.ok) {
-    // A transient failure defers to the next scheduled pass; an expired grant fails
-    // closed, because retrying it hourly forever would leave the mailbox
-    // silently unattended while looking merely quiet.
     if (access.error.authorizationExpired === true) {
       const paused = input.storage.transactionSync(() => {
         completeEmailEvaluation(sql, {
@@ -619,7 +582,6 @@ export async function runConnectorEmailEvaluation(
         policyVersion: runtime.policyVersion,
         now: input.now,
       });
-      // The reply turn is owed from the moment the mail is admitted.
       recordEmailReplyTurn(sql, {
         caseId: thread.caseId,
         threadId: thread.threadId,
@@ -646,11 +608,6 @@ export async function runConnectorEmailEvaluation(
     });
     return { kind: "paused", reason: pause.kind };
   }
-  // A read that the page limit stopped still advances, to the last record it
-  // read: every message up to it went through admission. The history also
-  // carries the label changes of Inbox mail, such as read and unread. A burst
-  // of them longer than the page limit would otherwise make each evaluation
-  // read the same pages from the same start again.
   const advance =
     cueMessages.length <= MAX_METADATA_FETCHES && !admissionDeferred;
   input.storage.transactionSync(() => {
@@ -676,7 +633,6 @@ type AdmittedEmailThread = {
   readonly admissions: readonly EmailAdmission[];
 };
 
-/** The subject of a thread's oldest admitted message: its Case's title. */
 export function admittedThreadSubject(
   messages: readonly GmailMessageMetadata[],
   thread: Readonly<{ messageIds: readonly string[] }>,
@@ -762,8 +718,6 @@ export function decideEmailAdmissions(
         },
       };
     }
-    // A thread whose reply is still in progress takes the new message into
-    // that work. Any other thread needs a free place.
     const joinsWork =
       admittedThreads.has(message.threadId) ||
       emailThreadInProgress(input.sql, message.threadId);
@@ -827,11 +781,6 @@ async function readMailboxBindingProjection(
     .first<MailboxBindingProjection>();
 }
 
-/**
- * The sender each message may be bound to: its From header, when a reply to
- * the message goes to that same address. A message that names another reply
- * address is bound to nobody, because a reply to it does not reach its sender.
- */
 export function admittedSenders(
   messages: readonly GmailMessageMetadata[],
 ): ReadonlyMap<string, string | null> {
@@ -848,14 +797,6 @@ export function admittedSenders(
   return senders;
 }
 
-/**
- * Records each admitted message's receipt and binds it to the sender's
- * verified contact, when a reply goes to the sender and the sender's address
- * matches exactly one current verification for this mailbox. The address is
- * used for that match alone and is not stored. A verification that could not
- * be read defers the thread, so an unknown sender is never recorded as an
- * unverified one.
- */
 export async function projectThreadAdmissions(
   scope: OrganisationExecutionScope,
   runtime: EmailRuntimeSnapshot,
@@ -959,26 +900,6 @@ function selectCueMessages<Message extends GmailHistoryMessage>(
   return selected;
 }
 
-/**
- * Whether a message that the history names goes on to admission. Admission
- * itself is the same for every message: the dedupe before this check, and the
- * limits, sender binding, Case and reply turn after it.
- *
- * The message must be in the Inbox now. A delivered message needs nothing
- * more. A message rescued from Spam must also be out of Spam now, and Gmail
- * must have received it no more than SPAM_RESCUE_MAX_AGE_MS before the
- * evaluation.
- *
- * The activation floor is a position in the Gmail history, and the history
- * read starts at it. So it applies to the event that put the message in the
- * Inbox: the delivery, or the "Not spam" press. A mail that came into Spam
- * before activation and is rescued after it comes into the Inbox after the
- * floor, as a new mail does, and is admitted. A rescue before activation is
- * behind the floor and is never read. The age limit keeps a person who moves
- * an old Spam folder to the Inbox from making the agent answer mail of past
- * days or weeks. Mail that the agent admitted before is never admitted again,
- * because the dedupe removes it before this check.
- */
 function inboxMessageIsAdmissible(
   message: GmailMessageMetadata,
   entry: GmailInboxEntry,

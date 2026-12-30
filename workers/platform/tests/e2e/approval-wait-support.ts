@@ -1,7 +1,3 @@
-// A Portal chat whose Case waits for an approval card: a demo café with a
-// paid order that has a Taro Cookie line, and the five model steps of a turn
-// in which the agent proposes the cookie's refund. The card then waits for
-// the owner.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
@@ -25,20 +21,14 @@ import {
   openRouterToolCall,
 } from "./slack-journey-support";
 
-/** The order of the refund, as the proposal names it. */
 export type CookieOrder = {
   id: string;
   revision: number;
   cookieLineId: string;
 };
 
-/** The model steps of one refund turn. */
 export const REFUND_STEPS = 5;
 
-/**
- * The demo café of the Slack actor's Organisation, with the agent's effect
- * authority, a published menu and one placed order with a Taro Cookie.
- */
 export async function cookieOrderShop(
   selectedIntegrationAccountId: string,
 ): Promise<CookieOrder> {
@@ -61,11 +51,6 @@ export async function cookieOrderShop(
   return { id: order.id, revision: order.revision, cookieLineId: cookie.id };
 }
 
-/**
- * The model's answer at `step` (0 to 4) of a refund turn: find the tools,
- * read the order, propose the refund, then answer `card` once the proposal
- * is made. `id` prefixes the call ids.
- */
 export function refundStep(
   step: number,
   order: CookieOrder,
@@ -145,7 +130,6 @@ export function toolOutput(body: Record<string, unknown>): string {
 
 const CHAT_URL = `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`;
 
-/** The headers of a Portal chat request of the signed-in person. */
 export function chatHeaders(
   session: IssuedControlSession,
 ): Record<string, string> {
@@ -157,7 +141,6 @@ export function chatHeaders(
   };
 }
 
-/** One message of the person in a Portal chat, on Pantry's own model route. */
 export function sendChatMessage(
   session: IssuedControlSession,
   conversationId: string,
@@ -186,7 +169,6 @@ export function readPortalChat(
   });
 }
 
-/** The work of a chat when its turn ended: `ready` or `failed`. */
 export async function settledChatWork(
   session: IssuedControlSession,
   conversationId: string,
@@ -212,7 +194,6 @@ export async function settledChatWork(
   return work;
 }
 
-/** The state of one action in the ledger of the Organisation. */
 export async function ledgerActionState(nonce: string): Promise<string> {
   const organisation = await requireActiveOrganisationActor({
     env,
@@ -228,7 +209,6 @@ export async function ledgerActionState(nonce: string): Promise<string> {
   return action.value.state;
 }
 
-/** Moves the action's expiry into the past, as 15 minutes of waiting does. */
 export async function expireAction(nonce: string): Promise<void> {
   const organisation = await requireActiveOrganisationActor({
     env,
@@ -250,7 +230,6 @@ export async function expireAction(nonce: string): Promise<void> {
   });
 }
 
-/** The retry of a failed turn of a Portal chat, as the Portal offers it. */
 export function retryChatMessage(
   session: IssuedControlSession,
   conversationId: string,

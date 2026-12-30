@@ -44,7 +44,6 @@ import { requireWorkspaceId, requireChannelId } from "./test-ids";
 import { resolveActiveOrganisationPlacementRecord } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import type { LifecycleFence } from "@kiji-kinetics/tenancy/data/organisation-lifecycle-moves";
 
-/** The placement that the Organisation Actor admits an activation under. */
 async function activationFence(
   db: Parameters<typeof resolveActiveOrganisationPlacementRecord>[0],
   organisationId: LifecycleFence["organisationId"],
@@ -416,9 +415,6 @@ describe("onboarding activation", () => {
     });
 
     await seedReadyOnboarding(db, organisation.organisationId, owner.userId);
-    // Make the stored assessment claim blockers the configuration has already
-    // cleared — the state the old staleness gate could never recover from,
-    // since it only sampled the runtime-admission and commerce-sync signals.
     await db.withSession("first-primary").batch([
       db
         .prepare(
@@ -435,9 +431,6 @@ describe("onboarding activation", () => {
       }),
     ).resolves.toMatchObject({ kind: "blocked", readinessVersion: 1 });
 
-    // Even with both live signals unknown — the only inputs the old gate
-    // sampled — the read path must notice the configuration drift and store a
-    // fresh assessment instead of serving the stale blockers forever.
     const after = await ensureCurrentReadiness({
       db,
       organisationId: organisation.organisationId,
@@ -453,7 +446,6 @@ describe("onboarding activation", () => {
       expect.arrayContaining([{ code: "communication_connection_missing" }]),
     );
 
-    // Unchanged state stores nothing new: no version churn on plain reads.
     const again = await ensureCurrentReadiness({
       db,
       organisationId: organisation.organisationId,

@@ -1,4 +1,3 @@
-// What the buyer reads when the commerce engine refuses a checkout step.
 import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
 import type { Language } from "@kiji-kinetics/std/language";
 
@@ -23,11 +22,6 @@ export function shippingCheckoutError(error: CommerceClientError): string {
     : buyerClientError(error);
 }
 
-/**
- * A refused payment session. The engine refuses the payment binding when the
- * shop has no payment account that can charge a card: a retry cannot help, so
- * the buyer learns that no order was placed.
- */
 export function paymentSessionError(
   error: CommerceClientError,
   language: Language,
@@ -70,17 +64,12 @@ const REFUSED_CODE: Readonly<
   },
 };
 
-/**
- * The rule that the engine named when it refused a step, such as
- * `checkout.gift`; undefined: it named none.
- */
 export function refusedField(error: CommerceClientError): string | undefined {
   return error.kind === "rejected" && "field" in error.error
     ? error.error.field
     : undefined;
 }
 
-/** Why the engine refused the buyer's discount code; undefined: it did not. */
 export function discountCodeError(
   error: CommerceClientError,
   code: string | undefined,

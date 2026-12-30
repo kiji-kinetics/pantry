@@ -99,8 +99,6 @@ async function restartFinalization(
     ).status,
   ).toBe(200);
   const fault: Fault = { boundary, checkpointSize, state: { kind: "waiting" } };
-  // The crash is armed while the second turn's model request runs, before
-  // the Session commits that turn's checkpoint.
   turns.push(armCrash.bind(null, fault));
   expect((await chat(session, 2)).status).toBe(200);
   await expect
@@ -114,8 +112,6 @@ async function restartFinalization(
     actor,
     prepareRecovery.bind(null, admission, boundary, fault.state.lease),
   );
-  // The turn completes before the archive write. A loss before the write
-  // leaves the turn open, and a loss after it leaves a completed turn.
   expect(before).toMatchObject(
     boundary === "before_upload"
       ? { lifecycle: "checkpointing", stream: "running" }
@@ -149,8 +145,6 @@ async function restartFinalization(
     expect(sizes.initial.bytes).toBeGreaterThan(3 * 1024 * 1024);
   expect(sqlUsage.calls).toBeGreaterThan(0);
   expect(usage.bindings.kind).toBe("settled_calls");
-  // An admission that closes before the turn completes stops the recovery
-  // before it reads the archive.
   if (admission === "closing" && boundary === "before_upload") {
     expect(usage.bindings.operations).toEqual({});
   } else {
@@ -187,12 +181,9 @@ async function restartFinalization(
       .poll(readWork.bind(null, session), { timeout: 15_000 })
       .toBe("ready");
   } else {
-    // Nothing is completed and nothing is marked as published while the
-    // admission is closed. The payload stays in the Session.
     expect(after).toEqual(before);
   }
   if (admission === "open") {
-    // The recovered Session keeps the payload: its next turn restores from it.
     expect(after.publication).toBe("published");
     expect(after.payloadChunks).toBe(before.payloadChunks);
   }
@@ -328,7 +319,6 @@ function injectCrash(
   actor: object,
   state: DurableObjectState,
 ): void {
-  // The harness turns module of the Session accepts the checkpoint.
   const turns = sessionModule(actor, "harnessTurns");
   const original = Reflect.get(turns, "commitCanonicalHarnessCheckpoint");
   if (typeof original !== "function")
@@ -441,7 +431,6 @@ function prepareRecovery(
   return { before, staleLease };
 }
 
-/** Close the admission after the publication reads the archive. */
 function closeAdmissionDuringPublication(
   actor: object,
   state: DurableObjectState,
@@ -496,7 +485,6 @@ function closeAdmissionDuringFinalization(
   actor: object,
   state: DurableObjectState,
 ): void {
-  // The checkpoints module of the Session finalizes; the hook is on it.
   const checkpoints = sessionModule(actor, "checkpoints");
   const original = Reflect.get(
     checkpoints,
@@ -570,7 +558,6 @@ function inspectFinalization(_actor: unknown, state: DurableObjectState) {
 }
 
 function largeCheckpoint(checkpoint: ArrayBuffer): ArrayBuffer {
-  // Trailing JSON whitespace preserves the parsed harness state.
   const bytes = new Uint8Array(checkpoint.byteLength + 3 * 1024 * 1024).fill(
     32,
   );

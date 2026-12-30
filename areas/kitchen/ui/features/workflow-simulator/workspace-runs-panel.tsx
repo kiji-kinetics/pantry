@@ -307,8 +307,6 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
     this.readbacks.abort();
   }
 
-  // A save check is an exact readback: it reads storage itself and never
-  // waits on a read that another caller, such as the agent, started.
   private readback(path: string): Promise<unknown> {
     return controlRead(path, this.readbacks.signal);
   }

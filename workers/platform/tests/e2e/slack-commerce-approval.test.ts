@@ -52,52 +52,30 @@ declare module "vitest" {
   }
 }
 
-/**
- * An owner decides an agent's commerce change from its one Slack card (Plan 56).
- *
- * A Slack agent proposes to publish a catalog listing. The thread's approval
- * card carries Approve and Decline. The member who proposed it is then made
- * an operator and clicks: only that member is told no, and nothing changes.
- * The member is made an owner again and clicks. The provider commits the listing but
- * its answer is lost, so the card says that the change is not confirmed yet.
- * A last click reconciles the change: the card says it was made, the
- * provider wrote it once, and the ledger records a Slack approval. The agent
- * then learns the outcome: Pantry starts one turn for it, and its answer is
- * the one new message of the thread.
- */
 it(
   "approves a commerce change from its Slack card for an owner, refuses an operator, and reconciles a lost provider answer with one write",
   { timeout: 120_000 },
   slackCommerceApprovalJourney,
 );
 
-/** A Decline from Slack stops the change, and a late Approve cannot revive it. */
 it(
   "declines a commerce change from its Slack card and keeps that decision after a late Approve",
   { timeout: 120_000 },
   slackCommerceDeclineJourney,
 );
 
-/** An agent with nothing to add leaves the one card alone in the thread. */
 it(
   "keeps the thread to the one card when the agent has nothing to add to it",
   { timeout: 120_000 },
   cardOnlyReplyJourney,
 );
 
-/** The card follows a decision in the Portal, with no click in Slack. */
 it(
   "updates the Slack card when an owner declines the change in the Portal",
   { timeout: 120_000 },
   portalDecisionJourney,
 );
 
-/**
- * An approved change can fail after the approval. The listing moves after the
- * proposal, so the engine refuses the stale revision of the approved
- * publication. The one card then says so, with no second message and no
- * provider ids.
- */
 it(
   "shows the failed state on the one Slack card when a change approved in the Portal fails, and settles the card once",
   { timeout: 120_000 },
@@ -110,22 +88,12 @@ it(
   slackApprovalFailureJourney,
 );
 
-/**
- * Slack is down when the failure is reported. The action stays failed, and a
- * later call on it updates the one card when Slack is back.
- */
 it(
   "keeps a failed outcome pending while Slack is down and updates the one card on a later call",
   { timeout: 120_000 },
   failureDuringSlackOutageJourney,
 );
 
-/**
- * A decision reaches the ledger, but the Case update is lost: the process
- * ends between the two writes (Refactor 15, refactor 1). The Case reads the
- * ledger when the next message comes, so that message gets an answer, and a
- * late click on the card leaves the decision as it is.
- */
 it(
   "answers the next thread message after a decline whose Case update was lost",
   { timeout: 120_000 },
@@ -139,7 +107,6 @@ type Answer = Readonly<{
   buttons: readonly string[];
 }>;
 
-/** Slack, the model and the click answers of one thread with one proposal. */
 async function proposeInSlack(eventId: string, reply?: string) {
   const fixture = await installSlackActorFixture();
   const slack = slackSimulator();
@@ -183,8 +150,6 @@ async function proposeInSlack(eventId: string, reply?: string) {
     .toBe(reply === undefined ? 2 : 1);
   const notice = slack.messages.find(isApprovalCard);
   if (notice === undefined) throw new Error("Approval card missing");
-  // The card is in the thread while the proposal tool still runs. The nonce
-  // is in the tool result, which the model reads in its next request.
   const nonce = await vi.waitFor(() => listingNonce(provider.requests), {
     timeout: 30_000,
   });
@@ -201,11 +166,6 @@ async function proposeInSlack(eventId: string, reply?: string) {
   };
 }
 
-/**
- * The agent learns what happened to its card: Pantry starts one turn whose
- * input names the result, and the agent's answer is the newest message of the
- * thread, which then holds `messages` messages.
- */
 async function expectFollowUp(
   thread: Pick<
     Awaited<ReturnType<typeof proposeInSlack>>,
@@ -230,7 +190,6 @@ async function slackCommerceApprovalJourney({
   const thread = await proposeInSlack("EvSlackApproval");
   const { provider, slack, answers, notice, noticeTs, nonce } = thread;
   const blocks: unknown = JSON.parse(notice.blocks ?? "[]");
-  // The Session read the product, so the card may name it.
   expect(notice.text).toMatch(/^\*Publish listing: [^*]+\*\n\n/u);
   expect(cardButtons(notice)).toEqual(
     expect.arrayContaining([
@@ -239,8 +198,6 @@ async function slackCommerceApprovalJourney({
     ]),
   );
 
-  // 1. The linked member is now an operator. Their click is refused, to
-  //    that member only.
   await setRole("operator");
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 15_000 }).toBe(1);
@@ -249,8 +206,6 @@ async function slackCommerceApprovalJourney({
   expect(await actionState(nonce)).toBe("proposed");
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
 
-  // 2. As an owner, the click approves and runs the change. The provider
-  //    commits it, but its answer is lost. The card offers a second look.
   await setRole("owner");
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(2);
@@ -260,12 +215,8 @@ async function slackCommerceApprovalJourney({
   expect(answers[1]?.buttons).not.toContain("commerce_action_decline");
   expect(await actionState(nonce)).toBe("indeterminate");
   expect(await effectEvidence()).toMatchObject({ mutations: 1 });
-  // The change has no outcome yet, so the agent gets no turn.
   expect(provider.followUps).toEqual([]);
 
-  // 3. A last click reconciles it: one write, a Slack approval on record, and
-  //    one card that says so, with no internal ids. The agent learns that
-  //    the change is applied, in one turn.
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
   expect(answers[2]).toMatchObject({ replaceOriginal: true });
@@ -311,14 +262,12 @@ async function slackCommerceDeclineJourney(): Promise<void> {
   const thread = await proposeInSlack("EvSlackDecline");
   const { provider, slack, answers, noticeTs, nonce } = thread;
 
-  // 1. An operator cannot decline.
   await setRole("operator");
   await click(nonce, noticeTs, "commerce_action_decline");
   await expect.poll(() => answers.length, { timeout: 15_000 }).toBe(1);
   expect(answers[0]).toMatchObject({ ephemeral: true });
   expect(await actionState(nonce)).toBe("proposed");
 
-  // 2. An owner declines. The one card says so, and it loses its decisions.
   await setRole("owner");
   await click(nonce, noticeTs, "commerce_action_decline");
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(2);
@@ -331,8 +280,6 @@ async function slackCommerceDeclineJourney(): Promise<void> {
   expect(await actionState(nonce)).toBe("rejected");
   await expectFollowUp(thread, 3, "rejected it, so nothing changed");
 
-  // 3. A late Approve from a stale client changes nothing, and the agent
-  //    gets no second turn.
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
   expect(answers[2]?.text).toContain("Declined by");
@@ -345,7 +292,6 @@ async function slackCommerceDeclineJourney(): Promise<void> {
 async function cardOnlyReplyJourney(): Promise<void> {
   const thread = await proposeInSlack("EvSlackCardOnly", "See the card above.");
   const { connectorId, slack, answers, noticeTs, nonce } = thread;
-  // The answer settles on the card's message, so its turn has ended.
   await expect
     .poll(receiptsOfMessage.bind(null, connectorId, noticeTs), {
       timeout: 30_000,
@@ -360,7 +306,6 @@ async function cardOnlyReplyJourney(): Promise<void> {
     .toBe(answers[0]?.text);
   expect(answers[0]?.text).toContain("Nothing changed.");
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
-  // The decision gives the agent its one turn, and the thread one message.
   await expectFollowUp(thread, 2, "rejected it, so nothing changed");
 }
 
@@ -395,8 +340,6 @@ async function portalApprovalFailureJourney({
   const noticeTs = notice.ts;
   await publishListingOutsideTheAction();
 
-  // The owner approves in the Portal. The engine refuses the change, because
-  // the listing changed since the proposal.
   const grant = await approvalGrant(nonce);
   const approved = await postControl(
     owner,
@@ -419,7 +362,6 @@ async function portalApprovalFailureJourney({
   expect(await actionState(nonce)).toBe("failed");
   const refused = await effectEvidence();
 
-  // The card follows with the failed text, in the one message of the change.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toContain("but the change failed. Nothing changed.");
@@ -435,8 +377,6 @@ async function portalApprovalFailureJourney({
   expect(answers).toEqual([]);
   await expectFollowUp(thread, 3, "could not apply the change");
 
-  // Another call finds the outcome settled: the same card, no new write, and
-  // no second turn for the agent.
   const cardText = card?.text;
   const again = await postControl(
     owner,
@@ -478,7 +418,6 @@ async function slackApprovalFailureJourney(): Promise<void> {
   expect(answers[0]?.text).toContain("but the change failed. Nothing changed.");
   expect(answers[0]?.buttons).not.toContain("commerce_action_approve");
 
-  // The click's answer and the outcome delivery say the same on one card.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toBe(answers[0]?.text);
@@ -536,7 +475,6 @@ async function failureDuringSlackOutageJourney(): Promise<void> {
       { timeout: 60_000, interval: 2_000 },
     )
     .toContain("but the change failed. Nothing changed.");
-  // Each call reported the same outcome, and the agent got one turn for it.
   await expectFollowUp(thread, 3, "could not apply the change");
   expect(provider.followUps).toHaveLength(1);
 }
@@ -550,7 +488,6 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
     lifecycle: { kind: "waiting", wait: { kind: "approval" } },
   });
 
-  // 1. The owner's decline reaches the ledger, and the Case update is lost.
   await rejectInLedgerOnly(nonce, integrationAccountId);
   expect(await actionState(nonce)).toBe("rejected");
   expect(await caseWait(caseId)).toMatchObject({
@@ -558,8 +495,6 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
     commerceApprovals: [{ kind: "waiting" }],
   });
 
-  // 2. The next message in the thread gets an answer: the Case read the
-  //    ledger on admission and ended its wait with the decline.
   const before = slack.visibleMessageCount();
   await sendListingMessage(
     "app_mention",
@@ -571,8 +506,6 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
     .poll(slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(before + 1);
   expect(slack.messages.at(-1)?.text).toContain("PI_LISTING_RESTORED");
-  // The read at the person's message starts no turn for the agent: the
-  // person's own turn runs then.
   expect(provider.followUps).toEqual([]);
   const recovered = await caseWait(caseId);
   expect(recovered).toMatchObject({
@@ -580,7 +513,6 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
     commerceApprovals: [{ kind: "decided", decision: { kind: "rejected" } }],
   });
 
-  // 3. A late Approve from the stale card changes nothing.
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(1);
   expect(answers[0]?.text).toContain("Declined by");
@@ -600,7 +532,6 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** Writes a Slack decline to the ledger only, as a click whose process ended. */
 async function rejectInLedgerOnly(
   nonce: string,
   integrationAccountId: string,
@@ -651,7 +582,6 @@ async function rejectInLedgerOnly(
   if (!rejected.ok) throw new Error(rejected.error.code);
 }
 
-/** The Case's lifecycle and approval records. */
 async function caseWait(caseId: string): Promise<Record<string, unknown>> {
   const caseActor = await resolveActiveCaseActor({
     env,
@@ -666,11 +596,6 @@ async function caseWait(caseId: string): Promise<Record<string, unknown>> {
   return JSON.parse(JSON.stringify(snapshot.value)) as Record<string, unknown>;
 }
 
-/**
- * Publishes the listing with another command, as a person's own change would:
- * each record moves past the revision that the proposal holds. Commerce's
- * fixture loses the answer of the first publish, so only the evidence counts.
- */
 async function publishListingOutsideTheAction(): Promise<void> {
   await providerClient().publishCatalogListing({
     merchantId: MERCHANT,

@@ -35,16 +35,8 @@ export function matchReadRoute(pathname: string): ReadRoute | null {
   }
 }
 
-/** The input of a read is ids, a filter and a short search. */
 const MAX_INPUT_BYTES = 8_192;
 
-/**
- * `POST /v1/control/organisations/{org}/reads/{id}` with the input as its
- * body: one read for a page, through the same gate as the agent's tool
- * (FND-12). An input can name a person, so it travels in the body and not in
- * the address. A page has no information flow of a turn: the answer goes to
- * the signed-in member only.
- */
 export async function handleReadRoute(
   registry: ReadRegistry<Env>,
   request: Request,

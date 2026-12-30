@@ -55,17 +55,10 @@ import {
   type SetUpBooks,
 } from "./parts";
 
-/**
- * The fixed assets of the books (Plan 113, BKS-01), as operations (FND-12):
- * a new asset with the write-off rule that the person chose, the end of the
- * use of an asset, and the write-off of a business year that has ended.
- */
-
 type Step = OperationCardContext<Env>;
 
 const ASSET_ID = Type.String({ pattern: "^ast_[0-9a-f]{32}$" });
 
-/** The rules that add an asset; `expense` adds none. */
 const ASSET_RULES = BOOKS_ASSET_RULES.filter(
   (rule): rule is Exclude<BooksAssetRule, "expense"> => rule !== "expense",
 );
@@ -125,7 +118,6 @@ const addInput = Type.Object(
 
 type AddInput = Static<typeof addInput>;
 
-/** The request of the Assets sheet from the input: a null field is absent there. */
 function assetRequest(input: AddInput): BooksAssetRequest {
   return {
     name: input.name.trim(),
@@ -143,7 +135,6 @@ function assetRequest(input: AddInput): BooksAssetRequest {
   };
 }
 
-/** The classes that an asset of a shop of this form can take. */
 function classWords(books: SetUpBooks, classCode: string): Words | null {
   const listed = JP_ASSET_CLASSES.find((each) => each.code === classCode);
   if (listed !== undefined) return { en: listed.nameEn, ja: listed.nameJa };
@@ -157,7 +148,6 @@ function classWords(books: SetUpBooks, classCode: string): Words | null {
     : { en: deferred.nameEn, ja: deferred.nameJa };
 }
 
-/** The rules that the law allows for an asset, each with its first year. */
 function allowedRules(
   books: SetUpBooks,
   options: readonly BooksAssetOption[],
@@ -171,11 +161,6 @@ function allowedRules(
     );
 }
 
-/**
- * The rule of a new asset as the books choose it today: the class, the
- * business year of first use and the write-off of the first year, or the
- * refusal of today. Null: the books gave no answer.
- */
 async function chosenRule(
   step: BooksStep,
   books: SetUpBooks,
@@ -185,7 +170,6 @@ async function chosenRule(
       className: Words;
       year: string;
       firstYear: number;
-      /** Each other rule that the law allows, with its first year. */
       others: readonly Readonly<{ rule: BooksAssetRule; firstYear: number }>[];
     }>
   | BooksRefused
@@ -264,9 +248,7 @@ export const booksAssetAdd = defineOperation({
     capability: CAPABILITY_KEYS.booksSettingsChange,
     ...BOOKS_ROLES,
   },
-  // The name of the asset is text of a person.
   content: { ...JOURNAL_TEXT, scope: "books:settings" },
-  // The asset and its rule stay: the write-off of each year follows from them.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -299,7 +281,6 @@ export const booksAssetAdd = defineOperation({
         ...(from === undefined
           ? []
           : [fact(TEXT.from, { en: from.nameEn, ja: from.nameJa })]),
-        // The other ways of the law, so that the person sees the choice.
         ...chosen.others.map((each) =>
           fact(
             {
@@ -328,7 +309,6 @@ export const booksAssetAdd = defineOperation({
     const books = await setUpBooksOf(context);
     if (books === null) return { kind: "unavailable" };
     if ("kind" in books) return books;
-    // The refusal of a rule names the rules that the law allows.
     const chosen = await chosenRule(context, books, input);
     if (chosen === null) return { kind: "unavailable" };
     if ("kind" in chosen) return chosen;
@@ -357,7 +337,6 @@ const retireOutcome = Type.Object(
   {
     assetId: ASSET_ID,
     retiredOn: BOOK_DATE,
-    /** The entry of the loss; null when the asset had no value left. */
     entryId: orNull(ENTRY_ID),
   },
   { additionalProperties: false },
@@ -376,10 +355,7 @@ export const booksAssetRetire = defineOperation({
     capability: CAPABILITY_KEYS.booksSettingsChange,
     ...BOOKS_ROLES,
   },
-  // An id and a date: the input holds no text.
   content: { ...JOURNAL_FACTS, scope: "books:settings" },
-  // The entry of the loss stays in the journal, and no step puts the asset
-  // back in use.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -451,8 +427,6 @@ const writeOffOutcome = Type.Object(
 const writeOffInput = Type.Object(
   {
     year: BOOK_MONTH,
-    // An amount under the limit of an asset, for a rule that lets the shop
-    // choose. Null: each asset takes its limit.
     amounts: orNull(
       Type.Array(
         Type.Object(

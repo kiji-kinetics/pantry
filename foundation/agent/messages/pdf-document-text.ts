@@ -1,26 +1,9 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Bounded text extraction for PDF.
- *
- * PDF stores text as byte strings inside content streams, addressed through
- * whatever encoding each font declares. For documents that use the standard
- * encodings — which covers the invoices, quotes, and menus this system actually
- * receives — those bytes are readable directly. For a subset font with a custom
- * CMap they are not, and decoding them without the font's mapping produces
- * plausible-looking nonsense.
- *
- * So extraction ends in a legibility gate. Text that does not read as text is
- * refused, and the caller states a limitation. A silently wrong transcript of a
- * price or a delivery date is worse than an honest "not read", and the agent
- * cannot tell the difference on its own.
- */
-
 export const PDF_EXTRACTION_LIMITS = {
   maxDocumentBytes: 1024 * 1024,
   maxStreams: 256,
   maxDecodedBytes: 4 * 1024 * 1024,
-  /** Share of characters that must be ordinary text for a result to be used. */
   minLegibleRatio: 0.85,
   minLegibleChars: 16,
 } as const;
@@ -56,13 +39,6 @@ export async function extractPdfText(
     : { ok: false, error: { code: "text_not_legible", legibleRatio: ratio } };
 }
 
-/**
- * Inflates every content stream this reader can decode.
- *
- * Streams carrying an image or an encoding filter are skipped rather than
- * decoded incorrectly; a document whose text lives only in such streams ends up
- * with no extractable text, which is the honest outcome.
- */
 async function decodeContentStreams(
   bytes: Uint8Array,
 ): Promise<readonly string[]> {
@@ -90,8 +66,6 @@ async function decodeContentStreams(
     const dictionary = haystack.slice(Math.max(0, streamAt - 512), streamAt);
     const dataStart =
       streamAt + skipStreamEol(haystack, streamAt + "stream".length);
-    // The writer puts an EOL between the stream data and `endstream`; a zlib
-    // decoder treats those trailing bytes as corruption.
     const raw = bytes.slice(
       dataStart,
       trimTrailingEol(bytes, dataStart, endAt),
@@ -144,14 +118,11 @@ function trimTrailingEol(
   return cursor;
 }
 
-/** True only when the stream carries no filter or a filter this reader has. */
 function isDecodableStream(dictionary: string): boolean {
   if (!dictionary.includes("/Filter")) {
     return true;
   }
 
-  // An image or a font program is not text, and a filter chain this reader
-  // does not implement must not be guessed at.
   return (
     dictionary.includes("/FlateDecode") &&
     !dictionary.includes("/DCTDecode") &&
@@ -185,21 +156,12 @@ async function inflate(raw: Uint8Array): Promise<Uint8Array | null> {
       const stream = source.pipeThrough(new DecompressionStream(format));
 
       return new Uint8Array(await new Response(stream).arrayBuffer());
-    } catch {
-      // A stream that will not inflate as one format may inflate as the other;
-      // one that inflates as neither is skipped.
-    }
+    } catch {}
   }
 
   return null;
 }
 
-/**
- * Reads the text-showing operators from one content stream.
- *
- * Only the operators that place text are honoured. Positioning operators become
- * whitespace so the extraction keeps the reading order a person would follow.
- */
 export function extractTextOperators(content: string): string {
   const output: string[] = [];
   const pending: string[] = [];
@@ -382,13 +344,6 @@ function normalizePdfText(value: string): string {
     .trim();
 }
 
-/**
- * The share of characters that read as ordinary text.
- *
- * A subset font with a custom CMap yields byte values that decode to control
- * characters and unassigned code points; this is what separates a real
- * extraction from a confident-looking one.
- */
 export function legibleRatio(text: string): number {
   if (text.length === 0) {
     return 0;

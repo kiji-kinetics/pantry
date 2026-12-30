@@ -11,7 +11,6 @@ import {
 import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
-/** Each follow-up of the Connector: when it is due, or how it settled. */
 export function readFollowUps(
   _actor: unknown,
   ctx: DurableObjectState,
@@ -39,10 +38,6 @@ export function readFollowUps(
   return [...waiting, ...settled];
 }
 
-/**
- * The clock of the journey: the follow-up's time is now. A follow-up is due
- * at the time of its message, so both move. The payload keeps its JSON form.
- */
 export function makeFollowUpsDue(
   _actor: unknown,
   ctx: DurableObjectState,
@@ -65,7 +60,6 @@ export function makeFollowUpsDue(
   }
 }
 
-/** The steering replies that the Connector holds for a running turn. */
 export function readSteeredReplies(
   _actor: unknown,
   ctx: DurableObjectState,
@@ -80,11 +74,6 @@ export function readSteeredReplies(
     });
 }
 
-/**
- * The Session's states of the steering replies. The Connector's record comes
- * first, as an intent: only the Session's record says that the turn has the
- * reply.
- */
 export function readSteeringStates(
   _actor: unknown,
   ctx: DurableObjectState,
@@ -99,7 +88,6 @@ export function readSteeringStates(
     });
 }
 
-/** The Session Actor of the journey's Organisation. */
 async function sessionOf() {
   const entry = (await registryEntries()).find(function isSession(candidate) {
     return candidate.identity.objectKind === "session";
@@ -108,7 +96,6 @@ async function sessionOf() {
   return actorStub(env.SESSION, entry.physicalObjectName, entry.placement);
 }
 
-/** Waits until the running turn holds the reply for its next boundary. */
 export async function replyQueued(): Promise<void> {
   const session = await sessionOf();
   await expect
@@ -118,7 +105,6 @@ export async function replyQueued(): Promise<void> {
     .toEqual(["queued"]);
 }
 
-/** How the Connector settled the work of one Slack event, if it did. */
 export function readReceipt(
   eventId: string,
   _actor: unknown,
@@ -134,7 +120,6 @@ export function readReceipt(
   );
 }
 
-/** The Actor registry entries of the journey's Organisation. */
 export async function registryEntries(): Promise<
   readonly ActorRegistryEntry[]
 > {
@@ -147,7 +132,6 @@ export async function registryEntries(): Promise<
   return entries.value;
 }
 
-/** The Connector Actor with this logical id. */
 export async function connectorOf(connectorId?: string) {
   const entry = (await registryEntries()).find(function isConnector(candidate) {
     return (

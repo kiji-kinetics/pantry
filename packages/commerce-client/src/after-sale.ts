@@ -36,14 +36,6 @@ export type CancelCommerceOrderV1 = Readonly<{
   fulfillmentRevision: number;
   refundAttemptId: string;
   reason: string;
-  /**
-   * With no value, the cancellation refunds what is left of the payment in
-   * the payment's own way: the provider, the stored-value account, or the
-   * cash or bank transfer of a manual payment. `manual_cash` records cash
-   * from the drawer for a counter capture that the provider cannot refund.
-   * `none` cancels an order whose payments are refunded in full, and
-   * returns no money.
-   */
   refund?: "manual_cash" | "none";
 }>;
 
@@ -62,10 +54,6 @@ export type RefundCommerceOrderV1 = Readonly<{
   amount: Money;
   allocation: RefundAllocation;
   reason: string;
-  /**
-   * Where the money goes: back to the payment (the default), or to the
-   * order's customer as store credit, with no payment provider refund.
-   */
   destination?: "store_credit";
 }>;
 
@@ -86,13 +74,6 @@ export type RecordCommerceCounterManualCashRefundV1 = Readonly<{
   reason: string;
 }>;
 
-/**
- * One refund that Commerce splits over the order's payments (Plan 77 step
- * 2). Named tenders take the amounts given, in that order. With none named,
- * card and manual payments come first, then gift cards and store credit,
- * each up to what it can still refund. Each part is an ordinary refund of
- * one payment, with the refund attempt `<refundId>_<digest of paymentId>`.
- */
 export type RefundCommerceOrderTendersV1 = Readonly<{
   schemaVersion: "commerce.refund-order-tenders.v1";
   merchantId: string;
@@ -114,10 +95,6 @@ export type CommerceTenderRefundPartV1 = Readonly<{
   result: CommerceMutationResultV1;
 }>;
 
-/**
- * The parts of a split refund, in the order they ran. A part that is
- * refused stops the parts after it; the same command again resumes there.
- */
 export type CommerceTenderRefundV1 =
   | Readonly<{
       schemaVersion: "commerce.tender-refund.v1";

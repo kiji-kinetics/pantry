@@ -14,15 +14,6 @@ import {
 } from "./requests";
 import "./books.css";
 
-/*
- * The books in the delete dialog of an organisation (Plan 110 phase 4). The
- * books and their documents are legal records, so the owner of an archived
- * organisation downloads the pack of each month, one file for each month,
- * and answers: the archive is downloaded, or the shop keeps its records
- * elsewhere. Until the answer, the delete waits. The Portal shows this part
- * in the dialog, so the Organisations page imports no Books file.
- */
-
 const ANSWER = "answer";
 
 export function BooksArchivePanel(
@@ -46,7 +37,6 @@ export function BooksArchivePanel(
       releaseBooksArchive(organisationId, release, key),
   );
   const answered = answer.state(ANSWER);
-  /** The archive as the owner's answer left it. */
   const [after, setAfter] = React.useState<BooksArchiveView | null>(null);
   const send = (release: "downloaded" | "kept_elsewhere") =>
     void answer.run(ANSWER, release).then((outcome) => {

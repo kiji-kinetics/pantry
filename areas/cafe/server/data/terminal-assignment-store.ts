@@ -9,14 +9,6 @@ import {
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Which terminal a Pantry location currently sells through.
- *
- * Retired revisions are kept rather than deleted. An attempt dispatched under
- * an earlier revision still needs its binding to reconcile, so replacing a
- * terminal must not orphan a collection that is still unresolved — and the
- * operator surface has to be able to explain what a payment was taken on.
- */
 type TerminalAssignmentError = Readonly<{
   code:
     | "terminal_assignment_not_found"
@@ -24,7 +16,6 @@ type TerminalAssignmentError = Readonly<{
     | "terminal_assignment_conflict";
 }>;
 
-/** The assignment a Pantry location currently sells through, if any. */
 export async function readActiveTerminalAssignment(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -43,13 +34,6 @@ export async function readActiveTerminalAssignment(
     : parseStoredAssignment(row.assignmentJson);
 }
 
-/**
- * Every location this organisation currently sells card-present through.
- *
- * The operator surface lists counters, not one counter: a merchant with three
- * tills needs to see which of them can take a payment, and a corrupt row must
- * not hide the other two.
- */
 export async function listActiveTerminalAssignments(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -68,13 +52,6 @@ export async function listActiveTerminalAssignments(
   );
 }
 
-/**
- * One exact revision.
- *
- * Recovery reads the revision an attempt was dispatched under, not whatever is
- * active now — otherwise replacing a terminal would silently re-point an
- * in-flight collection at different hardware.
- */
 export async function readTerminalAssignmentRevision(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -94,14 +71,6 @@ export async function readTerminalAssignmentRevision(
     : parseStoredAssignment(row.assignmentJson);
 }
 
-/**
- * Activate an assignment for its Pantry location, retiring whatever that
- * location was selling through.
- *
- * Retirement and activation happen together so the location is never briefly
- * bound to two terminals, and never to none. The caller first asks
- * `counterCollectionRefusal` whether the active assignment may end.
- */
 export async function activateTerminalAssignment(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -154,7 +123,6 @@ export async function activateTerminalAssignment(
         input.now,
       ),
   ];
-  // One batch so a location is never left with two active assignments, or none.
   await input.db.batch(statements);
   return readActiveTerminalAssignment(
     input.db,
@@ -163,13 +131,6 @@ export async function activateTerminalAssignment(
   );
 }
 
-/**
- * Retire a location's assignment without replacing it.
- *
- * The location stops taking card-present payments. A Square attempt keeps its
- * own binding and stays recoverable. A LAN collection needs the active
- * assignment, so `retireCounterTerminal` refuses while one is unresolved.
- */
 export async function retireTerminalAssignment(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -197,14 +158,6 @@ export async function retireTerminalAssignment(
   return (result.meta?.changes ?? 0) > 0;
 }
 
-/**
- * The retired state, written into the stored assignment rather than only into
- * the row's state column.
- *
- * Both have to move together. Recovery reads an exact revision without
- * filtering on the column, so an assignment whose JSON still says "active"
- * would hand out payment authority the operator has already withdrawn.
- */
 function retiredState(reason: TerminalRetirementReason, now: number): string {
   return JSON.stringify({
     kind: "retired",

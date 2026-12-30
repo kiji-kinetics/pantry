@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of the chats and the projects. */
 export const PORTAL_QUESTIONS = {
   "chats.read": {
     en: [

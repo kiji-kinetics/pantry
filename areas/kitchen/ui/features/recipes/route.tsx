@@ -70,24 +70,18 @@ import {
 type Props = Readonly<{
   organisationId: string;
   canEdit: boolean;
-  /** The save of a preview, which has no Platform. */
   save?: typeof saveRecipe;
   costsHref?: string;
 }>;
 type WorkspaceProps = Props &
   Readonly<{
     language: Language;
-    /** The address of the page, and its query: `?recipe=` or `?card=`. */
     pathname: string;
     search: string;
-    /** Takes the query out of the address, when the card that it names closes. */
     clearAddress(): void;
-    /** Whether the sheets show the method: an account preference. */
     methodShown: boolean;
     showMethod(shown: boolean): void;
-    /** The other people on the page (Plan 111). */
     room: RecipeRoom;
-    /** The row whose sheet is open changed: the room hears of it. */
     opened(open: string | null): void;
   }>;
 type Submission = Readonly<{ body: RecipeWrite; key: string }>;
@@ -96,17 +90,13 @@ type Operation =
   | { kind: "saving"; submission: Submission }
   | { kind: "uncertain"; submission: Submission; message: string }
   | { kind: "failed"; message: string };
-/** A new revision that another person saved, which this page has not read. */
 type Revision = Readonly<{
-  /** The order of the signal on this page, to know which reads include it. */
   seq: number;
   recipeId: string;
   by: string | null;
 }>;
-/** The changes of one recipe that are not saved, and the state of their save. */
 type Sheet = Readonly<{
   draft: RecipeDraft;
-  /** The revision that the draft changes; null for a new recipe. */
   baseRevision: number | null;
   operation: Operation;
 }>;
@@ -116,28 +106,17 @@ type State =
   | (RecipeLibrary & {
       kind: "ready";
       query: string;
-      /** The recipe whose sheet is open. */
       open: string | null;
-      /**
-       * The recipe that a link or the agent named. It can be a flavour of the
-       * open row, so the chat names that flavour and not the base of its set.
-       */
       named: string | null;
-      /** The row whose card shows in place of the list. */
       card: string | null;
-      /** What the address asks of that card: a flavour and a size. */
       cardAsk: CardAsk | null;
-      /** The ID of a new recipe that is not saved yet. */
       creating: string | null;
-      /** A sheet for each recipe with changes; a recipe with none has none. */
       sheets: ReadonlyMap<string, Sheet>;
       units: EntryUnits;
       notice: string;
-      /** The revisions that other people saved since the last read. */
       revisions: readonly Revision[];
     });
 type Ready = Variant<State, "ready">;
-/** One recipe of the page: a saved recipe, or a new one that is not saved. */
 type Entry = Readonly<{
   id: string;
   recipe: RecipeRevision | null;
@@ -151,13 +130,9 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     return RECIPES_MESSAGES[this.props.language];
   }
   private mounted = false;
-  /** The row of the open sheet. */
   private readonly openRow = React.createRef<HTMLLIElement>();
-  /** A link in a sheet opened another recipe: its row comes into view. */
   private jumped = false;
-  /** The order of the last revision signal of the room. */
   private revisionSeq = 0;
-  /** The recipes that this page saves now: their signals are its own. */
   private readonly ownSaves = new Set<string>();
   hasUnsavedChanges(): boolean {
     return this.state.kind === "ready" && this.state.sheets.size > 0;
@@ -167,13 +142,11 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     void this.load();
   }
   componentDidUpdate(before: WorkspaceProps, previous: State): void {
-    // A link on the page, such as a bench timer, names another card.
     if (before.search !== this.props.search)
       this.update((state) => cardOf(state, this.props.search));
     const open = this.state.kind === "ready" ? this.state.open : null;
     if ((previous.kind === "ready" ? previous.open : null) !== open)
       this.props.opened(open);
-    // A link to one recipe shows its sheet, also far down the list.
     if (
       (previous.kind === "loading" && this.state.kind === "ready") ||
       this.jumped
@@ -184,7 +157,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   componentWillUnmount(): void {
     this.mounted = false;
   }
-  /** Changes the ready state from its latest value. */
   private update(change: (state: Ready) => Partial<Ready>): void {
     this.setState((state) =>
       state.kind === "ready" ? { ...state, ...change(state) } : state,
@@ -199,10 +171,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           kind: "ready",
           ...library,
           query: "",
-          // A link from Costs & margins names the recipe of the first view.
           open: recipeRow(library, recipeAsk(this.props.search)),
           named: recipeAsk(this.props.search),
-          // A link to the card of one recipe, for a tablet at the bench.
           ...cardOf(library, this.props.search),
           creating: null,
           sheets: new Map(),
@@ -215,11 +185,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         this.setState({ kind: "failed", message: recipeError(error) });
     }
   }
-  /**
-   * Another person saved a new revision (Plan 111). The page shows a line
-   * with **Load it**, and changes nothing else: a sheet that the person
-   * types in stays as it is.
-   */
   revised(event: RecipeSheetEvent): void {
     if (
       this.ownSaves.has(event.recipeId) &&
@@ -237,11 +202,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       ],
     }));
   }
-  /**
-   * The socket opened again: a revision may have come while it was closed.
-   * The page reads the recipes, and shows the line for each recipe whose
-   * revision is not the one that the page shows.
-   */
   async checkRevisions(): Promise<void> {
     let library: RecipeLibrary;
     try {
@@ -260,18 +220,12 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       if (shown.get(recipe.recipeId) !== recipe.revision)
         this.revised({ kind: "changed", recipeId: recipe.recipeId, by: null });
   }
-  /**
-   * Shows the sheet of a row that the room names: a jump from a chip, or
-   * each place of a person whom the page follows. A row that is open stays
-   * as it is, so a follow moves only to the cell.
-   */
   showRow(id: string): void {
     const state = this.state;
     if (state.kind !== "ready") return;
     if (state.card !== null) this.showCard(null);
     if (state.open !== rowOf(entriesOf(state), id)) this.show(id);
   }
-  /** The name of a row as it is saved: a recipe, or a set of flavours. */
   rowName(id: string): string {
     const state = this.state;
     const recipe = state.kind === "ready" ? savedRecipe(state, id) : undefined;
@@ -279,12 +233,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     const draft = recipeDraft(recipe, {});
     return draft.flavour?.setName.trim() || draft.name;
   }
-  /**
-   * Reads the recipes again and keeps the changes that are not saved: after
-   * a save, `saved` names the recipe whose changes are now a revision; null
-   * loads the revisions of other people. A sheet whose recipe has a newer
-   * revision keeps its changes, and its save then needs a clear yes.
-   */
   private async reload(saved: string | null): Promise<void> {
     const seen = this.revisionSeq;
     let library: RecipeLibrary;
@@ -311,7 +259,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         const revision =
           library.collection.recipes.find((recipe) => recipe.recipeId === id)
             ?.revision ?? null;
-        // Another person saved this recipe: the save now needs a clear yes.
         sheets.set(
           id,
           revision !== null &&
@@ -331,12 +278,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         creating:
           saved !== null && state.creating === saved ? null : state.creating,
         notice: saved === null ? "" : this.text.saved,
-        // The read holds each revision whose signal came before it started.
         revisions: state.revisions.filter((revision) => revision.seq > seen),
       };
     });
   }
-  /** The line of the revisions that other people saved, with **Load it**. */
   private revisionLine(state: Ready): React.ReactNode {
     const text = this.text.room;
     const ids = state.revisions.map((revision) => revision.recipeId);
@@ -359,7 +304,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       </div>
     );
   }
-  /** The view of every sheet: the costs alone, or the costs and the method. */
   private chooseView(view: "costs" | "method"): void {
     this.props.showMethod(view === "method");
   }
@@ -374,10 +318,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       notice: "",
     }));
   }
-  /**
-   * Opens the sheet of a recipe that a link in another sheet or the agent
-   * names, in the list: a card closes.
-   */
   private show(id: string): void {
     if (cardAsk(this.props.search) !== null) this.props.clearAddress();
     this.jumped = true;
@@ -386,21 +326,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       named: id,
       card: null,
       cardAsk: null,
-      // The search may hide the recipe: the link wins.
       query: "",
       creating: creatingAfterClose(state),
       notice: "",
     }));
   }
-  /** Shows the card of a row in place of the list, or the list again. */
   private showCard(card: string | null): void {
-    // The address must not name a card that is closed: a link to the same
-    // card, such as a bench timer, would then open nothing.
     if (cardAsk(this.props.search) !== null) this.props.clearAddress();
     this.update(() => ({ card, cardAsk: null, notice: "" }));
     window.scrollTo({ top: 0 });
   }
-  /** The card of a row: one recipe, or the flavours of a set. */
   private card(
     state: Ready,
     entry: Entry,
@@ -409,7 +344,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     const ask = state.cardAsk;
     return (
       <RecipeCard
-        // An address with another flavour or size starts the card again.
         key={`${entry.id}:${ask?.recipeId ?? ""}:${ask?.pieces ?? ""}`}
         organisationId={this.props.organisationId}
         flavour={ask?.recipeId ?? null}
@@ -443,7 +377,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   private change(id: string, draft: RecipeDraft): void {
     this.changeMany(new Map([[id, draft]]));
   }
-  /** The changes of some recipes at once: the flavours of one set. */
   private changeMany(drafts: ReadonlyMap<string, RecipeDraft>): void {
     if (drafts.size === 0) return;
     this.update((state) => {
@@ -460,11 +393,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       return { sheets, notice: "" };
     });
   }
-  /**
-   * A new flavour of a recipe. A recipe alone becomes the base of a set: its
-   * name is the name of the set and of its own flavour, until a person
-   * changes them.
-   */
   private addFlavour(baseId: string): void {
     this.update((state) => {
       const sheets = new Map(state.sheets);
@@ -494,10 +422,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       return { sheets, notice: "" };
     });
   }
-  /**
-   * Takes a flavour out of its set. A saved flavour becomes a recipe of its
-   * own, with the steps that it had in the set. A new flavour goes away.
-   */
   private removeFlavour(baseId: string, id: string): void {
     this.update((state) => {
       const sheets = new Map(state.sheets);
@@ -523,7 +447,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           baseRevision: revisionOf(id),
           operation: { kind: "idle" },
         });
-      // The base keeps no step of a flavour that left.
       if (base.method.some((step) => step.flavour === id))
         sheets.set(baseId, {
           draft: {
@@ -536,7 +459,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       return { sheets, notice: "" };
     });
   }
-  /** The entry unit of one row of a set, for each flavour that has it. */
   private chooseSetUnit(
     members: readonly SetMember[],
     row: SetRow,
@@ -554,11 +476,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       return { sheets };
     });
   }
-  /**
-   * Saves each changed flavour of a set, the base first: a flavour names a
-   * recipe that is a base already. Each save is a revision of one recipe, so
-   * a save that fails leaves the flavours after it not saved.
-   */
   private async saveSet(members: readonly SetMember[]): Promise<void> {
     for (const member of members) {
       if (this.state.kind !== "ready" || !this.state.sheets.has(member.id))
@@ -568,7 +485,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         return;
     }
   }
-  /** The unit that a person types a line in: kept on this device. */
   private chooseUnit(id: string, line: DraftLine, unit: CostUnit): void {
     if (line.itemId === "") return;
     this.update((state) => {
@@ -576,7 +492,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       writeEntryUnits(this.props.organisationId, units);
       const sheet = state.sheets.get(id);
       if (sheet === undefined) return { units };
-      // The same quantity in another unit is no change of the recipe.
       const sheets = new Map(state.sheets);
       sheets.set(id, {
         ...sheet,
@@ -665,8 +580,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     } catch (error) {
       this.setOperation(
         id,
-        // A refusal changed nothing. Any other failure is not known, and the
-        // same key again gives the first result.
         error instanceof ControlApiError &&
           error.status !== null &&
           error.status < 500
@@ -677,7 +590,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     }
     await this.reload(id);
   }
-  /** The batch, the ingredients, the cost and the use of a recipe, as one line. */
   private facts(state: Ready, id: string, draft: RecipeDraft): string {
     const text = this.text;
     const units = COST_UNIT_NAMES[this.props.language];
@@ -726,7 +638,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     ];
     return facts.filter((fact) => fact !== null).join(" · ");
   }
-  /** The batch, the cost range and the flavours of a set, as one line. */
   private setFacts(state: Ready, members: readonly SetMember[]): string {
     const text = this.text;
     const base = members[0];
@@ -739,7 +650,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       output.kind === "stocked"
         ? state.collection.items.find((item) => item.id === output.itemId)
         : undefined;
-    // The cost of one piece or one serving of each flavour with a full cost.
     const each = members.flatMap((member) => {
       if (state.rates === null) return [];
       const cost = draftCost(member.draft, state.collection.items, state.rates);
@@ -762,7 +672,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
               groupedAmount(output.amount),
               units[outputItem.baseUnit],
             ),
-      // A step of one flavour belongs to the step before it.
       shared === 0 ? null : text.steps(shared),
       each.length === 0
         ? null
@@ -774,16 +683,13 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     ];
     return facts.filter((fact) => fact !== null).join(" · ");
   }
-  /** The line of a row that opens and closes its sheet. */
   private rowButton(
     state: Ready,
     row: Readonly<{
       id: string;
       name: string;
       facts: string;
-      /** The state of a recipe that is not active; null for an active one. */
       state: string | null;
-      /** The row has changes that are not saved. */
       dirty: boolean;
     }>,
   ): React.ReactNode {
@@ -819,7 +725,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       </button>
     );
   }
-  /** One row for a set of flavours: its name and, when it is open, its sheet. */
   private setRow(
     state: Ready,
     base: Entry,
@@ -893,7 +798,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       </li>
     );
   }
-  /** One row: the recipe and, when it is open, its sheet. */
   private row(state: Ready, entry: Entry): React.ReactNode {
     const text = this.text;
     const { id, recipe, sheet, draft } = entry;
@@ -954,7 +858,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       </li>
     );
   }
-  /** One framed list of rows, under a label when the page has two lists. */
   private list(
     state: Ready,
     rows: readonly Entry[],
@@ -991,7 +894,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           }
         />
       );
-    // A set of flavours is one row, at the place of its base.
     const entries = entriesOf(state);
     const sets = flavourSets(entries);
     const inSet = new Set(
@@ -1042,7 +944,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           {this.card(state, carded, sets.get(carded.id) ?? [carded])}
         </section>
       );
-    /** A recipe that another recipe uses is a part: it has its own list. */
     const isPart = (entry: Entry): boolean =>
       (sets.get(entry.id) ?? [entry]).some((member) =>
         state.users.has(member.id),
@@ -1051,7 +952,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       <section className="recipes-page" aria-label={text.title}>
         {place}
         <div className="recipes-toolbar">
-          {/* What the page shows is on one side, what a person does on the other. */}
           <div className="recipes-toolbar-view">
             <SearchField
               className="recipes-search"
@@ -1113,11 +1013,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
 }
 
-/**
- * The row of a recipe that the address names (`?recipe=` for its sheet,
- * `?card=` for its card), or null. A flavour of a set opens the row of its
- * set.
- */
 function recipeRow(
   library: Pick<RecipeLibrary, "collection">,
   id: string | null,
@@ -1135,11 +1030,9 @@ function recipeRow(
     id,
   );
 }
-/** The recipe that the query of an address names, or null. */
 function recipeAsk(search: string): string | null {
   return new URLSearchParams(search).get("recipe");
 }
-/** The card that the query of an address names, with its flavour and size. */
 function cardOf(
   library: Pick<RecipeLibrary, "collection">,
   search: string,
@@ -1148,10 +1041,6 @@ function cardOf(
   const card = recipeRow(library, ask?.recipeId ?? null);
   return { card, cardAsk: card === null ? null : ask };
 }
-/**
- * The recipes of the page, in the order of the list: the new recipe, the
- * saved recipes, then each new flavour that is not saved yet.
- */
 function entriesOf(state: Ready): readonly Entry[] {
   const entry = (id: string, recipe: RecipeRevision | null): Entry => {
     const sheet = state.sheets.get(id);
@@ -1173,7 +1062,6 @@ function entriesOf(state: Ready): readonly Entry[] {
       .map((id) => entry(id, null)),
   ];
 }
-/** The row that shows a recipe: its own, or the row of the base of its set. */
 function rowOf(
   entries: readonly Readonly<{ id: string; draft: RecipeDraft }>[],
   id: string,
@@ -1183,14 +1071,12 @@ function rowOf(
   return id;
 }
 const NO_RECIPES: readonly RecipeRevision[] = [];
-/** A typed amount as a person reads it: "1,200" for "1200". */
 function groupedAmount(typed: string): string {
   const amount = Number(typed);
   return typed.trim() !== "" && Number.isFinite(amount)
     ? amount.toLocaleString(portalLocale(), { maximumFractionDigits: 6 })
     : typed;
 }
-/** A new recipe with nothing typed goes away when its sheet closes. */
 function creatingAfterClose(state: Ready): string | null {
   return state.creating !== null &&
     state.open === state.creating &&
@@ -1209,7 +1095,6 @@ function without<Value>(
   next.delete(key);
   return next;
 }
-/** A recipe matches by its name, the name of its flavour or of its set. */
 function matchesQuery(query: string, draft: RecipeDraft): boolean {
   const wanted = query.trim().toLocaleLowerCase();
   return [draft.name, draft.flavour?.name, draft.flavour?.setName].some(
@@ -1223,7 +1108,6 @@ export function RecipesPage(props: Props): React.ReactNode {
   const language = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
-  // With the chat open, the page beside it has the address.
   const address = pageAddress(location);
   const clearAddress = (): void => {
     const link = pageLink(location, address.pathname);
@@ -1231,7 +1115,6 @@ export function RecipesPage(props: Props): React.ReactNode {
   };
   const [methodShown, showMethod] = useMethodShown();
   const [open, setOpen] = React.useState<string | null>(null);
-  // Plan 111: the other people on the page, and their new revisions.
   const room = useRecipeRoom({
     organisationId: props.organisationId,
     surface,

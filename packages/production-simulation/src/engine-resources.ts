@@ -3,7 +3,6 @@ import type { ResourceId, TaskId } from "./identity.ts";
 import type { Allocation } from "./state.ts";
 import type { LogicalTime } from "./time.ts";
 
-/** Every capacity claim changes state and accepted history together. */
 export function claimResource(
   draft: Draft,
   time: LogicalTime,

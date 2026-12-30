@@ -1,7 +1,3 @@
-// Field rules of the commerce records that the client reads in
-// packages/commerce-client/src/commerce-resources.ts (Plan 78
-// step 2). Each rule is the rule of one hand-written reader; the record
-// schemas apply it where that reader runs.
 import { Type, type TSchema } from "typebox";
 import { NonNegativeInteger, OpenObject } from "@kiji-kinetics/contract-schema";
 import {
@@ -10,22 +6,13 @@ import {
   normalizedTextSchema,
 } from "./fields.ts";
 
-/**
- * An identity of the checkout profile and payment binding readers
- * (`readIdentity` and `readText`): normalized, at most 255 code units.
- */
 export const identityTextSchema = boundedTextSchema(255);
 
-/** Money with a non-negative amount (`parseMoney`); other fields are dropped. */
 export const nonNegativeMoneySchema = OpenObject({
   amountMinor: NonNegativeInteger,
   currency: currencyCodeTextSchema,
 });
 
-/**
- * A quantity (`parseQuantity`): a non-negative amount and a scale of at most
- * six places, none for `each`. Other fields are dropped.
- */
 export function quantityRecordSchema<Unit extends TSchema>(unit: Unit) {
   return Type.Refine(
     OpenObject({
@@ -38,7 +25,6 @@ export function quantityRecordSchema<Unit extends TSchema>(unit: Unit) {
   );
 }
 
-/** Whether every value of a list is distinct. */
 export function hasUniqueValues(values: readonly unknown[]): boolean {
   return new Set(values).size === values.length;
 }
@@ -47,7 +33,6 @@ export function uniqueValuesError(): string {
   return "must not repeat a value";
 }
 
-/** ISO 4217 minor units for the currencies Commerce sells in. */
 export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>> = {
   AUD: 2,
   CAD: 2,
@@ -71,11 +56,6 @@ export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>> = {
   VND: 0,
 };
 
-/**
- * Converts a shop amount into a market amount: the rate, then half-up
- * rounding to a multiple of the increment, in integer arithmetic. Both
- * currencies must be known and the rate a positive decimal.
- */
 export function convertMarketAmount(
   shopMinor: number,
   shopCurrency: string,
@@ -99,14 +79,12 @@ export function convertMarketAmount(
   return Number(result);
 }
 
-/** A currency with known minor units (`requireCurrencyCode` in markets.ts). */
 export const marketCurrencySchema = Type.Refine(
   normalizedTextSchema,
   isMarketCurrency,
   marketCurrencyError,
 );
 
-/** A positive decimal rate (`requireRate` in markets.ts). */
 export const marketRateSchema = Type.Refine(
   Type.String({ pattern: "^\\d{1,9}(\\.\\d{1,12})?$" }),
   isNonZeroRate,

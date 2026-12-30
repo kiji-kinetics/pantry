@@ -219,7 +219,6 @@ const unnamedRobot: import("@kiji-kinetics/production-simulation/recipes/bakery/
   };
 void [omittedCells, missingCellRobots, unusedRobot, unnamedRobot];
 
-// Ingredient edits carry a complete load through the same rehearsal edit boundary.
 const incompleteIngredientEdit: import("@kiji-kinetics/production-simulation/recipes/bakery/production-workcells").RehearsalEdit =
   {
     kind: "ingredients",

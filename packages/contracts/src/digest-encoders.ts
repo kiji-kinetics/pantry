@@ -5,7 +5,6 @@ import type { TurnIdentity } from "./types/TurnIdentity.ts";
 import type { UserMessage } from "./types/UserMessage.ts";
 import type { UserMessagePart } from "./types/UserMessagePart.ts";
 
-/** Preserve serde's declaration order at every level of a checkpoint. */
 export function encodeHarnessCheckpointRecord(
   record: HarnessCheckpointRecord,
 ): string {
@@ -66,7 +65,6 @@ function orderedTurn(turn: TurnIdentity): TurnIdentity {
   };
 }
 
-/** Preserve the original separators and the order of the accepted parts. */
 export function encodeUserMessageDigest(message: UserMessage): string {
   let encoded = `pantry.user_message.v1\x1e${encodeMessagePart(message.firstPart)}`;
   for (const part of message.remainingParts) {

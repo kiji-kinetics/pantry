@@ -7,11 +7,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { handleEmailOperational } from "./email-operational";
 import { handleEmailReply } from "./email-reply";
 
-/**
- * Records the answer of a person to an email proposal, for the one decide
- * call: a Gmail reply or an operational email. Each store keeps its checks,
- * its receipt and its effect.
- */
 export function decideEmailReview(
   env: Env,
   { request, organisationIdRaw }: PendingDecisionProof,

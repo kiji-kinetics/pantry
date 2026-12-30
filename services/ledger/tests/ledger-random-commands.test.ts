@@ -1,24 +1,3 @@
-// The random-command journey of the ledger engine (Plan 113, proof 8): a
-// company and a sole proprietor, each with two business years, take
-// thousands of commands in a random order: posts, reversals, corrections,
-// exact repeats, repeats of a key with another body, month closes and year
-// closes, also into closed months, and the fixed assets: an asset added, the
-// write-off of a year (the limit, or an amount for an asset whose write-off
-// a person reversed), and a retirement. A model in the journey says what
-// each command must answer. The journey checks that:
-// - each entry balances, and each reversal is the exact opposite of its entry;
-// - a closed month has no change: its trial balance stays as at its close;
-// - a refusal writes nothing, also a correction whose new date is closed;
-// - an exact repeat answers the first entry and writes nothing;
-// - the write-off of a closed year cannot be reversed or corrected, an asset
-//   cannot start in a closed year, and a retirement cannot fall in a closed
-//   month;
-// - in each year, the assets equal the liabilities and the net assets, and
-//   the statements equal the model when the year closes.
-//
-// LEDGER_RANDOM_SEED and LEDGER_RANDOM_COMMANDS change the run; the artifact
-// output/plan-113/ledger-random-commands.json names both, so a failure
-// repeats with the same values.
 import {
   LedgerClient,
   ledgerAppInstallationToken,
@@ -61,15 +40,12 @@ const SHARED_ACCOUNTS = [
   "supplies",
 ] as const;
 
-/** One set of books of the journey: its form, its two years and its accounts. */
 type Run = Readonly<{
   booksId: string;
   form: "company" | "sole_proprietor";
   startMonth: number;
-  /** The 24 months of the two business years. */
   months: readonly string[];
   years: readonly [string, string];
-  /** Today of the books: each month of the two years has ended. */
   today: string;
   equity: string;
   accounts: readonly string[];
@@ -94,9 +70,6 @@ const RUNS: readonly Run[] = [
     today: "2028-06-10",
     equity: "capital_stock",
     accounts: [...SHARED_ACCOUNTS, "officer_loans"],
-    // The two runs share the commands: each request opens a local
-    // connection, and the whole proof stays well under the ports of a
-    // machine.
     commands: Math.ceil((COMMANDS * 3) / 4),
   },
   {
@@ -122,7 +95,6 @@ afterAll(async () => {
   await worker?.dispose();
 });
 
-/** mulberry32: a small generator that repeats for one seed. */
 function generator(seed: number) {
   let state = seed >>> 0;
   const next = () => {
@@ -145,7 +117,6 @@ type ModelEntry = {
   entry: LedgerEntry;
   status: Status;
 };
-/** A command that the engine took, with the id of the entry it answered. */
 type Taken =
   | { kind: "post"; body: Parameters<LedgerClient["post"]>[1]; answer: string }
   | {
@@ -240,7 +211,6 @@ async function journey(run: Run) {
   });
   expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
 
-  // The model: each entry with its status, and the chart for the kinds.
   const first = await app.exportBooks(BOOKS);
   if (!first.ok) throw new Error(first.code);
   const kinds = new Map<string, LedgerAccount["kind"]>(
@@ -287,16 +257,13 @@ async function journey(run: Run) {
     const month = random.pick(MONTHS);
     return `${month}-${String(1 + random.below(28)).padStart(2, "0")}`;
   };
-  /** The period of a reversal: the entry's own, or today when it is closed. */
   const reversalPeriod = (entry: LedgerEntry) =>
     isClosed(entry.period) ? TODAY.slice(0, 7) : entry.period;
-  /** The business year of a month, by its place: 0, 1, or 2 after the years. */
   const yearIndexOf = (month: string) => {
     const at = MONTHS.indexOf(month);
     return at < 0 ? YEARS.length : Math.floor(at / 12);
   };
   const yearClosed = (month: string) => yearIndexOf(month) < closedYears;
-  /** The write-off of a closed year: it cannot be reversed or corrected. */
   const lockedWriteOff = (entry: LedgerEntry) =>
     entry.source.kind === LEDGER_FIXED_ASSET_SOURCE && yearClosed(entry.period);
 
@@ -315,7 +282,6 @@ async function journey(run: Run) {
     if (!read.ok) throw new Error(read.code);
     return read.value;
   };
-  /** The month totals of the model for one month. */
   const monthTotals = (month: string) => {
     const totals = new Map<string, { debit: number; credit: number }>();
     for (const { entry } of model.values()) {
@@ -350,7 +316,6 @@ async function journey(run: Run) {
     return { netIncome, totalAssets };
   };
 
-  /** Each closed month as at its close; each other month as the model says. */
   const checkpoint = async () => {
     for (const month of [...MONTHS, TODAY.slice(0, 7)]) {
       const balance = await app.trialBalance(BOOKS, month);
@@ -379,8 +344,6 @@ async function journey(run: Run) {
     expect(
       periods.value.periods.reduce((sum, each) => sum + each.entryCount, 0),
     ).toBe(model.size);
-    // In each year the assets equal the liabilities and the net assets, and
-    // the statements agree with the model.
     for (const year of YEARS) {
       const statements = await app.readStatements(BOOKS, year);
       if (!statements.ok) throw new Error(statements.code);
@@ -485,7 +448,6 @@ async function journey(run: Run) {
       return;
     }
     if (isClosed(body.bookDate.slice(0, 7))) {
-      // The reversal and the replacement are one transaction: nothing stays.
       expect(answer.ok ? "corrected" : answer.code).toBe("period_closed");
       const after = await readEntry(target.entry.entryId);
       expect(after.reversedByEntryId).toBeNull();
@@ -513,7 +475,6 @@ async function journey(run: Run) {
     count("correct");
   };
 
-  /** The same command again: the first answer, and no new entry. */
   const repeat = async () => {
     const command = random.pick(taken);
     const answer =
@@ -526,7 +487,6 @@ async function journey(run: Run) {
     count(`repeat: ${command.kind}`);
   };
 
-  /** The key of a command with another body: refused, and nothing written. */
   const conflict = async () => {
     const command = random.pick(taken);
     const answer =
@@ -553,7 +513,6 @@ async function journey(run: Run) {
     retiredOn: string | null;
   };
   const assets: ModelAsset[] = [];
-  /** The first entries of the write-off of an asset in a year, each turn. */
   const writeOffTurns = (assetId: string, year: string) =>
     [...model.values()].filter(
       ({ entry }) =>
@@ -614,10 +573,6 @@ async function journey(run: Run) {
     count("asset");
   };
 
-  /**
-   * The write-off of a year: each asset at its limit, or, for an asset whose
-   * write-off a person reversed, an amount under its limit.
-   */
   const writeOff = async () => {
     const at = random.below(YEARS.length);
     const year = YEARS[at]!;
@@ -665,7 +620,6 @@ async function journey(run: Run) {
       expect(entry.source.kind).toBe(LEDGER_FIXED_ASSET_SOURCE);
       expect(entry.period).toBe(lastMonth);
       if (assetId === chosen?.assetId) {
-        // A new turn of the source, with the amount of the request.
         expect(entry.source.id).toBe(
           `${assetId}.${year}.${writeOffTurns(assetId, year).length + 1}`,
         );
@@ -679,7 +633,6 @@ async function journey(run: Run) {
     count(posts ? "write-off" : "write-off: nothing to post");
   };
 
-  /** The end of the use of an asset, or the same end again. */
   const retire = async () => {
     if (assets.length === 0) return;
     const asset = random.pick(assets);
@@ -751,7 +704,6 @@ async function journey(run: Run) {
     count("month close");
   };
 
-  /** A month after the next one, or a closed one again. */
   const closeOutOfTurn = async () => {
     if (closedMonths > 0 && random.next() < 0.5) {
       const again = await app.closePeriod(
@@ -817,12 +769,9 @@ async function journey(run: Run) {
     else await conflict();
     if ((index + 1) % 500 === 0) await checkpoint();
   }
-  // The rest of the months and both years close at the end.
   while (closedMonths < MONTHS.length) await closeNextMonth();
   while (closedYears < YEARS.length) await closeYear();
   await closeYear();
-  // After the close: no asset, write-off or retirement reaches a closed year,
-  // and the write-off of a closed year cannot be reversed or corrected.
   const writeOffEntries = () =>
     [...model.values()].filter(
       ({ entry, status }) =>
@@ -841,7 +790,6 @@ async function journey(run: Run) {
   }
   await checkpoint();
 
-  // The export: each entry once, balanced, and each reversal opposite.
   const exported: Pick<LedgerEntry, "entryId" | "reversesEntryId" | "lines">[] =
     [];
   let cursor: string | undefined;

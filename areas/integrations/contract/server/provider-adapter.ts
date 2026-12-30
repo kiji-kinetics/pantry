@@ -59,7 +59,6 @@ export type ProviderCleanupCredentials = {
   readonly bearer: BearerSecret | null;
   readonly expiringBearer: ExpiringBearerSecret | null;
   readonly oauthTokens: VaultOAuthTokens | null;
-  /** A Square connection that Commerce holds (Plan 80 step 4). */
   readonly squareDelegation: SquareDelegation | null;
 };
 
@@ -81,11 +80,6 @@ export type ProviderAdapterBindings = Pick<
   | "WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID"
 >;
 
-/**
- * A Square application that `readSquareConfiguration` validated. The file
- * `provider-adapters/square.ts` adds its private marker to this interface, so
- * that a raw object is not a Square application.
- */
 export interface SquareApplication {
   readonly environment: "development" | "production";
   readonly clientId: string;
@@ -209,7 +203,6 @@ export type ProviderCleanupResult =
       readonly instruction: ProviderManualActionInstruction;
     };
 
-/** Cleanup also reaches Commerce, which holds Square connections. */
 export type ProviderCleanupBindings = ProviderAdapterBindings &
   Partial<
     Pick<Env, "COMMERCE" | "COMMERCE_BASE_URL" | "COMMERCE_SERVICE_TOKEN">

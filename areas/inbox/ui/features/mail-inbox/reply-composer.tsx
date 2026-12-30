@@ -49,14 +49,12 @@ type Props = Readonly<{
   subject: string;
   hidden: boolean;
   sending: boolean;
-  /** The reply takes the whole pane. */
   expanded: boolean;
   problem: React.ReactNode;
   onText: (text: string) => void;
   onToggleExpanded: () => void;
   onClose: () => void;
   onDiscard: () => void;
-  /** Resolves true when the reply went, and the editor then empties. */
   onSend: (
     document: MailReplyDocument,
     text: string,
@@ -197,7 +195,6 @@ const FONT_CHOICES = [
   { key: "mono", value: MAIL_REPLY_FONTS.mono },
 ] as const;
 
-/** The editor's font sizes, as `fontSize` takes them. */
 const SIZE_CHOICES = [
   { key: "small", value: "2" },
   { key: "normal", value: "3" },
@@ -217,12 +214,6 @@ const SHORTCUTS: Readonly<Record<string, string>> = {
   u: "underline",
 };
 
-/**
- * The reply as an email: the recipient, the text and one formatting toolbar
- * that the "Aa" button shows or hides, as in Gmail. The editor keeps its
- * selection while a toolbar control has the focus, so each control acts on
- * the text that the person chose.
- */
 export function MailReplyComposer(props: Props): React.ReactNode {
   const language = useLanguage();
   const text = COMPOSER_TEXT[language];
@@ -263,8 +254,6 @@ export function MailReplyComposer(props: Props): React.ReactNode {
     setEmpty(text.trim() === "");
     props.onText(text);
   };
-  // Set before the first await, so that a second click while the files
-  // are read sends nothing.
   const sendingNow = React.useRef(false);
   const send = async (): Promise<void> => {
     const element = editor.current;
@@ -348,13 +337,11 @@ export function MailReplyComposer(props: Props): React.ReactNode {
       void send();
       return;
     }
-    // The shortcuts run the toolbar's own commands, so they toggle the same.
     const command = SHORTCUTS[event.key.toLowerCase()];
     if (command === undefined || event.shiftKey) return;
     event.preventDefault();
     run(command);
   };
-  // A paste keeps its text only, so no foreign markup enters the reply.
   const paste = (event: React.ClipboardEvent<HTMLDivElement>): void => {
     event.preventDefault();
     document.execCommand(
@@ -719,10 +706,6 @@ export function MailReplyComposer(props: Props): React.ReactNode {
   );
 }
 
-/**
- * Adds files up to Gmail's rules and the reply's limits. A file that does not
- * fit stays out, and the problem says why.
- */
 function acceptFiles(
   text: ComposerText,
   current: readonly File[],
@@ -771,7 +754,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/u, "")} MB`;
 }
 
-/** Escape in the reply never closes the conversation and its reply. */
 function keepEscape(event: React.KeyboardEvent<HTMLElement>): void {
   if (event.key === "Escape") event.stopPropagation();
 }
@@ -787,7 +769,6 @@ function alignLabel(Icon: typeof AlignLeft, label: string): React.ReactNode {
   );
 }
 
-/** An http, https or mailto address, with https added to a bare host. */
 function linkHref(value: string): string | null {
   const text = value.trim();
   if (text === "") return null;
@@ -799,7 +780,6 @@ function linkHref(value: string): string | null {
   return /^(https?:\/\/|mailto:)[^\s"<>]+$/u.test(href) ? href : null;
 }
 
-/** The editor remembers its selection, so a toolbar control can use it. */
 function bindSelection(
   editor: React.RefObject<HTMLDivElement | null>,
   range: React.RefObject<Range | null>,
@@ -861,7 +841,6 @@ function readActive(): Active {
   };
 }
 
-/** The editor takes focus when the person opens it, not when it loads open. */
 function focusWhenShown(
   editor: React.RefObject<HTMLDivElement | null>,
   shown: React.RefObject<boolean>,

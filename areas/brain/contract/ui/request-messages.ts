@@ -1,10 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * What the Brain pages tell a person when a request fails: a Memory, an Eval
- * or the execution of a Case (Plan 101). A message from the server stays as
- * the server wrote it.
- */
 export const REQUEST_MESSAGES = defineMessages({
   en: {
     requestFailed: "Pantry could not complete this request. Try again.",

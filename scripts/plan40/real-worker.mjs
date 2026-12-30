@@ -139,7 +139,6 @@ async function waitForWorker(child, workerOrigin) {
       const response = await fetch(`${workerOrigin}/health`);
       if (response.status < 500) return;
     } catch {
-      // The local server is still compiling.
     }
     await sleep(250);
   }

@@ -1,22 +1,11 @@
-// Ported from packages/grain-field-ts in seams-monorepo (commit 3407f157).
 import {
   GRAIN_FIELD_GRID_SIZE,
   type GrainFieldSource,
 } from "./grain-field-data";
 
-/* One WebGL context draws every grain field on the page. Browsers cap live
-   WebGL contexts (Chrome at 16) and drop the oldest past the cap, so each
-   field owns a plain 2D canvas and the shared context renders into it through
-   drawImage. A 2D canvas also keeps its last frame while its field is paused
-   or while the context is lost. */
-
-/* The motion and grain of every field on the site. */
 type GrainStyle = {
-  /* how far the flow moves a field, in heights of its short side */
   distortion: number;
-  /* film grain amplitude */
   grain: number;
-  /* 1 is the base pace */
   speed: number;
 };
 
@@ -40,16 +29,11 @@ type View = {
   seed: number;
   playing: boolean;
   visible: boolean;
-  /* device pixels */
   width: number;
   height: number;
-  /* seconds of motion so far; a paused field resumes where it stopped */
   clock: number;
-  /* scales the style's distortion for this field alone */
   flow: number;
-  /* scales the style's speed for this field alone */
   pace: number;
-  /* needs a frame even while paused: new, resized or restored */
   stale: boolean;
 };
 
@@ -65,7 +49,6 @@ type Gpu = {
   textures: Map<string, WebGLTexture>;
 };
 
-/* the fields move slowly, so 30 frames a second is smooth and halves the work */
 const FRAME_MS = 1000 / 30;
 const MAX_STEP_S = 0.1;
 const MAX_SIDE = 2048;
@@ -169,14 +152,12 @@ void main() {
 `;
 
 const views = new Set<View>();
-/* undefined: not created yet; null: WebGL is unavailable on this device */
 let gpu: Gpu | null | undefined;
 let request = 0;
 let lastFrame = 0;
 let reducedMotion: MediaQueryList | null = null;
 let style = DEFAULT_GRAIN_STYLE;
 
-/* each field flows on its own patch of noise, so two fields never move alike */
 function noiseSeed(key: string): number {
   let seed = 0;
   for (const char of key) seed = (seed * 31 + char.charCodeAt(0)) % 997;
@@ -196,8 +177,6 @@ function compileShader(
 }
 
 function onContextLost(): void {
-  /* the next draw builds a fresh context; until then each field keeps its
-     last frame */
   gpu = undefined;
   for (const view of views) view.stale = true;
   schedule();
@@ -211,7 +190,6 @@ function createGpu(): Gpu | null {
     depth: false,
     stencil: false,
     powerPreference: "low-power",
-    /* a software renderer would cost more CPU than the photographs saved */
     failIfMajorPerformanceCaveat: true,
   });
   if (!gl) return null;
@@ -225,7 +203,6 @@ function createGpu(): Gpu | null {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
 
-  /* one triangle that covers the viewport */
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(
     gl.ARRAY_BUFFER,
@@ -280,8 +257,6 @@ function fieldTexture(
   return texture;
 }
 
-/* Without WebGL: the grid itself, smoothed by the 2D canvas, with no grain
-   and no motion. */
 function paintStill(view: View, context: CanvasRenderingContext2D): void {
   const size = GRAIN_FIELD_GRID_SIZE;
   const tile = document.createElement("canvas");
@@ -342,8 +317,6 @@ function draw(view: View): void {
   gl.uniform1f(gpu.distortion, style.distortion * view.flow);
   gl.uniform1f(gpu.grain, style.grain);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  /* the viewport sits at the bottom left of the shared canvas; copy it out
-     before this task ends, while the drawing buffer still holds it */
   context.drawImage(
     canvas,
     0,
@@ -396,8 +369,6 @@ function watchEnvironment(): void {
   reducedMotion.addEventListener("change", schedule);
   document.addEventListener("visibilitychange", schedule);
 }
-
-/* The gradient lab tunes the style live; the site keeps the default. */
 
 function deviceSide(side: number): number {
   return Math.min(Math.max(Math.round(side), 0), MAX_SIDE);

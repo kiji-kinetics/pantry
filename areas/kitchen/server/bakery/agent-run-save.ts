@@ -109,15 +109,8 @@ function parseSavedSummary(row: SavedAgentRunRow): RunSnapshotSummary | null {
     : null;
 }
 
-// An agent may propose a save, and the person who asked approves it within
-// 15 minutes of the proposal (Refactor 18, step 19: this rule left the route).
 const AGENT_SAVE_PROPOSAL_TTL_MS = 15 * 60_000;
 
-/**
- * Approves the save that a settled surface effect proposed, once: the effect,
- * its receipt and the proposal must name this exact run, and the proposal must
- * be younger than 15 minutes. A second call checks the recorded approval.
- */
 export async function approveAgentRunSave(
   input: Readonly<{
     db: OrganisationDatabase;

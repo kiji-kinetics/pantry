@@ -72,13 +72,10 @@ import {
   saveStoredCheckoutContext,
 } from "./checkout-recovery.ts";
 
-/** The buyer's request with another basket. */
 function withBasket(context: BuyerContext, basket: BuyerBasket): BuyerContext {
-  // Another request needs another idempotency key.
   return { ...context, basket, runId: newRunId() };
 }
 
-/** The buyer's request with this code, or with none. */
 function withDiscountCode(
   context: BuyerContext,
   discountCode: string | undefined,
@@ -86,7 +83,6 @@ function withDiscountCode(
   return withBasket(context, { ...context.basket, discountCode });
 }
 
-/** A refresh names the buyer's code, or that there is none. */
 function refreshedCodes({
   basket,
 }: BuyerContext): Readonly<{ discountCodes: readonly string[] }> {
@@ -96,7 +92,6 @@ function refreshedCodes({
   };
 }
 
-/** A new checkout names the buyer's code only when there is one. */
 function newCodes({
   basket,
 }: BuyerContext): Readonly<{ discountCodes?: readonly string[] }> {
@@ -106,11 +101,6 @@ function newCodes({
 }
 
 export const storefrontCheckoutFlow = {
-  /**
-   * Reads the delivery dates of the carrier service that the open form shows:
-   * once for each service, and again after each step, because a day can fill.
-   * A failure leaves the last answer of the service.
-   */
   async loadDeliveryDates(this: StorefrontApp): Promise<void> {
     const { state } = this;
     const context =
@@ -132,7 +122,6 @@ export const storefrontCheckoutFlow = {
     this.forceUpdate();
   },
 
-  /** A refused delivery date: back to the form, where the buyer sees why. */
   refusedDelivery(
     this: StorefrontApp,
     context: BuyerContext,
@@ -154,11 +143,6 @@ export const storefrontCheckoutFlow = {
         };
   },
 
-  /**
-   * A refused gift: back to the form with the reason, and without the part
-   * that the shop does not take. That is the noshi of a gift that has one,
-   * else the gift. The page offers that part no more.
-   */
   refusedGift(
     this: StorefrontApp,
     context: BuyerContext,
@@ -185,11 +169,6 @@ export const storefrontCheckoutFlow = {
     };
   },
 
-  /**
-   * Applies or removes the buyer's discount code. A quote is priced again at
-   * once, so a payment that is open and not paid ends first. Without a quote,
-   * the engine checks the code at the next step.
-   */
   async changeDiscountCode(
     this: StorefrontApp,
     code: string | undefined,
@@ -247,10 +226,6 @@ export const storefrontCheckoutFlow = {
       });
   },
 
-  /**
-   * After a refused discount code: the buyer's request without the code, and
-   * the reason. Undefined: the engine refused something else.
-   */
   withoutRefusedCode(
     this: StorefrontApp,
     context: BuyerContext,
@@ -298,8 +273,6 @@ export const storefrontCheckoutFlow = {
         checkoutRevision: current.quote.revision,
         quoteDigest: current.quote.quote.quoteDigest,
         lines: cafeCheckoutLines(current.context.basket, selection.value),
-        // The page names the time only when it knows what the shop offers;
-        // else the quote keeps the time that it has.
         ...(this.pickupTimes?.state === "open"
           ? { pickupAt: this.heldPickupAt(current.context) ?? null }
           : {}),
@@ -308,8 +281,6 @@ export const storefrontCheckoutFlow = {
       },
     );
     if (!result.ok) {
-      // Back to the form, where the buyer chooses another time or sees the
-      // gift without the part that the shop refused.
       const form = {
         kind: "catalog",
         context: current.context,
@@ -341,7 +312,6 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: buyerClientError(result.error),
         },
-        // The quote on the engine stays as it was, without the refused code.
         ...this.withoutRefusedCode(current.context, result.error),
       });
       return;
@@ -430,8 +400,6 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
-        // With no answer about the dates and no choice, the quote keeps its
-        // own. Null: as soon as possible, also for a shop with no dates.
         ...(this.deliveryDatesOf(context) === undefined &&
         delivery === undefined
           ? {}
@@ -483,9 +451,6 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe") return;
     if (context.basket.kind !== "cafe") return;
-    // Outside the shop's hours no cart and no checkout is sent (Plan 102),
-    // unless the buyer chose a later pickup time (Plan 104): the engine
-    // checks the hours at that time.
     const hours = shopHoursNotice(
       context.catalog.shopHours,
       Date.now(),
@@ -535,7 +500,6 @@ export const storefrontCheckoutFlow = {
       },
     );
     if (!result.ok) {
-      // The catalog state reads the pickup times again, so a full slot shows.
       this.setState({
         kind: "catalog",
         context: prepared.context,
@@ -560,7 +524,6 @@ export const storefrontCheckoutFlow = {
     await this.openNewCheckout(prepared, result.value);
   },
 
-  /** A new checkout takes the cart, and its payment opens. */
   async openNewCheckout(
     this: StorefrontApp,
     prepared: Extract<PreparedBuyerCart, { ok: true }>,
@@ -738,10 +701,6 @@ export const storefrontCheckoutFlow = {
     }
   },
 
-  /**
-   * Fills what the postal code of Japan says. It writes only in an empty
-   * field, or over a name that an earlier code filled.
-   */
   async fillFromPostalCode(
     this: StorefrontApp,
     postalCode: string,
@@ -761,7 +720,6 @@ export const storefrontCheckoutFlow = {
       return;
     const { basket } = current.context;
     const { address } = basket;
-    // The buyer changed the code or the country meanwhile.
     if (
       address.countryCode !== "JP" ||
       japanPostalCode(address.postalCode) !== postalCode

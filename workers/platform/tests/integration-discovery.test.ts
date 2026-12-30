@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { IntegrationDiscoveryView } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";

@@ -19,22 +19,12 @@ import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/serv
 
 const MANUAL_INSTRUCTION = "revoke_square_access_in_square" as const;
 
-/**
- * Plan 33C's exact first-release scopes. Orders, Catalog, Inventory,
- * Customers, Loyalty, and Workforce are deliberately absent: Pantry is the only
- * commerce authority, so the connection has no commercial-data scope.
- */
 const SQUARE_SCOPES = [
   "DEVICE_CREDENTIAL_MANAGEMENT",
-  // Device discovery and diagnostic readback. Without it ListDevices and
-  // GetDevice are unauthorized, so a connection missing this scope must go
-  // through the shared reconnect path rather than silently losing health.
   "DEVICES_READ",
   "MERCHANT_PROFILE_READ",
   "PAYMENTS_READ",
   "PAYMENTS_WRITE",
-  // The money that Square sends to the seller's bank, for the Payouts page. A
-  // connection made before this scope connects again to read it.
   "PAYOUTS_READ",
 ] as const;
 
@@ -157,11 +147,6 @@ async function squareAuthorizationUrl(
   return url.toString();
 }
 
-/**
- * Square Sandbox and production are separate seller populations with separate
- * credentials, so the environment selects the origin rather than a flag on one
- * shared host.
- */
 function squareConnectOrigin(
   environment: "development" | "production",
 ): string {
@@ -175,7 +160,6 @@ type SquareLocationSummary = {
   readonly displayName: string;
   readonly country: string;
   readonly currency: string;
-  /** Whether Square reports this location as able to take payments. */
   readonly acceptsPayments: boolean;
 };
 
@@ -188,10 +172,6 @@ type SquareDeviceReadback = {
   readonly observedAt: string;
 };
 
-/**
- * The locations and devices of the connected account, as Commerce reads
- * them with the connection it holds (Plan 80 step 4).
- */
 export async function discoverSquareTerminalResources(
   input: Readonly<{
     square: CommerceMerchant;
@@ -277,8 +257,6 @@ function squareDeviceResource(
 }
 
 function squareDeviceStatus(raw: unknown): SquareDeviceStatus {
-  // Anything Square does not report as a state we recognize stays unknown.
-  // Guessing "unavailable" would read as evidence a terminal cannot take money.
   switch (raw) {
     case "AVAILABLE":
       return "available";
@@ -298,7 +276,6 @@ async function revokeSquareConnection(
     : disconnectCommerceSquare(input, input.credentials.squareDelegation);
 }
 
-/** Commerce revokes the tokens at Square and forgets the connection. */
 async function disconnectCommerceSquare(
   input: Parameters<ProviderCleanupAdapter<"square">["remove"]>[0],
   delegation: SquareDelegation,

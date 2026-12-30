@@ -44,19 +44,6 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The Bakes page of Kitchen (Plan 24 S1): the stock level of each fresh
- * product and the bake proposals. Every member reads them. An admin or the
- * owner sets a level with the operation `bake_level.set` (FND-12), not with
- * a route of this page. A decision goes to the Organisation Actor, which runs the
- * same check as a Slack click: a viewer is refused there, with the reason.
- * An admin or the owner also sets the authority of each kitchen location
- * (Plan 24 S5): shadow mode, the default, or approval mode. A person with the
- * operator role or a higher one records, corrects and undoes a hand bake,
- * and reads the day of the shop (Plan 110). The close of the day, the discard
- * of leftovers, a suggestion of the bake plan, and the pause, the resume and
- * the stop of a run are operations (FND-12) and have no route here.
- */
 export type BakeControlRoute = Readonly<{
   kind: "bakes";
   organisationIdRaw: string;
@@ -168,15 +155,12 @@ export function handleBakeControlRoute(
   }
 }
 
-// Each refusal that the Bakes page shows has its Japanese in `BAKE_TEXTS`
-// (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
 function refusal(code: string, message: string, status: number): Response {
   return controlJson({ ok: false, error: code, message }, status);
 }
 
-/** One read of the Bakes page: a GET by any member of the Organisation. */
 function viewerRead(
   request: Request,
   env: Env,
@@ -186,7 +170,6 @@ function viewerRead(
   return memberRead(request, env, organisationIdRaw, read, "viewer");
 }
 
-/** One read of the Bakes page: a GET by a member with `role` or a higher one. */
 async function memberRead(
   request: Request,
   env: Env,
@@ -233,11 +216,6 @@ async function readBoard(
   });
 }
 
-/**
- * Plan 106: the sell-outs of the last days, with the pieces lost after them
- * and the waste, in money when Costs & margins knows the product. Every
- * member reads it, as every member reads Costs & margins.
- */
 async function readSellOuts(
   request: Request,
   env: Env,
@@ -262,11 +240,6 @@ async function readSellOuts(
     : controlError(board.error, 409);
 }
 
-/**
- * Plan 106 phase 2: the bake plan of tomorrow, with a suggested level or
- * price for each product and the result of each accepted step. Every member
- * reads it, as every member reads the sell-outs.
- */
 async function readPlan(
   request: Request,
   env: Env,
@@ -302,11 +275,6 @@ function planRefusal(error: BakePlanWriteError): BakeWriteOutcome {
   };
 }
 
-/**
- * D12: after the page opened the Commerce price action, the step keeps its
- * receipt for the paid-off line. The price changes only when an owner or an
- * admin approves that action.
- */
 function recordPriceStep(
   request: Request,
   env: Env,
@@ -337,11 +305,6 @@ function recordPriceStep(
   });
 }
 
-/**
- * Plan 110 phase 2: the day of the shop on the Close the day sheet, with the
- * cash that the drawer should hold. An operator or a higher role reads it,
- * as they close it.
- */
 async function readShopDay(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
@@ -373,10 +336,6 @@ type BakeWriteOutcome =
   | Readonly<{ ok: true; body: Readonly<Record<string, unknown>> }>
   | Readonly<{ ok: false; code: string; message: string; status: number }>;
 
-/**
- * The access check refuses each write of a viewer as a record that does not
- * exist. A viewer reads this page, so the page gives them the reason.
- */
 async function viewerRefusal(
   request: Request,
   env: Env,
@@ -400,13 +359,6 @@ async function viewerRefusal(
     : null;
 }
 
-/**
- * One person's write on the Bakes page: it checks the role, parses the body,
- * admits the mutation, writes and keeps its receipt. An admin or the owner
- * sets the authority of a kitchen location (Plan 24 S5);
- * every other write is a bake command that the Organisation Actor checks, as
- * it checks a Slack click or the agent's request.
- */
 async function bakeWrite<Input>(
   request: Request,
   env: Env,
@@ -468,7 +420,6 @@ async function bakeWrite<Input>(
   return controlJson(responseBody);
 }
 
-/** Plan 24 S5: an admin sets a kitchen location's shadow or approval mode. */
 function putAuthority(
   request: Request,
   env: Env,
@@ -501,7 +452,6 @@ function putAuthority(
   });
 }
 
-/** One person's bake command from the Portal, run by the Organisation Actor. */
 function runPortalBakeCommand<Input>(
   request: Request,
   env: Env,
@@ -587,10 +537,6 @@ function decide(
   });
 }
 
-/**
- * Plan 24 S4: the one read of a proposal's bake run. The canvas, the
- * timeline and the positions of the run drawer all show this object.
- */
 async function readRun(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
@@ -645,7 +591,6 @@ function runCommand(
   }
 }
 
-/** A start, a check or a settle: each other step of a run is an operation. */
 function parsePageRunAction(
   value: Record<string, unknown>,
 ): BakeRunActionInput | null {
@@ -658,10 +603,6 @@ function parsePageRunAction(
     : input;
 }
 
-/**
- * A person's start, settle or check of a run. The Organisation Actor runs
- * the same check for the operations that pause, resume and stop a run.
- */
 function actOnRun(
   request: Request,
   env: Env,
@@ -710,7 +651,6 @@ function handCommand(
   }
 }
 
-/** A person's record, correction or undo of a bake that they made by hand. */
 function actOnHandRecord(
   request: Request,
   env: Env,

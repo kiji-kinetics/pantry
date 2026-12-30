@@ -1,5 +1,3 @@
-// What one gateway or one of its devices did: its recorded changes and the
-// measures of a device. The Devices page and the read of an agent share it.
 import type { DeviceActivity } from "@kiji-kinetics/control-api";
 import {
   deviceFleetStub,
@@ -23,10 +21,8 @@ import {
 import { describeDeviceEvent } from "./views";
 
 const ACTIVITY_EVENTS = 50;
-/** Two hours of two measures, for the chart of the drawer. */
 const ACTIVITY_SAMPLES = 240;
 
-/** A gateway, or a device with the gateway that reports it. */
 type ActivitySubject =
   | Readonly<{ kind: "gateway"; gateway: GatewayRecord }>
   | Readonly<{
@@ -35,7 +31,6 @@ type ActivitySubject =
       gateway: GatewayRecord | null;
     }>;
 
-/** Null for an id that the Organisation does not have. */
 export async function findDeviceSubject(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -55,10 +50,6 @@ export async function findDeviceSubject(
       };
 }
 
-/**
- * Asks the Actor of the shop for the measures of a device. Null when it does
- * not answer. A gateway measures nothing itself, so its answer is empty.
- */
 async function measured<Item>(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -75,7 +66,6 @@ async function measured<Item>(
     : ask(fleet, subject.device).catch((): null => null);
 }
 
-/** The newest changes and samples, for the Devices page. Null: no such device. */
 export async function readDeviceActivity(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -105,15 +95,10 @@ export async function readDeviceActivity(
 
 type DeviceWindow = Readonly<{
   subject: ActivitySubject;
-  /** The changes of the window, newest first. */
   events: readonly DeviceEventRecord[];
   measures: readonly DeviceMeasure[];
 }>;
 
-/**
- * The changes and the measures of one time window. `missing`: no such device.
- * `unavailable`: the Actor of the shop did not answer for the measures.
- */
 export async function readDeviceWindow(
   env: Env,
   scope: OrganisationExecutionScope,

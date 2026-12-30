@@ -1,5 +1,3 @@
-/* The picture of one product in a Kitchen list: a photo, or a gradient orb
-   when the product has no photo. */
 .product-thumb {
   --product-thumb-size: 30px;
   --product-thumb-radius: 7px;
@@ -10,7 +8,6 @@
   border-radius: var(--product-thumb-radius);
   background: var(--surface);
   object-fit: cover;
-  /* A photo paints over an inset shadow, so an outline draws its edge. */
   outline: 1px solid oklch(0 0 0 / 0.1);
   outline-offset: -1px;
 }

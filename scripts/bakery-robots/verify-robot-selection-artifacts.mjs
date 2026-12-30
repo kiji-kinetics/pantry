@@ -13,13 +13,6 @@ import { ROBOT_IDS } from "../../packages/bakery-model/src/bakery-robots.ts";
 import { parseRehearsalWorkcells } from "../../packages/production-simulation/src/recipes/bakery/production-workcells.ts";
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 
-// The native runner and the Wasm build run the same Rust source on two MuJoCo
-// 4.0.0 builds, so their first samples already differ by one or two ulps.
-// Since Refactor 16 step 5 (the stiff table top in every world), a transfer
-// grows that difference: to 1.1e-8 for the FANUC baseline and to 1.1e-6 for
-// the offset load (the FR10 loses its grasp); before step 5 it stayed below
-// 6.5e-10. A load that differs by 1 mm or 10 g moves the motion by 4.5e-5 or
-// more, so this bound still finds a request that the page changed.
 const MOTION_TOLERANCE = 1e-5;
 
 assert.equal(process.argv.length, 3, "Provide the browser evidence directory.");
@@ -70,11 +63,6 @@ for (const robot of ROBOT_IDS) {
     expected.events.map(eventStep),
   );
   assert.equal(actual.samples.length, expected.samples.length);
-  // A run that loses its grasp is chaotic once the clamp closes. On a Linux
-  // x86_64 runner the native build and the Wasm build of the FR10 offset load
-  // differ by 9.1e-4 from step 3128 of the grasp phase (CI, 2026-11-21); on
-  // macOS arm64 by 1.1e-6. Such a run must fail for the same reason at the
-  // same step, and its motion must agree up to the grasp phase.
   const lostGrasp =
     expected.outcome.kind === "failed" &&
     expected.outcome.reason === "lost-grasp";
@@ -240,7 +228,6 @@ function eventStep(event) {
   return `${event.step}:${event.kind}`;
 }
 
-/** The largest difference of the samples before `untilStep`. */
 function motionDifference(actualRecording, reference, untilStep = Infinity) {
   assert.equal(actualRecording.samples.length, reference.samples.length);
   let maximumDifference = 0;

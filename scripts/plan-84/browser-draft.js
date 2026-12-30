@@ -1,12 +1,4 @@
 async (page) => {
-  // Plan 84 Journey J3 in real browsers: two signed-in people on one recipe's
-  // shared draft, against a local Worker with its own D1, R2 and the built account
-  // Worker. The room, the revision store and the Worker's admission make each
-  // outcome here. The Worker journey `tests/e2e/bakery-workflow-draft.test.ts` also
-  // covers lost access and a refused apply.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-84/browser-draft.js \
-  //   --entry /workflow-draft-preview.html --artifacts output/acceptance/plan-84/j3-browser
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -59,7 +51,6 @@ async (page) => {
   const status = (target) =>
     target.getByRole("status", { name: "Draft status" }).textContent();
 
-  // 1. The owner opens the recipe, and the compiled recipe becomes revision 1.
   await signIn(page, "Owner");
   await openDraft(page);
   check(
@@ -69,10 +60,8 @@ async (page) => {
   );
   check("Apply waits for a change", await tool(page, "Apply").isDisabled());
 
-  // 2. A second person opens the same draft in another browser.
   const browser = page.context().browser();
   const otherContext = await browser.newContext();
-  // Offline mode does not cut an open WebSocket. This route can drop one for real.
   const sockets = [];
   let blocked = false;
   await otherContext.routeWebSocket(/\/bakery\/workflows\//u, (socket) => {
@@ -96,7 +85,6 @@ async (page) => {
     .filter({ hasText: "2 people on this draft" })
     .waitFor({ timeout: 15_000 });
 
-  // 3. An edit reaches the other page, with no reload.
   await step(page, "transfer-cup").click();
   await tool(page, "Add step").click();
   await step(page, "new-step").waitFor();
@@ -115,7 +103,6 @@ async (page) => {
   await page.screenshot({ path: `${ARTIFACTS}/01-owner-added.png` });
   await other.screenshot({ path: `${ARTIFACTS}/02-other-sees-it.png` });
 
-  // 4. An edit made without a connection arrives after the reconnect.
   blocked = true;
   for (const socket of sockets) await socket.close();
   await other
@@ -133,7 +120,6 @@ async (page) => {
     .waitFor({ timeout: 15_000 });
   check("the offline edit reached the owner", true);
 
-  // 5. A reload reads the same draft from the room.
   await page.reload();
   await openDraft(page);
   check(
@@ -149,7 +135,6 @@ async (page) => {
       .count()) === 1,
   );
 
-  // 6. The owner applies it. The Worker admits it, and both pages read revision 2.
   await tool(page, "Apply").click();
   const appliedStatus = page
     .getByRole("status", { name: "Draft status" })
@@ -178,7 +163,6 @@ async (page) => {
     revision.status(),
   );
 
-  // 7. A reload starts from the applied revision, with no change to apply.
   await page.reload();
   await openDraft(page);
   check(

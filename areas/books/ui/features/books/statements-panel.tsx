@@ -46,23 +46,6 @@ import {
   uploadStatement,
 } from "./requests";
 
-/*
- * The bank and card statements on the Close sheet (Plan 110 phase 7, part
- * 2). Each bank account and card has its check with **Upload the
- * statement** beside it; with none, **Add a bank account** or **Add a
- * card**. A file whose columns Pantry does not know asks for the map one
- * time in a flat step. **Show the lines** lists the statement with the
- * entry of each line; a line with no entry has **Add a receipt** and **No
- * receipt**, and a KOMOJU or GMO payout takes the fee of its statement.
- * Beside a card, an admin chooses its holder: Sous Chef asks the holder for
- * the receipt of a card line with no entry, and the admins for a bank line.
- * Each line that waits says whom Sous Chef asked and when, or why nobody
- * was asked.
- * Under the checks, **Upload a payroll file** posts the pay runs. The demo
- * shows the checks, the holder of each card and the lines that wait, with
- * no control that writes.
- */
-
 type Text = (typeof BOOKS_MESSAGES)["en"]["statements"];
 
 type Change =
@@ -101,18 +84,12 @@ type Answer =
 
 const WRITE = "statements";
 
-/** The state and the actions of the statements of one month. */
 export function useStatements(
   props: Readonly<{
     organisationId: string;
     month: string;
-    /** The books changed: the close reads again. */
     onChanged: () => void;
     changes: number;
-    /**
-     * The account whose lines show, or null. The workbook keeps it, so that
-     * a follow of another person opens the same lines (Plan 111).
-     */
     shown: string | null;
     show: (subAccountCode: string | null) => void;
   }>,
@@ -270,7 +247,6 @@ export function useStatements(
 
 export type Statements = ReturnType<typeof useStatements>;
 
-/** A file input behind a button. */
 function FileButton(
   props: Readonly<{
     label: string;
@@ -308,7 +284,6 @@ function FileButton(
 
 const CSV = ".csv,text/csv";
 
-/** The side of a bank or card check: the upload and the lines, or the add. */
 export function StatementSide(
   props: Readonly<{
     check: BooksMonthCloseCheck;
@@ -393,11 +368,6 @@ export function StatementSide(
   );
 }
 
-/**
- * What shows under the checks: the form of a new account, the map of a
- * file, the answer of the last upload, the lines of the account that is
- * shown, and the payroll upload.
- */
 export function StatementDetail(
   props: Readonly<{
     organisationId: string;
@@ -539,7 +509,6 @@ const COLUMN_FIELDS = [
   "balance",
 ] as const;
 
-/** The one-time map of a file whose columns Pantry does not know. */
 function ColumnsStep(
   props: Readonly<{ statements: Statements; text: Text }>,
 ): React.ReactNode {
@@ -637,7 +606,6 @@ function ColumnsStep(
   );
 }
 
-/** The lines of a statement with the entry of each, and the lines that wait. */
 function StatementLines(
   props: Readonly<{
     organisationId: string;
@@ -705,10 +673,6 @@ function StatementLines(
   );
 }
 
-/**
- * The key of a line's cells for the other people (Plan 111): its id. A key
- * carries no text and no amount.
- */
 const statementLineKey = (row: BooksStatementLine) => `statement:${row.lineId}`;
 
 function LinesGrid(
@@ -833,7 +797,6 @@ function LinesGrid(
   );
 }
 
-/** A line with no entry: the fee of a payout, or a receipt or "No receipt". */
 function WaitingLine(
   props: Readonly<{
     line: BooksStatementLine;
@@ -841,7 +804,6 @@ function WaitingLine(
     statements: Statements;
     text: Text;
     yen: (amount: number) => string;
-    /** The demo shows the line and its ask with no control. */
     live: boolean;
   }>,
 ): React.ReactNode {
@@ -925,7 +887,6 @@ function WaitingLine(
   );
 }
 
-/** Whom Sous Chef asked for the receipt of a line, or why nobody. */
 function askWords(ask: BooksReceiptAsk, text: Text): string {
   if (ask.kind === "not_asked") return text.notAsked(ask.reason, ask.name);
   return text.asked(
@@ -934,14 +895,8 @@ function askWords(ask: BooksReceiptAsk, text: Text): string {
   );
 }
 
-/** The payroll upload: the account of the net pay and the file. */
-/** The names of the providers whose payouts Books posts. */
 const PROVIDER_NAMES: Readonly<Record<string, string>> = { square: "Square" };
 
-/**
- * The bank account of each provider's payouts, for a shop with two or more
- * bank accounts: with none chosen, each payout waits for a person.
- */
 function PayoutBanks(
   props: Readonly<{
     statements: Statements;

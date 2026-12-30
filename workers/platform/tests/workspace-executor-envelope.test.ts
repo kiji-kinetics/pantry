@@ -6,13 +6,6 @@ import {
 } from "@kiji-kinetics/agent/workspace-executor-container";
 import { WORKSPACE_EXECUTOR_ATTACHMENT_ID } from "./workspace-executor-fixtures";
 
-/**
- * The envelope is the one contract the Worker and the container both have to
- * read identically. The Rust side has its own decoding tests; these pin the
- * framing this side produces, so a drift shows up here rather than as an opaque
- * container rejection.
- */
-
 const REQUEST: WorkspaceExecutorInspectionRequest = {
   schemaVersion: "workspace_executor_preparation.v1",
   preparationId: "preparation_1",
@@ -49,13 +42,11 @@ describe("workspace executor envelope", function envelopeSuite() {
     const json = new TextDecoder().decode(envelope.slice(8, 8 + jsonLength));
 
     expect(JSON.parse(json)).toEqual(REQUEST);
-    // The bytes follow the JSON verbatim: no base64, no re-encoding.
     expect(envelope.slice(8 + jsonLength)).toEqual(attachment);
     expect(envelope.byteLength).toBe(8 + jsonLength + attachment.byteLength);
   });
 
   it("carries bytes no JSON string could hold intact", function carriesBinary() {
-    // A lone surrogate and a NUL survive because they never become text.
     const attachment = new Uint8Array([0x00, 0xff, 0xed, 0xa0, 0x80, 0x1a]);
     const envelope = encodeWorkspaceExecutorEnvelope(REQUEST, attachment);
     const jsonLength = Number(

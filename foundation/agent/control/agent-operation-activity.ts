@@ -11,11 +11,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { CommerceExceptionInbox } from "@kiji-kinetics/control-api";
 
-/**
- * The commerce exceptions of an Organisation, which the agent operations
- * page shows beside its agents. Commerce reads them, and the Worker registers
- * the reader (`worker-ports.ts`).
- */
 export const commerceExceptionInbox = definePort<
   (env: Env, organisationId: OrganisationId) => Promise<CommerceExceptionInbox>
 >("commerce_exception_inbox");
@@ -68,7 +63,6 @@ async function readAgentOperationsWithActivityFromOrganisation(
   );
   return {
     ...operations,
-    // Activity is supplemental; unreadable legacy state must not hide agent configuration.
     activeCases: activeCases.ok ? activeCases.value : [],
     actionLedger: commerceActionLedger(activity),
     commerceExceptions,
@@ -93,11 +87,9 @@ function readRecentActionActivity(
 function commerceActionLedger(
   activity: RecentActionActivity,
 ): readonly ActionLedgerActivity[] {
-  // Activity is supplemental; unreadable legacy state must not hide the rest.
   return activity.ok ? activity.value.filter(isCommerceActivity) : [];
 }
 
-/** The commerce actions of the ledger alone, for a page that shows only them. */
 export async function readCommerceActionLedger(
   organisation: OrganisationActorStub,
   organisationId: OrganisationId,

@@ -85,8 +85,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     userId: userId.value,
   });
   if (authority === null) throw new Error("control authority unavailable");
-  // The agent's candidate carries the label of the Case evidence it read; the
-  // operator's revision joins that with what the operator wrote.
   const evidenceLabel = required(
     await FlowLabel.create([
       {
@@ -136,7 +134,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     state: "candidate",
   });
 
-  // An agent proposes and has no branch that decides.
   const accept = (
     revision: number,
     expectedRevision: number,
@@ -151,7 +148,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     ok: false,
     error: { code: "memory_reviewer_required" },
   });
-  // A proposal without a verifiable label is refused before any write.
   expect(
     await organisation.commandMemory({
       organisationId: ORGANISATION_ID,
@@ -164,8 +160,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     }),
   ).toEqual({ ok: false, error: { code: "memory_invalid" } });
 
-  // The operator corrects the candidate's wording. The agent's text stays in
-  // history as revised, under its own narrower label.
   const revise: MemoryCommand = {
     commandId: "memory_command_revise",
     expectedRevision: 1,
@@ -183,7 +177,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     ok: true,
     value: { revision: 2, headRevision: 2, state: "candidate" },
   });
-  // The stale view cannot accept, and the revised candidate cannot be accepted.
   expect(await send(OPERATOR, accept(1, 1), null)).toEqual({
     ok: false,
     error: { code: "memory_conflict" },
@@ -197,11 +190,9 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
   if (!accepted.ok) throw new Error(JSON.stringify(accepted.error));
   expect(accepted.value).toMatchObject({ revision: 2, state: "accepted" });
 
-  // Replace the Actor after publication and repeat the command: one decision.
   await evictDurableObject(organisation);
   const repeated = await send(OPERATOR, accept(2, 2), null);
   expect(repeated).toEqual(accepted);
-  // The same command identity cannot carry a different decision.
   const reusedIdentity: MemoryCommand = {
     commandId: accept(2, 2).commandId,
     expectedRevision: 2,
@@ -242,10 +233,8 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
       commandId: accept(2, 2).commandId,
     },
   });
-  // Each revision keeps the restrictions it was written under.
   expect(candidate?.flowLabel.digest).toBe(evidenceLabel.digest);
   expect(current?.flowLabel.digest).toBe(revisedLabel.digest);
-  // A label altered at rest or in transit fails verification as a whole.
   expect(
     await restoreSerializedMemory(ORGANISATION_ID, {
       ...read.value[0],
@@ -256,7 +245,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     }),
   ).toBeNull();
 
-  // Revocation keeps the acceptance it withdraws, across another replacement.
   const revoke: MemoryCommand = {
     commandId: "memory_command_revoke",
     expectedRevision: 2,
@@ -278,7 +266,6 @@ async function memoryCommandJourney({ task }: TestContext): Promise<void> {
     revocation: { commandId: revoke.commandId },
   });
 
-  // Another organisation's identity reaches nothing through this Actor.
   expect(
     await organisation.readMemories({ organisationId: OTHER_ORGANISATION_ID }),
   ).toMatchObject({ ok: false });

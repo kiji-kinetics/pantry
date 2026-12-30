@@ -5,16 +5,6 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import { cardDeliveryIds } from "./card-delivery-ids";
 
-/**
- * The card of one bake run in its proposal's Slack thread (Plan 24 S6). The
- * card shows the run's state, each task with its dispatch and the
- * controller's receipt, the one hold that a person settles, each settlement
- * and the over-bake risk. While the run runs or holds, the card has a Pause
- * button: the click goes through the same check as the Bakes page, and it
- * only stops the next dispatch and pauses the cobots. No Slack click moves a
- * cobot; a person resumes, settles and stops on the Bakes page.
- */
-
 export const BAKE_RUN_CARD = cardDeliveryIds("bake_run");
 export const SLACK_BAKE_RUN_PAUSE_ACTION = "bake_run_pause";
 
@@ -57,7 +47,6 @@ function pausable(record: RunRecord): boolean {
   );
 }
 
-/** The card's subject keeps the run's mode, so its first post knows it. */
 function subjectOf(record: RunRecord): string {
   return `${record.runId}.${record.mode}`;
 }
@@ -73,7 +62,6 @@ export function bakeRunCardUpdate(record: RunRecord, revision: number): string {
   );
 }
 
-/** The run of a card that shows the Pause button, or null. */
 export function bakeRunPauseTarget(deliveryId: string): string | null {
   if (!BAKE_RUN_CARD.isCard(deliveryId)) return null;
   const notice = BAKE_RUN_CARD.noticeOfUpdate(deliveryId);
@@ -127,7 +115,6 @@ export function bakeRunCardText(record: RunRecord): string {
   return lines.join("\n");
 }
 
-/** The one Slack message of the over-bake risk, in the proposal's thread. */
 export function bakeRunOverBakeText(
   record: RunRecord,
   risk: NonNullable<RunRecord["unloadRisk"]>,

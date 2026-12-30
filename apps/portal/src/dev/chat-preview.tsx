@@ -22,14 +22,9 @@ const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Chat preview is development-only.");
 installChatPreviewFetch();
-// With `?organisation=<id>` the chat uses the control routes of the Worker
-// behind this server, under the browser's own session; the sample store
-// answers only the preview Organisation. A browser journey drives it that way.
 const organisationId =
   new URL(window.location.href).searchParams.get("organisation") ??
   "organisation_chat_preview";
-// Two organisations, so the workspace menu shows the current one's
-// workspaces and one row for the other.
 const PREVIEW_WORKSPACES = [
   {
     organisationHandle: "nuki",
@@ -67,14 +62,10 @@ function previewLogout(): Promise<void> {
   return Promise.resolve();
 }
 function openPreviewRequests(): void {}
-// What the full frame shows in a shop: the usage ring, the waiting requests
-// and the counts beside Knowledge and Access.
 const PREVIEW_ATTENTION = {
   knowledge: { count: 3, label: "3 to review" },
   access: { count: 2, label: "2 permission requests waiting" },
 };
-// The frame follows the address, as in the Portal: a page link, a product
-// tab or the search marks the page that it opened.
 function previewPage(pathname: string): WorkspaceDetailPage {
   const route = readPortalRoute(pathname);
   return route.kind !== "workspace" || route.destination.page === "chat"

@@ -24,27 +24,17 @@ type Merchant<Client> = Readonly<{
   integrationAccountId: IntegrationAccountId;
 }>;
 
-/**
- * The merchant of the Organisation for one step of an operation (FND-12),
- * reached for the one who acts: Commerce names that person on each receipt.
- * Null: the Organisation has no merchant, or Commerce is not configured.
- */
 export function operationMerchant(
   context: StepContext,
 ): Promise<Merchant<CommerceAdminClient> | null> {
   return merchantOf(context, createCommerceClient);
 }
 
-/** The merchant with its records of now: stock, products and recipes. */
 export type OperationShop = Readonly<{
   merchant: Merchant<CommerceAdminClient>;
   snapshot: CommerceStockSnapshot;
 }>;
 
-/**
- * The shop for the run of an operation. Null: the Organisation has no
- * merchant, or Commerce gave no records of this merchant. Nothing changed.
- */
 export async function operationShop(
   context: StepContext,
 ): Promise<OperationShop | null> {
@@ -57,14 +47,12 @@ export async function operationShop(
     : null;
 }
 
-/** The shop for a card. An error: a card with no read shows nothing. */
 export async function cardShop(context: StepContext): Promise<OperationShop> {
   const shop = await operationShop(context);
   if (shop === null) throw new Error("Commerce gave no records of the shop");
   return shop;
 }
 
-/** The same merchant through the entity plane: its lists and its records. */
 export function operationEntityPlane(
   context: StepContext,
 ): Promise<Merchant<CommerceEntityPlaneClient> | null> {
@@ -98,11 +86,6 @@ async function merchantOf<Client>(
       };
 }
 
-/**
- * The lists of the shop (purchase requests, production requests) for one step
- * of an operation, reached for the one who acts. Null: Commerce is not
- * configured.
- */
 export function operationListClient({
   env,
   scope,

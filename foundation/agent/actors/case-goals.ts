@@ -69,15 +69,8 @@ export type GoalAdmission = {
   readonly admittedRevision: number;
 };
 
-/** A goal call of the Case Actor: its value, or a refusal with a code. */
 type CaseGoalResult<T> = Result<T, { readonly code: string }>;
 
-/**
- * The RPC methods of the Case Actor that a Session calls for the goal of its
- * Case. Each method parses its own request. `CaseActor` of the conversation
- * module implements this interface; this module is below it, so a Session
- * names the interface and not the class.
- */
 export interface CaseGoalRpc {
   readGoal(raw: unknown): Promise<CaseGoalResult<CaseGoalSnapshot>>;
   admitGoalOperation(raw: unknown): Promise<CaseGoalResult<GoalAdmission>>;
@@ -197,7 +190,6 @@ export function bindCaseGoalExecution(
       ? current.value
       : parseSnapshot(parseJsonOrNull(enrolled.snapshot));
   if (snapshot === null) return failure("goal_storage_corrupt");
-  // A previously untracked request must not bypass a later goal's controls.
   if (snapshot.kind === "none" && snapshot.revision !== current.value.revision)
     return failure("goal_request_replaced");
   if (enrolled === undefined) {
@@ -221,7 +213,6 @@ export function closeCaseGoalExecution(
 ): GoalResult<CaseGoalSnapshot> {
   const current = readCaseGoal(sql, request);
   if (!current.ok) return current;
-  // Retain the closed identity so a delayed bind cannot reopen the turn.
   sql.exec(
     "INSERT INTO case_goal_execution VALUES (?, 'closed', NULL) ON CONFLICT (execution_id) DO UPDATE SET state = 'closed', snapshot = NULL",
     request.executionId,
@@ -458,7 +449,6 @@ export function acceptCaseGoalUsage(
     JSON.stringify(settled),
     operation.operationId,
   );
-  // Late results update their original goal without invalidating a replacement's revision.
   if (
     current.value.kind === "present" &&
     current.value.goal.goalId === goal.goalId

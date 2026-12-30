@@ -85,7 +85,6 @@ const OPERATION_MESSAGES = defineMessages({
   },
 });
 
-/** An approval that waits for a decision, shown open in the chat. */
 export function ChatApprovalTrace(props: {
   readonly approval: ChatApproval;
   readonly inherited: boolean;
@@ -98,7 +97,6 @@ export function ChatApprovalTrace(props: {
   );
 }
 
-/** One approval as a row that opens to its facts. */
 export function ChatApprovalRow({
   approval,
   inherited,
@@ -156,7 +154,6 @@ export function ChatApprovalRow({
   );
 }
 
-/** A receipt whose outcome needs attention, shown open in the chat. */
 export function ChatReceiptTrace(props: {
   readonly receipt: ChatReceiptReference;
 }): React.ReactNode {
@@ -168,10 +165,6 @@ export function ChatReceiptTrace(props: {
   );
 }
 
-/**
- * One receipt as a row that opens to its summary. A failed or unknown outcome
- * opens at once and shows the receipt, to reconcile the action.
- */
 export function ChatReceiptRow({
   receipt,
 }: {
@@ -208,7 +201,6 @@ export function ChatReceiptRow({
   );
 }
 
-/** A failed or unknown outcome stays in view until someone deals with it. */
 export function receiptNeedsAttention(receipt: ChatReceiptReference): boolean {
   return (
     receipt.state === "failed" || receipt.state === "reconciliation_required"

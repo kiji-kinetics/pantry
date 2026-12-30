@@ -30,9 +30,7 @@ const SYNC_RETRY_LIMIT = 3;
 const HISTORY_LIMIT = 100;
 
 type HistoryEntry = Readonly<{
-  /** Cell overrides that restore the replica to the state before this step. */
   inverse: readonly CostsSheetCellChange[];
-  /** Keystroke edits inside one focused cell share a key and join one step. */
   mergeKey: string | null;
 }>;
 
@@ -63,10 +61,6 @@ export const INITIAL_COSTS_SHEET_VIEW: CostsSheetView = {
   canRedo: false,
 };
 
-/**
- * Plan 86 Phase 3: multiplayer Yjs + Figma-style presence client for an
- * Organisation's Costs & margins workbook.
- */
 export class CostsSheetClient {
   readonly #client: DocumentClient<
     CostsSheetDoc,
@@ -90,11 +84,6 @@ export class CostsSheetClient {
     initialSheet: CostsSheetTab,
     surface: HTMLElement,
     notify: (view: CostsSheetView) => void,
-    /**
-     * Kitchen saved a cost outside the sheet, such as the lot cost of a
-     * confirmed bill, or the socket opened again and a frame may be lost:
-     * the page reads its costs again.
-     */
     changed: () => void,
   ) {
     this.#selection = { sheet: initialSheet, cellKey: null };
@@ -216,7 +205,6 @@ export class CostsSheetClient {
     this.#client.emit();
   }
 
-  /** Only an editor's selection shows; a reader is viewing. */
   #presence(): CostsSheetSelection | null {
     return this.#client.access === "edit" ? this.#selection : null;
   }
@@ -417,7 +405,6 @@ function failureRecovery(code: CostsSheetFailureCode): "retry" | "none" {
   }
 }
 
-/** Why the workbook paused, in the Portal's language when it paused. */
 function failureMessage(code: CostsSheetFailureCode): string {
   const words = COSTS_MESSAGES[portalLanguage()].sync;
   switch (code) {

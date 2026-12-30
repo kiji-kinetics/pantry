@@ -206,6 +206,12 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   named limit. Pass time and randomness in. Add no dependency if short own code
   does the job ([ENG-02](docs/specs/engineering/02-code-and-repository.md), "Dependencies
   and explicit limits").
+- **No explanatory comment.** Names and types say what the code does. Put a
+  reason in the spec or in the commit message. A comment is only a tool
+  directive: `@ts-expect-error` with its reason, `eslint-disable`,
+  `prettier-ignore`, a `@public` tag with its reader, `// SAFETY:` in Rust, or
+  the header of a generated file. `crates/bakery-native` keeps its comments:
+  the physics bundle pins its source.
 - **Contracts.** A contract is a TypeBox schema with `Value` checks in its
   package. Convert a raw D1 row or request body into a domain type at the boundary.
 - **Information flow** (`pnpm lint:ifc-boundaries`). Content from a source

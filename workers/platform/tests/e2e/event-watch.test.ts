@@ -1,17 +1,3 @@
-// "Tell me when …" (FND-12). A person asks the agent to watch for an event, and
-// Pantry wakes that chat when it happens: the agent gets one turn, reads the
-// record with its own tools and tells the person. Nothing polls.
-//
-// In the Portal the owner watches the alarms of the devices with one wake a
-// day, and the administrator waits for the end of the fridge alarm, one time.
-// The fridge gets warm, the freezer fails and the fridge cools again. Then a
-// buyer's card is declined, a robot check ends and a colleague answers a step
-// that waits. A person who lost the role of the page hears nothing, a watch
-// that the person ended stays silent, and an event that comes two times wakes
-// a chat one time.
-//
-// In Slack a direct message gets one turn for each event from one watch, and a
-// channel that other people read gets no watch.
 import { env, runInDurableObject } from "cloudflare:test";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -100,7 +86,6 @@ it(
       });
       return { ...asked, watchId: watchIdOf(asked.answer) };
     };
-    /** The turn that a wake of this watch starts, with the read it does. */
     const wakeOf = (
       watchId: string,
       tool: string,
@@ -114,7 +99,6 @@ it(
       });
     const lastDay = aroundNow();
 
-    // The questions find the tool, and it is not in the first request.
     const cleared = await watch(
       admin,
       "Tell me when the fridge alarm clears.",
@@ -127,7 +111,6 @@ it(
       "Let me know if a machine has a problem, at most one time a day.",
       { event: "device_alarm.opened", maxPerDay: 1 },
     );
-    // A record that is not there gets no watch: it would stay silent.
     const unknown = await agent.ask(fixture, owner, {
       question: "Tell me when the alarm of the old oven clears.",
       tool: WATCH,
@@ -135,8 +118,6 @@ it(
     });
     expect(unknown.text).toContain("No such record is there");
 
-    // 1. The fridge gets warm. The owner's chat gets one turn, and the agent
-    //    reads the alarm itself. The chat shows a note, not the input.
     const alarmTurn = wakeOf(opened.watchId, ALARMS, {
       deviceId: units.fridgeId,
       ...lastDay,
@@ -148,8 +129,6 @@ it(
       "An alarm of a device opened. This chat watches for it.",
     );
 
-    // 2. The freezer fails on the same day. The limit is one wake, so the chat
-    //    stays silent. The list says so to its person, and to nobody else.
     await units.report("freezer", "fault", -6);
     const watches = async (person: Member) => {
       const read = await readOnPage(person, "event_watches.read", {});
@@ -164,8 +143,6 @@ it(
     ]);
     expect(await watches(viewer)).toEqual([]);
 
-    // 3. The fridge cools. The administrator hears it one time, and the watch
-    //    has ended: the next alarm of the fridge wakes nobody.
     const clearedTurn = wakeOf(cleared.watchId, ALARMS, {
       deviceId: units.fridgeId,
       ...lastDay,
@@ -177,8 +154,6 @@ it(
     await units.report("fridge", "fault", 12.4);
     await units.report("fridge", "ok", 4.1);
 
-    // 4. A buyer's card is declined. The feed comes two times, and the chat
-    //    gets one turn. After the person ends the watch, it gets none.
     const payment = await watch(owner, "Warn me if a card payment fails.", {
       event: "payment.declined",
     });
@@ -194,7 +169,6 @@ it(
       expect.stringContaining(declined),
     ]);
 
-    // 5. A robot check of the server ends.
     const jobId = await runningRobotCheck(scope, owner);
     const check = await watch(owner, "終わったら教えて", {
       event: "physics_job.ended",
@@ -207,9 +181,6 @@ it(
     await wakes(owner, check.conversationId, 1);
     expect(checkTurn.outcome().text).toContain(jobId);
 
-    // 6. A step of the administrator's agent waits. The owner's chat hears the
-    //    answer, and the chat that asked for the step hears it one time, as
-    //    the end of its card.
     const made = await operate(
       fixture,
       owner,
@@ -263,8 +234,6 @@ it(
       .poll(async () => (await notesOf(admin, stage.conversationId)).at(-1))
       .toBe("The approval card was approved, and the change is applied.");
 
-    // 7. The administrator becomes a viewer, who does not see the alarms. The
-    //    watch of the administrator says nothing, and the owner's watch does.
     const alarmsOfAdmin = await watch(
       admin,
       "Tell me about each alarm that opens.",
@@ -281,7 +250,6 @@ it(
     });
     expect(stop.found.slice(0, 3)).toContain("event_watch_stop");
     expect(stop.answer).toMatchObject({ kind: "event_watch_stopped" });
-    // The watch of another person is no watch for this person.
     const notOwn = await agent.askIn(fixture, owner, payment.conversationId, {
       question: "Stop the watch of my colleague.",
       search: "event_watch_stop",
@@ -299,7 +267,6 @@ it(
     await wakes(owner, alarmsOfOwner.conversationId, 1);
     await units.close();
 
-    // Each chat has its one turn, and no more.
     const silent = {
       cleared: await wakeInputs(admin, cleared.conversationId),
       opened: await wakeInputs(owner, opened.conversationId),
@@ -313,7 +280,6 @@ it(
       ),
     ).toEqual({ cleared: 1, opened: 1, payment: 1, ownStep: 0, lostRole: 0 });
 
-    // A day after its end the daily pass deletes a watch. One that runs stays.
     await runOrganisationDailyPass({
       env,
       scope,
@@ -417,7 +383,6 @@ it(
       expect(turn.outcome().text).toContain(declined);
       seen.push(declined);
     }
-    // The same feed again starts no turn, in the message or in the channel.
     await drainCommerceFeed(ORGANISATION_ID);
     await answers(DM_CHANNEL_ID, 3);
     await answers(CHANNEL_ID, 1);
@@ -430,7 +395,6 @@ it(
   },
 );
 
-/** A window for a read of what happened today. */
 function aroundNow() {
   const now = Date.now();
   return {
@@ -456,7 +420,6 @@ function viewOf(body: unknown): unknown {
   return isRecord(body) && "view" in body ? body.view : body;
 }
 
-/** The inputs of the turns that a watch started in a chat. */
 async function wakeInputs(
   person: Member,
   chat: ConversationId,
@@ -474,7 +437,6 @@ function wakesIn(
   );
 }
 
-/** Waits until the chat has this many wakes, each with its answer. */
 async function wakes(
   person: Member,
   chat: ConversationId,
@@ -495,7 +457,6 @@ async function wakes(
     .toEqual([count, "ready", "assistant"]);
 }
 
-/** The notes that the chat shows in place of the inputs that Pantry wrote. */
 async function notesOf(
   person: Member,
   chat: ConversationId,
@@ -532,7 +493,6 @@ async function storedWatches(
 
 type Scope = Awaited<ReturnType<typeof requireOrganisationExecutionScope>>;
 
-/** A robot check that runs on the server, with the Actor that follows it. */
 async function runningRobotCheck(scope: Scope, owner: Member): Promise<string> {
   const jobId = `job_${crypto.randomUUID().replaceAll("-", "")}`;
   const now = Date.now();
@@ -552,7 +512,6 @@ async function runningRobotCheck(scope: Scope, owner: Member): Promise<string> {
   return jobId;
 }
 
-/** The check ends, and the Actor of the job finds that at its next step. */
 async function robotCheckEnds(scope: Scope, jobId: string): Promise<void> {
   await endSimulationJob(
     scope,

@@ -1,10 +1,3 @@
-// Plan 24, hand bakes: a shop with no gateway, no oven and no cobot. An admin
-// sets a level that names no kitchen, a sale lowers the counter stock, and a
-// person records the bake, corrects it and undoes it through the Portal's
-// routes. The real commerce engine holds the stock; the Organisation Actor
-// runs each command. The only fault is a connection to Commerce that loses
-// answers after Commerce made the change. The model is a fake that only
-// answers.
 import { http } from "msw";
 import { expect, it } from "vitest";
 import {
@@ -63,7 +56,6 @@ import { providerClient } from "./pi-sdk-effect-support";
 const TRAY = 12;
 const LEVEL = 48;
 
-/** The day of a shop with a hand level of 48. */
 const HAND_DAY: Readonly<{
   openingStock: number;
   events: readonly DayEvent[];
@@ -111,8 +103,6 @@ it(
     };
     const artifact: Artifact = { day: HAND_DAY };
 
-    // 1. The shop has no gateway, so it has no kitchen. An admin sets a hand
-    //    level. A level with a workflow and no kitchen is not a level.
     const opening = await board();
     expect(opening.kitchenLocations).toEqual([]);
     const { inventoryItemId } = productOf(opening);
@@ -139,9 +129,6 @@ it(
       recipe: null,
     });
 
-    // 2. A sale takes the stock far below the level. The board asks for whole
-    //    trays, and no proposal opens: a person reads the number. An agent or
-    //    a person cannot propose a robot bake of it.
     await shop.runUntil("low");
     const low = await board();
     expect(low.levels[0]).toMatchObject({
@@ -163,7 +150,6 @@ it(
       error: { code: "bake_level_by_hand" },
     });
 
-    // 3. A viewer reads the number and is refused the record, with the reason.
     const viewerBoard = await readBoard(organisationId, viewer.session);
     expect(viewerBoard.levels[0]?.toBakePieces).toBe(48);
     expect(viewerBoard.access.mayDecide).toBe(false);
@@ -180,7 +166,6 @@ it(
       error: "bake_role_insufficient",
       message: expect.stringContaining("operator"),
     });
-    // The command checks the role itself, for a caller that is not the page.
     expect(
       await fixture.organisation.runBakeCommand({
         organisationId,
@@ -198,9 +183,6 @@ it(
     expect((await board()).handRecords).toEqual([]);
     expect(await stock()).toBe(6);
 
-    // 4. An operator records 48. Commerce makes the change, and its answer is
-    //    lost. Nobody knows, so the record is not "recorded". The same request
-    //    again gives ONE increase. A second bake waits until then.
     const restore = await loseCommerceAnswers(fixture.organisation);
     const lost = await hand(operator, first, baked);
     expect(lost.status, JSON.stringify(lost.body)).toBe(409);
@@ -241,8 +223,6 @@ it(
     expect((await board()).proposals).toEqual([]);
     expect(await wasted(organisationId, author.session)).toEqual([0, 0]);
 
-    // 5. Two pieces broke. The correction lowers the stock by 2, and Plan vs
-    //    actuals shows 2 wasted of 48 made, in both windows.
     const corrected = await hand(operator, first, {
       action: "correct",
       revision: 1,
@@ -259,8 +239,6 @@ it(
     expect(await wasted(organisationId, author.session)).toEqual([2, 2]);
     expect(await produced(organisationId, author.session)).toBe(48);
 
-    // The same correction again changes nothing. A correction from a page
-    // that read the first revision is refused, and it changes nothing.
     expect(
       (
         await hand(operator, first, {
@@ -296,8 +274,6 @@ it(
       });
     expect(await stock()).toBe(52);
 
-    // 6. Ten pieces sell. A count that takes them back is refused with the
-    //    reason: the record keeps its count and the stock does not change.
     await shop.runUntil("sold");
     expect(await stock()).toBe(42);
     const sold = await hand(operator, first, {
@@ -325,9 +301,6 @@ it(
     expect(await stock()).toBe(42);
     expect(await wasted(organisationId, author.session)).toEqual([2, 2]);
 
-    // 7. The counter has the pieces again. The undo takes 46 out and removes
-    //    the waste, also when its answer is lost. A second undo changes
-    //    nothing.
     await shop.runUntil("restocked");
     expect(await stock()).toBe(62);
     const faultOnUndo = await loseCommerceAnswers(fixture.organisation);
@@ -367,9 +340,6 @@ it(
       { kind: "decrease", pieces: 46 },
     ]);
 
-    // 8. The product gets a robot level. A fall opens a proposal, and then a
-    //    hand bake is refused: decide the proposal first. After a rejection a
-    //    person may bake it by hand.
     await applyFinancierWorkflow(organisationId, author.session);
     await reconcileFeed();
     const robot = await putLevel(organisationId, author.session, {
@@ -408,9 +378,6 @@ it(
     expect((await hand(operator, robotHand, oneTray)).status).toBe(200);
     expect(await stock()).toBe(18);
 
-    // 9. Another tablet has not read that bake yet, and a person presses Baked
-    //    there. It is the same bake: the stock rises one time. Two presses at
-    //    the same time are one bake too. A minute later it is another bake.
     const fromTablet = await hand(author, handRecordId(), oneTray);
     expect(fromTablet.status).toBe(409);
     expect(fromTablet.body).toMatchObject({
@@ -425,7 +392,6 @@ it(
     ]);
     expect(presses.map(({ status }) => status).sort()).toEqual([200, 409]);
     expect(await stock()).toBe(26);
-    // A late count of the old bake keeps no new bake away.
     for (const record of (await board()).handRecords)
       if (record.state === "recorded")
         await agePress(organisationId, record.recordId);
@@ -494,8 +460,6 @@ it(
       await readBoard(organisationId, author.session),
     ).inventoryItemId;
 
-    // 1. The agent asks for a hand level, which the admin who asked confirms
-    //    on its card.
     const levelChat = await chatThrough(fixture, reviewer, "HANDLEVEL");
     expect((await readBoard(organisationId, reviewer.session)).levels).toEqual(
       [],
@@ -508,7 +472,6 @@ it(
       (await readBoard(organisationId, reviewer.session)).levels[0],
     ).toMatchObject({ workflowId: null, toBakePieces: 48 });
 
-    // 2. The agent reads the number that the page shows.
     await chatThrough(fixture, reviewer, "READHAND");
     const read = toolValue(lastOutput(journey, "READHAND"));
     expect(read).toMatchObject({
@@ -516,9 +479,6 @@ it(
       handRecords: [],
     });
 
-    // 3. The agent asks for the record with the operation `hand_bake.record`
-    //    (FND-12). Nothing changes before the card. The card names the
-    //    product of the level and both counts.
     const chat = await chatDirect(fixture, reviewer, "BAKED");
     expect(lastOutput(journey, "BAKED")).toContain("operation_staged");
     const [card, ...otherCards] = await waitingOperations(fixture, reviewer);
@@ -537,8 +497,6 @@ it(
     });
     expect(await stock()).toBe(6);
 
-    // 4. Another person cannot answer the card, and neither can the person
-    //    who asked, once their role is viewer. The stock does not change.
     const byViewer = await decideOperation(fixture, viewer, card, "allow");
     expect(byViewer.status).toBe(404);
     await setRole(organisationId, reviewer, "viewer");
@@ -549,10 +507,6 @@ it(
       (await readBoard(organisationId, reviewer.session)).handRecords,
     ).toEqual([]);
 
-    // 5. With the role again, the person allows it. The answer of Commerce
-    //    is lost: the card does not say that nothing changed. The person asks
-    //    again in the same chat: Pantry finishes the first bake with its
-    //    first key, and the stock has ONE increase.
     await setRole(organisationId, reviewer, "admin");
     const fault = await loseCommerceAnswers(fixture.organisation);
     const lost = await decideOperation(fixture, reviewer, card, "allow");
@@ -620,7 +574,6 @@ function handRecordId(): string {
   return `hand_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
 
-/** Makes a press 61 seconds older, as if the person waited a minute. */
 async function agePress(
   organisationId: string,
   recordId: string,
@@ -649,7 +602,6 @@ function act(
   );
 }
 
-/** The stock that Commerce can sell from the counter now. */
 async function counterStock(merchantId: string): Promise<number> {
   const snapshot = await required(
     providerClient().readStockSnapshot(merchantId),
@@ -662,7 +614,6 @@ async function counterStock(merchantId: string): Promise<number> {
   return position.balance.available.amount;
 }
 
-/** Each change that Commerce made for one hand record, in order. */
 async function changesOf(merchantId: string, recordId: string) {
   const snapshot = await required(
     providerClient().readStockSnapshot(merchantId),
@@ -697,7 +648,6 @@ async function planVsActuals(
   return row;
 }
 
-/** The wasted units of the financier in both windows of Plan vs actuals. */
 async function wasted(
   organisationId: string,
   session: IssuedControlSession,

@@ -115,7 +115,6 @@ export function parseMenuSnapshot(value: unknown): MenuDraftSnapshot | null {
     ? parseOptionGroups(value.optionGroups)
     : [];
   if (optionGroups === null) return null;
-  // The key order of `MenuDraftDoc.read`, so that two reads compare as JSON.
   return {
     title: value.title,
     ...(named && isMenuLanguage(value.sourceLanguage)
@@ -128,7 +127,6 @@ export function parseMenuSnapshot(value: unknown): MenuDraftSnapshot | null {
   };
 }
 
-/** Plan 108: the option groups, in the key order of `MenuDraftDoc.read`. */
 function parseOptionGroups(value: unknown): readonly MenuOptionGroup[] | null {
   if (!Array.isArray(value)) return null;
   const groups: MenuOptionGroup[] = [];
@@ -150,7 +148,6 @@ function parseOptionGroups(value: unknown): readonly MenuOptionGroup[] | null {
       const optionTranslations = isRecord(option)
         ? parseMenuTranslationsJson(option.translations, ["name"])
         : null;
-      // Phase 3: the stock effect, when the option has one in the draft.
       const stock =
         isRecord(option) && Object.hasOwn(option, "stock")
           ? parseOptionStock(option.stock)

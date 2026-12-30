@@ -1,8 +1,3 @@
-// Plan 78 step 2: the food-service records that packages/commerce-client
-// reads in src/food-service.ts. Each schema follows its hand-written reader:
-// the readers keep the fields they know and drop the rest, write each
-// timestamp as `Date.toISOString` writes it, and check that a resource's
-// provenance names the resource itself.
 import { Type, type Static, type TSchema } from "typebox";
 import {
   NonNegativeInteger,
@@ -49,7 +44,6 @@ import {
 
 const text = normalizedTextSchema;
 
-/** `timestamp`: RFC 3339 text, written as `new Date(value).toISOString()`. */
 const timestampSchema = Type.Codec(
   Type.Refine(text, isRfc3339Timestamp, timestampError),
 )
@@ -76,7 +70,6 @@ function sameText(value: string): string {
   return value;
 }
 
-/** A contracts type whose rules this schema writes. */
 function As<T>(schema: TSchema) {
   return Type.Unsafe<T>(schema);
 }
@@ -200,7 +193,6 @@ const commandBase = {
 
 const commandBaseSchema = ReadonlyOpenObject(commandBase);
 
-/** A command: the base fields and its own, read as `command` and `base`. */
 function foodServiceCommand<Properties extends Record<string, TSchema>>(
   properties: Properties,
 ) {
@@ -224,7 +216,6 @@ const modifierOptionInputSchema = ReadonlyOpenObject({
   name: text,
   priceDelta: moneySchema,
   requirementAdjustments: ImmutableArray(adjustmentSchema),
-  /** Plan 103: the option's name in other languages. */
   translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierOptionInput = Static<typeof modifierOptionInputSchema>;
@@ -235,7 +226,6 @@ const modifierGroupRevisionInputSchema = ReadonlyOpenObject({
   minimumSelections: NonNegativeInteger,
   maximumSelections: PositiveInteger,
   options: ImmutableArray(modifierOptionInputSchema),
-  /** Plan 103: the group's name in other languages. */
   translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevisionInput = Static<
@@ -245,10 +235,6 @@ export type ModifierGroupRevisionInput = Static<
 const createModifierGroupRevisionCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.create-modifier-group-revision.v1"),
   modifierGroupRevision: modifierGroupRevisionInputSchema,
-  /**
-   * Plan 108: the latest revision that a new revision replaces; absent for a
-   * new group. A menu shows the revision that it pins.
-   */
   expectedRevision: Type.Optional(PositiveInteger),
 });
 export type CreateModifierGroupRevisionCommand = Static<
@@ -260,20 +246,11 @@ export const recipeRevisionInputSchema = ReadonlyOpenObject({
   name: text,
   inputs: ImmutableArray(requirementSchema),
   output: recipeOutputSchema,
-  /**
-   * The steps of the new revision. Without it, the new revision keeps the
-   * steps of the revision before it; an empty list removes them.
-   */
   method: Type.Optional(
     ImmutableArray(recipeStepSchema, {
       maxItems: RECIPE_METHOD_LIMITS.steps,
     }),
   ),
-  /**
-   * The set that the new revision is a flavour of. Without it, the new
-   * revision keeps the set of the revision before it; null takes the recipe
-   * out of its set.
-   */
   flavour: Type.Optional(Type.Union([recipeFlavourSchema, Type.Null()])),
 });
 export type RecipeRevisionInput = Static<typeof recipeRevisionInputSchema>;
@@ -323,10 +300,6 @@ const menuEntryInputSchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroupRevisions: ImmutableArray(modifierGroupReferenceSchema),
-  /**
-   * Plan 103: the item's name and description on this menu, in the menu's
-   * source language. Without them a buyer sees the product's title.
-   */
   name: Type.Optional(text),
   description: Type.Optional(Type.String()),
   translations: Type.Optional(menuEntryTranslationsSchema),
@@ -341,17 +314,12 @@ const menuInputSchema = ReadonlyOpenObject({
   validity: menuValiditySchema,
   sections: ImmutableArray(menuSectionInputSchema),
   entries: ImmutableArray(menuEntryInputSchema),
-  /** Plan 103: the language of the names, and the translation languages. */
   sourceLanguage: Type.Optional(menuLanguageSchema),
   languages: Type.Optional(menuLanguagesSchema),
   translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuInput = Static<typeof menuInputSchema>;
 
-/**
- * Publishes a menu, or replaces the published menu of that id: a replacement
- * names the revision it replaces and becomes the next revision.
- */
 const publishMenuCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.publish-menu.v1"),
   menu: menuInputSchema,
@@ -359,10 +327,6 @@ const publishMenuCommandSchema = foodServiceCommand({
 });
 export type PublishMenuCommand = Static<typeof publishMenuCommandSchema>;
 
-/**
- * Marks one variant sold out at one location until the shop's next midnight,
- * or clears the mark. It holds on every menu of that location.
- */
 const markSoldOutCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.mark-sold-out.v1"),
   locationId: text,
@@ -374,10 +338,6 @@ const markSoldOutCommandSchema = foodServiceCommand({
 });
 export type MarkSoldOutCommand = Static<typeof markSoldOutCommandSchema>;
 
-/**
- * One customer asked for a product that is off sale at a location (Plan 106),
- * or the person who recorded the ask takes it back. It holds no customer data.
- */
 const recordSellOutAskCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.record-sell-out-ask.v1"),
   ask: Type.Union([
@@ -481,7 +441,6 @@ function provenanceSchema<Kind extends FoodServiceResourceType>(kind: Kind) {
   });
 }
 
-/** `parseProvenance`: the provenance names this resource and revision. */
 function namedResource<Resource>(idField: string, schema: TSchema) {
   return As<Resource>(
     Type.Refine(schema, namesItself.bind(null, idField), provenanceMismatch),
@@ -767,7 +726,6 @@ export type CommerceFoodServiceSnapshotV1 = Static<
   typeof commerceFoodServiceSnapshotV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCompleteProductionBatchCommand = wireRecordParser(
   completeProductionBatchCommandSchema,
 );

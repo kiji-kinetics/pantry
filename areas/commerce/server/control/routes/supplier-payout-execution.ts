@@ -23,16 +23,6 @@ import {
 import type { CommerceActionPath } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Executing an approved supplier payout through the governed action path.
- *
- * The action ledger decides that a person approved this, and this decides
- * whether Pantry may act on that approval. They are separate questions: an
- * approval can be genuine and still not executable, because the payout moved,
- * the economics changed, or the rail has no evidence it works.
- *
- * Nothing here re-approves. Every check below can only refuse.
- */
 type ApprovedPayoutExecutionInput = Readonly<{
   request: Request;
   env: Env;
@@ -65,13 +55,9 @@ export async function executeApprovedSupplierPayout(
   if (payout === undefined)
     return controlError("supplier_payout_not_found", 404);
 
-  // The approval was given against one exact revision. A payout that has moved
-  // since is not the one anybody approved, however recently.
   if (payout.revision !== input.path.expectedPayoutRevision) {
     return payoutRefusal("supplier_payout_revision_stale", payout.revision);
   }
-  // And against one exact set of economics. A different digest means the quote,
-  // fee, recipient or amount changed after someone agreed to them.
   if (payout.approvalDigest !== input.path.approvalDigest) {
     return payoutRefusal("supplier_payout_economics_changed", payout.revision);
   }
@@ -97,9 +83,6 @@ export async function executeApprovedSupplierPayout(
   );
   if (environment === null) return controlError("organisation_not_found", 404);
 
-  // An uncertified rail stays disabled. This is checked here as well as inside
-  // the payout service, because the governed path is a second door into the
-  // same room and a door that skipped the check would be the one people used.
   const plan = readSealedPayoutPlan(payout, input.authorized.organisationId);
   if (plan === null)
     return payoutRefusal("supplier_payout_plan_invalid", payout.revision);
@@ -137,7 +120,6 @@ export async function executeApprovedSupplierPayout(
           now,
           provider,
           store,
-          // Lexicon, never a stand-in: this is the path that actually sends.
           validate: validateSupplierPayoutPlanWithLexicon,
         })
       : await resumeSupplierPayoutFunding({
@@ -183,13 +165,6 @@ function fundingClock(now: number): number {
   return now;
 }
 
-/**
- * A refusal carries the payout's current revision.
- *
- * An operator whose approval went stale needs to know what it went stale
- * against, so they can look at the payout rather than approve the same thing
- * again and watch it fail identically.
- */
 function payoutRefusal(error: string, revision: number): Response {
   return controlJson({ ok: false, error, payoutRevision: revision }, 409);
 }

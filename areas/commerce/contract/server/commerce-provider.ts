@@ -1,8 +1,3 @@
-// The port of the commerce system (Refactor 17, step A2.5). The one commerce
-// system is the built-in commerce engine (Refactor 19 removed Shopify); it
-// gives one `CommerceProvider`, which `commerce-providers.ts` names. An
-// approved action runs as an engine action (`engine-action.ts`), so the port
-// names only the system's control API shape and the outcomes of an action.
 import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -40,6 +35,5 @@ export interface CommerceProvider<
   K extends CommerceSystemKind = CommerceSystemKind,
 > {
   readonly kind: K;
-  /** The control API shape of the selected system. */
   wire(system: Variant<CommerceSystem, K>): unknown;
 }

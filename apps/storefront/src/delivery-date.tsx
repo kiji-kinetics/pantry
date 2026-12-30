@@ -1,6 +1,3 @@
-// The delivery date and the time slot that a buyer chooses for a parcel
-// (Plan 190 phase 1). The engine decides which dates are free; this file only
-// shows them, and the words for a date that the engine refused.
 import React from "react";
 import {
   deliverySlotHours,
@@ -20,7 +17,6 @@ import type { BuyerBasket, ShippingCountryCode } from "./storefront-types.ts";
 type DeliveryDateCopy = Readonly<{
   time: string;
   asSoonAsPossible: string;
-  /** `{date}`: the last day that the first parcel needs. */
   soonest: string;
   anyTime: string;
   morning: string;
@@ -69,7 +65,6 @@ export type CarrierService = Readonly<{
   serviceCode: string;
 }>;
 
-/** The carrier service that the dates belong to; undefined: none is chosen. */
 export function deliveryService(
   basket: BuyerBasket,
 ): CarrierService | undefined {
@@ -91,11 +86,6 @@ export function sameCarrierService(
   );
 }
 
-/**
- * The choice that an order asks for: the buyer's date and slot while the shop
- * still offers them, else as soon as possible (undefined). With no answer from
- * the shop yet, the choice stays, and the engine checks it.
- */
 export function heldDeliveryChoice(
   dates: CommerceDeliveryDatesV1 | undefined,
   choice: DeliveryChoice | undefined,
@@ -109,14 +99,12 @@ export function heldDeliveryChoice(
     : { date, slot: null };
 }
 
-/** No ship day has a free place, with a date or without one. */
 export function deliveryIsFull(
   dates: CommerceDeliveryDatesV1 | undefined,
 ): boolean {
   return dates !== undefined && dates.state !== "off" && dates.soonest === null;
 }
 
-/** A date of the shop's calendar: `Thu 20 Aug`, `8月20日(木)`. */
 function dayLabel(date: string, language: Language): string {
   return new Intl.DateTimeFormat(language === "ja" ? "ja-JP" : "en-GB", {
     timeZone: "UTC",
@@ -132,10 +120,6 @@ function slotLabel(slot: DeliverySlot, language: Language): string {
   return language === "ja" ? `${from}〜${to}時` : `${from}:00–${to}:00`;
 }
 
-/**
- * When a parcel arrives: the day and the time that the buyer chose, else the
- * days that the carrier needs.
- */
 export function deliveryTimeText(
   {
     deliveryPlan,
@@ -162,11 +146,9 @@ export function deliveryTimeText(
     : undefined;
 }
 
-/** The delivery date and, for a chosen date, the time slot of the carrier. */
 export function DeliveryDateField(
   props: Readonly<{
     dates: CommerceDeliveryDatesV1 | undefined;
-    /** The chosen date; undefined: as soon as possible. */
     choice: DeliveryChoice | undefined;
     language: Language;
     onChoose: (choice: DeliveryChoice | undefined) => void;
@@ -256,7 +238,6 @@ export function DeliveryDateField(
   );
 }
 
-/** The text for a delivery wish that the engine refused; else undefined. */
 export function deliveryDateError(
   error: CommerceClientError,
   choice: DeliveryChoice | undefined,

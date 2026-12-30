@@ -1,12 +1,3 @@
-// Plan 112: who reads and continues a cold chat, and which old chat the daily
-// expiry keeps. An operator's role holds no Case context read
-// (`context.case.read`), yet the operator opens and continues their own
-// private chat after it went cold. A cold fork still needs that read: its
-// creator, demoted to operator, is refused as for the warm fork, and when the
-// admin role comes back the turn tells the model that the chat is a fork. In
-// a second shop, the expiry keeps an old chat whose Case waits for an approval
-// card that the owner can still decide, and deletes a plain old chat in the
-// same pass; once the owner declines the card, the next pass deletes it too.
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -78,7 +69,6 @@ const FORK_TURN =
 const REFUND = "Refund the burnt cookie.";
 const CARD = "The refund of the cookie waits for your approval.";
 
-/** What the model was asked, and the order that the refund turn reads. */
 const model = {
   calls: 0,
   questions: [] as string[],
@@ -113,9 +103,6 @@ async function coldReaders(
   const { reviewer, organisationId, route } = fixture;
   const operator = await joinMember(organisationId, "cold-barista", "operator");
 
-  // 1. At the counter, the operator tells the agent the supplier cutoff in
-  //    a private chat from Café › Register. An administrator tells it in a
-  //    chat of their own and forks that chat from its first answer.
   const counter = newConversationId();
   await registerTurn(fixture, operator, counter, "cold_counter_fact", FACT);
   const source = newConversationId();
@@ -123,13 +110,9 @@ async function coldReaders(
   await instruct(reviewer, source, "cold_source_fact");
   const fork = await forkFirstAnswer(fixture, reviewer, source);
 
-  // 2. The owner makes the administrator an operator. The fork's history
-  //    is another chat, so their message in the warm fork is refused.
   await changeRole(fixture, reviewer, "operator");
   const warmRefusal = await refusedTurn(fixture, reviewer, fork, "warm");
 
-  // 3. 61 days later, the daily pass moves both chats cold. The plan has no
-  //    rule, so nothing is deleted.
   await backdate(organisationId, [counter, fork], 61 * DAY);
   await dailyPass(organisationId, Date.now());
   for (const chat of [counter, fork])
@@ -137,8 +120,6 @@ async function coldReaders(
       { status: "cold" },
     ]);
 
-  // 4. The operator opens the cold chat and reads it as before. Their next
-  //    message continues it, and the answer uses the cutoff of the old part.
   expect(await chatPageAnswers(fixture, operator, counter)).toEqual([NOTED]);
   await registerTurn(fixture, operator, counter, "cold_counter_ask", QUESTION);
   expect(await chatPageAnswers(fixture, operator, counter)).toEqual([
@@ -149,14 +130,9 @@ async function coldReaders(
   expect(counterTurn).toContain(COLD_TURN);
   expect(counterTurn).not.toContain(FORK_TURN);
 
-  // 5. The cold fork still needs the Case context read: the demoted person
-  //    gets the refusal of the warm fork.
   const coldRefusal = await refusedTurn(fixture, reviewer, fork, "cold");
   expect(coldRefusal).toEqual(warmRefusal);
 
-  // 6. The owner gives the admin role back. The person continues the cold
-  //    fork; the turn says that the chat is a fork, and the answer uses the
-  //    cutoff of the source chat.
   await changeRole(fixture, reviewer, "admin");
   await instruct(reviewer, fork, "cold_fork_ask", QUESTION);
   expect((await chatPageAnswers(fixture, reviewer, fork)).at(-1)).toBe(
@@ -169,11 +145,6 @@ async function coldReaders(
   };
 }
 
-/**
- * The expiry in a second shop, the Slack actor's Organisation with its
- * Commerce: the agent proposes a refund in a Portal chat, and the chat's
- * Case waits for the owner's decision on the card.
- */
 async function approvalKeepsChat(
   staff: Member,
 ): Promise<Record<string, unknown>> {
@@ -181,8 +152,6 @@ async function approvalKeepsChat(
   await choosePantryPlatform();
   model.order = await cookieOrderShop(fixture.selectedIntegrationAccountId);
 
-  // 7. The owner asks for a refund, and the card waits. The owner's plain
-  //    chat has one answer.
   const owner = { session };
   const waiting = newConversationId();
   await shopTurn(owner, waiting, REFUND);
@@ -190,9 +159,6 @@ async function approvalKeepsChat(
   const plain = newConversationId();
   await shopTurn(owner, plain, "Check the proofing schedule.");
 
-  // 8. Kiji staff set the rule: old after 30 days, deleted 30 days later.
-  //    Both chats had no message for 61 days. Past the notice, the daily
-  //    pass deletes the plain chat and keeps the chat whose card waits.
   await grantSupportAdmin(staff);
   const changedAt = await setRule(staff, { listDays: 30, oldDays: 30 });
   await backdate(ORGANISATION_ID, [waiting, plain], 61 * DAY);
@@ -201,8 +167,6 @@ async function approvalKeepsChat(
   expect(afterFirstPass).toContain(waiting);
   expect(afterFirstPass).not.toContain(plain);
 
-  // 9. The owner can still decide the card, and declines it. Nothing waits
-  //    now, so the next pass deletes the chat.
   const declined = await postControl(
     session,
     `/${nonce}/rejection`,
@@ -222,7 +186,6 @@ async function approvalKeepsChat(
   };
 }
 
-/** The scripted model: it answers from what each request tells it. */
 async function answer({
   request,
 }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
@@ -230,8 +193,6 @@ async function answer({
   const body: unknown = await request.json();
   if (!isRecord(body)) throw new Error("Invalid model request");
   const text = JSON.stringify(body);
-  // A later chat's context may name the refund message of another Case: the
-  // refund turn is the one whose current request asks for it.
   const last = lastUserText(body);
   if (last.slice(last.lastIndexOf("Current user request")).includes(REFUND)) {
     model.refunds.push(body);
@@ -250,7 +211,6 @@ function reply(text: string, id: string): Response {
   return openRouterText(JSON.stringify({ kind: "reply", text }), id);
 }
 
-/** A message from Café › Register, the page from which an operator writes. */
 function registerMessage(
   fixture: MemoryFixture,
   person: Member,
@@ -282,7 +242,6 @@ async function registerTurn(
     .toBe("ready");
 }
 
-/** A Register message that the chat refuses, with no model request. */
 async function refusedTurn(
   fixture: MemoryFixture,
   person: Member,
@@ -324,7 +283,6 @@ async function forkFirstAnswer(
   return body.conversationId;
 }
 
-/** The owner changes the role of a member on the members page. */
 async function changeRole(
   fixture: MemoryFixture,
   member: Member,
@@ -342,7 +300,6 @@ async function changeRole(
 
 type Person = Parameters<typeof controlRequest>[0];
 
-/** A message of the second shop's owner, and its finished turn. */
 async function shopTurn(
   owner: Person,
   chat: ConversationId,

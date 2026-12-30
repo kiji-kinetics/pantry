@@ -1,13 +1,3 @@
-// Plan 76A step 4B follow-up: staff restart a failing webhook subscription,
-// rotate a signing secret and delete a subscription. Sora's endpoint is down
-// for 59 hours: its subscription fails at the first retry after 48 hours of
-// failed posts, staff restart it while the endpoint is still down, and after the endpoint recovers it gets every
-// order event once, also the events of the hours when it was failing. Rin's
-// secret is rotated with one hour of overlap; Rin's endpoint keeps its old
-// secret for half an hour and refuses no post. A deleted subscription gets
-// no more posts, and a new one with the same id starts after the newest
-// event. Set WEBHOOK_LIFECYCLE_ARTIFACT_DIR to keep the run's evidence; the
-// file repeats byte for byte for the same commit.
 import {
   webhookTopicMatches,
   type CommerceAdminClient,
@@ -69,9 +59,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
         catalogLine("variant_tea_small_sencha"),
       ]);
 
-    // Sora's endpoint is down for 59 hours. Mio orders at once. The retry
-    // delays grow to 12 hours, so the first retry after 48 hours of failed
-    // posts comes at hour 56; it makes Sora's subscription fail.
     endpoints.downUntil.set(SORA, clock + 59 * HOUR);
     await order("mio");
     await tick(60, 57);
@@ -85,13 +72,11 @@ async function manageWebhookSubscriptions(): Promise<void> {
       "fail",
       "applied by the alarm after 48 hours of failed posts",
     );
-    // While Sora fails, Kai orders; Sora gets no post.
     const soraPostsWhileFailing = endpoints.all(SORA).length;
     await order("kai");
     await tick(5, 3);
     expect(endpoints.all(SORA)).toHaveLength(soraPostsWhileFailing);
 
-    // Staff can restart only a failing subscription, at its revision.
     matrix.check(
       "webhook_subscription",
       "active",
@@ -102,8 +87,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
     expect(await staff.restart("sora", sora.revision - 1)).toMatchObject(
       rejectedWith({ code: "stale_resource_revision" }),
     );
-    // A failing subscription takes a new secret; with no overlap, posts
-    // carry only the new signature.
     const soraRotation = await staff.rotate("sora", sora.revision, 0);
     matrix.check(
       "webhook_subscription",
@@ -118,10 +101,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
       outcome: "replayed",
     });
 
-    // Sora's endpoint is still down for almost two hours. Each event that
-    // Sora did not deliver has a new 48-hour window, so the retries do not
-    // make it fail again; after the endpoint recovers, Sora gets Mio's
-    // events and the events of the hours when it was failing.
     await tick(5, 36);
     const feed = await readAll(admin, start);
     const orderEvents = feed
@@ -141,9 +120,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
     expect(afterRestart.every((post) => post.signatures === 1)).toBe(true);
     expect(endpoints.all(SORA).some((post) => post.status === 401)).toBe(false);
 
-    // Rin's secret is rotated with one hour of overlap. Rin's endpoint
-    // keeps the old secret for half an hour, then takes the new one; no
-    // post is refused. After the hour, posts carry one signature.
     const rin = await staff.subscription("rin");
     expect(await staff.rotate("rin", rin.revision + 1, 3_600)).toMatchObject({
       mutation: rejectedWith({ code: "stale_resource_revision" }),
@@ -192,8 +168,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
         .sort(),
     ).toEqual([...rinEvents].sort());
 
-    // Rin's endpoint goes down and Yui orders. Staff delete Rin's
-    // subscription with its pending posts: Rin gets no more posts.
     endpoints.downUntil.set(RIN, Number.MAX_SAFE_INTEGER);
     await order("yui");
     await tick(5, 2);
@@ -213,8 +187,6 @@ async function manageWebhookSubscriptions(): Promise<void> {
     expect(endpoints.all(RIN)).toHaveLength(rinPostsAtDelete);
     expect((await staff.list()).map((item) => item.id)).toEqual(["sora"]);
 
-    // A new subscription with the same id gets a new secret and starts
-    // after the newest event: Yui's events are in the feed, not posted.
     endpoints.downUntil.delete(RIN);
     endpoints.secrets.set(RIN, await staff.subscribe("rin", RIN, "again"));
     await tick(5, 2);

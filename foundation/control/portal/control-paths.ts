@@ -1,25 +1,17 @@
-/**
- * Control API paths that the Portal reads before the page that needs them is
- * on screen. Each path has one definition here, so the early read and the
- * page's own read ask for the same thing.
- */
 export function organisationRecordPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}`;
 }
 
-/** The Google sign-in. It comes back to `returnTo`, by default this page. */
 export function signInPath(
   returnTo: string = window.location.pathname + window.location.search,
 ): string {
   return `/v1/control/auth/google/start?${new URLSearchParams({ returnTo }).toString()}`;
 }
 
-/** A path under one Organisation's record, such as `devices`. */
 export function controlPath(organisationId: string, suffix: string): string {
   return `${organisationRecordPath(organisationId)}/${suffix}`;
 }
 
-/** A record of one period: its path with the start and the end in milliseconds. */
 export function periodPath(
   organisationId: string,
   suffix: string,
@@ -32,10 +24,6 @@ export function periodPath(
   return `${controlPath(organisationId, suffix)}?${params.toString()}`;
 }
 
-/**
- * The logo of an organisation, or of one of its workspaces. With the digest,
- * the address names one image, so the browser keeps it.
- */
 export function logoPath(
   organisationId: string,
   workspaceId: string | null,

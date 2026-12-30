@@ -19,11 +19,6 @@ export const SCHEDULE_BINDING_COLUMNS = `binding_id AS bindingId, organisation_i
    last_dispatched_window AS lastDispatchedWindow, enabled, revision,
    created_at AS createdAt, updated_at AS updatedAt`;
 
-/**
- * Every enabled schedule binding whose organisation and installation are active,
- * across all organisations. The cron dispatcher computes each binding's current
- * window from this list.
- */
 export async function listEnabledScheduleBindings(
   db: OrganisationDatabase,
 ): Promise<readonly ScheduleBinding[]> {
@@ -58,12 +53,6 @@ function scheduleBindingColumnsFor(alias: string): string {
     ${alias}.created_at AS createdAt, ${alias}.updated_at AS updatedAt`;
 }
 
-/**
- * Atomically claims one dispatch window for a binding. Returns true exactly
- * once per (binding, window): a concurrent or repeated tick observes the
- * already-advanced window and returns false. Disabling the binding also
- * fences the claim.
- */
 export async function claimScheduleDispatchWindow(
   scope: OrganisationExecutionScope,
   bindingId: string,

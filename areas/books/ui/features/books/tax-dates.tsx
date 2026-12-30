@@ -8,16 +8,10 @@ import { dateWords, dayWords, money, type SetUpBooks } from "./books-format";
 import { readTaxDates } from "./requests";
 import { RuleSource } from "./year-sheet";
 
-/**
- * The next date of the tax choices and the returns, in the toolbar of each
- * sheet; a press shows each date, the next one first, in a dialog. The dates
- * are extra: when their read fails, the toolbar shows nothing for them.
- */
 export function NextTaxDate(
   props: Readonly<{
     organisationId: string;
     view: SetUpBooks;
-    /** Only the day, where the toolbar holds the work of a sheet. */
     short: boolean;
   }>,
 ): React.ReactNode {
@@ -68,7 +62,6 @@ export function NextTaxDate(
   );
 }
 
-/** One date: its day, what is due, the rule with its source, and the yen. */
 function TaxDateRow(
   props: Readonly<{ view: SetUpBooks; date: BooksTaxDate }>,
 ): React.ReactNode {

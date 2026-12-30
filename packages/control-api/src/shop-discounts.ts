@@ -1,25 +1,16 @@
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The shop's discounts as the Discounts page and the chat agent show them
- * (Plan 190 phase 3). Commerce owns the rule; this is its short form: one code
- * or none, and one offer. Money is in the shop currency.
- */
 export type ShopDiscountOffer =
   | Readonly<{ kind: "percent"; percent: number }>
   | Readonly<{ kind: "amount"; amountMinor: number }>
-  /** The shop pays the carrier for an order inside Japan. */
   | Readonly<{ kind: "free_shipping" }>;
 
 export type ShopDiscountDraft = Readonly<{
   title: string;
-  /** Null: the discount applies by itself. */
   code: string | null;
   offer: ShopDiscountOffer;
-  /** Null: the whole order. Free shipping is always for the whole order. */
   productIds: readonly string[] | null;
   minimumSubtotalMinor: number | null;
-  /** Null: from now. */
   startsAt: string | null;
   endsAt: string | null;
   usageLimit: number | null;
@@ -31,7 +22,6 @@ export type ShopDiscount = Omit<ShopDiscountDraft, "startsAt"> &
     discountId: string;
     revision: number;
     startsAt: string;
-    /** Turned off, or past its end, is not `active`. */
     state: "active" | "scheduled" | "ended" | "off";
     redeemed: number;
   }>;
@@ -39,13 +29,11 @@ export type ShopDiscount = Omit<ShopDiscountDraft, "startsAt"> &
 export const DISCOUNT_TITLE_LIMIT = 200;
 const CODE = /^[A-Z0-9_-]{3,40}$/u;
 
-/** A code as the shop saves it, or null when it is no code. */
 function normalizeDiscountCode(value: string): string | null {
   const code = value.trim().toUpperCase();
   return CODE.test(code) ? code : null;
 }
 
-/** The body of a create request, or null when a field has the wrong form. */
 export function parseShopDiscountDraft(
   value: unknown,
 ): ShopDiscountDraft | null {

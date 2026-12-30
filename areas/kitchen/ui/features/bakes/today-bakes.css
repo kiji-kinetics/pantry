@@ -1,5 +1,3 @@
-/* The "On the counter" card of Today: one ring for each product, side by
-   side from the left. A ring is a meter: it fills as the counter fills. */
 .today-counter {
   display: flex;
   flex-wrap: wrap;
@@ -31,7 +29,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* What happens next, as a small label in the tone of the ring. */
 .today-counter-state {
   margin-top: 4px;
   padding: 2px 8px;
@@ -53,7 +50,6 @@
   background: var(--danger-bg);
 }
 
-/* A phone shows three rings beside each other, and a narrow one two. */
 @media (max-width: 720px) {
   .today-counter {
     display: grid;

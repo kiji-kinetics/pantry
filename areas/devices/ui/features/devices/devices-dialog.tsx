@@ -2,10 +2,6 @@ import React from "react";
 
 import { cancelDialog, useSyncedDialog } from "@kiji-kinetics/ui/dialog";
 
-/**
- * A modal of the Devices page. Its content mounts when it opens and stays
- * while it fades out, so that each open starts the content again.
- */
 export function DevicesDialog(
   props: Readonly<{
     open: boolean;

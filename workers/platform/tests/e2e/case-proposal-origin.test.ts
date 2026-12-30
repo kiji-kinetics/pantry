@@ -166,7 +166,6 @@ async function caseProposalJourney(boundary: Boundary, { task }: TestContext) {
           relocationId: started.value.relocationId,
           now: Date.now(),
         });
-        // Publication cannot overtake the paused Case mutation.
         await expect.poll(casePlacementStatus).toBe("frozen");
         probe.phase = "released";
         expect(await work).toMatchObject({ ok: false });

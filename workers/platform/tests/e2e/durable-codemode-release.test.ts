@@ -13,12 +13,6 @@ import {
   startScriptTurn,
 } from "./durable-codemode-journey-support";
 
-// Plan 50A, Phase G. The rehearsal of a release that changes the sandbox
-// contract. An operator freezes Code Mode admission through the cutover
-// route, waits until no execution is live, releases, and opens admission.
-// The route, the governor, the Session, and the sandbox Worker are the real
-// ones. The model responses are controlled.
-
 const CUTOVER = "https://localhost/v1/admin/code-mode-platform-cutover";
 const SCRIPT =
   "const first = JSON.parse(await tools.integration_list({})); const second = JSON.parse(await tools.integration_list({})); text({ reads: 2, accounts: [first.accounts.length, second.accounts.length] });";
@@ -26,7 +20,6 @@ const SCRIPT =
 const SCRIPT_REPORT = /\{"reads":2,"accounts":\[([1-9]\d*),\1\]\}/;
 
 it("drains Code Mode through the cutover route before a release, and admits scripts again after it", async (test) => {
-  // A script of the first turn is running: its first read is in flight.
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeRelease",
     completions: ["held"],
@@ -49,8 +42,6 @@ it("drains Code Mode through the cutover route before a release, and admits scri
     ]),
   );
 
-  // The operator freezes admission. The running script still holds its
-  // reservation, so the release waits.
   expect(await controlCutover("freeze_admission")).toMatchObject({
     state: "frozen",
   });
@@ -61,7 +52,6 @@ it("drains Code Mode through the cutover route before a release, and admits scri
   });
   expect(frozen.blockers).not.toContainEqual({ kind: "admission_open" });
 
-  // The script stops at its next read and settles. No execution is live.
   journey.releaseHeld();
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
@@ -73,8 +63,6 @@ it("drains Code Mode through the cutover route before a release, and admits scri
   expect(drained.blockers.map(blockerKind)).not.toContain(
     "live_root_reservations",
   );
-  // No document of Pi holds the state of a script: a release that changes
-  // the sandbox finds nothing to refuse.
   const documents = await runInDurableObject(
     journey.session,
     readScriptDocuments,
@@ -82,8 +70,6 @@ it("drains Code Mode through the cutover route before a release, and admits scri
   expect(documents.length).toBeGreaterThan(0);
   expect(documents.every(isRetired)).toBe(true);
 
-  // A turn that arrives during the freeze runs. Its script is refused
-  // before it reserves anything.
   await sendThreadMessage(
     "message",
     "EvDurableCodemodeReleaseFrozen",
@@ -101,8 +87,6 @@ it("drains Code Mode through the cutover route before a release, and admits scri
       .reservations,
   ).toHaveLength(1);
 
-  // The release is deployed here. The operator opens admission, and the
-  // script of the next turn runs and settles.
   expect(await controlCutover("open_admission")).toMatchObject({
     state: "open",
   });
@@ -211,7 +195,6 @@ function adminHeaders(): Record<string, string> {
   return { authorization: `Bearer ${env.ORGANISATION_ADMIN_TOKEN}` };
 }
 
-/** The documents of Pi that hold the state of an unfinished script. */
 function readScriptDocuments(_actor: unknown, state: DurableObjectState) {
   return state.storage.sql
     .exec<{ kind: string; retired: number }>(

@@ -22,15 +22,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A Portal chat reads documentation only from a link that a person wrote.
- *
- * A person asks the chat to set up a carrier API and pastes the link of its
- * reference. The model first names another URL, whose path carries text from
- * the chat to a host that nobody named. Pantry fetches nothing for it and tells
- * the next model step which links it may read. The model then reads the
- * person's link and answers from the page.
- */
 it(
   "reads documentation only from a link that a person wrote in the Portal chat",
   { timeout: 180_000 },
@@ -43,7 +34,6 @@ const PAGE_TEXT = "Carrier API: send the key as a bearer token.";
 const ANSWER = "The carrier API takes a bearer token.";
 const REFUSAL = "Read documentation only from a link that a person wrote";
 
-/** Stands in for the link-fetch Actor and records each link it reads. */
 class RecordingLinkFetch {
   readonly fetched: string[] = [];
 
@@ -65,10 +55,6 @@ class RecordingLinkFetch {
   }
 }
 
-/**
- * Names a composed URL first. After a refusal it reads the person's link, and
- * after the page it answers. Each call is one model step.
- */
 class ComposingModel {
   readonly calls: { refusalSeen: boolean; pageSeen: boolean }[] = [];
   conversationId: ConversationId | null = null;
@@ -84,7 +70,6 @@ class ComposingModel {
     const conversationId = this.conversationId;
     if (conversationId === null) throw new Error("No conversation is active");
     const sent = await request.clone().text();
-    // The Case Actor of the conversation reads the documentation.
     await runInDurableObject(
       await conversationCase(this.person, conversationId),
       bindLinkFetch.bind(null, this.linkFetch),
@@ -150,9 +135,7 @@ async function documentationLinkJourney({ task }: TestContext): Promise<void> {
     );
   }
 
-  // The composed URL was never fetched; the person's link was, one time.
   expect(linkFetch.fetched).toEqual([DOCUMENTATION]);
-  // The refusal reached the next step, which read the person's link.
   expect(model.calls).toEqual([
     { refusalSeen: false, pageSeen: false },
     { refusalSeen: true, pageSeen: false },

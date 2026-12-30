@@ -284,9 +284,6 @@ export function acceptCommerceProposal(
     "INSERT INTO case_commerce_proposal (proposal_id, payload, acceptance_json) VALUES (?, ?, ?)",
     proposal.proposalId,
     JSON.stringify(proposal),
-    // The acceptance names the tool call that made the proposal. The
-    // proposal itself does not: its identity and its replay check stay as
-    // they were.
     JSON.stringify({
       ...acceptance,
       acceptedAt: input.acceptedAt,
@@ -408,7 +405,6 @@ export function acceptCommerceEntityPlaneProposal(
   return { ok: true, value: acceptance };
 }
 
-/** The notice that a proposal waits for approval, ready for the journal. */
 export type CommerceApprovalNotice = Readonly<{
   content: Variant<CaseContent, "text">;
   digest: string;
@@ -438,7 +434,6 @@ export function waitForCommerceApproval(
       return invalid("case_commerce_approval_conflict");
     }
     const stored = readOutputLifecycle(sql, noticeOutputId);
-    // A lapsed wait has ended too: a retry does not put the Case back.
     return existing.kind !== "waiting"
       ? {
           ok: true,
@@ -469,9 +464,6 @@ export function waitForCommerceApproval(
     kind: "waiting",
     request: input,
   };
-  // The thread's notice joins the wait in the same revision, so a turn that
-  // goes on after its proposal finds the Case where it left it. Only a
-  // Slack thread gets one; a Portal chat shows the approval card itself.
   const entryId = `commerce_approval_notice:${input.actionNonce}`;
   const bound = readBindings(sql);
   const slackThread =
@@ -573,9 +565,6 @@ export function resolveCommerceApproval(
   if (current.kind === "lapsed")
     return invalid("case_commerce_approval_lapsed");
   if (current.kind === "decided") {
-    // The ledger's decision may reach the Case twice: once from the route
-    // that decided it and once from the Case's own read of the ledger. The
-    // two carry the same evidence, and their times can differ.
     return sameDecision(current.decision, input.decision)
       ? {
           ok: true,
@@ -596,11 +585,6 @@ export function resolveCommerceApproval(
   return { ok: true, value: { kind: "resolved", revision: ended.value } };
 }
 
-/**
- * Ends the Case's wait for an approval whose action expired in the ledger
- * before it ran. Nobody can approve or reject an expired action, so without
- * this the Case stays waiting and refuses every later trigger.
- */
 function lapseCommerceApproval(
   sql: SqlStorage,
   input: Readonly<{ caseId: string; actionNonce: string; lapsedAt: number }>,
@@ -627,13 +611,6 @@ function lapseCommerceApproval(
   return { ok: true, value: { kind: "lapsed" } };
 }
 
-/**
- * Moves the Case's wait to the state that the ledger entry of its action
- * shows (Refactor 15, refactor 1). The ledger owns the decision: a route that
- * decided an action, the Case alarm and the Case's admission all call this,
- * and the first call that sees a decided or expired entry ends the wait. An
- * entry that still waits for a person changes nothing.
- */
 export function reconcileCommerceApprovalWait(
   sql: SqlStorage,
   input: Readonly<{ caseId: string; entry: ActionLedgerEntry }>,
@@ -685,11 +662,6 @@ export function reconcileCommerceApprovalWait(
   }
 }
 
-/**
- * The one writer of the wait's end. It checks the move against
- * CASE_APPROVAL_WAIT_MACHINE, writes the record only while it still waits,
- * and opens the Case when the Case still waits for this action.
- */
 function endCommerceApprovalWait(
   sql: SqlStorage,
   meta: NonNullable<ReturnType<typeof readMeta>>,
@@ -721,8 +693,6 @@ function endCommerceApprovalWait(
   )
     return invalid("case_commerce_approval_not_waiting");
   const next = meta.revision + 1;
-  // A Case that moved on (for example to archived) keeps its lifecycle; only
-  // the wait for this action opens it.
   if (caseWaits) {
     const open: CaseLifecycle = { kind: "open", openedAt: move.openedAt };
     sql.exec(
@@ -736,7 +706,6 @@ function endCommerceApprovalWait(
   return { ok: true, value: next };
 }
 
-/** The Case state that a ledger entry shows for the wait on its action. */
 function ledgerApprovalOutcome(
   entry: ActionLedgerEntry,
 ):

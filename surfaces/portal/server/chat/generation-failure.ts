@@ -7,13 +7,8 @@ import { stoppedByPlatformBalance } from "@kiji-kinetics/agent/models/platform-m
 import { AI_BALANCE_USED_UP } from "@kiji-kinetics/control-api/portal/ai-balance";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
-/**
- * A turn that settles as a failure the person sees. `code` is the internal
- * reason; the person sees only `message`, so the code goes to the log.
- */
 export class ConversationGenerationFailure extends Error {
   constructor(
     message: string,
@@ -34,7 +29,6 @@ export function conversationCommandFailure(
     : new ConversationGenerationFailure(cause, code);
 }
 
-/** A step that did not finish, when Kiji Pantry knows no cause to name. */
 export function unfinishedResponseFailure(
   code: string,
 ): ConversationGenerationFailure {
@@ -46,21 +40,10 @@ export function unfinishedResponseFailure(
   );
 }
 
-/**
- * Whether the failure names its own cause: a budget limit, the Kiji AI
- * balance, or a card that waits. Such a step does not start again when the
- * settings of the Organisation change (`runConversation`): the person reads
- * the cause.
- */
 export function failureNamesItsCause(error: DirectCaseCommandError): boolean {
   return namedFailureCause(error) !== null;
 }
 
-/**
- * The step ended because its authority is no longer the person's current
- * one, and it cannot start again. The person keeps each right, so a retry
- * answers.
- */
 export function supersededAuthorityFailure(
   code: string,
 ): ConversationGenerationFailure {
@@ -86,7 +69,6 @@ export function traceConversationFailure(
   });
 }
 
-/** The sentence of a failure that names its cause, or null. */
 function namedFailureCause(error: DirectCaseCommandError): string | null {
   if (error.kind === "budget_exhausted") {
     const { exhaustion, budget } = error;

@@ -1,5 +1,3 @@
-// The drawn frame, in a dialog or in the page: it reads the checkout, shows the
-// screen of its state and runs one payment.
 import type { CheckoutMethod, Payer } from "../shared/methods.ts";
 import type {
   CheckoutStatus,
@@ -33,47 +31,30 @@ import {
 import { createShell, type Shell } from "./shell.ts";
 import { textsFor, type Texts } from "./texts.ts";
 
-/** What the next method list shows. */
 export type ListOptions = Readonly<{
   error?: string;
-  /** Selects this method, for example after a refusal of it. */
   select?: CheckoutMethod;
-  /** Selects nothing by itself: the buyer came here to choose again. */
   hold?: boolean;
 }>;
 
-/** One press of Pay. A card can be refused, and another one is another press. */
 export type Submitted = Readonly<{ paymentAttemptId: string }>;
 
-/** What each screen gets. */
 export type Frame = Readonly<{
   open: OpenMessage;
   texts: Texts;
   shell: Shell;
   controller: Controller;
   returnUrl: string;
-  /** What the buyer entered. It stays for each list of this checkout. */
   payer: { current: Payer };
-  /**
-   * The payment that was submitted to the provider and that has no answer
-   * yet. The buyer can look at the list meanwhile, and it can still be paid.
-   */
   submitted: { current: Submitted | null };
-  /** The list on the screen reports again what the page must know. */
   idle: { current: (() => void) | null };
   report(status: CheckoutStatus): void;
   close(): void;
-  /** Reads the checkout and shows the screen of its state. */
   boot(list?: ListOptions): Promise<void>;
-  /** Shows the list, also over a payment that waits. */
   chooseAgain(list?: ListOptions): Promise<void>;
-  /** Shows the screen of this state. */
   route(payment: Payment, list?: ListOptions): void;
-  /** Shows what a followed payment came to. */
   outcome(outcome: Outcome, method: CheckoutMethod): void;
-  /** Shows the screen of a payment that was started. */
   started(payment: Payable, method: CheckoutMethod, started: Started): void;
-  /** Waits for the provider's answer to a payment that was submitted. */
   confirm(paymentAttemptId: string, method: CheckoutMethod): void;
   fail(reason: FailReason): void;
 }>;
@@ -87,7 +68,6 @@ export function runDrawn(
   const texts = textsFor(open.locale);
   const controller = createController(engine);
   let status: CheckoutStatus = { kind: "open" };
-  /** The buyer comes back from a provider in this document. */
   let returned = new URL(returnUrl).pathname === location.pathname;
   const close = (): void => send({ type: "close" });
 
@@ -168,14 +148,12 @@ export function runDrawn(
     },
   };
 
-  /** A payment that is open after a reload, or in another tab. */
   async function resume(
     payment: Payable & { state: "paying" },
     list: ListOptions,
   ): Promise<void> {
     const screen = frame.shell.current();
     try {
-      // The buyer can have paid: only the provider knows.
       const outcome = await controller.ask(payment.paymentAttemptId);
       if (!screen.isCurrent()) return;
       if (outcome?.kind === "refused")
@@ -192,18 +170,12 @@ export function runDrawn(
       if (screen.isCurrent()) frame.started(payment, payment.method, started);
     } catch (error) {
       if (!screen.isCurrent()) return;
-      // The provider did not make it, or cannot show it. Another method ends
-      // it, so the buyer always has a way on.
       if (error instanceof EngineError && error.kind === "refused")
         return void frame.chooseAgain({ error: texts.errorStart, hold: true });
       showFailure(error, list, true);
     }
   }
 
-  /**
-   * Reads the checkout for a screen. A read that comes after another screen is
-   * older than that screen.
-   */
   async function read(
     list: ListOptions,
     show: (payment: Payment) => void,
@@ -218,7 +190,6 @@ export function runDrawn(
     }
   }
 
-  /** Only an answer of the engine says that this buyer cannot pay here. */
   function showFailure(error: unknown, list: ListOptions, waits = false): void {
     if (error instanceof EngineError && error.kind === "gone")
       frame.fail("unavailable");

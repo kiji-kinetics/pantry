@@ -17,7 +17,6 @@ import {
   TraceTitle,
   TraceDescription,
 } from "@kiji-kinetics/ui/trace";
-/** The citation chip goes inline with the text; file cards go under it. */
 export function chatSourceParts(sources: readonly ChatSource[]): {
   readonly citations: React.ReactNode;
   readonly details: React.ReactNode;

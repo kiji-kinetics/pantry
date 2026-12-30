@@ -1,11 +1,3 @@
-// The archive of the books (Plan 110 phase 4). ORG-01 purges an archived
-// Organisation after 30 days, and books that are set up are legal records for
-// up to 10 years. So the owner of an archived Organisation downloads the pack
-// of each month (one file for each month: ten years do not fit in the memory
-// of a Worker), then answers: the archive is downloaded, or the shop keeps its
-// records elsewhere. Until the answer, the purge and the delete wait
-// (`organisationBooksHoldPurge`). The duty to keep the records then stays with
-// the shop.
 import type { BooksArchiveView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { readBooksView } from "./books";
@@ -32,10 +24,6 @@ export async function readBooksArchive(
   };
 }
 
-/**
- * The owner's answer, in an archived Organisation with books that are set
- * up. An answer that counts already stays.
- */
 export async function releaseBooksArchive(
   scope: BooksScope,
   input: Readonly<{

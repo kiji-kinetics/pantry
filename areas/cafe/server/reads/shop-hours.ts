@@ -22,7 +22,6 @@ import { readShopHoursAt, readShopHoursFrom } from "../data/shop-hours";
 
 const DAYS = 62;
 
-/** When the shop is open, as the Hours & roster page shows it (Plan 102). */
 export const shopHoursRead = defineRead({
   id: "shop_hours.read",
   title: { en: "Shop hours", ja: "営業時間" },
@@ -45,11 +44,9 @@ export const shopHoursRead = defineRead({
   ),
   subject: () => ({ type: "shop_hours", id: null }),
   view: Type.Object({
-    /** False until a person saves the hours on the Hours & roster page. */
     set: Type.Boolean(),
     timeZone: orNull(writtenText("pantry", 64)),
     openNow: orNull(Type.Boolean()),
-    /** In the shop's time zone, when the shop is closed now. */
     nextOpening: orNull(
       Type.Object({ date: ISO_DAY, time: writtenText("pantry", 5) }),
     ),
@@ -95,7 +92,6 @@ export const shopHoursRead = defineRead({
       };
     const today = shopLocalTime(current.timeZone, now).date;
     const from = input.from ?? today;
-    // The hours of now hold no special day before today.
     const hours =
       from >= today
         ? current

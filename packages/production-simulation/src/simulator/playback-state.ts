@@ -253,7 +253,6 @@ export function loadPhysicsReplay(
   );
 }
 
-// A production native task replays its accepted recording on the run clock.
 export function loadWorkcellReplay(
   session: PlaybackSession,
   attempt: CompletedAttempt | HeldAttempt | AwaitingReturnAttempt,
@@ -512,7 +511,6 @@ export function recordingSampleTime(
   return recordingSampleTimeAt(document, document.replay.time);
 }
 
-/** The recording's own time at a playback time, for a view of the live clock. */
 export function recordingSampleTimeAt(
   document: Variant<RecordingDocument, "ready">,
   time: number,
@@ -639,7 +637,6 @@ function pausedCursor(cursor: Bookmark): ReplayState {
   return { time: cursor.time, speed: cursor.speed, playback: "paused" };
 }
 
-/** The first of `times` after `time`; `end` when none is. */
 export function nextEventTime(
   times: Iterable<number>,
   time: number,

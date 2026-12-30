@@ -1,7 +1,3 @@
-// Shipping from Japan (Plan 76 phase 5): Yamato within Japan, and Japan
-// Post to Singapore and to the Australian, US and EU zones of a general
-// international route. All rates, taxes, duties and labels are test
-// fixtures; no carrier or tax service is called.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import type {
@@ -62,7 +58,6 @@ type JapanShippingQuoteRequestBase = Omit<
   "routeBinding" | "addressAuthority"
 >;
 
-/** A core request, narrowed to one route kind and its country. */
 type JapanShippingQuoteRequest =
   | (JapanShippingQuoteRequestBase &
       Readonly<{
@@ -153,11 +148,6 @@ const JAPAN_TO_SINGAPORE_AIR_PARCEL_ROUTE: JapanShippingRoute = {
   trackingPrefix: "JP-SG",
 };
 
-/**
- * Japan Post routes from Japan to the zones of a general international
- * route. A route binding names the zone by its duty capability and lists the
- * zone's countries that it serves.
- */
 const INTERNATIONAL_ZONES: readonly Readonly<{
   dutyCapabilityId: string;
   dutyProviderAccountReference: string;
@@ -464,8 +454,6 @@ function quoteJapanShippingRoute(
       field: "shippingRoute.carrierRateBinding",
     };
   }
-  // With free shipping the buyer pays 0, so the tax and the total leave the
-  // shipping out. The quote keeps the carrier's price beside it.
   const carrierRate =
     request.waiveShipping === true
       ? waivedCarrierRate(carrierRateResult.rate)
@@ -1013,7 +1001,6 @@ function purchaseJapanShippingLabel(
       labelAttemptId: input.labelAttemptId,
       rateReference: input.rateReference,
       purchasedAt: input.purchasedAt,
-      // Only a label with a chosen date names it.
       ...(input.requestedDelivery === undefined
         ? {}
         : { requestedDelivery: input.requestedDelivery }),
@@ -1178,10 +1165,6 @@ function hmac(value: string, key: string): string {
   return createHmac("sha256", key).update(value).digest("hex");
 }
 
-/**
- * A core request on the route of its kind, when the buyer's country is one
- * that the route serves.
- */
 function routeRequest(
   request: ShippingQuoteRequest,
 ): JapanShippingQuoteRequest | undefined {
@@ -1226,7 +1209,6 @@ function routeRequest(
   }
 }
 
-/** Shipping from Japan, signed with the carrier key for tracking events. */
 export function createJapanExportShipping(
   carrierSigningKey: string,
 ): RegionalShipping & Readonly<{ gateway: JapanShippingGateway }> {

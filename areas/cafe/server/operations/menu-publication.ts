@@ -29,16 +29,7 @@ import { sha256Hex } from "@kiji-kinetics/std";
 import { MENU_LANGUAGES } from "@kiji-kinetics/std/language";
 import { Type, type Static } from "typebox";
 
-/**
- * The publication of the café menu (Plan 40B), as an operation (FND-12). The
- * shared menu draft at one revision becomes the menu that buyers order from.
- * An operator asks for it, on the Menu Designer page or through the agent, and
- * an owner or an admin decides it. The press of an owner or an admin on the
- * page is that decision.
- */
-
 const RECORD_ID = "^[A-Za-z0-9_:.-]{1,200}$";
-// The end of a day is 24:00.
 const CLOCK = "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$";
 
 const money = Type.Object(
@@ -50,7 +41,6 @@ const money = Type.Object(
 );
 
 const hoursInput = Type.Union([
-  // The menu keeps the serving hours that it has.
   Type.Object({ kind: Type.Literal("keep") }, { additionalProperties: false }),
   Type.Object(
     { kind: Type.Literal("always") },
@@ -90,11 +80,9 @@ const publishInput = Type.Object(
 const publishOutcome = Type.Object(
   {
     menuId: Type.String({ pattern: RECORD_ID }),
-    /** The revision of the menu that buyers see now. */
     revision: Type.Integer({ minimum: 1 }),
     entries: Type.Integer({ minimum: 0 }),
     documentRevision: Type.Integer({ minimum: 1 }),
-    /** How many texts a buyer reads in the source language, by language. */
     sourceTexts: Type.Array(
       Type.Object(
         {
@@ -104,7 +92,6 @@ const publishOutcome = Type.Object(
         { additionalProperties: false },
       ),
     ),
-    /** Each changed or new option price. The draft has the names. */
     priceChanges: Type.Array(
       Type.Object(
         {
@@ -235,11 +222,9 @@ export const cafeMenuPublish = defineOperation({
   authority: {
     capability: CAPABILITY_KEYS.commerceMenuDraftEdit,
     role: "operator",
-    // Buyers order from the menu, so an owner or an admin decides it.
     decideRole: "admin",
     readRole: "viewer",
   },
-  // A revision and hours: the text of the menu is in the draft already.
   content: {
     scope: "cafe:menu",
     reaches: "organisation",
@@ -268,7 +253,6 @@ export const cafeMenuPublish = defineOperation({
         after: String(plan.menu.entries.length),
       },
     ];
-    // A name is text of a person, so it is in the value of its line.
     if (added.length > 0)
       facts.push({
         label: LABELS.added,
@@ -313,13 +297,11 @@ export const cafeMenuPublish = defineOperation({
     if (planned.kind === "refused") return planned;
     const { merchant, stock, plan, validity, organisation } = planned;
     const { expectedMenuRevision } = plan;
-    // The same call on the same menu replays in Commerce.
     const idempotencyKey = `menu_publication_${(
       await sha256Hex(
         `${context.key}:${String(input.documentRevision)}:${String(expectedMenuRevision ?? 0)}`,
       )
     ).slice(0, 32)}`;
-    // Plan 108: the changed option groups first, then the menu that pins them.
     const result = await executeCafeMenuPublication(merchant.client, {
       merchantId: merchant.merchantId,
       stock,
@@ -330,9 +312,7 @@ export const cafeMenuPublish = defineOperation({
     });
     switch (result.kind) {
       case "unavailable":
-        // A write got no answer: the gate records "not known".
         throw new Error("Commerce did not confirm the menu publication");
-      // Plan 108 phase 3: a stock effect that names a gone item or another unit.
       case "option_stock_invalid":
         return refused("menu_option_stock_invalid", {
           options: result.options,
@@ -352,8 +332,6 @@ export const cafeMenuPublish = defineOperation({
       case "published":
         break;
     }
-    // The screens of the shop show the new menu now; the event of Commerce
-    // follows. A lost signal costs the screens a later read.
     await organisation
       .signalMenuScreens({ organisationId: context.scope.organisationId })
       .catch(() => null);
@@ -383,11 +361,6 @@ export const cafeMenuPublish = defineOperation({
 
 type StepContext = OperationCardContext<Env>;
 
-/**
- * The menu that the draft makes at this revision, checked against the stock of
- * the shop now. Null: Commerce or the draft gave no answer, and nothing
- * changed.
- */
 async function planPublication(context: StepContext, input: PublishInput) {
   const { env, scope, now } = context;
   const merchant = await operationMerchant(context);
@@ -403,7 +376,6 @@ async function planPublication(context: StepContext, input: PublishInput) {
     merchant.client.readStockSnapshot(merchant.merchantId),
   ]);
   if (!stored.ok || !snapshot.ok) return null;
-  // Another editor may have changed the menu since the person looked at it.
   if (stored.value.revision !== input.documentRevision)
     return refusedPlan("menu_draft_changed", {
       documentRevision: stored.value.revision,
@@ -453,7 +425,6 @@ function refusedPlan(
   return refused(code, detail);
 }
 
-/** The serving hours of a menu in one line, on the clock of the shop. */
 function hoursText(validity: Validity): Words | string {
   if (validity.kind !== "schedule") return ALL_DAY;
   return validity.slots

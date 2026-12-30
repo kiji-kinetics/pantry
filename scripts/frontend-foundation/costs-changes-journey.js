@@ -1,12 +1,3 @@
-// The Costs page of the demo while a second person saves (KIT-04). The demo
-// tab runs the real page with its room in the tab; this journey plays the
-// second person: their save changes what the next read of the costs answers
-// (every product price), and the room sends the page the `changed` frame.
-// 1. The person saves a pack price, and the save waits. The second person
-//    saves meanwhile, and then the first save is refused: the page reads
-//    after the save and shows the second person's prices.
-// 2. The second person saves two times, 600 ms apart, and the read of the
-//    first save answers last: the page keeps the newest prices.
 async function costsChangesJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -17,18 +8,13 @@ async function costsChangesJourney(page) {
   await tab.addInitScript(() => {
     const lab = {
       sockets: [],
-      // The prices of the second person's last save, or null for none.
       price: null,
       reads: 0,
-      // The wait of each next read of the costs, in order.
       readDelays: [],
       saves: 0,
-      // A save waits until the journey answers it.
       answerSave: null,
     };
     globalThis.costsLab = lab;
-    // The demo installs its in-tab socket with `Object.defineProperty`: keep
-    // each socket of the Costs room, so the second person's frame reaches it.
     const define = Object.defineProperty;
     Object.defineProperty = function (target, key, descriptor) {
       if (
@@ -51,8 +37,6 @@ async function costsChangesJourney(page) {
       }
       return define.call(this, target, key, descriptor);
     };
-    // The demo's backend answers the Costs read; the second person's save
-    // shows in it, and a save of the page waits for the journey's answer.
     let demoFetch = window.fetch;
     define(window, "fetch", {
       configurable: true,
@@ -92,7 +76,6 @@ async function costsChangesJourney(page) {
   };
   const pricesTab = tab.getByRole("tab", { name: /Prices/u });
   const prices = async () => (await pricesTab.textContent()).trim();
-  /** The second person saves every price as `priceMinor`. */
   const secondPersonSaves = (priceMinor) =>
     tab.evaluate((price) => {
       globalThis.costsLab.price = price;
@@ -119,7 +102,6 @@ async function costsChangesJourney(page) {
     "The Costs page opened no socket of its room.",
   );
 
-  // 1. A save that waits, a change of the second person, then a refusal.
   const packPrice = tab.locator(
     '[data-sheet-key="supply:inventory_cultured_butter:packPriceMajor"] input',
   );
@@ -128,7 +110,6 @@ async function costsChangesJourney(page) {
   await tab.getByRole("button", { name: /^Save/u }).click();
   await tab.waitForFunction(() => globalThis.costsLab.saves === 1);
   await secondPersonSaves(999);
-  // Longer than the page's wait for more frames (300 ms).
   await tab.waitForTimeout(1_000);
   const readsDuringSave = (await lab()).reads;
   await tab.evaluate(() =>
@@ -145,7 +126,6 @@ async function costsChangesJourney(page) {
   );
   await tab.screenshot({ path: `${artifacts}/costs-after-refused-save.png` });
 
-  // 2. Two saves of the second person; the read of the first answers last.
   await tab.evaluate(() => {
     globalThis.costsLab.readDelays = [1_500];
   });

@@ -33,8 +33,6 @@ type CanvasExtension = {
   updateAccepted: LastChange;
   updateBroadcast: LastChange;
   presence: Readonly<{ agents: readonly CollaborationAgentActivity[] }>;
-  // The canvas's chat changed. The frame carries no content: the page reads
-  // the chat through its checked route.
   signal: "chat_changed";
 };
 

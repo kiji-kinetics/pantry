@@ -34,26 +34,12 @@ import {
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
 
-/**
- * The Portal's side of one board's shared draft (Plan 40B). It is the menu
- * draft client with the board's document: each edit applies locally at
- * once, goes to the room one at a time, and waits for the room's
- * acknowledgement before the next.
- */
-
 export type MenuBoardView = Readonly<{
   board: MenuBoardSnapshot;
   participants: readonly MenuBoardPresenceView[];
-  /** What each agent works on or just changed (the room holds it 5 s). */
   agents: readonly CollaborationAgentActivity[];
   access: "read" | "edit";
-  /** The draft revision that the room named when this editor last synced. */
   documentRevision: number | null;
-  /**
-   * The board changed after the room named `documentRevision`: an edit here
-   * or a collaborator's edit. The room saves each change as a new revision,
-   * so the board is no longer the one at `documentRevision`.
-   */
   changedSinceRevision: boolean;
 }> &
   (
@@ -61,10 +47,6 @@ export type MenuBoardView = Readonly<{
     | Readonly<{ kind: "failed"; failure: MenuBoardFailure }>
   );
 
-/**
- * Why the shared menu stopped: the reason that the editor names in the
- * person's language, and the room's code for a support report.
- */
 type MenuBoardFailure = Readonly<{
   reason: MenuBoardFailureReason;
   code: MenuBoardFailureCode;
@@ -76,10 +58,6 @@ export type MenuBoardFailureReason =
 export type MenuBoardPresenceView =
   DocumentParticipant<MenuBoardPresenceSelection>;
 
-/**
- * What the room holds against the board on the screen: the same board at
- * `documentRevision`, a newer board that the screen now shows, or no answer.
- */
 type MenuBoardShownCheck =
   | Readonly<{ kind: "current"; documentRevision: number }>
   | Readonly<{ kind: "changed" }>
@@ -91,11 +69,6 @@ type ShownCheck = Readonly<{
   resolve: (check: MenuBoardShownCheck) => void;
 }>;
 
-/**
- * One local edit, kept so that this person can undo it (Plan 40B phase 5).
- * Undo applies the edit's inverse as a new edit, so it undoes only this
- * person's own changes and never another person's.
- */
 type BoardOperation =
   | Readonly<{ kind: "rename"; title: string }>
   | Readonly<{
@@ -118,13 +91,11 @@ type BoardOperation =
 
 type HistoryEntry = Readonly<{
   inverse: readonly BoardOperation[];
-  /** Typing in one field joins one entry, so that one undo removes a word. */
   mergeKey: string | null;
   at: number;
 }>;
 
 const HISTORY_LIMIT = 100;
-/** A drag's presence goes at most this often (Plan 40B phase 5, slice 5). */
 const MOVING_INTERVAL_MS = 66;
 const HISTORY_MERGE_MS = 1_000;
 
@@ -172,7 +143,6 @@ export class MenuBoardClient {
       presence: () => this.#selection,
       syncResponse: (message) => {
         this.#documentRevision = message.documentRevision;
-        // Edits that the room has not accepted yet go in after this revision.
         this.#changedSinceRevision = this.#client.hasUnsyncedEdits();
         return true;
       },
@@ -192,11 +162,6 @@ export class MenuBoardClient {
     this.#endCheck({ kind: "unavailable" });
   }
 
-  /**
-   * Asks the room for the board again on the open socket. The answer names
-   * the stored revision; if the room had changes that this screen did not
-   * show yet, the screen shows them now and the check answers `changed`.
-   */
   checkShown(): Promise<MenuBoardShownCheck> {
     if (this.#check !== null) {
       return Promise.resolve({ kind: "unavailable" });
@@ -242,10 +207,6 @@ export class MenuBoardClient {
     this.#client.sendPresence(selection);
   }
 
-  /**
-   * Shows a drag in progress to other people (Plan 40B phase 5, slice 5).
-   * The board changes only when the drag ends; this is presence.
-   */
   showMoving(selection: MenuBoardMovingSelection): void {
     this.#selection = selection;
     if (this.#movingTimer === null) {
@@ -265,10 +226,6 @@ export class MenuBoardClient {
     this.#movingTimer = null;
   }
 
-  /**
-   * Pointer positions go as fractions of this element, so that every viewer
-   * draws a cursor at the same place on the board.
-   */
   setPointerSurface(element: HTMLElement | null): void {
     this.#client.setPointerSurface(element);
   }
@@ -289,10 +246,6 @@ export class MenuBoardClient {
     this.#record([{ kind: "layout", layout, placements: [] }], null);
   }
 
-  /**
-   * A new layout and the elements' places for it, as one edit. `removed`
-   * names stacks that the new layout cannot hold (Plan 40B phase 5, slice 8).
-   */
   arrangeLayout(
     layout: MenuBoardLayout,
     placements: readonly MenuBoardElementPlacement[],
@@ -310,10 +263,6 @@ export class MenuBoardClient {
     );
   }
 
-  /**
-   * Puts elements in a new auto-layout stack as one edit (slice 8): the
-   * stack, then each element's place in it.
-   */
   stackElements(
     stack: MenuBoardElement,
     placements: readonly MenuBoardElementPlacement[],
@@ -327,7 +276,6 @@ export class MenuBoardClient {
     );
   }
 
-  /** Takes every element out of a stack onto the canvas, and removes the stack. */
   unstack(
     stackId: string,
     placements: readonly MenuBoardElementPlacement[],
@@ -352,15 +300,10 @@ export class MenuBoardClient {
     );
   }
 
-  /**
-   * Plan 103: a person's translation of a text prop. It is not in the undo
-   * history: a translation is undone by writing it again.
-   */
   translate(write: MenuBoardTranslationWrite): void {
     this.#edit(this.#client.replica.translate([write], "person"));
   }
 
-  /** A person checked a translation, such as one that Sous Chef wrote. */
   confirmTranslation(elementId: string, prop: string, language: MenuLanguage): void {
     this.#edit(this.#client.replica.confirmTranslation(elementId, prop, language));
   }
@@ -372,10 +315,6 @@ export class MenuBoardClient {
     );
   }
 
-  /**
-   * Sets or clears style tokens as one edit. Changes to the same tokens in
-   * a row, such as a colour drag, join one undo step.
-   */
   setStyle(changes: MenuBoardStyleChanges): void {
     this.#record(
       [{ kind: "style", changes }],
@@ -383,7 +322,6 @@ export class MenuBoardClient {
     );
   }
 
-  /** Moves several elements as one edit: a drag, an align or a distribute. */
   placeElements(placements: readonly MenuBoardElementPlacement[]): void {
     if (placements.length === 0) {
       return;
@@ -391,11 +329,6 @@ export class MenuBoardClient {
     this.#record([{ kind: "place", placements }], null);
   }
 
-  /**
-   * Puts elements back as they were, as one undo step of this person
-   * (Plan 40B phase 5, slice 9): each one's props and place, or the whole
-   * element when it was removed since.
-   */
   restoreElements(elements: readonly MenuBoardElement[]): void {
     const board = this.#client.replica.read();
     const current = new Set(
@@ -433,7 +366,6 @@ export class MenuBoardClient {
     this.#record([{ kind: "remove", elementId }], null);
   }
 
-  /** Removes several elements as one edit. */
   removeElements(elementIds: readonly string[]): void {
     if (elementIds.length === 0) {
       return;
@@ -452,10 +384,6 @@ export class MenuBoardClient {
     this.#travel(this.#redo, this.#undo);
   }
 
-  /**
-   * Applies operations as one undo step. An operation whose element another
-   * person removed in the meantime is left out.
-   */
   #record(
     operations: readonly BoardOperation[],
     mergeKey: string | null,
@@ -501,7 +429,6 @@ export class MenuBoardClient {
     this.#client.emit();
   }
 
-  /** Applies operations in order; answers their inverse, or null if none applied. */
   #applyOperations(
     operations: readonly BoardOperation[],
   ): BoardOperation[] | null {
@@ -565,7 +492,6 @@ export class MenuBoardClient {
       changedSinceRevision: this.#changedSinceRevision,
     };
     if (state.status === "failed") {
-      // The code names the refused rule for a support report.
       this.#notify({
         ...base,
         kind: "failed",
@@ -573,7 +499,6 @@ export class MenuBoardClient {
       });
       return;
     }
-    // A shown-board check asks on the open socket: the board stays usable.
     const checking =
       state.connection === "awaiting_sync" && this.#check !== null;
     this.#notify({
@@ -583,7 +508,6 @@ export class MenuBoardClient {
   }
 }
 
-/** The operation that undoes `operation` on `board`; null if it cannot apply. */
 function inverseOf(
   board: MenuBoardSnapshot,
   operation: BoardOperation,

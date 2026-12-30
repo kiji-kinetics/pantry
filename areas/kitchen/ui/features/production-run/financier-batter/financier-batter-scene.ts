@@ -68,7 +68,6 @@ const ROBOT_BASE_ZUP: Vec3 = FINANCIER_BATTER_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
 const ARM = fr10PoseArm(ROBOT_BASE_ZUP, 0.082);
 
-/** The silicone staging mat of the tempered egg-white pitcher. */
 function stagingMat(): THREE.Mesh {
   const mat = new THREE.Mesh(
     new THREE.CylinderGeometry(0.068, 0.068, 0.004, 36),
@@ -145,11 +144,6 @@ function interpolateSample(
   };
 }
 
-/**
- * Draws the 512x512 beurre noisette texture inside the 200 mm stainless pan:
- * golden melted butter -> foaming white water-boil ring -> deep hazelnut-amber
- * Maillard beurre noisette with toasted milk-solid specks.
- */
 function drawBeurreNoisetteCanvas(
   ctx: CanvasRenderingContext2D,
   browning: number,
@@ -161,7 +155,6 @@ function drawBeurreNoisetteCanvas(
   const cy = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Interpolate liquid butter color: golden yellow (#f4c84b) -> amber hazelnut (#9e561b) -> burnt (#2e190b)
   const r = burnt
     ? Math.round(THREE.MathUtils.lerp(244, 46, browning))
     : Math.round(THREE.MathUtils.lerp(244, 158, browning));
@@ -187,7 +180,6 @@ function drawBeurreNoisetteCanvas(
   ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Toasted milk-solid specks at the bottom of the pan as Maillard browning progresses
   if (browning > 0.25) {
     const speckAlpha = Math.min(0.85, (browning - 0.25) * 1.1);
     ctx.fillStyle = burnt
@@ -204,7 +196,6 @@ function drawBeurreNoisetteCanvas(
     }
   }
 
-  // Creamy foaming ring during moisture evaporation
   if (foam > 0.05) {
     ctx.strokeStyle = `rgba(255, 249, 232, ${Math.min(0.82, foam * 0.85)})`;
     ctx.lineWidth = 14 * foam;
@@ -216,11 +207,6 @@ function drawBeurreNoisetteCanvas(
   }
 }
 
-/**
- * Draws the 512x512 financier batter texture inside the Hobart HL200 20 qt bowl:
- * pale ivory sifted almond-sugar meal -> egg-white hydration -> glossy golden-amber
- * financier batter with planetary spiral ribbons.
- */
 function drawFinancierBatterCanvas(
   ctx: CanvasRenderingContext2D,
   emulsification: number,
@@ -232,7 +218,6 @@ function drawFinancierBatterCanvas(
   const cy = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Base color shifts from pale almond meal (#f3ead5) to rich golden noisette batter (#dfae5c)
   const goldMix = hasButter
     ? Math.min(1, emulsification)
     : emulsification * 0.35;
@@ -255,7 +240,6 @@ function drawFinancierBatterCanvas(
   ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Epicyclic planetary ribbon waves on the batter surface
   if (emulsification > 0.04) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -269,7 +253,6 @@ function drawFinancierBatterCanvas(
       ctx.arc(14, 0, ring * 44, 0, Math.PI * 1.65);
       ctx.stroke();
     }
-    // Fine hazelnut specks folded throughout the financier batter
     if (hasButter) {
       ctx.fillStyle = "rgba(120, 62, 18, 0.45)";
       for (let i = 0; i < 48; i++) {
@@ -310,7 +293,6 @@ export class FinancierBatterScene extends StationScene<
   private readonly rightFinger = new THREE.Group();
   private pivots: readonly Fr10Pivot[] = [];
 
-  // Appliance root groups & articulated nodes
   private readonly scaleRoot = new THREE.Group();
   private readonly scalePan = new ScalePan();
 
@@ -332,7 +314,6 @@ export class FinancierBatterScene extends StationScene<
   private hlBeaterNode: THREE.Object3D | null = null;
   private hlWhipNode: THREE.Object3D | null = null;
 
-  // Dynamic vessels & contents
   private readonly panGroup = new THREE.Group();
   private readonly butterBody: THREE.Mesh<
     THREE.CylinderGeometry,
@@ -412,7 +393,6 @@ export class FinancierBatterScene extends StationScene<
     this.zUpRoot.add(this.robot, this.gripper);
     this.scene.add(hemi, keyLight, rimLight, this.zUpRoot, this.model);
 
-    // Initialize dynamic canvas textures
     this.butterCanvas.width = 512;
     this.butterCanvas.height = 512;
     const bCtx = this.butterCanvas.getContext("2d");
@@ -431,7 +411,6 @@ export class FinancierBatterScene extends StationScene<
     );
     this.batterTexture.colorSpace = THREE.SRGBColorSpace;
 
-    // 1.32 m wide brushed stainless patisserie worktable (`Z = 0` top surface)
     addPatisserieBench(this.zUpRoot, {
       floor: 5.6,
       grid: [4.2, 21],
@@ -453,7 +432,6 @@ export class FinancierBatterScene extends StationScene<
       padY: 0.006,
     });
 
-    // Glowing heating ring aligned to the selected hob's cooking surface
     const hobCenterZUp = FINANCIER_BATTER_GEOMETRY.hobPanRestZUp[this.hobModel];
     this.coilGlowMesh = new THREE.Mesh(
       new THREE.RingGeometry(0.042, 0.095, 48).rotateX(-Math.PI / 2),
@@ -489,7 +467,6 @@ export class FinancierBatterScene extends StationScene<
     this.whitesVesselContent = this.buildWhitesVessel();
     this.model.add(this.whitesVesselGroup);
 
-    // 3D Pour streams anchored to each spout's exact tilted lip position into the mixer bowl
     const dryLip = FINANCIER_BATTER_GEOMETRY.dryBowlLipZUp;
     const dryCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(dryLip[0] - 0.004, dryLip[2] - 0.004, -dryLip[1]),
@@ -601,7 +578,6 @@ export class FinancierBatterScene extends StationScene<
     panMesh.castShadow = true;
     panMesh.receiveShadow = true;
 
-    // Riveted stainless + black silicone handle flush on `-X` outer wall
     const handleShaft = new THREE.Mesh(
       new THREE.CylinderGeometry(0.011, 0.013, 0.138, 20).rotateZ(
         Math.PI * 0.44,
@@ -713,7 +689,6 @@ export class FinancierBatterScene extends StationScene<
     );
     bottomDisc.position.y = 0.001;
 
-    // Rear handle on -Z (Z-up +Y) matching FINANCIER_BATTER_GEOMETRY.dryHandleLocalYZ
     const [hy, hz] = FINANCIER_BATTER_GEOMETRY.dryHandleLocalYZ;
     const handleBar = new THREE.Mesh(
       new THREE.BoxGeometry(0.014, 0.054, 0.018),
@@ -777,7 +752,6 @@ export class FinancierBatterScene extends StationScene<
     );
     bottomDisc.position.y = 0.001;
 
-    // Rear pitcher handle on -Z (Z-up +Y) matching FINANCIER_BATTER_GEOMETRY.whitesHandleLocalYZ
     const [hy, hz] = FINANCIER_BATTER_GEOMETRY.whitesHandleLocalYZ;
     const handleBar = new THREE.Mesh(
       new THREE.BoxGeometry(0.014, 0.044, 0.016),
@@ -904,10 +878,8 @@ export class FinancierBatterScene extends StationScene<
   }
 
   protected show(sample: FinancierBatterSample, now: number): void {
-    // 1. Ohaus Ranger 3000 scale weighing pan deflection
     this.scalePan.deflect(sample.scale.panDeflectionM);
 
-    // 2. Induction hob glowing coil & 200 mm beurre noisette pan
     const { induction } = sample;
     this.coilGlowMesh.material.opacity = induction.coilActive
       ? 0.42 + Math.sin(now * 0.008) * 0.1
@@ -962,7 +934,6 @@ export class FinancierBatterScene extends StationScene<
       }
     }
 
-    // 3. Aicohsha Kenmix KPL9000S planetary mixer articulations & 6.7 L bowl batter
     const { mixer } = sample;
     if (this.hlHeadNode) {
       this.hlHeadNode.rotation.x = -mixer.headTiltRad;
@@ -1015,7 +986,6 @@ export class FinancierBatterScene extends StationScene<
       }
     }
 
-    // 4. Dry-blend vessel & egg-whites vessel + pour streams
     const { dryVessel, whitesVessel } = sample;
     this.dryVesselGroup.position.set(
       dryVessel.posZUp[0],
@@ -1049,7 +1019,6 @@ export class FinancierBatterScene extends StationScene<
     this.whitesPourStream.visible = whitesVessel.pouringRateGS > 1;
     this.butterPourStream.visible = induction.pouringRateGS > 1;
 
-    // 5. FAIRINO FR10 exact 6-DOF inverse kinematics & parallel gripper
     reachFr10Pose(ARM, this.pivots, this.gripper, sample.cobot);
     openFr10Fingers(
       this.leftFinger,

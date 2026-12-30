@@ -15,7 +15,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type PickerId = "scenario" | "procedure" | "production-scenario";
 
-/** What a picker lists. */
 type PickerKind = Readonly<{ entity: SavedEntityKind; id: PickerId }>;
 
 type PickerWords = Readonly<{

@@ -29,22 +29,11 @@ import {
   type EmailCommerceEvidence,
 } from "./supplier-context";
 
-// Each name of a source has its Japanese in `INBOX_TEXTS` (Plan 101). The
-// mark changes no text: it stops the type check for a name that has no
-// translation.
 const inboxText = INBOX_TEXTS.text;
 
 type ControlAuthority = Variant<RequestAuthority, "control">;
 type Shown = Readonly<{ title: string; detail: string }>;
 
-/**
- * The sources of a reply draft that this person may read, for its review.
- * A Memory revision is shown only when they may inspect it. A commerce
- * record is shown only when their own grants read its source, and only while
- * a fresh read under the mailbox agent's grant gives the same evidence the
- * turn recorded. Anything else is left out, and nothing says that it was. The
- * Memory that the turn was shown and did not cite follows the cited sources.
- */
 export async function readReplySourceViews(
   env: Env,
   input: Readonly<{
@@ -134,8 +123,6 @@ async function shownCommerceRecord(
   record: Exclude<LocatedReplySource["record"], { kind: "memory" }>,
 ): Promise<Shown | null> {
   if (record.kind === "chat_order") return shownChatOrder(env, input, record);
-  // The person's own grants decide first, so nothing is read for a person
-  // who may not read the record.
   const access = await authorizeEmailCommerceDelivery(
     env,
     input.viewer,
@@ -191,11 +178,6 @@ async function shownCommerceRecord(
   }
 }
 
-/**
- * An order that a Portal chat read. The person's own grants to its source
- * decide first. A fresh read under their grant must find the order at the
- * revision that the chat read; a changed order is left out.
- */
 async function shownChatOrder(
   env: Env,
   input: Readonly<{ viewer: ControlAuthority; caseId: string }>,
@@ -220,7 +202,6 @@ async function shownChatOrder(
     : orderSummary(entity);
 }
 
-/** Whether a fresh read stands where the turn's read of the record stood. */
 function sameRecordedRead(
   read: Result<{ evidence: EmailCommerceEvidence }, unknown>,
   recorded: readonly EmailCommerceEvidence[],

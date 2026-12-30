@@ -50,7 +50,6 @@ const options = {
   },
 };
 
-// Outside the artifact directory, so that CI does not upload it.
 const profile = mkdtempSync(join(tmpdir(), "bakery-acceptance-profile-"));
 
 function run(command, args = [], timeoutMs = options.timeoutMs) {
@@ -79,9 +78,6 @@ async function main() {
     if (!response.ok)
       throw new Error(`Target returned HTTP ${response.status}`);
     mkdirSync(options.env.PWTEST_DAEMON_SESSION_DIR, { recursive: true });
-    // A fresh profile on disk, as in a normal browser window. A profile in
-    // memory (the CLI default) gets the small quota of a private window,
-    // and the saved runs of one journey need about 1 GB of OPFS.
     run("open", ["about:blank", `--profile=${profile}`]);
     if (values.mode === "fallback")
       run("run-code", [
@@ -144,29 +140,22 @@ async function main() {
     try {
       run("console", ["error"], 10000);
       run("snapshot", [], 10000);
-    } catch {
-      /* Keep the original failure when the browser is unavailable. */
-    }
+    } catch {}
     process.stderr.write(`${message}\n`);
     process.exitCode = 1;
   } finally {
     try {
       run("tracing-stop", [], 10000);
-    } catch {
-      // Keep acceptance or browser-start failure as the primary result.
-    }
+    } catch {}
     try {
       run("close", [], 10000);
-    } catch {
-      /* Failure diagnostics were retained above. */
-    }
+    } catch {}
     rmSync(profile, { recursive: true, force: true });
     printJourneyProgress();
   }
 }
 
 function printJourneyProgress() {
-  // Keep command progress in the CI log even when artifact upload fails.
   for (const name of readdirSync(artifactDir)) {
     if (!name.startsWith("console-") || !name.endsWith(".log")) continue;
     const lines = readFileSync(join(artifactDir, name), "utf8").split("\n");
@@ -182,9 +171,6 @@ function resolvePrerequisite(path) {
 
 await main();
 
-// A journey file may declare helpers beside its `async function verify…(page)`.
-// It also calls the page helpers of scripts/lib/browser-journey.mjs and the
-// navigation of simulator-navigation.js, which come in front of it.
 function journeyEntry(source) {
   const entries = [
     ...source.matchAll(/^async function (verify\w*)\(page\) \{$/gmu),

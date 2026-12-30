@@ -9,23 +9,11 @@ import { useShopTodaySales } from "./features/commerce/shop-today-read";
 import { TODAY_MESSAGES } from "./features/commerce/today-messages";
 import "./sales-glance.css";
 
-/*
- * What a shop sold today, for the line of each shop on the Organisations
- * page: the figure of the "Sales today" card of Today, with a small line of
- * the day. This file is a public part of the Commerce area (`contracts` in
- * scripts/layers.json): the Portal surface shows it.
- */
-
 const MESSAGES = defineMessages({
   en: { noSaleToday: "No sales yet today" },
   ja: { noSaleToday: "今日はまだ売上がありません" },
 });
 
-/**
- * Reads the sales of the shop's today one time (two when the shop's zone is
- * not the browser's), and again when a new day starts, and shows them. A person who may not read the sales
- * sees nothing.
- */
 export function SalesGlance(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
@@ -35,7 +23,6 @@ export function SalesGlance(
   ) : null;
 }
 
-/** The fact itself, from sales that are already read; null for no sale. */
 export function SalesFact(
   props: Readonly<{ sales: SalesDay | null }>,
 ): React.ReactNode {

@@ -29,7 +29,6 @@ import {
 } from "./requests";
 import "./styles.css";
 
-/** Built-in commerce sells in yen. */
 const CURRENCY = "JPY";
 
 const STATE_TONE = {
@@ -39,15 +38,10 @@ const STATE_TONE = {
   off: "neutral",
 } as const;
 
-/**
- * The Discounts page (Plan 190 phase 3): the codes and the offers that apply
- * by themselves. Staff read it. An admin makes one and turns one off.
- */
 export function DiscountsRoute(
   props: Readonly<{
     organisationId: string;
     canManage: boolean;
-    /** The Checkout tab, where the owner shows the field for a code. */
     checkoutHref: string;
   }>,
 ): React.ReactNode {
@@ -60,14 +54,11 @@ export function DiscountsRoute(
   );
   const { read, retry, reload } = useLatestRead(reader);
   const [adding, setAdding] = React.useState(false);
-  // Only a person who can add a discount opens the form.
   const codeFieldReader = React.useCallback(
     async (signal: AbortSignal): Promise<readonly string[]> =>
       canManage ? readShopsWithoutCodeField(organisationId, signal) : [],
     [organisationId, canManage],
   );
-  // Read again when the form opens: the owner can have turned the field on
-  // in another tab. The form only reminds, so a failed read says nothing.
   const { read: codeField } = useLatestRead(codeFieldReader, {
     reloadOn: adding,
   });
@@ -252,7 +243,6 @@ function limitWords(discount: ShopDiscount, text: DiscountText): string {
   return limits.length === 0 ? text.noLimits : limits.join(" · ");
 }
 
-/** The day of the last moment before the end. */
 function lastDay(endsAt: string): string {
   return new Date(Date.parse(endsAt) - 1).toLocaleDateString(portalLocale(), {
     year: "numeric",

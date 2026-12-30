@@ -2,28 +2,15 @@ import { shopLocalTime, shopMinuteText } from "@kiji-kinetics/control-api";
 
 import type { DeviceRecord } from "./store";
 
-/**
- * The words of the Slack cards of a device that takes no task and only
- * reports, such as a sensor (Plan 150).
- */
-
-/** A device has at most one of these alerts open: its health is one value. */
 type WatchAlertKind = "device_fault" | "device_warning";
 
 export type WatchAlert = Readonly<{
   kind: WatchAlertKind;
   text: string;
-  /** The card's update when the problem ended. */
   closedText: string;
-  /** The one card of a problem that was over before a card could go out. */
   pastText: (when: string) => string;
 }>;
 
-/**
- * The card of a device's health. Only a device that a person confirmed makes
- * one: the text holds its confirmed name and the words of this file for its
- * fault code, never the device's own text.
- */
 export function watchAlertOf(device: DeviceRecord): WatchAlert | null {
   if (device.enrollment === "pending" || device.enrollment === "revoked")
     return null;
@@ -74,11 +61,6 @@ export function watchAlertOf(device: DeviceRecord): WatchAlert | null {
   }
 }
 
-/**
- * A fault code in a card. The codes of the sensor library
- * (`crates/iot-sensors`) get words. Another code shows as it is: the protocol
- * holds it to 16 capital letters, digits, `_` and `-`.
- */
 export function faultWords(code: string | null): string {
   switch (code) {
     case null:
@@ -94,11 +76,6 @@ export function faultWords(code: string | null): string {
   }
 }
 
-/**
- * The time of a late card, in words. The clock is the one of the shop. A shop
- * that saved no hours gave no time zone, so its card counts back from the
- * moment of the card, which Slack shows.
- */
 export type CardClock = Readonly<{ timeZone: string | null; now: number }>;
 
 export function startedWords(clock: CardClock, startedAt: number): string {
@@ -113,7 +90,6 @@ export function endedWords(clock: CardClock, endedAt: number): string {
     : `It ended at ${momentText(clock.timeZone, endedAt)}.`;
 }
 
-/** For the card of a problem that began and ended before the card. */
 export function lastedWords(
   clock: CardClock,
   startedAt: number,
@@ -127,7 +103,6 @@ export function lastedWords(
   return `${lasted} Kiji Pantry could not tell you at that time.`;
 }
 
-/** "22:05 on 25 Dec", in the shop. */
 function momentText(timeZone: string, at: number): string {
   const day = new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -137,7 +112,6 @@ function momentText(timeZone: string, at: number): string {
   return `${shopMinuteText(shopLocalTime(timeZone, at).minute)} on ${day}`;
 }
 
-/** "2 h 7 min", and never less than one minute. */
 function durationText(durationMs: number): string {
   const minutes = Math.max(1, Math.round(durationMs / 60_000));
   const hours = Math.floor(minutes / 60);

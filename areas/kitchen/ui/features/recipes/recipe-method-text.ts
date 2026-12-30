@@ -1,21 +1,11 @@
-/*
- * The text of one step of a recipe method. The saved text names an
- * ingredient as `@{inventoryItemId}`, so that the page can show the quantity
- * from the recipe lines. A person types and reads `@` and the name of the
- * ingredient.
- */
-
-/** One piece of a step: plain text, or the mention of an ingredient. */
 export type StepPart =
   | Readonly<{ kind: "text"; text: string }>
   | Readonly<{ kind: "item"; itemId: string }>;
 
-/** An ingredient that a step can name. */
 export type StepIngredient = Readonly<{ id: string; name: string }>;
 
 const MENTION = /@\{([A-Za-z0-9_:-]{1,128})\}/gu;
 
-/** The saved mention of an ingredient. */
 export function stepMention(itemId: string): string {
   return `@{${itemId}}`;
 }
@@ -35,10 +25,6 @@ export function stepParts(text: string): readonly StepPart[] {
   return parts;
 }
 
-/**
- * The text that a person edits: `@` and the name for each mention. A mention
- * of an item with no name stays as it is saved.
- */
 export function stepEditText(
   text: string,
   nameOf: (itemId: string) => string | undefined,
@@ -52,11 +38,6 @@ export function stepEditText(
     .join("");
 }
 
-/**
- * The saved text of what a person typed: `@` and the name of an ingredient
- * becomes its mention. The longest name wins, so "@Black sesame paste" is
- * not "@Black sesame" and the word "paste".
- */
 export function stepSavedText(
   typed: string,
   ingredients: readonly StepIngredient[],

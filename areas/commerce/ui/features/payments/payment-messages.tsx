@@ -1,12 +1,6 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Payments page (Plan 101): the payments that wait for the
- * buyer and the lanes of paid and declined payments. `period` is the words of
- * the period from `periodWords`, in the same language. Amounts and dates come
- * from `Intl` in the Portal's language.
- */
 export const PAYMENT_MESSAGES = defineMessages({
   en: {
     page: "Payments",

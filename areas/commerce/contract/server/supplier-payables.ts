@@ -1,6 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-/** The newest open supplier payable of one purchase request. */
 export type ReplenishmentPayableSummary = Readonly<{
   payableId: string;
   supplierId: string;
@@ -24,10 +23,6 @@ type SupplierPayableRow = Readonly<{
   updated_at: number;
 }>;
 
-/**
- * The supplier payables of a merchant that a purchase request raised, by
- * purchase request: the newest payable that is not void.
- */
 export async function readReplenishmentSupplierPayables(
   db: OrganisationDatabase,
   organisationId: string,

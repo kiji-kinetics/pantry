@@ -87,12 +87,6 @@ import {
   type TransientWhatsAppTurnResult,
 } from "./rpc";
 
-/**
- * The transient turns of the Inbox: a mailbox turn, an eval turn, a mail
- * assistant turn and a WhatsApp turn. They keep no Session history. The
- * Session gives each one a host, and the class of the Worker gives each one
- * its RPC method.
- */
 export async function prepareTransientEmailTurn(
   host: SessionTransientHost,
   input: TransientEmailTurnRequest,
@@ -205,16 +199,12 @@ export async function prepareTransientEmailTurn(
       ok: false,
       error: { code: "transient_email_context_invalid", modelUsage: null },
     };
-  // A mailbox turn reads its thread through tools. Of its assembled
-  // context it is shown accepted Memory, ahead of the request.
   const rendered = renderModelContext(
     memoryModelContext(context.modelContext),
     input.turnPrompt,
     TRANSIENT_EMAIL_PROMPT_BYTES,
     { memoryReferences: true },
   );
-  // What the model is about to receive is recorded before it is asked.
-  // Each attempt keeps its own record; an earlier one is never replaced.
   const recorded = recordTransientTurnContext(host.ctx.storage.sql, {
     turnId: input.turnId,
     organisationId: input.requestingOrganisationId,
@@ -331,8 +321,6 @@ export async function prepareTransientEvalTurn(
   input: TransientEvalTurnRequest,
   transient: TransientSessionExecution,
 ): Promise<Result<TransientEvalTurnReply, TransientModelTurnError>> {
-  // Each refusal of this preparation precedes provider dispatch, so the
-  // attempt has known zero usage. A caller charges nothing for it.
   const refused = (code: string) => ({
     ok: false as const,
     error: { code, modelUsage: KNOWN_ZERO_MODEL_USAGE },
@@ -416,10 +404,6 @@ export async function prepareTransientEvalTurn(
     context.bundle.sessionId !== parsedSessionId.value
   )
     return refused("transient_eval_context_invalid");
-  // The scenario is the turn's first source. The mailbox agent must be a
-  // reader of the Eval revision it comes from before the model sees it.
-  // A label bound to one recipient stays bound: the turn's result is
-  // released only on the review surface, which holds it to that recipient.
   const fixtureLabel = await StoredFlowLabel.restore(input.fixture.inputLabel);
   if (!fixtureLabel.ok) return refused("transient_eval_fixture_invalid");
   const bound = boundRecipients(fixtureLabel.value);
@@ -447,14 +431,11 @@ export async function prepareTransientEvalTurn(
     observedAt: Date.now(),
   });
   if (!fixtureEvidence.ok) return refused("transient_eval_fixture_invalid");
-  // The flow records any organisation record the way it records Memory.
   const fixtureObserved = await informationFlow.value.observeMemory(
     fixtureEvidence.value,
     fixtureLabel.value,
   );
   if (!fixtureObserved.ok) return refused(fixtureObserved.error.code);
-  // As in a reply turn, accepted Memory is shown ahead of the request and
-  // recorded before the model is asked.
   const rendered = renderModelContext(
     memoryModelContext(context.modelContext),
     input.turnPrompt,

@@ -1,5 +1,3 @@
-// What a placement move needs of each placed Actor before it copies state:
-// each Actor stops its own work, and an Actor can empty its content tables.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { FrozenOrganisationPlacementMove } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -27,15 +25,8 @@ export function eraseActorContentSql(sql: SqlStorage): void {
     sql.exec(`DELETE FROM "${table.name.replace(/"/g, '""')}"`);
 }
 
-/** The fence token of the placement that a stop is for. */
 type QuiescenceRequest = { readonly expectedFenceToken: ActorFenceToken };
 
-/**
- * The stop method of each placed Actor that a placement move calls. Each
- * Actor has its own: the Organisation stops its archive cleanup, the Session
- * its Portal chat cleanup, the Case its conversation and the Connector its
- * execution. The class of each Actor implements its interface.
- */
 export interface OrganisationQuiescenceRpc extends Rpc.DurableObjectBranded {
   quiesceArchiveCleanup(
     input: QuiescenceRequest,
@@ -57,7 +48,6 @@ export interface ConnectorQuiescenceRpc extends Rpc.DurableObjectBranded {
   ): Promise<Result<null, ActorExportError>>;
 }
 
-/** The namespaces of the four Actors that stop their work for a move. */
 export type PlacementExecutionNamespaces = Readonly<{
   organisation: DurableObjectNamespace<OrganisationQuiescenceRpc>;
   session: DurableObjectNamespace<SessionQuiescenceRpc>;

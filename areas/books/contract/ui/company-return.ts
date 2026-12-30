@@ -1,20 +1,3 @@
-// The corporate tax return and the Tokyo return of a small company (Plan 113
-// phases 5 and 6): from the profit of the books to the income (別表四), the
-// taxes (別表一 with the local corporate tax and the defence special
-// corporate tax), the entertainment limit (別表十五), the losses (別表七(一)),
-// the retained earnings and the taxes paid (別表五(一), 五(二)), the
-// write-off sheets (別表十六), and the inhabitant tax and the business tax of
-// a company in the 23 wards of Tokyo. The box numbers are those of the forms
-// of the tax agency for a business year that ends from 1 April 2026, read on
-// 13 December 2026. Each rate, limit and rounding unit is a row of the rule
-// table.
-//
-// The scope is the plain case: capital of ¥100M or less, one place in the 23
-// wards, no group, no income outside Japan, the provision for the taxes of
-// the year on 未払法人税等. The taxes of a year carry into the next year: its
-// losses, the taxes that the provision holds, of which the next year deducts
-// the business tax that it pays from the provision, and the interim taxes
-// that the returns give back.
 import {
   ledgerDepreciationRows,
   ledgerLastDay,
@@ -39,7 +22,6 @@ import {
   type BooksReturnView,
 } from "./tax-return.ts";
 
-/** One asset on a write-off sheet of a return: the corporate return and the blue return statements. */
 export type ReturnAssetRow = Readonly<{
   name: string;
   classNameJa: string;
@@ -52,21 +34,10 @@ export type ReturnAssetRow = Readonly<{
   openingBookValue: number;
   limit: number;
   posted: number;
-  /** The business year of the first use, for the sheet of three equal years. */
   useYear: Readonly<{ year: string; firstMonth: string; lastMonth: string }>;
 }> &
   ReturnAssetFigures;
 
-/**
- * The rates and the amounts of an asset in one business year, over 1,000
- * for a rate. `ratePerMille` is the rate of the limit of the year: the
- * revised rate after the switch of a declining balance. A declining balance
- * also has the 定率法 rate of the year (`decliningRatePerMille`, never the
- * revised rate) and the write-off at it before the switch test
- * (`decliningAmount`, for the months of use); `adjustedAmount` is the same
- * write-off at the rate of a whole year, which the test compares with the
- * guaranteed amount. A year under 12 months takes each rate × months / 12.
- */
 type ReturnAssetFigures = Readonly<{
   yearMonths: number;
   ratePerMille: number | null;
@@ -85,12 +56,6 @@ function perMille(numerator: number | null, denominator: number | null) {
     : Math.round((numerator * 1000) / denominator);
 }
 
-/**
- * The figures of the write-off sheets of an asset in a business year, from
- * its terms and the engine's row of the year. The 定率法 figures with no
- * switch come from the engine's own calculation: the same terms from the
- * book value at the start of the year, with no guaranteed amount.
- */
 export function returnAssetFigures(
   terms: Parameters<typeof ledgerDepreciationRows>[0],
   business: LedgerBusinessYear,
@@ -125,41 +90,21 @@ export function returnAssetFigures(
   };
 }
 
-/** The books and the facts of one business year of a company. */
 export type CompanyYearInputs = Readonly<{
   year: string;
   firstMonth: string;
   lastMonth: string;
   months: number;
-  /**
-   * 資本金 at the year end. The chart has no 資本準備金, so it is also the
-   * 資本金等の額 of the per-capita tax.
-   */
   capital: number;
-  /**
-   * The staff in the 23 wards on the last day of the year (従業者数, with
-   * the directors and the part-time staff); 0 when the facts have none.
-   */
   staff?: number;
-  /** 当期利益: the profit of the books after the income taxes. */
   netIncome: number;
-  /** The expense on 法人税、住民税及び事業税 in the year. */
   incomeTaxesExpense: number;
-  /** 未払法人税等: the provision of the year, the payments from it, its balances. */
   provisionAdded: number;
   provisionPaid: number;
   provisionOpening: number;
   provisionClosing: number;
-  /** 繰越利益剰余金 at the start and at the end, with the profit of the year. */
   retainedOpening: number;
   retainedClosing: number;
-  /**
-   * The interim taxes that the company declared and expensed: facts of the
-   * year. `inhabitant` is the part on the corporate tax (法人税割) and
-   * `perCapita` the per-capita part (均等割); `enterprise` is the business
-   * tax and `specialBusiness` the special business tax. A part that the
-   * facts do not give is 0.
-   */
   interim: Readonly<{
     corporate: number;
     localCorporate: number;
@@ -169,42 +114,26 @@ export type CompanyYearInputs = Readonly<{
     enterprise: number;
     specialBusiness?: number;
   }>;
-  /** Income tax withheld from bank interest, expensed in the year. */
   withheldIncomeTax: number;
-  /** A write-off above the limit, and director pay that is not deductible. */
   depreciationExcess: number;
   directorPayExcess: number;
   entertainment: number;
-  /** The part of the entertainment costs that is dining with guests. */
   entertainmentDining: number;
   assets: readonly ReturnAssetRow[];
 }>;
 
-/** What one year gives the next: the losses and the taxes that are not paid yet. */
 export type CompanyCarry = Readonly<{
-  /** The losses that later years can still use, the oldest first. */
   losses: readonly Readonly<{
     year: string;
     firstMonth: string;
     lastMonth: string;
     amount: number;
   }>[];
-  /**
-   * The taxes that the provision holds and the year pays from it: the final
-   * taxes of the year before, and what the books did not pay of earlier
-   * ones.
-   */
   unpaid: Readonly<{
     corporate: number;
     inhabitant: number;
     enterprise: number;
   }>;
-  /**
-   * What the returns of the year before give back, which the year receives:
-   * the interim national taxes and the interim Tokyo inhabitant tax above
-   * the final ones, and the withheld income tax that the corporate tax did
-   * not take. None of them is income of the tax (法人税法 第26条).
-   */
   refunds: Readonly<{
     national: number;
     inhabitant: number;
@@ -223,7 +152,6 @@ type Rules = Readonly<{
   smallRate: number;
   smallIncomeLimit: number;
   smallRateSpecial: boolean;
-  /** The special rate of a year with large income, and its limit: none before 2025. */
   largeIncome: Readonly<{ rate: number; limit: number }> | null;
   localCorporateRate: number;
   defenceRate: number;
@@ -233,14 +161,11 @@ type Rules = Readonly<{
   diningPercent: number;
   baseUnit: number;
   taxUnit: number;
-  /** The rounding of the inhabitant tax and the business tax (地方税法). */
   localBaseUnit: number;
   localTaxUnit: number;
   capitalLimit: number;
-  /** The Tokyo rates: the standard rate, and the excess rate above the limit. */
   inhabitantRates: Readonly<{ standard: number; excess: number }>;
   inhabitantTaxLimit: number;
-  /** The yearly per-capita tax of the capital and the staff, with its row. */
   perCapita: Readonly<{ amount: number; key: string }>;
   businessRates: Readonly<{
     standard: readonly [number, number, number];
@@ -252,7 +177,6 @@ type Rules = Readonly<{
   dueMonths: number;
 }>;
 
-/** The key of the per-capita row of a company in the 23 wards. */
 function perCapitaKey(
   inputs: CompanyYearInputs,
   capitalLimit: number,
@@ -354,15 +278,12 @@ function rulesOf(inputs: CompanyYearInputs): Rules | undefined {
   };
 }
 
-/** A yearly amount of the rule table for the months of the year. */
 function forMonths(amount: number, months: number): number {
   return Math.floor((amount * months) / 12);
 }
 
-/** The columns of 別表十六(八) for past business years; the sixth is this year. */
 const PAST_COLUMNS = 5;
 
-/** The sheets of the write-off: 別表十六(一), (二), (六), (七) and (八). */
 function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
   const forms: BooksReturnForm[] = [];
   const sheets = (
@@ -490,8 +411,6 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
         asset.openingBookValue,
         "(16)－(17)",
       ),
-      // The 定率法 rate also after the switch; in a short year the rate of
-      // the year, with the rate of a whole year above it in brackets.
       textBox(
         `25-${column}`,
         "定率法の償却率",
@@ -529,7 +448,6 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
         ? []
         : [
             box(`29-${column}`, "改定取得価額", asset.revisedBase),
-            // The rate of the limit after the switch: the revised rate.
             textBox(`30-${column}`, "改定償却率", rate(asset.ratePerMille)),
             box(`31-${column}`, "改定償却額", asset.limit, "(29)×(30)"),
           ]),
@@ -607,9 +525,6 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
           ]
         : [],
   );
-  // Three equal years: one column for each business year of first use. The
-  // form has five columns for past years and a sixth for this year (当期分).
-  // A past year with nothing left to write off leaves the form first.
   const groups = new Map<string, ReturnAssetRow[]>();
   for (const asset of inputs.assets.filter(
     (each) => each.rule === "three_year",
@@ -682,13 +597,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
   return forms;
 }
 
-/**
- * The taxes of a year that the provision of the year must hold: what the
- * returns pay after the interim taxes, each 0 or more. A tax whose interim
- * part is above it gives money back instead (`CompanyCarry.refunds`).
- */
 export type CompanyTaxes = Readonly<{
-  /** 所得金額 (a loss is negative), and the loss that carries forward. */
   income: number;
   corporate: number;
   localCorporate: number;
@@ -700,7 +609,6 @@ export type CompanyTaxes = Readonly<{
 type CompanyReturn = Readonly<{
   corporate: BooksReturnView;
   local: BooksReturnView;
-  /** Null when the year is outside the scope. */
   taxes: CompanyTaxes | null;
   carry: CompanyCarry;
 }>;
@@ -721,10 +629,6 @@ function stopped(
   };
 }
 
-/**
- * A tax of a return less its interim tax: the signed difference, the part
- * that the return pays and the part that it gives back (中間納付額の還付).
- */
 function afterInterim(due: number, interim: number) {
   return {
     net: due - interim,
@@ -733,17 +637,14 @@ function afterInterim(due: number, interim: number) {
   };
 }
 
-/** A percent with up to three decimals, such as 5.665, rounded down to the yen. */
 function exactPercentOf(amount: number, percent: number): number {
   return Math.floor((amount * Math.round(percent * 1000)) / 100_000);
 }
 
-/** The month `years` years after `month`. */
 function yearsAfter(month: string, years: number): string {
   return `${Number(month.slice(0, 4)) + years}${month.slice(4)}`;
 }
 
-/** Each figure of the two returns of a year, before the forms. */
 function companyFigures(
   inputs: CompanyYearInputs,
   carry: CompanyCarry,
@@ -753,7 +654,6 @@ function companyFigures(
   const interimPerCapita = interim.perCapita ?? 0;
   const interimSpecial = interim.specialBusiness ?? 0;
 
-  // 別表十五: the larger of half of the dining costs and the fixed limit.
   const diningBase = percentOf(inputs.entertainmentDining, rules.diningPercent);
   const fixedLimit = Math.min(
     inputs.entertainment,
@@ -762,9 +662,6 @@ function companyFigures(
   const entertainmentLimit = Math.max(diningBase, fixedLimit);
   const entertainmentExcess = inputs.entertainment - entertainmentLimit;
 
-  // 別表五(二): what the books paid from the provision goes to the taxes of
-  // the carry in the order of the form, each up to its amount; a payment
-  // above them is another use of the provision.
   let paidLeft = Math.max(0, inputs.provisionPaid);
   const payFrom = (owed: number) => {
     const paid = Math.min(paidLeft, owed);
@@ -783,13 +680,10 @@ function companyFigures(
     enterprise: carry.unpaid.enterprise - paid.enterprise,
   };
 
-  // 別表四: from the profit of the books to the income.
   const interimCorporate =
     interim.corporate + interim.localCorporate + interim.defence;
   const interimInhabitant = interim.inhabitant + interimPerCapita;
   const interimEnterprise = interim.enterprise + interimSpecial;
-  // Taxes on 法人税等 that neither the provision nor a fact explains count as
-  // corporate tax: not deductible.
   const unexplained = Math.max(
     0,
     inputs.incomeTaxesExpense -
@@ -807,11 +701,6 @@ function companyFigures(
     inputs.depreciationExcess +
     inputs.directorPayExcess +
     entertainmentExcess;
-  // The business tax of the year before is a cost of this year (法人税基本
-  // 通達 9-5-1, 9-5-2): the return takes the part that the books paid from
-  // the provision; a part that the books paid as an expense is in the
-  // profit. The taxes that the returns of the year before gave back are no
-  // income (法人税法 第26条).
   const enterprisePaid = paid.enterprise;
   const refundsBack = carry.refunds.national + carry.refunds.inhabitant;
   const incomeTaxBack = carry.refunds.incomeTax;
@@ -819,9 +708,6 @@ function companyFigures(
   const provisional = inputs.netIncome + added - deducted;
   const beforeLosses = provisional + inputs.withheldIncomeTax;
 
-  // 別表七(一): a loss serves each year that starts at most the years of
-  // its row after the start of its own year (法人税法 第57条第1項), the
-  // oldest first. A loss whose last year is this one carries no rest.
   const nextFirstMonth = ledgerNextMonth(inputs.lastMonth);
   const lossRows: {
     year: string;
@@ -878,9 +764,6 @@ function companyFigures(
   ];
   const lossCarried = lossesAfter.reduce((sum, each) => sum + each.amount, 0);
 
-  // 別表一: the corporate tax, the local corporate tax, the defence tax. In
-  // a year with income above the limit, the special rate is 17%
-  // (租税特別措置法 第42条の3の2).
   const taxable = income > 0 ? down(income, rules.baseUnit) : 0;
   const lowBand = Math.min(
     taxable,
@@ -915,9 +798,6 @@ function companyFigures(
   const defenceDue = down(defenceTax, rules.taxUnit);
   const defenceAfter = afterInterim(defenceDue, interim.defence);
 
-  // The Tokyo return. Above its limits, Tokyo takes the excess rates; the
-  // special business tax is always on the business tax at the standard
-  // rates (特別法人事業税法 第7条).
   const inhabitantBase = down(corporateTax, rules.localBaseUnit);
   const inhabitantExcess =
     inhabitantBase * 12 > rules.inhabitantTaxLimit * months;
@@ -956,8 +836,6 @@ function companyFigures(
     percentOf(standardTax, rules.specialBusinessRate),
     rules.localTaxUnit,
   );
-  // Each tax of the Tokyo return less its interim tax; a negative one is
-  // money back (△), and the return pays only the positive ones.
   const inhabitantTaxNet = inhabitantOnTax - interim.inhabitant;
   const perCapitaNet = perCapita - interimPerCapita;
   const businessNet = businessTax - interim.enterprise;
@@ -1051,7 +929,6 @@ function companyFigures(
 
 type Figures = ReturnType<typeof companyFigures>;
 
-/** 別表四（簡易様式）. */
 function sheetFour(inputs: CompanyYearInputs, f: Figures): BooksReturnForm {
   return {
     code: "corporate_4",
@@ -1149,7 +1026,6 @@ function sheetFour(inputs: CompanyYearInputs, f: Figures): BooksReturnForm {
   };
 }
 
-/** 別表一 with its first next sheet (別表一次葉一). */
 function sheetOne(
   inputs: CompanyYearInputs,
   rules: Rules,
@@ -1314,7 +1190,6 @@ function sheetOne(
   };
 }
 
-/** 別表十五. */
 function sheetFifteen(
   inputs: CompanyYearInputs,
   rules: Rules,
@@ -1356,7 +1231,6 @@ function sheetFifteen(
   };
 }
 
-/** 別表七(一). A loss in its last year carries nothing to the next year. */
 function sheetSeven(rules: Rules, f: Figures): BooksReturnForm {
   const carried = (each: Figures["lossRows"][number]) =>
     each.expires ? 0 : each.left;
@@ -1410,11 +1284,6 @@ function sheetSeven(rules: Rules, f: Figures): BooksReturnForm {
   };
 }
 
-/**
- * 別表五(一). The unpaid national and Tokyo taxes are negative; a tax that
- * the return gives back is positive in its row until the next year
- * receives it.
- */
 function sheetFiveOne(
   inputs: CompanyYearInputs,
   carry: CompanyCarry,
@@ -1490,11 +1359,6 @@ function sheetFiveOne(
   };
 }
 
-/**
- * 別表五(二). The payments from the provision are the ones of the books, so
- * the provision at the year end (41) is the balance of 未払法人税等 (別表
- * 五(一)「26④」). A final tax below its interim tax is negative (△).
- */
 function sheetFiveTwo(
   inputs: CompanyYearInputs,
   carry: CompanyCarry,
@@ -1618,7 +1482,6 @@ function sheetFiveTwo(
   };
 }
 
-/** 第6号様式 of Tokyo, for a company in the 23 wards only. */
 function tokyoSix(
   inputs: CompanyYearInputs,
   rules: Rules,
@@ -1810,10 +1673,6 @@ function tokyoSix(
   };
 }
 
-/**
- * The corporate tax return and the Tokyo return of one business year, from
- * the books of the year, the facts and what the year before carried.
- */
 export function companyReturn(
   inputs: CompanyYearInputs,
   carry: CompanyCarry,
@@ -1837,7 +1696,6 @@ export function companyReturn(
     .slice(0, 10);
   const f = companyFigures(inputs, carry, rules);
 
-  // The list of applied special measures: the reduced rate and the small-asset rule.
   const smallAssetTotal = inputs.assets
     .filter(
       (each) =>

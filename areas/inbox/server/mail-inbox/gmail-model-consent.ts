@@ -29,11 +29,6 @@ import {
 } from "./gmail-model-reviews";
 import { wakeMailboxesAfterModelAcceptance } from "./agent-mailbox-connector";
 
-/**
- * Whether new mail may go to the workspace's present model: Kiji reviewed
- * the route, and an owner or admin accepted the review's terms. The read
- * changes nothing.
- */
 export async function readGmailModelState(
   input: Readonly<{
     env: Env;
@@ -66,7 +61,6 @@ export type GmailModelConsentError = Readonly<{
     | "organisation_placement_conflict";
 }>;
 
-/** What one acceptance answers. The receipt replays the same body. */
 export type GmailModelConsentReceipt = Readonly<{
   ok: true;
   consent: Readonly<{
@@ -78,17 +72,6 @@ export type GmailModelConsentReceipt = Readonly<{
   }>;
 }>;
 
-/**
- * Records that one person accepted the data terms of the workspace's
- * present model for new mail. The route that the person read must still be
- * the workspace's route, and Kiji's review of it must still stand. The
- * acceptance and the mutation's receipt are one batch, and the receipt id
- * is the acceptance's reference.
- *
- * The control route admits only an owner or admin, the people who turn a
- * mailbox on. No agent tool reaches it: the acceptance is the person's own
- * (Plan 83, "Model review and consent").
- */
 export async function consentToGmailModel(
   input: Readonly<{
     env: Env;
@@ -145,12 +128,10 @@ export async function consentToGmailModel(
     !(await input.scope.isActive())
   )
     return { ok: false, error: { code: "organisation_placement_conflict" } };
-  // The mail that waited for this acceptance runs now.
   await wakeMailboxesAfterModelAcceptance(input.env, input.scope, input.now);
   return { ok: true, value: receipt };
 }
 
-/** The person read this route and these terms. */
 function readMatches(
   request: MailboxModelConsentRequest,
   review: GmailModelReview,

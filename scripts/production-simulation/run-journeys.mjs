@@ -1,53 +1,4 @@
 #!/usr/bin/env node
-// Runs the Kitchen physics journeys from their index (Refactor 16, step 14).
-//
-// scripts/production-simulation/journeys.json lists every journey in
-// scripts/production-simulation and scripts/bakery-robots: its tier, backend,
-// owner plan, exact command and last measured time. This runner takes a tier,
-// a named set or journey ids, runs the journeys in the index order (a set in
-// its own order), gives each one a fresh output directory, and writes
-// journeys-summary.json with the result and the time of each journey.
-//
-//   node scripts/production-simulation/run-journeys.mjs --set ci
-//   node scripts/production-simulation/run-journeys.mjs --tier fast --output output/journeys/fast
-//   node scripts/production-simulation/run-journeys.mjs --id two-cell,batch-cycles
-//   node scripts/production-simulation/run-journeys.mjs --tier browser --base-url http://127.0.0.1:5194
-//   node scripts/production-simulation/run-journeys.mjs --list --tier slow
-//   node scripts/production-simulation/run-journeys.mjs --check      pnpm lint:journey-index
-//
-// Options:
-//   --output DIR     root of the run; each journey writes DIR/<its dir>.
-//                    Default output/journeys/<UTC time>. A later run in the
-//                    same DIR reuses the passed journeys that it reads.
-//   --tsx PATH       the tsx command (default $BAKERY_TSX, node_modules/.bin/tsx, tsx).
-//   --python PATH    the Python command (default $BAKERY_PYTHON, python3).
-//   --base-url URL   the Portal dev server of browser journeys (default http://127.0.0.1:5194).
-//   --record         write the time of each passed journey into the index.
-//   --stop           stop at the first failed journey.
-//
-// Placeholders in a command: {out} is the journey's directory, {out:ID} the
-// directory of journey ID (which then runs first), {abs:ID} its absolute path
-// (for a /@fs/ evidence URL), {runtime} the pinned browser runtime directory,
-// {execution} the id of the pinned execution bundle, {base} the --base-url.
-//
-// A browser journey with run.portal "built" runs on the built Portal, as the
-// Workers static assets serve it, and not on --base-url: the first such
-// journey of a run builds the Portal (pnpm portal:build) and serves
-// apps/portal/dist with serve-portal-assets.mjs on a free port.
-//
-// A journey with run.server { args, ready } needs a fixture server of its
-// own: the runner starts `node args` (log journey-logs/<id>-server.log),
-// waits until GET ready answers, runs the journey, and then stops the server.
-// A server that loads TypeScript sources gives tool "tsx" (the --tsx command).
-//
-// CI runs its journeys through this index: one job for each numbered set ci-N
-// and, for a Kitchen change, each set kitchen-long-N
-// (.github/workflows/pantry.yml), so the commands and their time limits have
-// one source. run.timeoutMs of a browser
-// journey (default 600000) limits its one browser call. --check refuses a
-// limit under 4 times the journey's recorded time on a Mac (lastRun): the
-// 2-vCPU runner draws with SwiftShader up to about 3 times slower (CI run
-// 44091735277 stopped the presets journey at 600 s; it takes 194 s on a Mac).
 import { spawn, execFileSync } from "node:child_process";
 import {
   closeSync,
@@ -69,15 +20,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const INDEX = "scripts/production-simulation/journeys.json";
 const WORKFLOW = ".github/workflows/pantry.yml";
 const BROWSER_LIMIT_MS = 600000;
-// A fixture server (run.server) starts Workers and loads a schema first.
 const SERVER_START_MS = 180000;
-// The CI runner is up to about 3 times slower than a Mac; see the header.
 const BROWSER_LIMIT_FACTOR = 4;
 const JOURNEY_FOLDERS = [
   "scripts/production-simulation",
   "scripts/bakery-robots",
 ];
-// A file with one of these names is a journey and needs a row in the index.
 const JOURNEY_FILE =
   /^(verify[-_]|measure-|test_)|^ur5e_(payload_envelope|mass_check)\.py$/;
 const TIERS = ["fast", "slow", "browser"];
@@ -104,7 +52,6 @@ const { values } = parseArgs({
 const index = JSON.parse(readFileSync(join(root, INDEX), "utf8"));
 const byId = new Map(index.journeys.map((journey) => [journey.id, journey]));
 
-// A run needs a sound index; --check also needs a status for each journey.
 const problems = checkIndex(values.check);
 if (values.check || problems.length > 0) {
   for (const problem of problems) console.error(`journey index: ${problem}`);
@@ -132,8 +79,6 @@ const output = resolve(
 );
 const logs = join(output, "journey-logs");
 mkdirSync(logs, { recursive: true });
-// A later run in the same --output (for example the browser tier after the
-// headless set) reuses the passed journeys of the earlier runs that it reads.
 const summaryPath = join(output, "journeys-summary.json");
 const earlier = existsSync(summaryPath)
   ? JSON.parse(readFileSync(summaryPath, "utf8")).results
@@ -157,7 +102,6 @@ const commit = git(["rev-parse", "--short=9", "HEAD"]);
 const started = new Date();
 const results = [];
 const failed = new Set();
-// A promise of the built Portal's origin, from the first journey that needs it.
 let builtPortalOrigin;
 
 for (const journey of selected) {
@@ -237,14 +181,12 @@ function select() {
   );
 }
 
-// A member "@name" stands for the members of the set name.
 function membersOf(name) {
   return index.sets?.[name]?.flatMap((member) =>
     member.startsWith("@") ? (membersOf(member.slice(1)) ?? []) : [member],
   );
 }
 
-// A journey that reads another's directory runs after it, in the same run.
 function withDependencies(journeys) {
   const order = [];
   const seen = new Set();
@@ -369,7 +311,6 @@ async function runJourney(journey) {
   );
   const log = createWriteStream(join(logs, `${journey.id}.log`));
   const sink = stdout === undefined ? undefined : createWriteStream(stdout);
-  // A full disk fails this journey; it does not stop the run.
   let writeError;
   for (const stream of [log, sink].filter(Boolean))
     stream.on("error", (error) => (writeError ??= error.message));
@@ -428,9 +369,6 @@ async function runJourney(journey) {
   };
 }
 
-// The origin of the built Portal; see run.portal in the header. One build and
-// one server serve every such journey of the run, and the server stops when
-// the run exits.
 function builtPortal() {
   builtPortalOrigin ??= serveBuiltPortal();
   return builtPortalOrigin;
@@ -478,7 +416,6 @@ async function serveBuiltPortal() {
   });
 }
 
-// The fixture server of one journey; see run.server in the header.
 async function startServer(journey) {
   const { args, ready, tool = "node" } = journey.run.server;
   if (await answers(ready))
@@ -539,9 +476,8 @@ async function answers(url) {
   }
 }
 
-// Read the index again: another run can have recorded its times meanwhile.
 function record(results) {
-  const date = started.toLocaleDateString("sv-SE"); // YYYY-MM-DD, local time
+  const date = started.toLocaleDateString("sv-SE");
   const current = JSON.parse(readFileSync(join(root, INDEX), "utf8"));
   for (const result of results) {
     if (result.result !== "passed") continue;
@@ -665,7 +601,6 @@ function checkIndex(strict) {
           `set ${name}: ${id} does not pass today (${journey.status})`,
         );
     }
-  // A journey that no CI set runs falls out of date (Refactor 19, step 11).
   const covered = new Set(
     Object.keys(index.sets ?? {})
       .filter((name) => /-\d+$/u.test(name))
@@ -691,8 +626,6 @@ function checkIndex(strict) {
     found.push(
       `${WORKFLOW} runs browser-acceptance.mjs itself; run the journey through a set of ${INDEX}`,
     );
-  // The job runs the sets that kitchen-journeys-scope.mjs gives. The list in
-  // the workflow is its answer when that script fails: every numbered set.
   const named = new Set(
     [...workflow.matchAll(/"((?:ci|kitchen-long)-\d+)"/gu)].map(
       ([, name]) => name,

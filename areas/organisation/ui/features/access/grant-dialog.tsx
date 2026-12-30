@@ -91,16 +91,11 @@ export type GrantDraft = StrictUnion<
 
 type GrantFormProps = Readonly<{
   organisationId: string;
-  /** The form starts again each time this turns true. */
   active: boolean;
   busy: boolean;
   problem: string | null;
   initialFileProvider: FileResourceAccount["provider"] | null;
   initialSubjectRef: string;
-  /**
-   * The connected account of the system that the form shares. The form then
-   * asks for no account, and it chooses the account's only resource.
-   */
   fixedIntegration: AccessControlOption | null;
   capabilities: readonly AccessControlCapabilityView[];
   subjects: readonly AccessControlOption[];
@@ -110,34 +105,19 @@ type GrantFormProps = Readonly<{
   resources: readonly AccessControlOption[];
   fileAccounts: readonly FileResourceAccount[];
   filePicker: FileResourcePickerTransport;
-  /** Cancel closes a dialog. A form inside a drawer has none. */
   cancel: (() => void) | null;
-  /**
-   * Loads the options of the chosen action. With an integration, an action on
-   * a provider resource lists that account's resources.
-   */
   chooseCapability: (
     capability: AccessControlCapabilityView | null,
     integration: AccessControlOption | null,
   ) => void;
   chooseIntegration: (integration: AccessControlOption | null) => void;
   submit: (draft: GrantDraft) => void;
-  /**
-   * A system's drawer offers two levels beside its single actions: every
-   * read action, or every read and prepare action, in one press. An action
-   * that changes data stays one grant at a time. `held` are the system's
-   * active grants, so a level leaves out what the person already has.
-   */
   levels: Readonly<{
     held: readonly AccessControlGrantView[];
     submit: (drafts: readonly GrantDraft[]) => void;
   }> | null;
 }>;
 
-/**
- * The page-level grant: a dialog that can share any system. A system's own
- * drawer shows the same form in place, with the system's account fixed.
- */
 export function GrantAccessDialog(
   props: Omit<
     GrantFormProps,
@@ -147,10 +127,7 @@ export function GrantAccessDialog(
 ): React.ReactNode {
   const words = useMessages(ACCESS_MESSAGES).grant;
   const dialog = React.useRef<HTMLDialogElement>(null);
-  // The form stays active until the dialog has faded out.
   const present = useSyncedDialog(dialog, props.open);
-  // The caller clears the flow when the dialog closes; the dialog keeps the
-  // flow that it opened with while it fades out.
   const flow = useHeldWhileClosed(
     {
       initialFileProvider: props.initialFileProvider,
@@ -245,7 +222,6 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
   const resources = props.resources.filter(
     matchesCapabilityResource.bind(null, capabilityId),
   );
-  // One resource that fits is the choice: the form does not ask for it.
   const onlyResource =
     resources.length === 1 && resources[0]?.availability === "available"
       ? resources[0]
@@ -606,15 +582,10 @@ const LEVELS: readonly GrantLevel[] = ["view", "prepare"];
 const LEVEL_PREFIX = "level:";
 
 type LevelPlan = Readonly<{
-  /** The grants that one press makes for the chosen person. */
   drafts: readonly GrantDraft[];
-  /** The actions of the level, when no person is chosen yet. */
   candidates: readonly AccessControlCapabilityView[];
-  /** The resources that the level's actions share. */
   shared: readonly AccessControlOption[];
-  /** An action of the level has more than one resource to choose from. */
   asksResource: boolean;
-  /** The person's actions of the level that wait for a resource. */
   unresolved: number;
 }>;
 
@@ -624,11 +595,6 @@ function parseLevel(value: string): GrantLevel | null {
   return level === "view" || level === "prepare" ? level : null;
 }
 
-/**
- * The actions of a level: those that read (and, for `prepare`, those that
- * prepare a change) and need no choice beyond one resource of the drawer's
- * account. An action that is off for the workspace is left out.
- */
 function inLevel(
   level: GrantLevel,
   fixedIntegration: AccessControlOption | null,
@@ -754,7 +720,6 @@ function renderLevelOption(
   );
 }
 
-/** What one press of a level gives, and the resource that it shares. */
 function renderLevelFields(
   words: Words,
   level: GrantLevel,
@@ -816,10 +781,6 @@ function submitLevel(
   if (levels !== null && drafts.length > 0) levels.submit(drafts);
 }
 
-/**
- * The resource choice of an action. One resource that fits shows as a line,
- * not as a choice of one.
- */
 function renderResourceField(
   words: Words,
   label: string,
@@ -1051,10 +1012,6 @@ function isCommerceTargetOption(option: AccessControlOption): boolean {
   return option.kind === "commerce_target";
 }
 
-/**
- * One loader fills the option list of the chosen action, so that two loads
- * never race for the same list.
- */
 function changeCapability(
   setCapability: React.Dispatch<React.SetStateAction<string>>,
   setIntegration: React.Dispatch<React.SetStateAction<string>>,
@@ -1085,7 +1042,6 @@ function changeCapability(
     );
     return;
   }
-  // A level lists the account's resources: its actions share one of them.
   chooseCapability(null, null);
   if (fixedIntegration !== null) chooseIntegration(fixedIntegration);
 }
@@ -1179,11 +1135,6 @@ function renderCapabilityOption(
   );
 }
 
-/**
- * An account step only offers accounts that can satisfy the chosen
- * capability's provider dependency, so a later step can never contradict an
- * earlier one.
- */
 function matchesCapabilityResource(
   capabilityId: string,
   option: AccessControlOption,

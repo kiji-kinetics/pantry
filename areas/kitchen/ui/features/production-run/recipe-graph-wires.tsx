@@ -11,29 +11,19 @@ import { GRAPH_MESSAGES } from "./recipe-graph-messages";
 
 export const WIDTH = NODE_WIDTH;
 export const HEIGHT = NODE_HEIGHT;
-/** A wire is a curve when it has this much room, and it runs through a gap otherwise. */
 const WIRE_REACH = 14;
 const WIRE_CORNER = 14;
-/** From the edge of a card to the centre of its port. */
 const PORT_CENTRE = 15;
-/** The label above a step: its kind and its seconds. */
 const LABEL_ROOM = 20;
-/** The floating bars stand 12px from the edge of the pane, 8px apart. */
 const CHROME_EDGE = 12;
 const CHROME_GAP = 8;
 
-/** What flows out of a step. A port and its wire share the color and the icon. */
 export type PortKind = RecipeGraphNode["role"] | "workflow";
 
-/** The bars that float over the Workflow pane. */
 export type ChromeParts = Readonly<
   Record<"end" | "stages" | "notices" | "tools" | "result", Element | null>
 >;
 
-/**
- * The draft bar holds the top of the pane. The stages stack below it, and
- * the notices below the stages; the tools hold the bottom of the pane.
- */
 export function chromeOffsets(
   parts: ChromeParts,
 ): ReadonlyArray<readonly [string, number]> {
@@ -63,13 +53,6 @@ export function isIntersecting(entry: IntersectionObserverEntry): boolean {
 type Point = Readonly<{ x: number; y: number }>;
 type Wire = Readonly<{ d: string; label: Point }>;
 
-/**
- * A wire leaves the port on the right of a step and enters the port on the left of
- * the step that needs it. To the next column it bends in the gap between the two. Any
- * other wire would cross the steps between its ends, so it runs only in the gaps: to
- * the middle of the gap beside its step, along the gap above the row of the step that
- * needs it, and back down that step's gap to its port.
- */
 export function wireRoute(from: Point, to: Point): Wire {
   const x1 = from.x + WIDTH + PORT_CENTRE;
   const y1 = from.y + HEIGHT / 2;
@@ -85,7 +68,6 @@ export function wireRoute(from: Point, to: Point): Wire {
   const gap = (NODE_COLUMN - WIDTH) / 2;
   const out = from.x + WIDTH + gap;
   const into = to.x - gap;
-  // The lane runs in the gap above the row, clear of the labels of that row.
   const lane = to.y - LABEL_ROOM - (NODE_ROW - HEIGHT - LABEL_ROOM) / 2;
   return {
     d: roundedPath([
@@ -100,7 +82,6 @@ export function wireRoute(from: Point, to: Point): Wire {
   };
 }
 
-/** Straight segments through the points, with a round corner at each turn. */
 function roundedPath(points: readonly Point[]): string {
   const kept: Point[] = [];
   for (const point of points) {
@@ -171,7 +152,6 @@ export function edgeStartsAt(
   return edge.from === id;
 }
 
-/** A branch shows its outcome, and any other wire shows the step it leaves. */
 export function edgeKind(
   nodes: ReadonlyMap<string, RecipeGraphNode>,
   edge: RecipeGraphEdge,

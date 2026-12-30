@@ -20,10 +20,6 @@ import {
   parseReplyServerMessage,
 } from "@kiji-kinetics/inbox-control-api/portal/reply-draft";
 
-/**
- * Plan 40D: the shared draft of one Inbox reply. People and agents edit the
- * same text; a save makes it the next Gmail version.
- */
 type BodyField = "body";
 
 type ReplyTextView = TextCollaborationView<BodyField, MailReplyRoomMetadata>;
@@ -43,7 +39,6 @@ export type ReplyDraftView = Readonly<{
   body: string;
   participants: readonly DraftPresenceView[];
   agents: readonly CollaborationAgentActivity[];
-  /** The room's state when this client last synced, or null before that. */
   metadata: MailReplyRoomMetadata | null;
   readOnly: boolean;
 }> &
@@ -289,7 +284,6 @@ const FAILURE_TEXT = defineMessages({
   },
 });
 
-/** The closed draft's message, in the language that it was written in. */
 function isClosedMessage(message: string): boolean {
   return Object.values(FAILURE_TEXT).some((text) => text.closed === message);
 }

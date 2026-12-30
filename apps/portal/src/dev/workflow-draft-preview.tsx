@@ -7,9 +7,6 @@ import { LatteWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/producti
 import { RecipeWorkspaceContext } from "@kiji-kinetics/area-kitchen/ui/features/production-run/recipe-workspace";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 
-// One recipe view against a Worker's control routes, for the Plan 84 browser
-// journey. `?organisation=<id>` picks the Organisation, and the browser's own
-// session cookie signs each request.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("The workflow draft preview is development-only.");

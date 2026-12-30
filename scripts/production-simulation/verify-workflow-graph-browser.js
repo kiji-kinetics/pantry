@@ -1,13 +1,3 @@
-/**
- * Plan 84 Journey J1, browser part: the Workflow view of each of the dedicated recipe
- * simulations shows the recipe's real steps and prerequisites. The compilers
- * produce the graph, so the expected edges below are recipe facts that a wrong
- * importer or binding would break. Each step follows its stage through a real
- * run, and its drawer moves the simulation.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-workflow-graph-browser.js \
- *   --url http://127.0.0.1:3114/factory-acceptance.html --output <directory> --timeout 900000
- */
 async function verifyWorkflowGraphBrowser(page) {
   const recipes = [
     {
@@ -181,7 +171,6 @@ async function verifyWorkflowGraphBrowser(page) {
         fail(recipe, "a step has the wrong role", { key, role, prepared });
     if (prepared.some((node) => node.state !== "not-started"))
       fail(recipe, "a step started before the run", prepared);
-    // The café shift computes its whole timeline, so each of its stages can seek.
     const details = page.getByRole("complementary", { name: "Step details" });
     const go = details.getByRole("button", { name: "Go to this step" });
     await graph.locator(`[data-graph-node="${recipe.later}"]`).first().click();
@@ -202,7 +191,6 @@ async function verifyWorkflowGraphBrowser(page) {
     }
     await page.screenshot({ path: `workflow-graph-${recipe.id}-prepared.png` });
 
-    // Record which steps run from inside the page, so no change is missed.
     await page.evaluate(() => {
       window.__stepLog = new Set();
       window.__stepTimer = window.setInterval(() => {
@@ -233,7 +221,6 @@ async function verifyWorkflowGraphBrowser(page) {
     if (finished.some((node) => node.state !== "done"))
       fail(recipe, "a step is not done after the run", finished);
 
-    // A step moves the simulation back to the start of its stage.
     const before = await clock(workspace);
     await graph.locator(`[data-graph-node="${recipe.first}"]`).first().click();
     await go.click();

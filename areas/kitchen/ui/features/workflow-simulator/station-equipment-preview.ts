@@ -35,11 +35,6 @@ export type StationPreviewHost = Readonly<{
   requestFrame(): void;
 }>;
 
-/**
- * Owns live 3D equipment inspection previews on the floor stations (stage hob
- * and mixer tool, open oven tray/moulds, packing gift boxes, and maple counter
- * espresso bar + single-dose grinder).
- */
 export class StationEquipmentPreviewState {
   stage: { hob: InductionHob; tool: FinancierMixerTool } = {
     hob: "maruzen",
@@ -260,9 +255,7 @@ export class StationEquipmentPreviewState {
       setStageEquipmentInspectionPose(stage, this.stageInspecting, hob);
       host.bindStationPicks("stage", stage);
       host.requestFrame();
-    } catch {
-      // Keep the current floor bench model if a preview GLB fails to load.
-    }
+    } catch {}
   }
 
   private async syncEspressoBarModels(
@@ -286,8 +279,6 @@ export class StationEquipmentPreviewState {
       setPortionEspressoInspection(portion, this.espressoBarInspecting);
       host.bindStationPicks("portion", portion);
       host.requestFrame();
-    } catch {
-      // Keep the current maple bench preview if an espresso/grinder GLB fails to load.
-    }
+    } catch {}
   }
 }

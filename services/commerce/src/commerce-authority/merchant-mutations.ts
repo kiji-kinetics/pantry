@@ -1,5 +1,3 @@
-// The mutations of media, markets, discounts, collections, webhook
-// subscriptions, customers and plugins, as the ledger commits them.
 import type { CommerceMediaCommandV1 } from "@kiji-kinetics/commerce-client";
 import { type WebhookCommitRequest } from "../webhooks.ts";
 import { type CollectionCommitRequest } from "../plugins/collections/index.ts";

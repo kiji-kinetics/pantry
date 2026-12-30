@@ -36,7 +36,6 @@ export function parseSupportRole(raw: unknown): SupportRole | null {
   throw new Error("Control support role is invalid.");
 }
 
-/** `language` words the failure of a body that is not a snapshot. */
 export function parseOrganisationSnapshot(
   raw: unknown,
   language: Language,

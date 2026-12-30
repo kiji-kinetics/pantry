@@ -101,7 +101,6 @@ async function directoryJourney(context: TestContext): Promise<void> {
     projectId: create.projectId,
     revision: 1,
   });
-  // A retry reads the recorded outcome and leaves every sidebar as it was.
   expect(
     await (await projectCommandRequest(fixture.session, create)).json(),
   ).toEqual({ kind: "accepted", projectId: create.projectId, revision: 1 });
@@ -595,7 +594,6 @@ export async function seedProjectChats(
   }
 }
 
-// The member's sidebar: the Project directory read and their ordering commands.
 export async function projectRequest(
   session: IssuedControlSession,
   method: "GET" | "POST",
@@ -977,7 +975,6 @@ async function resumeDirectoryPlacement(race: DirectoryPlacementRace) {
   if (!resumed.ok) throw new Error(resumed.error.code);
   if (resumed.value.status !== "retained")
     throw new Error("Directory relocation did not retain its source");
-  // Complete the retention period before another journey reuses this cell.
   const retentionMs = resumed.value.retainUntil - resumed.value.resumedAt;
   const expiredAt = Date.now() - 1;
   await env.DB.prepare(
@@ -1589,7 +1586,6 @@ async function revokedConversationPlacementJourney({ task }: TestContext) {
     controlSessionId: contributorSession.session.controlSessionId,
   };
   const execution = await currentDirectoryScope();
-  // Revoked readers cannot settle work for the remaining audience.
   await reconcileRevokedConversationRun(execution, contributor, id);
   expect(await directoryPlacementEvidence()).toEqual(before);
   const race: DirectoryPlacementRace = { relocationId: null };

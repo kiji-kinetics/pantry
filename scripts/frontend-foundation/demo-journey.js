@@ -1,8 +1,3 @@
-// The demo at /demo. Each page of the sidebar opens on example data, no read
-// goes unanswered, and no request reaches a server. A sale, an approved bake,
-// a hand-over and a chat question change the shop, and the other pages show
-// the change. It opens its own tab, so the routes of the Portal fixture and
-// the clock of another journey do not reach it.
 async function demoJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -11,7 +6,6 @@ async function demoJourney(page) {
   const home = "/portal/demo-patisserie/shop";
   const context = await page.context().browser().newContext();
   const tab = await context.newPage();
-  // The demo never opens a microphone (demo/voice.ts): count each attempt.
   await tab.addInitScript(() => {
     globalThis.demoMicrophones = 0;
     if (navigator.mediaDevices === undefined) return;
@@ -42,7 +36,6 @@ async function demoJourney(page) {
         () => true,
         () => false,
       );
-  // A sidebar link keeps the tab's shop; a page load starts it again.
   const open = async (name) => {
     await tab
       .getByRole("navigation")
@@ -55,7 +48,6 @@ async function demoJourney(page) {
   await tab.goto(`${origin}/demo`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
-  // Today at 14:20: a chart, the counter, and the work of the day.
   expect(
     await shows(/so far from \d+ orders/u),
     "Today shows no sales of the day.",
@@ -83,7 +75,6 @@ async function demoJourney(page) {
       .at(1),
   );
 
-  // Approve the open bake on Today.
   await tab.getByRole("button", { name: "Start", exact: true }).first().click();
   await tab.waitForTimeout(1_500);
   expect(
@@ -91,7 +82,6 @@ async function demoJourney(page) {
     `The approved bake does not run on Today: ${await tab.locator(".work-list").first().innerText()}`,
   );
 
-  // A cash sale at the Register makes one more order on Today.
   await open("Register");
   await tab.getByRole("button", { name: /Maple financier/u }).click();
   await tab.getByRole("button", { name: /^Complete cash sale/u }).click();
@@ -102,8 +92,6 @@ async function demoJourney(page) {
     "The sale of the Register is not on Today.",
   );
 
-  // Products shows each state of a product, and the sale of the Register
-  // holds its piece until the hand-over.
   await open("Products");
   const productStates = await tab.getByRole("table").first().innerText();
   for (const state of [
@@ -131,7 +119,6 @@ async function demoJourney(page) {
     (await shows(/^Lot /u)) && (await shows("Production")),
     "The product shows no lot and no bake.",
   );
-  // The forms of the drawer open in it, with the numbers of the product.
   for (const [button, text, problem] of [
     [
       "Request production",
@@ -150,7 +137,6 @@ async function demoJourney(page) {
   }
   await tab.keyboard.press("Escape");
 
-  // Ingredients shows where each ingredient went, and what is on its way.
   await tab
     .getByRole("navigation")
     .getByRole("link", { name: "Ingredients", exact: true })
@@ -164,7 +150,6 @@ async function demoJourney(page) {
     "The ingredient shows no incoming purchase.",
   );
   expect(await shows("production"), "The ingredient shows no use by a bake.");
-  // A delivery takes its supplier and its amount from the open purchase.
   await tab
     .getByRole("button", { name: "Receive supplies", exact: true })
     .click();
@@ -184,8 +169,6 @@ async function demoJourney(page) {
     "The stock timeline shows no delivery.",
   );
 
-  // Purchasing shows what the shop pays its suppliers. The drawer of a new
-  // supplier keeps what a person typed when it closes.
   await tab.getByRole("link", { name: "Purchasing", exact: true }).click();
   for (const typed of ["", "Test Mill"]) {
     await tab
@@ -210,11 +193,6 @@ async function demoJourney(page) {
     "Purchasing shows no payout record that contradicts the bank.",
   );
 
-  // The chat answers from the same shop, in its own panel: Today shows the
-  // count of orders too, so each check reads the panel. The chat opens with
-  // no error, the new chat goes into the history, and it opens again from
-  // there after another chat. The example shop keeps each chat (Plan 112):
-  // no row of the history shows a delete date.
   await open("Today");
   await tab.getByRole("link", { name: "Ask", exact: true }).click();
   const chat = tab.getByRole("complementary", { name: "Chat", exact: true });
@@ -279,8 +257,6 @@ async function demoJourney(page) {
     `No answer for ${(await misses()).join(", ")}`,
   );
 
-  // Each page of the sidebar. A page of this list shows a record, not an
-  // empty state.
   const filled = {
     "products/product_patisserie_financier_maple": "Change confirmed",
     devices: "Fault",
@@ -347,8 +323,6 @@ async function demoJourney(page) {
         `${name}: the page does not show "${filled[name]}".`,
       );
     if (name === "discounts") {
-      // The demo checkout has no field for a code, so a new code reminds the
-      // owner and links to the Checkout tab. An automatic offer needs no field.
       await tab
         .getByRole("button", { name: "Add discount", exact: true })
         .first()
@@ -395,9 +369,6 @@ async function demoJourney(page) {
       );
     }
     if (name === "recipes") {
-      // The eight financiers are one recipe with eight flavours, a pie uses
-      // the shortcrust recipe as a part and shows its timeline, and the card
-      // of a recipe opens from its sheet.
       await tab.getByText("With method", { exact: true }).click();
       const row = (title) =>
         tab.locator(".recipe-list-item", { hasText: title }).first();
@@ -417,7 +388,6 @@ async function demoJourney(page) {
         "recipes: the flavour grid or the steps of a flavour are missing.",
       );
       await sheet.getByRole("button", { name: "Open the recipe card" }).click();
-      // The plus key adds one batch.
       await tab.getByRole("button", { name: /pieces more$/u }).click();
       expect(
         /Cultured unsalted butter\s+250 g/u.test(
@@ -440,8 +410,6 @@ async function demoJourney(page) {
       await tab.screenshot({ path: `${artifacts}/recipes-timeline.png` });
     }
     if (name === "bakes") {
-      // Plan 106: the bake plan of tomorrow, with a deadline, a step to
-      // accept and the result of an accepted step.
       await tab.getByRole("button", { name: "Tomorrow", exact: true }).click();
       await tab.waitForTimeout(1_000);
       expect(
@@ -453,8 +421,6 @@ async function demoJourney(page) {
       await tab.screenshot({ path: `${artifacts}/bakes-plan.png` });
     }
     if (name === "menus") {
-      // The page opens on the home with every design: the first board opens
-      // in the editor.
       const home = tab.getByRole("region", {
         name: "Your designs",
         exact: true,
@@ -464,8 +430,6 @@ async function demoJourney(page) {
         .first()
         .click();
       await home.waitFor({ state: "detached", timeout: 15_000 });
-      // The editor draws the board after its room connects, and the photos
-      // load after that.
       await tab
         .waitForFunction(
           () => {
@@ -485,8 +449,6 @@ async function demoJourney(page) {
           { timeout: 15_000 },
         )
         .catch(() => undefined);
-      // The board draws each product from the facts of the shop. The build
-      // must give each photo an http address, or the facts fail their check.
       const board = await tab
         .locator(".menu-board-item:not([data-filler])")
         .evaluateAll((items) =>
@@ -499,8 +461,6 @@ async function demoJourney(page) {
         board.length > 0 && board.every((item) => item.photo && item.price),
         "menus: the board shows a product with no photo or no price.",
       );
-      // The Images tab lists the photo of each product, and an image that a
-      // person adds shows on the board.
       const loads = (selector) =>
         tab
           .waitForFunction(
@@ -539,10 +499,6 @@ async function demoJourney(page) {
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
     pages.push(name || "today");
   }
-  // The bench. Bakes › Today links a tray of 12 pies to the recipe card. A
-  // batch of the recipe is 2 pies, so each amount is six batches, and it
-  // reads as a scale shows it. The timer of the bake step then runs on in
-  // the strip of another page, and its name leads back to the card.
   await tab.goto(`${origin}${home}/bakes`);
   await tab.waitForTimeout(2_500);
   await tab
@@ -565,8 +521,6 @@ async function demoJourney(page) {
     ),
     `bench: 12 pies do not take 1,850 g of beef: ${await card.locator(".recipe-card-ingredients").innerText()}`,
   );
-  // An ingredient and each amount inside a step: no number that a kitchen
-  // scale cannot show.
   const amounts = await card
     .locator(".recipe-card-ingredients strong, .recipe-step-item strong")
     .allInnerTexts();
@@ -614,13 +568,10 @@ async function demoJourney(page) {
     `bench: no answer for ${benchMisses.join(", ")}`,
   );
 
-  // A recipe of the Simulator shows its workflow as a graph. The demo keeps
-  // the applied revision and its draft room, so the graph is not a list.
   await tab.goto(`${origin}${home}/workflow-simulator`);
   await tab
     .getByRole("button", { name: "Recipes", exact: true })
     .click({ timeout: 120_000 });
-  // The menu opens on the active production page, one level below the list.
   await tab
     .getByRole("button", { name: "← Back", exact: true })
     .first()
@@ -629,8 +580,6 @@ async function demoJourney(page) {
   await tab
     .getByRole("button", { name: "Prepare caffe latte", exact: true })
     .click();
-  // The floor has a button with the name "Workflow" too, and it stays on
-  // the page until the recipe view shows. The Back button is the recipe view.
   await tab
     .getByRole("button", { name: "Back to recipes", exact: true })
     .waitFor({ timeout: 240_000 });
@@ -650,8 +599,6 @@ async function demoJourney(page) {
     unanswered.length === 0,
     `simulator recipe: no answer for ${unanswered.join(", ")}`,
   );
-  // The Simulator stays mounted after it closes. It must give the sidebar
-  // back to the next page.
   await tab.goto(`${origin}${home}/workflow-simulator`);
   const back = tab.getByRole("button", { name: "Back to home" }).first();
   await back.waitFor();
@@ -667,13 +614,9 @@ async function demoJourney(page) {
   );
   expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
 
-  // A page outside the demo ends it: "All organisations" loads the real
-  // Organisations page, and its session read goes to the server.
   await tab.goto(`${origin}${home}`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
-  // The voice button shows in the top row beside Ask, and voice control is off
-  // for the demo's workspace. A person's new try opens no microphone either.
   const voiceButton = tab.getByRole("button", {
     name: /^Voice control stopped/u,
   });
@@ -712,10 +655,6 @@ async function demoJourney(page) {
     `voice: no answer for ${voiceMisses.join(", ")}`,
   );
 
-  // Books: a waiting row has a T-number field (not a supplier's bill, which
-  // takes the Supplier Directory's). A value that is not T and 13 digits
-  // keeps the confirm off and says so; a corrected T-number goes with the
-  // confirm. The demo saves nothing, so the journey reads what the page sent.
   await tab.goto(`${origin}${home}/books`);
   await tab.waitForTimeout(2_500);
   await tab.evaluate(() => {
@@ -760,7 +699,6 @@ async function demoJourney(page) {
       1 && (await dairyConfirm.isDisabled()),
     "Books: a T-number that is not T and 13 digits does not keep the confirm off.",
   );
-  // Full-width digits of a Japanese input method count.
   await dairyField.fill("T９２３４５６７８９０１２３");
   expect(
     await dairyConfirm.isEnabled(),
@@ -788,8 +726,6 @@ async function demoJourney(page) {
   );
   await context.close();
 
-  // A shared link to a page of the demo opens the demo in a new tab, with no
-  // visit to /demo first.
   const linkContext = await page.context().browser().newContext();
   const linkTab = await linkContext.newPage();
   await linkTab.goto(`${origin}${home}/payments`);

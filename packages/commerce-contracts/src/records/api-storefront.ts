@@ -1,8 +1,3 @@
-// The Commerce storefront API records that packages/commerce-client
-// reads in storefront-client.ts (Plan 78 step 2). Each schema follows its
-// hand-written reader. Where the reader rewrites a value (an email domain in
-// lower case, a postal code, a code in upper case, a field order that a digest
-// hashes), a codec rewrites it the same way after the check.
 import { Type, type Static } from "typebox";
 import type { CheckoutProfileConfiguration } from "../commerce-domain.ts";
 import { parseCheckoutProfileConfiguration } from "../checkout-profile.ts";
@@ -45,7 +40,6 @@ const createBuyerSessionCommandSchema = Type.Union([
   }),
 ]);
 
-/** `parseCheckoutProfileConfiguration` from the contracts package. */
 const checkoutProfileConfigurationSchema =
   Type.Unsafe<CheckoutProfileConfiguration>(
     Type.Refine(
@@ -76,7 +70,6 @@ const buyerSessionSchema = ReadonlyStrictObject({
   ]),
 });
 
-/** `parseBuyerPickupCheckoutLine`: modifier options are distinct. */
 export const buyerPickupCheckoutLineSchema = Type.Union([
   ReadonlyStrictObject({
     kind: Type.Literal("catalog"),
@@ -113,15 +106,10 @@ const replaceBuyerCartCommandSchema = ReadonlyStrictObject({
   lines: buyerLines,
 });
 
-/** The codes of the new quote. Absent: the quote keeps the codes it holds. */
 const refreshedDiscountCodes = Type.Optional(
   ImmutableArray(discountCodeSchema, { maxItems: 5 }),
 );
 
-/**
- * The gift of the new quote; null: the order is not a gift. Absent: the quote
- * keeps what it has.
- */
 const refreshedOrderDetails = Type.Optional(
   Type.Union([orderDetailsInputSchema, Type.Null()]),
 );
@@ -132,10 +120,6 @@ const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
   lines: buyerLines,
-  /**
-   * A new pickup time; null: as soon as possible. Absent: the quote keeps
-   * the time that it has.
-   */
   pickupAt: Type.Optional(Type.Union([utcTimestampSchema, Type.Null()])),
   discountCodes: refreshedDiscountCodes,
   orderDetails: refreshedOrderDetails,
@@ -148,7 +132,6 @@ const placeBuyerStoredValueCheckoutCommandSchema = ReadonlyStrictObject({
   quoteDigest: text,
 });
 
-/** `normalizeEmailAddress`: the domain in lower case. */
 const emailAddressSchema = Type.Codec(
   Type.Refine(text, isEmailAddress, emailAddressError),
 )
@@ -179,7 +162,6 @@ function sameText(value: string): string {
   return value;
 }
 
-/** `requireE164Phone`. */
 const e164PhoneSchema = Type.String({
   ...text,
   pattern: "^\\+[1-9]\\d{7,14}$",
@@ -209,7 +191,6 @@ const buyerCheckoutIdentitySchema = Type.Union([
   }),
 ]);
 
-/** Five different gift card codes or fewer, compared after normalization. */
 const giftCardCodesSchema = Type.Refine(
   ImmutableArray(giftCardCodeSchema, { maxItems: 5 }),
   hasDistinctGiftCardCodes,
@@ -232,7 +213,6 @@ const checkoutCodes = {
   storeCredit: Type.Optional(Type.Boolean()),
 };
 
-/** As `parseCheckoutCodes`, a command keeps `storeCredit` only when true. */
 function withoutStoreCreditFalse<
   Command extends { readonly storeCredit?: boolean },
 >(command: Command): Command {
@@ -251,15 +231,11 @@ const createBuyerPickupCheckoutCommandSchema = Type.Codec(
     ...checkoutCodes,
     marketId: Type.Optional(text),
     pickupAt: Type.Optional(utcTimestampSchema),
-    /** A gift (Plan 190); the shop's checkout design must offer it. */
     orderDetails: Type.Optional(orderDetailsInputSchema),
   }),
 )
   .Decode((command) => withoutStoreCreditFalse(command))
   .Encode((command) => command);
-
-// Shipping addresses. The readers write each address in one field order; an
-// address digest hashes its JSON text.
 
 const EUROPEAN_UNION_COUNTRIES = [
   "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR",
@@ -270,7 +246,6 @@ const EUROPEAN_UNION_COUNTRIES = [
 type WireInternationalShippingCountry =
   "AU" | "US" | (typeof EUROPEAN_UNION_COUNTRIES)[number];
 
-/** `CommerceInternationalShippingAddressV1`. */
 export type WireInternationalShippingAddress = Readonly<{
   countryCode: WireInternationalShippingCountry;
   recipientName: string;
@@ -290,7 +265,6 @@ const UNITED_STATES_STATES = [
   "WV", "WI", "WY",
 ]; // prettier-ignore
 
-/** The postal code form of each country, after upper-casing. */
 const POSTAL_CODES: Readonly<Record<WireInternationalShippingCountry, string>> =
   {
     AU: "^\\d{4}$",
@@ -324,7 +298,6 @@ const POSTAL_CODES: Readonly<Record<WireInternationalShippingCountry, string>> =
     SK: "^\\d{3} ?\\d{2}$",
   };
 
-/** A postal code that matches `pattern` once it is in upper case. */
 function postalCodeSchema(pattern: string) {
   const form = new RegExp(pattern, "u");
   return Type.Codec(
@@ -338,7 +311,6 @@ function postalCodeSchema(pattern: string) {
     .Encode(sameText);
 }
 
-/** A state code from `states` once it is in upper case. */
 function stateSchema(states: readonly string[]) {
   return Type.Codec(
     Type.Refine(
@@ -382,7 +354,6 @@ function internationalAddress(countryCode: WireInternationalShippingCountry) {
   });
 }
 
-/** `parseJapanShippingAddress`: the postal code written as `123-4567`. */
 const japanPostalCodeSchema = Type.Codec(
   Type.Refine(text, isJapanPostalCode, japanPostalCodeError),
 )
@@ -402,7 +373,6 @@ function japanPostalCodeError(): string {
   return "must contain seven Japanese postal digits";
 }
 
-/** `CommerceBuyerShippingAddressV1`. */
 type WireBuyerShippingAddress =
   | Readonly<{
       countryCode: "JP";
@@ -451,7 +421,6 @@ export const buyerShippingAddressSchema = Type.Unsafe<WireBuyerShippingAddress>(
     ]),
   )
     .Decode(orderedAddress)
-    // Encoding is never used; the schema only decodes what a buyer sends.
     .Encode((address) => address as never),
 );
 
@@ -500,7 +469,6 @@ const buyerShippingDestinationSchema = Type.Union([
 type BuyerCheckoutIdentity = Static<typeof buyerCheckoutIdentitySchema>;
 type BuyerShippingDestination = Static<typeof buyerShippingDestinationSchema>;
 
-/** `CreateCommerceBuyerShippingCheckoutV1`. */
 type WireCreateBuyerShippingCheckout = Readonly<{
   schemaVersion: "commerce.create-buyer-shipping-checkout.v1";
   idempotencyKey: string;
@@ -510,11 +478,8 @@ type WireCreateBuyerShippingCheckout = Readonly<{
   discountCodes?: readonly string[];
   giftCardCodes?: readonly string[];
   storeCredit?: boolean;
-  /** The buyer's market, which must have a converted rate. */
   marketId?: string;
-  /** The delivery date; absent: as soon as possible. */
   delivery?: DeliveryChoice;
-  /** A gift (Plan 190); the shop's checkout design must offer it. */
   orderDetails?: OrderDetails;
 }> &
   (
@@ -531,7 +496,6 @@ type WireCreateBuyerShippingCheckout = Readonly<{
       }>
   );
 
-/** A guest gives an address; only a customer may use a saved one. */
 const createBuyerShippingCheckoutCommandSchema =
   Type.Unsafe<WireCreateBuyerShippingCheckout>(
     Type.Codec(
@@ -584,7 +548,6 @@ const buyerShippingCheckoutLineSchema = ReadonlyStrictObject({
   quantity: PositiveInteger,
 });
 
-/** `parseBuyerShippingCheckoutLines`: one line for each variant. */
 const shippingCheckoutLines = Type.Refine(
   ImmutableArray(buyerShippingCheckoutLineSchema, { minItems: 1 }),
   hasDistinctVariants,
@@ -614,15 +577,10 @@ const refreshBuyerShippingCheckoutCommandSchema = ReadonlyStrictObject({
   shippingServiceCode: text,
   shippingDestination: buyerShippingDestinationSchema,
   discountCodes: refreshedDiscountCodes,
-  /**
-   * A new delivery date; null: as soon as possible. Absent: the quote keeps
-   * the date that it has.
-   */
   delivery: Type.Optional(Type.Union([deliveryChoiceSchema, Type.Null()])),
   orderDetails: refreshedOrderDetails,
 });
 
-// The client types of the records above.
 export type CreateCommerceBuyerSessionV1 = Static<
   typeof createBuyerSessionCommandSchema
 >;
@@ -664,7 +622,6 @@ export type RefreshCommerceBuyerShippingCheckoutV1 = Static<
   typeof refreshBuyerShippingCheckoutCommandSchema
 >;
 
-// Parsers of the records above.
 export const parseCreateBuyerSessionCommandRecord = wireRecordParser(
   createBuyerSessionCommandSchema,
 );

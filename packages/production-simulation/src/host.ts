@@ -20,13 +20,6 @@ import { err, ok, type Result } from "./result.ts";
 import type { RunState } from "./state.ts";
 import type { LogicalTime } from "./time.ts";
 
-/**
- * The loop every host runs: advance the engine, perform the one thing it
- * needs from physics, hand the evidence back. A browser worker and a
- * headless process differ only in the adapter and in what they do between
- * turns; neither changes a production state transition.
- */
-
 export type HostFailure =
   | Readonly<{
       kind: "execution";
@@ -40,20 +33,13 @@ export type HostFailure =
     }>;
 
 export type HostObserver = Readonly<{
-  /** An accepted segment and the recording it references, to be stored. */
   segment(segment: Segment, recording: string): Promise<void>;
-  /** Idle or handoff observations, after their evidence is accepted. */
   cellRecording(recording: StoredCellRecording): Promise<void>;
-  /**
-   * Called once for each new need, before it is performed. Returning true
-   * hands the run back to the caller, which may command, save or stop it.
-   */
   yield(run: RunState): boolean;
 }>;
 
 export type HostStop = Readonly<{
   run: RunState;
-  /** Whether the observer took the run back before it stopped by itself. */
   yielded: boolean;
 }>;
 
@@ -71,7 +57,6 @@ function failed(
   return err({ kind: "execution", need, failure });
 }
 
-/** Performs one need and returns the run with its evidence accepted. */
 async function perform(
   run: RunState,
   need: ExecutionNeed,
@@ -133,12 +118,8 @@ async function perform(
       const prepared = await adapter.prepareBoundary(need.request);
       if (!prepared.ok) return failed(need.kind, prepared.error);
       const candidate = prepared.value;
-      // All cells prepare before the timestamp commits. Only then do the
-      // adapters install their candidates. A failed prepare changes no world.
       const supplied = supplyBoundary(run, candidate);
       if (!supplied.ok) {
-        // A discard that fails leaves the cell's world unknown, so the run
-        // stops on that failure and not on the refusal.
         const discarded = await adapter.discardBoundary(candidate);
         if (!discarded.ok) return failed(need.kind, discarded.error);
         return rejected(need.kind, supplied.error);
@@ -171,10 +152,6 @@ async function perform(
   }
 }
 
-/**
- * Drives a run until it stops needing this host: it completes, blocks,
- * pauses, reaches `until` or a limit, or the observer takes it back.
- */
 export async function driveRun(
   run: RunState,
   adapter: ExecutionAdapter,
@@ -182,7 +159,6 @@ export async function driveRun(
   observer: HostObserver,
 ): Promise<Result<HostStop, HostFailure>> {
   let current = run;
-  // A run handed in while it waits was offered when it was handed back.
   let offered: RunState | null = run;
   for (;;) {
     current = advanceRun(current, until);

@@ -1,24 +1,3 @@
-// The floor shift on the engine, compared with the schedule planner
-// (Refactor 18, step 22).
-//
-// The floor run is an engine run: the engine decides each start, each baker
-// and each bake cycle. `floorRun` shows that run in the shape that the floor
-// views read. This journey runs the same input through the planner and through
-// the engine, and it requires equal runs: the same tasks, bakers, routes,
-// waits with their parts and reasons, oven cycles, completions, clock steps
-// and end. It covers the cases of the `financier` journey, the authored manual
-// rules, a third baker, the settings of a procedure and two edited floor
-// plans. On an edited floor plan the planner chooses a baker by zone and
-// distance; the engine gets that choice as the scenario option `preference`.
-//
-// The vitrine reads the floor run of the engine and takes its demand as a
-// parameter (step 15): two calls with the same run and the same demand give
-// equal shift reports, and another demand gives another report.
-//
-// It also proves that the view fails closed: a view of an engine run with the
-// input of another shift is an error, not a run.
-//
-// Usage: tsx scripts/production-simulation/verify-floor-run-journey.mjs <fresh output dir>
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -58,9 +37,6 @@ function handoffs(transform) {
     result[item.id] = transform(item.id, item.handoff);
   return result;
 }
-// The edited floor plans of the `schedule-layout` journey. "moved" moves the
-// oven and the rack, starts the bakers at other points and walks around an
-// obstacle. "wide" spreads the stations.
 const PLANS = {
   "built-in": null,
   moved: {
@@ -102,8 +78,6 @@ const authoredRules = [
 ];
 const authored = { workerCount: 2, rackTrays: 6, horizonMinutes: 240 };
 
-// name, settings, variant, manual rules. The first eight are the cases of the
-// `financier` journey.
 const SHIFTS = [
   ["normal", {}, "normal", []],
   ["outage", { horizonMinutes: 240 }, "outage", []],
@@ -134,8 +108,6 @@ const SHIFTS = [
     "normal",
     [],
   ],
-  // A procedure gives the floor run its settings (`runProcedure`): each
-  // operation has the duration of its procedure record.
   [
     "procedure",
     {
@@ -170,7 +142,6 @@ function plannerRun(input) {
   return { run: step.value, steps };
 }
 
-// A run as plain data, as a view and a saved file read it.
 function plain(data) {
   return JSON.parse(canonicalJson(data));
 }
@@ -202,8 +173,6 @@ for (const [plan, layout] of Object.entries(PLANS)) {
       for (const task of workflow.tasks)
         if (task.executor.kind === "attended" && task.executor.preference)
           preferences += 1;
-    // Only an edited floor plan with a choice of bakers asks for the option,
-    // so no other engine scenario changes.
     assert.equal(
       preferences > 0,
       layout !== null && input.resources.length > 1,
@@ -225,15 +194,12 @@ for (const [plan, layout] of Object.entries(PLANS)) {
   }
 }
 
-// The baker choice changes a run: on the "moved" plan the bakers do other
-// tasks than on the built-in plan.
 const bakerSplit = (name) => rows.find((row) => row.case === name).bakers;
 assert.notDeepEqual(
   bakerSplit("three-bakers@moved"),
   bakerSplit("three-bakers@built-in"),
 );
 
-// Fail closed. The engine runs one shift; the view gets the input of another.
 async function engineRun(input) {
   const admitted = value(await admitScenario(await compileFinancier(input)));
   const run = value(
@@ -251,7 +217,6 @@ async function engineRun(input) {
   );
   return advanceRun(run, admitted.scenario.limits.horizon);
 }
-// The engine has a rack for six trays; the view reads a rack for two.
 const crowded = { batchCount: 6, horizonMinutes: 240, loadWindow: 10 };
 const largeRack = value(
   resolveAuthoredFinancierRun(
@@ -273,8 +238,6 @@ const refused = floorView(smallRack, await engineRun(largeRack));
 assert.equal(refused.ok, false, "A view of another shift is refused");
 assert.equal(refused.error.code, "view_mismatch");
 
-// The vitrine demand is a parameter. The simulation package keeps no demand,
-// so a report depends on the run and the demand only.
 const served = value(
   await floorRun(
     value(resolveAuthoredFinancierRun(settings({}), "normal", [], null)),
@@ -310,7 +273,6 @@ const rush = summarizeVitrineShiftService(
   presetVitrineDemand("weekend-rush"),
 );
 assert.notDeepEqual(rush, first);
-// The other demands changed nothing that the first demand reads.
 assert.deepEqual(
   summarizeVitrineShiftService(served, served.end, normalDemand),
   first,

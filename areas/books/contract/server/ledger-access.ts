@@ -1,7 +1,3 @@
-// How Pantry reaches the ledger engine (Plan 110). The transport is always the
-// service binding `LEDGER`; the base URL names only the paths. Pantry is the
-// app `pantry` on each set of books, and its token is derived from the
-// operator token and the Organisation, so Pantry stores no token.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -12,13 +8,11 @@ import {
 export const PANTRY_LEDGER_APP_ID = "pantry";
 const LEDGER_BASE_URL = "https://pantry-ledger";
 
-/** The bindings that a call of the ledger engine reads. */
 export type LedgerEnv = Readonly<{
   LEDGER: Readonly<{ fetch(request: Request): Promise<Response> }>;
   LEDGER_SERVICE_TOKEN?: string;
 }>;
 
-/** The operator client, for the provision and the erase of books. */
 export function ledgerOperator(env: LedgerEnv): LedgerClient | null {
   const token = env.LEDGER_SERVICE_TOKEN;
   if (token === undefined || token === "") return null;
@@ -29,7 +23,6 @@ export function ledgerOperator(env: LedgerEnv): LedgerClient | null {
   });
 }
 
-/** Pantry's client on the books of one Organisation. */
 export async function organisationLedger(
   env: LedgerEnv,
   organisationId: OrganisationId,
@@ -48,16 +41,6 @@ export async function organisationLedger(
   });
 }
 
-/**
- * Whether the purge of an Organisation waits for its books (Plan 110 phase
- * 4). Books that are set up are legal records for up to 10 years. So the
- * purge, and the delete of an archived Organisation, wait until the owner
- * answers after the archive: the archive is downloaded, or the shop keeps
- * its records elsewhere (`books_binding.archive_release`). An answer counts
- * only for the archive in which it was given: a restore and a later archive
- * ask again. Books that the engine never set up hold nothing. When the engine
- * does not answer, the purge waits too.
- */
 export async function organisationBooksHoldPurge(
   env: LedgerEnv,
   db: OrganisationDatabase,
@@ -83,11 +66,6 @@ export async function organisationBooksHoldPurge(
   return state.value.state === "set_up";
 }
 
-/**
- * The end of the books of an Organisation that the purge erases (ORG-01):
- * the books in the engine go first, then the D1 erase removes the binding.
- * Returns how many books it erased.
- */
 export async function eraseOrganisationBooks(
   env: LedgerEnv,
   db: OrganisationDatabase,

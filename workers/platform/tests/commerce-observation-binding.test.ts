@@ -32,12 +32,8 @@ describe("commerce observation binding", () => {
     expect(observed(sql, "offer", "offer_matcha_latte", 3)).toBe(true);
     expect(observed(sql, "product", "product_matcha", 1)).toBe(true);
 
-    // A record the read never returned cannot be proposed against, even with a
-    // plausible identifier.
     expect(observed(sql, "offer", "offer_hojicha_latte", 3)).toBe(false);
-    // Nor can a different revision of a record that was returned.
     expect(observed(sql, "offer", "offer_matcha_latte", 4)).toBe(false);
-    // Nor can the same identifier under a different entity type.
     expect(observed(sql, "product", "offer_matcha_latte", 3)).toBe(false);
   });
 

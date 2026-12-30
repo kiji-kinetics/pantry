@@ -7,19 +7,12 @@ import {
   recipeInputCellKey,
 } from "@kiji-kinetics/costs-sheet-crdt";
 
-/**
- * The recipe quantity cells of the workbook (Plan 109): the quantity of one
- * input in one batch of a recipe, in the unit of that recipe line. The page
- * computes the margins with them, and Save changes saves a new revision of
- * each recipe that has one.
- */
 export type RecipeEdits = Readonly<
   Record<string, Readonly<Record<string, string>>>
 >;
 
 type Quantity = CostsOverview["recipes"][number]["inputs"][number]["quantity"];
 
-/** The draft quantity of each recipe line, by recipe and item. */
 export function recipeEditsOf(
   cells: Readonly<Record<string, string>>,
 ): RecipeEdits {
@@ -32,7 +25,6 @@ export function recipeEditsOf(
   return edits;
 }
 
-/** A decimal of at most six places as a recipe quantity, or null. */
 export function quantityOfText(
   raw: string,
   unit: Quantity["unit"],
@@ -46,7 +38,6 @@ export function quantityOfText(
   return { amount, scale: decimals.length, unit };
 }
 
-/** The overview with the draft quantities in its recipes. */
 export function applyPreviewRecipeEdits(
   overview: CostsOverview,
   edits: RecipeEdits,
@@ -70,7 +61,6 @@ export function applyPreviewRecipeEdits(
   };
 }
 
-/** The recipe lines whose draft quantity differs from the saved recipe. */
 export function recipeWritesOf(
   overview: CostsOverview,
   edits: RecipeEdits,
@@ -97,7 +87,6 @@ export function recipeWritesOf(
   return writes;
 }
 
-/** The cells of the lines that a save would change. */
 export function dirtyRecipeCellKeys(
   overview: CostsOverview,
   edits: RecipeEdits,

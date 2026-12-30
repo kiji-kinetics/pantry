@@ -1,17 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The words that several parts of the Simulator share (Plan 101): its panels,
- * its playback and its edit history. A text of one file stays in a catalogue
- * at the top of that file.
- *
- * The Simulator's terms: stage 工程, step ステップ, station ステーション,
- * workcell ワークセル, batch バッチ, worker 作業者, equipment 設備, appliance
- * 機器, shift シフト, run 実行, production 製造, rehearsal リハーサル,
- * scenario シナリオ, draft 下書き, inputs 条件, floor plan 間取り図, late 遅れ,
- * unfinished 未完了. Equipment models (Maruzen MBCO-5E, Ohaus, FAIRINO FR10)
- * stay as names.
- */
 export const SIMULATOR_WORDS = defineMessages({
   en: {
     details: "Details",

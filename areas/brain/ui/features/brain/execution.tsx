@@ -160,7 +160,6 @@ type ActivityExecution =
   | Readonly<{
       kind: "ready";
       execution: CaseExecution;
-      /** More pages of this Case are on their way. */
       reading: boolean;
     }>;
 
@@ -173,7 +172,6 @@ type ActivityDetail =
 
 type ActivityLayout = "graph" | "list";
 
-/** How the Cases show before one is open: a period on a timeline, or a list. */
 type ActivityCaseView = "timeline" | "list";
 
 type ActivityPanelViewProps = Readonly<{
@@ -192,25 +190,14 @@ type ActivityPanelViewProps = Readonly<{
   onRefresh: () => void;
   onLayout: (layout: ActivityLayout) => void;
   onSelect: (node: CaseExecutionNode) => void;
-  /** Closes the record beside the canvas. */
   onCloseDetail: () => void;
 }>;
 
-/**
- * What Pantry recorded while it worked on a Case.
- *
- * The view is read-only. It shows the records and the references between
- * them. It draws no link from time, and it says which links the records do
- * not hold. A record that this person may not see is shown withheld.
- */
 export function ActivityPanel(props: {
   readonly organisationId: string;
   readonly transport: BrainTransport;
-  /** The Case of the address, or null for the list of Cases. */
   readonly caseId: string | null;
-  /** The record of the address that is selected in that Case. */
   readonly nodeId: string | null;
-  /** Opens a Case, or one record of it, and puts it in the address. */
   readonly onOpen: (caseId: string | null, nodeId: string | null) => void;
 }): React.ReactNode {
   const { organisationId, transport, caseId, nodeId, onOpen } = props;
@@ -278,7 +265,6 @@ export function ActivityPanel(props: {
           organisationId,
           caseId,
           (partial) => {
-            // A long Case is on screen while its later pages arrive.
             if (request.current === current)
               setExecution({
                 kind: "ready",
@@ -334,7 +320,6 @@ export function ActivityPanel(props: {
     void loadCases();
   }, [loadCases]);
 
-  // The timeline reads its period while it is the view of the Cases.
   React.useEffect(() => {
     if (caseId === null && caseView === "timeline")
       void loadTimeline(timelineFrom, timelineTo);
@@ -345,7 +330,6 @@ export function ActivityPanel(props: {
     timeline.kind === "ready" && timeline.timeline.cases.length === 0,
   );
 
-  // The address names the open Case. The list of Cases is its absence.
   React.useEffect(() => {
     if (caseId !== null) {
       void open(caseId);
@@ -355,7 +339,6 @@ export function ActivityPanel(props: {
     setExecution({ kind: "none" });
   }, [caseId, open]);
 
-  // The address names the selected record. It is read when its Case is.
   const shown = execution.kind === "ready" ? execution.execution : null;
   React.useEffect(() => {
     const node =
@@ -404,22 +387,18 @@ function isNarrowPage(): boolean {
   );
 }
 
-/** A narrow screen starts with the list of Cases; a wide one with the timeline. */
 function initialCaseView(): ActivityCaseView {
   return isNarrowPage() ? "list" : "timeline";
 }
 
-/** A narrow screen starts with the list, which needs no sideways scroll. */
 function initialLayout(): ActivityLayout {
   return isNarrowPage() ? "list" : "graph";
 }
 
-/** The panel without its data lifecycle, for previews and tests. */
 function ActivityPanelView(props: ActivityPanelViewProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
   return (
     <section className="brain-activity" aria-labelledby="brain-activity">
-      {/* The tab names the view, so the heading is for a screen reader. */}
       <h2 className="visually-hidden" id="brain-activity" tabIndex={-1}>
         {messages.activity}
       </h2>
@@ -521,8 +500,6 @@ function CaseRow(props: {
           <span className="brain-case-title">
             {originLabel(entry.origin, language)}
           </span>
-          {/* With no title that this reader may see, the end of the identity
-              tells two Cases of one origin apart. */}
           <code className="brain-case-id" title={entry.caseId}>
             …{entry.caseId.slice(-8)}
           </code>
@@ -577,7 +554,6 @@ type CaseDayGroup = Readonly<{
   entries: readonly CaseExecutionCaseRef[];
 }>;
 
-/** The Cases in the order given, grouped by the local day they were filed. */
 function groupCasesByDay(
   cases: readonly CaseExecutionCaseRef[],
   now: number,
@@ -656,7 +632,6 @@ function OpenCase(
           <code className="brain-case-id">{caseId}</code>
         </div>
         <div className="brain-execution-actions">
-          {/* A Case that could not be read has one control to try again. */}
           {execution.kind === "failed" ? null : (
             <button
               type="button"
@@ -707,7 +682,6 @@ function OpenCase(
   );
 }
 
-/** Whether the page is as narrow as a phone. The list replaces the canvas then. */
 function useNarrowPage(): boolean {
   const [narrow, setNarrow] = React.useState(isNarrowPage);
   React.useEffect(() => {
@@ -746,7 +720,6 @@ function ReadyCase(
         detail={messages.nothingRecordedDetail}
       />
     );
-  // A phone has no room for the canvas. The list holds the same records.
   const shownLayout = narrow ? "list" : props.layout;
   return (
     <>
@@ -792,10 +765,6 @@ function ReadyCase(
   );
 }
 
-/**
- * Whether a part of the Case could not be read. The other limitations are
- * fixed gaps in what the records hold, and the view does not show them.
- */
 function isReadFailure(limitation: CaseExecutionLimitation): boolean {
   switch (limitation) {
     case "session_unavailable":
@@ -870,10 +839,6 @@ function NodeButton(
   );
 }
 
-/**
- * The selected record in a side drawer, so the graph keeps its width. A link
- * into the record selects the record that it comes from, in the same drawer.
- */
 function NodeDetail(
   props: ActivityPanelViewProps & {
     readonly read: CaseExecution;

@@ -1,6 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The text of the Hours & roster page (Plan 102), in English and Japanese. */
 export const SHOP_HOURS_MESSAGES = defineMessages({
   en: {
     locale: "en-GB",

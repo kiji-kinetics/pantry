@@ -1,5 +1,3 @@
-// Commerce's built-in plugins (Plan 77 step 3). This file is the source
-// (Plan 78); `pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check` checks it.
 import type { PluginDefinition } from "./records/plugins.ts";
 
 const BUILT_IN_PLUGIN_IDS = [
@@ -18,7 +16,6 @@ const BUILT_IN_PLUGIN_IDS = [
 
 export type BuiltInPluginId = (typeof BUILT_IN_PLUGIN_IDS)[number];
 
-/** Commerce's optional features, in the order of `built_in_plugins`. */
 export const BUILT_IN_PLUGINS: readonly (PluginDefinition & {
   pluginId: BuiltInPluginId;
 })[] = [
@@ -249,10 +246,6 @@ export const BUILT_IN_PLUGINS: readonly (PluginDefinition & {
   },
 ];
 
-/**
- * The command and receipt resource kinds that each built-in plugin adds to
- * the mutation receipt. The client's enums join them with the core's.
- */
 export const BUILT_IN_PLUGIN_RECEIPT_KINDS = {
   collections: {
     commands: ["create_collection", "update_collection", "delete_collection"],

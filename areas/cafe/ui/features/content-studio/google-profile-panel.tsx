@@ -27,13 +27,6 @@ import {
 } from "./google-profile-requests";
 import "./google-profile.css";
 
-/**
- * Menu Designer › Google Maps (Plan 105, phases 0 and 1). The values that the shop
- * sets on its Google Business Profile by hand, the state of the connection,
- * and each difference between the profile and Pantry. Pantry changes nothing
- * on the profile here.
- */
-
 const BUSINESS_PROFILE_ADDRESS = "https://business.google.com/";
 
 const MESSAGES = defineMessages({
@@ -206,7 +199,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The colour of the state line: a Portal state colour, not a new one. */
 const STATE_TONE: Readonly<Record<GoogleProfileState, "ok" | "busy" | "warn">> =
   {
     not_configured: "busy",
@@ -223,7 +215,6 @@ function dayText(hours: GoogleProfileDayHours, messages: Messages): string {
     : hours.map((period) => `${period.opens}–${period.closes}`).join(", ");
 }
 
-/** The hours of one special day; null is a date with its weekday's hours. */
 function specialDayText(
   day: GoogleProfileSpecialDay | null,
   messages: Messages,
@@ -234,15 +225,12 @@ function specialDayText(
     : `${day.opens}–${day.closes}`;
 }
 
-/** The sheet has one connection, so its changes share one key. */
 const CONNECTION = "connection";
 
 export function GoogleProfilePanel(
   props: Readonly<{
     organisationId: string;
-    /** The address of this sheet, where a sign-in comes back to. */
     returnPath: string;
-    /** A sign-in came back with a failure. */
     signInFailed: boolean;
   }>,
 ): React.ReactNode {
@@ -254,7 +242,6 @@ export function GoogleProfilePanel(
   );
   const { read, reload } = useLatestRead(readPage);
   const [location, setLocation] = React.useState<string | null>(null);
-  // One change of the connection at a time; the sheet reads again after it.
   const change = useMutation(
     (input: GoogleProfileChange, idempotencyKey: string) =>
       changeGoogleProfile(organisationId, input, idempotencyKey),
@@ -262,7 +249,6 @@ export function GoogleProfilePanel(
   );
   const act = async (input: GoogleProfileChange): Promise<void> => {
     const outcome = await change.run(CONNECTION, input);
-    // A sign-in continues on the consent page of Google.
     if (outcome.kind === "done" && outcome.value !== null)
       window.location.assign(outcome.value);
   };
@@ -416,7 +402,6 @@ function ConnectionActions(
   );
 }
 
-/** The groups of the differences, in the order of the table. */
 const DIFFERENCE_GROUPS = ["profile", "hours", "special"] as const;
 type DifferenceGroup = (typeof DIFFERENCE_GROUPS)[number];
 
@@ -471,10 +456,6 @@ function differenceRow(
   }
 }
 
-/**
- * A date of the profile (`2026-12-24`) as a person reads it: the weekday,
- * the month and the day, and the year when it is not this year.
- */
 function dateLabel(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   if (year === undefined || month === undefined || day === undefined)
@@ -584,7 +565,6 @@ function weekLines(
   );
 }
 
-/** Phase 0: what the shop sets on its profile by hand, with Pantry's values. */
 function ProfileValues(
   props: Readonly<{ page: GoogleProfilePage; messages: Messages }>,
 ): React.ReactNode {

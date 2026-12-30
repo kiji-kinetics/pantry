@@ -4,7 +4,6 @@ import { Type } from "typebox";
 
 import type { BooksFailure, BooksScope } from "../ledger-scope";
 
-/** The books of the Organisation for one read. A read signals no change. */
 export function booksScopeOf({
   env,
   scope,
@@ -12,12 +11,10 @@ export function booksScopeOf({
   return { env, db: scope.database, organisationId: scope.organisationId };
 }
 
-/** A month of the books, YYYY-MM. */
 export const BOOKS_MONTH = Type.String({
   pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$",
 });
 
-/** The input of a read of one business year. */
 export const BOOKS_YEAR_INPUT = Type.Object(
   {
     year: Type.String({
@@ -29,15 +26,12 @@ export const BOOKS_YEAR_INPUT = Type.Object(
   { additionalProperties: false },
 );
 
-/** A code of an account or a sub-account. */
 export const BOOKS_CODE = Type.String({
   pattern: "^[a-z0-9][a-z0-9_.-]{0,63}$",
 });
 
-/** Yen. The books have no smaller unit. */
 export const YEN = Type.Integer();
 
-/** What a refusal of Books means for a read. */
 export function booksRefusal(
   error: BooksFailure,
 ):

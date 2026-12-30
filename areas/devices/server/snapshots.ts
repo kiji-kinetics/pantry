@@ -12,16 +12,7 @@ import {
 } from "./store";
 import type { DeviceActorRef } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 
-/**
- * Camera snapshots (Plan 85 Phase 5, D5). They are off for each Organisation
- * until an admin turns them on, because a picture of staff is personal data.
- * A camera sends one still image on a fault or when a person asks. Pantry holds
- * no live video and no recording, and it deletes each image after seven days.
- * The image stays in the Portal: it never reaches a model.
- */
-
 const SNAPSHOT_RETENTION_MS = 7 * 24 * 60 * 60_000;
-/** A gateway has this long to send the image that Pantry asked for. */
 const SNAPSHOT_UPLOAD_WINDOW_MS = 2 * 60_000;
 export const SNAPSHOT_BYTE_LIMIT = 1024 * 1024;
 
@@ -121,7 +112,6 @@ type SnapshotRequestResult =
       code: "device_snapshots_off" | "device_not_camera" | "gateway_offline";
     }>;
 
-/** Why a camera takes no picture now, before anything is asked. Null: it can. */
 export async function snapshotRefusal(
   scope: OrganisationExecutionScope,
   device: DeviceRecord,
@@ -142,7 +132,6 @@ type SendToGateway = (
   }>,
 ) => Promise<boolean> | boolean;
 
-/** Asks one camera for one still image. Each request goes on the record. */
 async function requestSnapshot(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -151,7 +140,6 @@ async function requestSnapshot(
     actor: DeviceActorRef;
     now: number;
     send: SendToGateway;
-    /** The id of a request that can come a second time. */
     snapshotId?: string;
   }>,
 ): Promise<SnapshotRequestResult> {
@@ -163,7 +151,6 @@ async function requestSnapshot(
   const snapshotId =
     input.snapshotId ??
     `dsn_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
-  // The first run of this request asked the camera already.
   if (
     input.snapshotId !== undefined &&
     (await db
@@ -242,10 +229,6 @@ export async function requestSnapshotFromPage(
   });
 }
 
-/**
- * A fault at a station asks the cameras that this Actor's gateways hold at the
- * same station for one still image each, so that a person can look at once.
- */
 export async function requestFaultSnapshots(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -327,7 +310,6 @@ export async function recordStoredSnapshot(
   ]);
 }
 
-/** The images of one device that have not reached their end, newest first. */
 export async function listStoredSnapshots(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -363,7 +345,6 @@ export async function readStoredSnapshot(
   return row === null ? null : fromRow(row);
 }
 
-/** Deletes each image past its end, and each request that no image answered. */
 export async function pruneDeviceSnapshots(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,

@@ -249,7 +249,6 @@ function validateWorker(
   );
 }
 
-/** Restore checks worker custody, route timing and delayed carrier boundaries together. */
 export function validateWorkers(run: RunState): void {
   const assigned = new Set<TaskId>();
   const acceptedCommands = acceptedCommandsById(run);

@@ -133,7 +133,6 @@ export function parseCommerceFreshness(
       return assertNever(freshness);
   }
 }
-/** Entity-plane provenance failures use the entity-plane parse error. */
 export function parseEntityProvenance(
   input: unknown,
 ): ContractDecodeResult<SourceProvenance> {

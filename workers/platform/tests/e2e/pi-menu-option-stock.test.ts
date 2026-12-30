@@ -1,16 +1,3 @@
-// Plan 108 phase 3: the stock effect of an option. A draft of phase 2 holds
-// the shop's milk choice with no stock effect and no stock flag; when the
-// owner opens it, one update brings the live adjustments, and a later open
-// writes nothing. Sous Chef, in the owner's chat, reads the stock items, adds
-// ミルクの種類 with オーツミルク +¥100 that uses 210 ml less whole milk and
-// 210 ml more oat milk, and links it to the latte. The owner publishes: the
-// milk choice of phase 2 needs no new revision, and the new group is
-// written. A guest orders a latte with oat milk and one without, and the
-// order lines need 210 ml more oat milk and 210 ml less whole milk. With
-// pack prices for both milks, Costs & margins gives the option's cost and
-// contribution change. Sous Chef then sets grams on the milk: the next
-// publication is refused with menu_option_stock_invalid and Commerce gets
-// no new group revision and no new menu revision.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -81,7 +68,6 @@ const WHOLE_MILK = "inventory_whole_milk";
 const OAT_MILK = "inventory_oat_milk";
 const BUYER_EMAIL = "buyer-private@example.test";
 
-/** What the model script learns from the tool results. */
 type Script = { groupId: string; optionId: string };
 
 it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat milk swap, changes the order stock and the option's margin, and refuses grams of milk", async ({
@@ -138,9 +124,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
   };
   const latteProduct = productOf("Sesame Latte");
 
-  // 1. Seed input: a draft as phase 2 left it. The milk tea has the shop's
-  //    milk choice, whose oat milk has no stock key, and the menu has the
-  //    options flag but no stock flag.
   await withDraft(session, async (socket, draft) => {
     for (const [order, item] of [
       {
@@ -172,8 +155,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
     order: 0,
   });
 
-  // 2. The owner opens the draft: one update brings the stock effect of
-  //    the latest Commerce revision. A second open writes nothing.
   await withDraft(session, async () => undefined);
   const filled = await readMenuDraftAs(BASE, session);
   expect(filled.revision).toBe(seeded.revision + 1);
@@ -193,8 +174,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
   await withDraft(session, async () => undefined);
   expect((await readMenuDraftAs(BASE, session)).revision).toBe(filled.revision);
 
-  // 3. Sous Chef reads the stock items, adds the milk choice with its stock
-  //    effect and links it to the latte.
   await sendListingMessage(
     "app_mention",
     "EvPiMenuOptionStock",
@@ -234,8 +213,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
     edited.draft.items.find((item) => item.id === LATTE)?.optionGroupIds,
   ).toEqual([script.groupId]);
 
-  // 4. The owner publishes in the Portal. The new group is written; the
-  //    filled milk choice equals its Commerce revision, so it is not.
   const published = await publishMenuDraftAs(BASE, session, edited.revision);
   expect(published.status, JSON.stringify(published.body)).toBe(200);
   expect(
@@ -250,8 +227,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
     );
   expect(written?.options[0]?.requirementAdjustments).toEqual(filledOat?.stock);
 
-  // 5. A guest orders a latte with oat milk and a plain one. The oat milk
-  //    line needs 210 ml more oat milk and 210 ml less whole milk.
   const withOat = await orderLatte([script.optionId], "stock-oat");
   const plain = await orderLatte([], "stock-plain");
   const orders = await admin.readSnapshot(MERCHANT);
@@ -274,9 +249,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
     );
   expect(otherItems(oatLine)).toEqual(otherItems(plainLine));
 
-  // 6. The owner saves pack prices for both milks. Costs & margins, put
-  //    through the page's calculation, gives the option's cost change
-  //    (oat milk per ml − whole milk per ml) × 210 and its contribution.
   await savePackPrice(session, WHOLE_MILK, 1_000, 200);
   await savePackPrice(session, OAT_MILK, 1_000, 300);
   const overview = await readCosts(session);
@@ -318,8 +290,6 @@ it("fills the stock effect of a phase 2 draft once, publishes Sous Chef's oat mi
   expect(oatOption.contributionDeltaMinor).toBeCloseTo(netPriceDelta - 21, 6);
   expect(oatOption.missingCostItemIds).toEqual([]);
 
-  // 7. Sous Chef sets grams on the whole milk. The draft takes it, but the
-  //    publication is refused and Commerce gets nothing.
   await sendListingMessage(
     "message",
     "EvPiMenuOptionGrams",
@@ -396,8 +366,6 @@ async function respond(
         "pi_menu_option_stock_read",
       );
     case 3: {
-      // The read gives the stock items, and the filled milk choice in the
-      // shape that set_option_stock takes.
       const read: unknown = JSON.parse(last);
       if (!isRecord(read) || !isRecord(read.draft))
         throw new Error(`No menu in ${last}`);
@@ -438,7 +406,6 @@ async function respond(
         maximum: 1,
       });
     }
-    // An edit answers with its record. A read gives each new id.
     case 4:
       return menuDraftReadCall("pi_menu_option_stock_read_group");
     case 5:
@@ -536,7 +503,6 @@ function editCall(
   );
 }
 
-/** A group of the draft that a read returned, by its name. */
 function groupNamed(
   toolText: string,
   name: string,
@@ -571,10 +537,6 @@ function groupNamed(
   throw new Error(`No group ${name} in ${toolText}`);
 }
 
-/**
- * The options of the draft as phase 2 wrote them: the shop's milk choice on
- * the milk tea, an oat milk with no stock key, and the options flag alone.
- */
 function phaseTwoOptions(draft: MenuDraftDoc) {
   const state = draft.state();
   if (!state.ok) throw new Error(state.error.code);
@@ -607,7 +569,6 @@ function phaseTwoOptions(draft: MenuDraftDoc) {
   }
 }
 
-/** The owner's Menu items sheet: an open draft socket and its replica. */
 async function withDraft<T>(
   session: IssuedControlSession,
   use: (socket: WebSocket, draft: MenuDraftDoc) => Promise<T>,
@@ -626,7 +587,6 @@ async function withDraft<T>(
   }
 }
 
-/** One paid QR order of one latte. */
 function orderLatte(optionIds: readonly string[], key: string) {
   return placePickupOrder(
     MERCHANT,
@@ -644,7 +604,6 @@ function orderLatte(optionIds: readonly string[], key: string) {
   );
 }
 
-/** The inventory requirements of an order's one line, by item, in base units. */
 function lineRequirements(
   orders: readonly Readonly<{
     id: string;
@@ -699,7 +658,6 @@ function menuRevision(
   )?.revision;
 }
 
-/** The owner saves a supplier pack price in Costs & margins. */
 async function savePackPrice(
   session: IssuedControlSession,
   inventoryItemId: string,
@@ -713,7 +671,6 @@ async function savePackPrice(
   if (item === undefined) throw new Error(`No stock item ${inventoryItemId}`);
   const headers = commerceHeaders(session);
   headers.set("idempotency-key", crypto.randomUUID());
-  // A pack price is an operation (FND-12).
   const response = await exports.default.fetch(
     `${BASE}/operations/supply_cost.save`,
     {

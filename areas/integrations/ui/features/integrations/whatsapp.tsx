@@ -5,11 +5,6 @@ import {
 } from "../../pages/whatsapp";
 import type { MailboxInstallationOption } from "@kiji-kinetics/area-inbox-contract/ui/pages/agent-mailbox";
 
-/**
- * The WhatsApp panel with the agents that can be assigned now. The list is
- * read when the panel renders, as the page read it before, and not when the
- * page builds its entries.
- */
 export function InstalledAgentsWhatsAppPanel(
   props: Omit<
     React.ComponentProps<typeof WhatsAppIntegrationPanel>,
@@ -25,7 +20,6 @@ export function InstalledAgentsWhatsAppPanel(
   );
 }
 
-/** The agents that can be assigned now, for a list that names no other. */
 function installedAgentOption(
   option: MailboxInstallationOption,
 ): readonly WhatsAppInstallationOption[] {

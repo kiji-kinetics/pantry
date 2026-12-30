@@ -44,7 +44,6 @@ const firstPage = { ok: true, snapshots: [first], nextCursor: "second/page" };
 const lastPage = { ok: true, snapshots: [second], nextCursor: null };
 const parsed = parsePhysicsReplay(JSON.stringify(recording));
 if (parsed.kind === "rejected") throw new Error(parsed.message);
-// One rehearsal tray with its recorded result, and the same tray cleared.
 const settings = rehearsalSettings(sampleSettings());
 const recorded = await rehearsalFromRecording(settings, parsed.recording);
 if (recorded.kind === "rejected") throw new Error(recorded.message);
@@ -74,7 +73,6 @@ function summary(character, name) {
     bytes: 500,
   };
 }
-// The first state does not change; each mount starts from it.
 const firstState = await sampleSimulatorState("closed");
 function mount() {
   workspaceState = firstState;

@@ -1,4 +1,3 @@
-// Rail coordinates in metres above the recessed floor. X runs along the aisle.
 export const cell = {
   rail: { left: -2.2, right: 0.04, height: 2.23, z: -1.1, park: -0.34 },
   targets: {

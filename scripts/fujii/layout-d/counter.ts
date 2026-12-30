@@ -19,7 +19,6 @@ function litPlinth(parent, length, x, z, yaw, bottom=0) {
  block(base,bronze,length,tileBase-bottom,.014,0,(tileBase+bottom)/2,.019,0);
  const diffuser = new THREE.MeshBasicMaterial({color:0xfff4dd,toneMapped:false});
  block(base,diffuser,length,.019,.006,0,.091,.008,.001).name="recessed-strip";
- // A soft strip of reflected light fades across the terrazzo.
  const canvas = document.createElement("canvas");
  canvas.width=1;
  canvas.height=128;
@@ -179,11 +178,9 @@ function coldDisplay(room) {
     ...front,
     ...coffeeEdge.slice(1),
   ];
-  // The divider and both walnut shelves share the two glass bends.
   const splitA = front[1];
   const splitB = back[1];
   slab(room, outline, 0.04, 0.295, navy);
-  // Keep each tile run flush with its straight display face.
   for (let i = 1; i < front.length; i++) {
     curvedFront(room, [front[i - 1], front[i]], tileBase, 0.295 - tileBase);
   }
@@ -245,7 +242,6 @@ function coffeeTools(room: THREE.Group) {
   station.rotation.y = -contour.angle;
   room.add(station);
 
-  // Leave the front of the glass clear above the dessert trays.
   const porcelain = finish(0xfffbef, 0, 0.2);
   const profile = [
     [0, 0], [.029, 0], [.031, .004], [.031, .011],
@@ -293,7 +289,6 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
   const register = new THREE.Group();
   register.name = "pos";
   register.position.set(contour.registerX, worktopHeight, contour.frontZ - 0.44);
-  // In the mirrored A–F run, positive yaw turns the payment screen toward the door.
   register.rotation.y = Math.PI + (contour.stations ? THREE.MathUtils.degToRad(40) : 0);
   room.add(register);
   await appliance(register, loader, registerUrl, 0, 0, 0);

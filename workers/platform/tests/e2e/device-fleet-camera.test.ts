@@ -39,13 +39,6 @@ import {
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-/**
- * Plan 85 Phase 5, journey J6: camera snapshots. They are off until an admin
- * turns them on, an operator needs a grant, a gateway sends only the image that
- * Pantry asked of its own camera, a fault asks for one, and each image ends after
- * seven days. The simulated gateway speaks the real protocol and only answers.
- */
-
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]);
 
 async function operatorRoleSubject(
@@ -98,7 +91,6 @@ function upload(
   );
 }
 
-/** The image that Pantry asks this gateway for next, and its camera. */
 async function nextAsked(
   gateway: SimulatedGateway,
   before: number,
@@ -169,8 +161,6 @@ it(
     const policy = (person: typeof owner, enabled: boolean) =>
       setCameraSnapshots(base, person.session, enabled);
 
-    // 1. Snapshots start off. Nothing reaches the gateway, and a fault asks for
-    //    nothing.
     expect(
       (await readDeviceList(organisationId, owner.session)).snapshotsEnabled,
     ).toBe(false);
@@ -221,7 +211,6 @@ it(
       false,
     );
 
-    // 2. Only an admin or an owner turns them on.
     for (const member of [viewer, staff])
       expect((await policy(member, true)).status).toBeGreaterThanOrEqual(403);
     expect((await policy(owner, true)).status).toBe(200);
@@ -229,7 +218,6 @@ it(
       (await readDeviceList(organisationId, viewer.session)).snapshotsEnabled,
     ).toBe(true);
 
-    // 3. A viewer has no access, and an operator needs a grant.
     expect((await ask(viewer)).status).toBeGreaterThanOrEqual(403);
     expect(
       (await send(list, viewer.session, "GET")).status,
@@ -241,8 +229,6 @@ it(
     });
     expect((await send(list, staff.session, "GET")).status).toBe(403);
 
-    // 4. The owner asks. The gateway receives one request for this camera, and
-    //    the list stays empty until an image arrives.
     let before = gateway.received.length;
     const asked = await ask(owner);
     expect(asked.status).toBe(200);
@@ -253,7 +239,6 @@ it(
     );
     expect(empty?.snapshots).toEqual([]);
 
-    // 5. Another gateway cannot answer. Only a real JPEG of a sane size enters.
     const other = await startGateway(
       organisationId,
       owner.session,
@@ -285,8 +270,6 @@ it(
       ).objects,
     ).toEqual([]);
 
-    // 6. The right image is stored, reads back the same and stays out of caches.
-    //    A second upload of the same request is refused.
     expect((await upload(credential, request.snapshotId, JPEG)).status).toBe(
       200,
     );
@@ -315,7 +298,6 @@ it(
     );
     expect(viewerImage.status).toBeGreaterThanOrEqual(403);
 
-    // 7. With a grant, an operator reads the image and asks for another.
     await enableCapability(
       organisationId,
       owner.session,
@@ -338,7 +320,6 @@ it(
     expect((await ask(staff)).status).toBe(200);
     await nextAsked(gateway, before);
 
-    // 7b. An admin ends that access by turning the capability off.
     await enableCapability(
       organisationId,
       owner.session,
@@ -354,7 +335,6 @@ it(
     );
     expect((await send(list, staff.session, "GET")).status).toBe(200);
 
-    // 8. A fault at the camera's station asks for one image, with the reason.
     before = gateway.received.length;
     gateway.send({
       type: "health",
@@ -387,7 +367,6 @@ it(
     expect(JSON.stringify(activity.body)).toContain("snapshot");
     expect(cobot.stationId).toBe(camera.stationId);
 
-    // 9. An image past its seven days leaves the list, the store and the rows.
     const scope = await requireOrganisationExecutionScope(env, organisationId);
     const stub = deviceFleetStub(env, scope, "Main shop");
     if (stub === null) throw new Error("No fleet Actor");
@@ -431,7 +410,6 @@ it(
       ),
     ).not.toBeNull();
 
-    // 10. Off again refuses a new image and an image that was on its way.
     before = gateway.received.length;
     expect((await ask(owner)).status).toBe(200);
     const late = await nextAsked(gateway, before);

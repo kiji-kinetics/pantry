@@ -19,18 +19,6 @@ const MEMORY_RECORD_PREFIX = memoryObservationRecordId("");
 
 type ChatSession = Readonly<{ organisationId: string; sessionId: string }>;
 
-/**
- * What a reply that a Portal chat agent drafts rests on. A citation is kept
- * only when this chat's Session holds a record that it read the record: an
- * order that one of its commerce reads returned, or a Memory revision that
- * its accepted context showed the model. The cited words must be in the
- * body. The chat's model sees the whole conversation, so a record that an
- * earlier turn of the same chat read counts.
- *
- * Every source that the chat read covers the reply, cited or not, because
- * the reply's words can come from any of them: the commerce data, a file,
- * any other connector, a Memory or a Project that its context showed.
- */
 export async function readChatReplyProvenance(
   sql: SqlStorage,
   input: ChatSession &
@@ -83,12 +71,6 @@ async function readCitedRecord(
   }
 }
 
-/**
- * The latest revision of an order that one of this chat's committed commerce
- * reads returned, with the source that read used. A read of Commerce names
- * the order by its canonical identity, which ends in the reference the model
- * saw.
- */
 async function readObservedOrder(
   sql: SqlStorage,
   session: ChatSession,
@@ -135,7 +117,6 @@ async function readObservedOrder(
   return null;
 }
 
-/** Whether a stored entity identity names the order that the model saw. */
 function namesOrder(entityId: string, orderId: string): boolean {
   if (entityId === orderId) return true;
   if (!entityId.startsWith(COMMERCE_RESOURCE_PREFIX)) return false;
@@ -144,7 +125,6 @@ function namesOrder(entityId: string, orderId: string): boolean {
   return merchantEnd > 0 && rest.slice(merchantEnd + 1) === orderId;
 }
 
-/** The latest revision of a Memory that this chat's accepted context showed. */
 async function readShownMemory(
   sql: SqlStorage,
   session: ChatSession,
@@ -171,11 +151,6 @@ async function readShownMemory(
     : null;
 }
 
-/**
- * Each connector, file or commerce source that this chat's accepted reads
- * used, once. Too many to keep fails the draft: a reply must not lose a
- * source that covers it.
- */
 function readChatSources(
   sql: SqlStorage,
   session: ChatSession,
@@ -214,10 +189,6 @@ function readChatSources(
   return sources;
 }
 
-/**
- * The Memory revisions and the Projects that this chat's accepted context
- * showed its model. Too many to keep fails the draft, as for its sources.
- */
 async function readChatContext(
   sql: SqlStorage,
   session: ChatSession,

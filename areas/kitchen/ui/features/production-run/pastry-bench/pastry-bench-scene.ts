@@ -63,17 +63,6 @@ const CAMERA_PRESETS: Readonly<
   },
 };
 
-/**
- * Interactive Three.js WebGL view of the MuJoCo 4.0.0 deformable pastry bench
- * connected directly to the articulated Maruzen MBCO-4ME convection oven:
- * - Rigid bench bodies (`pb_bench`, `pb_pie_tray`, `pb_roller`, `pb_crimper`,
- *   `pb_flour_duster`, `pb_dough_carrier`) driven by MuJoCo body poses.
- * - Live 81-vertex / 128-triangle `flexcomp` finite-element shell mesh updated
- *   from `mjData.flexvert_xpos` and `mjModel.flex_elem`, transferred onto the
- *   Maruzen middle chamber rail with laminated puff dome lift and Maillard
- *   egg-wash crust browning.
- */
-/** The bench shows each frame that its view gives; it plays no batch. */
 const PLAYBACK: StationPlayback<PastryBenchFrame> = {
   durationMs: 1,
   interpolate: null,
@@ -202,7 +191,6 @@ export class PastryBenchScene extends StationScene<
     floor.position.set(0.4, -0.028, 0);
     floor.receiveShadow = true;
 
-    // Brushed JIS stainless patisserie counter supporting both the marble slab and Maruzen oven
     const counterDeck = new THREE.Mesh(
       new THREE.BoxGeometry(2.24, 0.026, 0.86),
       new THREE.MeshStandardMaterial({
@@ -301,7 +289,6 @@ export class PastryBenchScene extends StationScene<
     );
     this.doughBlockFlourDisc.position.set(-0.264, 0.0626, 0.095);
 
-    // Fine T55 bench flour dusting halo around the 12 cm pie tin rim on the marble slab
     this.flourDustingDisc = new THREE.Mesh(
       new THREE.RingGeometry(0.063, 0.135, 48).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
@@ -313,7 +300,6 @@ export class PastryBenchScene extends StationScene<
     );
     this.flourDustingDisc.position.set(0, 0.0886, 0);
 
-    // Chilled savoury pie filling inside the lined 12 cm tin
     this.fillingDisc = new THREE.Mesh(
       new THREE.CylinderGeometry(0.049, 0.044, 0.012, 36),
       new THREE.MeshStandardMaterial({
@@ -363,7 +349,6 @@ export class PastryBenchScene extends StationScene<
 
     this.ovenRoot.add(parts.oven);
     this.ovenVisual = bindOvenVisual(this.ovenRoot);
-    // Align chamber halogen glow and doorway steam plume to countertop (`y = 0`) coordinates
     this.ovenVisual.chamberLight.position.set(-0.1, 0.33, 0.02);
     this.ovenVisual.steamGroup.position.set(-0.1, 0.56, 0.36);
   }
@@ -410,16 +395,13 @@ export class PastryBenchScene extends StationScene<
       this.pieTrayNode.updateMatrixWorld(true);
     }
 
-    // Bench flour visual
     this.flourDustingDisc.material.opacity = frame.benchFloured ? 0.44 : 0.0;
     this.doughBlockFlourDisc.material.opacity = frame.benchFloured ? 0.42 : 0.0;
 
-    // Show chilled braised filling inside the 12 cm lined tin while draping the puff lid
     this.fillingDisc.visible =
       frame.phase === "puff-lid" && frame.sealCoveragePct < 85;
     this.fillingDisc.position.set(dx, 0.068 + dy, dz);
 
-    // Update procedural pastry crust browning + egg-wash glaze
     const glaze =
       frame.phase === "puff-lid" || frame.phase === "oven-bake" ? 1.0 : 0.0;
     this.pastryTextureController.update(frame.crustBrowning, glaze);
@@ -500,7 +482,6 @@ export class PastryBenchScene extends StationScene<
     }
   }
 
-  /** The oven glow follows the wall clock in each drawn frame. */
   protected animate(now: number): void {
     if (this.ovenVisual !== null && this.shown !== null) {
       updateOvenVisual(

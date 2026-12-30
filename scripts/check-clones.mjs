@@ -1,35 +1,4 @@
 #!/usr/bin/env node
-// The clone ratchet (Refactor 17, step A0.8).
-//
-// jscpd finds blocks of product code that are copies of each other. The
-// baseline scripts/clones-ratchet.json holds, for each pair of files, the
-// count of the copies between them and their copied lines (a file can be a
-// pair with itself), and the totals of the tree.
-//
-//   A pair may not get one more copy or one more copied line, and a new pair
-//   is refused. Put the shared code in one module and import it.
-//   When a pair loses a copy or a line, lower its entry with --update, so
-//   that the copy cannot come back.
-//
-// jscpd reports a copy in three files as pairs of the first file with each
-// other file. When the first file loses its copy, jscpd reports a new pair
-// of the other two. Such a new pair passes, and --update records it, when
-// both of its files are in the baseline and the totals of copies and copied
-// lines do not grow.
-//
-// A copy that grows near its edges adds lines, so the check fails. A
-// formatter can change the line count of a copy: lower the entry with
-// --update when it falls. After a move, write the new path into the
-// baseline. The baseline holds counts only; the reason to keep a copy is in
-// docs/refactor-17.md.
-//
-// The scan settings are in .jscpd.json: product code of apps, packages,
-// services and crates, without tests, scripts, bundles and generated code.
-//
-//   node scripts/check-clones.mjs            check
-//   node scripts/check-clones.mjs --update   lower entries, drop pairs that are gone, record moved pairs
-//   node scripts/check-clones.mjs --init     write the baseline from the tree
-//   node scripts/check-clones.mjs --report   print the totals for each folder
 
 import { spawnSync } from "node:child_process";
 import {
@@ -95,8 +64,6 @@ const knownFiles = new Set(
 const totalsHold =
   scan.total.clones <= baselineTotal.copies &&
   scan.total.duplicatedLines <= baselineTotal.lines;
-// A new pair of two known files, while the totals do not grow, is a copy
-// that jscpd now reports between other files of the same group.
 const moved = Object.keys(scan.pairs).filter(
   (pair) =>
     baseline[pair] === undefined &&
@@ -173,7 +140,6 @@ function pairOf(clone) {
   return clonePairKey(clone.firstFile.name, clone.secondFile.name);
 }
 
-// One jscpd run with the JSON report.
 function scanTree() {
   const work = mkdtempSync(join(tmpdir(), "pantry-clones-"));
   try {

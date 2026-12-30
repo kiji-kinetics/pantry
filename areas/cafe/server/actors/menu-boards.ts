@@ -133,16 +133,6 @@ import {
   type MenuBoardPublication,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
-/**
- * The menu boards of an Organisation (Plan 40B phase 1). Each board is a
- * shared draft in its own Plan 40C room, keyed by its board ID. A member
- * publishes the draft revision that they saw as the board's next release:
- * the layout and elements, and the menu copy that they name, frozen with a
- * digest. A screen plays the newest release; later draft edits stay in the
- * draft.
- */
-
-/** An Organisation has at most this many boards. */
 export const BOARD_LIMIT = 12;
 
 type StoredBoard = Readonly<{ document: MenuBoardDoc; revision: number }>;
@@ -161,18 +151,12 @@ type MenuBoardCreation = Result<
 >;
 
 
-/**
- * One change that an agent makes to a board's draft (Plan 40B phase 4). It
- * never changes a price, stock or the board's release: a person publishes
- * the draft, and a price goes through an approved commerce action.
- */
 export type MenuBoardEdit =
   | Readonly<{ kind: "rename_board"; title: string }>
   | Readonly<{
       kind: "set_text";
       elementId: string;
       prop: string;
-      /** The text that the agent read; a different value now is a conflict. */
       before: string;
       text: string;
     }>
@@ -180,15 +164,10 @@ export type MenuBoardEdit =
   | Readonly<{
       kind: "add_text";
       frameId: MenuBoardFrameId;
-      /** The rect on a free canvas; null in a fixed layout. */
       rect: MenuBoardRect | null;
       text: string;
     }>
   | Readonly<{
-      /**
-       * Plan 40B, the Products panel: one menu item as a product, in a
-       * look, at a rect on a free canvas or at the end of a frame.
-       */
       kind: "add_item";
       frameId: MenuBoardFrameId;
       rect: MenuBoardRect | null;
@@ -196,10 +175,6 @@ export type MenuBoardEdit =
       look: MenuBoardProductLook;
     }>
   | Readonly<{
-      /**
-       * Plan 40B, the image element: an image of the shop's media library
-       * on a free canvas.
-       */
       kind: "add_image";
       rect: MenuBoardRect;
       mediaId: string;
@@ -207,23 +182,17 @@ export type MenuBoardEdit =
       fit: MenuBoardImageFit;
     }>
   | Readonly<{
-      /** How one image fills its rect. */
       kind: "set_fit";
       elementId: string;
       fit: MenuBoardImageFit;
     }>
   | Readonly<{
-      /**
-       * How much of an image shows over what is under it, or the radius of
-       * its corners. An empty value goes back to the default.
-       */
       kind: "set_image_style";
       elementId: string;
       prop: "opacity" | "radius";
       value: string;
     }>
   | Readonly<{
-      /** Puts a canvas element in front of the others, or behind them. */
       kind: "set_layer";
       elementId: string;
       layer: "front" | "back";
@@ -235,39 +204,28 @@ export type MenuBoardEdit =
       order: number;
     }>
   | Readonly<{
-      /** Plan 40B phase 5: moves or resizes an element on the free canvas. */
       kind: "place_on_canvas";
       elementId: string;
       rect: MenuBoardRect;
     }>
   | Readonly<{ kind: "remove_element"; elementId: string }>
   | Readonly<{
-      /**
-       * Plan 40B phase 5: the item-row variant of one section, or null for
-       * the board's default.
-       */
       kind: "set_row";
       elementId: string;
       row: MenuBoardItemRow | null;
     }>
   | Readonly<{
-      /** Plan 40B, the Products panel: the look of one product. */
       kind: "set_look";
       elementId: string;
       look: MenuBoardProductLook;
     }>
   | MenuBoardStackEdit
   | Readonly<{
-      /** Plan 40B phase 5: sets one style token, or clears it with null. */
       kind: "set_style";
       token: MenuBoardStyleToken;
       value: string | number | null;
     }>;
 
-/**
- * Plan 40B phase 5, slice 8: auto-layout stacks on the free canvas. A new
- * stack holds canvas elements in the given order; each keeps its size.
- */
 export type MenuBoardStackSettings = Readonly<{
   direction: MenuBoardStackDirection;
   gap: number;
@@ -285,13 +243,8 @@ export type MenuBoardStackEdit =
   | Readonly<{ kind: "unstack"; elementId: string }>
   | Readonly<{ kind: "move_in_stack"; elementId: string; index: number }>;
 
-/** An edit of the board's shared document. */
 export type MenuBoardLayoutEdit = MenuBoardEdit;
 
-/**
- * The edit that an agent's model writes now (Plan 40B phase 7): `draft` is
- * null when the Session ends the preview without an edit.
- */
 export type MenuBoardAgentPreview = Readonly<{
   agent: CollaborationAgent;
   execution: SessionTurnExecution;
@@ -302,10 +255,6 @@ export type MenuBoardAgentPreview = Readonly<{
   deadlineAt: number;
 }>;
 
-/**
- * The RPC method of the Organisation Actor that shows an agent's preview of
- * a board edit. `OrganisationDO`, the class of the Worker, implements it.
- */
 export interface OrganisationMenuBoardPreviewRpc {
   previewMenuBoardEdit(
     input: MenuBoardAgentPreview & Readonly<{ organisationId: OrganisationId }>,
@@ -316,9 +265,7 @@ export type MenuBoardRead = Readonly<{
   boardId: string;
   documentRevision: number;
   board: MenuBoardSnapshot;
-  /** Plan 40B phase 5, slice 6: the comment threads on its elements. */
   comments: readonly MenuBoardCommentThread[];
-  /** Plan 40B phase 5, slice 7: its saved versions, newest first. */
   versions: readonly MenuBoardVersionSummary[];
   release: Readonly<{
     releaseRevision: number;
@@ -327,7 +274,6 @@ export type MenuBoardRead = Readonly<{
   }> | null;
 }>;
 
-/** The element that an edit touched, before and after; null where it was none. */
 export type MenuBoardChange = Readonly<{
   elementId: string | null;
   before: MenuBoardChangeSide | null;
@@ -341,12 +287,6 @@ type MenuBoardChangeSide =
   | (MenuBoardElementProps &
       Readonly<{ placement: MenuBoardElement["placement"] }>);
 
-/**
- * The changes of an operation (FND-12): a list of edits that the room makes as
- * one change, the translations of its texts, the restore of a saved version,
- * or the undo of one such change. `save_version` keeps the draft of now under
- * a name, and changes no draft.
- */
 export type MenuBoardChangeRequest = Readonly<{
   boardId: string;
   change:
@@ -358,32 +298,25 @@ export type MenuBoardChangeRequest = Readonly<{
     | Readonly<{ kind: "restore"; versionId: string }>
     | Readonly<{ kind: "save_version"; label: string }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the canvas draws it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
-/** `editId` names the record that the undo takes. */
 export type MenuBoardChanged = Readonly<{
   editId: string;
   changed: boolean;
   revision: number;
-  /** What each edit of the list did, in its order. An undo has none. */
   changes: readonly MenuBoardChange[];
-  /** The version that a save made, or that a restore kept of the draft before. */
   version?: MenuBoardVersionSummary;
 }>;
 
-/** `index`: the edit of the list that the board refused. */
 export type MenuBoardChangeError = Readonly<{
   code: MenuBoardEditError["code"] | "edit_missing" | "undo_blocked";
   index?: number;
 }>;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
 export class MenuBoardRooms {
@@ -413,7 +346,6 @@ export class MenuBoardRooms {
     );
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -452,7 +384,6 @@ export class MenuBoardRooms {
     );
   }
 
-  /** A board's draft as people edit it, with its newest release. */
   read(boardId: string): Result<MenuBoardRead, MenuBoardEditError> {
     if (!this.exists(boardId))
       return { ok: false, error: { code: "menu_board_missing" } };
@@ -490,10 +421,6 @@ export class MenuBoardRooms {
     }
   }
 
-  /**
-   * What a list of edits does to the board of today, with no write: the card
-   * of the operation shows it, and a list that the board refuses gets no card.
-   */
   async planChange(
     boardId: string,
     edits: readonly MenuBoardLayoutEdit[],
@@ -513,11 +440,6 @@ export class MenuBoardRooms {
     }
   }
 
-  /**
-   * The change of an operation, in the room that people edit: each edit of
-   * the list, or none. Open board editors show it at once. Each change that
-   * writes has a record, which its undo reads.
-   */
   async change(
     organisationId: OrganisationId,
     input: MenuBoardChangeRequest,
@@ -542,12 +464,10 @@ export class MenuBoardRooms {
     const inputDigest = await sha256Hex(canonicalJson(changeWords(change)));
     const seeds = change.kind === "edit" ? await editSeeds(change.edits) : [];
     const editId = draftEditId(await sha256Hex(input.key));
-    // The room names the person who keeps a version.
     const identity =
       change.kind === "restore" || change.kind === "save_version"
         ? await resolveUser({ db: this.#env.DB, userId: input.userId })
         : null;
-    // The canvas shows the agent at the last edit of the list.
     const last = change.kind === "edit" ? change.edits.at(-1) : undefined;
     const agent =
       input.through !== "agent"
@@ -605,11 +525,6 @@ export class MenuBoardRooms {
     );
   }
 
-  /**
-   * Shows an agent's board edit while its model writes it (Plan 40B phase
-   * 7). The board and its draft do not change; the room shows the action to
-   * the people on the board until the real edit takes its place.
-   */
   async preview(
     organisationId: OrganisationId,
     input: MenuBoardAgentPreview,
@@ -645,7 +560,6 @@ export class MenuBoardRooms {
     });
   }
 
-  /** An element's rect on the stored board, or null. */
   #canvasRect(boardId: string, elementId: string): MenuBoardRect | null {
     const stored = readBoard(this.#storage.sql, boardId);
     if (!stored.ok) return null;
@@ -656,7 +570,6 @@ export class MenuBoardRooms {
     }
   }
 
-  /** The board's saved versions, newest first (slice 7). */
   versions(
     boardId: string,
   ): Result<readonly MenuBoardVersionSummary[], MenuBoardEditError> {
@@ -665,7 +578,6 @@ export class MenuBoardRooms {
       : { ok: false, error: { code: "menu_board_missing" } };
   }
 
-  /** The board's comment threads, as `viewer` reads them (slice 6). */
   comments(
     boardId: string,
     viewer: UserId | null,
@@ -684,11 +596,6 @@ export class MenuBoardRooms {
       : read;
   }
 
-  /**
-   * A comment on an element, or a reply. The Actor names the author from
-   * the person's own account, or the agent that writes for that person.
-   * The operation ID makes a repeated request add one comment.
-   */
   async addComment(
     input: Readonly<{
       boardId: string;
@@ -697,7 +604,6 @@ export class MenuBoardRooms {
       body: string;
       operationId: string;
       userId: UserId;
-      /** The name of the agent that writes for the person, or null. */
       agentName: string | null;
       now: number;
     }>,
@@ -766,7 +672,6 @@ export class MenuBoardRooms {
     return deleted.ok ? this.comments(input.boardId, input.userId) : deleted;
   }
 
-  /** The IDs of the draft's elements, placed or not. */
   #draftElements(boardId: string): Result<Set<string>, MenuBoardEditError> {
     if (!this.exists(boardId))
       return { ok: false, error: { code: "menu_board_missing" } };
@@ -780,7 +685,6 @@ export class MenuBoardRooms {
     }
   }
 
-  /** Every board, newest first, with its newest release. */
   list(screens: ReadonlyMap<string, number>): MenuBoardSummary[] {
     const rows = this.#storage.sql
       .exec<{
@@ -816,26 +720,17 @@ export class MenuBoardRooms {
     });
   }
 
-  /**
-   * Makes a board from a fixed layout, filled from the shop's menu draft: a
-   * heading, one section list for each menu section that the layout's
-   * columns hold, the first item as the featured item, and the order QR
-   * code.
-   */
   create(
     input: Readonly<{
       title: string;
       layout: MenuBoardLayout;
-      /** How the board starts (the start screen); the template by default. */
       start?: MenuBoardStart;
-      /** The id that the call gives its board: a second run makes no second board. */
       boardId: string;
       menu: MenuDraftSnapshot;
       userId: UserId;
       now: number;
     }>,
   ): MenuBoardCreation {
-    // The board of an earlier run of the same call.
     const made = this.list(new Map()).find(
       (board) => board.boardId === input.boardId,
     );
@@ -850,7 +745,6 @@ export class MenuBoardRooms {
     if (count >= BOARD_LIMIT)
       return { ok: false, error: { code: "menu_board_limit" } };
     const start = input.start ?? "template";
-    // The route refuses a start that does not fit the layout.
     if (!menuBoardStartFits(start, input.layout))
       return { ok: false, error: { code: "menu_board_unavailable" } };
     const document = templateBoard(input.title, input.layout, input.menu, start);
@@ -903,18 +797,12 @@ export class MenuBoardRooms {
     }
   }
 
-  /**
-   * Publishes the draft revision that the member saw as the board's next
-   * release. A repeated request for a release that exists already answers
-   * that release.
-   */
   async publish(
     input: Readonly<{
       boardId: string;
       documentRevision: number;
       expectedReleaseRevision: number | null;
       menu: MenuDraftSnapshot;
-      /** The shop's media address; a board with an image needs it. */
       mediaBase: () => Promise<string | null>;
       userId: UserId;
       now: number;
@@ -968,7 +856,6 @@ export class MenuBoardRooms {
       return { ok: false, error: { code: "menu_board_empty" } };
     const copy = releaseCopy(snapshot, input.menu);
     if (!copy.ok) return copy;
-    // Only a release with an image names where the shop serves its media.
     const hasImage = snapshot.elements.some((element) => element.kind === "image");
     const mediaBase = hasImage ? await input.mediaBase() : null;
     if (hasImage && mediaBase === null)
@@ -984,7 +871,6 @@ export class MenuBoardRooms {
       sections: copy.value.sections,
       items: copy.value.items,
       ...(mediaBase === null ? {} : { mediaBase }),
-      // Plan 103: a screen in another language reads the translations.
       ...(input.menu.sourceLanguage === undefined ||
       input.menu.sourceLanguage === null
         ? {}
@@ -1022,17 +908,11 @@ export class MenuBoardRooms {
     return { ok: true, value: { release, replayed: false } };
   }
 
-  /** The newest release of a board, which its screens play. */
   latestRelease(boardId: string): MenuBoardRelease | null {
     const row = this.#latestReleaseRow(boardId);
     return row === null ? null : parseStoredRelease(row.release_json);
   }
 
-  /**
-   * Whether the newest release of a board names this image (Plan 40B, the
-   * image element). Only such an image is public: a TV reads it with no
-   * session, while a draft's image stays in the Portal.
-   */
   namesPublishedMedia(mediaId: string): boolean {
     const rows = this.#storage.sql
       .exec<{ release_json: string }>(
@@ -1051,11 +931,6 @@ export class MenuBoardRooms {
     });
   }
 
-  /**
-   * The boards whose draft or newest release shows this image, archived
-   * boards too. A person may delete a library image only when no board
-   * shows it, so that no screen, no editor and no restore loses it.
-   */
   boardsShowingMedia(mediaId: string): readonly string[] {
     const rows = this.#storage.sql
       .exec<{ board_id: string; title: string; archived_at: number | null }>(
@@ -1081,11 +956,6 @@ export class MenuBoardRooms {
     });
   }
 
-  /**
-   * Archives a board that no screen shows, or restores an archived board
-   * (Plan 40B, board removal). Open editors of an archived board close.
-   * A repeated request answers the same state.
-   */
   async setArchived(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1135,10 +1005,6 @@ export class MenuBoardRooms {
     };
   }
 
-  /**
-   * A board's draft for the board gallery. An archived board answers too:
-   * the gallery shows it beside its Restore.
-   */
   picture(
     boardId: string,
   ): Result<
@@ -1287,7 +1153,6 @@ class MenuBoardBacking implements CollaborationRoomBacking<
     );
   }
 
-  /** Keeps the title and layout beside the state, for the board list. */
   persist(state: Uint8Array, userId: UserId): void {
     const parsed = parseMenuBoardState(state);
     const restored = parsed.ok ? MenuBoardDoc.restore(parsed.value) : parsed;
@@ -1398,11 +1263,6 @@ function parseStoredRelease(json: string): MenuBoardRelease | null {
   }
 }
 
-/**
- * The menu copy that a release carries: each bound section with its items,
- * and the featured items. An element that names a section or an item that
- * the menu draft no longer has blocks the release.
- */
 function releaseCopy(
   board: MenuBoardSnapshot,
   menu: MenuDraftSnapshot,
@@ -1451,7 +1311,6 @@ function releaseCopy(
   return { ok: true, value: { sections, items } };
 }
 
-/** A new board from a layout and the shop's menu draft. */
 function templateBoard(
   title: string,
   layout: MenuBoardLayout,
@@ -1460,7 +1319,6 @@ function templateBoard(
 ): MenuBoardCrdtResult<MenuBoardDoc> {
   const created = MenuBoardDoc.create(title, layout);
   if (!created.ok) return created;
-  // A designed menu starts with its style preset and item row.
   const style = menuBoardStartStyle(start);
   if (style !== null) {
     const styled = created.value.setStyle(style);
@@ -1489,10 +1347,6 @@ function addTemplateElements(
   return { ok: true, value: document };
 }
 
-/**
- * The agent's activity in the room. An action that the wire refuses (it
- * cannot, by its construction) leaves the activity as it was before phase 7.
- */
 function agentActivity(
   agent: CollaborationAgent,
   operationId: string,
@@ -1557,11 +1411,6 @@ function boardElement(
   );
 }
 
-/**
- * The seed of each edit of a list: a new element takes its id from it. It
- * comes from the edits and their places, so the same list names the same
- * elements, and two equal edits of one list name two elements.
- */
 function editSeeds(
   edits: readonly MenuBoardLayoutEdit[],
 ): Promise<readonly string[]> {
@@ -1570,7 +1419,6 @@ function editSeeds(
   );
 }
 
-/** Makes each edit of a list in the document, in order, or stops at one. */
 function applyEdits(
   document: MenuBoardDoc,
   edits: readonly MenuBoardLayoutEdit[],
@@ -1592,10 +1440,6 @@ function applyEdits(
   return { ok: true, value: { changes, wrote } };
 }
 
-/**
- * The change of an operation, with its record: the edits of a list as one
- * update, or the undo of the change that a record names.
- */
 function applyBoardChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -1605,7 +1449,6 @@ function applyBoardChange(
     inputDigest: string;
     seeds: readonly string[];
     userId: UserId;
-    /** Who writes a translation, and the name that a version keeps. */
     by: "agent" | "person";
     name: string;
   }>,
@@ -1625,7 +1468,6 @@ function applyBoardChange(
     ok: false,
     error: { code: "menu_board_unavailable" },
   } as const;
-  /** The record of the same ask, if the board is as that ask left it. */
   const first = repeatedDraftEdit(sql, {
     document: board,
     inputDigest,
@@ -1646,7 +1488,6 @@ function applyBoardChange(
     let update: MenuBoardUpdate;
     let changes: readonly MenuBoardChange[] = [];
     let version: MenuBoardVersionSummary | undefined;
-    /** Keeps the draft of now as a version, and reads that version. */
     const keep = (
       versionId: string,
       kind: "named" | "before_restore",
@@ -1671,7 +1512,6 @@ function applyBoardChange(
       const label = change.label.trim();
       if (label.length === 0 || label.length > MENU_BOARD_VERSION_LABEL_LIMIT)
         return { ok: false, error: { code: "menu_board_version_invalid" } };
-      // The id comes from the call, so a second run keeps one version.
       const versionId = `version_${editId.slice(-20)}`;
       const had = listMenuBoardVersions(sql, input.boardId).some(
         (each) => each.versionId === versionId,
@@ -1702,7 +1542,6 @@ function applyBoardChange(
       }
       const translated = document.translate(change.translations, input.by);
       if (!translated.ok) {
-        // Each target was checked above: the board has these texts already.
         if (translated.error.code === "record_conflict")
           return unchanged(first ?? editId, changes);
         return crdtRefusal(translated.error.code);
@@ -1727,12 +1566,10 @@ function applyBoardChange(
       }
       const restored = document.restoreTo(snapshot);
       if (!restored.ok) {
-        // The draft equals the version already.
         if (restored.error.code === "record_conflict")
           return unchanged(first ?? editId, changes);
         return crdtRefusal(restored.error.code);
       }
-      // A person finds the draft of before the restore among the versions.
       version = keep(
         `version_before_${editId.slice(-16)}`,
         "before_restore",
@@ -1743,7 +1580,6 @@ function applyBoardChange(
       const applied = applyEdits(document, change.edits, menu, input.seeds);
       if (!applied.ok) return applied;
       changes = applied.value.changes;
-      // The board has each value already: the answer of the call that wrote.
       if (!applied.value.wrote) return unchanged(first ?? editId, changes);
       const made = document.syncUpdate(vector.value);
       if (!made.ok) return unavailable;
@@ -1758,8 +1594,6 @@ function applyBoardChange(
         parseUpdate: menuBoardDocument.parseUpdate,
         undo: document.undo.bind(document),
       });
-      // Not the record: the board of today with the change taken back
-      // breaks a rule.
       if (!undone.ok)
         return {
           ok: false,
@@ -1803,7 +1637,6 @@ function applyBoardChange(
   }
 }
 
-/** What a change asks for, in words that its digest covers. */
 function changeWords(change: MenuBoardChangeRequest["change"]): unknown {
   switch (change.kind) {
     case "edit":
@@ -1821,10 +1654,6 @@ function changeWords(change: MenuBoardChangeRequest["change"]): unknown {
   }
 }
 
-/**
- * Stores a board after an agent's change: an automatic version first, when
- * one is due, then the new state. False when the state does not encode.
- */
 function storeEditedBoard(
   sql: SqlStorage,
   input: Readonly<{ boardId: string; userId: UserId }>,
@@ -1843,7 +1672,6 @@ function storeEditedBoard(
   return true;
 }
 
-/** Stores a board's new state, with its title and layout for the board list. */
 function writeBoardState(
   sql: SqlStorage,
   boardId: string,
@@ -1865,11 +1693,6 @@ function writeBoardState(
   );
 }
 
-/**
- * Checks the values that the edit touches again at admission (Plan 40B):
- * the element must still be there, and a text edit must start from the text
- * that the agent read. Then it applies the edit.
- */
 function boardEditUpdate(
   document: MenuBoardDoc,
   edit: MenuBoardLayoutEdit,
@@ -2133,7 +1956,6 @@ function boardEditUpdate(
       if (!MENU_BOARD_TEXT_PROPS[element.kind].includes(edit.prop))
         return { ok: false, error: { code: "menu_board_edit_invalid" } };
       const current = (element as unknown as Record<string, string>)[edit.prop];
-      // The text is already what the agent asked for: a repeated edit.
       if (current === edit.text)
         return {
           ok: true,
@@ -2235,8 +2057,6 @@ function boardEditUpdate(
     case "set_layer": {
       if (element.placement.frameId !== "canvas")
         return { ok: false, error: { code: "menu_board_edit_invalid" } };
-      // The canvas elements from the back to the front, with this one at
-      // its new end. Each element whose order changes is placed again.
       const others = [...snapshot.elements, ...snapshot.unplaced]
         .filter(
           (other) =>
@@ -2327,7 +2147,6 @@ function boardEditUpdate(
       return assertNever(edit);
   }
   if (!update.ok) {
-    // An edit that changes nothing is no conflict: answer the same element.
     if (update.error.code === "record_conflict")
       return {
         ok: true,
@@ -2361,7 +2180,6 @@ function stackProps(settings: MenuBoardStackSettings): Record<string, string> {
   };
 }
 
-/** Each element's rect as the board's shape draws it, stacks placed. */
 function canvasRectsOf(snapshot: MenuBoardSnapshot): Map<string, MenuBoardRect> {
   const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[snapshot.layout].shape];
   return menuBoardCanvasRects(
@@ -2371,11 +2189,6 @@ function canvasRectsOf(snapshot: MenuBoardSnapshot): Map<string, MenuBoardRect> 
   );
 }
 
-/**
- * A new stack (slice 8) around canvas elements, in the order that the agent
- * gave: its rect is their bounds, and each keeps its size. The stack takes
- * its ID from the operation, so a repeated operation makes one stack.
- */
 function stackEditUpdate(
   document: MenuBoardDoc,
   snapshot: MenuBoardSnapshot,
@@ -2415,8 +2228,6 @@ function stackEditUpdate(
   const vertical = edit.settings.direction === "vertical";
   const pad = 2 * edit.settings.padding;
   const gaps = edit.settings.gap * (placed.length - 1);
-  // The stack holds its elements one after another, so its length along
-  // its direction is their sum with the gaps and the padding.
   const length =
     placed.reduce(
       (sum, { rect }) => sum + (vertical ? rect.height : rect.width),

@@ -4,10 +4,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * The Screen relevance switch (Plan 88 section 2, Plan 87 section 3A). It is the
- * only record of that feature, so it lives in the Organisation Actor.
- */
 export function createJevScreenRelevanceSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS jev_screen_relevance_switch (
     organisation_id TEXT PRIMARY KEY,
@@ -16,10 +12,6 @@ export function createJevScreenRelevanceSchema(sql: SqlStorage): void {
     updated_by TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
-  // Plan 87 section 3A: one row for each hint or question that a person saw.
-  // It holds the scores, the band, the model and the choice, and no draft
-  // text and no page content. No view reads it yet (Plan 87 section 3A). A
-  // row stays 90 days.
   sql.exec(`CREATE TABLE IF NOT EXISTS jev_screen_relevance_record (
     organisation_id TEXT NOT NULL,
     check_id TEXT NOT NULL,
@@ -38,7 +30,6 @@ export function createJevScreenRelevanceSchema(sql: SqlStorage): void {
   )`);
 }
 
-/** The switch and its revision, which pins each relevance check. */
 export function readJevScreenRelevanceSwitch(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -68,13 +59,8 @@ type ScreenRelevanceRecord = Readonly<{
   now: number;
 }>;
 
-/** A relevance record stays this long after the check. */
 const SCREEN_RELEVANCE_RECORD_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 
-/**
- * Deletes the relevance records older than 90 days. The daily pass of the
- * Organisation calls it; with none that old, it writes nothing.
- */
 export function deleteOldScreenRelevanceRecords(
   sql: SqlStorage,
   now: number,
@@ -108,10 +94,6 @@ export function insertScreenRelevanceRecord(
   );
 }
 
-/**
- * The person's choice for a hint or a question that they saw. Only the person
- * who saw it decides, and the first decision stays.
- */
 export function decideScreenRelevanceRecord(
   sql: SqlStorage,
   input: Readonly<{

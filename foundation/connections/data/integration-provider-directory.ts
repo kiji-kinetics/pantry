@@ -1,14 +1,6 @@
 import type { IntegrationDiscoveryDataClass } from "@kiji-kinetics/contracts";
 import type { IntegrationProvider } from "./integration-account";
 
-/**
- * The directory of the providers that an Organisation can connect: their
- * names and the data classes of each one. It holds data only. The provider
- * catalogue of the integrations area adds the adapter code of each provider,
- * so access-control code reads the directory with no import of an adapter
- * (Refactor 17, step A1.8).
- */
-
 export type ActiveIntegrationProvider = Extract<
   IntegrationProvider,
   "gmail" | "google_drive" | "slack" | "square" | "whatsapp"
@@ -29,7 +21,6 @@ export function parseActiveIntegrationProvider(
   }
 }
 
-/** The data classes that a connection of each provider can hold. */
 export const PROVIDER_DATA_CLASSES = {
   gmail: ["mail"],
   google_drive: ["files"],

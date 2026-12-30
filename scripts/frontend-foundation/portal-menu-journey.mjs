@@ -6,8 +6,6 @@ import {
 import { COLLABORATION_PING, COLLABORATION_PONG } from "@kiji-kinetics/collaboration";
 import { chooseOption } from "../lib/browser-journey.mjs";
 
-// Bundle like portal-account-setup-journey.mjs, then run in the browser CLI.
-// The room answers protocol messages; the real editor creates every edit.
 class MenuFixture {
   constructor() {
     const created = MenuDraftDoc.create("Autumn café menu");

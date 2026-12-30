@@ -23,7 +23,6 @@ export type ProductionMaterialBinding = Readonly<{
   resources: WorkcellInput["bindings"];
 }>;
 
-// A rehearsal chain binds the same cold proxy to the fixture of its first skill.
 export function productionMaterialBinding(
   batchId: string,
   tray: number,
@@ -42,7 +41,6 @@ type Compatibility =
   | Readonly<{ kind: "compatible"; message?: never }>
   | Readonly<{ kind: "incompatible"; message: string }>;
 
-// Reuse the runner's checked-in setup rather than maintaining a second geometry profile.
 export function validateProductionMaterial(
   recording: PhysicsReplay,
 ): Compatibility {
@@ -92,7 +90,6 @@ export function validateProductionMaterial(
     )
       return incompatible(`Material/tooling mismatch: ${expected.name}.`);
   }
-  // MJSTATE_INTEGRATION begins with time, six arm qpos values, then the jaw qpos.
   const sourcePose = setup.initialState.slice(8, 15);
   if (!nearValues(recording.samples[0].tray, sourcePose, 1e-6))
     return incompatible(
@@ -121,7 +118,6 @@ export function validateProductionMaterial(
     (left.pose[1] + right.pose[1]) / 2,
     left.pose[2] + left.size[2] + bottom.size[2],
   ];
-  // Match the native controller's 1 cm / 5 degree completion tolerances.
   if (
     positionDistance(last.tray, destination) >= 0.01 ||
     orientationDistance(last.tray, sourcePose) >= (5 * Math.PI) / 180
@@ -249,16 +245,12 @@ export type ProductionMaterialState =
       worker?: never;
     }>;
 
-// An assumed recovery resets the tray to its source and releases the cell.
 const RECOVERED: ProductionMaterialState = Object.freeze({
   kind: "recovered",
   location: "source",
   tool: "released",
 });
 
-// Playback is a projection of the scheduler and existing attempt lifecycle, never a second owner.
-// A tray's chain shares one staging and clearance; each step continues from
-// the previous step's resting place.
 export function productionMaterialAt(
   run: Run,
   operation: ProductionWorkcell,
@@ -327,7 +319,6 @@ export function productionMaterialAt(
     };
   if (native === undefined)
     return { kind: "awaiting-evidence", location: "source", tool: "reserved" };
-  // Subtracting a large dispatch offset can round below the terminal sample.
   const elapsed =
     time >= native.end
       ? native.operation.attempt.settledTime
@@ -407,7 +398,6 @@ function chainNatives(
 function byStart(left: { start: number }, right: { start: number }): number {
   return left.start - right.start;
 }
-// The number of native skills authored for this tray's chain.
 function chainSteps(run: Run, operation: ProductionWorkcell): number {
   const batch = run.batches.find(hasBatchId.bind(null, operation.batchId));
   let count = 0;

@@ -54,7 +54,6 @@ export async function refrigeratedBench(
   block(cabinet, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006).name =
     "stainless-rolling-surface";
 }
-// Concept only. The oven deck spans the fridge with a ventilated gap.
 export async function ovenBase(parent: THREE.Group, loader: GLTFLoader) {
   const cabinet = new THREE.Group();
   parent.add(deckRack());
@@ -290,7 +289,6 @@ async function checkout(
     1,
     7,
   );
-  // Continue both shelves under the cups. Keep the first tray off the bend.
   const direction = Math.PI - fridge.rotY;
   const shelf = new THREE.Group();
   shelf.position.set(knee[0], 0, knee[1]);
@@ -337,7 +335,6 @@ async function beverages(
   curvedFront(group, edge, 0.078, 0.83);
   curvedBand(group, edge, brass, -0.018, 0.006, 0, 0.078);
   beam(group, edge[0]!, backs[2][0]!, 0.455, 0.91, 0.022, walnut);
-  // One continuous worktop and edge trim from the register to the coffee bar.
   const top = [...fronts[1], ...edge.slice(1)];
   const rear = [...backs[1], ...backs[2].slice(1)];
   const surface = caseGlass.clone();
@@ -345,7 +342,6 @@ async function beverages(
   surface.opacity = 0.19;
   surface.roughness = 0.055;
 
-  // The machine deck sits below the same glass surface as the transparent case.
   slab(group, zones[3]!, 0.891, 0.911, limestone);
   const outline = [...top, ...rear.slice().reverse()];
   slab(group, outline, 0.911, 0.935, surface).name = "glass-worktop";
@@ -394,7 +390,6 @@ export async function serviceCounter(
   registerUrl: string,
 ) {
   const group = new THREE.Group();
-  // Transform the shared floor coordinates into the station frame.
   group.name = "fujii-counter";
   group.rotation.y = counterPose.rotY;
   group.position.set(counterPose.x, 0, counterPose.z);
@@ -429,7 +424,6 @@ function ribbon(
   sheet.name = name;
   group.add(sheet);
 }
-// Both stepped fronts use the same horizontal bond, ledge and brass nosing.
 const tileStart = 0.077;
 const cakeHeight = 0.588;
 const course = (cakeHeight - tileStart) / 9;
@@ -526,8 +520,6 @@ function steppedBase(
   glazing.opacity = 0.19;
   ribbon(group, upper, lower, glazing, name);
 }
-// Each tread widens toward the cake case. Leave the shallow end clear
-// and keep the pastries behind the glass, clear of the next riser.
 function displayOnSteps(group: THREE.Group, steps: number) {
   for (let step = 2; step < steps; step++) {
     const t = step / steps;
@@ -565,7 +557,6 @@ function steppedScreen(group: THREE.Group) {
     top,
     "ceiling-glass",
   );
-  // Only the exposed edge of the glass is visible from the case end.
   beam(
     group,
     [shoulder[0] - 0.005, shoulder[1]],
@@ -590,7 +581,6 @@ function part(
   parent.add(mesh);
   return mesh;
 }
-// Scribe the base and final cushion to the wall without distorting the tables.
 function fitBenchEnd(group: THREE.Group) {
   for (const panel of group.children) {
     if (
@@ -794,7 +784,6 @@ export function prepLine(
     }
   }
   block(bench, steel, 0.63, 0.02, 0.55, -0.62, 0.16, 0.009);
-  // Put the scale on an independent shelf over the sink end of the bench.
   const ledge = new THREE.Group();
   ledge.name = "scale-shelf";
   parent.add(ledge);
@@ -854,7 +843,6 @@ function deckRack() {
 export function buildFujiiTerrace() {
   const terrace = new THREE.Group();
   terrace.name = "fujii-terrace";
-  // The local z axis follows the window. The local x axis faces the road.
   const angle = Math.atan2(0.74, 3.15);
   const offset = 0.46;
   const z = 1.87;

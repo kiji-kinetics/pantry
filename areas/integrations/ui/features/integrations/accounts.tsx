@@ -47,7 +47,6 @@ const MESSAGES = defineMessages({
     accessRevoked: (service: string) => `${service} access was revoked.`,
     connectFromScratch: (consequence: string, service: string) =>
       `${consequence} You will need to connect ${service} again from scratch.`,
-    /** What broke, by the reason code of the connection. */
     causes: {
       oauth_scope_revoked: (service: string) =>
         `${service} removed a permission Kiji Pantry was given.`,
@@ -78,7 +77,6 @@ const MESSAGES = defineMessages({
       other: (service: string) => `${service} needs to be reconnected.`,
     },
     connectedTo: (resources: string) => `Connected to ${resources}`,
-    /** What the account lets Kiji Pantry do, by provider. */
     access: {
       google_drive:
         "Read only the files you pick. The rest of the Drive stays private.",
@@ -180,7 +178,6 @@ const MESSAGES = defineMessages({
 
 type AccountMessages = (typeof MESSAGES)["en"] & IntegrationsMessages;
 
-/** The account text in the Portal's language, for the render helpers. */
 function accountMessages(): AccountMessages {
   const language = portalLanguage();
   return { ...INTEGRATIONS_MESSAGES[language], ...MESSAGES[language] };
@@ -204,8 +201,6 @@ export function renderIntegrationAccounts(
   canManage: boolean,
   feedback: SettingsMutationFeedback,
 ): React.ReactNode {
-  // Anything the operator has to act on sorts above the connections that are
-  // simply working, so a broken provider is never buried under healthy ones.
   const ordered = [...accounts].sort(compareIntegrationAccountUrgency);
   if (!canManage) return ordered.map(renderReadonlyIntegrationAccountRow);
   const controls: IntegrationAccountControls = {
@@ -311,12 +306,6 @@ function renderIntegrationAccountRow(
   );
 }
 
-/**
- * One healthy account in a dialog that is about something else (the Slack
- * channels): a single line with the account and its state. The routine
- * commands that a card shows wait behind "…", with the given items first.
- * An account that needs a repair keeps its full card instead.
- */
 export function AccountLine(props: {
   readonly account: IntegrationAccount;
   readonly actions: IntegrationsPageActions;
@@ -324,7 +313,6 @@ export function AccountLine(props: {
   readonly pendingAuthorization: PendingProviderAuthorization | null;
   readonly feedback: SettingsMutationFeedback;
   readonly canManage: boolean;
-  /** Items before the remove action, such as "Connect another workspace". */
   readonly items: ActionMenuSection["items"];
 }): React.ReactNode {
   const [confirming, setConfirming] = React.useState(false);
@@ -397,10 +385,6 @@ export function AccountLine(props: {
   );
 }
 
-/**
- * The dialog's title already names the app, so the card leads with the account.
- * "Default" only means something beside another account of the same app.
- */
 function renderConnectionHead(
   account: IntegrationAccount,
   showDefault: boolean,
@@ -441,18 +425,10 @@ export function connectionNeedsAttention(account: IntegrationAccount): boolean {
 }
 
 type ConnectionProblem = {
-  /** What went wrong, in the operator's words. */
   readonly cause: string;
-  /** What stopped working while it stays broken. */
   readonly consequence: string;
 };
 
-/**
- * Turns a lifecycle plus its projection reason code into the two things an
- * operator actually needs: what broke, and what it is costing them. Reason
- * codes we have not written copy for still get an honest generic sentence
- * rather than being dropped on the floor.
- */
 function connectionProblem(
   account: IntegrationAccount,
 ): ConnectionProblem | null {
@@ -528,10 +504,6 @@ function connectionCause(
   }
 }
 
-/**
- * One sentence says what the account lets Kiji Pantry do, and a second one
- * names what it reaches when that is more than the account itself.
- */
 function renderAccountAccess(account: IntegrationAccount): React.ReactNode {
   const messages = accountMessages();
   return (
@@ -551,10 +523,6 @@ function renderAccountAccess(account: IntegrationAccount): React.ReactNode {
   );
 }
 
-/**
- * Scopes are the provider's vocabulary. For the connections this page
- * onboards, the row says what the granted scope set lets Pantry do instead.
- */
 function describeAccountAccess(
   messages: AccountMessages,
   account: IntegrationAccount,
@@ -577,30 +545,13 @@ function describeAccountAccess(
   }
 }
 
-/**
- * Every card offers at most one filled button (the move that its current state
- * actually calls for). The other actions stay visible beside it as quiet ones,
- * so a person can tell repair from routine without opening anything.
- */
 export type IntegrationAccountCommands = {
-  /** The repair action that the card's state calls for. */
   readonly primary: React.ReactNode | null;
-  /** "Cancel" while a consent window is open. */
   readonly cancel: React.ReactNode | null;
-  /** Everything else that keeps the connection. */
   readonly secondary: readonly React.ReactNode[];
-  /**
-   * The commands that cut the connection off. A card lists them after
-   * `secondary`; a view of one account gives them their own section.
-   */
   readonly danger: readonly React.ReactNode[];
 };
 
-/**
- * `subject` names the account on the commands that cut it off ("Disconnect
- * support@example.com"). A view that shows one account passes it; a card in a
- * list already carries the account's name and passes null.
- */
 export function integrationAccountCommands(
   actions: IntegrationsPageActions,
   controls: IntegrationAccountControls,
@@ -619,7 +570,6 @@ export function integrationAccountCommands(
     controls.pendingAuthorization,
     account.integrationAccountId,
   );
-  // Reconnect is a repair: it shows only when the account needs one.
   const reconnectButton = (): React.ReactNode =>
     provider === null ? null : (
       <Button
@@ -657,9 +607,6 @@ export function integrationAccountCommands(
       {messages.cancel}
     </Button>
   ) : null;
-  // The one action that cuts the account off. Removal revokes the stored
-  // sign-in or key and erases what the account held, so a softer
-  // "Disconnect" beside it would only leave a second, weaker way out.
   const remove = (
     <ConfirmInPlace
       key="remove"
@@ -709,7 +656,6 @@ export function integrationAccountCommands(
       };
     case "active":
       return {
-        // A sign-in window that is already open still shows what it waits for.
         primary: waiting ? reconnectButton() : null,
         cancel: cancelAuthorization,
         secondary: [
@@ -749,7 +695,6 @@ export function integrationAccountCommands(
   }
 }
 
-/** What the card's own remove action calls the account. */
 function accountNoun(
   messages: AccountMessages,
   account: IntegrationAccount,

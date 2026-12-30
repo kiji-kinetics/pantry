@@ -12,12 +12,6 @@ import {
 } from "../contract/provisioning";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The end of an OAuth connection whose provider manages the resource
- * selection (Google Drive): no webhooks, no
- * resource snapshot, then the account, the credential cutover and the
- * healthy completion.
- */
 export async function finishProviderManagedConnection(
   input: CompleteProviderInput,
   authorization: ProviderOAuthAttempt,

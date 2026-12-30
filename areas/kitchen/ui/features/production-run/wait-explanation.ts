@@ -20,7 +20,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The sentences of a wait chain. Names of tasks and places are filled in. */
 const WAIT_WORDS = defineMessages({
   en: {
     tray: (number: string) => `tray ${number}`,
@@ -91,35 +90,22 @@ const WAIT_WORDS = defineMessages({
 
 type Logistics = Variant<LogisticsView, "available">;
 
-/**
- * One link of a wait. The first link names what the task lacks, the middle
- * links name who holds it, and the last link is the constraint that holds
- * everything above it.
- */
 export type WaitLink = Readonly<{
   role: "missing" | "holder" | "constraint";
   text: string;
   task: string | null;
-  /** The store or resource this link finds full or busy. */
   place: string | null;
 }>;
 
-/** A carrier role of one admitted instance and the store it is in now. */
 type Custody = Readonly<{
   instance: string;
   role: string;
   store: string | null;
-  /** The first unfinished task that moves this carrier on. */
   next: string | null;
 }>;
 
 const MAX_LINKS = 8;
 
-/**
- * Follows a waiting task to the constraint that holds it. Custody comes from
- * the scenario's carrier steps and the accepted task states; the engine's
- * store occupancy confirms each store it names.
- */
 export function explainWait(
   scenario: CompiledScenario,
   view: Logistics,
@@ -130,7 +116,6 @@ export function explainWait(
   return explanation.links;
 }
 
-/** Who holds each carrier in a store, as "Batch 2 · tray 1". */
 export function storeHolders(
   scenario: CompiledScenario,
   view: Logistics,
@@ -218,7 +203,6 @@ class Explanation {
     const words = WAIT_WORDS[portalLanguage()];
     switch (blocker.kind) {
       case "prerequisite":
-        // Order inside a recipe is not a constraint; follow the earlier step.
         return this.follow(blocker.task, role);
       case "destination":
         return this.fullStore(id, blocker.storage, role);
@@ -268,7 +252,6 @@ class Explanation {
     const store = this.store(storage);
     const words = WAIT_WORDS[portalLanguage()];
     if (store === null) {
-      // A material store, such as the batter container: follow its consumer.
       this.add(
         role,
         words.full(taskLabel(id), placeLabel(storage)),
@@ -333,7 +316,6 @@ class Explanation {
           : holderLabel(entry),
       );
     this.add("holder", words.holderLine(lead, names.join("; ")), null);
-    // Follow the carrier that has gone furthest: the oldest instance.
     let first: Custody | undefined;
     for (const entry of custody)
       if (entry.next !== null && (first === undefined || older(entry, first)))
@@ -409,7 +391,6 @@ class Explanation {
     return instances;
   }
 
-  /** Where each bound carrier is, from the completed carrier steps. */
   custodies(): readonly Custody[] {
     if (this.custody !== null) return this.custody;
     const custody: Custody[] = [];
@@ -470,7 +451,6 @@ class Explanation {
     return null;
   }
 
-  /** The oldest unfinished task that draws a material store's product. */
   private nextConsumer(storage: string): string | null {
     let product: string | null = null;
     for (const store of this.scenario.storages)

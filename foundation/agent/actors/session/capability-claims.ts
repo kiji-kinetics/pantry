@@ -75,11 +75,6 @@ export async function claimCanonicalRunCapability(
     : rejectedCapabilityClaim(claimed.error.code);
 }
 
-/**
- * Whether a result that these capabilities produced may be read now. The
- * checks are those of a capability claim, without the budget claim: reading a
- * recorded result again spends nothing, and it still needs current authority.
- */
 export async function authorizeCanonicalRunSources(
   storage: DurableObjectStorage,
   execution: SessionExecutionAdmission,

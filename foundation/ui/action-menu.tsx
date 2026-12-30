@@ -15,7 +15,6 @@ export type ActionMenuItem = {
   readonly label: string;
   readonly description?: string;
   readonly icon?: React.ReactNode;
-  /** Display text for a keyboard shortcut; the menu does not bind the key. */
   readonly shortcut?: string;
   readonly tone?: "neutral" | "danger";
   readonly disabled?: boolean;
@@ -24,25 +23,17 @@ export type ActionMenuItem = {
 export type ActionMenuSection = {
   readonly id: string;
   readonly label?: string;
-  /**
-   * A section of choices: each item is one choice, its `id` the value. The
-   * chosen item has a check, and a screen reader hears a radio item.
-   */
   readonly choice?: string;
   readonly items: readonly ActionMenuItem[];
-  /** A quiet line under the items, such as the keys of the menu. */
   readonly note?: React.ReactNode;
 };
 type ActionMenuProps = {
   readonly className?: string;
-  /** Accessible name of the menu. */
   readonly label: string;
-  /** The one element that opens the menu, usually a button. */
   readonly trigger: React.ReactElement;
   readonly sections: readonly ActionMenuSection[];
   readonly side?: "top" | "right" | "bottom" | "left";
   readonly align?: "start" | "center" | "end";
-  /** Runs when the menu opens or closes. */
   readonly onOpenChange?: (open: boolean) => void;
 };
 
@@ -184,12 +175,6 @@ function Separator({
   );
 }
 
-/**
- * The parts of the Portal menu: the Base UI Menu parts
- * (https://base-ui.com/react/components/menu) with the style and the gliding
- * highlight of `ActionMenu`. Popup adds the Portal and the Positioner. Each
- * item closes the menu when a person chooses it, unless `closeOnClick` is false.
- */
 export const Menu = {
   Root,
   Trigger,
@@ -204,11 +189,6 @@ export const Menu = {
   Separator,
 } as const;
 
-/**
- * A dropdown of actions, grouped in optional labelled sections. One highlight
- * glides between items; choosing an item runs it at once, blinks its highlight
- * and fades the menu out.
- */
 export function ActionMenu(props: ActionMenuProps): React.ReactNode {
   return (
     <Menu.Root onOpenChange={props.onOpenChange}>
@@ -277,7 +257,6 @@ function renderItem(item: ActionMenuItem): React.ReactNode {
   );
 }
 
-/** The icon, the label, the description and the shortcut of an item. */
 function itemBody(item: ActionMenuItem): React.ReactNode {
   return (
     <>

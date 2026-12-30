@@ -14,31 +14,10 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { ACTIVITY_RETENTION_MS } from "./activity";
 import type { DecisionLevel, OperationFact } from "./operation";
 
-/**
- * The operations that wait for a person (FND-12): the table
- * `operation_decision` of the regional D1. A row freezes the input of the
- * step. A person allows that exact input, and the server then runs it. The
- * row is the `operation` kind of the one read and the one decide call
- * (FND-06), not a second path.
- */
-
-/**
- * Why a person must decide.
- *
- * - `level`: the operation asks a person when an agent acts.
- * - `policy`: the Organisation set the capability to `approval_required`.
- * - `flow`: the input can hold content that its new readers may not see, or
- *   text of a person outside the Organisation (FND-07).
- */
 export type DecisionReason = "level" | "policy" | "flow";
 
-/**
- * A process that is lost while it runs an allowed step leaves `allowed`, and
- * a read shows it as `unknown`.
- */
 export type DecisionState = OperationDecisionState;
 
-/** What each state means, in words for an agent. */
 export const DECISION_MEANING: Readonly<Record<DecisionState, string>> = {
   waiting: "Waits for a person. Nothing changed yet.",
   allowed: "A person allowed it. Pantry runs the step now.",
@@ -53,16 +32,11 @@ export const DECISION_MEANING: Readonly<Record<DecisionState, string>> = {
 
 type AskerDecides = Readonly<{
   decider: "asker";
-  /** Only this person decides. */
   askerPersonId: string;
 }>;
 
 type RoleDecides = Readonly<{ decider: "role"; askerPersonId: null }>;
 
-/**
- * The person who asked allowed the content of the chat, and a person with
- * the role decides now (`passDecisionOn`).
- */
 type PassedOn = Readonly<{
   decider: "role_after_asker";
   askerPersonId: null;
@@ -77,13 +51,10 @@ type DecisionFacts = Readonly<{
   operation: string;
   input: unknown;
   facts: readonly OperationFact[];
-  /** The digest of the operation, its input and the facts: the exact card. */
   digest: string;
   level: DecisionLevel;
   reason: DecisionReason;
-  /** For whom the step was asked. Null: a run with no person. */
   requestedByPersonId: string | null;
-  /** The flow context of the turn that asked, for the check after an allow. */
   flow: string | null;
   role: ControlRole;
   caseId: string | null;
@@ -102,17 +73,13 @@ export type DecisionIn<State extends DecisionState> =
     ? DecisionStep &
         Readonly<{ state: State }> &
         (State extends "waiting" | "expired" ? unknown : DecidedBy) &
-        (State extends "refused"
-          ? /** Why the step did not run after the allow. */
-            Readonly<{ refusalCode: string }>
-          : unknown)
+        (State extends "refused" ? Readonly<{ refusalCode: string }> : unknown)
     : never;
 
 export type OperationDecision = DecisionIn<DecisionState>;
 
 export type PassedOnDecision = DecisionIn<"waiting"> & PassedOn;
 
-/** The person who asked is there now; another person needs a day. */
 const ASKER_LIFETIME_MS = 60 * 60 * 1_000;
 const ROLE_LIFETIME_MS = 24 * 60 * 60 * 1_000;
 
@@ -123,7 +90,6 @@ export function operationDigest(
   return sha256Hex(canonicalJson({ operation, input }));
 }
 
-/** The digest of a card: a new value on it makes a new digest. */
 export function decisionDigest(
   step: Pick<OperationDecision, "operation" | "input" | "facts">,
 ): Promise<string> {
@@ -138,13 +104,8 @@ type StagedDecision = Readonly<{
   expiresAt: number;
 }>;
 
-/**
- * Freezes one step for a person. The id comes from the activity line, so a
- * call that runs again finds its first decision and asks nobody a second time.
- */
 export async function stageOperationDecision(
   scope: OrganisationExecutionScope,
-  /** The same step of the same chat, which waits already for this person. */
   same: DecisionIn<"waiting"> | null,
   step: Pick<
     OperationDecision,
@@ -223,10 +184,6 @@ export async function stageOperationDecision(
   return stored;
 }
 
-/**
- * Puts the values of today on a card that waits. The answer to the earlier
- * values then fits no card, so nobody allows a change that they did not see.
- */
 export async function refreshDecisionFacts(
   scope: OrganisationExecutionScope,
   decision: Pick<OperationDecision, "decisionId" | "digest">,
@@ -249,13 +206,6 @@ export async function refreshDecisionFacts(
     .run();
 }
 
-/**
- * Gives a step to each person with the role, after the person who asked
- * allowed what the content of the chat asked. The step has a decide role that
- * this person does not have, so the allow does not run it. The row keeps that
- * allow in its flow context, and it waits a day from now. Null when the
- * decision does not wait for that person with these values now.
- */
 export async function passDecisionOn(
   scope: OrganisationExecutionScope,
   decision: DecisionIn<"waiting">,
@@ -299,7 +249,6 @@ export async function passDecisionOn(
     : null;
 }
 
-/** How long the gate looks for the outcome of a step that nobody knows. */
 const RECOVERY_MS = ROLE_LIFETIME_MS;
 
 export type OpenTwins = Readonly<{
@@ -309,10 +258,6 @@ export type OpenTwins = Readonly<{
 
 export const NO_TWINS: OpenTwins = { waiting: [], lost: null };
 
-/**
- * The same step from the same chat that has no end yet, oldest first. A step
- * that no chat asked for is the same step only for the person who asked.
- */
 export async function openTwins(
   scope: OrganisationExecutionScope,
   step: Pick<
@@ -349,10 +294,6 @@ export async function openTwins(
   };
 }
 
-/**
- * Takes a step with an unknown outcome for one more run: the claim that the
- * new run holds. Null when another call took it first.
- */
 export async function takeForRecovery(
   scope: OrganisationExecutionScope,
   decision: DecisionIn<"unknown">,
@@ -396,12 +337,10 @@ export async function readOperationDecision(
   return row === null ? null : parseDecision(row, now);
 }
 
-/** The decisions of one chat, or the ones that wait in the Organisation. */
 export async function listOperationDecisions(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: string;
-    /** Each state of this Case. Null: only what waits, in each Case. */
     caseId: string | null;
     now: number;
     limit: number;
@@ -422,16 +361,10 @@ export async function listOperationDecisions(
 
 type DecisionAnswer = Readonly<{
   userId: string;
-  /** `card`: a press. `phrase`: a spoken phrase after a read-back. */
   factor: "card" | "phrase";
   now: number;
 }>;
 
-/**
- * Records the answer of a person, one time. The digest of the decision is what
- * the person saw: an answer to another input changes nothing. Null when the
- * decision does not wait now.
- */
 export async function answerOperationDecision<
   Answer extends "allowed" | "denied",
 >(
@@ -489,7 +422,6 @@ export async function finishOperationDecision(
     .run();
 }
 
-/** The statement that deletes the decisions of one Case, for the erase of a chat. */
 export function deleteCaseDecisionsStatement(
   db: OrganisationDatabase,
   organisationId: string,
@@ -502,11 +434,6 @@ export function deleteCaseDecisionsStatement(
     .bind(organisationId, caseId);
 }
 
-/**
- * Deletes the decisions that are as old as an activity line that goes: a
- * frozen input has no use without its line. The daily pass calls it. With no
- * decision, it reads nothing and writes nothing.
- */
 export async function deleteOldDecisions(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -522,13 +449,8 @@ export async function deleteOldDecisions(
     .run();
 }
 
-/** An allowed step that has no end after this time lost its process. */
 const RUN_LIMIT_MS = 60_000;
 
-/**
- * A row as it reads now. Nobody writes an expiry, so an idle Organisation
- * writes nothing: the time in the row says it.
- */
 function parseDecision(
   row: Record<string, unknown>,
   now: number,

@@ -1,5 +1,3 @@
-// The returns plugin's settings (Plan 77 step 3): how many days after
-// fulfilment a buyer may still ask for a return.
 import type { CommercePluginSettingsV1 } from "@kiji-kinetics/commerce-client";
 
 import type { BuiltInPluginSettings } from "../plugin-state.ts";
@@ -16,7 +14,6 @@ export const RETURNS_SETTINGS: BuiltInPluginSettings = {
   },
 };
 
-/** How long after fulfilment a buyer may ask for a return. */
 export function returnWindowMs(settings: CommercePluginSettingsV1): number {
   return Number(settings.returnWindowDays) * DAY_MS;
 }

@@ -4,13 +4,6 @@ import {
   FIXTURE_WABA_ID,
 } from "./fixtures";
 
-/**
- * A fake Meta Graph API at the exact `fetcher` boundary the trusted adapter
- * uses. Nothing about it leaks into domain code: there is no sandbox
- * lifecycle, special provider id, test credential, or behavior flag anywhere
- * in `src/`. Every outcome the send ladder must handle is expressible here.
- */
-
 type FakeSendOutcome =
   | { readonly kind: "accepted"; readonly whatsappMessageId?: string }
   | {
@@ -21,7 +14,6 @@ type FakeSendOutcome =
   | { readonly kind: "server_error"; readonly status: number }
   | { readonly kind: "network_failure" }
   | { readonly kind: "timeout" }
-  /** A 200 that carries no message id: accepted by HTTP, unprovable by Pantry. */
   | { readonly kind: "ambiguous_body" };
 
 export type FakeGraphOptions = {
@@ -35,7 +27,6 @@ export type FakeGraphOptions = {
   readonly grantedPortfolioId?: string;
   readonly grantedScopes?: readonly string[];
   readonly subscribeFails?: boolean;
-  /** The app ids Meta reports as subscribed to the WABA. */
   readonly subscribedAppIds?: readonly string[];
   readonly tokenRevoked?: boolean;
   readonly tokenExpiresAt?: number;

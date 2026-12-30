@@ -657,7 +657,6 @@ export function buildRoom(parent, site) {
         [4.46, 3.66],
       ];
   slab(fit, kitchen, 0.001, 0.004, stoneFloor());
-  // Match the tiled wall behind the oven in the Cycles interior.
   const [left, right] = seki ? [2.09, 5.84] : [4.65, 8.78];
   const tiles = backsplash(right - left);
   tiles.position.set((left + right) / 2, 0, seki ? 0.09 : site.depth - 0.09);

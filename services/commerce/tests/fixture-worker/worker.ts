@@ -1,10 +1,3 @@
-// The Commerce Worker that client test suites, such as Pantry Platform's, run
-// as a built artifact (Plan 76 phase 1). It is the production Worker with
-// four test settings: a deterministic payment gateway, an optional fixed
-// clock (COMMERCE_FIXTURE_NOW), named seed scenarios at
-// POST /v1/admin/merchants/:merchantId/test-fixture, and webhook posts to
-// https://localhost, the client suite's own Worker. A client reaches it only
-// over HTTP, so a client suite never imports Commerce source.
 import { createPrivateKey, createPublicKey } from "node:crypto";
 
 import { DurableObjectCommerceDatabase } from "../../src/durable-object-database.ts";
@@ -26,11 +19,6 @@ type FixtureEnv = Env &
     COMMERCE_FIXTURE_NOW?: string;
   }>;
 
-/**
- * The clock that a journey pins for one merchant object (`pin_clock`), by
- * the id of the object. The module keeps it: the base constructor reads the
- * clock before the fields of this class exist.
- */
 const PINNED_CLOCKS = new Map<string, string>();
 
 const FIXTURE_ROUTE =
@@ -41,9 +29,7 @@ const MERCHANT_ROUTE =
 export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
   readonly #fixtureEnv: FixtureEnv;
   readonly #fixtureDatabase: DurableObjectCommerceDatabase;
-  /** Requests that reached this object, by route kind; a journey reads them. */
   readonly #requestCounts = new Map<string, number>();
-  /** Changes each time the object starts; a journey sees a restart by it. */
   readonly #instance = crypto.randomUUID();
 
   constructor(ctx: DurableObjectState, env: FixtureEnv) {
@@ -53,14 +39,12 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
   }
 
   protected override now(): string {
-    // The base constructor reads the clock before this class sets its fields.
     const pinned = PINNED_CLOCKS.get(this.ctx.id.toString());
     if (pinned !== undefined) return pinned;
     const fixed = (this.env as FixtureEnv).COMMERCE_FIXTURE_NOW;
     return fixed === undefined || fixed === "" ? super.now() : fixed;
   }
 
-  // The suite routes this Worker's outbound requests to its own Worker.
   protected override webhookAddressAllowed(url: string): boolean {
     return (
       url.startsWith("https://localhost/") || super.webhookAddressAllowed(url)
@@ -124,7 +108,6 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
       env: this.#fixtureEnv,
       api: (forwarded) => super.fetch(forwarded),
       instance: this.#instance,
-      // The answer leaves first; the next request then starts a new object.
       stopAfterAnswer: () =>
         void setTimeout(() => this.ctx.abort("fixture restart"), 0),
       alarm: () => this.alarm(),
@@ -137,8 +120,6 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
     return runFixtureScenario(context, body);
   }
 
-  // A behaviour that a scenario switches on for one merchant: a lost
-  // response with its evidence counters.
   async #merchantRoute(request: Request): Promise<Response> {
     const match = MERCHANT_ROUTE.exec(new URL(request.url).pathname);
     if (match === null) return super.fetch(request);

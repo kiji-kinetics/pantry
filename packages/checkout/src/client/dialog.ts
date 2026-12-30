@@ -31,21 +31,12 @@ function addStyles(): void {
 
 export type Dialog = Readonly<{
   resize(height: number): void;
-  /**
-   * The frame shows a page that is not ours, such as a bank's check, or
-   * nothing. Then the dialog has its own close button.
-   */
   away(away: boolean): void;
   close(): void;
 }>;
 
-/** How the buyer asked to leave: with the keyboard, or beside the dialog. */
 export type Leave = "escape" | "outside" | "button";
 
-/**
- * Shows the frame in a modal dialog of the page. `mayLeave` decides whether
- * the buyer can leave it now, and `onLeave` ends it.
- */
 export function showDialog(
   frame: HTMLIFrameElement,
   texts: Readonly<{ title: string; close: string }>,
@@ -77,13 +68,10 @@ export function showDialog(
     );
     frame.style.height = `${Math.min(Math.ceil(height), room)}px`;
   };
-  // The browser's own close would end the dialog with no result.
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     leave("escape");
   });
-  // A browser closes the dialog at a second Escape or a back gesture, also
-  // when the first was prevented.
   let closing = false;
   dialog.addEventListener("close", () => {
     if (closing) return;
@@ -109,7 +97,6 @@ export function showDialog(
     },
     away(away) {
       button.hidden = !away;
-      // A page that is not ours gives no height: it gets the room there is.
       if (away) height = Math.max(height, 640);
       fit();
     },

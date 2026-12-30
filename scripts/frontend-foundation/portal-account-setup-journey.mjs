@@ -7,7 +7,6 @@ const SETUP_NAME = "Cafe browser lab";
 const CAFE_WORKSPACE_LINK =
   '.organisation-row[data-organisation="cafe-browser-lab"] .organisation-row-workspaces a[href="/portal/cafe-browser-lab/main"]';
 
-/** Uses the existing browser fixture for session, membership, and workspace data. */
 export async function runAccountSetupJourney(page, options) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
@@ -40,7 +39,6 @@ export async function runAccountSetupJourney(page, options) {
   await dialog
     .getByRole("heading", { name: "Name your organisation", exact: true })
     .waitFor();
-  // The bar names the current step for a screen reader.
   await dialog
     .getByText("Organisation, current step", { exact: true })
     .waitFor();
@@ -53,7 +51,6 @@ export async function runAccountSetupJourney(page, options) {
   await page.screenshot({ path: `${options.artifactDir}/setup-name.png` });
   const beforeCreate = fixture.snapshot();
 
-  // Pantry makes the organisation, but its answer is lost on the way back.
   fixture.loseNextAnswer = true;
   await dialog
     .getByRole("button", { name: "Create organisation", exact: true })
@@ -67,10 +64,6 @@ export async function runAccountSetupJourney(page, options) {
   assertEqual(saved.name, SETUP_NAME, "The tab keeps the setup with its name");
   assertEqual(saved.operationId, fixture.request.operationId);
 
-  // Try again sends the same operation id, and Pantry answers the same
-  // organisation. The optional Jev step: one choice turns on the three
-  // switches. Without a Gmail mailbox two of them stay off, the step says
-  // why, and the setup goes on.
   await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await dialog.getByRole("heading", { name: JEV_STEP, exact: true }).waitFor();
   await dialog.getByText("TypeSafe runs it", { exact: false }).waitFor();
@@ -113,9 +106,6 @@ export async function runAccountSetupJourney(page, options) {
   );
   await page.screenshot({ path: `${options.artifactDir}/setup-done.png` });
 
-  // A repeat with the same stored operation id: a reload continues it, and
-  // Pantry answers the same organisation. The list shows an organisation
-  // now, so the dialog is "Add an organisation".
   await page.evaluate(storeSavedSetup, { key: storageKey, request: saved });
   await page.reload();
   const resumed = page.getByRole("dialog", { name: "Add an organisation" });
@@ -199,17 +189,10 @@ export async function runAccountSetupJourney(page, options) {
   };
 }
 
-/** An 8 by 8 apricot PNG, and the digest that Pantry would give it. */
 const LOGO_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGP4dHgRVsQwtCQAly6Vwb5nLa8AAAAASUVORK5CYII=";
 const LOGO_DIGEST = "a1".repeat(32);
 
-/**
- * A saved logo shows at once. The logo comes with the session's membership,
- * so after the upload the page reads the session again: the tile of the
- * organisation, on the page and in the dialog, shows the image with no
- * reload of the document.
- */
 async function verifyLogoRefresh(page, fixture, options) {
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.evaluate(setFixtureCsrf);
@@ -220,8 +203,6 @@ async function verifyLogoRefresh(page, fixture, options) {
   await tile.waitFor();
   assertEqual(await tile.getAttribute("data-kind"), "colour");
   const before = fixture.snapshot();
-  // The owner's menu closes on a click outside it and on Escape, which
-  // gives the focus back to its button.
   const menuButton = row.getByRole("button", { name: /^Manage / });
   const menu = page.getByRole("menu");
   await menuButton.click();
@@ -283,11 +264,6 @@ async function waitForDone(dialog, name) {
     .waitFor();
 }
 
-/**
- * The production failure of 2026-10-19: Pantry made the organisation, but the
- * new session does not list it. The dialog must say so and keep the setup
- * until a later session read lists it.
- */
 async function verifyUnlistedOrganisation(page, fixture, storageKey, options) {
   fixture.nextTarget = fixture.lateMembership;
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
@@ -366,7 +342,6 @@ const CREATE_REFUSALS = [
   },
 ];
 
-/** A refusal that no retry can change shows its message and ends the setup. */
 async function verifyCreateRefusals(page, fixture, storageKey, options) {
   await page.goto(`${options.portalUrl}/portal?p21_auth=1`);
   await page.evaluate(setFixtureCsrf);
@@ -461,11 +436,6 @@ const INVITATION_REFUSALS = [
   },
 ];
 
-/**
- * The invitation link opens the invitation page. Accept sends the token of
- * the link. Each refusal shows its message; only a refusal that a second
- * press can change keeps the Accept button.
- */
 async function verifyInvitationPage(page, options) {
   const invitation = { answer: null, accepts: [] };
   await page.route(
@@ -539,7 +509,6 @@ async function verifyInvitationPage(page, options) {
   return { refusals, accepted: true, accepts: invitation.accepts.length };
 }
 
-/** A new document each time: the same link with its fragment would not load. */
 async function openInvitationLink(page, options) {
   await page.goto("about:blank");
   await page.goto(`${options.portalUrl}${INVITATION_LINK}`);
@@ -580,7 +549,6 @@ const JEV_VIEW = {
   },
 };
 
-/** Skip leaves every Jev switch off and sends no change. */
 async function skipJevStep(dialog, name) {
   await dialog.getByRole("heading", { name: JEV_STEP, exact: true }).waitFor();
   await dialog.getByRole("button", { name: "Skip", exact: true }).click();
@@ -603,7 +571,6 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page.screenshot({ path: `${options.artifactDir}/startup-loading.png` });
   await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page.waitForFunction(hasSeenStartupOrganisation);
-  // The page head (the greeting) stays in its place while the list loads.
   const pageHeading = page.locator("h1").first();
   const readyHeading = await pageHeading.boundingBox();
   const readyTitle = await pageHeading.textContent();
@@ -780,11 +747,6 @@ function hasSeenStartupOrganisation() {
   return window.portalStartupOrganisationSeen;
 }
 
-/**
- * Pantry's create route as the browser sees it: it records each request and
- * answers it. A repeat of an operation id answers the organisation that the
- * first request made, and the session lists an organisation once it exists.
- */
 class AccountSetupFixture {
   posts = 0;
   made = 0;
@@ -794,11 +756,8 @@ class AccountSetupFixture {
   organisationReads = 0;
   operationIds = new Set();
   jevChanges = [];
-  /** The next answer is lost after Pantry made the organisation. */
   loseNextAnswer = false;
-  /** A refusal for each request, or null. */
   refusal = null;
-  /** The digest of the made organisation's logo, after an upload. */
   organisationLogo = null;
   logoUploads = 0;
 
@@ -809,7 +768,6 @@ class AccountSetupFixture {
     this.lateMembership = session.memberships[1];
     this.nextTarget = this.membership;
     this.lateListed = false;
-    /** operation id -> the name and the organisation that it made */
     this.created = new Map();
     this.appearance = defaultPreferenceDocument(
       session.identity.userId,
@@ -878,7 +836,6 @@ class AccountSetupFixture {
       return json(route, { ok: true });
     }
     if (path.endsWith("/jev-features") && request.method() === "POST") {
-      // A new organisation has no Gmail mailbox, as the Platform answers.
       const { feature } = request.postDataJSON();
       this.jevChanges.push(feature);
       if (feature !== "screen_relevance")

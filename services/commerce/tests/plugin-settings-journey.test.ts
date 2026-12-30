@@ -1,11 +1,3 @@
-// Plan 77 step 3, the settings of a built-in plugin: the returns plugin
-// takes return requests for 30 days after fulfilment. Staff shorten the
-// window to 2 days, and a request three days after the buyer collected her
-// tea is refused. The plugin refuses a key it does not name, a window over
-// a year, and a stale revision; a pause and a resume keep the window. When
-// staff clear the setting, the default of 30 days is back and the same
-// request is taken. Set PLUGIN_SETTINGS_ARTIFACT_DIR to keep the run's
-// evidence; the file repeats byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommercePluginSettingsV1,
@@ -44,7 +36,6 @@ async function pluginSettings(): Promise<void> {
     const before = await staff.returns();
     expect(before.settings).toEqual({ returnWindowDays: 30 });
 
-    // Aoi collects her tea now.
     const orderId = await (
       await Buyer.start(buyer, "settings_aoi")
     ).buyLines([catalogLine(SMALL_SENCHA)]);
@@ -55,10 +46,8 @@ async function pluginSettings(): Promise<void> {
       outcome: "applied",
     });
 
-    // Three days pass.
     clock = THREE_DAYS_LATER;
 
-    // 1. Staff shorten the window to 2 days.
     expect(
       await staff.configure({ returnWindowDays: 2 }, before.revision),
     ).toMatchObject({
@@ -72,12 +61,10 @@ async function pluginSettings(): Promise<void> {
       settings: { returnWindowDays: 2 },
     });
 
-    // 2. Three days after she collected it, her return is refused.
     expect(await staff.requestLate(orderId, "short")).toMatchObject(
       rejectedWith({ field: "return.window" }),
     );
 
-    // 3. The plugin refuses what it does not take.
     const refusals = {
       unknownKey: await staff.configure(
         { returnWindowDays: 2, restockingFeePercent: 10 },
@@ -102,7 +89,6 @@ async function pluginSettings(): Promise<void> {
       stale: rejectedWith({ code: "stale_resource_revision" }),
     });
 
-    // 4. A pause and a resume keep the window.
     expect(await staff.pause(shortened.revision)).toMatchObject({
       outcome: "applied",
     });
@@ -118,7 +104,6 @@ async function pluginSettings(): Promise<void> {
       rejectedWith({ field: "return.window" }),
     );
 
-    // 5. Staff clear the setting: the default of 30 days is back.
     expect(await staff.configure({}, resumed.revision)).toMatchObject({
       outcome: "applied",
     });
@@ -200,7 +185,6 @@ class SettingsDesk extends OrderDesk {
     );
   }
 
-  /** A return of one tin. */
   async requestLate(orderId: string, key: string) {
     return this.edit(
       this.admin.requestReturn({

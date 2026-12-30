@@ -9,11 +9,6 @@ import { STEERING_INPUT_MACHINE } from "@kiji-kinetics/agent/actors/steering-inp
 import { WHATSAPP_REPLY_PROPOSAL_MACHINE } from "@kiji-kinetics/area-inbox/server/actors/whatsapp-reply-proposal.machine";
 import { EMAIL_REPLY_PROPOSAL_MACHINE } from "@kiji-kinetics/area-inbox/server/data/email-reply-proposal.machine";
 
-/**
- * The machines whose state lives in an Actor's SQLite (Refactor 15, S5).
- * The census of each Actor reads the machines whose table it holds. Each
- * module owns its machine, and the Worker joins them in this one list.
- */
 export const ACTOR_MACHINES: readonly MachineDefinition[] = [
   CASE_APPROVAL_WAIT_MACHINE,
   CASE_ASSIGNMENT_MACHINE,

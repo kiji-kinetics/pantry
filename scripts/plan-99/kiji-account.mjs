@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Plan 99, step 3: the storage of the production stack in the Kiji account.
-//
-//   node scripts/plan-99/kiji-account.mjs check     --profile <folder>
-//   node scripts/plan-99/kiji-account.mjs create    --profile <folder> --roots <file> --ids <file>
-//   node scripts/plan-99/kiji-account.mjs write-ids --ids <file>
-//
-// `check` only reads. `create` makes what is missing and never changes or
-// deletes a resource that exists. The profile folder is the XDG_CONFIG_HOME of
-// a separate Wrangler sign-in that sees exactly one account. Or name --env: a
-// file with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The roots file holds PANTRY_STACK_DATA_ENCRYPTION_ROOT
-// and PANTRY_STACK_VAULT_ROOT. No value of either file is printed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -29,7 +18,6 @@ const { positionals, values: options } = parseArgs({
 });
 const operation = positionals[0];
 
-/** SHA-256 of the source account id: `create` refuses that account. */
 const SOURCE_ACCOUNT_DIGEST =
   "02db5d43e420688e5407cb717bcc769d375bd616d5473c066e7a0cbc77bd4370";
 
@@ -62,7 +50,6 @@ const STORE_SECRETS = [
   ["pantry-vault-root", "PANTRY_STACK_VAULT_ROOT"],
 ];
 
-/** Each production profile: the file and the Worker name that marks it. */
 const PROFILES = [
   ["workers/platform/wrangler.jsonc", "pantry"],
   ["workers/platform/wrangler.slack-ingress.jsonc", "pantry-slack-ingress"],
@@ -78,7 +65,6 @@ const PROFILES = [
   ["apps/storefront/wrangler.jsonc", "kiji-shop"],
 ];
 
-/** The ids of the source account that the profiles name until `write-ids`. */
 const OLD_IDS = {
   global: "ced3f859-6a2b-4e54-bc8e-92d2dae424fa",
   regional: "130a94eb-71a6-40a9-991d-b359f36a939a",
@@ -108,7 +94,6 @@ function envSignIn(file) {
   return { id, token };
 }
 
-/** The sign-in of a Wrangler profile. `whoami` renews its short-lived token. */
 async function profileSignIn(folder) {
   const { CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ...clean } = process.env;
   execFileSync(process.execPath, [wranglerPath(), "whoami"], {
@@ -202,7 +187,6 @@ async function account(write) {
 
   const databases = await api("/d1/database?per_page=100");
   for (const [key, name, baseline] of DATABASES) {
-    // No location hint: the hint "apac" gave other cities than Tokyo.
     const { value, made } = await ensure(
       `D1 ${name}`,
       databases.find((database) => database.name === name)?.uuid,
@@ -281,7 +265,6 @@ async function account(write) {
 }
 
 function loadBaseline(name, databaseId, baseline, accountId, token) {
-  // The file import of Wrangler: the baseline is larger than one API query.
   const wrangler = wranglerPath();
   const directory = fs.mkdtempSync(
     resolve(fs.realpathSync("/tmp"), "kiji-d1-"),
@@ -336,8 +319,6 @@ function writeIds(ids) {
       throw new Error(`${file} names an account already`);
     for (const [key, old] of Object.entries(OLD_IDS))
       text = text.replaceAll(old, ids[key]);
-    // A container can share the name of its Worker and stands deeper; a local
-    // profile can share it and stands first.
     const marker = new RegExp(`^([ \\t]*)"name": "${name}",$`, "gm");
     const matches = [...text.matchAll(marker)];
     const depth = Math.min(...matches.map((match) => match[1].length));

@@ -17,7 +17,6 @@ export const FIRST_INSTRUCTIONS = "Count the butter each morning.";
 export const NEW_INSTRUCTIONS =
   "Count the butter and the flour each morning. Write what runs low.";
 
-/** An agent that counts the stock each morning, as the Portal makes it. */
 async function morningAgent(
   owner: Member,
   run: (command: Record<string, unknown>) => Promise<unknown>,
@@ -86,7 +85,6 @@ async function morningAgent(
     "installations",
     "installationId",
   );
-  // The Portal asks for a published scope of Commerce, which this shop has not.
   const scheduled = await runAgentOperation({
     env,
     scope: await requireOrganisationExecutionScope(env, owner.organisationId),
@@ -115,10 +113,6 @@ async function morningAgent(
   return { agentId };
 }
 
-/**
- * A person is invited, the AI budget has new limits, a shift needs its
- * permission, and an agent counts the stock each morning.
- */
 export async function openOffice(
   owner: Member,
   limits: Readonly<{

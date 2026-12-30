@@ -18,7 +18,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { describeStep } from "./shift-words";
 
-/** The short words of the tray cards and the step chips (Plan 101). */
 const CHIP_WORDS = defineMessages({
   en: {
     stations: {
@@ -99,7 +98,6 @@ export function shortStationName(station: Interval["station"]): string {
 
 export function shortProcessTitle(interval: Interval): string {
   const words = chipWords();
-  // The model's English names the step; the chip shows a short word for it.
   switch (describe(interval)) {
     case "Batter staging":
       return words.stations.stage;

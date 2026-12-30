@@ -62,7 +62,6 @@ import type { Provider } from "../../portal-types";
 export async function readIntegrationsOverview(
   organisationId: string,
 ): Promise<IntegrationsRouteData> {
-  // None of the four reads needs another's result.
   const [snapshot, commerceSystem, codexConnection, inferenceSelection] =
     await Promise.all([
       fetchOrganisationSnapshot(organisationId),
@@ -78,10 +77,6 @@ export async function readIntegrationsOverview(
   );
 }
 
-/**
- * The overview that an earlier visit read in this tab, or null. The page
- * shows it only while it reads the four records again.
- */
 export function lastIntegrationsOverview(
   organisationId: string,
 ): IntegrationsRouteData | null {
@@ -304,7 +299,6 @@ export async function executeIntegrationsRoute(
         ),
       );
     case "complete_codex_authorization":
-      // The address holds a one-time code: send it as a secret.
       await controlSecretMutation(
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/inference/codex/authorizations/${encodeURIComponent(command.attemptId)}/complete`,
         "POST",
@@ -441,9 +435,6 @@ export async function executeIntegrationsRoute(
       await bindSetupChannel(organisationId, command.cueTarget);
       return { kind: "completed" };
     case "save_setup": {
-      // The channel binding goes first. The setup save advances the
-      // configuration version, so a binding that failed after it would leave
-      // this page with a stale version and refuse every retry.
       await bindSetupChannel(organisationId, command.selection.cueTarget);
       await controlMutation(
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/setup`,
@@ -453,8 +444,6 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
-    /* Mailbox and reply routes use the unversioned mutation boundary, so no
-     * configuration version accompanies them. */
     case "set_up_mailbox": {
       const target = {
         organisationId,
@@ -470,8 +459,6 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
-    // The steps that stop or repair the agent of a mailbox are operations
-    // (FND-12).
     case "resume_mailbox":
       await requestOperation(
         organisationId,
@@ -580,12 +567,6 @@ export async function executeIntegrationsRoute(
   }
 }
 
-/**
- * Connecting WhatsApp goes through the shared provider-connection command so
- * it reuses the mutation ledger, the authorization popup, and the completion
- * listener. The panel calls that action directly, so this transport entry is
- * never invoked.
- */
 export async function notImplementedWhatsAppConnect(): Promise<void> {
   throw new Error("Use the Connect WhatsApp action on the integrations page.");
 }
@@ -596,7 +577,6 @@ export async function runWhatsAppAccountAction(
   action: string,
   body: Record<string, unknown>,
 ): Promise<void> {
-  // Turn off is an operation (FND-12). Each other step keeps its route.
   if (action === "disable") {
     await requestOperation(
       organisationId,
@@ -616,7 +596,6 @@ export async function runWhatsAppAccountAction(
 async function fetchWhatsAppSurface(
   organisationId: string,
 ): Promise<WhatsAppSurface> {
-  // Reply approvals moved to the Inbox (Plan 83), so this page reads no queue.
   return parseWhatsAppSurface(
     await controlRead(whatsappAccountsPath(organisationId)),
     { ok: true, proposals: [] },
@@ -668,8 +647,6 @@ export async function executeWorkspaceSettingsRoute(
       ) {
         throw new Error("Pantry did not return an invitation link.");
       }
-      // Pantry shows a link one time. An open invitation of the email
-      // answers without it, and a revoke makes a new link possible.
       if (!isNonEmptyString(raw.token)) return { kind: "invitation_open" };
       return {
         kind: "invitation_created",

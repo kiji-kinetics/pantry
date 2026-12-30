@@ -8,14 +8,8 @@ import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceLog } from "@kiji-kinetics/kernel/observability";
 import { applyStripeBillingEvent } from "./stripe-event";
 
-/** The largest event body that the webhook reads. A Stripe event is far smaller. */
 const MAX_EVENT_BYTES = 262_144;
 
-/**
- * `POST /webhooks/stripe-billing`: the webhook of Pantry's own Stripe
- * account, with its own signing secret (Plan 95 step 6). It is not the
- * webhook of a shop's Stripe account; those belong to Commerce.
- */
 export async function handleStripeBillingWebhook(
   request: Request,
   env: Env,
@@ -46,7 +40,6 @@ export async function handleStripeBillingWebhook(
   switch (applied.error.code) {
     case "billing_closed":
     case "billing_unavailable":
-      // Stripe sends the event again after a 503.
       return errorResponse(applied.error.code, "Billing is unavailable.", 503);
     case "stripe_signature_missing":
     case "stripe_signature_invalid":

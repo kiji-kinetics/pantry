@@ -28,19 +28,13 @@ import type { LogicalTime, StepCount } from "./time.ts";
 import type { StorageState, WorkerAssignment } from "./state.ts";
 import type { TaskWait } from "./scheduling-history.ts";
 
-/** Where an instance stands in arrival order: time, then source, then sequence. */
 export type ArrivalOrder = Readonly<{
   time: LogicalTime;
   source: ArrivalSourceId;
   sequence: number;
 }>;
 
-/**
- * A task, material, resource, arrival or control transition. Physics samples,
- * segment acknowledgements and time-frontier updates are not domain events.
- */
 export type DomainEvent =
-  /** A rule took a decision. An operator's decision is its command. */
   | Readonly<{
       kind: "decision-taken";
       task: TaskId;
@@ -178,7 +172,6 @@ export type DomainEvent =
       resource: ResourceId;
       from: ConfigurationId;
       to: ConfigurationId;
-      /** The changeover task whose completion made the change. */
       task: TaskId;
     }>
   | Readonly<{
@@ -199,7 +192,6 @@ export type DomainEvent =
       checkpoint: Sha256Hex;
       boundary: BoundaryId | null;
     }>
-  /** A cell entered or left a settled hold: where its steps stop counting time. */
   | Readonly<{
       kind: "cell-hold";
       cell: CellId;
@@ -208,10 +200,6 @@ export type DomainEvent =
     }>
   | Readonly<{ kind: "limit-reached"; limit: "horizon" | "events" }>;
 
-/**
- * An ordered, immutable transition. `execution` records where it originated,
- * so a continuation's events stay distinct from the history it inherited.
- */
 export type AcceptedEvent = Readonly<{
   sequence: number;
   time: LogicalTime;
@@ -219,14 +207,6 @@ export type AcceptedEvent = Readonly<{
 }> &
   DomainEvent;
 
-/**
- * The position of one transition within a timestamp. Both hosts sort with
- * {@link compareOrder}, so equal inputs give equal event order everywhere.
- *
- * At a timestamp the engine settles known completions, custody changes and
- * releases; then applies commands, scheduled availability and due arrivals;
- * then allocates and dispatches by priority, arrival order and task identity.
- */
 export type OrderKey = Readonly<{ time: LogicalTime }> &
   (
     | Readonly<{
@@ -240,26 +220,21 @@ export type OrderKey = Readonly<{ time: LogicalTime }> &
     | Readonly<{
         phase: "settle";
         origin: "declared";
-        /** A changeover task orders by the arrival of the task it serves. */
         arrival: ArrivalOrder;
         task: TaskId;
-        /** A declared task's own boundaries, in the order they occur. */
         boundary: "pickup" | "placement" | "completion";
       }>
-    /** A settled hold reaching the end of its qualification. */
     | Readonly<{ phase: "control"; origin: "hold"; cell: CellId }>
     | Readonly<{ phase: "control"; origin: "command"; admission: number }>
     | Readonly<{
         phase: "control";
         origin: "availability";
-        /** The declared interval or the command that withheld the resource. */
         cause: AvailabilityId | CommandId;
         edge: "end" | "start";
       }>
     | Readonly<{ phase: "control"; origin: "arrival"; arrival: ArrivalOrder }>
     | Readonly<{
         phase: "dispatch";
-        /** The lower value dispatches first. */
         priority: number;
         arrival: ArrivalOrder;
         task: TaskId;
@@ -277,7 +252,6 @@ const CONTROL_ORIGINS = {
 const BOUNDARIES = { pickup: 0, placement: 1, completion: 2 } as const;
 const EDGES = { end: 0, start: 1 } as const;
 
-// Code-unit order: a locale-aware comparison could differ between hosts.
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -290,7 +264,6 @@ function compareArrival(left: ArrivalOrder, right: ArrivalOrder): number {
   );
 }
 
-/** A total order over transitions: negative when `left` applies first. */
 export function compareOrder(left: OrderKey, right: OrderKey): number {
   const head =
     left.time - right.time || PHASES[left.phase] - PHASES[right.phase];

@@ -384,7 +384,6 @@ async function freezeAfterCheck(
   expect(active).toBe(true);
   const target = parseOrganisationPlacementMoveTarget({
     kind: "affinity",
-    // Each move needs a fresh cell while prior source data remains retained.
     placementCellId,
     locationHint: "wnam",
   });

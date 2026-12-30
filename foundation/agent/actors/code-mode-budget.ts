@@ -21,7 +21,6 @@ const PILOT_EXECUTION_CLEANUP_MARGIN_MS = 5_000;
 const WORKSPACE_ALLOCATION_ID_PATTERN = /^wxa-[a-zA-Z0-9_-]{1,120}$/;
 
 export const CODE_MODE_PRICE_BOOK_REVISION_V2 = "code-mode-price-book-v2";
-/** What price book v2 reserves for the engine of one script. */
 export const CODE_MODE_ENGINE_RESERVED_COST_MICROS = 1_000;
 export const WORKSPACE_EXECUTOR_RESERVED_COST_MICROS = 250;
 
@@ -30,9 +29,6 @@ export const WORKSPACE_EXECUTOR_ALLOCATION_PROFILE = {
   instanceType: "lite",
   network: "denied",
   maxDurationMs: 30_000,
-  // Matches the executor's own attachment cap. Raising this changes the
-  // persisted profile field-by-field, which quarantines in-flight allocation
-  // intents: drain pending workspace allocations before deploying it.
   maxInputBytes: 32 * 1024 * 1024,
   maxOutputBytes: 1_048_576,
   maxAllocations: 1,
@@ -46,14 +42,9 @@ export const CODE_MODE_PILOT_BUDGET: CodeModeBudget = {
   maxOutputBytes: 24_576,
 };
 
-/**
- * Where the generated code of one execution runs, and under which build: the
- * QuickJS VM of the sandbox Worker.
- */
 export type CodeModePlacement = {
   readonly kind: "cloudflare_sandbox_worker";
   readonly adapterRevision: string;
-  /** The pinned Pi Code Mode package that the sandbox Worker serves. */
   readonly packageVersion: string;
   readonly reason: "generated_javascript_remote_execution";
   readonly evidenceDigest: string;
@@ -128,7 +119,6 @@ export type CodeModeCapabilityCompleteInput = {
   readonly now: number;
 };
 
-/** Names the execution whose abandoned capability calls end. */
 export type CodeModeCapabilityAbandonInput = {
   readonly requestId: RequestId;
   readonly organisationId: OrganisationId;
@@ -154,12 +144,6 @@ export type CodeModeOrganisationCancelInput = {
   readonly now: number;
 };
 
-/**
- * The renewable part of an execution's authority. The execution identity,
- * its admission digest, its deadline, and its accounting stay with the
- * reservation. A recovered Session Actor binds them to the lease of its new
- * runtime generation.
- */
 export type CodeModeLeaseBinding = {
   readonly leaseId: string;
   readonly runtimeGeneration: number;
@@ -853,9 +837,6 @@ export function completeCodeModeCapabilityCall(
     counter.output_bytes + parsed.value.outputBytes >
     budget.value.maxOutputBytes
   ) {
-    // The call has ended, and the Session delivers none of its output, so it
-    // ends here with no output bytes. A call left in flight would hold a slot
-    // of the script and refuse the settlement of the execution.
     endCapabilityCall(sql, parsed.value, 0);
     return {
       ok: false,
@@ -894,14 +875,6 @@ function endCapabilityCall(
   );
 }
 
-/**
- * Ends the capability calls that a lost process, or a claim or a completion
- * whose answer the Session did not receive, left in flight. The process that
- * holds the lease calls this before settlement, after its own calls ended.
- * An abandoned call delivered no output, so it adds no output bytes, and it
- * stays counted as a call. Settlement work is not bound by the execution
- * deadline.
- */
 export function abandonCodeModeCapabilityCalls(
   sql: SqlStorage,
   input: CodeModeCapabilityAbandonInput,
@@ -1270,14 +1243,6 @@ export function cancelCodeModeOrganisationBudget(
   return parseReservationRow(requireReservation(sql, parsed.value.executionId));
 }
 
-/**
- * Moves a live reservation to the lease of a later runtime generation. The
- * previous lease loses its authority in the same statement: a later claim,
- * completion, settlement, or cancellation under it fails as a lease conflict.
- * Claims, counters, the deadline, and the expiry keep their values, so a
- * rebind neither restores consumed allowance nor extends the execution.
- * Repeating the same rebind returns the same reservation.
- */
 export function rebindCodeModeOrganisationLease(
   sql: SqlStorage,
   raw: CodeModeLeaseRebindInput,
@@ -1337,7 +1302,6 @@ export function rebindCodeModeOrganisationLease(
   return parseReservationRow(requireReservation(sql, parsed.value.executionId));
 }
 
-/** The rule that each owner of an execution applies to a rebind request. */
 export function decideCodeModeLeaseRebind(
   current: CodeModeLeaseBinding,
   input: Pick<CodeModeLeaseRebindInput, "previous" | "next">,
@@ -1761,7 +1725,6 @@ export function parseCodeModeLeaseRebindInput(
   if (!isSha256(input.admissionDigest)) return invalid("admissionDigest");
   if (!validLeaseBinding(input.previous)) return invalid("previous");
   if (!validLeaseBinding(input.next)) return invalid("next");
-  // A generation has one lease. A rebind moves forward, and never sideways.
   if (
     input.next.runtimeGeneration <= input.previous.runtimeGeneration ||
     input.next.leaseId === input.previous.leaseId
@@ -1855,7 +1818,6 @@ function invalid(field: string): Result<never, CodeModeBudgetError> {
 
 function validPlacement(value: CodeModePlacement): boolean {
   return (
-    // The value crossed an RPC boundary, so its kind is not proven.
     value.kind === "cloudflare_sandbox_worker" &&
     validOpaqueId(value.adapterRevision) &&
     validOpaqueId(value.packageVersion) &&

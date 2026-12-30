@@ -230,7 +230,6 @@ export function calculateBakeryPlanVsActuals(
   const comparisonMode: PlanVsActualComparisonMode =
     orderCount > 0 ? "orders_and_costs" : "costs_and_waste_only";
 
-  // Allocate direct ingredient/packaging waste movements across products using that supply.
   const supplyLossByProductId = new Map<string, number>();
   const drivers: PlanVsActualVarianceDriver[] = [];
   let totalSupplyLossMinor = 0;
@@ -255,7 +254,6 @@ export function calculateBakeryPlanVsActuals(
       inventoryItemId: loss.inventoryItemId,
     });
 
-    // Weight by actual units sold * qtyPerUnit if any user product sold > 0, else planned units * qtyPerUnit.
     const consumers: Array<{ productId: string; weight: number }> = [];
     let sumActualWeight = 0;
     let sumPlannedWeight = 0;
@@ -302,7 +300,6 @@ export function calculateBakeryPlanVsActuals(
     }
   }
 
-  // Track lot-invoice supply rate variance across actual (or planned) usage.
   const supplyInvoiceConsumptionBase = new Map<string, number>();
 
   const rows: ProductPlanVsActualRow[] = [];
@@ -442,14 +439,12 @@ export function calculateBakeryPlanVsActuals(
         ? round2(actualContributionMinor - plannedContributionMinor)
         : round2(costAndWasteVarianceMinor);
 
-    // Accumulate supply consumption for lot-invoice attribution.
     const unitsForInvoiceAttribution =
       orderCount > 0 ? actualUnitsSold + totalWastedUnits : plannedUnits;
     if (unitsForInvoiceAttribution > 0) {
       for (const line of realizedProd.bomLines) {
         const supply = realizedSupplyById.get(line.inventoryItemId);
         if (supply === undefined || supply.pricedLotCount <= 0) continue;
-        // line.quantityPerUnit is in line.unit; convert via effectiveRate ratio or supply baseUnit
         const basePerUnit =
           line.effectiveRatePerBaseUnitMinor !== null &&
           line.effectiveRatePerBaseUnitMinor > 0
@@ -465,7 +460,6 @@ export function calculateBakeryPlanVsActuals(
       }
     }
 
-    // Product waste variance driver (excluding supplyLoss already tracked in supply_loss driver).
     const expectedDirectWasteAtActualVol =
       orderCount > 0
         ? actualUnitsSold * standingProd.wasteAndSurplusUnitMinor
@@ -490,7 +484,6 @@ export function calculateBakeryPlanVsActuals(
       });
     }
 
-    // Accumulate volume & mix variance across the shop when orders exist in window.
     if (orderCount > 0 && actualUnitsSold !== plannedUnits) {
       const unitPlannedContrib =
         plannedUnits > 0
@@ -581,7 +574,6 @@ export function calculateBakeryPlanVsActuals(
     });
   }
 
-  // Lot invoice variance drivers per supply with priced lots.
   for (const [itemId, consumedBase] of supplyInvoiceConsumptionBase) {
     const realizedSup = realizedSupplyById.get(itemId);
     const standingSup = standingSupplyById.get(itemId);

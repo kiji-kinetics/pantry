@@ -9,10 +9,6 @@ import { ProviderTile } from "@kiji-kinetics/ui/page-components";
 import { AuthorizationScreen } from "@kiji-kinetics/ui/index";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/**
- * The text of a provider sign-in before it starts; setup cards share it. This
- * file is public, so it reads no Portal state: the caller passes the language.
- */
 export const CONSENT_MESSAGES = defineMessages({
   en: {
     connectTo: (app: string) => `Connect to ${app}`,
@@ -48,20 +44,12 @@ export const CONSENT_MESSAGES = defineMessages({
   },
 });
 
-/**
- * Says what a provider sign-in does before it starts, on an authorization
- * screen of its own. The sign-in opens from the Continue click, so the browser
- * still treats the popup as user-opened.
- */
 export function ConnectConsentDialog(
   props: Readonly<{
-    /** The provider that is about to open; null keeps the dialog closed. */
     provider: string | null;
-    /** The signed-in person, shown as the account chip when known. */
     signedInAs?: string | null;
     close: () => void;
     confirm: () => void;
-    /** The caller passes `useLanguage()`. */
     language: Language;
   }>,
 ): React.ReactNode {
@@ -117,10 +105,6 @@ export function ConnectConsentDialog(
   );
 }
 
-/**
- * One line of what a sign-in or a setup means. A caution carries its own mark,
- * so the point does not depend on its colour.
- */
 export function ConsentPoint(
   props: Readonly<{
     title: string;

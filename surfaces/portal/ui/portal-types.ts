@@ -73,7 +73,6 @@ export type PortalState =
       readonly supportReference: string | null;
       readonly page: WorkspaceDetailPage;
       readonly commerceAction: CommerceActionRecord | null;
-      /** The Slack notice of `commerceAction`, keyed by its nonce. */
       readonly commerceActionNotice: Readonly<{
         nonce: string;
         notice: CommerceActionSlackNotice;

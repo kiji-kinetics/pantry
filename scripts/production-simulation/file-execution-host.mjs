@@ -1,5 +1,3 @@
-// A Node host for the same retained Wasm engine used by the Portal worker.
-// Files outlive the process. The engine owns simulation state and scheduling.
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
@@ -78,12 +76,6 @@ async function atomicWrite(directory, name, content) {
   }
 }
 
-/**
- * Opens the execution bundle of this release: the one build that the host
- * runs. It resolves and verifies all its files before it imports executable
- * code. A save of another build needs no file of that build (Refactor 16,
- * step 8).
- */
 export async function openFileExecution(paths, bundleId, artifacts) {
   const id = value(parseSha256Hex(bundleId));
   const manifest = value(
@@ -101,7 +93,6 @@ export async function openFileExecution(paths, bundleId, artifacts) {
       measureRetained.bind(null, paths),
     ),
   );
-  // Version 2 added the acknowledged artifact transfer, which this host uses.
   if (manifest.bundle.protocolVersion < 2)
     throw new Error("This host requires the acknowledged artifact protocol.");
   const engine = await import(
@@ -110,7 +101,6 @@ export async function openFileExecution(paths, bundleId, artifacts) {
   const runtime = join(paths.runtimes, manifest.runtime.id);
   if (!manifest.runtime.files.some(isLoader))
     throw new Error("The runtime loader is missing.");
-  // The bundle's own loader; a bundle of packs gets its packs mounted.
   const module = await runtimeModule(runtime);
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
@@ -134,7 +124,6 @@ export async function openFileExecution(paths, bundleId, artifacts) {
   );
 }
 
-// Fixed-size latency counters do not retain a sample for every physics step.
 async function measuredSend(transport, advances, command) {
   const started = performance.now();
   const reply = await transport.send(command);
@@ -197,11 +186,6 @@ class FileExecutionHost {
     return this.#module.HEAPU8.byteLength;
   }
 
-  /**
-   * The origin of a continued run, and the definition of each saved cell. A
-   * save of this build restores its checkpoints. A save of another build, or
-   * `replay`, gives its inputs to this build, which runs them again.
-   */
   async readSave(raw, replay) {
     const document = value(await this.#engine.openSaved(raw));
     const exact = !replay && document.bundle.id === this.manifest.bundle.id;
@@ -214,15 +198,12 @@ class FileExecutionHost {
     const checkpoints = [];
     const cells = [];
     for (const entry of document.artifacts) {
-      // A replay reads only the checkpoints: each one holds its cell.
       if (!exact && entry.role !== "cell-checkpoint") continue;
       const path = join(this.#artifacts, entry.digest);
       await verifyFile(path, entry);
       if (entry.role !== "cell-checkpoint") continue;
       const content = await readFile(path, "utf8");
       checkpoints.push({ digest: entry.digest, content });
-      // A checkpoint since Refactor 16 step 6 is an envelope; the shared
-      // reader takes both shapes, as the Portal does.
       const body = checkpointBody(JSON.parse(content));
       if (body === null) throw new Error("A checkpoint has no definition.");
       cells.push(body.definition);
@@ -265,13 +246,11 @@ class FileExecutionHost {
     }
   }
 
-  /** Calls are serial. A failed write leaves the offered artifact unacknowledged. */
   async handle(request) {
     if (this.#busy)
       throw new Error("An execution request is already in progress.");
     this.#busy = true;
     try {
-      // The host answers `artifact` in each state of its session.
       if (request.kind !== "dispose") await this.#drain();
       const reply = await this.#host.handle(request);
       if (reply.kind !== "disposed") await this.#drain();
@@ -281,7 +260,6 @@ class FileExecutionHost {
     }
   }
 
-  /** Publish only after every referenced file can be read and verified. */
   async publish(document, directory) {
     const checked = value(
       await this.#engine.openResumable(document, "browser", [

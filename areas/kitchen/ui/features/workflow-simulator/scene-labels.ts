@@ -2,7 +2,6 @@ import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 export type LabelSwatch = Readonly<{ color: string; text: string }>;
 
-/** Structured label text. The element is rebuilt only when the text changes. */
 type LabelContent = Readonly<{
   kind: "station" | "batch" | "worker";
   badge: string | null;
@@ -11,12 +10,9 @@ type LabelContent = Readonly<{
   status: string | null;
   lines: readonly string[];
   selected: boolean;
-  /** Part of the selection, such as the station of a selected batch. */
   related: boolean;
   hovered: boolean;
-  /** Lower numbers keep their place when labels collide. */
   priority: number;
-  /** Required labels move aside instead of hiding. */
   required: boolean;
 }>;
 
@@ -36,9 +32,7 @@ type Placement = Readonly<{
 
 const gap = 4;
 const rendered = new WeakMap<HTMLElement, string>();
-/** Whether a label shows its detail lines, to animate only the change. */
 const expanded = new WeakMap<HTMLElement, boolean>();
-/** The label grows and its lines arrive in one gesture, under 300 ms. */
 const growMs = 220,
   lineMs = 180,
   lineDelays = [50, 90, 115] as const,
@@ -102,11 +96,6 @@ function sizeOf(element: HTMLElement): readonly [number, number] {
   return [element.offsetWidth, element.offsetHeight];
 }
 
-/**
- * The chip grows from its old size to the new one, and each detail line
- * fades up a little after it. A close is one short shrink with no stagger.
- * A new change cancels the one in flight, so a quick second click is safe.
- */
 function animateSize(
   element: HTMLElement,
   [width, height]: readonly [number, number],
@@ -145,11 +134,6 @@ function animateSize(
   });
 }
 
-/**
- * Keeps labels readable: higher-priority labels keep their anchor, others try
- * nearby spots, and optional labels hide rather than pile up. Obstacles are
- * floating controls that labels must not sit under.
- */
 export function arrangeLabels(
   labels: readonly CSS2DObject[],
   bounds: DOMRect,
@@ -245,7 +229,6 @@ function clamped(
   return { left: x, top: y, right: x + rect.width, bottom: y + rect.height };
 }
 
-/** Draws a short line from the moved label's edge back to its anchor. */
 function drawLeader(
   element: HTMLElement,
   rect: DOMRect,

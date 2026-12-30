@@ -25,9 +25,6 @@ import {
 } from "../recipes/bakery/workcell-input.ts";
 import type { CellId } from "../recipes/bakery/workcell-instances.ts";
 
-// The single-skill examples, recreated as rehearsals on the production
-// scheduler. Each opens with its recorded result accepted; clearing a tray's
-// results runs it again in browser MuJoCo.
 export type RehearsalPreset = BakeryRehearsalPreset;
 export type ReadExample = (
   example: BakeryRehearsalExample,
@@ -87,7 +84,6 @@ export async function rehearsalPreset(
   }
 }
 
-// A rehearsal tray is its own batch of one tray.
 export function rehearsalSettings(settings: Settings): Settings {
   const parsed = parseSettings({ ...settings, traysPerBatch: 1 });
   if (parsed.kind === "invalid")
@@ -95,8 +91,6 @@ export function rehearsalSettings(settings: Settings): Settings {
   return parsed.settings;
 }
 
-// One tray from any recording, with its result accepted: a transfer, a cold
-// oven cycle, or loading → retrieval → racking.
 export async function rehearsalFromRecording(
   settings: Settings,
   recording: PhysicsReplay,
@@ -147,8 +141,6 @@ async function recorded(
   return { kind: "ready", plan };
 }
 
-// Loading, retrieval and racking replay the recorded native chain. Each
-// successor's request derives from its predecessor's result and handoff digest.
 async function rackChain(
   settings: Settings,
   recording: PhysicsReplay,

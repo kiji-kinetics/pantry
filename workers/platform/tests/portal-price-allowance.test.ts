@@ -1,6 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
 
-// The portal owns its browser-only React runtime; the platform test harness renders it through the app-local package.
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 // @ts-expect-error React DOM runtime declarations are scoped to apps/portal.
@@ -49,7 +48,6 @@ describe("Offer price allowance control", () => {
 
     expect(markup).toContain("950");
     expect(markup).toContain("1,050");
-    // A reviewer gets the numbers and no way to change them.
     expect(markup).not.toContain("<form");
     expect(markup).not.toContain("Save allowance");
   });
@@ -72,8 +70,6 @@ describe("Offer price allowance control", () => {
   });
 
   it("measures the band from the approved reference, not today's price", () => {
-    // The whole point of the fixed reference: repeated small changes must not
-    // walk the price away from what the owner approved.
     const moved: OfferPriceAllowanceView = {
       ...enabledView(),
       currentPriceMinor: 960,
@@ -130,8 +126,6 @@ describe("Offer price allowance control", () => {
     });
     await transport.withdraw("organisation_x", "offer_1", 2);
 
-    // Without a key the route refuses the retry as stale for a change its own
-    // first attempt landed.
     const keys = calls.map((call) =>
       new Headers(call.init?.headers).get("idempotency-key"),
     );
@@ -191,8 +185,6 @@ describe("Offer price allowance control", () => {
     });
     expect(onApplied).toHaveBeenCalledTimes(1);
 
-    // A refused write changed nothing; re-reading would only find the same
-    // revision, and the form must keep showing why it was refused.
     const failed = vi.fn();
     const states: unknown[] = [];
     await withdrawAllowance({
@@ -251,7 +243,6 @@ describe("Offer price allowance control", () => {
     const fresh = enabledView({ revision: 3, maxMovementBps: 600 });
     const merged = mergeRefreshedView(ready, OFFER.offerId, fresh);
     if (merged.kind !== "ready") throw new Error("expected ready");
-    // The next save now binds revision 3, not the 2 the form was born with.
     expect(merged.views[OFFER.offerId]?.policy.revision).toBe(3);
     expect(merged.views[other.offerId]).toEqual(disabledView());
     expect(

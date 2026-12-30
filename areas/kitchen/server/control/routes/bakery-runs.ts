@@ -41,7 +41,6 @@ export function matchBakeryRunRoute(pathname: string): BakeryRunRoute | null {
   };
 }
 
-/** The saved runs of an Organisation: save one, read one, list a page. */
 export async function handleBakeryRunRoute(
   request: Request,
   env: Env,

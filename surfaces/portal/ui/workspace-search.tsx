@@ -18,17 +18,9 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { SHELL_MESSAGES } from "./shell-messages";
 import "./workspace-search.css";
 
-/**
- * The workspace search: one modal dialog that finds a page of the navigation.
- * The search button, ⌘K and Ctrl+K open it. Each sidebar entry with several
- * pages shows one time, as a heading over its pages. A page shows in the
- * Portal's language, and its name in each language finds it.
- */
-
 type WorkspaceCommand = {
   readonly page: WorkspaceDetailPage;
   readonly label: string;
-  /** The sidebar entry, or "pages" for the entries that are one page. */
   readonly group: string;
   readonly groupTitle: string;
   readonly searchText: string;
@@ -40,7 +32,6 @@ type WorkspaceCommandGroup = {
   readonly commands: readonly WorkspaceCommand[];
 };
 
-// The entries that are one page come first, so they share one heading.
 const WORKSPACE_ENTRIES = [...WORKSPACE_NAVIGATION_ENTRIES].sort(
   onePageEntriesFirst,
 );
@@ -54,12 +45,10 @@ const WORKSPACE_COMMANDS: Readonly<
 
 export type WorkspaceSearch = {
   readonly open: boolean;
-  /** Opens the dialog. Focus returns to the control that had it. */
   readonly openSearch: () => void;
   readonly close: () => void;
 };
 
-/** The dialog's state, and ⌘K / Ctrl+K while `enabled`. */
 export function useWorkspaceSearch(enabled: boolean): WorkspaceSearch {
   const [open, setOpen] = React.useState(false);
   const opener = React.useRef<HTMLElement | null>(null);
@@ -99,10 +88,6 @@ function closeAndReturnFocus(
   window.requestAnimationFrame(returnSearchFocus.bind(null, opener.current));
 }
 
-/**
- * Focus goes back to the control that opened the search. If that control is
- * gone or hidden, such as a menu item, a search button that shows takes it.
- */
 function returnSearchFocus(opener: HTMLElement | null): void {
   const buttons = document.querySelectorAll<HTMLElement>(
     "[data-workspace-search]",
@@ -144,10 +129,6 @@ function handleSearchShortcut(
   open();
 }
 
-/**
- * The button that opens the search: in the sidebar with its label and the
- * key, or as an icon in a page's own toolbar.
- */
 export function WorkspaceSearchButton(
   props: Readonly<{ variant: "sidebar" | "toolbar" }> &
     React.ComponentPropsWithRef<"button">,
@@ -409,7 +390,6 @@ function buildWorkspaceCommand(
   page: WorkspaceDetailPage,
 ): WorkspaceCommand {
   const segment = workspacePageDescriptor(page).segment;
-  // A person can type a page's name in either language.
   const names = LANGUAGES.map((each) => {
     const text = workspacePageText(page, each);
     return `${text.navigationLabel} ${text.title} ${text.description} ${workspaceEntryLabel(group.entry, each)}`;
@@ -423,10 +403,6 @@ function buildWorkspaceCommand(
   };
 }
 
-/**
- * The pages that match, under their entry names. The entry of the best match
- * comes first, so an exact label still leads the list.
- */
 function filterWorkspaceCommands(
   commands: readonly WorkspaceCommand[],
   query: string,

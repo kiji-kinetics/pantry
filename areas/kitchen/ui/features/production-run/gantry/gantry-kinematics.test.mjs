@@ -48,30 +48,25 @@ test("gantry-kinematics.generated.json evaluates exact FR10 and oven FK poses", 
     poses: { tray, tray2, tray3, tray4 },
   });
 
-  // Carriage translates along +X from [0, -0.84, 2.38].
   const carriage = rig.worldPose("gantry_carriage");
   approx(carriage[0], 0.69, 1e-6, "carriage x");
   approx(carriage[1], -0.84, 1e-6, "carriage y");
   approx(carriage[2], 2.38, 1e-6, "carriage z");
 
-  // Inverted base_link rotates 180 deg around X: WXYZ = [0, 1, 0, 0].
   const base = rig.worldPose("arm__fairino-fr10__base_link");
   approx(base[0], 0.69, 1e-6, "base x");
   approx(base[3], 0, 1e-6, "base qw");
   approx(base[4], 1, 1e-6, "base qx");
 
-  // Upperarm offset [0, 0, 0.18] in inverted base frame -> world z = 2.38 - 0.18 = 2.20.
   const upper = rig.worldPose("arm__fairino-fr10__upperarm_link");
   approx(upper[0], 0.69, 1e-6, "upper x");
   approx(upper[1], -0.84, 1e-6, "upper y");
   approx(upper[2], 2.2, 1e-6, "upper z");
 
-  // Forearm offset [-0.7, 0, 0] -> world x = 0.69 - 0.7 = -0.01.
   const fore = rig.worldPose("arm__fairino-fr10__forearm_link");
   approx(fore[0], -0.01, 1e-6, "forearm x");
   approx(fore[2], 2.2, 1e-6, "forearm z");
 
-  // Oven door opens 90 deg around -Z; handle swings from +X offset into -Y.
   const door = rig.worldPose("oven__mbco4_door");
   approx(door[0], 0.58 - 0.34, 1e-6, "door x");
   approx(door[1], 0.16 - 0.338, 1e-6, "door y");
@@ -81,7 +76,6 @@ test("gantry-kinematics.generated.json evaluates exact FR10 and oven FK poses", 
   approx(handle[0], 0.24 - 0.012, 1e-5, "open handle x");
   approx(handle[1], -0.178 - 0.486, 1e-5, "open handle y");
 
-  // Freejoint tray passes world pose straight through and maps WXYZ -> Three.js XYZW.
   const applied = new Map();
   for (const body of kinematics.bodies) {
     const rec = { p: null, q: null };

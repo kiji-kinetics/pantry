@@ -13,12 +13,9 @@ const left = -2.46;
 const split = -1.48;
 const join = -0.74;
 const depth = 0.36;
-// Two low rows keep the register within reach on its independent support.
 const caseHeight = 0.37;
 const shelfHeight = 0.19;
 
-// Follow the quadratic bend in the oak top. Offset each point along its
-// normal so that the frame stays 40 mm inside the curve, including the turn.
 export function counterOutline(
   x: number,
   z: number,
@@ -235,7 +232,6 @@ export function dukeDisplay(x: number, z: number, height: number) {
   }
   pastries(group, x, z, dark, stone, brass, "lower");
   pastries(group, x, z, dark, stone, brass, "upper");
-  // Two rails carry the POS between the uprights above the glass.
   const registerX = (split + join) / 2;
   for (const side of [near + 0.031, far - 0.031]) {
     block(

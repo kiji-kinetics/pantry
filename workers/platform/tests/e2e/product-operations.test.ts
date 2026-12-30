@@ -1,16 +1,3 @@
-// The products of the shop (Plan 200 wave 3) on the production Worker and
-// Commerce: the name and the description, the archive and the delete. Staff
-// and a viewer change nothing. The owner renames a product on the Products
-// page, and the variant that shows the name of the product gets the name too.
-// The Portal chat agent asks for the right one time. It then writes a new
-// description on a card that only the owner reads: the agent gets no text of
-// the card. It archives the product on a card that the second admin confirms,
-// and the undo of the answer puts the product on sale again. The shop keeps a
-// product that is on its published menu: the page and the agent get the
-// reason, and no card waits. The owner deletes a product that nothing uses.
-// The page and the agent run the same three operations (FND-12). Only the
-// model answers from a script.
-// The artifact is `output/operations/product-operations.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -48,7 +35,6 @@ const NEW_NAME = "Yuzu financier";
 const NEW_DESCRIPTION =
   "Brown butter and yuzu peel.\nBaked each morning, best on the same day.";
 
-/** One product as the Products page reads it. */
 type Row = Readonly<{
   productId: string;
   title: string;
@@ -88,7 +74,6 @@ async function productOperationsJourney(): Promise<void> {
     ),
   );
 
-  /** The products as the Products page reads them. */
   const products = async (person: Member): Promise<Products> => {
     const read = await send(
       `${controlBase(fixture.organisationId)}/commerce/inventory`,
@@ -128,7 +113,6 @@ async function productOperationsJourney(): Promise<void> {
     (await products(staff)).onSale.find((row) => row.productId === productId);
 
   const first = await products(owner);
-  // Two products that the menu does not show and that carry their own name.
   const [tart, spare] = first.onSale.filter(
     (row) => row.deleteBlock === null && row.variantTitle === row.title,
   );
@@ -145,7 +129,6 @@ async function productOperationsJourney(): Promise<void> {
       ...fields,
     });
 
-  // 1. Staff and a viewer read the products and change nothing.
   for (const person of [staff, viewer]) {
     const refusals = [
       await edit(person, { title: NEW_NAME }),
@@ -166,11 +149,6 @@ async function productOperationsJourney(): Promise<void> {
   }
   expect(await rowOf(tart.productId)).toMatchObject({ title: tart.title });
 
-  // 2. The owner renames the product on the page. The variant that showed
-  //    the old name shows the new one. The same name again writes nothing. A
-  //    page that read an older product, a product that the shop does not
-  //    have, an edit with no part and a name with a space at its end are
-  //    refused, and nothing changes.
   const renamed = await edit(owner, {
     title: NEW_NAME,
     expectedProductRevision: tart.revision,
@@ -212,10 +190,6 @@ async function productOperationsJourney(): Promise<void> {
   });
   expect(await rowOf(tart.productId)).toMatchObject({ title: NEW_NAME });
 
-  // 3. The agent has no right to change a product. It asks once, the owner
-  //    allows it, and the new description waits on one card of the owner. The
-  //    agent reads the labels of the card and no text of a person. Nobody
-  //    reads the new description in the shop before the owner allows it.
   scripts.DESCRIBE = {
     tool: "product_edit",
     args: {
@@ -269,9 +243,6 @@ async function productOperationsJourney(): Promise<void> {
     description: NEW_DESCRIPTION,
   });
 
-  // 4. The agent archives the product. An owner or an admin confirms that
-  //    card: staff get none, and the second admin confirms it. The product is
-  //    off sale. The undo of the answer puts it on sale again.
   scripts.ARCHIVE = {
     tool: "product_status_set",
     args: {
@@ -321,9 +292,6 @@ async function productOperationsJourney(): Promise<void> {
     description: NEW_DESCRIPTION,
   });
 
-  // 5. The shop keeps a product that is on its published menu. The page gets
-  //    the reason. The agent gets the reason too, and no card waits for a
-  //    step that cannot run. The owner deletes a product that nothing uses.
   const kept = await operate(fixture, owner, "product.delete", {
     productId: onMenu.productId,
     expectedProductRevision: null,
@@ -357,7 +325,6 @@ async function productOperationsJourney(): Promise<void> {
   });
   expect(gone.body).toMatchObject({ error: "product_not_found" });
 
-  // 6. Each change has one line of the activity.
   const lines = {
     page: await activityCounts(fixture, "page"),
     agent: await activityCounts(fixture, "agent"),

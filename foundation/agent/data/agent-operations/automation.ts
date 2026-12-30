@@ -29,12 +29,6 @@ import {
   parseScheduleBindingRow,
 } from "./rows";
 
-/**
- * Resolves the enabled cue binding for one organisation cue and the exact
- * installation, definition, skill, policy, grant, and budget values a new
- * Case assignment pins. Returns null when no enabled binding matches or the
- * bound installation is not active; admission then proceeds unpinned.
- */
 export async function resolveCueAutomation(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -117,12 +111,6 @@ export async function resolveCueAutomation(
   };
 }
 
-/**
- * The skill set one automation run pins: every skill the installed definition
- * revision attaches, plus any skill the operational area binds that the
- * definition does not already carry. The definition wins on conflict, because
- * its revision is the immutable record of what the agent was published to run.
- */
 async function resolveAutomationSkillRefs(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -376,13 +364,6 @@ function savedSelectorMatchesEntityType(
   );
 }
 
-/**
- * Resolves one enabled schedule binding at dispatch time and the exact
- * installation, definition, skill, policy, grant, and budget values a new
- * Case assignment pins. Returns null when the binding is missing, disabled,
- * or bound to an installation that is no longer active — the dispatcher then
- * drops the window without starting agent work.
- */
 export async function resolveScheduleAutomation(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -453,11 +434,6 @@ export async function resolveScheduleAutomation(
   };
 }
 
-/**
- * Resolves one active installation for an operator-initiated manual run
- * (plan 30 phase 4) with the same pin shape the cue and schedule paths use.
- * Returns null when the installation is missing or not active.
- */
 export async function resolveManualDispatchAutomation(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

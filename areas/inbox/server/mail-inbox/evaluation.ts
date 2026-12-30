@@ -45,7 +45,6 @@ export type MailEvaluationResult = Readonly<{
 }>;
 export type MailEvaluationError = Readonly<{
   code: string;
-  /** With `rate_limited` from TypeSafe: the wait that it asked for. */
   retryAfterMs?: number;
 }>;
 const MAIL_USAGE_LIMITS = {
@@ -108,7 +107,6 @@ export async function evaluateMail(
     }))
   )
     return failure("mail_classification_ineligible");
-  // The current authority funds the call; the ledger fences it if the key changes in flight.
   const typesafe = input.credential.authority;
   const scopeDigest = await digestCanonical(request);
   if (!(await isOrganisationExecutionActive(input.sql, input.scope)))
@@ -211,8 +209,6 @@ export async function evaluateMail(
     fetcher,
   });
   if (!evaluated.ok && evaluated.error.code === "jev_rate_limited") {
-    // TypeSafe's shared limit refused the call (Plan 88 D8): it ran nothing,
-    // so the reservation ends, and the work tries again after the wait.
     input.transaction(releaseTypeSafeEvaluation.bind(null, input.sql, key));
     return {
       ok: false,
@@ -279,8 +275,6 @@ async function fetchMailEvaluation(
 ): Promise<Response> {
   if (!(await isOrganisationExecutionActive(input.sql, input.scope)))
     throw new Error("organisation_placement_conflict");
-  // The runtime's fetch throws "Illegal invocation" when it is called as a
-  // property of another object, so the call does not go through `input`.
   const fetcher = input.fetcher;
   return fetcher(request, init);
 }

@@ -70,8 +70,6 @@ export async function handleEvalRoute(
       case "list": {
         if (request.method !== "GET")
           return controlError("method_not_allowed", 405);
-        // Reading needs no management role: the live capability, each
-        // revision's label and every cited record decide what is returned.
         const authorized = await authorizeOrganisationRequest(
           request,
           env,
@@ -113,7 +111,6 @@ export async function handleEvalRoute(
           ),
           body,
         );
-        // The command was accepted, so its kind is one of the known kinds.
         noteChange(request, { name: `agent_test.${String(body.kind)}` });
         return receipt.ok
           ? controlJson({ ok: true, receipt: receipt.value })
@@ -145,8 +142,6 @@ export async function handleEvalRoute(
       case "contacts": {
         if (request.method !== "GET")
           return controlError("method_not_allowed", 405);
-        // The contacts serve the scenario editor, and a revision needs the
-        // admin role. The Eval's own review decides what is returned.
         const authorized = await authorizeOrganisationRequest(
           request,
           env,

@@ -1,10 +1,3 @@
-/**
- * The purge entries of the tables of the Organisation area (Refactor 17): what the purge of
- * an archived Organisation does with each one. The Worker joins the entries
- * of each table owner in the order of `order` and gives the list to tenancy
- * (`organisation-lifecycle-port.ts`). See `purge-catalogue.ts` of tenancy
- * for the actions and the order rule.
- */
 import type { PurgeCatalogueEntry } from "@kiji-kinetics/tenancy/data/purge-catalogue";
 
 export const ORGANISATION_PURGE_ENTRIES = [

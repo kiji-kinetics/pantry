@@ -1,15 +1,3 @@
-// Plan 110 phase 2: the café closes its day. With no opening hours the shop
-// has no time zone, and the close is refused. On Friday 14 August 2026 in
-// Tokyo the Register sells two cash sales at 10 % included tax, a buyer pays
-// a pickup order online by card, and staff give the second cash sale back in
-// cash. At 18:30 staff close the shop's first day: the drawer started with
-// ¥200, and they count it ¥100 short after ¥500 paid out for milk. The
-// engine computes the day, keeps the close and gives one `shop_day.closed`
-// event. A repeat of the request answers the same close; a second close of
-// the date is refused. A sale at 18:40 goes into Saturday, which opens with
-// the float that Friday left and takes no float of its own. Set SHOP_DAY_CLOSE_ARTIFACT_DIR
-// to keep the run's evidence; the file repeats byte for byte for the same
-// commit.
 import type {
   CommerceAdminClient,
   CommerceShopDayCloseV1,
@@ -45,7 +33,6 @@ const LATTE = {
   modifierOptionIds: [],
   quantity: 1,
 };
-// Tokyo is nine hours ahead of UTC.
 const FRIDAY_1000 = "2026-08-14T01:00:00.000Z";
 const FRIDAY_1830 = "2026-08-14T09:30:00.000Z";
 const FRIDAY_1840 = "2026-08-14T09:40:00.000Z";
@@ -73,7 +60,6 @@ async function shopDayCloseJourney(): Promise<void> {
   try {
     const desk = new ClosingDesk(admin);
 
-    // 1. A shop with no hours has no time zone, so it cannot close a day.
     expect(await required(desk.close("close_no_hours", 0, 0, 0))).toEqual({
       outcome: "rejected",
       error: { code: "shop_hours_not_set" },
@@ -85,8 +71,6 @@ async function shopDayCloseJourney(): Promise<void> {
       publishedAt: FRIDAY_1000,
     });
 
-    // 2. Two cash sales at the Register, a card order online, and the
-    //    second cash sale given back in cash.
     minutesLater(5);
     const first = await desk.ring("menu_entry_matcha_cookie", 2);
     await desk.payCash(first);
@@ -99,9 +83,6 @@ async function shopDayCloseJourney(): Promise<void> {
     minutesLater(10);
     await desk.refundInCash(second);
 
-    // 3. The open day at 18:30 runs from midnight to now, with no float
-    //    before the first close. The refunded sale still counts on the day
-    //    of its capture, and its cash refund counts one time.
     at(FRIDAY_1830);
     const yen = (amountMinor: number) => jpy(amountMinor);
     const fridayWindow = {
@@ -149,7 +130,6 @@ async function shopDayCloseJourney(): Promise<void> {
           channel: "counter",
           ratePercent: 10,
           amount: yen(500),
-          // The whole latte went back, so its receipt's tax goes back.
           tax: yen(45),
         },
       ],
@@ -167,7 +147,6 @@ async function shopDayCloseJourney(): Promise<void> {
       newestCloseId: null,
     });
 
-    // The day reads the payments of its window through the capture index.
     const plan = backend.database
       .prepare(
         `EXPLAIN QUERY PLAN SELECT payment_snapshot_json FROM payment
@@ -179,9 +158,6 @@ async function shopDayCloseJourney(): Promise<void> {
       .map((row) => row.detail);
     expect(plan.join("\n")).toContain("USING INDEX payment_captured_at");
 
-    // 4. The first close gives the float that the drawer started with:
-    //    ¥200. Staff paid ¥500 from the drawer for milk and count ¥500:
-    //    ¥100 short. They leave ¥300 as the float for Saturday.
     const closed = await required(
       desk.close("close_friday", 500, 500, 300, 200),
     );
@@ -216,8 +192,6 @@ async function shopDayCloseJourney(): Promise<void> {
       friday,
     );
 
-    // 5. The same request again answers the same close; a second close of
-    //    the same date is refused.
     minutesLater(1);
     expect(
       await required(desk.close("close_friday", 500, 500, 300, 200)),
@@ -234,7 +208,6 @@ async function shopDayCloseJourney(): Promise<void> {
       },
     });
 
-    // 6. The feed gives one `shop_day.closed` event, for the close.
     const events = await required(admin.readEvents(merchantId, { limit: 200 }));
     const closeEvents = events.events.filter(
       (event) => event.kind === "shop_day.closed",
@@ -243,8 +216,6 @@ async function shopDayCloseJourney(): Promise<void> {
       [{ kind: "shop_day_close", id: closeId, revision: 1 }],
     ]);
 
-    // 7. A sale at 18:40 goes into Saturday, which opens with Friday's
-    //    float and starts at Friday's close.
     at(FRIDAY_1840);
     const late = await desk.ring("menu_entry_matcha_cookie", 2);
     await desk.payCash(late);
@@ -270,7 +241,6 @@ async function shopDayCloseJourney(): Promise<void> {
       expectedCashBeforePaidOut: yen(1_200),
       newestCloseId: closeId,
     });
-    // Saturday opens with Friday's float, so its close takes no float.
     expect(
       await required(desk.close("close_saturday_float", 0, 0, 0, 100)),
     ).toEqual({
@@ -328,7 +298,6 @@ class ClosingDesk extends RegisterDesk {
     });
   }
 
-  /** Gives the whole of a Register sale back in cash. */
   async refundInCash(sale: RegisterSale): Promise<void> {
     const { order, payments } = await this.record(sale.orderId);
     const [payment] = payments;

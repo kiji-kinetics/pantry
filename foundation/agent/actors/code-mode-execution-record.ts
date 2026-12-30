@@ -17,16 +17,6 @@ import type {
 
 const RECORD_KIND = "code_mode_execution.v1";
 
-/**
- * Which lease holds an admitted execution in the Session Actor.
- *
- * `bound`: the lease of one runtime generation holds it.
- * `rebinding`: a later generation's lease is intended. The owners of the
- * reservation may or may not hold it yet, so neither lease may run the
- * execution until the Session Actor adopts the intended one.
- * `generation_unrecorded`: a record written before the generation and the
- * deadline were stored. It settles under its lease and cannot be rebound.
- */
 export type CodeModeExecutionAuthority = StrictUnion<
   | {
       readonly kind: "generation_unrecorded";
@@ -45,7 +35,6 @@ export type CodeModeExecutionAuthority = StrictUnion<
     }
 >;
 
-/** The Session Actor's record of one admitted Code Mode execution. */
 export type CodeModeExecutionRecord = {
   readonly executionId: string;
   readonly organisationId: OrganisationId;
@@ -71,11 +60,6 @@ export function codeModeExecutionEffectId(executionId: string): string {
   return `execution-${executionId}`;
 }
 
-/**
- * The lease of one runtime generation for one execution. The execution
- * identity is stable, so each generation derives a different lease, and a
- * lease names its generation without a lookup.
- */
 export async function deriveCodeModeLeaseBinding(
   executionId: string,
   runtimeGeneration: number,
@@ -106,7 +90,6 @@ export function admittedCodeModeExecutionRecord(
   };
 }
 
-/** The lease that the Session Actor accepts for this execution. */
 export function codeModeExecutionLeaseId(
   authority: CodeModeExecutionAuthority,
 ): string {
@@ -255,7 +238,6 @@ export function readCodeModeExecution(
   };
 }
 
-/** Replaces the authority of a stored execution. The caller owns the transaction. */
 export function writeCodeModeExecutionAuthority(
   sql: SqlStorage,
   record: CodeModeExecutionRecord,

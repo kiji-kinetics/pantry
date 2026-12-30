@@ -23,11 +23,6 @@ import {
   pendingOperations,
 } from "@kiji-kinetics/operations/page";
 
-/**
- * The readers of the stores of the decisions that wait for a person. The
- * Worker router gives this value to the route. Each reader uses the read
- * that the page of its store uses today.
- */
 export function pendingDecisionSources(env: Env): PendingDecisionSources {
   return {
     governedActions: (authorized) =>
@@ -39,11 +34,6 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
   };
 }
 
-/**
- * The stores that record an answer, as the routes of each store did before
- * the one decide call. Each store keeps its checks, its receipt and its
- * effect.
- */
 function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
   return {
     heldOutput: (proof, call) => decideHeldOutput(env, proof, call),
@@ -54,7 +44,6 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
   };
 }
 
-/** The one decide call, with the stores of this Worker. */
 export function decidePendingDecisionWith(env: Env): DecidePendingDecision {
   return (proof, call) =>
     decidePendingDecision(pendingDecisionDeciders(env), proof, call);

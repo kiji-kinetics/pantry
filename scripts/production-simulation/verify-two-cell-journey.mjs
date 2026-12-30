@@ -1,6 +1,4 @@
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
-// Two real MuJoCo cells, one baker, two reusable trays and four orders.
-// Save with both arms running, destroy the host, restore, and drain the same run.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -144,8 +142,6 @@ async function run(interrupt) {
     for (const cell of reply.view.cells)
       if (cell.attempt?.lifecycle === "running") running.push(cell);
     if (running.length === 2) simultaneous = true;
-    // Each change of the waiting tasks is in the history, whatever the drive
-    // returns saw: a cell computes many steps in one call.
     for (const event of state.run.events) {
       if (event.kind !== "waiting-changed") continue;
       for (const wait of event.waiting)
@@ -177,8 +173,6 @@ async function run(interrupt) {
       await engine.handle({ kind: "dispose" });
       engine = await host();
       await begin(engine, 2, saved);
-      // A fresh execution continues at the saved boundary without a resume
-      // command addressed to the destroyed execution.
       continued = true;
     }
     if (reply.view.status.kind === "completed") {
@@ -481,7 +475,6 @@ async function replaceBeforeRelease(engine, seconds, leg) {
   assert.equal(saved.kind, "saved", JSON.stringify(saved));
   save(`release-save-${seconds}.json`, saved);
 
-  // A saved release diagnostic cannot change the task's authored constraint.
   const edited = structuredClone(saved.document);
   const key = seconds === 29 ? "load" : "transfer";
   const waiting = taskState(edited.state, `tray-orders#0/${key}`);

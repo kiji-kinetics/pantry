@@ -2,8 +2,6 @@
   display: inline-flex;
   inline-size: 16px;
 }
-/* The account panel: one row for each theme. The name picks the theme, and
-   the toggle at the end of the row picks the theme and its mode. */
 .pantry-popover-popup.preference-theme-panel {
   min-inline-size: 260px;
   padding: 5px;
@@ -45,7 +43,6 @@
   outline: 2px solid var(--ink-2);
   outline-offset: -2px;
 }
-/* Each swatch shows its theme's primary and accent, whatever theme is on. */
 .preference-palette-swatch {
   inline-size: 16px;
   block-size: 16px;
@@ -63,7 +60,6 @@
     oklch(0.66 0.14 58) 50%
   );
 }
-/* Paper has no accent hue, so its swatch shows its black and its light band. */
 .preference-palette-swatch[data-palette="paper"] {
   background: linear-gradient(
     135deg,

@@ -102,8 +102,6 @@ export function readFoodServiceResources(
         break;
     }
   }
-  // Plan 108: a published menu shows the revision of each modifier group
-  // that it pins, so a reader also gets each older revision that one pins.
   modifierGroupRevisions.push(
     ...pinnedModifierGroupRevisions(
       database,
@@ -123,10 +121,8 @@ export function readFoodServiceResources(
   };
 }
 
-/** A food service resource whose revisions a menu or a request pins. */
 type RevisionedResourceKind = "modifier_group_revision" | "recipe_revision";
 
-/** Resolve the immutable revision pinned by a menu, order or production request. */
 export function readRecipeRevision(
   database: CommerceDatabase,
   merchantId: string,
@@ -145,7 +141,6 @@ export function readRecipeRevision(
     : parseRecipeRevision(JSON.parse(row.resourceJson));
 }
 
-/** The latest revision of one resource; undefined when it has none. */
 export function latestFoodServiceRevision(
   database: CommerceDatabase,
   merchantId: string,
@@ -179,10 +174,6 @@ function readStoredRevision(
     .get<StoredResourceRow>(merchantId, kind, resourceId, revision);
 }
 
-/**
- * The modifier group revisions that a published menu pins and that `read`
- * lacks: the older revisions of groups that have a newer one.
- */
 function pinnedModifierGroupRevisions(
   database: CommerceDatabase,
   merchantId: string,
@@ -224,7 +215,6 @@ function modifierGroupRevisionKey(
   return `${group.modifierGroupId}:${group.revision}`;
 }
 
-/** The latest revision of a modifier group among `groups`. */
 function latestModifierGroup(
   groups: readonly ModifierGroupRevision[],
   modifierGroupId: string,
@@ -504,11 +494,6 @@ function quantityLessThan(left: Quantity, right: Quantity): boolean {
   );
 }
 
-/**
- * Plan 103: a menu with translations names its source language; its
- * translation languages are unique and not the source; each translation is
- * in one of them, once for each name.
- */
 function menuLanguagesError(
   input: PublishMenuCommand["menu"],
 ): CommerceMutationErrorV1 | undefined {
@@ -550,11 +535,6 @@ function menuLanguagesError(
   return undefined;
 }
 
-/**
- * Plan 103: a name has at most one translation in each language. A modifier
- * group has no languages of its own: a menu shows the translation in each
- * of the menu's languages, and its source text in every other language.
- */
 function translatesOnce(
   translations: readonly Readonly<{ language: string }>[] | undefined,
 ): boolean {
@@ -734,7 +714,6 @@ export function validateMenuConfiguration(
           field: "menu.entries.modifierGroupRevisions",
         };
       modifierRefs.add(identity);
-      // A publication pins the latest revision of each group (Plan 108).
       const modifier = latestModifierGroup(
         foodService.modifierGroupRevisions,
         reference.modifierGroupId,
@@ -767,7 +746,6 @@ function normalizedIdentity(value: string, field: string): string {
 
 type FoodServiceKind = FoodServiceResourceWrite["kind"];
 
-/** The newest revision of each resource of a kind, as JSON, by id. */
 export function readLatestFoodServiceJson(
   database: CommerceDatabase,
   merchantId: string,
@@ -791,7 +769,6 @@ export function readLatestFoodServiceJson(
     .map((row) => row.resourceJson);
 }
 
-/** One revision of a resource as JSON, or undefined. */
 export function readFoodServiceRevisionJson(
   database: CommerceDatabase,
   merchantId: string,

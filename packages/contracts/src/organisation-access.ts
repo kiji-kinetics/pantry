@@ -2,13 +2,6 @@ import { Type, type Static } from "typebox";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { StrictObject } from "@kiji-kinetics/contract-schema";
 
-// Request eligibility of an Organisation (Plan 95). A request asks if a
-// person or an automation of the Organisation may take one action now.
-
-/**
- * `execute` starts work, `disclose` shows a record, `restore` brings back an
- * archived record and `replay` reads accepted history again.
- */
 const OrganisationAdmissionActionSchema = Type.Union([
   Type.Literal("execute"),
   Type.Literal("disclose"),
@@ -19,7 +12,6 @@ export type OrganisationAdmissionAction = Static<
   typeof OrganisationAdmissionActionSchema
 >;
 
-/** Why a person acts: the evidence that names the request. */
 const OrganisationUserAuthoritySchema = Type.Union([
   StrictObject({
     kind: Type.Literal("authenticated_session"),

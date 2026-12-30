@@ -1,6 +1,3 @@
-// The card fields of KOMOJU. They hold the card number in the provider's own
-// frames: the frame's code never reads it, and what a provider says in the
-// browser is only a hint.
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
 import { komojuThemePath } from "../frame-origin.ts";
@@ -20,11 +17,8 @@ type KomojuConfiguration = VariantBy<
 >;
 
 export type CardAnswer =
-  /** The provider took the card. The engine asks what became of it. */
   | Readonly<{ kind: "submitted" }>
-  /** The provider refused the card. `message` is its own text, or null. */
   | Readonly<{ kind: "refused"; message: string | null }>
-  /** The input is not complete. The provider's fields show what is missing. */
   | Readonly<{ kind: "invalid" }>;
 
 export type ProviderPart = Readonly<{
@@ -36,7 +30,6 @@ type CardOptions = Readonly<{
   container: HTMLElement;
   theme: CheckoutTheme;
   locale: CheckoutLocale;
-  /** Whether the fields can be submitted now. */
   onReady(ready: boolean): void;
   onLoadError(): void;
 }>;
@@ -45,14 +38,12 @@ type KomojuFields = HTMLElement & { submit(): Promise<unknown> };
 
 declare global {
   interface Window {
-    /** KOMOJU's script loads an error reporter of another company without it. */
     komojuErrorReporting?: boolean;
   }
 }
 
 const scripts = new Map<string, Promise<void>>();
 
-/** Loads a script of a provider, only when a method needs it. */
 function loadScript(address: string, module: boolean): Promise<void> {
   const known = scripts.get(address);
   if (known !== undefined) return known;
@@ -62,7 +53,6 @@ function loadScript(address: string, module: boolean): Promise<void> {
     script.src = address;
     script.onload = () => resolve();
     script.onerror = () => {
-      // The buyer can try again.
       scripts.delete(address);
       script.remove();
       reject(new Error(`${address} did not load`));
@@ -101,27 +91,23 @@ async function mountKomojuCard(
       kind: "refused",
       message: typeof message === "string" ? message : null,
     };
-    // The frame shows the refusal in its own error line.
     event.preventDefault();
   });
   fields.addEventListener("komoju-invalid", () => {
     answer = { kind: "invalid" };
   });
   options.container.append(fields);
-  // The fields report no state before a submit, so the pay button is always on.
   options.onReady(true);
   return {
     async submit() {
       answer = null;
       await fields.submit();
-      // After a payment, the fields send the frame to its return page.
       return answer ?? { kind: "submitted" };
     },
     destroy: () => fields.remove(),
   };
 }
 
-/** Mounts the card fields of the provider that takes this payment. */
 export function mountCard(
   configuration: CardConfiguration,
   options: CardOptions,

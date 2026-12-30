@@ -59,11 +59,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The Schedules tab of the Agents page: one lane for each agent with a
- * schedule, with the day's runs and the windows still to come today. Each
- * run shows its Case as the reader may see it on the Activity timeline.
- */
 export function AgentSchedulesPanel(props: {
   readonly organisationId: string;
   readonly operations: AgentOperationsTransport;
@@ -109,7 +104,6 @@ export function AgentSchedulesPanel(props: {
   const withheld = read.value?.runs.withheld ?? 0;
   return (
     <section className="agent-schedules" aria-labelledby="agent-schedules">
-      {/* The tab names the view, so the heading is for a screen reader. */}
       <h2 className="visually-hidden" id="agent-schedules" tabIndex={-1}>
         {AGENT_MESSAGES[language].schedules}
       </h2>
@@ -139,7 +133,6 @@ export function AgentSchedulesPanel(props: {
   );
 }
 
-/** The agents with a schedule, and their runs and planned windows. */
 function scheduleLanes(
   snapshot: AgentOperationsSnapshot,
   day: ScheduleRunsDay,
@@ -193,7 +186,6 @@ function scheduleLanes(
       caseId: run.case.caseId,
     };
   });
-  // The windows still to come in the period, for each enabled schedule.
   if (now !== null)
     for (const binding of snapshot.scheduleBindings) {
       if (!binding.enabled) continue;
@@ -215,17 +207,12 @@ function scheduleLanes(
   return { agents: [...agents.values()], runs };
 }
 
-/** A schedule's name: the first line of its instruction, kept short. */
 function runTitle(binding: ScheduleBinding): string {
   const line = binding.instructionBody?.split("\n")[0]?.trim() ?? "";
   if (line.length === 0) return MESSAGES[portalLanguage()].scheduledRun;
   return line.length > 40 ? `${line.slice(0, 39).trimEnd()}…` : line;
 }
 
-/**
- * What the run's Case shows this reader. A Case whose records the reader may
- * not read shows only that it ran.
- */
 function runState(
   event: CaseTimelineCase,
 ): Pick<ScheduleRun, "state" | "endedAt" | "waitsSince"> {

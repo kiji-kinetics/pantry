@@ -1,16 +1,3 @@
-// Plan 107, Phase 4: stages what the image of the Kitchen simulation container
-// needs beside the Rust sources (services/bakery-simulation/Dockerfile):
-//
-//   services/bakery-simulation/image/server.mjs   the job server as one module
-//   services/bakery-simulation/image/assets/...   the model files of the runner
-//
-// The folder is not in git: the model files live in R2 (`node
-// scripts/repo-binaries.mjs fetch assets`). `scripts/run-worker.mjs` stages
-// the folder before each Platform deploy, so the image always holds the job
-// server and the models of the commit that is deployed.
-//
-//   node build-simulation-server.mjs            stage the folder
-//   node build-simulation-server.mjs --check    fail when the folder differs
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -27,7 +14,6 @@ import { nativePackageFiles } from "../bakery-robots/native-package-files.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const IMAGE = join(root, "services/bakery-simulation/image");
 
-// The Portal's own bundler compiles the engine, as for the browser bundle.
 const portal = createRequire(join(root, "apps/portal/package.json"));
 const { build } = createRequire(portal.resolve("vite"))("esbuild");
 
@@ -35,7 +21,6 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The job server with the engine, as one Node module. */
 async function serverModule() {
   const compiled = await build({
     absWorkingDir: root,
@@ -51,7 +36,6 @@ async function serverModule() {
   return Buffer.from(compiled.outputFiles[0].contents);
 }
 
-/** Each staged file with its content: the server and the model files. */
 async function stagedFiles() {
   const files = new Map([["server.mjs", await serverModule()]]);
   for (const file of nativePackageFiles(root)) {
@@ -65,7 +49,6 @@ async function stagedFiles() {
   return files;
 }
 
-/** Stages the image folder again from the sources. */
 export async function stageSimulationImage() {
   const files = await stagedFiles();
   rmSync(IMAGE, { recursive: true, force: true });
@@ -77,7 +60,6 @@ export async function stageSimulationImage() {
   return { files: files.size, server: sha256(files.get("server.mjs")) };
 }
 
-/** The staged files that differ from the sources. */
 async function staleFiles() {
   const stale = [];
   for (const [file, content] of await stagedFiles()) {

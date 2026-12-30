@@ -49,16 +49,6 @@ import {
   type ParkedSlackSideCase,
 } from "./connector-slack-case-work";
 
-/**
- * The Slack side of a side Case (Plan 74, Phase 2), in the Connector of the
- * thread where the agent proposed it. The Connector posts the proposal with
- * its Start button. When a person starts it, the Connector posts the root of
- * a new thread in the same channel, pins that thread to a new Case, queues
- * the brief as the Case's first work for that person, and links the new
- * thread in the proposing thread. Every step keeps its result, so a second
- * click finishes a start that stopped part of the way.
- */
-
 type ConnectorSideCaseContext = Readonly<{
   env: Env;
   storage: DurableObjectStorage;
@@ -94,11 +84,6 @@ export function parseSlackSideCaseProposalPost(
       };
 }
 
-/**
- * Post the proposal with its Start button in the thread of the proposing
- * turn, one time. The caller checked that the proposing turn's label may
- * reach the channel. False means that the thread does not hold it.
- */
 export async function postSlackSideCaseProposal(
   context: ConnectorSideCaseContext,
   input: SlackSideCaseProposalPost,
@@ -121,13 +106,11 @@ export async function postSlackSideCaseProposal(
   return true;
 }
 
-/** A click on Start, as the platform read it from a signed interaction. */
 type SlackSideCaseStartRequest = Readonly<{
   identity: ConnectorIdentity;
   proposalId: string;
   workspaceId: string;
   channelId: string;
-  /** The root of the thread that holds the clicked proposal. */
   threadTs: string;
   starterSlackUserId: SlackUserId;
 }>;
@@ -158,11 +141,8 @@ export function parseSlackSideCaseStartRequest(
 }
 
 export type SlackSideCaseStartRefusal =
-  /** No proposal of this thread has this id, or it is not in this channel. */
   | "side_case_unavailable"
-  /** The clicker is not a member who may give Pantry work in this channel. */
   | "side_case_starter_not_permitted"
-  /** The proposal's label may not reach this channel for this person now. */
   | "side_case_not_permitted"
   | "side_case_expired"
   | "side_case_started_by_another";
@@ -170,16 +150,8 @@ export type SlackSideCaseStartRefusal =
 export type SlackSideCaseStartOutcome =
   | Readonly<{ kind: "started"; threadTs: string; caseId: string }>
   | Readonly<{ kind: "refused"; code: SlackSideCaseStartRefusal }>
-  /** A step failed. Its earlier steps stay, and a second click goes on. */
   | Readonly<{ kind: "failed"; reason: string }>;
 
-/**
- * Start a side Case for the person who clicked Start. The person must be a
- * member whose Slack identity is linked and who may give Pantry work, as for
- * a message. The proposal's binding must reach this channel with that
- * person's authority. The first work is queued for that person and runs
- * with their authority, which is read again when it runs.
- */
 export async function startSlackSideCase(
   context: ConnectorSideCaseContext,
   input: SlackSideCaseStartRequest,
@@ -214,9 +186,6 @@ export async function startSlackSideCase(
     input.starterSlackUserId,
   );
   if (starter === null) return refused("side_case_starter_not_permitted");
-  // The posts show the proposing turn's output in this channel. The label
-  // must allow the channel for the starter now; the starter's authority is
-  // not the proposing turn's, so no partition is compared.
   const sink = await decideStoredFlowConversationSink(
     starter.requestAuthority,
     proposal.flowBinding,
@@ -261,8 +230,6 @@ export async function startSlackSideCase(
     now,
   });
   if (!pinned) return failed("side_case_thread_pin_unavailable");
-  // The brief is queued as the person's first message of the new thread. Its
-  // time is the claim's, so a repeated start queues the same work.
   const command = slackSideCaseCommand(source, {
     proposalId: proposal.proposalId,
     brief: proposal.brief,
@@ -303,7 +270,6 @@ export async function startSlackSideCase(
 type StepResult<T> =
   ({ readonly ok: true } & T) | { readonly ok: false; readonly reason: string };
 
-/** Post the root of the new thread, or find the one posted before. */
 async function ensureSideCaseThread(
   context: ConnectorSideCaseContext,
   input: Readonly<{
@@ -342,10 +308,6 @@ async function ensureSideCaseThread(
   return { ok: true, threadTs: posted.value };
 }
 
-/**
- * Post the link line in the proposing thread, one time, and show the
- * proposal as started. The proposal message loses its button.
- */
 async function linkSideCaseThread(
   context: ConnectorSideCaseContext,
   input: Readonly<{
@@ -381,8 +343,6 @@ async function linkSideCaseThread(
     if (!posted.ok) return { ok: false, reason: posted.error.code };
     recordPost(context, input.proposal.proposalId, "link", posted.value);
   }
-  // The proposal shows the start. A failed change leaves the button, and a
-  // later click answers that the side Case started.
   if (input.parked.proposalTs !== null)
     await updateSlackSideCaseMessage({
       token: input.token,
@@ -403,12 +363,6 @@ type SideCaseStarter = Readonly<{
   requestAuthority: SlackCaseCommand["requestAuthority"];
 }>;
 
-/**
- * The person behind a click, as Slack ingress admits a message: a linked
- * Slack identity, an active membership, and a role that may give Pantry work.
- * The request authority is the proposing turn's for this channel, made for
- * this person, and read live. In a DM only its person can start a proposal.
- */
 async function resolveSideCaseStarter(
   scope: OrganisationExecutionScope,
   source: SlackCaseCommand,
@@ -443,7 +397,6 @@ async function resolveSideCaseStarter(
       };
 }
 
-/** The identities of the new thread's Case and of its first message. */
 function sideCaseThreadIdentities(
   source: SlackCaseCommand,
   threadTs: string,
@@ -474,12 +427,6 @@ function sideCaseThreadIdentities(
     : null;
 }
 
-/**
- * Pin the new thread to the side Case, beside the proposing thread's pin:
- * the same installation, Organisation connection and routing source. A
- * person's reply in the new thread then reaches the side Case. A pin that
- * exists stays, and it must name the side Case.
- */
 async function pinSideCaseThread(
   context: ConnectorSideCaseContext,
   source: SlackCaseCommand,
@@ -546,7 +493,6 @@ async function pinSideCaseThread(
   return rows.length === 1 && rows[0]?.caseId === input.caseId;
 }
 
-/** The bot credential of the proposing thread, which the new thread shares. */
 async function threadToken(
   context: ConnectorSideCaseContext,
   source: SlackCaseCommand,

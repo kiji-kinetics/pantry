@@ -29,24 +29,14 @@ import {
   type StepCount,
 } from "./time.ts";
 
-/**
- * Where evidence from physics enters the run. Each function checks the
- * evidence against the exact state the run is waiting in, changes nothing
- * when it does not match, and otherwise advances logical time through what
- * the evidence covers.
- */
-
 export type EvidenceRejection =
   | SegmentRejection
-  /** The run is not waiting for this evidence. */
   | "not_awaited"
   | "steps_differ"
   | "checkpoint_differs"
   | "slot_differs"
   | "conflicting_boundary"
-  /** The waiting timestamp did not commit the candidate. */
   | "boundary_not_committed"
-  /** A completion's measurements do not fit or balance its task. */
   | "measurement_invalid";
 
 function sameAddress(
@@ -68,7 +58,6 @@ function cellOf(run: RunState, address: AttemptAddress): CellState | null {
   return null;
 }
 
-/** Processes what the accepted evidence of `cell` now covers. */
 function resume(
   draft: Draft,
   cell: CellState,
@@ -78,10 +67,6 @@ function resume(
   return advanceRun(freeze(draft), until);
 }
 
-/**
- * The controller's answer to a dispatch. An accepted plan starts the attempt;
- * a plan that failed before any step ends it where it was dispatched.
- */
 export function acceptStart(
   run: RunState,
   address: AttemptAddress,
@@ -103,11 +88,6 @@ export function acceptStart(
   return acceptTerminal(freeze(draft), outcome.terminal);
 }
 
-/**
- * Admits one segment of an executing attempt. The cell's committed state
- * moves to the segment's end, and a pickup it evidences is scheduled at its
- * own logical time. An identical repeat changes nothing.
- */
 export function acceptSegment(
   run: RunState,
   segment: Segment,
@@ -149,14 +129,12 @@ export function acceptSegment(
     return err("not_awaited");
   const steps = (segment.steps.end - segment.steps.start) as StepCount;
   if (steps > run.status.need.steps) return err("exceeds_allowance");
-  // An event lies on its segment's last step, where the cell has real state.
   for (const event of segment.events)
     if (event.step !== segment.steps.end) return err("event_inside_segment");
 
   const draft = thaw(run);
   const boundary = nativeEventTime(attempt.dispatchedAt, segment.steps.end);
   for (const event of segment.events)
-    // A placement or failure ends the attempt and settles with its terminal.
     if (event.kind === "pickup" || event.kind === "carrier-removed")
       draft.scheduled.push({
         kind: "native-event",
@@ -187,11 +165,6 @@ export function acceptSegment(
   );
 }
 
-/**
- * Admits the end of an attempt whose every segment is accepted. Its
- * completion or failure is scheduled at the attempt's own logical time and
- * applied there, never when the result happened to arrive.
- */
 export function acceptTerminal(
   run: RunState,
   terminal: Terminal,
@@ -242,7 +215,6 @@ export function acceptTerminal(
       cell: cell.id,
       attempt: attempt.id,
       step: terminal.steps,
-      // After every event the controller emitted at this step.
       controllerSequence: Number.MAX_SAFE_INTEGER,
     },
   });
@@ -272,7 +244,6 @@ export function acceptTerminal(
   );
 }
 
-/** Admits an idle cell's advance to the time the run asked it to reach. */
 export function acceptRest(
   run: RunState,
   rest: RestResult,
@@ -313,7 +284,6 @@ export function acceptRest(
     boundary,
     steps,
   } as const;
-  // The cell holds only under the model its scenario declares for it.
   const offer = rest.settled;
   if (
     cell.phase.kind === "faulted" ||
@@ -323,8 +293,6 @@ export function acceptRest(
   )
     return ok(resume(draft, stepCell(draft, cell, { ...rested, hold: null })));
   const until = later(boundary, offer.qualified);
-  // Hold entry is accepted at the common boundary, after every evolving
-  // cell has supplied its state. A faster cell cannot advance factory time.
   draft.scheduled.push({
     kind: "hold-entry",
     cell: cell.id,
@@ -351,7 +319,6 @@ export function acceptRest(
   );
 }
 
-/** The checkpoint a boundary change committed, or null if it has not. */
 export function committedBoundary(
   run: RunState,
   boundary: BoundaryId,
@@ -362,12 +329,6 @@ export function committedBoundary(
   return null;
 }
 
-/**
- * Supplies the candidate a boundary change waits for. The engine keeps it
- * beside the cell's state and commits it with the custody change when the
- * waiting timestamp is processed. An identical repeat changes nothing, and
- * the same boundary with other contents is refused.
- */
 export function supplyBoundary(
   run: RunState,
   candidate: BoundaryCandidate,
@@ -395,7 +356,6 @@ export function supplyBoundary(
   const slot = slotAfter(cell.slot, request.operation);
   if (slot === null || !sameSlot(slot, candidate.slot))
     return err("slot_differs");
-  // A boundary change moves one body; it takes no integration step.
   if (candidate.checkpoint.step !== cell.committed.checkpoint.step)
     return err("steps_differ");
   if (
@@ -407,8 +367,6 @@ export function supplyBoundary(
     return err("checkpoint_differs");
   if (candidate.recording.step !== candidate.checkpoint.step)
     return err("steps_differ");
-  // Another cell may also need a candidate at this timestamp. Keep this
-  // preparation until the whole timestamp can commit atomically.
   const advanced = resume(
     draft,
     stepCell(draft, cell, { kind: "boundary-prepared", candidate }),
@@ -432,12 +390,6 @@ export function supplyBoundary(
 export type ContinuationError =
   "run_differs" | "execution_not_new" | "parent_differs" | "bundle_differs";
 
-/**
- * Continues a saved run under a new execution identity. Carriers, history,
- * logical time and pending events are preserved; everything from here on
- * belongs to the new execution. An attempt in progress keeps its identity
- * and is dispatched again as a continuation of the saved one.
- */
 export function continueRun(
   saved: RunState,
   identity: ExecutionIdentity,

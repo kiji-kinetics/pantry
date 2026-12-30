@@ -32,8 +32,6 @@ import { amountOf, type Sale, type SaleLine } from "./generate/orders";
 import { demoText } from "./language";
 import { fulfillmentOf, type DemoShop, type OpenOrder } from "./shop";
 
-/* The Register, the order queue and "Sold out today" of the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -202,7 +200,6 @@ type Checkout = {
 
 const checkouts = new Map<string, Checkout>();
 
-/** The lines of the input of `counter_sale.open`. */
 function linesOf(
   input: Readonly<Record<string, unknown>>,
 ): readonly SaleLine[] {
@@ -223,7 +220,6 @@ function linesOf(
   });
 }
 
-/** The sale as the Register reads it. */
 function counterSale(shop: DemoShop, checkoutId: string, checkout: Checkout) {
   const amountMinor = amountOf(checkout.lines);
   const { sale, cash } = checkout;
@@ -284,7 +280,6 @@ function counterSale(shop: DemoShop, checkoutId: string, checkout: Checkout) {
   };
 }
 
-/** The steps of a sale that are operations (FND-12): the sale is the outcome. */
 function saleOperation(request: DemoRequest): DemoAnswer | null {
   const { shop } = request;
   const opened = operationInput(request, "counter_sale.open");
@@ -315,14 +310,12 @@ function saleOperation(request: DemoRequest): DemoAnswer | null {
   });
 }
 
-/** The engine's name of each stage of an order. */
 const FULFILLMENT_STATE = {
   preparing: "requested",
   ready: "ready_for_pickup",
   finished: "completed",
 } as const;
 
-/** A card payment passes a moment after the terminal shows it. */
 function pay(shop: DemoShop, checkout: Checkout, cash: number | null): void {
   if (checkout.sale !== null) return;
   checkout.cash = cash;
@@ -379,7 +372,6 @@ function soldOut(request: DemoRequest): DemoAnswer | null {
     }));
     return ok({ items });
   }
-  // The operation `sold_out.mark`, as the order queue page asks for it.
   const input = operationInput(request, "sold_out.mark");
   if (input === null || typeof input.variantId !== "string") return null;
   const { variantId } = input;
@@ -395,7 +387,6 @@ export const cafeArea: DemoArea = (request) => {
     return ok({ register: register(shop) });
   if (path === "/commerce/order-queue" && isRead(request))
     return ok({ entries: queue(shop) });
-  // The operation `order_queue.advance`, as the order queue page asks for it.
   const moved = operationInput(request, "order_queue.advance");
   if (moved !== null) {
     const { fulfillmentId, action } = moved;

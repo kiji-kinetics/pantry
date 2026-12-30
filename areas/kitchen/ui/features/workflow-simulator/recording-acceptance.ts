@@ -48,7 +48,6 @@ export async function resolveRecordingAcceptanceReference(
   return current;
 }
 
-// Only a production or rehearsal run's pending result is a candidate.
 function currentCandidate(
   state: SimulatorState,
 ): RecordingAcceptanceTarget | null {
@@ -88,8 +87,6 @@ function sameReference(
         expected.operationId === received.operationId &&
         expected.planFingerprint === received.planFingerprint
       );
-    // Earlier single-rehearsal and multi-tray candidates can no longer be
-    // current.
     case "workcell":
     case "trays":
       return false;

@@ -15,22 +15,12 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
 
-/**
- * A post of Pantry's own fixed text that no Case writes: an operator notice
- * of WhatsApp, a question of Books for a missing receipt. It goes to the
- * operations channel of the Organisation, or to the app's direct message of
- * one member, with the bot token of the Organisation's Slack account.
- */
-
 type OperationsChannelError =
-  /** The Organisation chose no operations channel. */
   | "destination_unselected"
-  /** The read of the channel failed now. */
   | "destination_unavailable"
   | "destination_invalid"
   | "destination_credential_unavailable";
 
-/** The bot token and the operations channel of an Organisation. */
 export async function resolveOperationsChannel(
   env: Env,
   database: OrganisationDatabase,
@@ -78,7 +68,6 @@ export async function resolveOperationsChannel(
     : { ok: true, value: { token, workspaceId, channelId } };
 }
 
-/** The bot token of one Slack account of the Organisation, or null. */
 export async function organisationBotToken(
   env: Env,
   account: Readonly<{
@@ -101,12 +90,6 @@ export async function organisationBotToken(
   return token.ok && token.value.kind === "bearer" ? token.value.value : null;
 }
 
-/**
- * Posts one text message. A user id as the channel posts to the app's
- * direct message with that person (`chat:write`). With `clientMessageId`,
- * Slack keeps one message for a repeated post. The answer is the timestamp
- * of the message, or Slack's reason.
- */
 export async function postSlackText(
   input: Readonly<{
     token: string;

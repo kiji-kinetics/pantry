@@ -1,5 +1,3 @@
-/* The marked claims of a reply draft and Claim Trace. The Inbox and the
-   email draft cards in chat share them. */
 .mail-source-number {
   display: grid;
   flex: none;
@@ -17,8 +15,6 @@
 .mail-source-number:empty {
   background: var(--surface);
 }
-/* A run of words that a record supports. The underline stays quiet; the
-   words of the source in focus are marked. */
 .mail-draft-claim {
   padding: 1px 0;
   border-radius: 3px;
@@ -46,8 +42,6 @@
     transition: none;
   }
 }
-/* A sentence with a detail that no record supports: a dashed line asks the
-   reviewer to check it. */
 .mail-draft-unsourced {
   padding: 1px 0;
   border-radius: 3px;
@@ -81,7 +75,6 @@
   padding: 0 10px;
   font-size: 12.5px;
 }
-/* Claim Trace: the draft's claims beside the records behind them. */
 .mail-trace {
   position: relative;
   display: grid;
@@ -245,7 +238,6 @@
   padding: 0 10px;
   font-size: 12.5px;
 }
-/* A narrow pane stacks the records under the claims; the numbers link them. */
 @container (max-width: 420px) {
   .mail-trace-claims,
   .mail-trace-records {

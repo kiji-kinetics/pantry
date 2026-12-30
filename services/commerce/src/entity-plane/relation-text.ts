@@ -2,11 +2,6 @@ import type { CommerceDatabase } from "../database.ts";
 import { refreshSystemEntityAttributes } from "./commerce-attribute-relation.ts";
 import { foldCommerceUnicodeV1 } from "./lexicon.ts";
 
-/**
- * Puts an entity in the index that commerce queries read. Every write of a
- * system entity ends here, after its record, so its attributes follow too. A
- * custom entity's values come later: its command refreshes them.
- */
 export function writeCommerceEntityRelationText(
   database: CommerceDatabase,
   merchantId: string,

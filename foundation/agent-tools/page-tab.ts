@@ -5,10 +5,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import { ProposalArgumentError } from "./errors";
 
-/**
- * The page that opens for the name that the agent gave, and its tab. The page
- * refuses a tab that it does not have, and names the tabs that it has.
- */
 export function pageAndTab<Page extends PortalPage>(
   name: Page,
   asked: string | null,

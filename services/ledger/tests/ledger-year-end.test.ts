@@ -1,19 +1,3 @@
-// The year end of the ledger engine (Plan 113 phase 2, proofs 1 and 4 at the
-// engine): a company with a short first year, one asset for each write-off
-// method, the write-off of each year, the statements, the year close and a
-// retirement. It runs the built Worker and talks HTTP through the client.
-//
-// The expected numbers follow the law as read on 13 December 2026:
-// - 法人税法施行令 第48条の2 (the methods), 第59条 (the months of use of the
-//   first year), 第61条 (1 yen stays), 第133条の2 (36 equal months).
-// - 耐用年数省令 第5条 and 耐用年数通達 5-1-1: a year under 12 months takes
-//   the rate times its months over 12, rounded up at the third decimal.
-// - The declining balance of ten years is the worked example of the tax
-//   agency (タックスアンサー No.2106, https://www.nta.go.jp/taxes/shiraberu/
-//   taxanswer/shotoku/2106.htm): cost 1,000,000, rate 0.200, revised rate
-//   0.250, guarantee rate 0.06552.
-//
-// The artifact is output/plan-113/ledger-year-end.json.
 import {
   LedgerClient,
   ledgerAppInstallationToken,
@@ -75,8 +59,6 @@ test("a company writes off its assets by each method, reads its statements, clos
       externalReference: "shop-year-end",
     }),
   });
-  // 10:00 on 10 April 2027 in Tokyo. The company began in August 2026 with
-  // a business year from April: its first year has 8 months.
   await worker.setClock(BOOKS, "2027-04-10T01:00:00.000Z");
   const setUp = await app.setUp(BOOKS, {
     form: "company",
@@ -195,7 +177,6 @@ test("a company writes off its assets by each method, reads its statements, clos
       },
       asset: { accountCode: "machinery" },
     }),
-    // The small-asset rule: the whole cost in the year of use.
     asset("computer", "パソコン", {
       ruleCode: "small_asset",
       acquiredOn: "2026-10-01",
@@ -203,7 +184,6 @@ test("a company writes off its assets by each method, reads its statements, clos
       asset: { accountCode: "tools_and_fixtures" },
       credit: { accountCode: "tools_and_fixtures" },
     }),
-    // Three equal years, whatever the day of use.
     asset("showcase", "冷蔵ショーケース", {
       ruleCode: "lump_sum",
       acquiredOn: "2027-02-10",
@@ -216,7 +196,6 @@ test("a company writes off its assets by each method, reads its statements, clos
       asset: { accountCode: "lump_sum_assets" },
       credit: { accountCode: "lump_sum_assets" },
     }),
-    // A deferred asset: any amount in any year.
     asset("founding", "創立費", {
       acquiredOn: "2026-08-01",
       terms: { method: "immediate", cost: 240_000, inUseOn: "2026-08-01" },
@@ -230,8 +209,6 @@ test("a company writes off its assets by each method, reads its statements, clos
     if (!added.ok) throw new Error(`${input.name}: ${added.code}`);
     ids[input.requestKey.slice(6)] = added.value.assetId;
   }
-  // A repeat answers the first asset; a different asset under the key and
-  // terms that do not fit the method are refused.
   const again = await app.addFixedAsset(BOOKS, fitOutInput);
   expect(again.ok && again.value.assetId).toBe(ids["fit-out"]);
   const conflict = await app.addFixedAsset(BOOKS, {
@@ -260,7 +237,6 @@ test("a company writes off its assets by each method, reads its statements, clos
   );
   expect(noAccount.ok ? "added" : noAccount.code).toBe("account_unknown");
 
-  // The first year: August 2026 to March 2027.
   const years = await app.listYears(BOOKS);
   expect(years.ok && years.value.years.map((each) => each.year)).toEqual([
     "2027-04",
@@ -278,10 +254,7 @@ test("a company writes off its assets by each method, reads its statements, clos
   if (!plan.ok) throw new Error(plan.code);
   const limitOf = (rows: typeof plan.value.rows, key: string) =>
     rows.find((each) => each.assetId === ids[key])?.limit;
-  // The fit-out: 0.067 × 8 / 12 = 0.0447, rounded up to 0.045.
   expect(limitOf(plan.value.rows, "fit-out")).toBe(135_000);
-  // The oven: 0.200 × 8 / 12 rounded up to 0.134 gives 160,800 for the
-  // year, and 7 of its 8 months (September to March) give 140,700.
   expect(limitOf(plan.value.rows, "oven")).toBe(140_700);
   expect(
     plan.value.rows.find((each) => each.assetId === ids.oven),
@@ -295,17 +268,14 @@ test("a company writes off its assets by each method, reads its statements, clos
     revisedBase: null,
   });
   expect(limitOf(plan.value.rows, "computer")).toBe(350_000);
-  // 150,000 × 8 / 36.
   expect(limitOf(plan.value.rows, "showcase")).toBe(33_333);
   expect(limitOf(plan.value.rows, "founding")).toBe(240_000);
 
-  // An amount above the limit is refused, and nothing posts.
   const over = await app.postDepreciation(BOOKS, "2026-04", {
     actor: OWNER,
     amounts: [{ assetId: ids.founding!, amount: 240_001 }],
   });
   expect(over.ok ? "posted" : over.code).toBe("depreciation_over_limit");
-  // The company takes 100,000 of the founding costs in its loss year.
   const posted = await app.postDepreciation(BOOKS, "2026-04", {
     actor: OWNER,
     amounts: [{ assetId: ids.founding!, amount: 100_000 }],
@@ -322,8 +292,6 @@ test("a company writes off its assets by each method, reads its statements, clos
   const statements = await app.readStatements(BOOKS, "2026-04");
   if (!statements.ok) throw new Error(statements.code);
   const { balanceSheet, incomeStatement } = statements.value;
-  // Sales 2,400,000, purchases 900,000, rent 800,000 and a write-off of
-  // 140,700 + 135,000 + 350,000 + 33,333 + 100,000.
   expect(amountOf(incomeStatement, "gross_profit")).toBe(1_500_000);
   expect(amountOf(incomeStatement, "selling_and_administrative")).toBe(
     1_559_033,
@@ -351,7 +319,6 @@ test("a company writes off its assets by each method, reads its statements, clos
     closing: -59_033,
   });
 
-  // The year close: each guard refuses in its turn.
   const proof = {
     netIncome: -59_033,
     totalAssets: 5_180_967,
@@ -420,7 +387,6 @@ test("a company writes off its assets by each method, reads its statements, clos
     proof,
     openMonths: [],
   });
-  // A repeat answers the closed year, also with another proof.
   const closedAgain = await app.closeYear(BOOKS, "2026-04", {
     actor: OWNER,
     proof: { ...proof, netIncome: 1 },
@@ -433,8 +399,6 @@ test("a company writes off its assets by each method, reads its statements, clos
   });
   expect(afterClose.ok ? "posted" : afterClose.code).toBe("year_closed");
 
-  // The second year has 12 months. A new oven of 1,000,000 goes into use on
-  // its first day: the worked example of the tax agency.
   const exampleEntry = await post("2027-04-01", "デッキオーブン", [
     line("machinery", "debit", 1_000_000),
     bank(1_000_000),
@@ -476,17 +440,12 @@ test("a company writes off its assets by each method, reads its statements, clos
   ): number | undefined =>
     entries.find((each) => each.assetId === ids[key])?.entry.lines[0]?.amount;
   expect(amountIn(secondYear.value.entries, "fit-out")).toBe(201_000);
-  // (1,200,000 - 140,700) × 0.200.
   expect(amountIn(secondYear.value.entries, "oven")).toBe(211_860);
   expect(amountIn(secondYear.value.entries, "showcase")).toBe(50_000);
-  // The rest of the founding costs; the computer has nothing left.
   expect(amountIn(secondYear.value.entries, "founding")).toBe(140_000);
   expect(amountIn(secondYear.value.entries, "computer")).toBeUndefined();
   expect(amountIn(secondYear.value.entries, "deck-oven")).toBe(200_000);
 
-  // The fit-out has a write-off in the second year, so it cannot leave the
-  // books inside that year. The first oven leaves in June 2028, before the
-  // write-off of the third year.
   const tooEarly = await app.retireFixedAsset(BOOKS, ids["fit-out"]!, {
     date: "2027-12-01",
     loss: { accountCode: "asset_retirement_loss" },
@@ -532,7 +491,6 @@ test("a company writes off its assets by each method, reads its statements, clos
     retired.value.retireEntryId,
   );
 
-  // The deck oven to its last year: the figures of the tax agency.
   const example10: number[] = [200_000];
   for (let year = 2028; year <= 2036; year += 1) {
     await worker.setClock(BOOKS, `${year + 1}-04-10T01:00:00.000Z`);
@@ -565,7 +523,6 @@ test("a company writes off its assets by each method, reads its statements, clos
       last.value.rows.find((each) => each.assetId === ids["deck-oven"]),
   ).toMatchObject({ openingBookValue: 1, limit: 0 });
 
-  // The export carries the assets and the closed year.
   const exported = await app.exportBooks(BOOKS);
   expect(exported.ok && exported.value.head?.fixedAssets.length).toBe(6);
   expect(

@@ -35,25 +35,17 @@ import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import { RECIPE_MESSAGES } from "../recipe-messages";
 import "./recipe-workspace.css";
 
-/** The tabs of the Details panel: the live readings, the scenario, the results. */
 type RecipePanel = "live" | "scenario" | "results";
 
 const RECIPE_PANELS: readonly RecipePanel[] = ["live", "scenario", "results"];
 
-/** A workspace this wide gives the Details panel a column beside the scene. */
 const DOCK_MIN_WIDTH = 1000;
 
-/** What a person changes in a workspace: the surface and the Details tab. */
 export type RecipeWorkspaceView = Readonly<{
   surface: RecipeSurface;
-  /** The open tab of the Details panel; null when the panel is closed. */
   panel: RecipePanel | null;
 }>;
 
-/**
- * The view of a new workspace. The Details panel starts open on the live
- * readings where the window has room for its column, and closed on a phone.
- */
 export function recipeWorkspaceView(): RecipeWorkspaceView {
   const roomy =
     typeof window === "undefined" || window.innerWidth >= DOCK_MIN_WIDTH;
@@ -70,26 +62,19 @@ type LayoutProps = Readonly<{
   clock: LiveSource<RecipeClock>;
   stages: FooterProps["stages"];
   seek(timeS: number): void;
-  /** The animation of a draft, for the scene notice. A replay has none. */
   animation?: AnimationPlan;
   scene: React.ReactNode;
   title: React.ReactNode;
-  /** Distinguishes real MuJoCo physics from scripted 3D kinematic previews. */
   simulationMode?: "mujoco" | "kinematic-preview";
-  /** More buttons after the Details button. */
   pills?: React.ReactNode;
-  /** The agent's name for the Scenario tab (`data-surface-target`). */
   scenarioTarget?: string;
-  /** The result of the run; it opens the results. Null before a result. */
   summary: React.ReactNode | null;
   summaryType?: "button";
-  /** An error of the run, under the summary. */
   alert?: React.ReactNode;
   scenario: React.ReactNode;
   results: React.ReactNode;
   graph: RecipeGraphSource;
   planned?: (build: AnimationPlanBuilder) => void;
-  /** The run has not started, or a seek returned it to its prepared state. */
   prepared: boolean;
   outcome: "completed" | "failed" | null;
   footer: Pick<
@@ -98,13 +83,6 @@ type LayoutProps = Readonly<{
   >;
 }>;
 
-/**
- * The shell of a recipe workspace: the header, the scene and the workflow
- * surfaces, the Details panel and the run bar. The Details panel holds what
- * a person reads beside the scene: the live readings of the station, the
- * scenario and the results. Nothing but the camera control and one line on
- * the current stage stands over the scene.
- */
 export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   const { view, change, status } = props;
   const { surface, panel } = view;
@@ -114,7 +92,6 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   const docked = useDockedDetails(workspace);
   const details = React.useRef<HTMLElement>(null);
   useDrawerCover(workspace, details, panel !== null && !docked);
-  // The station of the scene shows its readings in the Live tab.
   const [live, setLive] = React.useState<HTMLElement | null>(null);
   const slot = React.useMemo(() => ({ element: live }), [live]);
   const stage = {
@@ -128,7 +105,6 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
     change({ ...view, panel: next });
   }
 
-  // A run that starts from the Scenario tab shows its readings and its faults.
   const busy = status === "running" || status === "loading";
   const showLive = React.useRef(() => {});
   showLive.current = () => {
@@ -178,7 +154,6 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
             id: "details",
             label: words.details,
             icon: <PanelRight size={16} aria-hidden="true" />,
-            // The agent's label stands on the button while the tab is closed.
             target: panel === null ? props.scenarioTarget : undefined,
           },
         ]}
@@ -265,10 +240,6 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   );
 }
 
-/**
- * True when the workspace is wide enough for a Details column. A narrower
- * workspace shows the panel as a drawer over the scene.
- */
 function useDockedDetails(
   workspace: React.RefObject<HTMLElement | null>,
 ): boolean {
@@ -277,7 +248,6 @@ function useDockedDetails(
     const element = workspace.current;
     if (element === null) return;
     const update = (): void => {
-      // A hidden workspace has no width: it keeps its last layout.
       if (element.offsetWidth > 0)
         setDocked(element.offsetWidth >= DOCK_MIN_WIDTH);
     };
@@ -290,11 +260,6 @@ function useDockedDetails(
   return docked;
 }
 
-/**
- * A drawer stands over the end of the scene. The workspace gets the width
- * that it covers as `--details-cover`, so the camera control keeps to the
- * free part of the scene.
- */
 function useDrawerCover(
   workspace: React.RefObject<HTMLElement | null>,
   drawer: React.RefObject<HTMLElement | null>,
@@ -324,18 +289,10 @@ function useDrawerCover(
 type ToolbarPanel<Panel extends string> = Readonly<{
   id: Panel;
   label: string;
-  /** An icon before the label. */
   icon?: React.ReactNode;
-  /** The agent's name for the button (`data-surface-target`). */
   target?: string;
 }>;
 
-/**
- * The header of a factory workspace: the way back and the name at the start,
- * the surface switch in the middle, and the detail buttons at the end. Save
- * stands apart from the other detail buttons and shows whether the run has a
- * verified save.
- */
 export function FactoryToolbar<Panel extends string>(
   props: Readonly<{
     close(): void;
@@ -347,9 +304,7 @@ export function FactoryToolbar<Panel extends string>(
     panels: readonly ToolbarPanel<Panel>[];
     open: string | null;
     toggle(panel: Panel): void;
-    /** More buttons after the detail buttons. */
     pills?: React.ReactNode;
-    /** The Save button of a workspace that saves its run. */
     save?: Readonly<{ id: Panel; verified: boolean }>;
   }>,
 ): React.ReactNode {
@@ -414,7 +369,6 @@ export function FactoryToolbar<Panel extends string>(
   );
 }
 
-/** The heading of a factory drawer: the name of its button and a close icon. */
 export function FactoryDrawerHeading(
   props: Readonly<{ title: string; close(): void }>,
 ): React.ReactNode {
@@ -434,7 +388,6 @@ export function FactoryDrawerHeading(
   );
 }
 
-/** The run control: start, pause, resume or run again. */
 export function RecipeRunControl(
   props: Readonly<{
     status: RecipeRunStatus;
@@ -478,33 +431,24 @@ export function RecipeRunControl(
   }
 }
 
-/** A recipe whose model the shared playback steps. */
 export type RecipeRun<Sample extends RecipeRunSample, Recipe> = Readonly<{
   model(recipe: Recipe): RecipeEngine<Sample>;
-  /** The timeline stages, which an animation plan maps a draft onto. */
   stages(recipe: Recipe): FooterProps["stages"];
-  /** The notice when the run ends. */
   outcomeNotice(outcome: NonNullable<Sample["outcome"]>): string;
-  /** The notice after Run again. */
   resetNotice: string;
-  /** The notice before the first start. */
   notice: string;
-  /** The model's end of the original run of a recipe, in seconds. */
   endS(recipe: Recipe): number;
 }>;
 
-/** What a recipe's content reads of its run. */
 export type RecipeRunView<Sample extends RecipeRunSample, Recipe> = Readonly<{
   recipe: Recipe;
   notice: string;
   frames: LiveSource<RecipeFrames<Sample>>;
   status: RecipeRunStatus;
   outcome: Sample["outcome"];
-  /** Applies a scenario with its notice; `start` runs it at once. */
   apply(next: Recipe, notice: string, start?: boolean): void;
 }>;
 
-/** The parts of the workspace that each recipe fills. */
 export type RecipeContent = Readonly<{
   title: React.ReactNode;
   scene: React.ReactNode;
@@ -527,7 +471,6 @@ type PlaybackState<Recipe> = RecipeWorkspaceView &
   RecipeRunState &
   Readonly<{ recipe: Recipe }>;
 
-/** The workspace of a recipe that the shared playback runs, and its scenario. */
 export class RecipePlaybackWorkspace<
   Sample extends RecipeRunSample,
   Recipe,
@@ -565,8 +508,6 @@ export class RecipePlaybackWorkspace<
 
   private apply(next: Recipe, notice: string, start = false): void {
     this.playback.applyScenario(next);
-    // The scenario is set: the panel returns to the readings of its run.
-    // A new recipe always starts a new run.
     this.setState(
       (state) => ({
         recipe: next,
@@ -583,7 +524,6 @@ export class RecipePlaybackWorkspace<
     const { run } = this.props;
     const { playback } = this;
     const { frames, clock, animation } = playback;
-    // The outcome arrives with a status change, so this render reads it.
     const outcome = frames.get().sample.outcome;
     const content = this.props.content({
       recipe,

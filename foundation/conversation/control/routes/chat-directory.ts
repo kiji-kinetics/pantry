@@ -21,8 +21,6 @@ import {
   readBoundedJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-// A member's sidebar: their ordering of Projects and chats, and a chat started
-// inside a Project. Project content and Case moves are general routes.
 export type ChatDirectoryRoute = Readonly<{
   kind: "chatDirectory";
   organisationIdRaw: string;
@@ -152,8 +150,6 @@ export async function handleChatDirectoryRoute(
     command,
     Date.now(),
   );
-  // A move between Projects changes who sees the conversation; a Project's
-  // place in the sidebar is the member's own.
   if (result.kind === "accepted")
     signalChat(
       execution.value,

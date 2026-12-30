@@ -17,17 +17,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * A turn whose completion fails after its checkpoint is accepted still
- * answers (Refactor 15, refactor 3).
- *
- * The model answers the first message, and the Session accepts the turn's
- * checkpoint. The step that completes the turn then fails once, as a
- * placement read that fails for a moment does. The Session keeps the turn
- * in `checkpointing` and completes it from its alarm: the thread gets the
- * answer, with no failure notice, and the next message of the thread gets
- * its own answer.
- */
 it(
   "completes a turn whose finalization failed once, so the thread gets both answers",
   turnCompletionJourney,
@@ -63,9 +52,6 @@ async function turnCompletionJourney(test: TestContext): Promise<void> {
     ),
   );
   expect(admitted.status).toBe(200);
-  // The Session completes the turn from its alarm; the journey runs the
-  // alarm in place of the wait. A poll can find no alarm: the answer in Slack
-  // is the check.
   await expect
     .poll(
       async () => {
@@ -112,12 +98,7 @@ function respond(
   );
 }
 
-/**
- * The first completion of a turn fails, as a placement read that fails for
- * a moment does. Later completions, and every recovery completion, run.
- */
 function failFirstTurnFinalization(): () => void {
-  // The checkpoints module of the Session completes a turn.
   const prototype = SessionCheckpoints.prototype as unknown as Record<
     string,
     unknown

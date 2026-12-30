@@ -19,20 +19,8 @@ type ActiveAssignment = Variant<
   "assigned" | "running"
 >;
 
-/**
- * The Session's proof that it runs no turn: the time of the read that showed
- * it, or null when it runs one or cannot say.
- */
 type SessionQuiescenceProof = (sessionId: string) => Promise<number | null>;
 
-/**
- * Asks the Session of an assignment if it runs a turn. A Session that was
- * never initialized runs none. A Session holds a transient turn only in
- * memory, so that question comes first. For a `canonical` Session, the
- * stored state must then show no turn that holds a lease, a submission or a
- * pending alarm. A `transient` Session, as an email turn uses, keeps no turn
- * after its process stops.
- */
 export function sessionQuiescenceProver(
   env: Env,
   scope: Pick<OrganisationExecutionScope, "organisationId" | "placement">,
@@ -66,16 +54,11 @@ export function sessionQuiescenceProver(
         inspectedAt,
       );
     } catch {
-      // A transport failure proves nothing.
       return refused(sessionId.value, "session_transport_failed");
     }
   };
 }
 
-/**
- * Logs why a Session did not prove that it runs no turn, so an assignment
- * that stays active names its cause. Codes only, never content.
- */
 function refused(sessionId: SessionId, reason: string): null {
   traceWarn("case.assignment_abandon_refused", {
     requestId: newRequestId(),
@@ -90,7 +73,6 @@ type SessionIdentity = Readonly<{
   sessionId: SessionId;
 }>;
 
-/** The two reads of a Session that prove it runs no turn. */
 type QuiescenceSession = {
   releaseStoppedTransientTurns(
     input: SessionIdentity,
@@ -135,15 +117,6 @@ async function askSession(
       );
 }
 
-/**
- * Ends the active assignments of a Case that no live turn will finish
- * (Refactor 15, refactor 9). It replaces the copies that each surface kept.
- * An assignment ends only when it is older than `minimumAgeMs` and its
- * Session proves that it runs no turn; the Case checks both and moves only
- * the state that this call read. `mayAbandon` names the assignments that the
- * caller may end. The result lists the assignments that ended and those that
- * stay active.
- */
 export async function recoverAbandonedAssignments(
   input: Readonly<{
     caseActor: Pick<CaseActor, "assignmentLifecycles" | "abandonAssignment">;
@@ -207,7 +180,6 @@ export async function recoverAbandonedAssignments(
       });
       continue;
     }
-    // Too recent, or another call moved it: it stays as it is.
     logAbandonSkipped({
       reason: `abandon:${ended.error.code}`,
       case_id: assignment.caseId,

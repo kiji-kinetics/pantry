@@ -30,13 +30,6 @@ type KomojuForm = Readonly<{
   days: string;
 }>;
 
-/**
- * The shop's own KOMOJU account (Plan 98). An owner or an admin enters the
- * keys of the shop's KOMOJU account; Commerce keeps the secrets, and the
- * card shows the webhook URL to enter in KOMOJU's dashboard. KOMOJU has no
- * restricted key, so the card says that the secret key reaches the whole
- * KOMOJU account.
- */
 export function KomojuPaymentAccountSetup(props: {
   readonly organisationId: string;
 }): React.ReactNode {
@@ -80,7 +73,6 @@ export function KomojuPaymentAccountSetup(props: {
       });
       setAccounts([account]);
       setReplacing(false);
-      // The page keeps no secret after the save.
       setForm(emptyForm(account));
     } catch (error) {
       setFailure(paymentAccountErrorMessage(error));

@@ -17,19 +17,13 @@ import type {
 } from "./memory.ts";
 import type { OrganisationInferenceSelection } from "./portal/settings.ts";
 
-/** One exact Eval revision. Runs and results cite this pair. */
 export type EvalRevisionRef = Readonly<{
   evalId: string;
   revision: number;
 }>;
 
-/** What the agent under test concluded for one scenario. */
 export type EvalReplyOutcome = "reply_now" | "approval_required" | "no_reply";
 
-/**
- * One check on observable behaviour. Each is decided from the recorded
- * outcome and reply text alone, so the same record always scores the same.
- */
 export type EvalCriterion = Readonly<{ criterionId: string }> &
   (
     | Readonly<{
@@ -38,47 +32,27 @@ export type EvalCriterion = Readonly<{ criterionId: string }> &
         text?: never;
       }>
     | Readonly<{
-        /** Whether the reply holds `text`, compared without case. */
         kind: "reply_includes" | "reply_excludes";
         text: string;
         expected?: never;
       }>
   );
 
-/**
- * The verified contact a scenario's message is from, by exact verification
- * revision. A run derives the supplier, the sender's address and the reply
- * recipient from that verification as it stands. Once it is superseded or
- * revoked the scenario cannot run until a revision names a current one.
- */
 type EvalScenarioSender = Readonly<{
   verificationId: string;
   revision: number;
 }>;
 
-/**
- * A verified contact that a scenario can name as its sender: the exact
- * verification revision, and the address that a person recognises it by.
- */
 export type EvalSenderChoice = EvalScenarioSender &
   Readonly<{ address: string }>;
 
-/** A synthetic message the agent under test is asked to handle. */
 type EvalScenarioMessage = Readonly<{
   subject: string;
   body: string;
-  /** When the message arrived, as epoch milliseconds. */
   receivedAt: number;
-  /** IANA zone the arrival time is shown to the agent in. */
   timezone: string;
 }>;
 
-/**
- * One reviewed situation and the behaviour expected in it.
- *
- * A target shows the behaviour under test. A control is a situation the
- * change must leave alone, which detects a lesson applied too widely.
- */
 export type EvalScenario = Readonly<{
   scenarioId: string;
   role: "target" | "control";
@@ -88,7 +62,6 @@ export type EvalScenario = Readonly<{
   criteria: readonly EvalCriterion[];
 }>;
 
-/** The agent behaviour an Eval tries. */
 type EvalSubject = Readonly<{
   kind: "mailbox_reply";
   integrationAccountId: string;
@@ -98,17 +71,10 @@ export type EvalContent = Readonly<{
   title: string;
   subject: EvalSubject;
   scenarios: readonly EvalScenario[];
-  /** The records that justify the expected behaviour. */
   evidence: readonly MemoryEvidence[];
-  /** The Case the proposal came from, so its origin stays inspectable. */
   sourceCaseId: string;
 }>;
 
-/**
- * Who wrote a revision. Pantry proposes an Eval from a Case it worked. A
- * person revises one only on its shared review surface, so their words go to
- * the audience of the revision they edit.
- */
 export type EvalAuthor =
   | Readonly<{
       kind: "agent";
@@ -125,7 +91,6 @@ export type EvalAuthor =
       sessionId?: never;
     }>;
 
-/** An Eval revision is reviewed through the same lifecycle as a Memory one. */
 export type EvalRevisionState = MemoryRevisionState;
 
 export type EvalRevisionView = EvalContent &
@@ -138,18 +103,10 @@ export type EvalRevisionView = EvalContent &
 
 export type EvalView = Readonly<{
   evalId: string;
-  /** The latest revision number. Commands name it as their expected revision. */
   headRevision: number;
   revisions: readonly EvalRevisionView[];
 }>;
 
-/**
- * One idempotent command a person sends about an existing Eval.
- *
- * `expectedRevision` is the head revision the sender last saw. A revision
- * edits the candidate under review, or proposes a replacement for the
- * accepted revision, which stays in force until the replacement is accepted.
- */
 export type EvalCommand = Readonly<{
   commandId: string;
   evalId: string;
@@ -171,7 +128,6 @@ export type EvalCommand = Readonly<{
 export type EvalCommandReceipt = Readonly<{
   commandId: string;
   evalId: string;
-  /** The revision the command created or decided. */
   revision: number;
   headRevision: number;
   state: EvalRevisionState["kind"];
@@ -180,40 +136,19 @@ export type EvalCommandReceipt = Readonly<{
 export type EvalCommandErrorCode =
   | "eval_invalid"
   | "eval_unavailable"
-  /** The expected revision or the revision's state no longer matches. */
   | "eval_conflict"
-  /** The command identity was already used for a different request. */
   | "eval_command_conflict"
-  /** A decision or revision came from a principal that cannot review. */
   | "eval_reviewer_required"
   | "eval_capacity_exceeded";
 
-/** How criteria are decided. A result names the scorer that produced it. */
 export const EVAL_SCORER_VERSION = "pantry_eval_scorer_v1";
 
 export const MAX_EVAL_SCENARIOS = 6;
-/**
- * The latest arrival time a scenario may state: the start of the year 2100,
- * in milliseconds. A larger number is no date, and a date formatter throws
- * on it.
- */
 const MAX_EVAL_RECEIVED_AT = 4_102_444_800_000;
 export const MAX_EVAL_CRITERIA = 6;
 
-/**
- * The inference authority one task is pinned to: one of the inference
- * selections of the Organisation's settings, such as a Claude or Codex
- * sign-in, the Organisation's own OpenAI, Anthropic or Google key, or Pantry's
- * platform key. A task that cannot use its authority is unavailable. It never
- * moves to another one.
- */
 export type EvalRoute = OrganisationInferenceSelection["kind"];
 
-/**
- * The knowledge the agent under test is given. `current` is the accepted
- * Memory an ordinary turn would load. `candidate` gives one Memory's
- * candidate revision in place of its accepted one, inside the run only.
- */
 export type EvalConfiguration =
   | Readonly<{ kind: "current"; memory?: never }>
   | Readonly<{ kind: "candidate"; memory: MemoryRevisionRef }>;
@@ -223,33 +158,19 @@ export type EvalCriterionOutcome = Readonly<{
   met: boolean;
 }>;
 
-/** What the agent under test did in one scenario. */
 export type EvalObservation = Readonly<{
   outcome: EvalReplyOutcome;
-  /** The reply it wrote, bounded. Null when it chose no reply. */
   reply: string | null;
-  /** The Memory revisions its prompt carried. */
   memory: readonly MemoryRevisionRef[];
 }>;
 
-/** Why a task could not try the agent. None of these is a verdict. */
 export type EvalUnavailableReason =
-  /** The pinned inference authority has no usable credential or allowance. */
   | "authority_unavailable"
-  /** The run or the mailbox had no token budget left for the task. */
   | "budget_exhausted"
-  /** The mailbox agent the Eval tries is not installed or not active. */
   | "agent_unavailable"
-  /** The Eval revision or its scenario could not be read for the task. */
   | "fixture_unavailable"
-  /** The Memory the configuration names could not be established. */
   | "memory_unavailable";
 
-/**
- * How one task ended. Only an assessed task carries a verdict. A task that
- * could not run, failed while running, was cancelled, or ended with an
- * unknown result says so and passes or fails nothing.
- */
 export type EvalTaskOutcome =
   | Readonly<{
       kind: "assessed";
@@ -284,19 +205,15 @@ export type EvalTaskOutcome =
       code?: never;
     }>;
 
-/** The exact revisions one task ran against. */
 export type EvalTaskPins = Readonly<{
-  /** The effective model of the pinned route. */
   model: string;
   modelRouteDigest: string;
-  /** The agent's instructions and skills as composed for the turn. */
   instructionDigest: string;
   toolCatalogDigest: string;
   contextBundleDigest: string;
   policyVersion: number;
 }>;
 
-/** Where one task ran, for inspection through the Case and its Session. */
 export type EvalTaskExecution = Readonly<{
   assignmentId: string;
   sessionId: string;
@@ -316,18 +233,14 @@ type EvalTaskProgress = EvalTaskKey &
 export type EvalTaskResult = EvalTaskKey &
   Readonly<{
     outcome: EvalTaskOutcome;
-    /** Null when the task ended before an assignment was made for it. */
     execution: EvalTaskExecution | null;
-    /** Null when the task ended before its turn was prepared. */
     pins: EvalTaskPins | null;
-    /** Null when no usage is known for the task. */
     totalTokens: number | null;
   }>;
 
 type EvalRunHeader = Readonly<{
   runId: string;
   eval: EvalRevisionRef;
-  /** The Case that holds one assignment per task. */
   caseId: string;
   startedByPersonId: string;
   startedAt: number;
@@ -336,7 +249,6 @@ type EvalRunHeader = Readonly<{
   scorer: string;
 }>;
 
-/** A run still in progress. It shows how far it is and no result. */
 export type EvalRunProgress = EvalRunHeader &
   Readonly<{
     state: "pending" | "running";
@@ -344,7 +256,6 @@ export type EvalRunProgress = EvalRunHeader &
     settledAt?: never;
   }>;
 
-/** The settled result of one run, kept against the exact revisions tried. */
 export type EvalRunResult = EvalRunHeader &
   Readonly<{
     state: "completed" | "failed" | "cancelled" | "indeterminate";
@@ -354,7 +265,6 @@ export type EvalRunResult = EvalRunHeader &
 
 export type EvalRunView = EvalRunProgress | EvalRunResult;
 
-/** One scenario on one route, under each configuration the run tried. */
 type EvalComparisonRow = Readonly<{
   scenarioId: string;
   route: EvalRoute;
@@ -455,7 +365,6 @@ export function parseEvalContent(raw: unknown): EvalContent | null {
       return null;
     scenarios.push(scenario);
   }
-  // Without a target there is no behaviour under test, only controls.
   if (!scenarios.some((scenario) => scenario.role === "target")) return null;
   return {
     title: raw.title,
@@ -736,7 +645,6 @@ function revisionStateKind(raw: unknown): raw is EvalRevisionState["kind"] {
   );
 }
 
-/** The identity of the task for one scenario, configuration and route. */
 export function evalTaskId(
   scenarioId: string,
   configuration: EvalConfiguration["kind"],
@@ -745,7 +653,6 @@ export function evalTaskId(
   return `${scenarioId}.${configuration}.${route}`;
 }
 
-/** The state of a settled run, decided from its task outcomes alone. */
 export function settledEvalRunState(
   outcomes: readonly EvalTaskOutcome["kind"][],
   cancelled: boolean,
@@ -756,11 +663,6 @@ export function settledEvalRunState(
   return "completed";
 }
 
-/**
- * Sets each scenario's results under the two configurations side by side.
- * Provider output can differ between identical requests, so one row is one
- * observation of each configuration, not a proof of either.
- */
 export function compareEvalRun(
   run: EvalRunResult,
 ): readonly EvalComparisonRow[] {
@@ -789,11 +691,6 @@ export function compareEvalRun(
   return rows;
 }
 
-/**
- * Whether every scenario passed under one configuration, on one route or on
- * every route the run tried. A task with no verdict leaves the answer
- * incomplete: it neither passes nor fails.
- */
 export function evalConfigurationVerdict(
   run: EvalRunResult,
   configuration: EvalConfiguration["kind"],
@@ -867,7 +764,6 @@ function parseEvalRunView(raw: unknown): EvalRunView | null {
     if (task === null || taskRepeated(results, task)) return null;
     results.push(task);
   }
-  // The state is what the outcomes say, so a stored result cannot claim more.
   return settledEvalRunState(
     results.map((task) => task.outcome.kind),
     state === "cancelled",
@@ -918,7 +814,6 @@ function parseEvalTaskOutcome(raw: unknown): EvalTaskOutcome | null {
         criteria.push({ criterionId: entry.criterionId, met: entry.met });
       }
       const observation = parseObservation(raw.observation);
-      // A verdict is what its criteria say. One unmet criterion fails it.
       return observation === null ||
         (raw.verdict === "passed") !==
           criteria.every((criterion) => criterion.met)
@@ -1141,7 +1036,6 @@ function parseObservation(raw: unknown): EvalObservation | null {
     (raw.outcome !== "reply_now" &&
       raw.outcome !== "approval_required" &&
       raw.outcome !== "no_reply") ||
-    // A reply exists exactly when the agent chose to write one.
     (raw.reply === null) !== (raw.outcome === "no_reply") ||
     (raw.reply !== null && !boundedText(raw.reply, MAX_EVAL_REPLY_LENGTH)) ||
     !Array.isArray(raw.memory) ||

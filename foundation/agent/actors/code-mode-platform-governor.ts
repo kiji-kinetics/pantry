@@ -291,10 +291,6 @@ export class CodeModePlatformGovernorActor extends DurableObject<Env> {
     return { ok: true, kind: "code-mode-platform-governor" };
   }
 
-  /**
-   * The Cloudflare location that runs the governor. Each script calls the
-   * governor, so an operator reads this after a release that moves it.
-   */
   async location(): Promise<string | null> {
     return readIsolateLocation(this.env);
   }
@@ -317,11 +313,6 @@ export class CodeModePlatformGovernorActor extends DurableObject<Env> {
     return result;
   }
 
-  /**
-   * Whether new Code Mode work may be admitted now. A Session Actor asks
-   * before each capability call, so that a freeze also stops the calls of a
-   * script that is already running.
-   */
   async isAdmissionOpen(): Promise<boolean> {
     const control = this.ctx.storage.sql
       .exec<{ enabled: number }>(
@@ -389,11 +380,6 @@ export class CodeModePlatformGovernorActor extends DurableObject<Env> {
     return result;
   }
 
-  /**
-   * Binds a live reservation to the lease of a Session Actor's next runtime
-   * generation. A frozen admission refuses it, so that no VM resumes during a
-   * freeze. Settlement and cancellation do not pass through here.
-   */
   async rebindLease(
     input: CodeModeLeaseRebindInput,
   ): Promise<
@@ -1375,8 +1361,6 @@ function rebindPlatformLease(
   input: CodeModeLeaseRebindInput,
 ): Result<CodeModePlatformReservation, CodeModePlatformGovernorError> {
   expirePlatformReservations(sql, input.now);
-  // The freeze comes first. A rebind that this Actor already applied must not
-  // tell a Session Actor to resume its VM while admission is frozen.
   const control = sql
     .exec<{ enabled: number; remote_enabled: number }>(
       `SELECT enabled, remote_enabled FROM code_mode_platform_control WHERE singleton = 1`,

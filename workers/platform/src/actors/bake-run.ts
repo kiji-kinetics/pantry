@@ -40,21 +40,8 @@ import {
   type BakeRunRpc,
 } from "@kiji-kinetics/area-kitchen/server/bakes/run-ports";
 
-// Each refusal that the Bakes page shows has its Japanese in `BAKE_TEXTS`
-// (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
-/**
- * The Durable Object of one approved bake run (Plan 24 S4). A physical run
- * lives on the server, because a closed browser cannot stop a bake. The run
- * logic is Kitchen's (`kitchen/bakes/run.ts`); this class gives it its
- * storage, its alarm and its ports, and takes one call at a time, so the
- * gateway's order of signals is the run's order.
- *
- * The alarm exists only while the run runs: it watches for lost evidence and
- * ends with the run. An Organisation with no active run has no alarm here and
- * pays nothing: 0 rows, 0 alarms and 0 requests for 30 idle days.
- */
 export class BakeRunActor
   extends DurableObject<Env>
   implements BakeRunRpc, CobotRunRpc
@@ -66,7 +53,6 @@ export class BakeRunActor
     runBakeRunSchemaMigrations(ctx.storage);
   }
 
-  /** Runs one call after the calls before it. */
   #serial<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.#queue.then(operation, operation);
     this.#queue = next.catch(() => undefined);
@@ -134,7 +120,6 @@ export class BakeRunActor
     });
   }
 
-  /** The device fleet Actor's signal of one of the run's devices. */
   receiveCobotSignal(signal: CobotRunSignal): Promise<void> {
     return this.#serial(async () => {
       const ctx = await this.#stored();
@@ -171,7 +156,6 @@ export class BakeRunActor
     });
   }
 
-  /** The run's part of the one read of the canvas, timeline and kitchen. */
   read(): Promise<Omit<BakeRunRecord, "check" | "problem"> | null> {
     return this.#serial(async () => {
       const ctx = await this.#stored();
@@ -179,7 +163,6 @@ export class BakeRunActor
     });
   }
 
-  /** The Organisation ended: the run holds nothing after this call. */
   erase(): Promise<void> {
     return this.#serial(async () => {
       await this.ctx.storage.deleteAlarm();
@@ -196,8 +179,6 @@ export class BakeRunActor
   }
 }
 
-// The namespaces of the Kitchen's bake Actors: the run watcher here and the
-// deadline card of the bake plan (`bake-plan.ts`, Plan 106 D11).
 declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     BAKE_RUN?: DurableObjectNamespace<BakeRunActor>;

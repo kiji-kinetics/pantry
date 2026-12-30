@@ -16,12 +16,6 @@ import { releaseAgentPermissionDecision } from "./permission-request-release";
 const DENY_FAILED =
   "The server could not record your decision. Click Deny again, or decide under Access in the Portal.";
 
-/**
- * Deny a permission request from its Slack card. Only an owner or admin whose
- * Slack user has a verified link may deny. A denial grants nothing, so the
- * click is enough proof. The Connector then updates the card and stops the
- * request; a refusal goes only to the person who clicked.
- */
 export async function denyPermissionRequestFromSlack(
   env: Env,
   click: Readonly<{
@@ -93,8 +87,6 @@ async function deny(
   if (!decided.ok) return DENY_FAILED;
   if (decided.value.status !== "denied")
     return "An owner or admin already allowed this request.";
-  // The decision is stored. When Slack cannot take it now, the scheduled
-  // reconciliation hands it to the thread once Slack works.
   await releaseAgentPermissionDecision(env, scope.value, decided.value);
   return null;
 }

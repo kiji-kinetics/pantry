@@ -38,7 +38,6 @@ describe("Slack attachment acquisition", function slackAttachmentAcquisitionSuit
     }
 
     expect(second.attachments).toEqual(first.attachments);
-    // The second acquisition reuses the verified object instead of re-transferring it.
     expect(slack.requests).toHaveLength(downloadsAfterFirst);
 
     const stored = first.attachments[0];
@@ -53,7 +52,6 @@ describe("Slack attachment acquisition", function slackAttachmentAcquisitionSuit
     expect(stored.descriptor.kind).toBe("image");
     expect(stored.retention).toBe("session");
     expect(await bucket.bytes(stored.objectKey)).toEqual(PNG_BYTES);
-    // Staging never outlives the batch.
     expect((await bucket.keys()).some((key) => key.includes("/staging/"))).toBe(
       false,
     );
@@ -85,8 +83,6 @@ describe("Slack attachment acquisition", function slackAttachmentAcquisitionSuit
 
   it("lets the bytes overrule a provider media type that disagrees", async function bytesWin() {
     const bucket = new TestR2Bucket();
-    // Slack claims PNG; the bytes are a PDF. The file is admitted, classified
-    // from its bytes, and not refused.
     const slack = new SlackFetchFixture(PDF_BYTES, "image/png");
     const result = await acquireSlackAttachmentBatch(
       batchInput(bucket, slackEvent("image/png", PDF_BYTES.byteLength), slack),
@@ -183,7 +179,6 @@ describe("Slack attachment acquisition", function slackAttachmentAcquisitionSuit
         observed: MESSAGE_ATTACHMENT_POLICY.maxFilesPerMessage + 1,
       },
     });
-    // Nothing is transferred once the batch is already refused.
     expect(slack.requests).toEqual([]);
     expect(await bucket.keys()).toEqual([]);
   });
@@ -222,7 +217,6 @@ describe("Slack attachment acquisition", function slackAttachmentAcquisitionSuit
     );
 
     expect(result.state).toBe("rejected");
-    // The good file is not committed on its own.
     expect(await bucket.keys()).toEqual([]);
   });
 });

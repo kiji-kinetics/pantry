@@ -19,7 +19,6 @@ const SHARED_RUN_TEXT = defineMessages({
   ja: { choose: "常設オーブンの製造の実行を選んでください。" },
 });
 
-/** Opening a shared run retains verified files in browser storage for a fresh worker. */
 export async function openPersistentWorkspaceRun(
   organisationId: string,
   id: string,

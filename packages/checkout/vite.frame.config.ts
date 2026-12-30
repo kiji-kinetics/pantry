@@ -5,7 +5,6 @@ import { defineConfig, type Plugin } from "vite";
 
 import { postalCodeAsset, type PostalCodeFile } from "./src/postal-codes.ts";
 
-/** The postal codes of Japan, as one asset for each three-digit prefix. */
 function postalCodeAssets(): Plugin {
   return {
     name: "kiji-postal-codes",
@@ -27,8 +26,6 @@ function postalCodeAssets(): Plugin {
   };
 }
 
-// The script of the payment frame: one file that the engine serves on the
-// checkout origin (`services/commerce/wrangler.jsonc`, CHECKOUT_ASSETS).
 export default defineConfig({
   publicDir: false,
   plugins: [postalCodeAssets()],

@@ -137,7 +137,6 @@ function taskGraph(
   return builder;
 }
 
-/** The Portal can prove task dependencies from its accepted host view. */
 export function buildShiftTaskTrace(logistics: LogisticsView): ShiftTrace {
   if (logistics.kind === "unavailable" || logistics.dependencies === null) {
     return {
@@ -148,7 +147,6 @@ export function buildShiftTaskTrace(logistics: LogisticsView): ShiftTrace {
   return graph(taskGraph(logistics), "tasks");
 }
 
-/** Material, inspection and carrier edges require the accepted event journal. */
 export function buildShiftRunTrace(run: RunState): ShiftTrace {
   const logistics = logisticsView(run);
   if (logistics.kind === "unavailable")
@@ -251,8 +249,6 @@ export function buildShiftRunTrace(run: RunState): ShiftTrace {
         });
         break;
       default:
-        // These are projections of selected accepted event kinds. Other kinds
-        // do not supply material, custody or task-dependency evidence.
         break;
     }
   }
@@ -285,7 +281,6 @@ export type TracePath = StrictUnion<
     }>
 >;
 
-/** Every returned hop is an actual edge. Missing evidence never resolves. */
 export function findShiftTracePath(
   trace: ShiftTrace,
   from: string,

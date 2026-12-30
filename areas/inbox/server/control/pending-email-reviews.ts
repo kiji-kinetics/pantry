@@ -2,14 +2,8 @@ import type { PendingEmailReview } from "@kiji-kinetics/control-api";
 import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
 import { listEmailReviewProjections } from "../data/email-review";
 
-/** The most email proposals that one read looks at. */
 const EMAIL_REVIEW_READ_LIMIT = 100;
 
-/**
- * The email proposals that wait for an approval: the reader of the email
- * reviews for `listPendingDecisions`. The mailbox page reads the same
- * projection rows.
- */
 export async function pendingEmailReviews(
   authorized: Pick<MemberReader, "organisationId" | "executionScope">,
 ): Promise<readonly PendingEmailReview[]> {

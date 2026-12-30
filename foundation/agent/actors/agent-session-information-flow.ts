@@ -67,7 +67,6 @@ type PrepareSessionInformationFlowInput = Readonly<{
   readonly sessionId: string;
   readonly turnId: string;
   readonly authorityPartitionDigest: string;
-  /** A stored bundle, with or without a recorded Memory outcome. */
   readonly contextBundle: Omit<ContextBundle, "memory">;
 }>;
 
@@ -155,9 +154,6 @@ export function createSessionInformationFlowSchema(sql: SqlStorage): void {
     `CREATE INDEX IF NOT EXISTS session_information_flow_observation_organisation
      ON session_information_flow_observation (organisation_id, session_id)`,
   );
-  // The exact commerce records one admitted observation returned. A proposal
-  // may only target a record this session actually read, so naming a plausible
-  // identifier is not enough to stage a change against it.
   sql.exec(
     `CREATE TABLE IF NOT EXISTS session_commerce_observation_entity (
       session_id TEXT NOT NULL CHECK (length(session_id) > 0),
@@ -248,11 +244,6 @@ export async function prepareSessionInformationFlow(
   };
 }
 
-/**
- * Admit a trusted runtime observation after PAC has passed it. The same turn
- * binding is advanced with the session context so proposals made later in the
- * turn carry the observation-derived label.
- */
 export async function admitSessionInformationFlowObservation(
   input: AdmitSessionInformationFlowObservationInput,
 ): Promise<Result<SessionInformationFlowCommit, SessionInformationFlowError>> {
@@ -267,9 +258,6 @@ export async function admitSessionInformationFlowObservation(
   if (input.observation.flowLabelDigest !== input.inputLabel.digest) {
     return invalid("observation.label");
   }
-  // Parallel tool calls of one Session admit their observations at the same
-  // time. A write that another admission overtook is refused as stale; the
-  // next attempt reads the context with that observation in it.
   for (let attempt = 1; ; attempt += 1) {
     const admitted = await admitObservationOnce(input);
     if (
@@ -859,8 +847,6 @@ function contextEvidenceSourceMatchesItem(
     case "project":
     case "chat_conversation":
       return false;
-    // An admitted Memory revision is an observation of the Organisation's
-    // record of that Memory. The turn's binding then carries its label.
     case "organisation_record":
       return (
         item.source.kind === "memory" &&
@@ -1137,12 +1123,6 @@ export type CommerceObservationEntity = Readonly<{
   revision: number;
 }>;
 
-/**
- * Records which commerce records one admitted observation returned.
- *
- * Called only after the observation itself is committed, so an entity can
- * never be recorded as observed by a read that was refused.
- */
 export function recordCommerceObservationEntities(
   input: Readonly<{
     sql: SqlStorage;
@@ -1176,12 +1156,6 @@ export function recordCommerceObservationEntities(
   }
 }
 
-/**
- * Whether this session read the exact record and revision a proposal targets.
- *
- * A revision the session never saw fails even when it is the current one: the
- * agent must have observed the record it proposes to change.
- */
 export function sessionObservedCommerceEntity(
   input: Readonly<{
     sql: SqlStorage;
@@ -1209,12 +1183,6 @@ export function sessionObservedCommerceEntity(
   return observed > 0;
 }
 
-/**
- * The canonical id of the record this session read under the id the read
- * showed. A graph read shows the agent Commerce's provider id, and the
- * session records the canonical id; the agent proposes with what it saw.
- * Null when the session read no such record at that revision, or more than one.
- */
 export function sessionObservedCommerceEntityId(
   input: Readonly<{
     sql: SqlStorage;

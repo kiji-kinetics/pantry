@@ -300,7 +300,6 @@ export function newControlMutationIdentity(input: {
   };
 }
 
-/** One receipt of a commerce mutation in the Organisation's database. */
 export async function recordOrganisationCommerceMutationReceipt(input: {
   readonly executionScope: OrganisationExecutionScope;
   readonly identity: {

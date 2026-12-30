@@ -1,7 +1,3 @@
-// Plan 98: a buyer pays in the payment frame on a merchant's own site, in
-// Chromium and WebKit. The engine, the Worker's code, the built frame and the
-// packed SDK are real; KOMOJU Fields and KOMOJU only record calls and answer
-// them.
 import { expect, it } from "vitest";
 
 import {
@@ -37,7 +33,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       const frame = frameOf(page);
       await frame.getByLabel("Convenience store").check();
       const button = frame.getByRole("button", { name: /^Pay/u });
-      // The details are checked before anything reaches the engine.
       await button.click();
       await frame.getByText("Enter a valid value: Store").waitFor();
       await frame.getByText("Enter a valid value: Email address").waitFor();
@@ -52,7 +47,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       await picture(page, engine, "voucher");
       expect(await available(cafe)).toBe(stock - 2);
 
-      // Mio takes her card instead: KOMOJU ends the voucher first.
       await frame.getByText("Use another payment method").click();
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("authorized");
       await frame.getByLabel("Card", { exact: true }).check();
@@ -62,7 +56,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("cancelled");
       expect(await available(cafe)).toBe(stock - 2);
 
-      // And back to the store: KOMOJU's card session ends first.
       await frame.getByLabel("Convenience store").check();
       expect(await frame.getByLabel("Email address").inputValue()).toBe(
         "mio@example.test",
@@ -71,12 +64,9 @@ inEachBrowser("the payment frame", (browser, engine) => {
       await frame.getByText("R0000000002").waitFor();
       expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
 
-      // She closes the dialog. The payment waits, and the page knows it.
       await frame.getByRole("button", { name: "Done" }).click();
       expect(await result(page)).toEqual({ kind: "pending" });
 
-      // She opens it again after a reload and sees the same voucher. Then she
-      // pays at the store, and the open frame shows it.
       await page.reload();
       await openPage(page);
       await pay(page, mio);
@@ -111,7 +101,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       });
       const frame = frameOf(page);
       await frame.getByLabel("Bank transfer").check();
-      // The page gave what it knows; Rin gives the rest.
       expect(await frame.getByLabel("Phone number").inputValue()).toBe(
         "+81312345678",
       );
@@ -131,7 +120,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       await page.keyboard.press("Escape");
       expect(await result(page)).toEqual({ kind: "pending" });
 
-      // Sora pays with PayPay in another tab, and comes back.
       const sora = await buyerCheckout(cafe, "sora", 1, pickup);
       await pay(page, sora);
       await frame.getByLabel("PayPay").check();
@@ -152,7 +140,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       const payment = cafe.komoju.paymentsOf(waiting.paymentAttemptId)[0];
       if (payment === undefined) throw new Error("No payment");
       cafe.komoju.capture(payment.id);
-      // The notification is late: the frame's own question places the order.
       await app.goto(
         `${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/return?session_id=x`,
       );
@@ -164,7 +151,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       await frame.getByRole("button", { name: "Done" }).click();
       expect(await result(page)).toMatchObject({ kind: "paid" });
 
-      // Tae's app refuses the payment: she can take another method.
       const tae = await buyerCheckout(cafe, "tae", 1, pickup);
       await pay(page, tae);
       await frame.getByLabel("PayPay").check();
@@ -200,7 +186,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
       const button = frame.getByRole("button", { name: /^Pay/u });
       await card.fill("4242");
       await button.click();
-      // The fields show what is missing; nothing was paid.
       await until(
         "the button is on again",
         async () => !(await button.isDisabled()),
@@ -221,9 +206,7 @@ inEachBrowser("the payment frame", (browser, engine) => {
             }
           ).fakeKomoju,
       );
-      // No error reporter of another company loads.
       expect(seen.reporting).toBe(false);
-      // One press is one submit: the fields do not take over a second one.
       expect(seen.submits).toBe(2);
       const theme = new URL(String(seen.attributes[0]?.theme));
       expect(theme.origin).toBe("https://checkout.test");
@@ -236,7 +219,6 @@ inEachBrowser("the payment frame", (browser, engine) => {
             call.path === "/assets/komoju-theme.css" && call.status === 200,
         ),
       ).toBe(true);
-      // The notification is late, and the frame loads its return page.
       shop.settings.notify = false;
       await card.fill(CARD.good);
       await button.click();

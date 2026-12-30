@@ -3,13 +3,6 @@ import type { PointOfSaleConfiguration } from "@kiji-kinetics/commerce-contracts
 
 import type { CommerceDatabase } from "./database.ts";
 
-/**
- * Read the published policy a counter currently sells under.
- *
- * A counter resolves its own policy from its Pantry location. It never consults
- * an online storefront, so an in-person sale does not depend on an online
- * configuration it makes no use of.
- */
 export function readPublishedPointOfSaleConfiguration(
   database: CommerceDatabase,
   merchantId: string,
@@ -27,12 +20,6 @@ export function readPublishedPointOfSaleConfiguration(
     : parsePointOfSaleConfiguration(JSON.parse(row.configurationJson));
 }
 
-/**
- * The exact configuration revision a Checkout pinned at its location.
- *
- * Placement and recovery read this rather than the currently published
- * revision, so republishing the counter policy cannot move an accepted sale.
- */
 export function readPointOfSaleConfigurationForCheckout(
   database: CommerceDatabase,
   merchantId: string,
@@ -55,13 +42,6 @@ export function readPointOfSaleConfigurationForCheckout(
     : parsePointOfSaleConfiguration(JSON.parse(row.configurationJson));
 }
 
-/**
- * Publish a counter policy revision.
- *
- * Publishing retires the location's previous published revision in the same
- * step. Accepted sales keep pointing at the revision they pinned, so this only
- * affects new work.
- */
 export function publishPointOfSaleConfiguration(
   database: CommerceDatabase,
   merchantId: string,

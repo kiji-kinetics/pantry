@@ -188,12 +188,6 @@ export function settleCaseOutput(
   return { ok: true, value: { kind: "settled", output: settled } };
 }
 
-/**
- * Records that the exit check stopped an output and a person decides
- * (Refactor 15, refactor 2). After this, no resume path sends the output; the
- * person's decision settles or drops it. A repeated call with the same
- * request changes nothing.
- */
 export function holdCaseOutputLifecycle(
   sql: SqlStorage,
   input: Readonly<{ outputId: string; requestId: string; heldAt: number }>,
@@ -216,10 +210,6 @@ export function holdCaseOutputLifecycle(
   return moved.ok ? { ok: true, value: { kind: "held" } } : moved;
 }
 
-/**
- * Records that the provider refused an output's delivery for good, so that
- * no later trigger tries it again and fails on it.
- */
 export function rejectCaseOutputLifecycle(
   sql: SqlStorage,
   input: Readonly<{ outputId: string; reason: string; rejectedAt: number }>,
@@ -244,7 +234,6 @@ export function rejectCaseOutputLifecycle(
   return moved.ok ? { ok: true, value: { kind: "rejected" } } : moved;
 }
 
-/** The one write of a Case output's move, checked against its machine. */
 function moveCaseOutput(
   sql: SqlStorage,
   outputId: string,
@@ -376,7 +365,6 @@ const PENDING_OUTPUT_AGE = `FROM case_output AS output
     ON entry.entry_id = json_extract(output.lifecycle_json, '$.output.entryId')
   WHERE json_extract(output.lifecycle_json, '$.kind') = 'pending'`;
 
-/** When the oldest pending answer of the Case passes its delivery time. */
 export function nextUndeliveredOutputAt(sql: SqlStorage): number | null {
   const row = sql
     .exec<{ at: number | null }>(
@@ -386,11 +374,6 @@ export function nextUndeliveredOutputAt(sql: SqlStorage): number | null {
   return row?.at == null ? null : row.at + UNDELIVERED_OUTPUT_TTL_MS;
 }
 
-/**
- * Drops each pending answer that waited longer than its delivery time. It
- * writes no journal note: no person decided, and the conversation already
- * showed that the request failed. Returns the dropped output ids.
- */
 export function dropUndeliveredOutputs(
   sql: SqlStorage,
   now: number,

@@ -6,10 +6,6 @@ import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 
-/**
- * The shop's opening hours (Plan 102): read them, or replace them. The same
- * hours again write nothing and answer `unchanged`.
- */
 export async function shopHoursRoute(
   ctx: HttpRouteContext,
   request: Request,

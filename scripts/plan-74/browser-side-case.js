@@ -1,14 +1,4 @@
 async (page) => {
-  // A side Case in a browser, against a local Worker with its own D1 (Plan 74).
-  //
-  // The owner asks a chat a question. While the agent answers, it proposes
-  // separate work; the chat shows a card and nothing starts. The owner starts
-  // it from the card. The new chat shows under the source chat in the
-  // sidebar, runs with the brief as its first message and no turn of the
-  // source chat, and links back to the source chat. The card then says that
-  // the side Case started.
-  //
-  // Setup: POST /test/setup. The model provider is simulated.
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const QUESTION = "How many croissant orders came in today?";
@@ -53,7 +43,6 @@ async (page) => {
       if (!session.ok()) throw new Error("Session failed for Owner");
       const owner = await session.json();
       await page.setViewportSize({ width: 1280, height: 860 });
-      // A named user keeps the preview from writing its own CSRF cookie.
       await page.goto(
         `${PORTAL}/chat-preview.html?organisation=${this.fixtures.organisationId}&preferenceUser=${owner.userId}`,
       );
@@ -63,7 +52,6 @@ async (page) => {
         .click();
       await page.getByRole("tab", { name: "Chats", exact: true }).waitFor();
 
-      // 1. The agent proposes a side Case while it answers. Nothing starts.
       const composer = page.getByPlaceholder(/^Ask anything/u);
       await composer.fill(QUESTION);
       await composer.press("Enter");
@@ -94,7 +82,6 @@ async (page) => {
       );
       await this.capture("01-card-proposed");
 
-      // 2. The owner starts it. The card links to the new chat.
       await card
         .getByRole("button", { name: "Start in a subthread", exact: true })
         .click();
@@ -107,7 +94,6 @@ async (page) => {
         ),
       );
 
-      // 3. The sidebar shows the new chat one level in, under its source.
       await page
         .locator('.chat-organizer-row[data-side-case="true"]', {
           hasText: TITLE,
@@ -129,7 +115,6 @@ async (page) => {
       );
       await this.capture("02-started-and-nested");
 
-      // 4. The side Case runs with the brief and links back to its source.
       await open.click();
       await page
         .getByText(SIDE_ANSWER, { exact: true })
@@ -156,7 +141,6 @@ async (page) => {
       );
       await this.capture("03-side-case-chat");
 
-      // 5. Back in the source chat, the card says Started.
       await back.click();
       const again = page.getByRole("article", { name: TITLE, exact: true });
       await again

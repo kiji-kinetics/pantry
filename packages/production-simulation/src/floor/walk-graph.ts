@@ -9,13 +9,6 @@ import {
 } from "./appliance-catalogue.ts";
 import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "./bakery-room.ts";
 
-/**
- * Plan 107 (Phase 2): Generic obstacle-aware shortest-path walk-graph solver
- * over any tenant `FloorLayoutDocument`, replacing the fixed 9 `SHIFT_LOCATIONS`.
- *
- * Also builds starter `FloorLayoutDocument` templates from the built-in Tokyo rooms.
- */
-
 type WalkSpeedPreset = "standard" | "brisk" | "congested-aisle";
 
 const WALK_SPEED_MPS: Readonly<Record<WalkSpeedPreset, number>> = {
@@ -28,10 +21,6 @@ const CELL_SIZE_M = 0.2;
 const CLEARANCE_M = 0.08;
 const SQRT2 = Math.SQRT2;
 
-/**
- * Creates a starter `FloorLayoutDocument` from one of the built-in Tokyo rooms
- * (offered as optional templates in Phase 2).
- */
 export function starterFloorLayoutFromRoom(
   roomId: BakeryFloorPlanId,
   locationId: string,
@@ -188,12 +177,6 @@ type WalkGraphResult = Readonly<{
   distancesMeters: Readonly<Record<string, number>>;
 }>;
 
-/**
- * Computes complete directed `TravelRoute[]` between every pair of placed
- * equipment stations in `layout` using 8-connected shortest-path routing over
- * the room's walkable floor grid. Falls back to 1.25x Manhattan distance if
- * a station's handoff point is boxed in so compilation stays total.
- */
 export function solveFloorWalkGraph(
   layout: FloorLayoutDocument,
   walkSpeedPreset: WalkSpeedPreset = "standard",
@@ -216,7 +199,6 @@ export function solveFloorWalkGraph(
   const interiorWalls = layout.walls.filter((w) => !w.exterior);
   const roomPolygon = layout.polygon;
 
-  // Build walkability grid (1 = blocked, 0 = walkable).
   const blocked = new Uint8Array(cols * rows);
   for (let r = 0; r < rows; r += 1) {
     const cz = -halfD + (r + 0.5) * stepZ;
@@ -260,7 +242,6 @@ export function solveFloorWalkGraph(
     return [c, r];
   }
 
-  // Locate nearest walkable cell to each station's rotated handoff point.
   const stationCells = layout.equipment.map((eq) => {
     const [hx, hz] = rotatedHandoff(eq);
     const clampedX = Math.max(-halfW + 0.05, Math.min(halfW - 0.05, hx));
@@ -302,7 +283,6 @@ export function solveFloorWalkGraph(
     [-1, 1, Math.hypot(stepX, stepZ)],
     [-1, -1, Math.hypot(stepX, stepZ)],
   ];
-  // Avoid unused constant warning while documenting diagonal metric.
   void SQRT2;
 
   const totalCells = cols * rows;
@@ -310,7 +290,6 @@ export function solveFloorWalkGraph(
   const distancesMeters: Record<string, number> = {};
 
   for (const from of stationCells) {
-    // Dijkstra over small room grid (typically <= 30x25 = 750 cells).
     const dist = new Float64Array(totalCells);
     dist.fill(Infinity);
     const visited = new Uint8Array(totalCells);
@@ -318,7 +297,6 @@ export function solveFloorWalkGraph(
     const heap: number[] = [from.cellIdx];
 
     while (heap.length > 0) {
-      // Pop smallest-distance cell from open set.
       let bestPos = 0;
       let bestD = dist[heap[0]!]!;
       for (let i = 1; i < heap.length; i += 1) {

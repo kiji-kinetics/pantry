@@ -1,19 +1,3 @@
-// Plan 113 proof 7: the year end of the books through the Portal chat agent.
-// A company has a first business year of three months that ended with last
-// month. Its computer of ¥350,000 is on 消耗品費 with no asset. An admin asks
-// the agent for the year: the answer has the statements, the check that
-// names the computer with its rule and the source of the rule, and the
-// months that keep the year open. The agent proposes the computer as an
-// asset in three equal years, which the law does not allow at that cost: the
-// refusal names the allowed rules with the write-off of the first year of
-// each. The agent proposes the small-company rule; the card adds nothing
-// until the admin confirms it, and an operator cannot. The year close is
-// refused while a month is open. The admin closes the months on the Books
-// page. The agent's close is refused again while the admin did not accept
-// the bank balance that has no proof; with the admin's answer, the card
-// carries the figures of the statements, an operator cannot confirm it, and
-// the admin's confirmation closes the year. An operator's agent has no tool
-// of the year, and with the capability its read refuses the operator.
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
 import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
@@ -68,8 +52,6 @@ it(
     const third = ledgerPreviousMonth(thisMonth);
     const second = ledgerPreviousMonth(third);
     const first = ledgerPreviousMonth(second);
-    // The business year starts with this month: the year before it ended
-    // with last month, and the books hold its last three months.
     const year = `${Number(thisMonth.slice(0, 4)) - 1}-${thisMonth.slice(5)}`;
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
@@ -109,7 +91,6 @@ it(
       return entryId(posted.body);
     };
     const bank = "ordinary_deposits";
-    // The computer went to 消耗品費 with its receipt.
     const computerEntry = await entry(
       `${first}-10`,
       "パソコン",
@@ -122,9 +103,6 @@ it(
     await entry(`${third}-28`, "家賃", "rent", bank, 600_000);
     const netIncome = 2_000_000 - 700_000 - 600_000 - 350_000;
 
-    // 1. The admin asks the agent for the year. The answer has the figures
-    //    of the statements, the purchase with no asset with its rule and
-    //    the source of the rule, and the open months, which block the close.
     const yearArgs = { view: "year", year };
     const reads = installScriptedModel({
       READYEAR: {
@@ -172,8 +150,6 @@ it(
     );
     expect(expenseRule?.sources.join(" ")).toContain("https://");
 
-    // The agent reads the corporate return of the year as the Returns sheet
-    // shows it: the boxes that are not 0, each with its number on the form.
     const returns = installScriptedModel({
       READRETURN: {
         tool: "books_year_read",
@@ -201,10 +177,6 @@ it(
         .some((box) => box.amount === 0),
     ).toBe(false);
 
-    // 2. Three equal years are for an asset under ¥200,000: the agent's
-    //    first proposal is refused with the rules that the law allows for
-    //    this computer and the write-off of the first year of each (a year
-    //    of three months). No card and no asset.
     const computer = {
       name: "パソコン",
       classCode: "tool_computer",
@@ -238,9 +210,6 @@ it(
     expect(badRule).not.toContain("operation_staged");
     expect((await assetsView(fixture, admin, year)).assets).toEqual([]);
 
-    // 3. The agent proposes the rule that the admin chose. The card names
-    //    the asset, the rule and the write-off of the first year; it adds
-    //    nothing until the admin confirms it, and an operator cannot.
     const assetChat = await scriptedChat(fixture, admin, "ADDASSET");
     expect(lastScriptedOutput(assets, "ADDASSET")).toContain(
       "operation_staged",
@@ -271,7 +240,6 @@ it(
             en: `¥350,000 in the business year ${year}`,
           }),
         }),
-        // The card shows the other ways of the law with their yen effect.
         expect.objectContaining({
           label: expect.objectContaining({
             en: "Other rule: Declining balance (定率法)",
@@ -307,12 +275,10 @@ it(
       },
     ]);
     expect(sheet.smallAssetTotal).toBe(350_000);
-    // The purchase has its asset now: the check of the year names it no more.
     expect((await yearView(fixture, admin, year)).checks).not.toContainEqual(
       expect.objectContaining({ check: "asset_limits" }),
     );
 
-    // 4. The agent cannot stage the close while a month is open.
     const early = installScriptedModel({
       EARLYCLOSE: {
         tool: "books_year_close",
@@ -326,8 +292,6 @@ it(
     expect(earlyAnswer).toContain(`months_open:${third}`);
     expect(earlyAnswer).not.toContain("operation_staged");
 
-    // 5. The admin closes the three months on the Books page. The close of
-    //    the last month posts the write-off of the computer.
     for (const month of [first, second, third]) {
       const closed = await books(
         fixture,
@@ -347,20 +311,11 @@ it(
     }
     const ready = await yearView(fixture, admin, year);
     expect(ready.checks.filter((each) => each.blocking)).toEqual([]);
-    // What is left is for the admin to decide: the bank balance has no
-    // proof in the close of the last month.
     const toAccept = ready.checks.map(booksYearCheckKey);
     expect(toAccept).toContain("unproved_balances:ordinary_deposits");
-    // The close of the last month also posted the taxes of the year, on
-    // an income of 350,000 in three months: corporate tax 52,500 (15%),
-    // local corporate tax 5,300, inhabitant tax 3,600 and 17,500 per
-    // capita, business tax 12,200 and special business tax 4,500.
     const afterTax = netIncome - 95_600;
     expect(ready.statements.netIncome).toBe(afterTax);
 
-    // 6. The agent stages no close while the admin did not accept that
-    //    item; with the admin's answer, it stages the card with the figures
-    //    of the statements.
     const closes = installScriptedModel({
       OPENITEMS: {
         tool: "books_year_close",
@@ -389,7 +344,6 @@ it(
     );
     const [closeCard] = await waitingOperations(fixture, admin);
     if (closeCard === undefined) throw new Error("No card waits for the admin");
-    // A close never opens again: the card is of level 3.
     expect(closeCard).toMatchObject({
       operation: "books_year.close",
       level: 3,
@@ -408,8 +362,6 @@ it(
     });
     expect((await yearView(fixture, admin, year)).year.state).toBe("open");
 
-    // 7. An operator cannot answer the card; the admin's answer closes the
-    //    year with the figures of the card.
     expect(
       (await decideOperation(fixture, operator, closeCard, "allow")).status,
     ).toBe(404);
@@ -434,7 +386,6 @@ it(
       },
     });
 
-    // 8. A second close of the year is refused: it is closed already.
     const again = installScriptedModel({
       CLOSEAGAIN: {
         tool: "books_year_close",
@@ -453,10 +404,6 @@ it(
     );
     expect(await waitingOperations(fixture, admin)).toEqual([]);
 
-    // 9. An operator asks the agent for the year from the Register page.
-    //    The agent has no tool of the year: the chat waits for a permission.
-    //    The owner allows the capability, and the operator asks again: the
-    //    read still refuses the operator, and the model gets no figure.
     const staff = installScriptedModel({
       STAFFYEAR: {
         tool: "books_year_read",
@@ -539,7 +486,6 @@ it(
   },
 );
 
-/** The words of a refused call, which the model receives as JSON inside JSON. */
 function refusal(raw: string): string {
   const message = JSON.parse(JSON.parse(raw) as string) as {
     output: string;

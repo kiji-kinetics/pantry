@@ -1,5 +1,3 @@
-// Run through browser-acceptance.mjs. This journey uses the real room controls,
-// scene, collision solver and persisted preferences. No service fake supplies outcomes.
 function captureStoreUpdate(frame) {
   const probe = window.storeLayoutProbe;
   probe.scene = this;
@@ -150,7 +148,6 @@ function observeTextureDisposal(event) {
 
 function watchShellTextures() {
   const { scene } = window.storeLayoutProbe;
-  // The scene draws on demand, and a texture counts only after its first draw.
   scene.host.drawNow();
   const textures = new Set();
   for (const object of scene.customFloorShell.root.getObjectsByProperty(
@@ -487,7 +484,6 @@ async function verifyStoreLayoutBrowser(page) {
       )
     );
   });
-  // The serving aisle must stay clear while each station accesses cold storage.
   const fridgePanels = await page.evaluate(readDukePanels);
   for (const name of ["Ingredient fridge", "Dough fridge", "Milk fridge"]) {
     await toggleColdStorage(page, name);

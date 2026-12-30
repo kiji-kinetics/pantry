@@ -3,12 +3,6 @@ import type { CostUnit } from "@kiji-kinetics/kitchen-control-api";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import type { EntryUnits } from "./recipe-draft";
 
-/*
- * The entry unit of each recipe line, kept on this device. The engine keeps a
- * quantity in the base unit of its item, so the choice between g and kg is
- * how a person reads the sheet, not a part of the recipe.
- */
-
 function storageKey(organisationId: string): string {
   return `pantry:recipe-entry-units:${organisationId}`;
 }
@@ -32,14 +26,11 @@ export function readEntryUnits(organisationId: string): EntryUnits {
   }
 }
 
-/** Keeps the choices; a browser that refuses storage keeps them for the visit. */
 export function writeEntryUnits(
   organisationId: string,
   units: EntryUnits,
 ): void {
   try {
     localStorage.setItem(storageKey(organisationId), JSON.stringify(units));
-  } catch {
-    // The choice still holds until the page closes.
-  }
+  } catch {}
 }

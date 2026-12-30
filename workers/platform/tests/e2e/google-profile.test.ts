@@ -1,17 +1,3 @@
-// The shop's Google Business Profile on the Menu Designer page (Plan 105, phases 0
-// and 1). The shop is open Monday to Saturday, 08:00 to 18:00, by its saved
-// opening hours (Plan 102); the café menu serves only at lunch, and those
-// serving hours do not compare. The shop has two special days ahead. Before
-// Google approves Kiji's access, the page gives the values to set by hand.
-// Then an admin signs in with Google. Google first refuses the API for the
-// project, then answers with two locations. The admin chooses the shop, and
-// the page shows each difference: the hours of two days, one special day that
-// Google lacks (an old special day on Google does not count) and a missing
-// order link. A second open within the hour asks Google nothing. The chat agent reads the
-// same differences. A viewer is refused. After the owner corrects the
-// profile on Google, the page shows no difference. Pantry sends no change to
-// Google at any step. The fake Google only records and answers; product code
-// makes each outcome.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { expect, it } from "vitest";
@@ -50,11 +36,8 @@ const CALLBACK = "/v1/control/providers/google_business_profile/callback";
 const WEEKDAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
 const HOUR_MS = 60 * 60 * 1_000;
 const TODAY = shopLocalTime("Asia/Tokyo", Date.now()).date;
-/** A special day that Google still has from the past: it does not compare. */
 const PAST_ON_GOOGLE = addShopDays(TODAY, -3);
-/** A closed day on both sides. */
 const NEW_YEAR = addShopDays(TODAY, 26);
-/** A closed day that only Pantry has at first. */
 const TRAINING = addShopDays(TODAY, 9);
 
 type GoogleDate = Readonly<{ year: number; month: number; day: number }>;
@@ -80,7 +63,6 @@ function period(day: string, opens: number, closes: number): GooglePeriod {
   };
 }
 
-/** What the fake Google holds, and each request that reached it. */
 type FakeGoogle = {
   approved: boolean;
   accountsWait: Promise<void> | null;
@@ -178,7 +160,6 @@ function installFakeGoogle(): FakeGoogle {
           locations: [
             {
               name: "locations/222",
-              // The same name as Pantry's, in another case and spacing.
               title: "MEMORY  journeys",
               websiteUri: google.shopWebsite,
               regularHours: { periods: google.shopPeriods },
@@ -319,7 +300,6 @@ it(
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       return parseGoogleProfilePage(answer.body);
     };
-    /** One hour passes for the saved profile: the test has no other clock. */
     const anHourPasses = async (): Promise<void> => {
       await organisationDatabase(fixture.organisationId)
         .prepare(
@@ -329,8 +309,6 @@ it(
         .run();
     };
 
-    // 1. Phase 0: Google has not approved Kiji, so this deployment has no
-    //    Google sign-in. The page gives the values to set by hand.
     const menuPage = await send(owner, `${orgPath}/commerce/menu-publication`);
     const orderPageUrl = isRecord(menuPage.body) ? menuPage.body.shopUrl : null;
     expect(typeof orderPageUrl).toBe("string");
@@ -364,8 +342,6 @@ it(
       body: { error: "google_profile_not_configured" },
     });
 
-    // 2. Google approves the OAuth client. A viewer has no page, and staff
-    //    cannot sign in.
     setEnv("GOOGLE_PROFILE_OAUTH_CLIENT_ID", "kiji-profile-client");
     setEnv("GOOGLE_PROFILE_OAUTH_CLIENT_SECRET", "kiji-profile-secret");
     const viewerPage = await send(viewer, profilePath);
@@ -379,8 +355,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 3. A sign-in that the person refuses on Google's page ends with no
-    //    connection, and its return address stays inside the Portal.
     const refusedStart = await send(admin, `${profilePath}/start`, "POST", {
       returnPath: "//evil.example/portal",
     });
@@ -397,8 +371,6 @@ it(
     );
     expect((await readPage(admin)).state).toBe("not_connected");
 
-    // 4. The admin signs in. The request to Google asks for the profile
-    //    scope, and the code exchange proves the PKCE pair.
     const started = await send(admin, `${profilePath}/start`, "POST", {
       returnPath: RETURN_PATH,
     });
@@ -442,14 +414,11 @@ it(
       ),
     );
     expect(challenge).toBe(consent.searchParams.get("code_challenge"));
-    // A state works one time.
     expect(await callback(query)).toBe(
       "https://localhost/portal?google_profile=google_profile_state_invalid",
     );
     expect(google.tokenForms).toHaveLength(1);
 
-    // 5. Google refuses the API for Kiji's project: the page waits, and it
-    //    asks again only after an hour.
     const waiting = await readPage(admin);
     expect(waiting).toMatchObject({
       state: "waiting_for_google",
@@ -460,8 +429,6 @@ it(
     expect((await readPage(staff)).state).toBe("waiting_for_google");
     expect(google.requests).toHaveLength(requestsWhileWaiting);
 
-    // 6. Google approves the API. The account manages two locations, so the
-    //    admin chooses the shop.
     google.approved = true;
     await anHourPasses();
     const choice = await readPage(admin);
@@ -510,9 +477,6 @@ it(
     slowGoogle.resolve();
     expect((await slowRead).state).toBe("choose_location");
 
-    // 7. The page shows the profile and each difference: Saturday and Sunday
-    //    differ, and the profile does not have the order page. The names are
-    //    the same name.
     const differing = await readPage(staff);
     const expectedDifferences = [
       {
@@ -554,15 +518,12 @@ it(
     });
     expect(differing.differences).toEqual(expectedDifferences);
 
-    // 8. A second open within the hour asks Google nothing.
     const requestsAfterRead = google.requests.length;
     const again = await readPage(owner);
     expect(again.differences).toEqual(expectedDifferences);
     expect(again.readAt).toBe(differing.readAt);
     expect(google.requests).toHaveLength(requestsAfterRead);
 
-    // 9. The chat agent reads the same differences for the owner, also
-    //    without a request to Google. A viewer has no Portal chat.
     const journey = { outputs: {}, offered: new Set<string>() };
     network.use(
       http.post(
@@ -591,9 +552,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 10. The owner corrects the profile on Google by hand, the special day
-    //     too. After an hour the page reads Google one time and shows no
-    //     difference.
     google.shopPeriods = [
       ...WEEKDAYS.map((day) => period(day, 8, 18)),
       period("SATURDAY", 8, 18),
@@ -638,8 +596,6 @@ it(
     });
     expect(await readPage(owner)).toEqual(newerRead);
 
-    // 11. Google stops the sign-in. The page asks for a new one and reads no
-    //     profile until then.
     google.signInAccepted = false;
     await anHourPasses();
     expect(await readPage(admin)).toMatchObject({
@@ -652,8 +608,6 @@ it(
     expect((await readPage(admin)).state).toBe("reconnect");
     expect(google.requests).toHaveLength(requestsWhenRefused);
 
-    // 12. An admin disconnects: Kiji's access at Google ends, and the page
-    //     is not connected. Staff cannot disconnect.
     expect((await send(staff, profilePath, "DELETE", {})).body).toMatchObject({
       error: "organisation_role_insufficient",
     });
@@ -665,8 +619,6 @@ it(
       profile: null,
     });
 
-    // Pantry sent no change to Google: each request is a read of the three
-    // profile APIs or a call of the OAuth endpoints.
     const kinds = [...new Set(google.requests)].sort();
     expect(kinds).toEqual([
       "GET mybusinessaccountmanagement.googleapis.com/v1/accounts",

@@ -36,7 +36,6 @@ it(
   permissionRequestJourney,
 );
 
-/** Stands in for the link-fetch Actor and records each link it reads. */
 class RecordingLinkFetch {
   readonly fetched: string[] = [];
 
@@ -58,10 +57,6 @@ class RecordingLinkFetch {
   }
 }
 
-/**
- * Asks for the documentation until its request holds the page, then answers.
- * Each call is one model step, so the count shows what a resume costs.
- */
 class ReadingModel {
   readonly calls: { conversationId: ConversationId; sawPage: boolean }[] = [];
   conversationId: ConversationId | null = null;
@@ -77,7 +72,6 @@ class ReadingModel {
     const conversationId = this.conversationId;
     if (conversationId === null) throw new Error("No conversation is active");
     const sent = await request.clone().text();
-    // The Case Actor of the conversation reads the documentation.
     await runInDurableObject(
       await conversationCase(this.person, conversationId),
       bindLinkFetch.bind(null, this.linkFetch),
@@ -112,7 +106,6 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
   );
   await setCapabilityMode(author, "disabled");
 
-  // A denial stops the run. The link is never read.
   const denied = newConversationId();
   model.conversationId = denied;
   const deniedRequest = await pausedRun(author, denied, route, paths.chat);
@@ -130,7 +123,6 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
     kind: "run_cancelled",
     text: "Permission denied. The response stopped.",
   });
-  // The same denial again returns the saved result.
   const deniedAgain = await decide(
     author,
     paths.chat,
@@ -142,12 +134,10 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
   expect(linkFetch.fetched).toEqual([]);
   expect(model.callsFor(denied)).toBe(1);
 
-  // An allowed request continues the same request under the new policy.
   const allowed = newConversationId();
   model.conversationId = allowed;
   const allowedRequest = await pausedRun(author, allowed, route, paths.chat);
 
-  // A new message waits for the answer to the request.
   const blocked = await postJson(author, paths.chat, {
     kind: "message",
     conversationId: allowed,
@@ -158,7 +148,6 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
   });
   expect(blocked.body).toMatchObject({ error: "chat_permission_pending" });
 
-  // A resume before the capability is on costs no model step.
   const early = await decide(
     author,
     paths.chat,
@@ -201,7 +190,6 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
     "request_chat_permission_blocked",
   );
   expect(linkFetch.fetched).toEqual([DOCUMENTATION]);
-  // The denied step ran again, read the page, and the model then answered.
   expect(model.calls.filter((call) => call.conversationId === allowed)).toEqual(
     [
       { conversationId: allowed, sawPage: false },
@@ -231,10 +219,6 @@ async function permissionRequestJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Sends the message, waits for the pause, and checks the request in the
- * public state that the Portal reads. Returns the request ID.
- */
 async function pausedRun(
   person: Member,
   conversationId: ConversationId,
@@ -303,7 +287,6 @@ function decide(
   );
 }
 
-/** Changes the capability through the Access route, as the Portal does. */
 async function setCapabilityMode(
   person: Member,
   mode: "enabled" | "disabled",

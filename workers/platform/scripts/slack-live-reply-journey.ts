@@ -1,24 +1,3 @@
-/**
- * Live Slack reply journey.
- *
- * The E2E journeys answer Slack and the model with fakes. This journey proves
- * the integration that the fakes cannot: a person mentions the deployed Pantry
- * app in a real channel, Slack delivers the event, the pinned model route
- * answers, and exactly one reply appears in the thread.
- *
- * It posts one root message as a human user, because Pantry ignores messages
- * that a bot writes. It waits for the app's reply that contains a fresh nonce,
- * then waits a quiet period and checks that no second app message arrived. It
- * writes an evidence file with the timestamps and the reply text.
- *
- * It refuses to run without real credentials. There is no simulated fallback.
- *
- *   SLACK_LIVE_USER_TOKEN=xoxp-... \
- *   SLACK_LIVE_CHANNEL=C0123456789 \
- *   SLACK_APP_USER_ID=U0PANTRYBOT \
- *   pnpm --filter @kiji-kinetics/platform slack:live-reply
- */
-
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { isRecord, sleep } from "@kiji-kinetics/std";
@@ -109,7 +88,6 @@ function readConfig(): Config {
   };
 }
 
-/** A streamed answer is one message that grows, so wait for the nonce. */
 async function awaitReply(
   config: Config,
   threadTs: string,

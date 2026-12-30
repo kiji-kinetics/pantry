@@ -15,19 +15,12 @@ import {
   specialDaysFrom,
 } from "./week-draft";
 
-/**
- * The special days of the Hours & roster page (Plan 102), from today on.
- * Days in a row with the same hours and reason are one line. One form adds a
- * day or a period, closed or with other hours.
- */
 export function SpecialDays(
   props: Readonly<{
     hours: ShopHours;
     today: string;
-    /** Shows the week of a date. */
     openDay: (date: string) => void;
     edit: (next: ShopHours) => void;
-    /** Says that a special day went, with a way back. */
     removed: () => void;
   }>,
 ): React.ReactNode {
@@ -121,7 +114,6 @@ export function SpecialDays(
   );
 }
 
-/** One day or a period, closed or with other hours, and its reason. */
 function SpecialDayForm(
   props: Readonly<{
     today: string;

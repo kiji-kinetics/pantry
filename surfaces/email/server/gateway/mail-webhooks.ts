@@ -18,12 +18,6 @@ import {
   traceWarn,
 } from "@kiji-kinetics/kernel/observability";
 
-/**
- * Gmail Pub/Sub push boundary. The push token is verified against Google's
- * JWKS with the configured audience and service-account identity; the
- * envelope is a droppable hint, so unroutable payloads acknowledge with 200
- * and only durable-queue failures ask Pub/Sub to retry.
- */
 export async function handleEmailGoogleWebhook(
   request: Request,
   env: Env,

@@ -181,11 +181,6 @@ async function handleCounterSaleCollection(
   return finishMutation(request, started, { ok: true, collection: collected.value });
 }
 
-/**
- * The Register's callback page sends the Square Point of Sale app's answer
- * here (Plan 90 Phase 3B). Commerce reads the payment from Square before it
- * places the order, so the answer is only a hint.
- */
 async function handleCounterSaleHandoffResult(
   request: Request,
   env: Env,

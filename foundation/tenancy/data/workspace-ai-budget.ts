@@ -211,8 +211,6 @@ export async function settleWorkspaceAiBudget(
     activation: "active" as const,
   };
   const session = input.scope.database.withSession("first-primary");
-  // Receipt and audit writes depend on the fenced activation in this batch.
-  // A later SQL failure rolls back all three writes, leaving activation pending.
   const results = await session.batch([
     session
       .prepare(

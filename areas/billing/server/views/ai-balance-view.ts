@@ -3,7 +3,6 @@ import { isoTimeOrNull } from "@kiji-kinetics/operations/read";
 import { minorOf } from "../prices/charge";
 import type { AiWallet } from "../wallet/wallet-store";
 
-/** The balance as the page, the agent and the staff route give it. */
 export function aiBalanceView(wallet: AiWallet | null) {
   return {
     balance:

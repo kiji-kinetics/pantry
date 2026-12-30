@@ -95,7 +95,6 @@ export type PreparedHarnessCheckpoint = {
   readonly payload: ArrayBuffer;
 };
 
-/** Validates the budget projection before a checkpoint crosses the R2 boundary. */
 export async function validateCheckpointBudgetBinding(input: {
   readonly checkpoint: Pick<
     CanonicalHarnessCheckpointInput,
@@ -226,11 +225,6 @@ export async function uploadHarnessCheckpoint(input: {
   readonly bucket: R2Bucket;
   readonly root: SecretsStoreSecret;
   readonly publication: Variant<HarnessCheckpointPublication, "upload_pending">;
-  /**
-   * "first" when the caller accepted this checkpoint in the same call, so no
-   * earlier attempt can have stored it. "resumed" when an earlier attempt may
-   * have: the archive is then read before anything is sealed or written.
-   */
   readonly attempt: "first" | "resumed";
 }): Promise<Result<HarnessCheckpointRecord, CanonicalHarnessCheckpointError>> {
   const saved = readHarnessCheckpointPublication(
@@ -254,26 +248,10 @@ export async function uploadHarnessCheckpoint(input: {
   return { ok: true, value: record };
 }
 
-/**
- * A checkpoint's payload, read and compared with the checkpoint's digest.
- * Reading it judges nothing: whether the Session may restore the checkpoint is
- * decided by `loadCanonicalHarnessCheckpoint`. It never rejects.
- */
 export type CanonicalHarnessCheckpointPayload = Promise<
   Result<ArrayBuffer, CanonicalHarnessCheckpointError>
 >;
 
-/**
- * Start reading a checkpoint's payload. A Session calls this as soon as it
- * knows which checkpoint its turn restores, beside the reads that decide
- * whether the turn may start. The payload is used only through
- * `loadCanonicalHarnessCheckpoint`, after those decisions.
- *
- * The Session keeps the payload of its latest checkpoint, so the read is
- * local. The archive is read when the Session keeps no copy: after a
- * relocation, or for a checkpoint that was published before the Session kept
- * one.
- */
 export async function readCheckpointPayloadForRestore(input: {
   sql: SqlStorage;
   bucket: R2Bucket;
@@ -297,11 +275,6 @@ export async function readCheckpointPayloadForRestore(input: {
   return payload;
 }
 
-/**
- * The Session's own copy of a checkpoint's payload, or null when the Session
- * keeps none that matches the checkpoint's digest. The SQL read runs before
- * the first wait, so it runs when the caller starts the read.
- */
 async function readRetainedCheckpointPayload(input: {
   sql: SqlStorage;
   checkpoint: HarnessCheckpointRecord;
@@ -319,7 +292,6 @@ async function readRetainedCheckpointPayload(input: {
   } catch (error) {
     rejection = errorMessage(error);
   }
-  // The archive holds a sealed copy with the same digest.
   traceWarn("session.checkpoint_retained_payload_rejected", {
     requestId: newRequestId(),
     organisation_id: input.checkpoint.session.organisationId,
@@ -329,7 +301,6 @@ async function readRetainedCheckpointPayload(input: {
   return null;
 }
 
-/** The payload of a checkpoint, read from its archive object and opened. */
 async function readArchivedCheckpointPayload(input: {
   bucket: R2Bucket;
   root: SecretsStoreSecret;
@@ -370,7 +341,6 @@ export async function loadCanonicalHarnessCheckpoint(input: {
   checkpoint: HarnessCheckpointRecord;
   manifest: EmbeddedHarnessManifest;
   sql: SqlStorage;
-  /** A read of this checkpoint's payload that was started earlier. */
   payload?: CanonicalHarnessCheckpointPayload;
 }): Promise<Result<ArrayBuffer, CanonicalHarnessCheckpointError>> {
   if (
@@ -475,10 +445,6 @@ async function ensureImmutableCheckpointObject(input: {
 }): Promise<Result<null, CanonicalHarnessCheckpointError>> {
   const binding = checkpointBinding(input.record);
   const bindingDigest = await sha256Hex(binding);
-  // A resumed attempt reads the archive first, so that it neither seals nor
-  // sends a payload the archive already holds. On a first attempt that read
-  // decides nothing. The write is conditional on the object's absence, so it
-  // still finds an object where none was expected.
   if (input.attempt === "resumed") {
     const existing = await headCheckpoint(
       input.bucket,

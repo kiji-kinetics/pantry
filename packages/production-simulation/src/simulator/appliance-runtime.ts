@@ -14,10 +14,6 @@ export type RuntimeFile = Readonly<{
   sha256: string;
   byteLength: number;
 }>;
-/**
- * A runtime bundle's descriptor (schema 2, Refactor 16 steps 11 & 8B):
- * the model index and one entry for each pack, keyed `pack:<name>`.
- */
 export type ApplianceRuntimeBundle = Readonly<{
   id: string;
   schemaVersion: number;
@@ -62,7 +58,6 @@ function retainedBuild(raw: unknown): Build {
   );
 }
 
-/** Returns the retained runtime bundle for a request, or null when the save predates retained releases. */
 export function findApplianceRuntime(
   request: ApplianceRequest,
 ): ApplianceRuntimeBundle | null {
@@ -74,7 +69,6 @@ export function findApplianceRuntime(
     throw new Error("Invalid appliance opening.");
   const checkpoint = checkpointBody(raw.initial.checkpoint);
   if (checkpoint === null) throw new Error("Invalid appliance checkpoint.");
-  // Runtime identity is shared by all appliances. Rust still checks the selected model.
   for (const build of BAKERY_APPLIANCE_BUILDS) {
     if (matchesExecution(build, checkpoint.execution)) return build.bundle;
   }
@@ -91,7 +85,6 @@ export function applianceRuntime(
   );
 }
 
-/** Returns the retained visual for a saved recording, or null when the save predates retained releases. */
 export function findApplianceVisual(
   result: ApplianceResult,
 ): ApplianceVisual | null {

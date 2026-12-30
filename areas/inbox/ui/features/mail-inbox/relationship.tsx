@@ -100,7 +100,6 @@ function relationshipText(): (typeof RELATIONSHIP_TEXT)["en"] {
   return RELATIONSHIP_TEXT[portalLanguage()];
 }
 
-// Purchasing facts and unsaved text live only in this mounted conversation.
 type State =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "selecting"; suppliers: readonly MailSupplierCandidate[] }>

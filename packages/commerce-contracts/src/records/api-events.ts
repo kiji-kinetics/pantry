@@ -1,7 +1,3 @@
-// Plan 78 step 2: the event feed and webhook records that
-// packages/commerce-client reads in src/events.ts. Each schema
-// follows its hand-written reader: exact keys, unique topics such as
-// `order.created` or `order.*`, and a delivery as the delivery reader keeps it.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -56,10 +52,6 @@ const commerceEventPageV1Schema = ReadonlyStrictObject({
 });
 export type CommerceEventPageV1 = Static<typeof commerceEventPageV1Schema>;
 
-/**
- * The live events that observed one record, newest first, with the record's
- * revision in each (`GET …/events/:resourceKind/:resourceId`).
- */
 const commerceResourceEventsV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.resource-events.v1"),
   resource: ReadonlyStrictObject({ kind: text, id: text }),
@@ -79,27 +71,18 @@ export type CommerceResourceEventsV1 = Static<
 export type CommerceResourceEventV1 =
   CommerceResourceEventsV1["events"][number];
 
-/**
- * What people and apps changed at the merchant, newest first
- * (`GET …/changes`). A change names its records by id, and the person whom
- * the app named in the signed receipt.
- */
 const commerceChangesV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.changes.v1"),
   changes: ImmutableArray(
     ReadonlyStrictObject({
       eventId: text,
       receiptId: text,
-      /** The event kind of the feed, for example `offer.updated`. */
       kind: text,
       occurredAt: utcTimestampSchema,
-      /** The first one is the record that the command changed. */
       resources: ImmutableArray(commerceEventResourceV1Schema),
-      /** Null for a receipt that an earlier version signed. */
       actor: Nullable(commerceMutationActorV1Schema),
     }),
   ),
-  /** True when the limit left out older changes. */
   more: Type.Boolean(),
 });
 export type CommerceChangesV1 = Static<typeof commerceChangesV1Schema>;
@@ -154,7 +137,6 @@ export type CommerceWebhookEventV1 = Static<
   typeof commerceWebhookEventV1Schema
 >;
 
-/** `TOPIC`: `*`, an event kind, or a resource with `*`, such as `order.*`. */
 const topicSchema = Type.String({
   pattern: "^(?:\\*|[a-z_]+\\.(?:\\*|[a-z_]+))$",
 });
@@ -173,7 +155,6 @@ function topicsError(): string {
   return "topics must name unique topics";
 }
 
-/** `requireText` and an `https://` prefix. */
 const webhookUrlSchema = Type.String({
   pattern: "^https://(?:[\\s\\S]*(?<!\\s))?$",
 });
@@ -276,10 +257,6 @@ const commerceWebhookSubscriptionV1Schema = ReadonlyStrictObject({
   delivered: NonNegativeInteger,
   pending: NonNegativeInteger,
   previousSecretExpiresAt: Nullable(utcTimestampSchema),
-  /**
-   * Always false since Refactor 19 step 8, which removed the secret that an
-   * admin read one time. The field stays for the readers before it.
-   */
   secretUnshown: Type.Boolean(),
   createdAt: utcTimestampSchema,
   occurredAt: utcTimestampSchema,
@@ -293,7 +270,6 @@ type WebhookSubscriptionList = Readonly<{
   subscriptions: readonly CommerceWebhookSubscriptionV1[];
 }>;
 
-/** `parseWebhookSubscriptions`: a merchant's webhook subscriptions. */
 const webhookSubscriptionListSchema = Type.Unsafe<
   readonly CommerceWebhookSubscriptionV1[]
 >(
@@ -322,7 +298,6 @@ function subscriptionList(
   };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceWebhookSubscriptionV1 = wireRecordParser(
   createCommerceWebhookSubscriptionV1Schema,
 );

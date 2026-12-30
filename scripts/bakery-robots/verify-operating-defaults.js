@@ -1,5 +1,4 @@
 async function verifyOperatingDefaults(page) {
-  // Real shift data lives in the Scenarios dock, behind the "More" menu.
   const openRealShiftData = async () => {
     await openScenarios(page);
     await page
@@ -23,7 +22,6 @@ async function verifyOperatingDefaults(page) {
       .inputValue()) !== "2"
   )
     throw new Error("Morning shift must start with two workers");
-  // More settings opens a side drawer; Done closes it.
   const moreSettings = async () =>
     page.getByText("More settings", { exact: true }).click();
   const closeMoreSettings = async () =>
@@ -109,7 +107,6 @@ async function verifyOperatingDefaults(page) {
   await page.screenshot({
     path: "output/playwright/plan42-operating-defaults/workflow.png",
   });
-  // On a phone the simulator fits the screen: no sideways scroll.
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(
     "document.documentElement.scrollWidth - document.documentElement.clientWidth",
@@ -131,9 +128,6 @@ async function verifyOperatingDefaults(page) {
   };
 }
 
-// Two observation files that the import refuses, made from the committed
-// synthetic shift: an old schema version, and cooling that starts before
-// the unload ends.
 async function rejectedObservations(page) {
   const fixture = `${new URL(page.url()).origin}${checkoutUrl("areas/kitchen/ui/features/workflow-simulator/fixtures/measured-shift-synthetic.json")}`;
   const shift = await (await page.request.get(fixture)).json();

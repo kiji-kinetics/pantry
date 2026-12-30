@@ -27,11 +27,6 @@ import {
   type DeliverySchedule,
 } from "./delivery-schedule-requests";
 
-/**
- * Delivery dates on the Orders page (Plan 190 phase 1): the days that the shop
- * ships, and the dates that a buyer can choose at the checkout. The button
- * shows only for an admin of a shop that ships. Commerce owns the rule.
- */
 const MESSAGES = defineMessages({
   en: {
     title: "Delivery dates",
@@ -113,8 +108,6 @@ export function DeliveryScheduleAction(
   );
   const { read, reload } = useLatestRead(reader);
   const [open, setOpen] = React.useState(false);
-  // The form keeps its values and the revision that it opened with, also
-  // after a refused save: a second save cannot undo another person's change.
   const [edit, setEdit] = React.useState<DeliverySchedule | null>(null);
   const save = useMutation<"save", DeliverySchedule, void>(
     ({ revision, policy }, key) =>
@@ -125,7 +118,6 @@ export function DeliveryScheduleAction(
       ),
     reload,
   );
-  // A shop that does not ship has no delivery dates.
   if (read.kind !== "ready" || read.value === null) return null;
   const saved = read.value;
   const schedule = edit ?? saved;
@@ -317,7 +309,6 @@ function DeliveryScheduleDrawer(
   );
 }
 
-/** Each day that the shop is open, or the weekdays that the owner names. */
 function ShipDays(
   props: Readonly<{
     text: ScheduleText;
@@ -347,7 +338,6 @@ function ShipDays(
               <input
                 type="checkbox"
                 checked={value.includes(day)}
-                // A shop that ships on no day turns the schedule off.
                 disabled={value.length === 1 && value.includes(day)}
                 onChange={(event) =>
                   props.onChange(
@@ -369,7 +359,6 @@ function ShipDays(
   );
 }
 
-/** 0 is Monday; 1 January 2024 was one. */
 function weekdayName(day: number): string {
   return new Intl.DateTimeFormat(portalLocale(), {
     weekday: "short",

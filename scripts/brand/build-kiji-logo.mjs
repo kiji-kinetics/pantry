@@ -1,29 +1,3 @@
-// Builds the Kiji mark: the katakana キ (ki) of the Kiji logo pack, three
-// shapes with sharp corners that lean to the left. The owner chose the first
-// キ mark on 2 December 2026 in place of the cat mark, and the logo pack
-// replaced its drawing on 3 December 2026.
-//
-//   node scripts/brand/build-kiji-logo.mjs [--out <folder>] [--no-png]
-//
-// --out <folder> writes each file below that folder, not into the repository.
-// --no-png       keeps the PNG and ICO files of the icon pack as they are.
-//
-// kiji-mark-mono.svg has a tight box round the glyph (a mask in a wordmark
-// sizes it); the other marks have a square box.
-//
-// Writes  docs/brand/kiji-mark/*.svg               the mark and the app icon
-//         docs/brand/kiji-mark/icon-pack/*         favicons, app icons and PNG marks
-//         foundation/ui/kiji-mark-paths.ts         the outline for KijiMark and KijiIcon
-//         foundation/control/worker/card-page/kiji-icon.ts
-//                                                  the icon for the pages that the Worker serves
-//         apps/portal/public/brand/favicon.*, apple-touch-icon.png
-//                                                  the Portal's browser tab and home screen icons
-//         apps/docs/src/public/brand/*             the same icons, and the marks for the docs
-//                                                  site's logo and footer
-//
-// The PNG and ICO files need `sharp` (see icon-pack.mjs). If it is missing, run
-// with --no-png for the other files.
-
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -40,13 +14,6 @@ const { values: flags } = parseArgs({
 });
 const withPng = !flags["no-png"];
 
-/* ---------- The drawing ---------- */
-/**
- * The three shapes of the logo pack (mark/svg/kiji-mark-mono.svg), as corner
- * points in the units of the pack. The first shape is the stem with the right
- * half of the upper stroke and the left half of the lower stroke. The second
- * is the short bar left of the stem, and the third is the bar right of it.
- */
 const SHAPES = [
   [
     [24.953, 10.5],
@@ -77,12 +44,9 @@ const SHAPES = [
 ];
 const COLOURS = { ink: "#000000", paper: "#FFFFFF" };
 
-/** The tiles: a 1024 box, and the share of it that the glyph fills. */
 const BOX = 1024;
-/** The pack fills half of its tile. A browser tab is small, so its mark is larger. */
 const TILE_FILL = { icon: 0.5, favicon: 0.62, touch: 0.5, maskable: 0.44 };
 const TILE_RADIUS = 224;
-/** The margin round the glyph in the square mark, as a share of the glyph. */
 const MARK_MARGIN = 0.04;
 
 const round = (value) => Number(value.toFixed(3));
@@ -105,14 +69,12 @@ const CENTRE = [
   (EXTENT.top + EXTENT.bottom) / 2,
 ];
 const SIZE = Math.max(EXTENT.right - EXTENT.left, EXTENT.bottom - EXTENT.top);
-/** A square box round the glyph. */
 const MARK_VIEW_BOX = [
   round(CENTRE[0] - SIZE * (0.5 + MARK_MARGIN)),
   round(CENTRE[1] - SIZE * (0.5 + MARK_MARGIN)),
   round(SIZE * (1 + 2 * MARK_MARGIN)),
   round(SIZE * (1 + 2 * MARK_MARGIN)),
 ].join(" ");
-/** The box of the glyph alone, for the mono mark. */
 const TIGHT_VIEW_BOX = [
   round(EXTENT.left),
   round(EXTENT.top),
@@ -120,7 +82,6 @@ const TIGHT_VIEW_BOX = [
   round(EXTENT.bottom - EXTENT.top),
 ].join(" ");
 
-/* ---------- SVG texts ---------- */
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -146,7 +107,6 @@ const svg = (viewBox, inner) =>
 const tileTransform = (fill) =>
   `translate(${BOX / 2} ${BOX / 2}) scale(${round((fill * BOX) / SIZE)}) translate(${round(-CENTRE[0])} ${round(-CENTRE[1])})`;
 const TILE_VIEW_BOX = `0 0 ${BOX} ${BOX}`;
-/** The white glyph on a black tile, with no <svg> wrapper. */
 const tileBody = (fill, radius = TILE_RADIUS) =>
   `<rect width="${BOX}" height="${BOX}"${radius ? ` rx="${radius}"` : ""} fill="${COLOURS.ink}"/>` +
   `<g transform="${tileTransform(fill)}">${glyph(COLOURS.paper)}</g>`;
@@ -159,7 +119,6 @@ async function save(file, data) {
   written.push(path.relative(outRoot, file));
 }
 
-// The files of the cat mark that this mark does not make again.
 for (const old of ["kiji-mark-animated.svg", "kiji-icon-animated.svg"])
   await rm(path.join(logoDir, old), { force: true });
 for (const old of ["kiji-mark-mono-path.ts", "kiji-mark.css"])
@@ -184,7 +143,6 @@ await save(
 );
 await save(path.join(logoDir, "kiji-icon.svg"), sources.icon);
 
-/* ---------- Icon pack ---------- */
 if (withPng) await rm(packDir, { recursive: true, force: true });
 await writeIconPack({
   packDir,
@@ -196,10 +154,6 @@ await writeIconPack({
   withPng,
 });
 
-/* ---------- Site files ---------- */
-// The Portal and the docs site serve their own copies from their public
-// folders. The docs site shows the black mark on its light theme and the
-// white mark on its dark theme.
 const tabIcons = ["favicon.svg", "favicon.ico", "apple-touch-icon.png"].map(
   (file) => path.join(packDir, file),
 );
@@ -224,7 +178,6 @@ for (const { dir, files } of siteCopies) {
   }
 }
 
-/* ---------- Portal component data ---------- */
 const generated =
   "Generated by scripts/brand/build-kiji-logo.mjs. Do not edit: change the script, then run it.";
 const data = `// ${generated}
@@ -251,9 +204,6 @@ await save(
   await prettier.format(data, { ...options, parser: "typescript" }),
 );
 
-/* ---------- Worker pages ---------- */
-// The Worker imports no Portal code, so its static pages get their own copy.
-// The black tile reads on a light page and on a dark page.
 const workerIcon = `// ${generated}
 
 /** The Kiji icon: the white mark on its black tile, for a page that the Worker serves. */

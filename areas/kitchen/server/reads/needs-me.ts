@@ -16,10 +16,8 @@ import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listBakeProposals } from "../bakes/records";
 import { openShopLists } from "./shop-lists";
 
-/** The most purchase requests that one read looks at. */
 const PURCHASES = 50;
 
-/** The parts of the kitchen in "what needs me" (FND-12). */
 export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
   {
     id: "bake_proposal",
@@ -79,7 +77,6 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
       const lists = await openShopLists(context);
       if (!lists.ok) return partOfNoMerchant(lists.error, "suppliers");
       const { merchantId, plane } = lists;
-      // The shop has no purchasing until an administrator turns it on.
       if (!lists.published(REPLENISHMENT_QUEUE_LIST_ID))
         return needsMe("suppliers", false, []);
       const page = await plane.query(

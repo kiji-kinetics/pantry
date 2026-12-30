@@ -1,8 +1,3 @@
-// What an agent reads of the shop's devices (FND-12). A gateway reports a
-// walk-in fridge that gets too warm at night and cools again, and a freezer
-// that stays in fault. In the morning an administrator asks if the fridge
-// alarm cleared, and gets the times of the record that the page shows. A
-// viewer may read when an alarm reaches Slack, but not what a device did.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 
@@ -31,7 +26,6 @@ it(
       start: new Date(morning - 12 * 60 * MINUTE).toISOString(),
       end: new Date(morning + MINUTE).toISOString(),
     };
-    // The page of the fridge: the record of the fault and of its end.
     const page = await activityOnPage(staff, night.fridgeId);
     const eventAt = (kind: string): string => {
       const event = page.events.find((each) => each.kind === kind);
@@ -42,7 +36,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. Did the fridge alarm clear? The times are the times of the record.
     const cleared = await agent.ask(fixture, admin, {
       question: "Did the fridge alarm clear last night?",
       tool: "device_alarms_read",
@@ -63,7 +56,6 @@ it(
       more: false,
     });
 
-    // 2. All alarms of the night: the freezer is still open, and it is newer.
     const all = await agent.ask(fixture, admin, {
       question: "昨夜から今まで鳴っているアラームはありますか？",
       tool: "device_alarms_read",
@@ -74,7 +66,6 @@ it(
       { deviceId: night.freezerId, closedAt: null, ended: null },
       { deviceId: night.fridgeId, closedAt: eventAt("health_ok") },
     ]);
-    // The hours before the fault have no alarm.
     const evening = await readOnPage(admin, "device_alarms.read", {
       deviceId: null,
       start: window.start,
@@ -82,8 +73,6 @@ it(
     });
     expect(evening.body).toMatchObject({ view: { alarms: [], more: false } });
 
-    // 3. How warm did it get? The fridge warmed from 3.5 to 11.8 °C, and it is
-    //    at 4.2 °C now, as the samples of the page say.
     const warm = await agent.ask(fixture, admin, {
       question: "昨夜、冷蔵庫の温度は何度まで上がりましたか？",
       tool: "device_activity_read",
@@ -116,7 +105,6 @@ it(
     });
     expect(warm.text).toContain(DEVICE_SAID);
 
-    // 4. A gateway has changes and no measure.
     const gateway = await agent.ask(fixture, admin, {
       question: "When did the kitchen gateway connect?",
       tool: "device_activity_read",
@@ -130,8 +118,6 @@ it(
     });
     expect(gateway.text).toContain("connection_connected");
 
-    // 5. The settings: the default first, which the read does not save, then
-    //    the time that the owner saves.
     const before = await agent.ask(fixture, admin, {
       question: "機器の通知はどのくらいで Slack に届きますか？",
       tool: "device_alert_settings_read",
@@ -166,8 +152,6 @@ it(
       },
     });
 
-    // 6. A viewer does not read what a device did, and a device that the shop
-    //    does not have is missing for its staff.
     const refused = [];
     for (const id of ["device_alarms.read", "device_activity.read"]) {
       const input = { deviceId: night.fridgeId, ...window };

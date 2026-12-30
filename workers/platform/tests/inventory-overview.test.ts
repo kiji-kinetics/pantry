@@ -219,7 +219,6 @@ function checkConnectedViews() {
       madeToOrder: false,
     }),
   ]);
-  // A location-specific plan replaces the organisation plan, including untracked mode.
   snapshot.consumptionPlans.push({
     consumptionPlanId: "local",
     variantId: "small",

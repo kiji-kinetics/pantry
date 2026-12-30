@@ -44,9 +44,7 @@ function applyTheme(
   try {
     localStorage.setItem("pantry:portal-appearance", mode);
     localStorage.setItem("pantry:portal-palette", palette);
-  } catch {
-    // Account preferences still apply when the startup paint hint cannot be saved.
-  }
+  } catch {}
 }
 function initialAppearance(): AppearancePreferences {
   const mode = document.documentElement.dataset.portalMode;
@@ -56,11 +54,6 @@ function initialAppearance(): AppearancePreferences {
     palette: isPortalPalette(palette) ? palette : DEFAULT_APPEARANCE.palette,
   };
 }
-/*
- * With no preferences owner (a preview, or before the account loads), the
- * appearance lives here, so that every hook sees the choice of the menu and
- * the hook that applies the theme follows it.
- */
 let unsignedAppearance: AppearancePreferences | null = null;
 const unsignedListeners = new Set<() => void>();
 function subscribeUnsigned(listener: () => void): () => void {

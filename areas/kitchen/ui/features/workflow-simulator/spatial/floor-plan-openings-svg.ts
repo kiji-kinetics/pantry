@@ -51,7 +51,6 @@ function line(
   return element;
 }
 
-/** Builds static frames once. Subsequent frames only update leaf coordinates. */
 export function buildOpeningElements(
   spec: BakeryFloorPlanSpec,
   root: SVGGElement,

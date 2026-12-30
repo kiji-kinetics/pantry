@@ -13,14 +13,6 @@ import {
   bakeRunOverBakeText,
 } from "./bake-run-card";
 
-/**
- * A bake run's posts in its proposal's Slack thread (Plan 24 S6): one card
- * that each change of the run's state or hold updates, and one message when
- * the unload is late after the bake. A shop with no Slack channel, or a
- * proposal whose card did not go out, gets the Bakes page only. A post that
- * fails never fails the run.
- */
-
 type RunRecord = Omit<BakeRunRecord, "check" | "problem">;
 
 async function threadOf(scope: OrganisationExecutionScope, record: RunRecord) {
@@ -79,7 +71,6 @@ async function post(
   }
 }
 
-/** Posts the run's card, at its first revision, or updates it. */
 export function announceBakeRun(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -99,7 +90,6 @@ export function announceBakeRun(
   );
 }
 
-/** The one message of the over-bake risk; its delivery id makes it one. */
 export function tellBakeRunOverBake(
   env: Env,
   scope: OrganisationExecutionScope,

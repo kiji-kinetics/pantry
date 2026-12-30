@@ -37,9 +37,6 @@ import { CollectionAuthority } from "../../plugins/collections/index.ts";
 import { invalidCommand } from "../command-guards.ts";
 import { CommerceSnapshotFamily } from "./snapshots.ts";
 
-/**
- * Catalog commands: locations, listings, products, storefronts, media, collections and offer prices.
- */
 export abstract class CatalogFamily extends CommerceSnapshotFamily {
   createLocation(rawCommand: unknown): CommerceMutationResultV1 {
     return this.catalogCommands.createLocation(rawCommand);
@@ -61,7 +58,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return this.catalogCommands.deleteProduct(rawCommand);
   }
 
-  /** `uploaded` is what the media store holds under the command's digest. */
   createMedia(
     rawCommand: unknown,
     uploaded: StoredMedia | null,
@@ -92,12 +88,10 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return readMedia(this.database, merchantId, mediaId);
   }
 
-  /** How many media records still name these bytes. */
   mediaUsingBytes(merchantId: string, sha256: string): number {
     return mediaUsingBytes(this.database, merchantId, sha256);
   }
 
-  /** An image that this storefront's catalog shows, and nothing else. */
   readStorefrontMedia(
     merchantId: string,
     storefrontId: string,
@@ -202,12 +196,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     );
   }
 
-  /**
-   * Reads one Offer's price allowance beside the price it applies to.
-   *
-   * An Offer with no policy reports a disabled one at revision zero, which is
-   * the same refusal a stored disabled policy gives.
-   */
   readOfferPricePolicy(
     merchantId: string,
     offerId: string,
@@ -215,7 +203,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return readOfferPricePolicyView(this.database, merchantId, offerId);
   }
 
-  /** Enables a price allowance, or resets an enabled one to today's price. */
   setOfferPricePolicy(
     input: Readonly<{
       merchantId: string;
@@ -228,7 +215,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return setOfferPricePolicy({ database: this.database, ...input });
   }
 
-  /** Withdraws all pricing authority for one Offer. */
   disableOfferPricePolicy(
     input: Readonly<{
       merchantId: string;
@@ -240,15 +226,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return disableOfferPricePolicy({ database: this.database, ...input });
   }
 
-  /**
-   * Applies one approved price change.
-   *
-   * Every check runs here against state read now — the policy, both revisions,
-   * the currency, the listing state, and the allowance — because an approval
-   * is permission to attempt the change, not evidence it is still valid. The
-   * committed price advances the Offer atomically with its receipt and a
-   * signed observation, so the change and the evidence of it cannot diverge.
-   */
   adjustOfferPrice(rawCommand: unknown): CommerceMutationResultV1 {
     let command: AdjustCommerceOfferPriceV1;
     try {
@@ -311,7 +288,6 @@ export abstract class CatalogFamily extends CommerceSnapshotFamily {
     return this.catalogCommands.publishCatalogListing(rawCommand);
   }
 
-  /** One storefront: its sales channel, fulfillment and checkout. */
   readStorefront(
     merchantId: string,
     storefrontId: string,

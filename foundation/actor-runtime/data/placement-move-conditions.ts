@@ -1,12 +1,5 @@
-/**
- * The conditions of a placement move of tenancy on the records of the Actor
- * runtime (Refactor 17): the Actor registry and the item and copy rows of a
- * relocation. Each text is a part of one statement of tenancy. The Worker
- * registers them with the provider work holds (`worker-ports.ts`).
- */
 import type { PlacementMoveConditions } from "@kiji-kinetics/tenancy/data/placement-move-conditions";
 
-/** An Actor of the placement epoch is reserved and not yet active. */
 export const RESERVED_ACTOR_FREEZE_HOLD = `EXISTS (SELECT 1 FROM durable_object_registry registry
     WHERE registry.organisation_id = organisation_placement.organisation_id
       AND registry.placement_epoch = organisation_placement.placement_epoch

@@ -229,12 +229,10 @@
   justify-content: flex-end;
   background: transparent;
 }
-/* "Used N sources" under an answer. */
 .chat-sources-trace {
   max-width: 100%;
   margin-block: 12px;
 }
-/* A turn's work: one line above its answer. Its items keep the Trace gap. */
 .chat-turn-activity {
   max-width: 560px;
 }
@@ -424,8 +422,6 @@
   border-radius: 3px;
   background: currentcolor;
 }
-/* A 0fr column hides the label; 1fr opens to its width. The clipped column
-   carries no padding, which would otherwise keep it open. */
 .chat-send-label {
   display: grid;
   grid-template-columns: 0fr;
@@ -465,8 +461,6 @@
   .chat-send-button[data-state="pending"] [data-icon="pending"] {
     animation: chat-send-spin 650ms linear infinite;
   }
-  /* The label leaves before the pill closes and enters after it opens, so
-     the text never overlaps the icon. */
   .chat-send-label {
     transition: grid-template-columns var(--motion-glide)
       calc(60ms * var(--agent-motion-factor, 1));
@@ -549,7 +543,6 @@
   min-width: 0;
   min-height: 0;
 }
-/* The dots of a chat with no message yet. */
 .chat-main-panel:has(> .dot-cloud) {
   position: relative;
   isolation: isolate;
@@ -639,7 +632,6 @@
       calc(var(--pantry-spring-smooth-duration) * var(--agent-motion-factor, 1));
   }
 }
-/* A new chat fills the scroller, so its auto margins center it. */
 .message-scroller .chat-transcript:has(> .chat-empty) {
   box-sizing: border-box;
   min-block-size: 100%;
@@ -708,8 +700,6 @@
   text-align: center;
 }
 
-/* A chat that is still opening, or that this person cannot use. It takes the
-   panel's free space, so the drawer's floating header never covers it. */
 .chat-panel-status {
   display: grid;
   flex: 1;
@@ -843,8 +833,6 @@
   background: rgb(0 0 0 / 12%);
   transition: opacity 100ms ease-out;
 }
-/* The exit of the shared dialog helper: it closes the drawer when this fade
-   ends. */
 .chat-history-dialog[data-closing],
 .chat-history-dialog[data-closing]::backdrop {
   opacity: 0;
@@ -926,7 +914,6 @@
 }
 
 .chat-underlay .chat-composer {
-  /* The form has no foot here; the thread's 12px margin is under it. */
   --composer-beam-drop: -12px;
   position: relative;
   z-index: 1;
@@ -999,8 +986,6 @@
   touch-action: none;
   user-select: none;
 }
-/* Same grip as the chat panel's resize handle, centred on the list border.
-   The list clips its content, so it leaves a margin for the grip. */
 .chat-thread-sidebar:not([data-expanded="false"]) {
   overflow: clip;
   overflow-clip-margin: 6px;
@@ -1210,8 +1195,6 @@
   }
 }
 
-/* A tray behind the top edge of the composer, as wide as the field, so the
-   two read as one object. Its header opens and closes the list. */
 .chat-composer:has(> .chat-queue) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -1354,8 +1337,6 @@
   }
 }
 
-/* The field sits in a clear frame, 6px wide with a hairline outside it. The
-   page and the voice beam (composer-glow.css) show through the frame. */
 .chat-composer > .chat-composer-surface {
   position: relative;
   z-index: 1;
@@ -1373,12 +1354,6 @@
 .chat-composer > .chat-composer-surface:focus-within {
   border-color: var(--ink-3);
 }
-/* What goes with the message sits above its text: the page chip, then the
-   files on their own line. The row has one height with the chip on or off and
-   for a name of any length, so the text and the controls below never move. A
-   composer with no page and no file has no row. The row takes the width of
-   the composer and gives it none: a long name is cut, it does not widen the
-   chat. */
 .chat-composer-surface > .chat-composer-context {
   display: flex;
   flex-wrap: wrap;
@@ -1608,7 +1583,6 @@
   flex-shrink: 0;
   color: var(--ink-2);
 }
-/* A side Case whose source chat its reader cannot open (Plan 74). */
 .chat-branch-unavailable {
   display: inline-flex;
   align-items: center;
@@ -1686,8 +1660,6 @@
   font-size: 0.85rem;
 }
 
-/* Files waiting in the composer: an image is a square thumbnail, any other
-   file a chip with its name. Both take a small remove button. */
 .chat-selected-files {
   display: flex;
   flex: 1 0 100%;

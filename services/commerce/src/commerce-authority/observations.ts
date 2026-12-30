@@ -1,4 +1,3 @@
-// The aggregate observations that a signed delivery carries.
 import type {
   CommerceAggregateObservationV1,
   CommerceResourcesV1,

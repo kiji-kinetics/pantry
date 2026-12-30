@@ -28,12 +28,6 @@ import {
   yen,
 } from "./parts";
 
-/**
- * The two settings of the receipts (Plan 110, BKS-01), as operations
- * (FND-12): the limit under which a receipt posts by itself (D4), and the
- * office rule of the receipt photos (事務処理規程).
- */
-
 type Step = OperationCardContext<Env>;
 
 const SETTINGS_AUTHORITY = {
@@ -66,14 +60,11 @@ export const ledgerReceiptLimitSet = defineOperation({
   refusals: BOOKS_REFUSALS,
   subject: () => ({ type: "books_settings", id: null }),
   authority: SETTINGS_AUTHORITY,
-  // One amount: the input holds no text.
   content: {
     scope: "books:settings",
     reaches: "organisation",
     readers: "asker",
   },
-  // Under a higher limit, receipts post with no person. The same step with
-  // the limit of before takes the change back; the entries of between stay.
   level: 2,
   repeat: "value",
   undo: {
@@ -121,7 +112,6 @@ export const ledgerReceiptLimitSet = defineOperation({
     const books = await setUpBooksOf(context);
     if (books === null) return { kind: "unavailable" };
     if ("kind" in books) return books;
-    // The limit is a value of Pantry's own record of the books.
     const set = await setReceiptPostLimit(
       booksScope(context),
       receiptPostLimit,
@@ -146,12 +136,9 @@ const ruleInput = Type.Object(
 
 const ruleOutcome = Type.Object(
   {
-    /** The first day of the first version of the rule. */
     fromDate: BOOK_DATE,
     documentId: Type.String({ pattern: "^doc_[0-9a-f]{32}$" }),
-    /** False: the books had the rule with these names already. */
     changed: Type.Boolean(),
-    /** The version of before, when this one replaced it. */
     replacedDocumentId: orNull(Type.String({ pattern: "^doc_[0-9a-f]{32}$" })),
   },
   { additionalProperties: false },
@@ -176,13 +163,11 @@ export const ledgerOfficeRuleAdopt = defineOperation({
     id: outcome?.documentId ?? null,
   }),
   authority: SETTINGS_AUTHORITY,
-  // The names are text of a person in a document of the books.
   content: {
     scope: "books:settings",
     reaches: "organisation",
     readers: "every_member",
   },
-  // Each version of the rule is a document that the books keep.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -232,7 +217,6 @@ export const ledgerOfficeRuleAdopt = defineOperation({
     });
     if (!adopted.ok) return afterChange(adopted.error);
     const rule = adopted.value.officeRule;
-    // The engine keeps the document that it just took.
     if (rule === null) throw new Error("The books kept no office rule");
     const before = books.officeRule?.documentId ?? null;
     return {

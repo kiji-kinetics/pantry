@@ -140,8 +140,6 @@ describe("canonical harness checkpoint persistence", function checkpointPersiste
       now: timestampSource(13),
     });
     if (!committed.ok) throw new Error(committed.error.code);
-    // As after a relocation: the Session keeps no copy of the payload, so
-    // each restore reads the archive.
     dropArchivedHarnessCheckpointPayloads(fixture.storage.sql);
     const restoreState = await processingRestoreState(
       committed.value.checkpoint,

@@ -70,10 +70,8 @@ export type CommercePresenceTransport = (
   body: unknown,
 ) => Promise<unknown>;
 
-/** What went wrong in commerce, as the Today page counts it. */
 type CommerceProblemName = "payment_failures" | "delayed_shipments";
 
-/** One count of the Today page. `count` is null when its read failed. */
 export type CommerceProblemCount = Readonly<{
   name: CommerceProblemName;
   count: number | null;
@@ -399,11 +397,6 @@ function replaceListEntryStatus(
   return values;
 }
 
-/**
- * The problem counts of the Today page. A count that the Platform does not
- * answer is null, so one that fails leaves the other readable. A person who
- * may not read payments gets no payment count.
- */
 export async function readCommerceProblemCounts(
   organisationId: string,
   fetcher: CommerceGraphFetch = globalThis.fetch.bind(globalThis),
@@ -418,11 +411,6 @@ export async function readCommerceProblemCounts(
     : [{ name: "payment_failures", count: payments }, shipments];
 }
 
-/**
- * The declined payment attempts of today, in the browser's own day. A decline
- * places no order and makes no payment record, so the count reads the
- * attempts, as the Payments page does, and not the payment records.
- */
 async function readFailedPaymentCount(
   organisationId: string,
   fetcher: CommerceGraphFetch,
@@ -478,7 +466,6 @@ async function readDelayedShipmentCount(
   return { name: "delayed_shipments", count: answeredCount(answer) };
 }
 
-/** The count of one answer of the graph, or null for an answer with none. */
 function answeredCount(answer: unknown): number | null {
   const parsed = parseCommerceGraphQueryResult(answer);
   if (!parsed.ok) return null;

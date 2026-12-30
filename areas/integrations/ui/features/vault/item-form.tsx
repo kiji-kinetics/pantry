@@ -22,8 +22,6 @@ type Checked<T> =
   | Readonly<{ ok: true; value: T }>
   | Readonly<{ ok: false; errors: FieldErrors }>;
 
-/* ---------- Website login ---------- */
-
 export type LoginDraft = Readonly<{
   label: string;
   origins: readonly string[];
@@ -44,7 +42,6 @@ export function loginDraftOf(item: LoginView): LoginDraft {
   };
 }
 
-/** Which parts of a login the form shows: all, its details, or its sign-in. */
 export type LoginFormPart = "all" | "details" | "sign_in";
 
 export function checkLoginDraft(
@@ -245,8 +242,6 @@ export function LoginForm(props: {
   );
 }
 
-/* ---------- Contact profile ---------- */
-
 export type ContactDraft = Readonly<{
   label: string;
   fullName: string;
@@ -349,7 +344,6 @@ export function checkContactDraft(
   };
 }
 
-/** Asia Pacific first, as the shops that Pantry serves are there. */
 const COUNTRY_CODES = [
   "JP",
   "AU",
@@ -376,7 +370,6 @@ const COUNTRY_CODES = [
   "CH",
 ] as const;
 
-/** The country's name in the Portal's language: "Japan" or "日本". */
 export function countryName(code: string): string {
   try {
     return (
@@ -524,8 +517,6 @@ export function ContactForm(props: {
   );
 }
 
-/* ---------- Shared ---------- */
-
 type FieldA11y = Readonly<{
   "aria-describedby": string | undefined;
   "aria-invalid": true | undefined;
@@ -572,7 +563,6 @@ function Field(props: {
   );
 }
 
-/** The quiet "Optional" beside a field's label. */
 function OptionalMark(): React.ReactNode {
   const shared = useMessages(INTEGRATIONS_MESSAGES);
   return <span className="vault-optional">{shared.optional}</span>;

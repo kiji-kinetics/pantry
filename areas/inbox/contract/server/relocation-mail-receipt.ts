@@ -7,11 +7,6 @@ import type { ActorRelocationId } from "@kiji-kinetics/actor-runtime/actors/acto
 import type { ActorFenceToken } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import type { RelocationReceiptError } from "@kiji-kinetics/actor-runtime/actors/actor-relocation-state";
 
-/**
- * A mail send that an operator saw while the Connector of the mailbox was
- * frozen for a relocation. The relocation admin route parses it, and the
- * Inbox records it in the frozen Connector.
- */
 export type RelocationMailReceipt = {
   readonly kind: "reply" | "operational";
   readonly connectorId: ConnectorId;
@@ -24,7 +19,6 @@ export type RelocationMailReceipt = {
   readonly providerThreadId: string;
 };
 
-/** The request that the frozen Connector gets for one receipt. */
 export type RelocationMailReceiptRequest = {
   readonly relocationId: ActorRelocationId;
   readonly expectedFenceToken: ActorFenceToken;

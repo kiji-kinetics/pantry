@@ -1,8 +1,3 @@
-// Plan 90 Phase 1: a café counter sells from its published menu with drink
-// modifiers, included consumption tax, sold-out enforcement, cash tender with
-// exact change, recipe/pastry stock consumption on handover, and idempotent
-// cash refunds without a card terminal. Set COUNTER_REGISTER_CASH_ARTIFACT_DIR
-// to keep the run's evidence; the file repeats byte for byte for one commit.
 import {
   commercePickupCode,
   type CommerceAdminClient,
@@ -43,7 +38,6 @@ async function counterRegisterCashJourney(): Promise<void> {
     const { admin } = backend;
     const desk = new RegisterCashDesk(admin);
 
-    // 1. A non-cash counter policy refuses cashless-terminal-less checkout.
     const cardOnlyPolicy = await desk.publishPolicy({
       expectedRevision: null,
       cashEnabled: false,
@@ -71,8 +65,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       rejectedWith({ field: "pointOfSaleConfiguration.cashEnabled" }),
     );
 
-    // 2. Publish cash-enabled counter policy scoped to menu_cafe_main with
-    //    10% included consumption tax.
     const cashPolicy = await desk.publishPolicy({
       expectedRevision: 1,
       cashEnabled: true,
@@ -85,7 +77,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       maxQuantityPerLine: 20,
     });
 
-    // 3. Mark sesame cookie sold_out_today; counter checkout refuses it.
     await desk.markSoldOutToday(COOKIE_VARIANT);
     const refusedSoldOut = await desk.ringMenuCheckout({
       checkoutId: "checkout_sold_out",
@@ -109,15 +100,12 @@ async function counterRegisterCashJourney(): Promise<void> {
       rejectedWith({ field: "checkout.soldOut" }),
     );
 
-    // 4. Record opening stock for stocked pastry, oat milk, and whole milk.
     const stockBefore = await desk.readOnHand([
       PASTRY_ITEM,
       OAT_MILK_ITEM,
       WHOLE_MILK_ITEM,
     ]);
 
-    // 5. Ring up 2 matcha cookies + 1 ginger milk tea with oat milk (+¥100)
-    //    with no terminal assignment (terminalAssignmentRevision: null).
     const opened = await desk.ringMenuCheckout({
       checkoutId: "checkout_cash_sale_1",
       posConfigurationRevision: 2,
@@ -162,7 +150,6 @@ async function counterRegisterCashJourney(): Promise<void> {
     const totalMinor = quote.totals.total.amountMinor;
     expect(totalMinor).toBeGreaterThan(0);
     expect(totalMinor).toBeLessThan(2_000);
-    // Verify modifier was applied on the drink line.
     const drinkLine = quote.lines.find(
       (line) => line.checkoutLineId === "line_tea",
     );
@@ -176,7 +163,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       ]);
     }
 
-    // 6. Under-tendered cash is refused.
     const shortCash = await desk.payCash({
       checkoutId: "checkout_cash_sale_1",
       checkoutRevision: quotedSale.checkout.revision,
@@ -189,7 +175,6 @@ async function counterRegisterCashJourney(): Promise<void> {
     });
     expect(shortCash).toMatchObject(rejectedWith({ field: "cashReceived" }));
 
-    // 7. Tender ¥2,000 cash -> settles order with terminalId: null and exact change.
     const revisionBeforeCash = (
       await required(admin.readSnapshot(merchantId))
     ).merchantRevision;
@@ -215,7 +200,6 @@ async function counterRegisterCashJourney(): Promise<void> {
         },
       },
     });
-    // Replay with the same request returns the identical receipt.
     const cashReplayed = await desk.payCash({
       checkoutId: "checkout_cash_sale_1",
       checkoutRevision: quotedSale.checkout.revision,
@@ -229,7 +213,6 @@ async function counterRegisterCashJourney(): Promise<void> {
     });
     expect(cashReplayed).toEqual({ ...cashSettled, outcome: "replayed" });
 
-    // Read back the counter sale and order.
     const acceptedSale = await required(
       admin.readCounterSale(merchantId, "checkout_cash_sale_1"),
     );
@@ -255,7 +238,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       receiptNumber: "order_cash_sale_1",
     });
 
-    // Verify pickup queue entry has F-xxx pickup code, counter channel, and modifier.
     const queue = await required(admin.readPickupQueue(merchantId));
     const entry = queue.entries.find(
       (candidate) => candidate.orderId === "order_cash_sale_1",
@@ -274,7 +256,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       ]),
     );
 
-    // 8. Complete drink preparation ticket, mark ready, and hand over pickup.
     expect(entry?.preparation.state).toBe("not_started");
     if (
       entry?.preparation.state === "not_started" &&
@@ -293,7 +274,6 @@ async function counterRegisterCashJourney(): Promise<void> {
       "fulfillment_cash_sale_1",
     );
 
-    // Stock consumed: 2 stocked pastries and 210 ml oat milk (not whole milk!).
     const stockAfter = await desk.readOnHand([
       PASTRY_ITEM,
       OAT_MILK_ITEM,
@@ -303,8 +283,6 @@ async function counterRegisterCashJourney(): Promise<void> {
     expect(stockBefore[OAT_MILK_ITEM]! - stockAfter[OAT_MILK_ITEM]!).toBe(210);
     expect(stockAfter[WHOLE_MILK_ITEM]).toBe(stockBefore[WHOLE_MILK_ITEM]);
 
-    // 9. Cash refund succeeds with no provider call, and replay returns the
-    //    exact same receipt.
     const afterHandover = await required(admin.readSnapshot(merchantId));
     const finalOrder = afterHandover.resources.orders.find(
       (candidate) => candidate.id === "order_cash_sale_1",

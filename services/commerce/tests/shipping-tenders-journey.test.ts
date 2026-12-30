@@ -1,10 +1,3 @@
-// Plan 77 step 2: shipping checkouts run the same pipeline stages as pickup
-// checkouts. A discount code comes off the lines before the shipping quote,
-// so tax and duty are on what the buyer pays; a gift card pays the total
-// after shipping, and the card pays the rest. A gift card that covers the
-// whole total places a shipping order with no card payment. A refund of the
-// mixed order splits card first. Set SHIPPING_TENDERS_ARTIFACT_DIR to keep
-// the run's evidence; the file repeats byte for byte for the same commit.
 import {
   type CommerceAdminClient,
   type CommerceBuyerQuotedShippingCheckoutV1,
@@ -24,7 +17,6 @@ import {
 import { OrderDesk } from "./order-desk.ts";
 
 const SHOP = "storefront_cookie_store_sg";
-// Fixed codes, so that the evidence repeats; a merchant's codes are random.
 const RIO_CODE = "RIO1-2345-6789-ABCD";
 const SORA_CODE = "SORA-2345-6789-ABCD";
 
@@ -43,12 +35,10 @@ async function shippingTenders(): Promise<void> {
     await staff.createDiscount("discount_ship_10", "SHIP10", 1_000);
     await staff.issueGiftCard("gift_rio", RIO_CODE, 1_000);
 
-    // Without a code, the cookies to Singapore cost the full price.
     const plain = await ShippingBuyer.start(buyer, "ship_plain");
     const full = await plain.quote({});
     expect(full.quote.totals.discount).toBeUndefined();
 
-    // Rio enters the code and a ¥1,000 gift card for the same cookies.
     const rio = await ShippingBuyer.start(buyer, "ship_rio");
     const quoted = await rio.quote({
       discountCodes: ["ship10"],
@@ -60,7 +50,6 @@ async function shippingTenders(): Promise<void> {
     expect(totals.discount).toEqual(jpy(discount));
     expect(totals.subtotal).toEqual(jpy(gross - discount));
     expect(quoted.quote.lines[0]?.discount).toEqual(jpy(discount));
-    // Duty is on the value the buyer pays, so the code lowers it too.
     expect(totals.duty.amountMinor).toBeLessThan(
       full.quote.totals.duty.amountMinor,
     );
@@ -82,8 +71,6 @@ async function shippingTenders(): Promise<void> {
     );
     expect(await staff.giftCardBalance("gift_rio")).toEqual(jpy(0));
 
-    // Rio's cookies arrive crushed. Staff refund ¥1,500 of the line: the
-    // card money goes back first.
     const split = await staff.splitRefund(rioPlaced.orderId, 1_500);
     const card = rioPayments.find(
       (payment) => !payment.id.startsWith("payment_stored_value_"),
@@ -99,8 +86,6 @@ async function shippingTenders(): Promise<void> {
       ],
     });
 
-    // Sora's ¥20,000 gift card pays everything: no card payment, and the
-    // order ships.
     await staff.issueGiftCard("gift_sora", SORA_CODE, 20_000);
     const sora = await ShippingBuyer.start(buyer, "ship_sora");
     const covered = await sora.quote({ giftCardCodes: [SORA_CODE] });
@@ -140,7 +125,6 @@ async function shippingTenders(): Promise<void> {
   }
 }
 
-/** A guest buyer who ships two boxes of cookies to Singapore. */
 class ShippingBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #name: string;

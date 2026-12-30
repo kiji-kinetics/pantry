@@ -10,12 +10,6 @@ import { demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 import { ACCOUNTS, ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
-/*
- * The Vault of the demo shop: the website logins and contact profiles that
- * the agents use, the history of them, and the keys of the connected
- * services. No view carries a secret, as in a real shop.
- */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -39,7 +33,6 @@ const TEXT = demoText(
   }),
 );
 
-/** An item or event ID is 32 hex characters; the demo counts them. */
 function hexId(prefix: string, index: number): string {
   return `${prefix}${index.toString(16)}`.padEnd(32, "0");
 }
@@ -174,12 +167,10 @@ const AUTH_MODES: Readonly<Record<string, string>> = {
   square: "api_key",
 };
 
-/** The key that each connected service stored, with no secret in it. */
 function credentialAccounts(): readonly CredentialAccountRecord[] {
   const now = Date.now();
   return ACCOUNTS.map(({ provider, displayName }, index) => {
     const storedAt = now - (120 - index * 22) * DAY;
-    // The shop connected Square again last week.
     const rotatedAt = provider === "square" ? now - 7 * DAY : null;
     const generation = rotatedAt === null ? 1 : 2;
     return {

@@ -104,7 +104,6 @@ declare const rawRackSequence: Omit<PhysicsRackSequence, symbol>;
 const forgedRackSequence: PhysicsRackSequence = { ...rawRackSequence };
 void [incompleteCombined, forgedRackSequence];
 
-// Selection is required after the import boundary, including broad spreads.
 declare const requestWithoutRobot: Omit<PhysicsRequest, "robot">;
 // @ts-expect-error A validated request must identify its robot.
 const missingRobot: PhysicsRequest = { ...requestWithoutRobot };

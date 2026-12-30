@@ -1,7 +1,3 @@
-// The languages of a food-service menu (Plan 103): the source language of
-// its names, its translation languages and the translations themselves. One
-// buyer catalog carries every language, so a cached catalog serves each
-// buyer, and a change of language reads nothing again.
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   CommerceBuyerMenuEntryV1,
@@ -9,33 +5,23 @@ import type {
   CommerceBuyerModifierGroupV1,
 } from "./storefront-client.ts";
 
-/** The name of a menu, a section, a modifier group or an option in another language. */
 export type CommerceMenuNameTranslationV1 = Readonly<{
   language: MenuLanguage;
   name: string;
 }>;
 
-/**
- * A menu entry's name and description in another language. A field that
- * has no current translation is absent, and a buyer sees its source text.
- */
 export type CommerceMenuEntryTranslationV1 = Readonly<{
   language: MenuLanguage;
   name?: string;
   description?: string;
 }>;
 
-/** The language fields of a menu; all absent for a menu in one language. */
 export type CommerceMenuLanguageFieldsV1 = Readonly<{
   sourceLanguage?: MenuLanguage;
   languages?: readonly MenuLanguage[];
   translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
-/**
- * The languages in which a buyer can read a menu, its source language
- * first. Empty when nobody named the menu's language.
- */
 export function buyerMenuLanguages(
   menu: CommerceMenuLanguageFieldsV1,
 ): readonly MenuLanguage[] {
@@ -44,11 +30,6 @@ export function buyerMenuLanguages(
     : [menu.sourceLanguage, ...(menu.languages ?? [])];
 }
 
-/**
- * The menu with its names and descriptions in `language`: each translation
- * that the menu has, and the source text for every other field. The names
- * of the modifier groups and their options follow the same rule.
- */
 export function localizeBuyerMenu(
   menu: CommerceBuyerMenuV1,
   language: MenuLanguage,

@@ -38,13 +38,6 @@ import {
 type Recover = Variant<ControlCommand, "recover">;
 type Recovering = Variant<TaskState, "recovering">;
 
-/**
- * The failed attempt that a recovery starts from: the task's own attempt, or
- * a recovery attempt that failed while the carrier was still in the cell
- * (Refactor 18, D1). A recovery that failed after the human removed the
- * carrier has none: the controller has no operation that returns an empty
- * arm from a failure.
- */
 function failedAttempt(task: TaskState): AttemptId | null {
   if (task.kind === "recovery-required") return task.attempt;
   if (task.kind === "recovery-failed" && task.recovery.phase === "handling")
@@ -52,7 +45,6 @@ function failedAttempt(task: TaskState): AttemptId | null {
   return null;
 }
 
-/** Recovery starts only from a complete boundary with all capacity available. */
 export function recoveryRefusal(
   run: RunState,
   command: Recover,
@@ -252,7 +244,6 @@ export function beginRecovery(draft: Draft, command: Recover): void {
   });
 }
 
-/** The declared human handoff removes only the carrier from the native world. */
 export function removeRecoveredCarrier(
   draft: Draft,
   time: LogicalTime,
@@ -329,11 +320,6 @@ export function removeRecoveredCarrier(
     to: recovery.storage,
   });
 }
-/**
- * What a failed recovery held: the human who recovers in place, a worker who
- * has not finished, and the place on the destination. The failed workflow
- * task keeps its own held claims, and the carrier stays where it is.
- */
 function releaseRecovery(
   draft: Draft,
   time: LogicalTime,

@@ -1,4 +1,3 @@
-// Concept dimensions in metres. The steel stand carries the oven independently.
 function storageLabel(parent, text, x, y, z, width = 0.14) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -243,7 +242,6 @@ function compactDishwasher(room, steel) {
       0.23,
     );
 
-  // Wall-supported stainless top with a 12 mm gap above the 830 mm machine.
   block(unit, steel, 0.46, 0.008, 0.57, 0, 0.846, -0.015, 0.002).name =
     "Stainless worktop";
   block(unit, steel, 0.452, 0.075, 0.009, 0, 0.805, -0.291);

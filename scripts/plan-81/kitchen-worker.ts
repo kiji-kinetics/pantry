@@ -1,7 +1,3 @@
-// The Worker the Kitchen run journey runs against (Plan 81). Every /v1
-// request uses production routing. The /test routes build the fixture, sign a
-// person in and read the simulated model's record, which a browser cannot do
-// on its own.
 import { sha256Hex } from "../../packages/std/src/index";
 import { parseRunSnapshot } from "../../packages/bakery-model/src/bakery-run-snapshot";
 import interrupted from "../../assets/bakery-mujoco/combined-bakery/rust-evidence/shared-run-interrupted.json";
@@ -46,7 +42,6 @@ export default {
       return Response.json(await seedMenu(env));
     if (url.pathname === "/test/session" && request.method === "POST")
       return login(env, names, url.searchParams.get("user"), true);
-    // What the simulated model was asked, from the provider process.
     if (url.pathname === "/test/model" && request.method === "GET")
       return fetch("https://kitchen-fixture.internal/state");
     if (url.pathname === "/test/model/release" && request.method === "POST")
@@ -57,10 +52,6 @@ export default {
   },
 };
 
-/**
- * The same Organisation, whose owners may let the agent read and edit the
- * menu and its boards.
- */
 async function seedMenu(env: Env) {
   const seeded = await seed(env);
   for (const capabilityId of [
@@ -87,8 +78,6 @@ async function seedMenu(env: Env) {
     });
     if (!granted.ok) throw new Error(granted.error.code);
   }
-  // Plan 40B phase 7: the person who watches the board is a viewer, so the
-  // board refuses the viewer's own edit.
   await env.DB.prepare(
     "UPDATE service_role_grant SET role = 'viewer' WHERE organisation_id = ? AND user_id = ?",
   )
@@ -97,11 +86,6 @@ async function seedMenu(env: Env) {
   return seeded;
 }
 
-/**
- * One active organisation with an owner, a second administrator and Pantry's
- * model route. Owners may read the Case context that a Portal chat reads.
- * Kitchen needs no other grant: its browser controls follow the owner's role.
- */
 async function seed(env: Env) {
   const now = Date.now();
   const { organisationId, owner, other, member } = await admittedOrganisation(

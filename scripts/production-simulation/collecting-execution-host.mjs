@@ -1,5 +1,3 @@
-// Evidence fixtures deliberately collect portable JSON at Save. Product hosts
-// persist each acknowledged artifact and keep file references instead.
 import assert from "node:assert/strict";
 
 export function collectingExecutionHost(engine, transport) {

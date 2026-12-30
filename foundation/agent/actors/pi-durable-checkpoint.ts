@@ -13,8 +13,6 @@ import type {
   EmbeddedHarnessTurnResult,
 } from "./embedded-harness";
 
-// Only library-owned tables cross this persistence boundary. SQL identifiers
-// come from this list and SQLite's schema, never from checkpoint input.
 const TABLES = [
   "durable_schema",
   "durable_metadata",
@@ -34,15 +32,8 @@ type NativeTable = {
   rows: Cell[][];
 };
 export const PI_DURABLE_CHECKPOINT_FORMAT = "pantry-pi-durable-sqlite-v1";
-/**
- * The Pi release and the revision of this adapter's stored contract. Revision
- * 2 keeps the values of scripts in Pi's own store document, and its Code Mode
- * receipts name their continuation. No build reads the checkpoint of another
- * build: a Session starts a fresh lineage from its accepted history.
- */
 export const PI_DURABLE_BUILD = "pi-durable-1.11.0+actor.2";
 
-/** Create library tables inside the existing empty-target import transaction. */
 export const piDurableImportSchema: ActorImportSqlMigration = {
   prepare: preparePiDurableImport,
   complete: completePiDurableImport,
@@ -57,8 +48,6 @@ function preparePiDurableImport(
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       version INTEGER NOT NULL CHECK (version >= 0)
     ) STRICT`);
-    // Bootstrap rows come from the authenticated export, so the counters are
-    // not duplicated. The other migration steps run on empty tables.
     for (const migration of SQLITE_MIGRATIONS) {
       for (const statement of migration.statements) {
         if (!statement.startsWith("INSERT INTO durable_metadata"))
@@ -81,13 +70,6 @@ export function clearPiDurableTables(sql: SqlStorage): void {
     sql.exec(`DROP TABLE IF EXISTS ${table}`);
 }
 
-/**
- * Brings Pi's tables to the schema of this build, as Pi does when it opens
- * them. Code that reads Pi's tables before Pi opens them runs this first: a
- * turn that an earlier build left unfinished still has the earlier schema,
- * and schema version 3 (Pi 1.8) changed how a kind, a request ID and a
- * document key are stored, from a JSON string literal to plain text.
- */
 export function migratePiDurableTables(sql: SqlStorage): void {
   const stored =
     sql

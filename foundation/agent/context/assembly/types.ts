@@ -37,21 +37,11 @@ export type ContextBundleDisposition =
       readonly limitingDimension: "items" | "tokens" | "time";
     };
 
-/** One exact accepted Memory revision. */
 type ContextMemoryRef = Readonly<{
   memoryId: string;
   revision: number;
 }>;
 
-/**
- * What became of accepted Memory for one turn.
- *
- * `none` means the read completed and found no Memory that applies to the
- * turn and that both its authority and its destination may receive.
- * `limited` means it found some and a size limit omitted at least one.
- * `unavailable` means a lookup did not complete, which says nothing about
- * whether any Memory applies.
- */
 export type ContextMemoryOutcome =
   | Readonly<{ kind: "none"; revisions?: never; reason?: never }>
   | Readonly<{
@@ -138,6 +128,5 @@ export type ModelContextBundle = {
   readonly assemblyStrategyVersion: ContextAssemblyStrategyVersion;
   readonly items: readonly ModelContextItem[];
   readonly disposition: ContextBundleDisposition;
-  /** Present only when some accepted Memory could not be given to the model. */
   readonly memoryLimitation?: "limited" | "unavailable";
 };

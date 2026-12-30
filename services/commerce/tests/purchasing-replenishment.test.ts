@@ -246,11 +246,6 @@ async function purchasingHttpJourney(): Promise<void> {
     database.close();
   }
 }
-// Refactor 15, refactor 7: a purchase request's status follows its machine
-// and the receipts that name it. A person who moves the request to Received
-// on the board with no delivery is refused, so the real delivery is still
-// taken; a second receipt for the same delivery, before the reconciler runs,
-// is refused, so the stock counts the delivery once.
 it(
   "refuses a board move to received with no stock, and a second receipt for a covered request",
   purchaseRequestJourney,
@@ -270,7 +265,6 @@ async function purchaseRequestJourney(): Promise<void> {
     });
     const entryId = queueEntryId(database);
 
-    // A person drags the request to Received before any delivery.
     const read = await client.readListEntry(
       parseListEntryReadRequest({
         merchantId: MERCHANT_ID,
@@ -332,7 +326,6 @@ async function purchaseRequestJourney(): Promise<void> {
       receivedQuantity: 0,
     });
 
-    // The supplier delivers the whole request, and the receipt is taken.
     const receive = (receiptId: string) =>
       authority.receiveInventory({
         schemaVersion: "commerce.receive-inventory.v3",
@@ -353,7 +346,6 @@ async function purchaseRequestJourney(): Promise<void> {
         receivedAt: NOW,
       });
     expect(receive("delivery_note_1")).toMatchObject({ outcome: "applied" });
-    // The same delivery scanned again under a second receipt is refused.
     expect(receive("delivery_note_1_again")).toMatchObject({
       outcome: "rejected",
       error: {
@@ -363,7 +355,6 @@ async function purchaseRequestJourney(): Promise<void> {
     });
     expect(onHand(database)).toBe(20);
 
-    // The reconciler closes the request from the one receipt.
     expect(await client.reconcilePurchasing(request)).toMatchObject({
       ok: true,
       value: { kind: "reconciled", updated: 1, received: 1 },
@@ -377,7 +368,6 @@ async function purchaseRequestJourney(): Promise<void> {
   }
 }
 
-/** A shop with no purchasing yet, behind the authenticated client boundary. */
 function openPurchasingShop() {
   const database = new NodeCommerceDatabase(":memory:");
   initializeCommerceSchema(database, NOW);
@@ -417,9 +407,6 @@ function openPurchasingShop() {
   return { database, authority, api, client };
 }
 
-// Plan 110 phase 3: a shop that published the first Supplier Directory gets
-// the invoice registration number when the preset is published again. Its
-// supplier keeps its terms, and a patch moves it to the new revision.
 it(
   "upgrades the first Supplier Directory of a shop and keeps its suppliers",
   supplierDirectoryUpgradeJourney,
@@ -531,7 +518,6 @@ async function supplierDirectoryUpgradeJourney(): Promise<void> {
       },
     });
 
-    // A third publication finds the preset current and writes nothing.
     const revision = merchantRevision(database);
     expect(await client.publishPurchasingPreset(request)).toMatchObject({
       ok: true,
@@ -562,10 +548,6 @@ async function supplierDirectoryUpgradeJourney(): Promise<void> {
   }
 }
 
-/**
- * The Supplier Directory as the first purchasing preset stored it: revision 1,
- * without the invoice registration number.
- */
 function insertFirstSupplierDirectory(database: NodeCommerceDatabase): void {
   const current = purchasingExtension.preset.lists.find(
     (list) => list.listId === "supplier_directory",

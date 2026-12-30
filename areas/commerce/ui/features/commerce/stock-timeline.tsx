@@ -31,10 +31,6 @@ import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { COMMERCE_MESSAGES } from "./commerce-messages";
 import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
-// What expires and what arrives: each lot on its expiry date and each open
-// purchase on its delivery date. The rows are the ones the page's search,
-// location and category keep, so the timeline and the list show the same stock.
-
 function sections(
   names: StockText["timeline"]["sections"],
 ): readonly TimeLanesSection[] {
@@ -46,7 +42,6 @@ function sections(
   ];
 }
 
-/** The words of the lanes, and the name of a stock read's unit. */
 type LaneText = Readonly<{
   timeline: StockText["timeline"];
   receivedOf: StockText["purchases"]["receivedOf"];
@@ -56,7 +51,6 @@ type LaneText = Readonly<{
 
 type Dated = Readonly<{ item: TimeLanesItem; at: number; overdue: boolean }>;
 
-/** Lots that still hold stock, on the day that they expire. */
 function lotEvents(
   text: LaneText,
   rows: readonly StockRow[],
@@ -121,7 +115,6 @@ function lotEvents(
   );
 }
 
-/** Open purchases that have a delivery date, on that date. */
 function deliveryEvents(
   text: LaneText,
   rows: readonly StockRow[],
@@ -218,8 +211,6 @@ function StockLanes(props: {
     (event) => event.at >= period.from && event.at < period.to,
   );
   const items = shown.map((event) => event.item);
-  // A lot that expired before this period, or a delivery that it missed, still
-  // needs a person. The arrows reach it; this count says that it is there.
   const earlier = events.filter(
     (event) => event.overdue && event.at < period.from,
   ).length;
@@ -316,7 +307,6 @@ type Loaded =
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "ready"; deliveries: InventoryDeliveries }>;
 
-/** Reads the open purchases when it opens. The page holds the lots. */
 export function StockTimeline(props: {
   readonly organisationId: string;
   readonly rows: readonly StockRow[];
@@ -360,8 +350,6 @@ export function StockTimeline(props: {
         }
       />
     );
-  // Lots still show when the purchases could not be read. A shop with no
-  // purchasing has no purchase, so its timeline has no note.
   const deliveries =
     loaded.deliveries.kind === "ready"
       ? loaded.deliveries

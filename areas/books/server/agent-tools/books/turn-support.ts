@@ -7,9 +7,6 @@ import { booksChanged } from "../../actors/books-collaboration-rooms";
 import type { BooksFailure, BooksScope } from "../../ledger-scope";
 import { BooksRequestError } from "./services";
 
-/** What each turn part of the Books tools shares (Plan 110, Plan 113). */
-
-/** The books of the turn's Organisation; each accepted change tells the open pages. */
 export function scopeOf(context: SessionToolContext): BooksScope {
   const scope = context.execution.scope;
   return {
@@ -20,7 +17,6 @@ export function scopeOf(context: SessionToolContext): BooksScope {
   };
 }
 
-/** The value of a read of the books, or its refusal in words for the agent. */
 export function valueOf<T>(result: Result<T, BooksFailure>): T {
   if (result.ok) return result.value;
   throw new BooksRequestError(
@@ -32,20 +28,12 @@ export function valueOf<T>(result: Result<T, BooksFailure>): T {
   );
 }
 
-/** The refusal of a person who is not an admin or the owner. */
 export function adminOnly(
   act: string,
   outcome: "Nothing changed" | "Nothing was read",
 ): string {
   return `Only an admin or the owner can ${act}, and the person who asked cannot. ${outcome}. Tell the person; do not ask for a permission or retry.`;
 }
-
-/**
- * One read of the books for the agent, under the admin-only label of the
- * books: only an admin or the owner who asked reads them. `act` names what
- * the person asked for in the refusal, such as "read the books", and
- * `outcome` says that nothing happened.
- */
 
 export function readBooksAsAdmin<Value>(
   context: SessionToolContext,

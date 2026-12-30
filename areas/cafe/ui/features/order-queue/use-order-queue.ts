@@ -14,34 +14,19 @@ import { useOrderQueueSignals } from "./order-queue-signals";
 import { orderQueueMessages } from "./order-queue-messages";
 import { advanceOrder, readOrderQueue } from "./requests";
 
-/** With a signal socket, a read that replaces a lost signal. */
 const CALM_READ_MS = 60_000;
-/** With no socket, or after a read that failed, the page polls. */
 const POLL_MS = 5_000;
-/** Nothing answered for this long: the orders on screen can be old. */
 const LOST_AFTER_MS = 12_000;
 
 export type OrderQueue = Readonly<{
   read: ReturnType<typeof useLatestRead<readonly OrderQueueEntry[]>>["read"];
-  /** One move for each order at a time; the key is the fulfillment ID. */
   advance: Mutation<string, OrderQueueAction, void>;
   now: number;
-  /** When the last answer came, if the page no longer gets answers; else null. */
   lostSince: number | null;
-  /** How the sold-out items of the page are read. */
   soldOut: Readonly<{ everyMs: number | undefined; reloadOn: number }>;
-  /** Keeps the orders current while the page is hidden, for the sound. */
   listenWhileHidden: (listen: boolean) => void;
 }>;
 
-/**
- * The shop's open orders and their moves, for the list and for the kitchen
- * screen. The page reads the queue when a signal says that it changed, so a new
- * order appears with no reload and a second tablet sees what the first one did.
- * After a move it is read again, and a read that started before the move can no
- * longer show the old stage. A hidden page reads nothing and keeps no socket,
- * and it reads at once when it comes back.
- */
 export function useOrderQueue(organisationId: string): OrderQueue {
   const visible = useVisible();
   const [whileHidden, listenWhileHidden] = React.useState(false);
@@ -51,7 +36,6 @@ export function useOrderQueue(organisationId: string): OrderQueue {
     (signal: AbortSignal) => readOrderQueue(organisationId, signal),
     [organisationId],
   );
-  // A read that failed is tried again soon, also while the socket is up.
   const [failed, setFailed] = React.useState(false);
   const calm = signals.live && !failed;
   const { read, reload } = useLatestRead(readQueue, {
@@ -73,7 +57,6 @@ export function useOrderQueue(organisationId: string): OrderQueue {
     shownOnce.current = true;
   }, [listening, reload]);
   const now = useNow(1_000);
-  // While reads fail, a pong does not show that the orders are current.
   const answeredAt =
     read.kind !== "ready"
       ? null
@@ -105,7 +88,6 @@ function onVisibility(changed: () => void): () => void {
   return () => document.removeEventListener("visibilitychange", changed);
 }
 
-/** Why an order did not move: the words of the operation, or of the page. */
 export function moveRefusal(error: unknown): string {
   return operationFailure(error, orderQueueMessages().refusal.notMoved);
 }

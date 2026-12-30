@@ -11,12 +11,6 @@ function RecipeViewLoading(): React.ReactNode {
   return <p role="status">{useMessages(VIEWS_TEXT).loading}</p>;
 }
 
-/**
- * The recipe views and scenes of the production workspace, each loaded when
- * its view first opens (Refactor 16, step 11). Each module brings Three.js
- * and its scene code, so the workspace's first paint does not wait for them.
- * Each view shows `fallback` while its module loads.
- */
 function lazyView<Props extends object>(
   load: () => Promise<React.ComponentType<Props>>,
   fallback: React.ReactNode = <RecipeViewLoading />,

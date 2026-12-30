@@ -61,7 +61,6 @@ async function slackWorkspaceDmAndDisconnectJourney({ task }: TestContext) {
     { connectionId, lifecycle: "active" },
   ]);
 
-  // The Access page offers the owner role and the Slack account by search.
   const roles = await options(owner, "subjects", "owner");
   expect(roles.status, JSON.stringify(roles.body)).toBe(200);
   expect(labels(roles.body)).toContain("Owner role");
@@ -72,8 +71,6 @@ async function slackWorkspaceDmAndDisconnectJourney({ task }: TestContext) {
   const none = await options(owner, "resources", "bakery");
   expect(labels(none.body)).toEqual([]);
 
-  // The owner takes the workspace's direct messages. A retry with the same
-  // key answers with the same receipt and does not select again.
   const selected = await post(owner, "dm-selection", "dm-select");
   expect(selected.status, JSON.stringify(selected.body)).toBe(200);
   expect(selected.body).toMatchObject({
@@ -83,8 +80,6 @@ async function slackWorkspaceDmAndDisconnectJourney({ task }: TestContext) {
   const selectedAgain = await post(owner, "dm-selection", "dm-select");
   expect(selectedAgain).toEqual(selected);
 
-  // A person of another Organisation can neither select nor disconnect it:
-  // the Organisation is not found for them.
   const foreignSelect = await post(
     outsider,
     "dm-selection",
@@ -103,8 +98,6 @@ async function slackWorkspaceDmAndDisconnectJourney({ task }: TestContext) {
   );
   expect(uninstalls).toEqual([]);
 
-  // The owner disconnects the workspace: Slack removes the app once, and a
-  // retry answers with the finished receipt instead of a second removal.
   const disconnected = await post(owner, "disconnect", "disconnect");
   expect(disconnected.status, JSON.stringify(disconnected.body)).toBe(200);
   expect(disconnected.body).toMatchObject({
@@ -117,7 +110,6 @@ async function slackWorkspaceDmAndDisconnectJourney({ task }: TestContext) {
   expect(uninstalls).toEqual([BOT_TOKEN]);
   expect(await routingConnections(owner)).toEqual([]);
 
-  // With the workspace gone, its direct messages cannot be taken again.
   const afterDisconnect = await post(owner, "dm-selection", "dm-after");
   expect(afterDisconnect.status).toBe(404);
 
@@ -143,10 +135,6 @@ async function nativeOwner(label: string): Promise<Owner> {
   return { client, organisationId };
 }
 
-/**
- * Input: a workspace installation that the owner's Organisation uses, and
- * the owner's verified Slack identity in it.
- */
 async function seedWorkspace(owner: Owner): Promise<string> {
   const now = Date.now() - 10_000;
   const tokenRef = "vault:slack:bot:dm-and-disconnect";
@@ -277,7 +265,6 @@ function labels(body: unknown): readonly string[] {
   });
 }
 
-/** A Slack routing mutation by `actor` on `target`'s workspace. */
 async function post(
   actor: Owner,
   operation: "dm-selection" | "disconnect",

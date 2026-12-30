@@ -1,21 +1,3 @@
-// Plan 98 Slice 2, on a fake KOMOJU that only answers and records calls
-// (`fake-komoju.ts`), with Platform stopped. A café takes KOMOJU with its own
-// keys.
-//
-// 1. A buyer picks konbini at Lawson and gets a voucher with its codes and
-//    deadline. The quote expires, and the tins stay held. Two days later the
-//    buyer pays at the store: KOMOJU's signed webhook places the order. A
-//    repeated webhook changes nothing, and a webhook with a bad signature is
-//    refused. A 7-Eleven voucher shows no codes, only KOMOJU's page.
-// 2. Nobody pays a voucher. An hour after its deadline the alarm reads it,
-//    declines the payment and releases the tins, so another buyer can buy
-//    them. A capture that KOMOJU reports after that is a staff item.
-// 3. A pickup that is ready in less than a day refuses konbini before any
-//    call to KOMOJU, and the buyer still pays by card. A pickup that is ready
-//    in a day and a half gets a voucher that is due before it.
-//
-// Set KOMOJU_KONBINI_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { existsSync, readFileSync } from "node:fs";
 
 import { expect, it } from "vitest";
@@ -80,9 +62,6 @@ it(
           },
         ],
       });
-      // Commerce looked for an earlier payment of the attempt, then made
-      // one. KOMOJU got the payer and the merchant's own key; Commerce kept
-      // neither the payer's details nor the key in its database.
       expect(komoju.calls).toEqual([
         {
           method: "GET",
@@ -105,8 +84,6 @@ it(
       expect(await available(cafe)).toBe(stock - 2);
       evidence.voucher = { session: started.session, held: 2 };
 
-      // The quote expires. The alarm reads the voucher once and waits for
-      // its deadline: the tins stay held.
       cafe.advance(
         Date.parse(checkout.quote.expiresAt) - Date.parse(cafe.now()) + 1_000,
       );
@@ -119,8 +96,6 @@ it(
       ).toHaveLength(1);
       evidence.afterQuote = { held: 2, nextRead: due };
 
-      // Two days later Aiko pays at Lawson. KOMOJU's webhook places the
-      // order, before the voucher's deadline.
       cafe.advance(2 * DAY);
       komoju.capture("pay_fake_1");
       const paid = komoju.webhook(
@@ -142,7 +117,6 @@ it(
       ]);
       expect(await available(cafe)).toBe(stock - 2);
 
-      // A repeated webhook changes nothing; a forged one is refused.
       expect(await notify(cafe, paid)).toEqual({
         status: 200,
         body: { received: true, state: "placed" },
@@ -161,7 +135,6 @@ it(
         forged: forged.status,
       };
 
-      // A 7-Eleven voucher has no codes: the buyer uses KOMOJU's page.
       const seven = await quoteTins(cafe, "ben", 1, later(cafe.now(), 5 * DAY));
       const sevenSession = await readySession(
         startPayment(
@@ -231,8 +204,6 @@ it(
       );
       expect(await backend.runDueWork()).toBe(due);
 
-      // KOMOJU ends the voucher at its deadline. Commerce does not read it
-      // again before the hour after.
       cafe.advance(Date.parse(started.session.payBy) - Date.parse(cafe.now()));
       komoju.expire("pay_fake_1");
       const readsBefore = komoju.calls.length;
@@ -249,11 +220,9 @@ it(
         reads: komoju.calls.filter((call) => call.method === "GET").length,
       };
 
-      // Another buyer can buy every tin.
       await quoteTins(cafe, "dai", stock);
       expect(await available(cafe)).toBe(0);
 
-      // KOMOJU reports money for the ended voucher after all: staff see it.
       cafe.advance(HOUR);
       komoju.capture("pay_fake_1");
       expect(
@@ -295,7 +264,6 @@ it(
     const { komoju, backend } = cafe;
     const evidence: Evidence = {};
     try {
-      // The pickup is ready within the hour: konbini cannot wait for it.
       const soon = await quoteTins(cafe, "eri", 1);
       const readyAt = pickupReadyAt(soon.checkout);
       expect(Date.parse(readyAt) - Date.parse(cafe.now())).toBeLessThan(DAY);
@@ -316,7 +284,6 @@ it(
       });
       expect(komoju.calls).toHaveLength(0);
 
-      // A card still works, under the same key.
       const card = await readySession(
         startPayment(cafe, soon.buyer, soon.checkout, "eri_payment", "card"),
       );
@@ -336,8 +303,6 @@ it(
         card: "ready",
       };
 
-      // A pickup a day and a half away: the voucher is due in one day, not
-      // in the account's three, so the order never promises a passed time.
       const tomorrow = await quoteTins(
         cafe,
         "fumi",
@@ -361,9 +326,6 @@ it(
       );
       evidence.tomorrow = { payByDays: 1 };
 
-      // At 08:00 in Japan, a pickup at 10:00 the next day is more than a day
-      // away. A one-day voucher can still end at the end of that next day in
-      // Japan, after the pickup, so konbini is refused.
       cafe.advance(13 * HOUR);
       const morning = await quoteTins(
         cafe,
@@ -413,7 +375,6 @@ function pickupReadyAt(checkout: Quoted): string {
   return readyAt;
 }
 
-// What a database file and its journal hold, as bytes.
 function databaseHolds(path: string, text: string): boolean {
   return [path, `${path}-wal`, `${path}-journal`]
     .filter((file) => existsSync(file))

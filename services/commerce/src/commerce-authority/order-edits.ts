@@ -95,16 +95,13 @@ export type OrderExchangeCommitRequest = Readonly<{
   merchant: MerchantRow;
   previousOrderRevision: number;
   order: CommerceOrderV1;
-  /** The new fulfillment that hands over the exchange lines. */
   fulfillment: CommerceFulfillmentV1;
   allocations: readonly InventoryAllocation[];
   positions: readonly CommerceInventoryPositionV1[];
   exchange: CommerceOrderExchangeV1;
-  /** The return, closed by this exchange. */
   returnRecord: CommerceReturnV1;
 }>;
 
-/** The record of a buyer opening a balance checkout. */
 export type OpenCommerceOrderBalanceInternalV1 = Readonly<{
   schemaVersion: "commerce.open-order-balance.internal.v1";
   merchantId: string;
@@ -118,7 +115,6 @@ export type OpenCommerceOrderBalanceInternalV1 = Readonly<{
 export type OrderBalanceCheckoutRequest = Readonly<{
   command: OpenCommerceOrderBalanceInternalV1;
   merchant: MerchantRow;
-  /** One checkout has one cart; a balance checkout's cart has no lines. */
   cart: Cart;
   checkout: Checkout;
 }>;
@@ -151,7 +147,6 @@ type OrderEditCommandAuthorityOptions = MerchantCommandPorts<
     ) => CommerceBuyerQuotedCheckoutV1 | undefined;
   }>;
 
-/** The buyer line of a balance checkout. */
 const ORDER_BALANCE_LINE_ID = "order_balance";
 
 type PositionPlan = Map<string, CommerceInventoryPositionV1>;
@@ -159,7 +154,6 @@ type PositionPlan = Map<string, CommerceInventoryPositionV1>;
 type PlannedEdit = Omit<OrderEditCommitRequest, "command" | "merchant">;
 type PlannedExchange = Omit<OrderExchangeCommitRequest, "command" | "merchant">;
 
-/** What an allocation needs from its command: the merchant, the time and a change id. */
 type AllocationContext = Readonly<{
   merchantId: string;
   requestedAt: string;
@@ -221,10 +215,6 @@ export class OrderEditCommandAuthority {
     };
   }
 
-  /**
-   * Opens, or returns, the checkout for what an edited order still owes. One
-   * order revision has one open balance checkout for the buyer's session.
-   */
   openOrderBalance(
     input: Readonly<{ claims: BuyerCheckoutProfileClaims; orderId: string }>,
   ): OrderBalanceCheckoutResult {
@@ -406,8 +396,6 @@ export class OrderEditCommandAuthority {
         expected: command.expectedOrderRevision,
         actual: order.revision,
       };
-    // Edits stop when fulfilment starts: a pickup order that staff began to
-    // prepare or made ready takes a return instead.
     const editMove = commerceTransition("order", order.lifecycle, "edit");
     if (!editMove.allowed) return editMove.refusal;
     if (order.origin.kind !== "online")
@@ -462,7 +450,6 @@ export class OrderEditCommandAuthority {
           kind: "order_line",
           id: orderLineId,
         };
-      // Only stock lines change; food made to order is cancelled instead.
       if (line.source.kind !== "catalog")
         return invalid("orderEdit.lines.editable");
       if (quantity === line.quantity.amount)
@@ -702,10 +689,6 @@ export class OrderEditCommandAuthority {
     };
   }
 
-  // An exchange on a handed-over pickup order: the return's received units
-  // leave their lines, the new lines join the order with stock held for them,
-  // and a new pickup fulfillment hands them over. The balance then says if
-  // the buyer pays more or staff refund the rest.
   #planExchange(
     command: ExchangeCommerceOrderLinesV1,
     resources: CommerceMerchantSnapshotV1["resources"],
@@ -812,8 +795,6 @@ export class OrderEditCommandAuthority {
         lines.push({ line, allocationIds: acceptedLine.allocationIds });
         continue;
       }
-      // The units were handed over and came back through the return, which
-      // restocked them; their allocations stay committed to the first sale.
       const quantity = line.quantity.amount - quantityBack;
       if (quantity < 0) return invalid("orderExchange.return.lines");
       lineChanges.push({
@@ -1199,8 +1180,6 @@ function balanceCheckoutId(order: CommerceOrderV1, attempt: number): string {
   return `checkout_balance_${sha256(`${order.id}:${order.revision}`).slice(0, 32)}_${attempt}`;
 }
 
-// The order's one open pickup fulfillment: neither cancelled nor handed over.
-// After an exchange it is the exchange's fulfillment.
 function activePickupFulfillment(
   history: CommandHistory,
   order: CommerceOrderV1,

@@ -6,18 +6,11 @@ import {
 
 type Filters = Readonly<{ search: string; sectionFilter: string }>;
 
-/**
- * Where the person is on Costs & margins, for the chat: the tab, the search
- * or the category, and the product or the supply that a drawer shows.
- */
 export function CostsPagePlace(
   props: Readonly<{
     state: Filters & Readonly<{ tab: CostsSheetTab }>;
-    /** The product categories of the category filter. */
     sections: readonly string[];
-    /** False in a view of one recipe, which hides the search and the filter. */
     filters: boolean;
-    /** The shared draft has changes. It stays when the person leaves. */
     draft: boolean;
     product: Readonly<{ productId: string; productTitle: string }> | null;
     supply: Readonly<{ id: string; name: string }> | null;

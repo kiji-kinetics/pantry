@@ -1,8 +1,3 @@
-// The stock and its costs for the books (Plan 110): the read and the cost
-// rule that the waste list and the month-end stock share. The cost of one
-// base unit is the invoice cost of a lot, or else the standing pack price of
-// the item, or else the recipe cost of an item that a recipe makes. Kitchen
-// keeps no cost history, so each rate is the one that Kitchen knows now.
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
@@ -23,23 +18,18 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 import { readCostsOverviewAndSnapshot } from "./cost-commands";
 
-/** Where a cost comes from: a lot's invoice, the standing price, a recipe. */
 export type StockCostBasis = "lot" | "standing" | "recipe";
 
-/** The cost of one base unit, in minor units, and where it comes from. */
 export type StockRate = Readonly<{
   minorPerBaseUnit: number;
   basis: StockCostBasis;
 }>;
 
-/** The invoice rate of a lot, with its item and the time of its receipt. */
 type LotRate = StockRate &
   Readonly<{ inventoryItemId: string; receivedAtMs: number }>;
 
 export type StockRates = Readonly<{
-  /** The invoice rate of each lot, by lot id. */
   lots: ReadonlyMap<string, LotRate>;
-  /** The standing or the recipe rate of each item, by item id. */
   items: ReadonlyMap<string, StockRate>;
 }>;
 
@@ -52,11 +42,6 @@ type StockCostRead = Readonly<{
 type StockQuantity =
   CommerceStockSnapshot["movements"][number]["change"]["quantity"];
 
-/**
- * The stock snapshot of the Organisation's shop with the Costs overview and
- * its rates, in one read; null for a shop with no merchant, which has no
- * stock.
- */
 export async function readStockCosts(
   input: Readonly<{
     env: Env;
@@ -104,10 +89,6 @@ export async function readStockCosts(
   };
 }
 
-/**
- * The rates of Costs & margins at the standing pack prices: no bulk tier, so
- * the recipe cost of a part also uses the standing prices of its inputs.
- */
 function stockRates(overview: CostsOverview): StockRates {
   const calculation = calculateBakeryCostsAndMargins({
     overview,
@@ -150,7 +131,6 @@ function stockRates(overview: CostsOverview): StockRates {
   return { lots, items };
 }
 
-/** A quantity in the base unit of its item, or null for a unit that differs. */
 export function inBaseUnit(
   quantity: StockQuantity,
   item: Pick<SupplyCostItem, "baseUnit">,

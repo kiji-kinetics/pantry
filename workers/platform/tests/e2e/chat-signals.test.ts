@@ -40,7 +40,6 @@ import { control, platformConversation } from "./chat-journey-support";
 import { requiredPlacement } from "./slack-journey-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
-// A signal that has not come within this time does not come.
 const QUIET_MS = 750;
 const CHANGED: ChatSignal = { kind: CHAT_SIGNAL };
 
@@ -55,8 +54,6 @@ async function chatSignalJourney(): Promise<void> {
   const ownerPage = await openSignalSocket(organisationId, owner.session);
   let teammatePage = await openSignalSocket(organisationId, teammate.session);
   try {
-    // The owner shares a Project with the teammate. Project membership
-    // decides who sees its chats, so every open page hears it.
     const projectId = newProjectId();
     await fixtureDatabase()
       .prepare(
@@ -91,7 +88,6 @@ async function chatSignalJourney(): Promise<void> {
     ).toBe(200);
     expect(await sharedProject).toEqual(CHANGED);
 
-    // A private conversation of the owner never signals the teammate.
     const conversationId = newConversationId();
     const ownerHeard = nextSignal(ownerPage);
     const teammateSilent = noSignal(teammatePage);
@@ -109,7 +105,6 @@ async function chatSignalJourney(): Promise<void> {
     expect(await ownerHeard).toEqual(CHANGED);
     await teammateSilent;
 
-    // The owner shares the conversation into the Project.
     const shared = nextSignal(teammatePage);
     expect(
       (
@@ -133,8 +128,6 @@ async function chatSignalJourney(): Promise<void> {
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBe("Proof schedule");
 
-    // The Organisation leaves memory and the pages stay connected. The next
-    // change still reaches the teammate, who reads the new title.
     await evictDurableObject(scenario.organisation);
     await expectPong(teammatePage);
     const renamed = nextSignal(teammatePage);
@@ -150,8 +143,6 @@ async function chatSignalJourney(): Promise<void> {
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBe("Proof and bake schedule");
 
-    // The teammate's connection drops and a change happens meanwhile. After
-    // the reconnect, one read shows the same state as the owner's page.
     await closeSocket(teammatePage);
     await rename(
       organisationId,
@@ -165,9 +156,6 @@ async function chatSignalJourney(): Promise<void> {
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBe(await readTitle(organisationId, owner.session, conversationId));
 
-    // The owner removes the teammate from the Project while the page is
-    // open. The page hears that its directory changed, gets no signal for
-    // the conversation after that, and its next read shows no conversation.
     const removed = nextSignal(teammatePage);
     expect(
       (
@@ -201,8 +189,6 @@ async function chatSignalJourney(): Promise<void> {
       await readTitle(organisationId, teammate.session, conversationId),
     ).toBeNull();
 
-    // The teammate loses the Organisation role. The next sweep closes the
-    // page's socket for revoked access and keeps the owner's page.
     await fixtureDatabase()
       .prepare(
         `UPDATE service_role_grant SET status = 'revoked', revoked_at = ?
@@ -216,9 +202,6 @@ async function chatSignalJourney(): Promise<void> {
     expect(await closed).toBe(4403);
     await expectPong(ownerPage);
 
-    // The Organisation moves to another placement. Its Actor closes the
-    // owner's page socket with a retryable code, so the page reconnects to
-    // the Actor that serves the Organisation next.
     const registry = await fixtureDatabase()
       .prepare(
         `SELECT fence_token FROM durable_object_registry

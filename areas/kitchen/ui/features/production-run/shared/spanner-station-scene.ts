@@ -22,7 +22,6 @@ const LATEST_SAMPLE_PLAYBACK: StationPlayback<never> = {
   jumps: () => true,
 };
 
-/** Configures orbit bounds and three-point studio lights for a station canvas. */
 export function configureStationStage(
   host: Readonly<{
     orbit: {
@@ -56,7 +55,6 @@ export function configureStationStage(
   host.scene.add(hemi, keyLight, rimLight);
 }
 
-/** Shared Z-up studio scene base for spanner-oven station views (two-arm, loose-tin). */
 export abstract class SpannerStationScene<
   Sample,
   Preset extends string,
@@ -128,13 +126,11 @@ export type SceneGeometryItem = Readonly<{
   rgba: readonly [number, number, number, number];
 }>;
 
-/** Applies a MuJoCo XYZ + WXYZ pose to a Three.js object inside a Z-up root. */
 export function setMjPose(object: THREE.Object3D, pose: Pose7): void {
   object.position.set(pose[0], pose[1], pose[2]);
   object.quaternion.set(pose[4], pose[5], pose[6], pose[3]);
 }
 
-/** Creates a Z-up root group inside a Three.js Y-up scene plus a studio floor. */
 function createPhysicsWorldRoot(scene: THREE.Scene): THREE.Group {
   const root = new THREE.Group();
   root.rotation.x = -Math.PI / 2;
@@ -154,7 +150,6 @@ function createPhysicsWorldRoot(scene: THREE.Scene): THREE.Group {
   return root;
 }
 
-/** Attaches a loaded robot GLB inside a Z-up base group and returns its 6 pivots. */
 export function attachArticulatedRobot(
   parent: THREE.Group,
   visual: THREE.Group,
@@ -190,7 +185,6 @@ export function attachArticulatedRobot(
   return pivots;
 }
 
-/** Applies 6 joint angles (radians) to a bound robot pivot list. */
 export function applyRobotJoints(
   pivots: readonly RobotPivot[],
   joints: readonly [number, number, number, number, number, number],
@@ -204,7 +198,6 @@ export function applyRobotJoints(
   }
 }
 
-/** Loads and attaches the Maruzen MBCO-4ME oven GLB with its open door angle. */
 export async function loadMbco4OvenVisual(
   ovenGlbSha256: string,
   signal: AbortSignal,
@@ -274,7 +267,6 @@ function geometryMaterial(item: SceneGeometryItem): THREE.MeshStandardMaterial {
   });
 }
 
-/** Builds a Three.js group from MuJoCo setup geometry records for one body key. */
 export function buildGeometryGroup(
   items: readonly SceneGeometryItem[],
   bodyKey: string,

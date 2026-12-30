@@ -1,11 +1,3 @@
-// A balance that staff took in cash or by bank transfer (Plan 77 step 2).
-// After an edit raises an order's total, the buyer can pay the difference
-// through a balance checkout, or staff record that they took it outside a
-// payment provider. The record is one captured payment of the outstanding
-// balance, its manual tender and the order's payment change, in one commit.
-// While the buyer's card payment of a balance is in progress, staff cannot
-// record the same money; a balance checkout from an earlier order revision
-// cannot start a payment (planCheckoutPaymentStart).
 import {
   parsePayment,
   type RecordCommerceOrderManualPaymentV1,
@@ -157,7 +149,6 @@ export function orderManualPaymentMutation(
   };
 }
 
-/** Whether a buyer's card payment of the order's balance is under way. */
 function balancePaymentInProgress(
   database: CommerceDatabase,
   merchantId: string,

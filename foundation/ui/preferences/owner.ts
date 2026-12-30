@@ -60,7 +60,6 @@ export class UserPreferenceOwner {
       this.abort = new AbortController();
     }
     for (const area of this.entries.keys()) void this.load(area);
-    // The theme and the language paint the first screen.
     void this.load("appearance");
     void this.load("language");
   }
@@ -96,7 +95,6 @@ export class UserPreferenceOwner {
       document = applyPreferenceEdit(document, pending.edit);
     return document;
   }
-  /** The preferences of the area did not sync; the choices stay in the tab. */
   failed(area: PreferenceArea): boolean {
     return this.entries.get(area)?.save.kind === "failed";
   }
@@ -184,7 +182,6 @@ export class UserPreferenceOwner {
             this.emit();
             break;
           }
-          // A queued reset must precede choices made after it.
           if (entry.pending.keys().next().value !== key) break;
           if (retries === 1) throw new Error("conflict");
           const latest = entry.pending.get(key);
@@ -227,7 +224,6 @@ export class UserPreferenceOwner {
       if (!(error instanceof ControlApiError) || error.status === null)
         throw error;
       if (error.status !== 409) throw new Error("preferences_save_failed");
-      // A conflict answers with the document that won.
       raw = error.details;
       conflict = true;
     }

@@ -19,15 +19,6 @@ import {
   readAppliedWorkflowHead,
 } from "../bakery/workflow-revisions";
 
-/**
- * Plan 107 phase 1B (D2): single Kitchen owner of
- * `(organisation_id, location_id, inventory_item_id) -> (workflow_id, output_destination_id)`.
- *
- * Replaces `bake_stock_level.workflow_id` so only one owner exists. Commerce
- * product, variant, recipe and price relations are resolved live at read/run
- * time instead of copying Commerce IDs into Kitchen D1.
- */
-
 type ProductWorkflowRow = Readonly<{
   location_id: string;
   inventory_item_id: string;
@@ -221,10 +212,6 @@ export async function setKitchenProductWorkflow(
   };
 }
 
-/**
- * Keeps `kitchen_product_workflow` as the single owner when an admin saves a
- * robot-baked `bake_stock_level` (D2).
- */
 export async function upsertProductWorkflowForBakeLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -318,11 +305,6 @@ export type ResolvedVariantMeta = Readonly<{
   title: string;
 }>;
 
-/**
- * Resolves live Commerce catalog products, variant->inventoryItem links,
- * recipe batch yields, and usable opening stock for one location (or all
- * locations when locationId is null). Stores zero copies in Kitchen D1.
- */
 export function resolveCommerceCatalogForLocation(
   snapshot: CommerceStockSnapshot,
   locationId: string | null,
@@ -349,7 +331,6 @@ export function resolveCommerceCatalogForLocation(
     resources.products.map((product) => [product.id, product]),
   );
 
-  // Map recipeId -> latest active recipe revision (output inventoryItemId + yield).
   const latestRecipeById = new Map<
     string,
     { inventoryItemId: string | null; yieldPieces: number; revision: number }
@@ -370,7 +351,6 @@ export function resolveCommerceCatalogForLocation(
     });
   }
 
-  // Map inventoryItemId -> batch yield pieces from active recipe output.
   const yieldByInventoryItem = new Map<string, number>();
   for (const recipe of latestRecipeById.values()) {
     if (recipe.inventoryItemId !== null) {
@@ -378,7 +358,6 @@ export function resolveCommerceCatalogForLocation(
     }
   }
 
-  // Map variantId -> inventoryItemId via active consumption plans.
   const itemByVariant = new Map<string, string>();
   const variantIdsByItem = new Map<string, Set<string>>();
   for (const plan of snapshot.consumptionPlans) {
@@ -404,7 +383,6 @@ export function resolveCommerceCatalogForLocation(
     variantIdsByItem.set(resolvedItemId, set);
   }
 
-  // Map usable stock by inventoryItemId at the chosen location (or across all).
   const usableByPosition = new Map<string, number>();
   for (const entry of snapshot.usable) {
     usableByPosition.set(

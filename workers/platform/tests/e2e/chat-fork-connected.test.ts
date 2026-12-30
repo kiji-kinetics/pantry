@@ -1113,7 +1113,6 @@ async function restoreConnectedChats(
     "portal_chat_directory",
   ];
   await fixtureDatabase().batch(tables.map(deleteOrganisationRows));
-  // Simulate a clean account whose organisation identities and configuration were restored first.
   await env.DB.prepare(
     "DELETE FROM state_object_relocation_item WHERE relocation_id = ?",
   )
@@ -1315,7 +1314,6 @@ function isAttachmentContentKey(key: string): boolean {
   return !key.includes("/portalref/");
 }
 function deleteOrganisationRows(table: string): D1PreparedStatement {
-  // The Organisation keeps its default Project: it is configuration, not chat state.
   const kept =
     table === "project"
       ? " AND project_id NOT IN (SELECT project_id FROM organisation_default_project WHERE organisation_id = project.organisation_id)"
@@ -1587,7 +1585,6 @@ async function freezeForkJournalCommit<T = Record<string, unknown>>(
 ): Promise<D1Result<T>> {
   race.state = { kind: "freezing" };
   const before = await forkJournalEvidence(race.scope, race.operationId);
-  // Each fault uses a fresh cell while earlier source cells retain recovery data.
   const target = parseOrganisationPlacementMoveTarget({
     kind: "affinity",
     placementCellId: `e2e-fork-${race.stage}`,

@@ -1,12 +1,6 @@
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Recipes page and the recipe sheet (Plan 101). Recipe,
- * item and product names are data. A unit name comes from
- * `COST_UNIT_NAMES` of Costs.
- */
-
 export const RECIPES_MESSAGES = defineMessages({
   en: {
     loading: "Loading recipes",
@@ -31,7 +25,6 @@ export const RECIPES_MESSAGES = defineMessages({
     each: (money: string) => `${money} each`,
     flavours: (count: number) =>
       `${count} ${count === 1 ? "flavour" : "flavours"}`,
-    /** The name of the recipe of one flavour of a set. */
     flavourRecipeName: (set: string, flavour: string) => `${set} (${flavour})`,
     usedIn: (recipe: string, more: number) =>
       more === 0 ? `in ${recipe}` : `in ${more + 1} recipes`,
@@ -71,11 +64,6 @@ export const RECIPES_MESSAGES = defineMessages({
       print: "Print",
       edit: "Edit recipe",
       flavourChoice: "Flavour",
-      /**
-       * The size of the card, by what it counts: the pieces of a recipe that
-       * makes stock, its weight or volume, the servings of a recipe that is
-       * made to order, or the batches of a recipe with no yield.
-       */
       size: {
         choice: "How much to make",
         field: {
@@ -99,9 +87,7 @@ export const RECIPES_MESSAGES = defineMessages({
       },
       makes: (quantity: string, unit: string) => `Makes ${quantity} ${unit}`,
       ingredients: "Ingredients",
-      /** The step of a timer, in the names of its buttons. */
       timerOf: (number: number) => `step ${number}`,
-      /** A timer in the strip of each page: the recipe and its step. */
       timerLabel: (recipe: string, number: number) =>
         `${recipe} · Step ${number}`,
       weightInAll: (weight: string) => `${weight} in all`,
@@ -109,7 +95,6 @@ export const RECIPES_MESSAGES = defineMessages({
     },
     noPrice: "No price yet",
     unsaved: "Not saved",
-    // The other people on the page and their saves (Plan 111).
     room: {
       region: "People in the recipes",
       savedBy: (name: string, recipe: string) =>

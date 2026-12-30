@@ -32,7 +32,6 @@ let state = applyBakeryWorkspaceAction(
   },
   await sampleSimulatorState("closed"),
 );
-// Two editors and an agent prepare from the same accepted revision.
 const first = await prepareRehearsalEdit(before, {
   kind: "ingredients",
   batchId: "A",
@@ -89,7 +88,6 @@ const reviewed = applyBakeryWorkspaceAction(
 );
 assert.equal(reviewed.workspace.production.review.kind, "rehearsal");
 assert.equal(reviewed.workspace.production.review.review, fresh.review);
-// A real job transition can arrive while an asynchronous editor is preparing.
 for (const kind of ["starting", "running"]) {
   const busy = structuredClone(state);
   busy.browserJob = { kind, runId: 1, operationId: "batch:A:native:1" };

@@ -40,11 +40,6 @@ function rejected(
   };
 }
 
-// The first tick whose control phase has not run and that no cell has
-// computed. A run that has not started has not processed time zero; any
-// other run has processed its current time. A cell can compute ahead of the
-// factory time, and a command that reaches a cell must find it at the
-// command's own time.
 function nextUncommittedTick(run: RunState): LogicalTime {
   if (run.status.kind === "ready") return ZERO_TIME;
   const tick = tickDuration(TICK_MICROSECONDS);
@@ -82,7 +77,6 @@ function refusal(
       if (status === "paused") return "already_paused";
       if (status !== "advancing" && status !== "awaiting-execution")
         return "not_advancing";
-      // A pause settles only where every cell has real state at one time.
       return unsettledCell(run) === null ? null : "boundary_unsettled";
     case "resume":
       return status === "paused" ? null : "not_paused";
@@ -119,12 +113,6 @@ function refusal(
   }
 }
 
-/**
- * Decides one command and returns its receipt at once. Admission records the
- * tick the command takes effect at; it never completes work or frees a
- * resource. Delivering an admitted command again returns its first receipt,
- * and the same identity with another payload is refused.
- */
 export function submitCommand(
   run: RunState,
   command: ControlCommand,
@@ -146,8 +134,6 @@ export function submitCommand(
     command.kind === "pause" ||
     command.kind === "resume" ||
     command.kind === "recover";
-  // Inspection dispatch needs a scheduled control event, including when no
-  // other work remains. It releases material at the current held boundary.
   const effectiveAt =
     immediate || command.kind === "inspect"
       ? run.position.time
@@ -174,8 +160,6 @@ export function submitCommand(
     case "recover":
       beginRecovery(draft, command);
       break;
-    // A pause settles at the current boundary, where each cell's committed
-    // checkpoint is its real state. An attempt in progress stays bound.
     case "pause":
       draft.status = {
         kind: "paused",
@@ -207,7 +191,6 @@ export function submitCommand(
       command: command.commandId,
       controlRevision: draft.controlRevision,
     });
-  // Every other command applies in the control phase of its effective tick.
   else
     draft.scheduled.push({
       kind: "command",

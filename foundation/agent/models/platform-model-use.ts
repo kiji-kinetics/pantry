@@ -7,13 +7,6 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The use of Kiji AI, the models that Kiji pays for (BIL-01). The lease of the
- * platform key carries the meter, so an agent run that gets the key also
- * counts its use. A run on the Organisation's own account has no meter.
- */
-
-/** Whose run it is, and for what. */
 export type ModelUseSource = Readonly<{
   turnId: string;
   caseId: string;
@@ -21,21 +14,17 @@ export type ModelUseSource = Readonly<{
   work: AiWork;
 }>;
 
-/** The tokens of one model call. The three kinds of input do not overlap. */
 export type ModelCallTokens = Readonly<{
   newInput: number;
   cachedInput: number;
   cacheWrite: number;
-  /** The answer with its reasoning. */
   output: number;
 }>;
 
-/** The use of one run of a turn so far. A turn that starts again has two runs. */
 export type PlatformModelUse = Readonly<{
   runId: string;
   turnId: string;
   caseId: string;
-  /** The member who asked, or null for work that no person started. */
   personId: string | null;
   work: AiWork;
   model: string;
@@ -44,31 +33,21 @@ export type PlatformModelUse = Readonly<{
 }>;
 
 export type PlatformUseMeter = Readonly<{
-  /** Counts one model call. It never delays the model stream. */
   record(tokens: ModelCallTokens): void;
-  /** Waits until the count of the run is stored. It never throws. */
   settled(): Promise<void>;
 }>;
 
-/** The run may not start: the Organisation has nothing left for Kiji AI. */
 export const PLATFORM_MODEL_BALANCE_USED_UP = "platform_model_balance_used_up";
 
-/** True for the failure of a turn or of its stream that the balance stopped. */
 export function stoppedByPlatformBalance(failureCode: string): boolean {
   return failureCode.endsWith(`:${PLATFORM_MODEL_BALANCE_USED_UP}`);
 }
 
-/** Billing admits a run and stores its use. The Worker registers it. */
 export const platformModelUse = definePort<
   Readonly<{
-    /** False when nothing is left. A run that started is never stopped. */
     admit(
       input: Readonly<{ env: Env; scope: OrganisationExecutionScope }>,
     ): Promise<boolean>;
-    /**
-     * Stores the use of a run so far. A repeat of the same count, or an older
-     * count, changes nothing.
-     */
     store(
       input: Readonly<{
         env: Env;
@@ -79,7 +58,6 @@ export const platformModelUse = definePort<
   }>
 >("platform_model_use");
 
-/** The work of a run that its authority alone names. */
 export function workOfAuthority(authority: RequestAuthority): AiWork {
   switch (authority.kind) {
     case "control":
@@ -98,11 +76,6 @@ export function workOfAuthority(authority: RequestAuthority): AiWork {
   }
 }
 
-/**
- * The meter of one run. Each count holds the whole use of the run, so a count
- * that was lost is in the next one, and the end of the run sends the last one
- * again when it was lost.
- */
 export function createPlatformUseMeter(
   input: Readonly<{
     env: Env;

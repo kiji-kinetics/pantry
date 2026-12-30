@@ -4,15 +4,8 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * What waits for one person's decision in the Brain. Each number counts
- * records that this person may inspect in full and may decide. A person who
- * may read nothing receives the summary of an Organisation with no records.
- */
 export type BrainSummary = Readonly<{
-  /** Memories whose newest version is a candidate. */
   memoriesToReview: number;
-  /** Evals whose newest version is a candidate. */
   evalsToReview: number;
 }>;
 
@@ -21,7 +14,6 @@ export const EMPTY_BRAIN_SUMMARY: BrainSummary = {
   evalsToReview: 0,
 };
 
-/** The count the Portal shows beside the Brain entry of its navigation. */
 export function brainItemsToReview(summary: BrainSummary): number {
   return summary.memoriesToReview + summary.evalsToReview;
 }

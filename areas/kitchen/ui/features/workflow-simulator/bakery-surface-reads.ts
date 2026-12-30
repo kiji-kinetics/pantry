@@ -135,8 +135,6 @@ export async function bakerySurfaceContext(
   };
 }
 
-// The wire keeps the name `generation` for the run id of the job. A run that
-// has not yet picked its operation, or that stops, offers no stop command.
 function runningSimulation(state: SimulatorState) {
   const job = state.browserJob;
   return (job.kind === "starting" ||
@@ -281,7 +279,6 @@ function supportedSurfaceCommands(
   return commands;
 }
 
-// Only a rehearsal on the production scheduler is saved.
 export function rehearsalSaveSource(
   state: SimulatorState,
 ): ProductionWorkcells | null {
@@ -332,8 +329,6 @@ function activeBakerySurface(
   }
 }
 
-// A rehearsal on the production scheduler: its awaited step, its tray steps
-// and the tray a rack translation may move.
 function scheduledRehearsalSurface(
   state: SimulatorState,
   candidate: Variant<BakeryRecordingAcceptanceReference, "production"> | null,
@@ -465,8 +460,6 @@ export function scheduledSession(
   return { ...session, data: session.data };
 }
 
-// A tray edit rebuilds the plan, so it waits for a running job and for a
-// result under review.
 export function rehearsalEditable(
   state: SimulatorState,
   session: ProductionSession,
@@ -479,7 +472,6 @@ export function rehearsalEditable(
   );
 }
 
-// A financier draft chat may edit or preview: no read, open or save runs.
 export function authorableProduction(
   state: SimulatorState,
 ): ProductionSession | null {
@@ -492,9 +484,6 @@ export function authorableProduction(
     : null;
 }
 
-// Applying a preview replaces the run and its native requests, so chat
-// applies one only while the run holds no result, accepted or under review,
-// and no browser job runs.
 export function applicablePreview(
   state: SimulatorState,
 ): ProductionReady | null {
@@ -512,7 +501,6 @@ export function applicablePreview(
   return session.preview;
 }
 
-// A preview that would replace accepted results; the operator reviews it.
 export function reviewablePreview(
   state: SimulatorState,
 ): ProductionReady | null {
@@ -558,7 +546,6 @@ function productionDraftView(
   };
 }
 
-// What a production command binds: the draft chat sees, in its copy.
 export function productionDraftMaterial(
   session: ProductionSession,
 ): string | null {
@@ -706,7 +693,6 @@ function shiftSurface(
   };
 }
 
-// The floor plan modules need a browser, so the route supplies the reader.
 let shiftFloorPlan: (() => BakerySurfaceShiftLayout) | null = null;
 
 export function provideShiftFloorPlan(
@@ -884,8 +870,6 @@ export function runPreview(run: Run): BakerySurfaceRunPreview {
   };
 }
 
-// Recorded transfers and model resources are projections of this exact source.
-// Navigation does not create an execution result or candidate.
 function recordingSurface(
   state: SimulatorState,
 ): Variant<BakerySurfaceContextV1["active"], "rehearsal"> {
@@ -1292,9 +1276,7 @@ export async function inspectScenarioSave(
         result.kind === "ready" &&
         sameDefinition(result.definition, payload.copy);
     }
-  } catch {
-    // A failed read cannot establish absence or authorize a new save.
-  }
+  } catch {}
   return {
     kind: proposal.kind,
     manifest: proposal.manifest,

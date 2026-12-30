@@ -9,9 +9,7 @@ import type {
   CommerceEntityPlaneSystemExtensionResponse,
 } from "@kiji-kinetics/commerce-client";
 
-/** The route owns merchant binding; request wire shapes remain client-owned. */
 export type EntityPlaneQueryRequest = CommerceEntityPlaneQueryRequest;
-/** Idempotency and organisation fencing live at the Commerce request boundary. */
 export type EntityPlaneCommandRequest = CommerceEntityPlaneCommandRequest;
 
 export type EntityPlaneChangeOperation =

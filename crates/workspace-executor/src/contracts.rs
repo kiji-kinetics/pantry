@@ -1,20 +1,6 @@
-//! Executor-local copies of the contract values that the workspace executor
-//! admits and returns.
-//!
-//! The executor is a separate container with its own boundary, so it owns these
-//! definitions instead of depending on the Pantry or Commerce Rust contract
-//! crates. The serde shape and the validation rules match the TypeScript
-//! contracts in `packages/contracts/src` and `packages/commerce-contracts/src`;
-//! the wire schemas in `packages/contracts/src/workspace-executor.ts` are the
-//! source of truth for the request and response envelopes.
-
 use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize};
-
-// ---------------------------------------------------------------------------
-// Actor identities
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActorContractError {
@@ -52,10 +38,6 @@ macro_rules! actor_identity {
 actor_identity!(SessionId);
 actor_identity!(TurnId);
 
-// ---------------------------------------------------------------------------
-// Bounded identities
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IdentityError {
     InvalidIdentity { field: String },
@@ -80,10 +62,6 @@ impl Sha256Digest {
         &self.0
     }
 }
-
-// ---------------------------------------------------------------------------
-// Commerce values
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommerceValidationError {
@@ -120,16 +98,11 @@ macro_rules! string_identity {
 
 string_identity!(OrganisationId);
 
-// ---------------------------------------------------------------------------
-// Message attachment preparation
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MessageContractError {
     InvalidIdentity { field: String },
 }
 
-/// A content-addressed attachment identity minted at admission.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct AttachmentId(String);
@@ -166,7 +139,6 @@ impl AttachmentId {
     }
 }
 
-/// A preparation identity or limit could not be admitted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MessageAttachmentPreparationError {
     InvalidIdentity { field: String },
@@ -192,7 +164,6 @@ impl fmt::Display for MessageAttachmentPreparationError {
     }
 }
 
-/// The immutable input identity for one attachment preparation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MessageAttachmentPreparationIdentity {
@@ -265,7 +236,6 @@ impl MessageAttachmentPreparationIdentity {
     }
 }
 
-/// Limits admitted for one preparation operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MessageAttachmentPreparationLimits {

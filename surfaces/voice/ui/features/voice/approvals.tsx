@@ -1,11 +1,3 @@
-/**
- * Spoken confirmation of approval cards (Plan 82 Phase 3). A card that a click
- * can approve also shows a phrase while voice control listens for English
- * commands. The Platform checks the words, and then the card's own click runs,
- * with its own authority. A card that needs a step-up or a permission prompt
- * does not use this. A phrase is English: a device that takes Japanese
- * commands shows none and asks the Platform for none.
- */
 import {
   parseVoiceConfirmation,
   type VoiceConfirmation,
@@ -36,12 +28,10 @@ type VoiceApprovalScope = Readonly<{
 export const VoiceApprovalContext =
   React.createContext<VoiceApprovalScope | null>(null);
 
-/** The phrase of one card, or null when Pantry gives none. */
 export async function readPhrase(
   scope: VoiceApprovalScope,
   target: VoiceConfirmationTarget,
 ): Promise<VoiceConfirmation | null> {
-  // Without a session Pantry refuses the phrase.
   if (readCookie("pantry_csrf") === null) return null;
   try {
     return parseVoiceConfirmation(

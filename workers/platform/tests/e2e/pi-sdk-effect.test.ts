@@ -181,8 +181,6 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     ROOT_TS,
     "<@U0PANTRY> Read the prepared cookie catalog and propose publishing its listing for approval.",
   );
-  // The approval notice and the agent's reply. This workspace has no Portal
-  // handles, so the notice names the place without a link.
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
   expect(slack.messages[0]?.text).toMatch(
     /\n\nNothing changes until an owner or admin approves it\.$/u,
@@ -332,8 +330,6 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     mutations: 1,
     receiptReads: 1,
   });
-  // The outcome updates the one card, and the agent learns it: one turn,
-  // whose answer is the one new message of the thread.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 15_000 })
     .toContain("Kiji Pantry made the change.");
@@ -363,9 +359,6 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     `connector_slack_${fixture.selectedIntegrationAccountId}`,
   );
   expect(restoredActors.sessionId).toBe(initialActors.sessionId);
-  // The Case's execution, read on the control plane. The Case came from a
-  // Slack channel that Pantry has not listed as public, so it answers as
-  // missing (Plan 27C).
   expect(
     await executionRequest(
       ORGANISATION_ID,
@@ -373,8 +366,6 @@ it("restores a Pi listing proposal and one approved effect after response loss a
       `/cases/${action.value.caseId}/execution`,
     ),
   ).toMatchObject({ status: 404, body: { error: "case_execution_not_found" } });
-  // Once a discovery lists the channel as public, the owner reads every
-  // record of the Case.
   await discoverSlackChannel("public_channel");
   const executionCase = await caseActor.value.inspect();
   if (!executionCase.ok) throw new Error(executionCase.error.code);
@@ -383,7 +374,6 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     session,
     caseId: action.value.caseId,
     canonical: executionCase.value,
-    // The person's two messages, and the follow-up turn of the approved card.
     triggers: 3,
     turns: 3,
     toolResults: await runInDurableObject(

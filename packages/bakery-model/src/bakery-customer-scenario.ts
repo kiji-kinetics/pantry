@@ -6,12 +6,6 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 
-/**
- * Plan 107 (Phase 2): Customer-authored simulation scenario document
- * (`customer_scenario.v1`) and bounded multi-variant Tier-1 sweep request
- * (up to 16 variants). Contains zero buyer PII and zero raw `order_id`.
- */
-
 const idPattern = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
 const labelText = textLimit(Type.String({ minLength: 1, maxLength: 120 }));
 const digestHex = Type.String({ pattern: "^[0-9a-f]{64}$" });
@@ -41,11 +35,8 @@ const scenarioStaffSchema = Type.Object(
     workerId: idPattern,
     label: labelText,
     initialStationId: idPattern,
-    /** Shift start minute of local day (0..1439). */
     shiftStartMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
-    /** Shift end minute of local day (1..1440). */
     shiftEndMinute: Type.Integer({ minimum: 1, maximum: 1440 }),
-    /** Optional hourly labor rate in minor currency units for Plan 86 feedback. */
     hourlyRateMinor: Type.Union([NonNegativeInteger, Type.Null()]),
   },
   { additionalProperties: false },
@@ -62,13 +53,9 @@ const scenarioStepSchema = Type.Object(
     ]),
     semanticRole: semanticTaskRoleSchema,
     durationSeconds: Type.Number({ minimum: 1, maximum: 86_400 }),
-    /** Equipment instanceId(s) claimed while this step executes. */
     equipmentIds: Type.Array(idPattern, { maxItems: 8 }),
-    /** Station locationId where staff starts and finishes an attended step. */
     stationId: idPattern,
-    /** Eligible workerIds for `work` steps (empty -> any staff member). */
     workerIds: Type.Array(idPattern, { maxItems: 16 }),
-    /** Prerequisite stepKeys within the same workflow. */
     prerequisites: Type.Array(idPattern, { maxItems: 16 }),
   },
   { additionalProperties: false },
@@ -79,7 +66,6 @@ const scenarioProductWorkflowSchema = Type.Object(
     workflowId: idPattern,
     productId: idPattern,
     productName: labelText,
-    /** Optional link back to a Commerce inventory item for Plan 86 & analytics. */
     commerceInventoryItemId: Type.Union([shortText, Type.Null()]),
     batchYieldPieces: PositiveInteger,
     outputDestinationId: idPattern,
@@ -92,9 +78,7 @@ const scenarioProductWorkflowSchema = Type.Object(
 const manualArrivalEntrySchema = Type.Object(
   {
     workflowId: idPattern,
-    /** Seconds after shift start when this order/batch arrives. */
     offsetSeconds: Type.Integer({ minimum: 0, maximum: 86_399 }),
-    /** Number of batches (or customer orders) arriving at this offset. */
     batches: PositiveInteger,
   },
   { additionalProperties: false },
@@ -133,7 +117,6 @@ const scenarioDemandSchema = Type.Union([
       ]),
       demandScalePct: Type.Integer({ minimum: 10, maximum: 500 }),
       includeUncensoredDemand: Type.Boolean(),
-      /** Snapshot batch arrivals compiled from analytics (zero PII/order_id). */
       arrivals: Type.Array(manualArrivalEntrySchema, {
         minItems: 1,
         maxItems: 500,
@@ -256,19 +239,15 @@ const scenarioSweepVariantSchema = Type.Object(
   {
     variantId: idPattern,
     label: labelText,
-    /** Override number of staff (adds cloned workers or trims roster to count). */
     staffCount: Type.Union([
       Type.Integer({ minimum: 1, maximum: 24 }),
       Type.Null(),
     ]),
-    /** Override capacity of named equipment instances (e.g. { "oven-1": 2 }). */
     equipmentCapacityOverrides: Type.Record(
       idPattern,
       Type.Integer({ minimum: 1, maximum: 32 }),
     ),
-    /** Scale demand batch counts (10..500%, default 100). */
     demandScalePct: Type.Integer({ minimum: 10, maximum: 500 }),
-    /** Optional walk-speed preset override. */
     walkSpeedPreset: Type.Union([
       Type.Literal("standard"),
       Type.Literal("brisk"),

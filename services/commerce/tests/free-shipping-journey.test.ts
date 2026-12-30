@@ -1,10 +1,3 @@
-// Plan 190 phase 3: the code FREEJP gives free shipping inside Japan from
-// 1,000 yen. A buyer in Tokyo pays no shipping and no tax on it; the quote
-// keeps the carrier's price, which the shop pays. The code holds through a
-// new quote, and one buyer uses it one time. It gives nothing to Singapore or
-// at a pickup, and an automatic free shipping needs no code.
-// Set FREE_SHIPPING_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import type { CreateCommerceDiscountV1 } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -69,7 +62,6 @@ async function freeShipping(): Promise<void> {
     });
     expect(free.quote.shipping.waivedShipping).toEqual(carrierPrice);
 
-    // A new quote keeps the code, and the order has no shipping charge.
     const renewed = quotedParcel(await aki.refresh(free, akiCart));
     expect(renewed.quote.totals).toEqual(free.quote.totals);
     const placed = await aki.pay(renewed);
@@ -80,7 +72,6 @@ async function freeShipping(): Promise<void> {
       total: free.quote.totals.total,
     });
 
-    // The same buyer, Singapore and a pickup get nothing from the code.
     const refusals: Record<string, unknown> = {};
     const akiAgain = await ParcelBuyer.start(buyer, "aki", DOMESTIC_SHOP);
     akiAgain.discountCodes = ["FREEJP"];
@@ -98,7 +89,6 @@ async function freeShipping(): Promise<void> {
       pickup: { field: "discount.code.conditions" },
     });
 
-    // An automatic offer needs no code. A basket below its minimum pays.
     await staff.offer("discount_free_big", { kind: "automatic" }, 1_000_000);
     const rin = await ParcelBuyer.start(buyer, "rin", DOMESTIC_SHOP);
     expect((await quoted(rin, TOKYO)).quote.totals.shipping).toEqual(

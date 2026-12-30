@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// Fails when a Markdown link names a file that does not exist (Refactor 17,
-// step A0.5).
-//
-// The check reads each tracked Markdown file and each relative link in it. A
-// link to a file that is not in the tree is a fault. Links to a web address
-// and links inside one page are not checked. Text in a code block or in code
-// marks is not a link. A file of repo-binaries.json is in R2 and counts as in
-// the tree. So does a file in a folder of LOCAL_FOLDERS: a build makes it on
-// the author's computer, and .gitignore keeps it out of git and out of R2.
-// A link that starts with "/" in apps/docs is a route of that site, or a file
-// of its `public` folder.
-//
-// scripts/doc-links-ratchet.json lists the links that were broken when the
-// check started. A new broken link is refused. Correct a listed link, then run
-// --update.
-//
-//   node scripts/check-doc-links.mjs            check
-//   node scripts/check-doc-links.mjs --update   drop the listed links that are correct now
-//   node scripts/check-doc-links.mjs --init     write the list from the current tree
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -49,12 +30,7 @@ const binaries = JSON.parse(
   readFileSync(join(root, "repo-binaries.json"), "utf8"),
 );
 const binaryFiles = new Set(Object.keys(binaries.files));
-// A folder key ends with "/".
 const binaryFolders = Object.keys(binaries.folders);
-/**
- * Folders whose files stay on the author's computer. The brand decks keep
- * their slide images, style references and built PDFs there (.gitignore).
- */
 const LOCAL_FOLDERS = [
   "docs/brand/kiji/images/",
   "docs/brand/kiji/references/",
@@ -111,7 +87,6 @@ for (const page of pages) {
   });
 }
 
-// "<page> -> <target>" with the count of that link in the page.
 const current = {};
 for (const { page, target } of faults) {
   const key = `${page} -> ${target}`;

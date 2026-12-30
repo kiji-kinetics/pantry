@@ -17,14 +17,6 @@ import { useMessages } from "./language";
 import { ProductThumb } from "./product-thumb";
 import "./charts.css";
 
-/*
- * The charts of the Portal, drawn with visx. A chart takes numbers that the
- * page already calculated and draws them; it reads nothing. The page says the
- * facts of a chart in words beside it (`ChartCard`, `line`), at the size of
- * the text, so a person and a screen reader get the facts without the chart.
- */
-
-/** A filled area of a chart, and its stronger step for a line or a point. */
 const ACCENT = "var(--pantry-chart-accent)";
 const ACCENT_LINE = "var(--pantry-chart-accent-line)";
 const OK = "var(--pantry-chart-ok)";
@@ -35,7 +27,6 @@ const MESSAGES = defineMessages({
   ja: { lastUpdate: (at) => `最終更新 ${at}` },
 });
 
-/** The line of a chart or a tile whose numbers are old. */
 function OldNote(props: Readonly<{ since: number }>): React.ReactNode {
   return (
     <span data-tone="old">
@@ -44,19 +35,12 @@ function OldNote(props: Readonly<{ since: number }>): React.ReactNode {
   );
 }
 
-/** One frame for a chart: its title, its facts in one line, and the chart. */
 export function ChartCard(
   props: Readonly<{
     title: string;
-    /** The facts of the chart in words. */
     line?: React.ReactNode;
     legend?: React.ReactNode;
-    /**
-     * When the numbers came, once they are old (`oldSince` of
-     * `useLatestRead`): the card says so below its facts.
-     */
     oldSince?: number | null;
-    /** The card takes the full width of a board of cards. */
     wide?: boolean;
     children?: React.ReactNode;
   }>,
@@ -85,17 +69,14 @@ export function ChartCard(
   );
 }
 
-/** A second fact inside a card, with its own chart below it. */
 export function ChartLine(
   props: Readonly<{ children: React.ReactNode }>,
 ): React.ReactNode {
   return <p className="pantry-chart-line">{props.children}</p>;
 }
 
-/** A line, a dotted or a dashed line, a bar, a light bar, or a level mark. */
 type LegendMark = "line" | "dots" | "dash" | "fill" | "faint" | "tick";
 
-/** The names of the lines of a chart. */
 export function ChartLegend(
   props: Readonly<{
     items: readonly Readonly<{ mark: LegendMark; label: string }>[];
@@ -113,10 +94,6 @@ export function ChartLegend(
   );
 }
 
-/**
- * The row of tiles at the top of a board: each part of the shop as one
- * figure and one picture, for a person who looks from across the room.
- */
 export function GlanceStrip(
   props: Readonly<{ label: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -129,29 +106,15 @@ export function GlanceStrip(
   );
 }
 
-/**
- * One tile of a `GlanceStrip`: a name, one large figure, a small picture and
- * one short line. The tile is a link to the page of its part. The figure is
- * the one place of the Portal with a large number: a person reads it from a
- * distance. `value` is null while the read runs and after it failed; the
- * line then says which.
- *
- * `tone` "bad" turns the whole tile red, for a thing that is late now. A tile
- * with old numbers (`oldSince` of `useLatestRead`) is pale, never red, and
- * its line says when they came.
- */
 export function GlanceTile(
   props: Readonly<{
     title: string;
     to: string;
     value: string | null;
-    /** The word after the figure: "open", "to bake". */
     unit?: string;
-    /** The facts of the picture in a few words. */
     note: React.ReactNode;
     tone?: "bad";
     oldSince?: number | null;
-    /** The picture. It is decoration: the figure and the line say the facts. */
     children?: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -180,7 +143,6 @@ export function GlanceTile(
   );
 }
 
-/** Gives a chart its width in CSS pixels, so its text keeps one size. */
 function Sized(
   props: Readonly<{
     height: number;
@@ -196,12 +158,10 @@ function Sized(
   );
 }
 
-/** A total at one time. */
 export type PacePoint = Readonly<{ at: number; value: number }>;
 
 type PacePair = Readonly<{ at: number; now: number; before: number }>;
 
-/** The total of `points` at `at`, on the straight line between two points. */
 function valueAt(points: readonly PacePoint[], at: number): number {
   let before = points[0];
   if (before === undefined) return 0;
@@ -218,32 +178,18 @@ function valueAt(points: readonly PacePoint[], at: number): number {
   return before.value;
 }
 
-/**
- * How a total grows through a period, against an earlier period: sales of
- * today against the same weekday last week. The space between the two lines
- * is green where `current` is ahead and red where it is behind. `projection`
- * is a dashed line from now to the end of the period.
- *
- * Each list is in the order of time, and `current` ends at now.
- */
 export function PaceChart(
   props: Readonly<{
     height: number;
-    /** The period on the time axis, as two times in milliseconds. */
     start: number;
     end: number;
     current: readonly PacePoint[];
     before: readonly PacePoint[];
     projection: readonly PacePoint[];
-    /** The words of a total on the value axis: "¥50k". */
     formatValue: (value: number) => string;
-    /** The words of a time on the time axis: "14:00". */
     formatTime: (at: number) => string;
-    /** The times with a label on the time axis. */
     ticks: readonly number[];
-    /** The label at the last point of `current`: "Now ¥60,800". */
     mark: string;
-    /** What the chart shows, for a screen reader. */
     label: string;
   }>,
 ): React.ReactNode {
@@ -275,7 +221,6 @@ export function PaceChart(
         });
         const y = scaleLinear({ domain: [0, top], range: [base, 14], nice: 4 });
         const rows = y.ticks(4).filter((value) => value > 0);
-        // A label of the time axis needs about 72 pixels.
         const everyTick = Math.max(
           1,
           Math.ceil((props.ticks.length * 72) / (width - gutter)),
@@ -352,7 +297,6 @@ export function PaceChart(
               curve={curveMonotoneX}
               fill={`url(#${id}-fill)`}
             />
-            {/* The y axis of a screen grows down, so "above" is behind. */}
             <Threshold<PacePair>
               id={id}
               data={[...pairs]}
@@ -438,14 +382,9 @@ function toneColor(tone: ChartTone): string {
   return tone === "ok" ? OK : tone === "bad" ? BAD : ACCENT;
 }
 
-/**
- * A ring that fills with a share, around a picture: the stock of a product
- * against its level. The picture is decoration; the page says the numbers.
- */
 export function Ring(
   props: Readonly<{
     size: number;
-    /** From 0 to 1; a larger share is a full ring. */
     share: number;
     tone: ChartTone;
     children?: React.ReactNode;
@@ -485,15 +424,9 @@ export function Ring(
   );
 }
 
-/**
- * A level against a target, with a mark: the stock that is left against the
- * target stock, and the reorder point. The page says the numbers beside it.
- */
 export function LevelBar(
   props: Readonly<{
-    /** From 0 to 1. */
     share: number;
-    /** Where the mark stands, from 0 to 1; null for no mark. */
     mark: number | null;
     tone: ChartTone;
   }>,
@@ -513,15 +446,8 @@ export function LevelBar(
   );
 }
 
-/** The state of a thing, as the color of its mark. */
-/** `none` is a part with no fact, such as the time before a device existed. */
 export type StateTone = "ok" | "busy" | "warn" | "bad" | "muted" | "none";
 
-/**
- * One part of a whole. `accent` marks the part that the bar is about. A part
- * with a `tone` has the color of that state, in place of a shade. A `free`
- * part is the empty rest of the whole: it has the color of the track.
- */
 export type SharePart = Readonly<{
   label: string;
   value: number;
@@ -531,11 +457,6 @@ export type SharePart = Readonly<{
   free?: boolean;
 }>;
 
-/**
- * The parts of one whole as one bar, with the names below: where each ¥100
- * of sales goes. A part with no value has no segment. With `rows`, each name
- * has its own row and its figure at the end, as in a narrow menu.
- */
 export function ShareBar(
   props: Readonly<{
     parts: readonly SharePart[];
@@ -583,16 +504,10 @@ export function ShareBar(
   );
 }
 
-/** One span of a `StateStrip`. */
 type StateSpan = Readonly<{ from: number; to: number; tone: StateTone }>;
 
-/**
- * The states of one thing through a period, as one strip: what a device did
- * in the last 24 hours. The page says the facts in `label`.
- */
 export function StateStrip(
   props: Readonly<{
-    /** In the order of time. */
     spans: readonly StateSpan[];
     label: string;
   }>,
@@ -610,22 +525,13 @@ export function StateStrip(
   );
 }
 
-/** The height of the picture of a tile, in CSS pixels. */
 const PICTURE_HEIGHT = 38;
 
-/** The two sizes of the dots: a few things are large, many are small. */
 const DOTS = [
   { size: 16, gap: 5, rows: 2 },
   { size: 10, gap: 4, rows: 3 },
 ] as const;
 
-/**
- * One dot for each thing, in the color of its state: the open orders, the
- * ingredients, the products on the counter. The dots are large while two rows
- * hold them, and small in three rows after that; a list with still more
- * things ends in the number of the rest. With no thing, `empty` dots of the
- * track color keep the shape of the picture.
- */
 export function StateDots(
   props: Readonly<{ marks: readonly StateTone[]; empty?: number }>,
 ): React.ReactNode {
@@ -640,7 +546,6 @@ export function StateDots(
           Math.max(3, Math.floor((width + gap) / (size + gap))) * rows;
         const dots = marks.length <= roomOf(DOTS[0]) ? DOTS[0] : DOTS[1];
         const room = roomOf(dots);
-        // The number of the rest takes the room of two dots.
         const shown = marks.length > room ? marks.slice(0, room - 2) : marks;
         return (
           <span
@@ -649,7 +554,6 @@ export function StateDots(
             style={{ gap: dots.gap }}
           >
             {shown.map((tone, index) => (
-              // The dots have no identity: the place is the key.
               <i key={index} data-tone={tone} />
             ))}
             {shown.length < marks.length ? (
@@ -662,7 +566,6 @@ export function StateDots(
   );
 }
 
-/** One product of a `StatePhotos`: its picture, in a frame of its state. */
 type StatePhoto = Readonly<{
   id: string;
   title: string;
@@ -672,13 +575,8 @@ type StatePhoto = Readonly<{
 
 const PHOTO_SIZE = 36;
 const PHOTO_GAP = 6;
-/** The room of the number of the rest. */
 const PHOTO_REST = 26;
 
-/**
- * The photos of the products that a tile is about: what to bake now. The
- * photos take one row, and the number of the rest stands at its end.
- */
 export function StatePhotos(
   props: Readonly<{ photos: readonly StatePhoto[] }>,
 ): React.ReactNode {
@@ -709,11 +607,6 @@ export function StatePhotos(
   );
 }
 
-/**
- * The lines of a `PaceChart` with no axis, for a tile: the total of today as
- * it grows, and the earlier period as dots. With no point it is the empty
- * base line of the period.
- */
 export function PaceSpark(
   props: Readonly<{
     start: number;
@@ -783,10 +676,8 @@ export function PaceSpark(
   );
 }
 
-/** A value at one time. */
 type TrendPoint = Readonly<{ at: number; value: number }>;
 
-/** The lowest and the highest value, with room, so a flat line stays level. */
 function trendDomain(points: readonly TrendPoint[]): [number, number] {
   const values = points.map((point) => point.value);
   const low = Math.min(...values);
@@ -795,15 +686,10 @@ function trendDomain(points: readonly TrendPoint[]): [number, number] {
   return [low - room, high + room];
 }
 
-/**
- * A small line with no axis, for a row of a list: the last hour of a
- * measure. It is decoration; the row says the latest value beside it.
- */
 export function Sparkline(
   props: Readonly<{
     width: number;
     height: number;
-    /** In the order of time. */
     points: readonly TrendPoint[];
     tone: StateTone;
   }>,
@@ -842,25 +728,15 @@ export function Sparkline(
   );
 }
 
-/** A time with a name on a `TrendChart`: when a fault began. */
 type TrendMark = Readonly<{ at: number; label: string }>;
 
-/**
- * One measure through a period, with its events: the temperature of an oven
- * and the time of its fault. A mark is a dashed line at its time, and the
- * newest mark has its name.
- */
 export function TrendChart(
   props: Readonly<{
     height: number;
-    /** In the order of time. */
     points: readonly TrendPoint[];
     marks: readonly TrendMark[];
-    /** The words of a value on the value axis: "220 °C". */
     formatValue: (value: number) => string;
-    /** The words of a time on the time axis: "14:00". */
     formatTime: (at: number) => string;
-    /** What the chart shows, for a screen reader. */
     label: string;
   }>,
 ): React.ReactNode {
@@ -997,17 +873,13 @@ export function TrendChart(
   );
 }
 
-/** One day of a `DayBars` strip. */
 export type DayBar = Readonly<{
-  /** The short name of the day: "Wed". */
   day: string;
   value: number;
-  /** The words of the value above its bar; null for a day with nothing. */
   text: string | null;
   today: boolean;
 }>;
 
-/** One bar for each day of a week: the payouts that arrive on each day. */
 export function DayBars(
   props: Readonly<{ days: readonly DayBar[]; label: string }>,
 ): React.ReactNode {
@@ -1030,32 +902,18 @@ export function DayBars(
   );
 }
 
-/** One day of a `DemandBars` chart. */
 type DemandDay = Readonly<{
-  /** The short name of the day: "30 Nov". */
   label: string;
   sold: number;
-  /** The pieces that customers still wanted after a sell-out. */
   lost: number;
-  /** The level of that day. */
   level: number;
 }>;
 
-/**
- * The pieces sold on some days against the level of each day: the bars of
- * the bake plan. A bar is the pieces sold, and its lighter top the pieces
- * lost after a sell-out, so the whole bar is the demand. A short line marks
- * the level of each day, and a dashed line the level of `target`. Each bar
- * sits on whole pixels.
- */
 export function DemandBars(
   props: Readonly<{
     height: number;
-    /** In the order of time. */
     days: readonly DemandDay[];
-    /** A level across all days, such as a suggested one; null for none. */
     target: Readonly<{ value: number; label: string }> | null;
-    /** What the chart shows, for a screen reader. */
     label: string;
   }>,
 ): React.ReactNode {
@@ -1115,8 +973,6 @@ export function DemandBars(
               return (
                 <Group key={day.label}>
                   {day.lost > 0 && sold - demand > 2 ? (
-                    // A dashed edge of one pixel: inset by half a pixel, so
-                    // that it stays sharp.
                     <rect
                       className="pantry-demand-lost"
                       x={left + 0.5}
@@ -1182,20 +1038,13 @@ export function DemandBars(
   );
 }
 
-/**
- * A grid of shares, one cell for each row and column: how busy each hour of
- * each weekday is. A darker cell is a larger share. `mark` frames one cell,
- * for example the hour of now.
- */
 export function HeatGrid(
   props: Readonly<{
     height: number;
     rows: readonly Readonly<{ label: string; strong: boolean }>[];
     columns: readonly string[];
-    /** One list for each row, with a share from 0 to 1 for each column. */
     shares: readonly (readonly number[])[];
     mark: Readonly<{ row: number; column: number }> | null;
-    /** What the grid shows, for a screen reader. */
     label: string;
   }>,
 ): React.ReactNode {
@@ -1214,7 +1063,6 @@ export function HeatGrid(
           range: [0, height - 18],
           padding: 0.14,
         });
-        // A label of a column needs about 44 pixels.
         const every = Math.max(1, Math.ceil(44 / Math.max(1, x.step())));
         const marked =
           props.mark === null
@@ -1296,11 +1144,9 @@ export function HeatGrid(
   );
 }
 
-/** One tile of a `MixChart`. */
 export type MixPart = Readonly<{
   label: string;
   value: number;
-  /** The words of the value below the label: "31 sold". */
   text: string;
 }>;
 
@@ -1310,14 +1156,9 @@ type MixNode = Readonly<{
   children: readonly MixNode[];
 }>;
 
-/** A kana, a kanji, a hangul or a full-width form is about two units wide. */
 const WIDE_CHARACTER =
   /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}　-〿＀-｠￠-￦]/u;
 
-/**
- * The label in `room` units: a Latin letter is one unit, a wide character
- * two. A label that is too long ends in an ellipsis.
- */
 function fitLabel(label: string, room: number): string {
   const characters = [...label];
   const unit = (character: string): number =>
@@ -1334,7 +1175,6 @@ function fitLabel(label: string, room: number): string {
   return `${characters.slice(0, end).join("").trimEnd()}…`;
 }
 
-/** The sizes of the tiles of a `MixChart` with no part. */
 const GHOST_MIX: readonly MixPart[] = [9, 6, 4, 3, 2, 2].map(
   (value, index) => ({
     label: String(index),
@@ -1343,21 +1183,14 @@ const GHOST_MIX: readonly MixPart[] = [9, 6, 4, 3, 2, 2].map(
   }),
 );
 
-/**
- * The parts of one whole as tiles, each with the size of its value: what the
- * shop sold, by product. With no part, the tiles are empty and have no words. The largest parts have the accent color. A tile
- * that is too small for its words shows none; the page says the facts.
- */
 export function MixChart(
   props: Readonly<{
     height: number;
-    /** The parts, the largest first. */
     parts: readonly MixPart[];
     label: string;
   }>,
 ): React.ReactNode {
   const height = props.height;
-  // With nothing to show, the chart keeps its shape: tiles with no value.
   const ghost = props.parts.length === 0;
   const parts = ghost ? GHOST_MIX : props.parts;
   const root = React.useMemo(
@@ -1390,8 +1223,6 @@ export function MixChart(
                 const tileWidth = leaf.x1 - leaf.x0;
                 const tileHeight = leaf.y1 - leaf.y0;
                 const shade = rank < 2 ? 0 : rank < 5 ? 1 : 2;
-                // A unit of the label needs about 6.5 pixels; a label that is
-                // too long ends in an ellipsis.
                 const room = Math.floor((tileWidth - 20) / 6.5);
                 const fits = tileHeight > 40 && room >= 5;
                 const name = fitLabel(part.label, room);
@@ -1435,26 +1266,17 @@ export function MixChart(
   );
 }
 
-/** One tested price of a `PriceResponseChart`. */
 type PriceResponsePoint = Readonly<{
   price: number;
   units: number;
-  /** The units of the low and the high sensitivity at this price. */
   unitsLow: number;
   unitsHigh: number;
   profit: number;
 }>;
 
-/**
- * How the units sold a day and the profit a day follow a price (Costs &
- * margins, Plan 109). The upper panel is the units, with a light band where
- * the units can land; the lower panel is the profit. A dashed line marks the
- * planned price and a solid line the tested one.
- */
 export function PriceResponseChart(
   props: Readonly<{
     height: number;
-    /** From the lowest price. */
     points: readonly PriceResponsePoint[];
     plannedPrice: number;
     testPrice: number;
@@ -1464,7 +1286,6 @@ export function PriceResponseChart(
     formatProfit: (profit: number) => string;
     unitsTitle: string;
     profitTitle: string;
-    /** What the chart shows, for a screen reader. */
     label: string;
   }>,
 ): React.ReactNode {

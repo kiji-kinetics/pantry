@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Decides which sets of Kitchen journeys a CI run needs. The five long browser
-// journeys (the set kitchen-long of scripts/production-simulation/journeys.json)
-// take about 57 minutes on a runner with no graphics card. They run only when a
-// file that they load changed (owner's decision, 29 November 2026).
-//
-//   node scripts/kitchen-journeys-scope.mjs --base <commit>   decide for base..HEAD
-//   node scripts/kitchen-journeys-scope.mjs                   no base: all sets
-//   node scripts/kitchen-journeys-scope.mjs --explain <path>  classify one path
-//
-// Each changed path gets one of three answers:
-//   kitchen       in a Kitchen folder, or in the module graph of the journeys
-//   outside       in a folder that the journeys load only through that graph
-//   unclassified  anything else, for example package.json or a deleted source
-// One path that is not "outside" runs the long journeys. An error does too: the
-// workflow runs every set when this script gives no answer.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,7 +9,6 @@ import { parseArgs } from "node:util";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const INDEX = "scripts/production-simulation/journeys.json";
 
-/** The journeys, the physics, the models and what the journeys start. */
 const KITCHEN = [
   ".github/",
   "apps/portal/public/bakery-physics/",
@@ -42,21 +26,12 @@ const KITCHEN = [
   "scripts/bakery-robots/",
   "scripts/kitchen-journeys-scope.mjs",
   "scripts/production-simulation/",
-  // The bundler drops this one; the dev server loads it.
   "packages/type-utils/",
-  // oven-authoring-browser saves through the built Commerce fixture Worker.
   "packages/commerce-contracts/",
   "packages/commerce-query-sqlite/",
   "services/commerce/",
 ];
 
-/**
- * The physics, the models and the journeys themselves. The quick tier of
- * scripts/ci-scope.mjs runs the Kitchen sets only for a change of these or of
- * a Kitchen file in the module graph. Another Kitchen file, for example an
- * inventory route, has Platform journeys, and a shared Portal component waits
- * for the full run.
- */
 const PHYSICS = [
   "apps/portal/public/bakery-physics/",
   "apps/portal/workflow-preview.html",
@@ -73,17 +48,13 @@ const PHYSICS = [
   "scripts/production-simulation/",
 ];
 
-/** The journeys load a file of these only when the module graph holds it. */
 const OUTSIDE =
   /^(?:apps\/[^/]+\/src\/|apps\/[^/]+\/[^/]+\.html$|(?:areas|foundation|integrations|packages|surfaces|workers|services|crates|scripts|docs|recipes)\/|[^/]+\.md$|knip\.json$|\.gitignore$)/u;
-/** These steer a build or an install, whatever folder holds them. */
 const BUILD_FILE =
   /(?:^|\/)(?:package\.json|tsconfig[^/]*\.json|Cargo\.(?:toml|lock)|vite\.config\.[^/]+|[^/]+\.(?:wasm|glb|woff2))$/u;
-/** A deleted file is in no graph, so only these are known to be outside. */
 const DELETED_OUTSIDE =
   /^(?:docs|recipes|workers|crates)\/|\.md$|\.test\.tsx?$/u;
 
-/** The programs of the journeys. Their imports are part of the graph. */
 const PROGRAMS = [
   "scripts/production-simulation/run-journeys.mjs",
   "scripts/production-simulation/serve-oven-authoring.mjs",
@@ -95,7 +66,6 @@ const binaries = JSON.parse(
   readFileSync(join(root, "repo-binaries.json"), "utf8"),
 );
 
-/** The answer for base..HEAD. scripts/ci-scope.mjs calls it for a tiered run. */
 export async function decideKitchen(base, { physicsOnly = false } = {}) {
   if (base === undefined || base === "")
     return { long: true, reason: "the run names no base commit" };
@@ -108,8 +78,6 @@ export async function decideKitchen(base, { physicsOnly = false } = {}) {
       reason: `the base ${base} cannot be read: ${error.message.split("\n")[0]}`,
     };
   }
-  // The quick tier needs the graph only for a Kitchen file outside the
-  // physics folders. Its job then installs no package for most runs.
   if (
     physicsOnly &&
     !changes.some(({ path }) => path.startsWith("areas/kitchen/"))
@@ -147,7 +115,6 @@ function changesSince(base) {
   const git = (...args) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const from = git("merge-base", base, "HEAD");
-  // With no rename detection, a moved file is a deleted and an added file.
   const lines = git(
     "diff",
     "--name-status",
@@ -163,13 +130,11 @@ function changesSince(base) {
   return changes;
 }
 
-/** Every source file that the long journeys and their programs load. */
 async function moduleGraph() {
   const platform = createRequire(join(root, "workers/platform/package.json"));
   try {
     platform.resolve("esbuild");
   } catch {
-    // The scope job of CI installs the packages only when a run needs the graph.
     execFileSync("pnpm", ["install", "--frozen-lockfile"], {
       cwd: root,
       stdio: ["ignore", process.stderr, process.stderr],
@@ -183,8 +148,6 @@ async function moduleGraph() {
     write: false,
     metafile: true,
     outdir: "unused",
-    // A CSS entry and the CSS of a page entry that imports it would share
-    // one output name; the hash keeps them apart. Nothing is written.
     entryNames: "[dir]/[name]-[hash]",
     format: "esm",
     platform: "node",
@@ -215,13 +178,9 @@ const ASSET_LOADERS = Object.fromEntries(
   ].map((extension) => [extension, "empty"]),
 );
 
-// A package of the registry is fixed by the lock file, and an address that
-// esbuild does not know (cloudflare:workers) is no file. The packages of this
-// repository are links, and esbuild reads them as source files.
 function keepPackagesOut(context) {
   context.onResolve({ filter: /.*/ }, async (found) => {
     if (found.kind === "entry-point" || found.pluginData === "resolved") return;
-    // Vite's forms "./model.glb?url" and "./worker.ts?worker" name the file.
     const answer = await context.resolve(found.path.replace(/\?.*$/u, ""), {
       importer: found.importer,
       resolveDir: found.resolveDir,
@@ -239,10 +198,6 @@ function keepPackagesOut(context) {
   });
 }
 
-/**
- * A large file that R2 holds and git does not. The job that decides fetches
- * none of them, and a change of one is a change of repo-binaries.json.
- */
 function inR2({ path, resolveDir }) {
   const file = relative(root, resolve(resolveDir, path.replace(/\?.*$/u, "")));
   return (
@@ -251,7 +206,6 @@ function inR2({ path, resolveDir }) {
   );
 }
 
-/** The page of the journeys, and each source file that a journey names. */
 function pageEntries() {
   const texts = [
     ...index.journeys

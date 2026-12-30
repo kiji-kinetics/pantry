@@ -1,11 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the payment account part of the Integrations page (Plan 101):
- * the shop's own KOMOJU account. Account ids, keys, addresses and the field
- * names that Commerce refuses stay as they are.
- */
-
 export const PAYMENT_ACCOUNT_MESSAGES = defineMessages({
   en: {
     cancel: "Cancel",

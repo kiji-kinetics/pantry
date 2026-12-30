@@ -63,7 +63,6 @@ export async function handleUserPreferencesRoute(
       return controlError("preferences_request_invalid", 422);
     const edit = parsePreferenceEdit(route.area, body.command);
     if (edit === null) return controlError("preferences_request_invalid", 422);
-    // Another tab can replace the session while this tab retains its owner.
     if (body.expectedUserId !== userId)
       return controlError("preferences_user_changed", 409);
     const result = await updateUserPreferences(

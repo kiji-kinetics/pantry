@@ -28,15 +28,7 @@ export {
   type DraftSnapshot,
 } from "./draft-shape.ts";
 
-/**
- * Plan 84: the shared draft of one recipe's workflow. The document owns its
- * membership, unlike the position document in `index.ts`. A person can add and
- * remove steps, and each entry is one whole value, so the later write wins for
- * one step. A draft may hold a cycle or a missing prerequisite. Only the compile
- * before a run or an apply refuses those.
- */
 export const WORKFLOW_DRAFT_SCHEMA = "workflow_canvas_crdt.v2";
-/** The largest recipe has 258 steps. */
 const DRAFT_OBJECT_LIMIT = 512;
 export const DRAFT_LABEL_LIMIT = 200;
 export const DRAFT_ENCODING_LIMITS = Object.freeze({
@@ -48,25 +40,18 @@ export const DRAFT_ENCODING_LIMITS = Object.freeze({
 const ROOTS = ["nodes", "edges", "positions"] as const;
 const IDENTITY = /^[A-Za-z0-9][A-Za-z0-9._:#-]{0,127}$/u;
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = ["invalid_draft", "object_limit"] as const;
 export type DraftFailureCode = SharedDocError<
   (typeof FAILURES)[number]
 >["code"];
 type DraftResult<T> = SharedDocResult<T, DraftFailureCode>;
 
-/**
- * The checked encodings of the draft. The document class below is its own:
- * its undo history needs one Yjs document for its whole life, so an edit and
- * an accepted update change that document in place.
- */
 export const workflowDraftEncoding = defineSharedEncoding({
   schema: WORKFLOW_DRAFT_SCHEMA,
   limits: DRAFT_ENCODING_LIMITS,
   failures: FAILURES,
 });
 
-/** `DraftEncoding.parse(kind, bytes)` gives a checked encoding. */
 export const DraftEncoding = workflowDraftEncoding.encoding;
 export type DraftEncoding<K extends YjsEncodingKind> = SharedDocEncoding<
   K,
@@ -98,7 +83,6 @@ export class WorkflowDraftDoc {
     return success(new WorkflowDraftDoc(doc));
   }
 
-  /** An empty replica that the first sync from a room fills. */
   static createReplica(): WorkflowDraftDoc {
     return new WorkflowDraftDoc(emptyDocument());
   }
@@ -151,7 +135,6 @@ export class WorkflowDraftDoc {
     );
   }
 
-  /** A remote update must leave a valid document, or the draft stays as it was. */
   apply(update: DraftEncoding<"update">): DraftResult<null> {
     const candidate = emptyDocument();
     try {
@@ -173,7 +156,6 @@ export class WorkflowDraftDoc {
     return this.#edit(writeNode.bind(null, this.#doc, node));
   }
 
-  /** Removes the step, its position and each edge that touches it. */
   removeNode(
     workflow: string,
     key: string,
@@ -194,7 +176,6 @@ export class WorkflowDraftDoc {
     return this.#edit(deleteEdge.bind(null, this.#doc, workflow, from, to));
   }
 
-  /** An approved change from outside the room, which no person's undo reverses. */
   applyChangeSet(change: DraftChangeSet): DraftResult<DraftEncoding<"update">> {
     if (
       !change.put.every(validNode) ||

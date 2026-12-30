@@ -10,8 +10,6 @@ import { Type } from "typebox";
 import { DEFAULT_OFFLINE_DELAY_MINUTES } from "../alerts";
 import { readDeviceAlertSetting, writeDeviceAlertSetting } from "../store";
 
-/** The alert times of the Devices page (DEV-01), as an operation (FND-12). */
-
 const minutes = Type.Integer({ minimum: 1, maximum: 120 });
 
 const minutesText = (value: number): Words => ({
@@ -53,13 +51,11 @@ export const deviceAlertSettingsSet = defineOperation({
     role: "admin",
     readRole: "viewer",
   },
-  // One number: the input holds no text.
   content: {
     scope: "devices:alert-settings",
     reaches: "organisation",
     readers: "asker",
   },
-  // A longer delay tells the shop later that a fridge is not watched.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -90,7 +86,6 @@ export const deviceAlertSettingsSet = defineOperation({
   run: async (context: OperationContext<Env>, { offlineDelayMinutes }) => {
     const { scope } = context;
     const changed = (await delayOfNow(context)) !== offlineDelayMinutes;
-    // The store writes nothing when it has the value.
     await writeDeviceAlertSetting(
       scope.database,
       scope.organisationId,

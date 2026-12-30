@@ -28,19 +28,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The exit to a Slack channel follows the privacy level (Plan 27C, step 2).
- *
- * A stored flow leaves for a channel of the workspace, as when a person starts
- * a side Case. The channel's own content goes back to it, internal content
- * from elsewhere goes to it, and a person's private content does not. Then
- * Slack reports the channel as shared with another company. The channel's own
- * content still goes back, and the internal content now stops. A channel that
- * Slack gives no answer about counts as outside, so a Slack failure cannot
- * send internal content out.
- *
- * The journey calls the exit directly, so that it names each level by itself.
- */
 it(
   "checks a Slack exit by level and by Slack Connect",
   slackExitLevels,
@@ -120,7 +107,6 @@ async function slackExitLevels({ task }: TestContext): Promise<void> {
     private: "case_flow_sink_deny",
   });
 
-  // The stored answer holds for five minutes, as a read in a turn may use it.
   shared.value = true;
   await fixtureDatabase()
     .prepare(

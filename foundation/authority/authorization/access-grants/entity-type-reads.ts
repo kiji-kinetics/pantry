@@ -8,17 +8,6 @@ import type { RequestableEntityTypeRead } from "../requestable-capabilities";
 import { commerceGrantSelection } from "./commerce-grant-selection";
 import type { AccessGrant } from "./types";
 
-/**
- * Who must be able to read a record type. A Slack channel turn answers
- * everyone in the channel, so its reads need a grant for the channel. Its
- * draft edits write the record into a draft that the requester's role reads,
- * so they also need a grant for that role. A direct message reads under the
- * requester's role alone.
- *
- * Production requests feed the shared production plan, which every role
- * reads (Plan 40D). An agent may write a plan line only when each role may
- * read the requests, so that read names each role.
- */
 export type EntityTypeReadAudience =
   "conversation" | "requester" | OrganisationReadRole;
 
@@ -55,12 +44,6 @@ export function isOrganisationReadRole(
   return audience !== "conversation" && audience !== "requester";
 }
 
-/**
- * The requested record-type reads that each audience of a request authority
- * cannot do now. A read counts only when one active grant covers every record
- * of the type, as the draft tools select their source grant. Like
- * `currentGrantedCapabilityIds`, it reads no live membership.
- */
 export async function missingEntityTypeReads(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -108,10 +91,6 @@ export async function missingEntityTypeReads(
   return { ok: true, value: missing };
 }
 
-/**
- * The requester's own reads are those of a direct message: its role and
- * person grants, without the channel's.
- */
 function audienceAuthority(
   authority: RequestAuthority,
   audience: EntityTypeReadAudience,
@@ -121,13 +100,11 @@ function audienceAuthority(
     authority.kind === "shared_conversation"
       ? { ...authority, kind: "direct_conversation" }
       : authority;
-  // A role's read is checked as a member of that role would make it.
   return isOrganisationReadRole(audience) && "role" in direct
     ? ({ ...direct, role: audience } as RequestAuthority)
     : direct;
 }
 
-/** The grants that can give one audience its read. */
 function audienceGrant(
   audience: EntityTypeReadAudience,
   grant: AccessGrant,

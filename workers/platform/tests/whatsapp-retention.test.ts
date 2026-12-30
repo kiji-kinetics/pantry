@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
@@ -43,13 +42,6 @@ import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { requireWhatsAppCustomerId } from "./test-ids";
 import { platformEnv } from "./worker-fakes";
 
-/**
- * Content-retention evidence. The customer's words and the proposed reply are
- * distinctive strings; after a complete loop neither may appear in D1, in
- * terminal Actor storage, or in anything the runtime writes to logs and
- * traces. Ciphertext is allowed only while the Case is open.
- */
-
 const NOW = WHATSAPP_TEST_NOW;
 const CUSTOMER_TEXT = "RETENTION-PROBE-CUSTOMER-TEXT-do-you-open-sunday";
 const REPLY_TEXT = "RETENTION-PROBE-REPLY-TEXT-we-open-at-eight";
@@ -75,10 +67,6 @@ function whatsappRetentionSuite(): void {
   );
 }
 
-/**
- * The handoff reason is free text the model wrote after reading the customer.
- * It is active content, so it must not survive the Case in either store.
- */
 async function handoffReasonTest(): Promise<void> {
   const loop = await runFullLoop();
   requestWhatsAppHandoff(loop.sql, loop.caseId, HANDOFF_REASON, NOW + 3_000);
@@ -181,8 +169,6 @@ async function runFullLoop(): Promise<{
     customerWaId: requireWhatsAppCustomerId(world.customerWaId),
     caseId: world.caseId,
     direction: "inbound",
-    // The same keyed digest the ingress path writes. Using digestCanonical
-    // here instead would test the fixture, not the pipeline.
     bodyDigest: await cipher.value.digest(CUSTOMER_TEXT),
     bodyBytes: sealedInbound.bytes,
     policyVersion: world.policyVersion,
@@ -260,19 +246,12 @@ async function d1Test(): Promise<void> {
   const dump = dumpDatabase(loop.sqlite);
   expect(dump).not.toContain(CUSTOMER_TEXT);
   expect(dump).not.toContain(REPLY_TEXT);
-  // The durable record is metadata: the provider ids and the keyed digests.
   expect(dump).toContain("wamid.RET1");
   expect(dump).toContain("wamid.RETOUT");
 
-  // Digests must be keyed. A bare SHA-256 of the plaintext is guessable by
-  // anyone holding the database — short support replies come from a small
-  // space — so its absence is the property under test, not an implementation
-  // detail. Prove the probe works by digesting a value that IS present.
   expect(dump).not.toContain(await bareSha256Hex(CUSTOMER_TEXT));
   expect(dump).not.toContain(await bareSha256Hex(REPLY_TEXT));
 
-  // Sizes are banded, never exact: an exact length beside a digest narrows the
-  // brute-force space back down.
   const receipts = loop.sqlite
     .prepare("SELECT body_size_bucket AS bucket FROM whatsapp_message_receipt")
     .all() as unknown as readonly { readonly bucket: string }[];
@@ -300,7 +279,6 @@ async function actorStorageTest(): Promise<void> {
   const openState = dumpDatabase(loop.actorSqlite);
   expect(openState).not.toContain(CUSTOMER_TEXT);
   expect(openState).not.toContain(REPLY_TEXT);
-  // The sent proposal has already dropped its body.
   expect(
     latestWhatsAppProposal(loop.sql, loop.proposalId)?.ciphertextB64,
   ).toBeNull();
@@ -334,7 +312,6 @@ async function traceTest(): Promise<void> {
     logged.push(String(value));
   });
   await runFullLoop();
-  // Prove the probe would catch a leak if one existed.
   const requestId = newRequestId();
   traceLog("whatsapp_retention.probe", { requestId, marker: "probe" });
   traceWarn("whatsapp_retention.probe", { requestId, marker: "probe" });

@@ -154,17 +154,9 @@ function scrollToRenderedAnchor(): void {
   try {
     const id = decodeURIComponent(window.location.hash.slice(1));
     document.getElementById(id)?.scrollIntoView();
-  } catch {
-    // Ignore malformed non-order fragments and keep the storefront usable.
-  }
+  } catch {}
 }
 
-/**
- * Moves the focus to the heading of a new page, or to the reason why the
- * buyer is back at a step: in a long form it is far below the heading. A
- * caller calls it after the page is drawn. It does not wait for a frame: the
- * focus would then leave a field that the buyer already chose.
- */
 export function focusPageHeading(): void {
   window.scrollTo(0, 0);
   const reason = document.querySelector<HTMLElement>(
@@ -228,7 +220,6 @@ export function formatDateRange(
   }).formatRange(new Date(earliest), new Date(latest));
 }
 
-/** A time zone of the destination, for delivery dates. */
 function destinationTimeZone(countryCode: ShippingCountryCode): string {
   switch (countryCode) {
     case "JP":
@@ -274,7 +265,6 @@ function formatPickupMoment(value: string, language: Language): string {
   return formatDate(value, "cafe", language);
 }
 
-/** The pickup time as a fact of its own, not inside a sentence. */
 export function pickupMomentLabel(value: string, language: Language): string {
   const moment = formatPickupMoment(value, language);
   return `${moment.charAt(0).toUpperCase()}${moment.slice(1)}`;
@@ -348,7 +338,6 @@ function cancelledPickupOrderDetail(
 type ShippingOrder = VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">;
 
 type ShippingOrderCopy = Readonly<{
-  /** `{name}`: the destination. `{time}`: when the parcel moved. */
   title: Readonly<Record<ShippingOrder["state"], string>>;
   detail: Readonly<Record<ShippingOrder["state"], string>>;
   nextAction: Readonly<Record<ShippingOrder["state"], string>>;

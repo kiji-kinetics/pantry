@@ -57,7 +57,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
       ["172.16.0.1", "private"],
       ["172.31.255.255", "private"],
       ["192.168.1.1", "private"],
-      // The cloud metadata endpoint.
       ["169.254.169.254", "link_local"],
       ["100.64.0.1", "carrier_grade_nat"],
       ["0.0.0.0", "unspecified"],
@@ -65,7 +64,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
       ["::1", "loopback"],
       ["fe80::1", "link_local"],
       ["fd00::1", "unique_local"],
-      // An IPv4-mapped loopback must not launder itself through IPv6.
       ["::ffff:127.0.0.1", "loopback"],
       ["93.184.216.34", "public"],
       ["2606:2800:220:1::1", "public"],
@@ -75,12 +73,10 @@ describe("public message link reader", function messageLinkReaderSuite() {
       expect(classifyAddress(address)).toBe(expected);
     }
 
-    // A name is not an address.
     expect(classifyAddress("example.com")).toBeNull();
   });
 
   it("refuses to read at all without a validating egress", async function failsClosed() {
-    // There is no unvalidated fallback: a reader with no egress does not read.
     expect(await readMessageLink({ url: "https://example.com/page" })).toEqual({
       ok: false,
       error: { code: "destination_not_verifiable" },
@@ -99,8 +95,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
     });
 
     expect(result.ok).toBe(true);
-    // The transport receives the address that passed destination validation;
-    // the transport implementation owns the connection-time binding.
     expect(pinned).toEqual(["93.184.216.34"]);
   });
 
@@ -149,7 +143,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
   it("refuses a name where any answer is private", async function refusesMixedAnswers() {
     const result = await readMessageLink({
       url: "https://mixed.example.com/",
-      // The transport may pick either address, so one private answer is enough.
       egress: egressFor({
         addresses: ["93.184.216.34", "127.0.0.1"],
         respond: () => textResponse("ok"),
@@ -272,7 +265,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
         respond: function respondLarge() {
           return new Response(oversized, {
             status: 200,
-            // A small declared length must not let a large body through.
             headers: { "content-type": "text/plain", "content-length": "10" },
           });
         },
@@ -322,7 +314,6 @@ describe("public message link reader", function messageLinkReaderSuite() {
     expect(receipt.requestedOrigin).toBe("https://example.com");
     expect(receipt.mediaType).toBe("text/html");
     expect(receipt.contentDigest).toMatch(/^[a-f0-9]{64}$/u);
-    // The secret in the query string never reaches the receipt.
     expect(serialized).not.toContain("super-secret");
     expect(serialized).not.toContain("/docs/spec");
     expect(serialized).not.toContain("part-3");
@@ -406,12 +397,6 @@ function textResponse(body: string): Response {
   });
 }
 
-/**
- * A recording egress for the tests.
- *
- * It records the address each request was validated against, so a test can
- * assert the reader passed the transport what it checked.
- */
 function egressFor(input: {
   readonly respond: (url: URL) => Response;
   readonly addresses?: readonly string[];

@@ -9,13 +9,6 @@ import {
   type EmailReplySources,
 } from "../mail-inbox/reply-sources";
 
-/**
- * The sources of a mailbox turn's draft. A citation names a record the
- * Session holds a record of reading in this attempt: a commerce record one
- * of the turn's tools read, or a Memory revision that the attempt's recorded
- * context shows the model was given. Any other citation is dropped, and so
- * is one whose words are not in the body.
- */
 export async function verifyTransientReplySources(
   sql: SqlStorage,
   input: Readonly<{

@@ -1,9 +1,3 @@
-// The close of a shop day (Plan 110 phase 2). A day runs from the close of
-// the day before, or from the shop's midnight when that day had no close, to
-// now. So a day with no close runs from midnight to midnight, a sale after a
-// close goes into the next day, and no sale counts in two days. The close
-// freezes the summary with the counted cash, the cash paid from the drawer
-// and the float for the next day, in one row of `shop_day_close`.
 import type {
   CloseShopDayCommand,
   CommerceMutationErrorV1,
@@ -52,7 +46,6 @@ const COLUMNS = `close_id AS closeId, business_date AS businessDate,
   next_float_minor AS nextFloatMinor, currency, summary_json AS summaryJson,
   closed_at AS closedAt`;
 
-/** The open day at an instant: its summary and the close before it. */
 type OpenShopDay =
   | Readonly<{ kind: "shop_hours_not_set" }>
   | Readonly<{ kind: "currency_unknown" }>
@@ -62,13 +55,6 @@ type OpenShopDay =
       newestClose: CommerceShopDayCloseV1 | undefined;
     }>;
 
-/**
- * The day that is open at `now`. The time zone is the one of the shop hours.
- * The currency is the one of the close before, else of the shop's offers,
- * else `fallbackCurrency` (the money of a close command). The float is the
- * `nextFloat` of the close before, else `firstFloatMinor` (the float of the
- * first close command), else 0.
- */
 function openShopDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -85,8 +71,6 @@ function openShopDay(
   if (currency === undefined) return { kind: "currency_unknown" };
   const end = Date.parse(now);
   const midnight = localDayStart(end, timeZone);
-  // The close of the day before (or of this day) starts the day; an older
-  // close does not, so a day with no close starts at midnight.
   const closedAt =
     newestClose === undefined ? undefined : Date.parse(newestClose.closedAt);
   const start =
@@ -109,7 +93,6 @@ function openShopDay(
   };
 }
 
-/** `GET …/food-service/shop-days/open`. */
 export function readShopDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -133,10 +116,6 @@ export function readShopDay(
   };
 }
 
-/**
- * Plans the close of the day that is open at the command's time. A repeat
- * of the idempotency key never reaches here: the ledger answers it.
- */
 export function planShopDayClose(
   database: CommerceDatabase,
   command: CloseShopDayCommand,
@@ -190,8 +169,6 @@ export function planShopDayClose(
         closeId: closed,
       },
     };
-  // Only the first close gives the float; a later day opens with the float
-  // that the close before left.
   if (openingFloat !== undefined && day.newestClose !== undefined)
     return {
       kind: "rejected",
@@ -277,7 +254,6 @@ export function readShopDayClose(
   return row === undefined ? undefined : closeOfRow(merchantId, row);
 }
 
-/** The closes of the local dates `from` to `to`, both included, newest first. */
 export function listShopDayCloses(
   database: CommerceDatabase,
   merchantId: string,
@@ -320,7 +296,6 @@ function readShopDayCloseIdOn(
     .get<Readonly<{ closeId: string }>>(merchantId, businessDate)?.closeId;
 }
 
-/** The currency of the shop's prices: every offer of a merchant has one. */
 function offerCurrency(
   database: CommerceDatabase,
   merchantId: string,
@@ -335,7 +310,6 @@ function offerCurrency(
 
 function closeOfRow(merchantId: string, row: CloseRow): CommerceShopDayCloseV1 {
   const summary = parseCommerceShopDaySummaryV1(parseJson(row.summaryJson));
-  // Only writeShopDayClose writes the row, from a summary of this shape.
   if (!summary.ok)
     throw new Error(`Shop day close ${row.closeId} is not valid`);
   const money = (amountMinor: number) => ({

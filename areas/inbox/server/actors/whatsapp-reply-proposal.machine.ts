@@ -1,18 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One version of a WhatsApp reply proposal in the Connector (Refactor 15,
- * refactor 13). The Connector's `connector_whatsapp_proposal` row owns the
- * lifecycle; the Portal queue's `whatsapp_reply_proposal` row is a copy.
- *
- * An approval claims the version as `sending` with a new attempt id before
- * the one call to Meta. Only that attempt settles it, by a compare-and-set
- * on the state and the attempt id, so a move that another writer made during
- * the call (a revoke, a purge) stays. An attempt that does not settle in its
- * lease (the Connector stopped during the call) becomes `send_indeterminate`
- * from the alarm, never `expired`: Pantry cannot prove that Meta did not take
- * the message, so the Case is fenced and a person decides.
- */
 export const WHATSAPP_REPLY_PROPOSAL_MACHINE = {
   name: "whatsapp_reply_proposal",
   owner: "areas/inbox/server/actors/whatsapp-reply-proposal-transition.ts",

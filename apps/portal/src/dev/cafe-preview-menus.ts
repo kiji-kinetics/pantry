@@ -4,28 +4,13 @@ import {
   type MenuBoardLayout,
 } from "@kiji-kinetics/menu-board-crdt/board";
 
-/*
- * The menus of the café preview. "cafe" is the Kiji shop's own menu, with
- * the public photos of its storefront; the café pages use it. The other
- * menus are demo menus for the designed menus (?menu=…), so that each
- * design shows other products: toast, madeleines, little tarts, a coffee
- * stand, coffee cups from above, croissants, pizza and small plates.
- *
- * The demo photos are not in the repository. They come from other shops'
- * pictures, so they stay in a local folder (output/menu-demo-photos), and
- * the page reads them from ?photos=<address ending in "/">. Without it, a
- * designed menu keeps each photo's place empty.
- */
-
 type PreviewMenuItem = Readonly<{
   id: string;
   productId: string;
   displayName: string;
   description: string;
   sectionId: string;
-  /** The price in yen. */
   price: number;
-  /** The photo's file name under the menu's photo address; null for none. */
   photo: string | null;
   soldOut: boolean;
 }>;
@@ -34,7 +19,6 @@ type PreviewMenu = Readonly<{
   title: string;
   sections: readonly Readonly<{ id: string; title: string }>[];
   items: readonly PreviewMenuItem[];
-  /** Where the photos are, ending in "/"; null shows no photo. */
   photoBase: string | null;
 }>;
 
@@ -47,7 +31,6 @@ type ItemLine = readonly [
   soldOut?: "sold out",
 ];
 
-/** A demo menu from its sections, each with its items. */
 function demoMenu(
   title: string,
   sections: readonly (readonly [title: string, items: readonly ItemLine[]])[],
@@ -76,7 +59,6 @@ function sectionId(title: string): string {
   return title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "_");
 }
 
-/** The Kiji shop's own menu, with its storefront's public photos. */
 export const CAFE_MENU: PreviewMenu = {
   title: "Café menu",
   sections: [
@@ -259,7 +241,6 @@ function demoMenus(photoBase: string | null): Readonly<Record<string, PreviewMen
 
 const query = new URLSearchParams(window.location.search);
 
-/** The photo address of ?photos=, when it is an http address that ends in "/". */
 function photoAddress(): string | null {
   const value = query.get("photos");
   if (value === null || !value.endsWith("/")) return null;
@@ -271,23 +252,19 @@ function photoAddress(): string | null {
   }
 }
 
-/** The menu that the preview shows: ?menu=…, or the shop's own menu. */
 export const PREVIEW_MENU: PreviewMenu =
   demoMenus(photoAddress())[query.get("menu") ?? ""] ?? CAFE_MENU;
 
-/** The design of the first preview menu: ?design=…, or Poster. */
 export const PREVIEW_DESIGN: MenuBoardDesign =
   (Object.keys(MENU_BOARD_DESIGNS) as MenuBoardDesign[]).find(
     (design) => design === query.get("design"),
   ) ?? "poster";
 
-/** The free canvas of the preview boards: ?layout=canvas_portrait or canvas_tablet. */
 export const PREVIEW_LAYOUT: MenuBoardLayout =
   (["canvas_portrait", "canvas_tablet"] as const).find(
     (layout) => layout === query.get("layout"),
   ) ?? "canvas_landscape";
 
-/** A preview item's photo, as the screen facts carry it; null with none. */
 export function previewPhoto(
   item: PreviewMenuItem,
 ): Readonly<{ url: string; altText: string }> | null {

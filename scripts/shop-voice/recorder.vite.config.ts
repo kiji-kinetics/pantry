@@ -6,14 +6,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import portalConfig from "../../apps/portal/vite.config";
 
-// The recorder of real commands (Plan 82C Phase 3): the Portal's voice capture
-// from source, on 127.0.0.1 only. Each session goes to .cache/human/<session>/,
-// which git ignores, and the recordings leave this Mac in no other way.
-//
-//   pnpm --filter @kiji-kinetics/portal exec vite --config ../../scripts/shop-voice/recorder.vite.config.ts
-//   open http://127.0.0.1:3185/voice-recorder.html
-//
-// The prompts come from `phrase-bench.py prompts`, which the bench reads too.
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SESSIONS = join(ROOT, ".cache/human");
 const PYTHON =
@@ -34,7 +26,6 @@ function readPrompts(): Prompt[] {
   return JSON.parse(answer.stdout) as Prompt[];
 }
 
-/** The local time, as a folder name: 2026-11-16-0142. */
 function sessionName(at: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}`;
@@ -73,7 +64,6 @@ function recorder() {
             const name = sessionName(new Date());
             const folder = join(SESSIONS, name);
             mkdirSync(folder, { recursive: true });
-            // `only` keeps one set, with the prompts' own numbers, such as the room sound alone.
             const prompts = readPrompts().filter(
               (prompt) =>
                 typeof body.only !== "string" || prompt.set === body.only,

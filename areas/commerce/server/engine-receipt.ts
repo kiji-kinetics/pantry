@@ -1,5 +1,3 @@
-// What an approved call of the engine came to, and the receipt of a change
-// that the engine answers with a record in place of a command receipt.
 import type {
   CommerceAdminClient,
   CommerceClientError,
@@ -12,7 +10,6 @@ import type { CommerceEngineProviderReceipt } from "@kiji-kinetics/control-api";
 import type { FlowDecision } from "@kiji-kinetics/authority/policy/index";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 
-/** The receipt fields of one change, in the shape of a Commerce receipt. */
 type EngineChangeReceipt = Readonly<{
   receiptId: string;
   effectId: string;
@@ -32,7 +29,6 @@ export type EngineChangeOutcome =
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "indeterminate" }>;
 
-/** What one command of the engine answered. */
 export type EngineCommandResult =
   | Readonly<{
       status: "applied" | "replayed";
@@ -41,16 +37,11 @@ export type EngineCommandResult =
   | Readonly<{ status: "rejected"; error: CommerceMutationErrorV1 }>
   | Readonly<{ status: "unavailable"; error: CommerceClientError }>;
 
-/** Whether a command committed under an idempotency key. */
 export type CommerceMutationReceiptReconciliation =
   | Readonly<{ kind: "committed"; receipt: CommerceMutationReceiptV1 }>
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "indeterminate" }>;
 
-/**
- * The receipt of a record that was written at a revision. It names the
- * merchant revision that the record is part of.
- */
 export async function settledEngineRecord(
   client: Pick<CommerceAdminClient, "readSnapshot">,
   merchantId: string,
@@ -78,7 +69,6 @@ export async function settledEngineRecord(
   };
 }
 
-/** A refusal of the engine changed nothing; any other failure is unknown. */
 export function failedEngineCall(
   error: CommerceClientError,
 ): Readonly<{ kind: "absent" } | { kind: "indeterminate" }> {
@@ -88,7 +78,6 @@ export function failedEngineCall(
     : { kind: "indeterminate" };
 }
 
-/** The answer of one command, with a refusal over HTTP as a refusal. */
 export function engineCommandResult(
   result: CommerceClientResult<CommerceMutationResultV1>,
 ): EngineCommandResult {
@@ -105,16 +94,11 @@ export function engineCommandResult(
   }
 }
 
-/**
- * The receipt under an idempotency key, when it names the expected command
- * and resource. Another receipt under the key leaves the outcome unknown.
- */
 export async function readCommittedCommand(
   client: Pick<CommerceAdminClient, "readMutationReceipt">,
   input: Readonly<{
     merchantId: string;
     idempotencyKey: string;
-    /** Null when any command of the key may name the resource. */
     commandKind: string | null;
     resource: Readonly<{ kind: string; id: string }>;
   }>,
@@ -135,13 +119,11 @@ export async function readCommittedCommand(
     : { kind: "indeterminate" };
 }
 
-/** The kinds of an engine receipt that names no refund attempt. */
 export type EngineReceiptProjectionKind = Exclude<
   CommerceEngineProviderReceipt["projectionKind"],
   "commerce_order"
 >;
 
-/** The ledger receipt of one engine receipt of an approved action. */
 export function commerceReceipt(
   input: Readonly<{
     receipt: {

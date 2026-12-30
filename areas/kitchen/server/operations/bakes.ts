@@ -25,18 +25,13 @@ import {
 import type { BakeStockLevel } from "../bakes/records";
 import { bakeWords as words, piecesText, weekdayWords } from "./texts";
 
-/** The stock levels of the Bakes page (Plan 24, Plan 106), as an operation (FND-12). */
-
 type LevelRefusal = BakeLevelRefusal["code"] | "bake_level_invalid";
 
 const levelOutcome = Type.Object(
   {
-    /** The one level, which each weekday without its own level keeps. */
     baseLevelPieces: Type.Integer({ minimum: 1 }),
-    /** The level of today: the level of its weekday, or the one level. */
     levelPiecesToday: Type.Integer({ minimum: 1 }),
     revision: Type.Integer({ minimum: 1 }),
-    // False: the level had these values already, and nothing was written.
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -137,19 +132,14 @@ export const bakeLevelSet = defineOperation({
   }),
   authority: {
     capability: CAPABILITY_KEYS.bakePropose,
-    // The Bakes page lets an admin or the owner set a level.
     role: "admin",
     readRole: "viewer",
   },
-  // The name of the product, a kitchen and a reason are text that each
-  // member reads.
   content: {
     scope: "kitchen:bakes",
     reaches: "organisation",
     readers: "every_member",
   },
-  // A level opens bake proposals, and no operation restores the weekday
-  // level that a step replaced.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -185,7 +175,6 @@ export const bakeLevelSet = defineOperation({
       scope.database,
       scope.organisationId,
       planned.value,
-      // The same call names the same step, so a repeat accepts it one time.
       `step_${(await sha256Hex(key)).slice(0, 32)}`,
       actor.member.userId,
       now,
@@ -203,7 +192,6 @@ export const bakeLevelSet = defineOperation({
   },
 });
 
-/** The level of today and each part that the change gives a new value. */
 async function levelCard(
   { scope, now }: OperationCardContext<Env>,
   change: BakeLevelChange,
@@ -245,7 +233,6 @@ function levelFacts({
     ];
   }
   const { write } = change;
-  /** A part of the level, on the card only when its value changes. */
   const part = (
     label: Words,
     before: OperationFact["before"],
@@ -302,7 +289,6 @@ function productFact(
   return { label: { en: "Product", ja: "商品" }, before, after, written: true };
 }
 
-/** A person, or the workflow and the kitchen of the robots. */
 function bakerText({
   workflowId,
   kitchenLocation,
@@ -314,7 +300,6 @@ function bakerText({
     : `${workflowId} · ${kitchenLocation ?? ""}`;
 }
 
-/** `-480` is 16:00 on the day before the sale day. */
 function deadlineText(minute: number | null): OperationFact["before"] {
   if (minute === null) return null;
   const ofDay = ((minute % 1440) + 1440) % 1440;

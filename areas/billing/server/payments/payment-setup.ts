@@ -17,26 +17,14 @@ import {
   createStripeBillingPortal,
 } from "./stripe-client";
 
-/**
- * Payment setup of paid Jev use in Pantry's own Stripe account (Plan 95 step
- * 6), and the Stripe page for the card, the plan and the invoices. Only the
- * owner starts it; the route checks the role. Pantry shows no card form and
- * keeps no card data: each function answers a Stripe address that the owner
- * opens.
- */
 type BillingSetupInput = Readonly<{
   env: StripeBillingBindings;
   db: OrganisationQuerySource;
   organisationId: OrganisationId;
-  /** The Portal address that Stripe returns the owner to. */
   returnUrl: string;
   now: number;
 }>;
 
-/**
- * "Set up payment": the address of a Stripe Checkout in subscription mode
- * with the one metered price of Jev.
- */
 export async function startBillingPaymentSetup(
   input: BillingSetupInput,
 ): Promise<Result<Readonly<{ url: string }>, BillingSetupError>> {
@@ -63,7 +51,6 @@ export async function startBillingPaymentSetup(
     : providerFailure(checkout.error);
 }
 
-/** "Manage payment": the address of the Stripe Customer Portal. */
 export async function openBillingPaymentPortal(
   input: BillingSetupInput,
 ): Promise<Result<Readonly<{ url: string }>, BillingSetupError>> {

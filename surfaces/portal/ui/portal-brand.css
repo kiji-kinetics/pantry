@@ -1,5 +1,3 @@
-/* The subtitle under the wordmark on the sign-in page (Plan 91). The sidebar
-   and the top bar show the wordmark alone. */
 .portal-brand-subtitle {
   display: block;
   color: var(--ink-2);
@@ -9,8 +7,6 @@
   line-height: 1.3;
 }
 
-/* Sign-in: the wordmark over its subtitle, so that neither one wraps in the
-   narrow sign-in panel. */
 .signin-brand-copy {
   display: grid;
   gap: 1px;

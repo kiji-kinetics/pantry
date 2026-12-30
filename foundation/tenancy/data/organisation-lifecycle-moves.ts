@@ -1,13 +1,3 @@
-/**
- * The one writer of `organisation_onboarding.lifecycle` (Refactor 15,
- * refactor 5). Each move is a statement that the caller puts in its batch.
- * The statement changes the row only while the lifecycle is still the state
- * that the move leaves, and, when the caller holds the Organisation's
- * placement, only while that placement is active with its fence token.
- * Every move holds the placement, the readiness refresh included. A
- * move that `ORGANISATION_LIFECYCLE_MACHINE` does not allow is a programmer
- * error, so it throws.
- */
 import type {
   MachineEvent,
   MachineState,
@@ -28,37 +18,26 @@ type OrganisationLifecycleEvent = MachineEvent<
   typeof ORGANISATION_LIFECYCLE_MACHINE
 >;
 
-/** The states in which the Organisation is in use and takes provider changes. */
 const LIVE_ORGANISATION_LIFECYCLES = [
   "configuring",
   "activating",
   "active",
 ] as const satisfies readonly OrganisationLifecycleState[];
 
-/**
- * The placement states that a lifecycle move accepts. A move holds an active
- * placement, but the archive cleanup that an Organisation Actor admitted
- * before a relocation's freeze ends while the relocation drains the Actor,
- * on the frozen placement, before the copy.
- */
 export type LifecyclePlacementStatus = "active" | "frozen";
 
-/** The placement states of an admitted archive cleanup and of its moves. */
 export const ARCHIVE_CLEANUP_PLACEMENT_STATUSES = [
   "active",
   "frozen",
 ] as const satisfies readonly LifecyclePlacementStatus[];
 
-/** The placement that a move holds: its epoch, its cell and its fence token. */
 export type LifecycleFence = Readonly<{
   organisationId: OrganisationId;
   placement: Readonly<{ placementEpoch: number; placementCellId: string }>;
   fenceToken: string;
-  /** The placement states that the move accepts; only `active` when absent. */
   placementStatuses?: readonly LifecyclePlacementStatus[];
 }>;
 
-/** The fence of the placement that a request's execution scope holds. */
 export function lifecycleFenceOf(
   scope: Readonly<{
     organisationId: OrganisationId;
@@ -73,10 +52,6 @@ export function lifecycleFenceOf(
   };
 }
 
-/**
- * True while the placement has the fence token and one of the fence's
- * placement states: `active`, unless the fence names others.
- */
 function placementFenceGuard(fence: LifecycleFence): RowGuard {
   const statuses = fence.placementStatuses ?? ["active"];
   if (statuses.length === 0) throw new Error("placement fence has no state");
@@ -94,12 +69,6 @@ function placementFenceGuard(fence: LifecycleFence): RowGuard {
   };
 }
 
-/**
- * True while the Organisation is in use (not archived, purging or purged)
- * and its placement is active with the fence token. A write that is not a
- * lifecycle move, such as an install that reactivates a provider connection,
- * carries it so that it cannot bring back an Organisation that has ended.
- */
 export function liveOrganisationGuard(fence: LifecycleFence): RowGuard {
   const placement = placementFenceGuard({
     ...fence,
@@ -117,12 +86,6 @@ export function liveOrganisationGuard(fence: LifecycleFence): RowGuard {
   };
 }
 
-/**
- * One move of the lifecycle. `from` lists the states that the caller read
- * and that the move may leave; `set` holds the other columns of the move,
- * and `guard` the caller's own conditions, such as its configuration
- * version.
- */
 export function prepareOrganisationLifecycleMove<
   Event extends OrganisationLifecycleEvent,
 >(
@@ -138,8 +101,6 @@ export function prepareOrganisationLifecycleMove<
   }>,
 ): D1PreparedStatement {
   if (input.from.length === 0) throw new Error("lifecycle move has no state");
-  // The guards of a move are SQL conditions in `guard`; the check here is
-  // that the machine has the move from each state that the caller read.
   const transition = ORGANISATION_LIFECYCLE_MACHINE.transitions.find(
     (candidate) => candidate.event === input.event,
   );
@@ -182,7 +143,6 @@ export function prepareOrganisationLifecycleMove<
     );
 }
 
-/** The first row of an Organisation that onboarding creates: `configuring`. */
 export function prepareConfiguringOnboardingRow(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -209,10 +169,6 @@ export function prepareConfiguringOnboardingRow(
     );
 }
 
-/**
- * The first row of an Organisation that a workspace install creates before
- * onboarding: `active`, with the install as its activation receipt.
- */
 export function prepareInstalledOnboardingRow(
   db: OrganisationQuerySource,
   input: Readonly<{ organisationId: OrganisationId; installedAt: number }>,
@@ -237,11 +193,6 @@ export function prepareInstalledOnboardingRow(
     );
 }
 
-/**
- * Moves the archive cleanup of an Organisation from the provider cleanup to
- * the wait for the purge, while the guard holds. The table
- * `organisation_archive_cleanup` belongs to the lifecycle.
- */
 export function prepareArchiveCleanupAwaitsPurge(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   input: Readonly<{ now: number; organisationId: string; guard: RowGuard }>,

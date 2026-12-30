@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-// Fails when a D1 database of a Worker profile lacks something that its
-// baseline file (migrations*/0001_current_schema.sql) has: a table, a column,
-// an index or a trigger. It checks every database that the profile binds, so
-// each regional database is checked on its own. `deploy` runs it against
-// production before it uploads the Worker, and `pnpm backend` runs it against
-// the local databases before the Workers start.
-//
-//   node scripts/check-d1-schema.mjs <platform|commerce> <local|production>
-//
-// It also fails when an Organisation lacks the policy row of a catalogue
-// capability (see capability-policy-rows.mjs); the Access read breaks then.
-//
-// `--persist-to <dir>` points a local check at another Wrangler state
-// directory. Extra objects in a live database are listed and do not fail the
-// check: a retired table stays until a patch drops it. CHECK constraints and
-// defaults are not compared; SQLite cannot change them in place, so a patch
-// rebuilds the table and the column checks above still see the new shape.
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import {

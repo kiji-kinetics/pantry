@@ -129,8 +129,6 @@ export function filesText(): (typeof FILES_TEXT)["en"] {
   return FILES_TEXT[portalLanguage()];
 }
 
-// A save that did not verify: the reducer sets the identity from its own
-// session, as the props can lag behind it after an await.
 function reportSave(
   workspace: ProductionWorkspace,
   draftId: string,
@@ -145,7 +143,6 @@ function reportSave(
   });
 }
 
-/** A setup form or a file of this workspace prepared the recipe. */
 export function showRecipe(
   workspace: ProductionWorkspace,
   recipe: PreparedRecipe,
@@ -193,14 +190,12 @@ export async function openSharedProduction(
   }
 }
 
-/** "Back" of a recipe view: to the panel that prepared the recipe. */
 export function closeRecipe(workspace: ProductionWorkspace): void {
   changeView("back", () => {
     workspace.props.page({ kind: "recipeClosed" });
   });
 }
 
-/** A recipe result goes to the schedule: the production shows. */
 function showProduction(workspace: ProductionWorkspace): void {
   workspace.props.page({ kind: "recipeReleased" });
 }
@@ -579,8 +574,6 @@ export async function saveDefinition(
     return;
   }
   const token = workspace.begin("saving", filesText().saving);
-  // The saved copy stays current while the draft and its preview stay the
-  // ones that it saves.
   const saveCurrent = (): boolean =>
     workspace.props.session.draft === draft &&
     workspace.props.session.preview === preview;

@@ -79,7 +79,6 @@ const DEFAULT_TURN_TOKEN_ALLOWANCE = 60_000;
 const TURN_MAX_WALL_MS = 3 * 60 * 1_000;
 const MAX_REPLY_CHARS = 4_000;
 const PROPOSAL_TTL_MS = 4 * 3_600_000;
-/** Leaves room to approve and send before Meta closes the service window. */
 const SERVICE_WINDOW_SAFETY_MARGIN_MS = 15 * 60_000;
 const CUE_TOPIC_STOP_WORDS = new Set([
   "about",
@@ -137,14 +136,12 @@ type WhatsAppCaseTurnOutcome =
       readonly proposalId: string;
       readonly version: number;
       readonly disposition: WhatsAppCustomerMessageDisposition["kind"];
-      /** The reply waits for a person, and nothing sends it. */
       readonly hold: boolean;
     }
   | { readonly kind: "handoff"; readonly reason: string }
   | {
       readonly kind: "skipped";
       readonly reason: string;
-      /** Set when the skip paused the account and an operator must be told. */
       readonly pendingNoticeKey: string | null;
     };
 
@@ -205,14 +202,6 @@ type WhatsAppTurnPreparation =
     }
   | { readonly kind: "error"; readonly error: WhatsAppCaseTurnError };
 
-/**
- * One transient WhatsApp turn for one admitted Case: reserve a bounded token
- * allowance from the account's daily window, decrypt the active envelope into
- * request-scoped memory, run the turn, and store the resulting proposal
- * application-encrypted beside the Case. Every failure path settles the
- * assignment, settles or releases the reservation, and leaves the Case
- * retryable without leaking content.
- */
 export async function processWhatsAppCaseTurn(
   env: Env,
   input: WhatsAppCaseTurnInput,
@@ -270,8 +259,6 @@ export async function processWhatsAppCaseTurn(
       error: { code: "whatsapp_turn_customer_message_missing" },
     };
   }
-  // Plan 83: with no agent, only the fixed acknowledgement goes. An agent draft
-  // and a topic that always waits both stop at a person's approval.
   const holds =
     input.cuePolicy.agentMode === "draft" ||
     (input.cuePolicy.agentMode === "answer" &&
@@ -436,7 +423,6 @@ async function prepareReservedWhatsAppTurn(
     query: objective,
     now: input.now,
     tailReader: caseActor.value,
-    // No verified subject is in scope, so no Memory scope can match.
     memoryReader: turnMemoryReaderWithoutSubjects(),
   });
   if (!preparedContext.ok) {
@@ -480,8 +466,6 @@ async function prepareReservedWhatsAppTurn(
   };
   let prepared = await prepareTransientEmailAssignment(assignmentInput);
   if (!prepared.ok && prepared.error.code === "case_assignment_in_progress") {
-    // The connector holds this customer's claim, so an earlier assignment
-    // that its Session no longer runs ends at once.
     const recovered = await recoverAbandonedAssignments({
       caseActor: caseActor.value,
       proveQuiescence: sessionQuiescenceProver(env, input.scope),
@@ -715,10 +699,6 @@ function decideWhatsAppCustomerMessage(
   };
 }
 
-/**
- * Whether the message names one of the topics. A one-word topic matches a whole
- * word only, so that "nut" does not match "minute". It fails toward a person.
- */
 function messageNamesTopic(message: string, topics: string): boolean {
   const normalized = normalizeCueText(message);
   const words = new Set(normalized.split(" ").filter(nonEmptyCueText));
@@ -848,12 +828,6 @@ function nonEmptyCueText(value: string): boolean {
   return value.length > 0;
 }
 
-/**
- * An exhausted daily budget is overflow: the account stops taking agent work
- * until its UTC day ends (endWhatsAppBudgetPause) or an operator resumes it,
- * and the operator is told once for that day. The turn of this Case waits
- * for the end of the day, with no attempt counted.
- */
 function exhaustedBudget(
   input: WhatsAppCaseTurnInput,
   window: Readonly<{ reserved: number; consumed: number }>,

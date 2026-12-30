@@ -97,7 +97,6 @@ function seed(organisationId: string, name: string): void {
     );
 }
 
-/** Each organisation owns its own account row; ids are globally unique. */
 function integrationAccountFor(organisationId: string): string {
   return `integration_gmo_${organisationId}`;
 }
@@ -141,8 +140,6 @@ describe("supplier payout certification", function payoutCertificationSuite() {
 
   it("refuses a partial matrix", async function partial() {
     const result = await record({
-      // Dropping the interruption check leaves exactly the failure mode that
-      // costs money unproven.
       checks: PAYOUT_CERTIFICATION_CHECKS.filter(
         (c) => c !== "interruption_recovery",
       ),
@@ -182,8 +179,6 @@ describe("supplier payout certification", function payoutCertificationSuite() {
   });
 
   it("will not certify development from a live run", async function liveDevelopment() {
-    // A controlled live run proves production, and recording it as development
-    // evidence would let a real-money run stand in for a sandbox one.
     expect(await record({ evidenceSource: "controlled_live" })).toMatchObject({
       ok: false,
       error: { code: "payout_certification_environment_mismatch" },
@@ -202,7 +197,6 @@ describe("supplier payout certification", function payoutCertificationSuite() {
   it("does not cover an amount larger than the run proved", async function ceiling() {
     await record({ certifiedMaximumMinor: 50_000 });
     expect(await certified({ amountMinor: 50_000 })).toBe(true);
-    // One yen above what was tested is uncertified, however close it is.
     expect(await certified({ amountMinor: 50_001 })).toBe(false);
   });
 

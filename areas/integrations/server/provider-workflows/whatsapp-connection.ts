@@ -43,13 +43,6 @@ import {
 } from "@kiji-kinetics/connections/whatsapp/graph";
 import type { WhatsAppBusinessAccountId } from "@kiji-kinetics/connections/whatsapp/identifiers";
 
-/**
- * A signup that comes back without a Business Portfolio or WhatsApp Business
- * Account is a different outcome from a malformed exchange: the operator may
- * have skipped the asset step, or Meta may not yet let businesses onboard
- * through Pantry's app. It gets its own reason so the portal can say so
- * instead of folding it into an ineligible account.
- */
 export function whatsappExchangeFailure(
   error: WhatsAppGraphError,
 ): ProviderOnboardingError {
@@ -62,18 +55,6 @@ export function whatsappExchangeFailure(
   }
 }
 
-/**
- * Embedded Signup completion. The browser returns an authorization code;
- * Pantry exchanges it once, validates the exact WABA and declared token lifetime,
- * stores the customer business token in the organisation Vault, and subscribes the
- * app for webhooks. Runtime calls resolve that connection credential only.
- *
- * Each discovered phone number becomes a candidate integration account in a
- * connected, processing-disabled state. Discovery claims nothing: the global
- * phone-number claim is taken when the owner selects a number, so a number
- * another organisation still answers for rejects only itself rather than stopping
- * the whole connection.
- */
 export async function connectWhatsApp(
   input: CompleteProviderInput,
   attempt: ProviderOAuthAttempt,
@@ -278,9 +259,6 @@ export async function connectWhatsApp(
     accessToken: exchanged.value.credential.value,
     fetcher: input.fetcher,
   });
-  // Subscribing and being subscribed are different facts. Repeated
-  // completions converge on the same subscription, so health is read back
-  // from Meta rather than inferred from the call that asked for it.
   const verified = subscribed.ok
     ? await whatsappSubscriptionIsLive({
         wabaId: assets.wabaId,
@@ -416,10 +394,6 @@ function whatsAppCredentialReceipt(
   }
 }
 
-/**
- * Confirms Pantry's own application is in the WABA's subscribed list. An
- * unreadable list is treated as unverified, never as healthy.
- */
 export async function whatsappSubscriptionIsLive(
   input: Readonly<{
     wabaId: WhatsAppBusinessAccountId;

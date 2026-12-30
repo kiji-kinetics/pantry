@@ -3,12 +3,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { RECIPE_MESSAGES } from "./recipe-messages";
 import type { RunRefusal } from "./run-session";
 
-/*
- * The text of the persistent production workspace (`oven-workspace.tsx`)
- * and of its oven panels (Plan 101). The run control, the Details panel and
- * the run bar take their words from `RECIPE_MESSAGES`. The physics details
- * for engineers stay in English.
- */
 const OVEN_MESSAGES = defineMessages({
   en: {
     panel: {
@@ -339,7 +333,6 @@ const OVEN_MESSAGES = defineMessages({
   },
 });
 
-/** The oven workspace's text in the Portal's language, for its class code. */
 export function ovenText(): (typeof OVEN_MESSAGES)["en"] {
   return OVEN_MESSAGES[portalLanguage()];
 }

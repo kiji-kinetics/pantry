@@ -11,7 +11,6 @@ import { seconds, type TaskSelection } from "./oven-logistics";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The words of the factory overview. Store, task and resource ids stay. */
 const MESSAGES = defineMessages({
   en: {
     title: "Factory overview",
@@ -72,7 +71,6 @@ type Props = TaskSelection &
     view: Pick<HostView, "time" | "logistics" | "schedulingHistory">;
   }>;
 
-/** A logical floor plan. Every occupant and reservation comes from the host. */
 export function FactoryOverview(props: Props): React.ReactNode {
   const { view } = props;
   if (

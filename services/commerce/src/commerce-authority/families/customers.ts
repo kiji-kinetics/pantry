@@ -15,9 +15,6 @@ import {
 import type { NotificationGateway } from "../../notification-gateway.ts";
 import { CatalogFamily } from "./catalog.ts";
 
-/**
- * Customer commands and reads, notifications and markets.
- */
 export abstract class CustomerFamily extends CatalogFamily {
   createMarket(rawCommand: unknown): CommerceMutationResultV1 {
     return this.markets.createMarket(rawCommand);
@@ -120,7 +117,6 @@ export abstract class CustomerFamily extends CatalogFamily {
     return this.customers.listNotifications(merchantId);
   }
 
-  /** Sends waiting notifications; run after a command commits. */
   deliverNotifications(gateway: NotificationGateway): Promise<number> {
     return this.customers.deliverNotifications(gateway);
   }

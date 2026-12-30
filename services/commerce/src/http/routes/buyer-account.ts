@@ -19,10 +19,6 @@ import { bearerToken, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The storefront's organisation, when its active checkout profile lets
- * buyers sign in.
- */
 function customerContext(
   ctx: HttpRouteContext,
   route: Readonly<{ merchantId: string; storefrontId: string }>,
@@ -158,10 +154,6 @@ export async function buyerCustomerRoute(
     : jsonResponse(200, saved);
 }
 
-// A signed-in customer's access token identifies the buyer of a new buyer
-// session. A saved address reaches checkout only after the same address
-// validation a typed address passes; one that needs a correction, or that
-// Commerce cannot ship to, is typed again.
 export function customerBuyerAccountGateway(
   authority: CommerceAuthority,
   buyerSessions: BuyerSessionAuthority,
@@ -203,7 +195,6 @@ export function customerBuyerAccountGateway(
         merchantId: input.merchantId,
         storefrontId: input.storefrontId,
         buyerSessionDigest: input.buyerSessionDigest,
-        // The same saved address in one session reuses its validation.
         idempotencyKey: `saved_address:${input.savedAddressReference}:${createHash(
           "sha256",
         )

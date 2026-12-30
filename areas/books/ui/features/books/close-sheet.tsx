@@ -39,14 +39,6 @@ import {
 } from "./statements-panel";
 import { closeMonth, monthPackPath, readMonthClose } from "./requests";
 
-/*
- * The Close sheet of the Books workbook (Plan 110 phase 7): the checks of
- * the month close, the count of the safe, the entries that the close posts,
- * and **Close <month>…** with its question in a dialog. A refused close names
- * the checks that fail and changed nothing. A closed month shows its proof
- * and the pack. The demo shows the checks with no control that writes.
- */
-
 const CLOSE = "close";
 
 type Proof = LedgerCloseProof["balances"][number];
@@ -57,12 +49,9 @@ export function CloseSheet(
     view: SetUpBooks;
     month: string;
     live: boolean;
-    /** Counts the changes of the books, from the room and from this page. */
     changes: number;
-    /** The books changed: the month list and the month read again. */
     onClosed: () => void;
     showJournal: () => void;
-    /** The bank account or card whose statement lines show, or null. */
     statement: string | null;
     showStatement: (subAccountCode: string | null) => void;
   }>,
@@ -74,7 +63,6 @@ export function CloseSheet(
     (signal: AbortSignal) => readMonthClose(organisationId, month, signal),
     [organisationId, month],
   );
-  // The statements change the books from this sheet too: read again.
   const [written, setWritten] = React.useState(0);
   const read = useLatestRead(reader, { reloadOn: props.changes + written });
   const statements = useStatements({
@@ -114,7 +102,6 @@ export function CloseSheet(
       </p>
     );
   if (read.read.kind !== "ready") return null;
-  // A refused close shows its own checks until the books change.
   const close =
     answer?.outcome === "refused" && answer.close.month === month
       ? answer.close
@@ -279,7 +266,6 @@ export function CloseSheet(
             })
             .then((outcome) => {
               if (outcome.kind !== "done") return;
-              // A refused close shows its checks on the sheet.
               setAsking(false);
               setAnswer(outcome.value);
               if (outcome.value.outcome === "closed") props.onClosed();
@@ -296,7 +282,6 @@ export function CloseSheet(
 
 type CloseText = (typeof BOOKS_MESSAGES)["en"]["close"];
 
-/** One check of a close, of a month or of a year: its mark, words and control. */
 export function CheckRow(
   props: Readonly<{
     state: BooksMonthCloseCheck["state"];
@@ -324,7 +309,6 @@ export function CheckRow(
   );
 }
 
-/** The mark of the safe check follows the count that is typed now. */
 function safeState(
   counted: number | null,
   books: number,
@@ -334,7 +318,6 @@ function safeState(
   return counted === books || postDifference ? "ok" : "fail";
 }
 
-/** The sentence of a check, from its facts and the count that is typed now. */
 function checkDetail(
   check: BooksMonthCloseCheck,
   input: Readonly<{
@@ -386,7 +369,6 @@ function checkDetail(
               dayWords(first),
             );
     case "safe": {
-      // The count that is typed now, else the count of the refused close.
       const counted = input.counted ?? check.expected;
       if (counted === null) return text.safeTodo(yen(input.safeBalance));
       const difference = counted - input.safeBalance;
@@ -417,11 +399,6 @@ function checkDetail(
 
 type KeyedPost = BooksMonthClosePost & Readonly<{ key: string }>;
 
-/**
- * The posts of the close, each with the key of its cells for the other
- * people (Plan 111): its kind and its place among the posts of that kind.
- * A key carries no memo and no amount.
- */
 function keyedPosts(posts: readonly BooksMonthClosePost[]): KeyedPost[] {
   const seen = new Map<string, number>();
   return posts.map((post) => {
@@ -506,7 +483,6 @@ function PostsGrid(
   );
 }
 
-/** A closed month: when it closed, its proof and its pack. */
 function ClosedMonth(
   props: Readonly<{
     organisationId: string;

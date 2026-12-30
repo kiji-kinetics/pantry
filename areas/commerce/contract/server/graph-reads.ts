@@ -1,6 +1,3 @@
-// The graph reads of commerce: the sources of the graph, the reader that
-// joins them, and the service interface that another area uses. Commerce owns
-// the graph, its sources and its authority.
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceEntityPlaneClient,
@@ -40,7 +37,6 @@ type CommerceGraphSourceValue = Omit<
   "merchantRevision"
 > &
   Readonly<{
-    /** Commerce owns this cursor. Blotter deliberately returns null. */
     merchantRevision: CommerceSnapshotRevision | null;
   }>;
 
@@ -129,10 +125,6 @@ export type CommerceSourceOptions = Readonly<{
   client: CommerceEntityPlaneClient;
 }>;
 
-/**
- * The source of the commerce engine (`CommerceEngineSource`): it reads the
- * graph of one merchant binding through the Commerce client.
- */
 export interface CommerceEngineGraphSource {
   readonly source: "commerce";
   queryPlanned(
@@ -162,10 +154,6 @@ export type CommerceGraphReadInput = Readonly<{
   now: string;
 }>;
 
-/**
- * The reader of the commerce graph (`CommerceGraphReader`): it runs one graph
- * query under its read authority over the sources of the commerce system.
- */
 export interface CommerceGraphQueryReader {
   query(
     input: CommerceGraphReadInput,
@@ -175,7 +163,6 @@ export interface CommerceGraphQueryReader {
   ): Promise<Result<CommerceGraphQueryResult, CommerceGraphReaderError>>;
 }
 
-/** The graph reader of a control request, with its merchant. */
 export type ControlCommerceGraph = Readonly<{
   reader: CommerceGraphQueryReader;
   merchantId: string;
@@ -191,7 +178,6 @@ export type ControlCommerceGraphError = Readonly<{
   status: 404 | 503;
 }>;
 
-/** Selects the source grant of one named graph query. */
 type SelectNamedCommerceQuerySourceGrant = (
   input: Readonly<{
     organisationId: string;
@@ -205,7 +191,6 @@ type SelectNamedCommerceQuerySourceGrant = (
   }>,
 ) => Result<AccessGrant, CommerceContextAssemblyError>;
 
-/** Runs one named graph query under the grant that it selects. */
 export type ReadNamedCommerceQuery = (
   input: Readonly<{
     readonly organisationId: string;
@@ -220,7 +205,6 @@ export type ReadNamedCommerceQuery = (
   }>,
 ) => Promise<Result<CommerceGraphQueryResult, CommerceContextAssemblyError>>;
 
-/** The graph reader of the selected commerce system. */
 type CreateCommerceGraphReader = (
   input: Readonly<{
     organisationId: OrganisationId;
@@ -229,7 +213,6 @@ type CreateCommerceGraphReader = (
   }>,
 ) => CommerceGraphQueryReader;
 
-/** The read authority of one graph query that a person's request asks. */
 type CommerceGraphControlAuthority = (
   input: Readonly<{
     organisationId: OrganisationId;
@@ -241,7 +224,6 @@ type CommerceGraphControlAuthority = (
   }>,
 ) => Result<CommerceGraphReadAuthority, CommerceEntityPlaneError>;
 
-/** The read authority of a saved selector that a cue resolves. */
 type SavedSelectorCommerceReadAuthority = (
   input: Readonly<{
     organisationId: string;
@@ -256,35 +238,19 @@ type SavedSelectorCommerceReadAuthority = (
   }>,
 ) => Result<CommerceGraphReadAuthority, CommerceEntityPlaneError>;
 
-/**
- * The graph reads of commerce, as a service interface of its contract. The
- * Inbox reads the supplier records of a mail under the grant of the reader,
- * the sender links route reads one supplier under the person's control
- * authority, and the cue delivery of the webhook surface reads a saved
- * selector. Commerce owns the graph, its sources and its authority. The
- * Worker registers the implementation (`worker-ports.ts`).
- */
 export type CommerceGraphReads = Readonly<{
-  /** Selects the source grant of one named graph query. */
   selectNamedCommerceQuerySourceGrant: SelectNamedCommerceQuerySourceGrant;
-  /** Runs one named graph query under the grant that it selects. */
   readNamedCommerceQuery: ReadNamedCommerceQuery;
-  /** The commerce engine source of one merchant binding. */
   createCommerceEngineSource(
     options: CommerceSourceOptions,
   ): CommerceEngineGraphSource;
-  /** The graph reader of the selected commerce system. */
   createCommerceGraphReader: CreateCommerceGraphReader;
-  /** The graph reader of a control request, with its merchant. */
   openControlCommerceGraph(
     env: Env,
     authorized: AuthorizedOrganisationRequest,
   ): Promise<Result<ControlCommerceGraph, ControlCommerceGraphError>>;
-  /** The read authority of a control request for one query. */
   commerceGraphControlAuthority: CommerceGraphControlAuthority;
-  /** The read authority of a saved selector. */
   buildSavedSelectorCommerceReadAuthority: SavedSelectorCommerceReadAuthority;
-  /** The sensitivity ceiling of a control request. */
   controlCommerceSensitivityCeiling(
     authorized: AuthorizedOrganisationRequest,
   ): CommerceSensitivity;

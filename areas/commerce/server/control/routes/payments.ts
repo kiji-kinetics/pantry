@@ -6,12 +6,6 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readPaymentWindow } from "./failed-payments";
 
-/**
- * The shop's payments of a window, paid and declined. Commerce holds the
- * attempts and joins a decline to the tries that followed it; this route adds
- * only who may read. Staff who work the order queue may read it, and a viewer
- * may not.
- */
 export type CommercePaymentsControlRoute = Readonly<{
   kind: "commercePayments";
   organisationIdRaw: string;

@@ -35,12 +35,6 @@ function revocationSuite(): void {
   it("fences delivery the moment the runtime is stood down", fenceTest);
 }
 
-/**
- * Revocation disables the runtime before it disposes anything. That ordering
- * is the guarantee an operator is really buying: an approval already in flight
- * cannot slip through and send while the mailbox is being torn down. The proof
- * is that dispatch refuses without reaching Gmail at all.
- */
 async function fenceTest(): Promise<void> {
   const sql = setup();
   createActorExecutionBarrierSchema(sql);
@@ -112,7 +106,6 @@ async function fenceTest(): Promise<void> {
   });
   expect(reached).toBe(false);
 
-  // The draft is still outstanding, so teardown can still find and remove it.
   expect(
     pendingEmailDraftProposals(sql).map((operation) => operation.proposalId),
   ).toEqual(["p_inflight"]);
@@ -158,8 +151,6 @@ function pendingTest(): void {
   seed(sql, "p_invalidated", 1, "invalidated");
   seed(sql, "p_cleanup", 1, "cleanup_pending");
   seed(sql, "p_unreachable", 1, "cleanup_unreachable");
-  // A delivered proposal already had its draft deleted, and a deleted one has
-  // nothing left to remove. Neither may reappear as outstanding cleanup.
   seed(sql, "p_sent", 1, "sent");
   seed(sql, "p_deleted", 1, "deleted");
 
@@ -193,14 +184,12 @@ function corruptStateTest(): void {
 
 function versionTest(): void {
   const sql = setup();
-  // A body edit supersedes version 1; revocation must chase the live draft.
   seed(sql, "p_edited", 1, "deleted");
   seed(sql, "p_edited", 2, "awaiting_approval");
   const pending = pendingEmailDraftProposals(sql);
   expect(pending).toHaveLength(1);
   expect(pending[0]).toMatchObject({ proposalId: "p_edited", version: 2 });
 
-  // Once the newest version reaches a terminal state nothing is outstanding.
   updateEmailDraftState(sql, {
     proposalId: "p_edited",
     version: 2,

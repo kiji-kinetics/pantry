@@ -1,7 +1,3 @@
-/* The camera control of a 3D scene: one bar of text buttons at the foot of
-   the scene. The pressed button is the view that the scene shows. The
-   stations of the recipes and the floor of the Simulator share this look;
-   each places its own bar. */
 :is(.pour-over-camera-bar, .pastry-bench-camera-bar, .workflow-camera-bar) {
   display: flex;
   flex-wrap: wrap;
@@ -33,7 +29,6 @@
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--ink);
 }
-/* A rule between the camera presets and the other controls. */
 .station-camera-rule {
   align-self: center;
   width: 1px;

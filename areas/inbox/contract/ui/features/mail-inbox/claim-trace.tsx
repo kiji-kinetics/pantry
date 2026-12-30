@@ -9,10 +9,6 @@ import {
   type MailSourceLinks,
 } from "./draft-sources";
 
-/**
- * The words of the claim trace. A caller passes the Portal's language: a
- * contract reads no Portal state.
- */
 const TRACE_TEXT = defineMessages({
   en: {
     hide: "Hide sources",
@@ -57,30 +53,18 @@ const TRACE_TEXT = defineMessages({
 
 type TraceText = (typeof TRACE_TEXT)["en"];
 
-/**
- * One claim of a reply draft: a run of words that a record supports, or a
- * sentence with a detail (a number, a day, a price, "free") that no record
- * supports. The second kind has no numbers.
- */
 export type DraftClaim = Readonly<{
   key: string;
   start: number;
   end: number;
   text: string;
-  /** The numbered sources that support the words. */
   numbers: readonly number[];
 }>;
 
-/** What the person points at: one claim, or one source and all its words. */
 export type ClaimFocus =
   | Readonly<{ kind: "claim"; key: string }>
   | Readonly<{ kind: "source"; number: number }>;
 
-/**
- * The claims of a draft, in the order of their words. Each cited span is a
- * claim. The words of a sentence outside its cited spans that state a detail
- * are a claim with no source: the reviewer checks it before approval.
- */
 export function draftClaims(
   body: string,
   sources: readonly MailReplySource[],
@@ -121,10 +105,6 @@ export function draftClaims(
   return claims.sort((left, right) => left.start - right.start);
 }
 
-/**
- * The parts of a sentence outside its cited spans, without the joining
- * punctuation and conjunctions at their edges.
- */
 function uncited(
   body: string,
   sentence: Run,
@@ -149,11 +129,6 @@ function uncited(
 const EDGE_START = /^[\s,;:–—-]*(?:(?:and|but|so|or)\b[\s,]*)?/i;
 const EDGE_END = /[\s,;:–—-]*(?:\b(?:and|but|so|or))?[\s,;:–—-]*$/i;
 
-/**
- * The sources of `original`, moved to where their words are in `body`. A
- * span whose words are gone is left out, and so is a source with no span.
- * The numbers stay, so a source keeps its number while the person edits.
- */
 export function relocateSources(
   original: string,
   sources: readonly MailReplySource[],
@@ -186,7 +161,6 @@ function nearest(body: string, words: string, from: number): number {
 
 type Run = Readonly<{ start: number; end: number; text: string }>;
 
-/** The sentences of a body, with their offsets. Quoted lines are left out. */
 function sentences(body: string): readonly Run[] {
   const runs: Run[] = [];
   for (const match of body.matchAll(/[^.!?\n]+(?:[.!?]+|$)/gm)) {
@@ -212,19 +186,13 @@ const ADDRESSES = /\S+@\S+|https?:\/\/\S+|\+?\d[\d ()-]{7,}\d/g;
 const DETAIL =
   /\d|[¥$€£%]|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:today|tonight|tomorrow|free|guaranteed?|refund(?:ed)?|discount(?:ed)?)\b/i;
 
-/** A request asks for a detail; it does not state one. */
 const ASKS = /^(?:please|could|can|would|will you|let us know|let me know)\b/i;
 
-/**
- * True when a sentence states a detail that a customer can hold the shop to.
- * Addresses, links and telephone numbers are not details.
- */
 function hasDetail(text: string): boolean {
   if (text.endsWith("?") || ASKS.test(text)) return false;
   return DETAIL.test(text.replace(ADDRESSES, " "));
 }
 
-/** The source whose words the draft marks for the focus. */
 export function focusNumber(
   focus: ClaimFocus | null,
   claims: readonly DraftClaim[],
@@ -234,14 +202,12 @@ export function focusNumber(
   return claims.find((claim) => claim.key === focus.key)?.numbers[0] ?? null;
 }
 
-/** One line that counts the claims, and the button that opens the trace. */
 export function ClaimSummary(
   props: Readonly<{
     claims: readonly DraftClaim[];
     open: boolean;
     controls: string;
     onToggle: () => void;
-    /** The caller passes `useLanguage()`. */
     language: Language;
   }>,
 ): React.ReactNode {
@@ -285,27 +251,18 @@ type Line = Readonly<{
   unsourced: boolean;
 }>;
 
-/**
- * The claims of a draft beside the records that support them. A curved line
- * joins each claim to its record. A claim with no source joins a marked card
- * that asks the person to check it. Pointing at a claim lights its record,
- * and pointing at a record lights its claims.
- */
 export function ClaimTrace(
   props: Readonly<{
     id: string;
     claims: readonly DraftClaim[];
     sources: readonly MailReplySource[];
-    /** Null where the records have no page to open, such as a preview. */
     links: MailSourceLinks | null;
     focus: ClaimFocus | null;
     onFocus: (focus: ClaimFocus | null) => void;
-    /** The action on a claim with no source, or null when there is none. */
     unsourcedAction: Readonly<{
       label: string;
       run: (claim: DraftClaim) => void;
     }> | null;
-    /** The caller passes `useLanguage()`. */
     language: Language;
   }>,
 ): React.ReactNode {

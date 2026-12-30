@@ -33,7 +33,6 @@ describe("untrusted commerce text", () => {
   });
 
   it("counts characters, not code units, when truncating", () => {
-    // Emoji are surrogate pairs; slicing by code unit would split one in half.
     const normalized = normalizeUntrustedText("🍵".repeat(300), "display_name");
     expect([...normalized.text]).toHaveLength(200);
     expect(normalized.text.endsWith("🍵")).toBe(true);

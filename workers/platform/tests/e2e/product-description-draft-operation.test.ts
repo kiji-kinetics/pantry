@@ -1,32 +1,3 @@
-// The product page through the gate (FND-12): the shared description draft
-// and the order of the photos. The changes of one request of the draft are
-// one operation, and so is the undo of one such call. People edit the same draft on the product page through the socket of
-// its room (FND-10).
-//
-// An operator has the draft of a croissant open and replaces two passages
-// with one press. The same list a second time writes nothing. A list with one
-// passage that the draft does not hold makes none of its changes, and so do a
-// change that changes nothing, a description that gets too long and a product
-// that the shop does not have. A viewer changes nothing. The operator then
-// adds a sentence by hand. An administrator asks the agent in her private
-// chat to change a word, and allows one card, which names the product and
-// shows the passage before and after. The operator adds a second sentence by
-// hand. The administrator asks the agent to take its call back, and no card
-// waits for an undo: the word is as before, and both sentences of the
-// operator stay. The undo of an undo makes the call again, and a second undo
-// of one call has the answer of the first. The product that buyers read keeps
-// its description through all of it.
-//
-// The owner then adds two photos on the product page. The administrator asks
-// the agent to show the other photo first. The agent reads the photos, which
-// gives it their ids, and sends the new order. Buyers see the first photo at
-// once, so the order waits on one card for her, and the read then gives the
-// new order.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code replaces the passages in the room, keeps the record of each call and
-// takes it back. The artifact is
-// `output/operations/product-description-draft.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -70,19 +41,16 @@ const SOLD_OUT = " It sells out by noon.";
 type Changed = Readonly<{ edit: string; changed: boolean; revision: number }>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
-/** One change of a list: a passage, and the text in its place. */
 function passage(oldText: string, newText: string): Record<string, string> {
   return { oldText, newText };
 }
 
-/** The input of one call: the changes of one request for the product. */
 function list(
   ...edits: readonly Record<string, string>[]
 ): Record<string, unknown> {
   return { productId: PRODUCT, edits };
 }
 
-/** One person's open page of the draft: its socket and its copy of the text. */
 class DraftPage {
   readonly #copy: ProductDescriptionDoc;
   readonly #apply = this.frame.bind(this);
@@ -94,7 +62,6 @@ class DraftPage {
     socket.addEventListener("message", this.#apply);
   }
 
-  /** Each frame of the room that carries text goes into the copy. */
   private frame(event: MessageEvent): void {
     const message = parseDraftServerMessage(event.data);
     if (!message.ok) throw new Error(`Invalid frame: ${String(event.data)}`);
@@ -109,7 +76,6 @@ class DraftPage {
     if (!applied.ok) throw new Error(applied.error.code);
   }
 
-  /** Asks the room for what the copy lacks. The answer comes as a frame. */
   sync(): void {
     const vector = this.#copy.stateVector();
     if (!vector.ok) throw new Error(vector.error.code);
@@ -121,7 +87,6 @@ class DraftPage {
     );
   }
 
-  /** The person writes the description, as the editor of the page does. */
   type(updateId: string, text: string): void {
     const update = this.#copy.edit(text);
     if (!update.ok) throw new Error(update.error.code);
@@ -175,9 +140,6 @@ it(
     const edit = "product_description_draft.edit";
     const undo = "product_description_draft.edit_undo";
 
-    // 1. The operator has the draft open. It starts from the description of
-    //    the product. One press replaces two passages. The same list again
-    //    writes nothing and names the record of the first press.
     const page = new DraftPage(
       await openSocket(
         `${controlBase(organisationId)}/commerce/products/${PRODUCT}/description-draft/socket`,
@@ -200,7 +162,6 @@ it(
         said: { ja: "説明の下書きを変更しました。" },
       });
       const press = (pressed.body as { outcome: Changed }).outcome;
-      // The answer holds no text of the draft.
       expect(JSON.stringify(pressed.body)).not.toContain("croissant");
       await shows(PRESSED);
       const again = await operate(fixture, operator, edit, first);
@@ -209,10 +170,6 @@ it(
         said: { en: "The description draft had these changes already." },
       });
 
-      // 2. A list with one wrong change makes none of its changes: a passage
-      //    that the draft does not hold, a change that changes nothing, and
-      //    a description of more than 10,000 characters. The shop has no
-      //    other product, and a viewer changes nothing.
       const missing = await operate(
         fixture,
         operator,
@@ -271,15 +228,9 @@ it(
         refused: [missing.body, same.body, long.body, unknown.body],
       };
 
-      // 3. The operator adds a sentence by hand on the page.
       page.type("hand-morning", `${PRESSED}${MORNING}`);
       await shows(`${PRESSED}${MORNING}`);
 
-      // 4. The chat agent. The administrator asks in her private chat. The
-      //    passage goes into a draft that each member reads, so she allows
-      //    one card, and the server then makes the change. Nobody else
-      //    decides what her chat read. The open page of the operator shows
-      //    the change.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -298,7 +249,6 @@ it(
         if (answer.kind === "operation_done" && answer.outcome !== undefined)
           return answer.outcome;
         expect(answer.kind, JSON.stringify(answer)).toBe("operation_staged");
-        // Text that a person wrote stays on the card: the agent gets none.
         expect(model.lastOutput()).not.toContain("kouign-amann");
         const [card, ...others] = await waitingOperations(fixture, admin);
         expect(others).toEqual([]);
@@ -307,7 +257,6 @@ it(
         expect(
           (await decideOperation(fixture, owner, card, "allow")).status,
         ).toBe(404);
-        // The draft keeps its text until she allows the card.
         page.sync();
         await shows(before);
         model.add(model.tell("It is in the description draft."));
@@ -341,13 +290,9 @@ it(
       const renamed = `${PRESSED.replace("croissant", "kouign-amann")}${MORNING}`;
       await shows(renamed);
 
-      // 5. The operator adds a second sentence by hand, after the agent.
       page.type("hand-sold-out", `${renamed}${SOLD_OUT}`);
       await shows(`${renamed}${SOLD_OUT}`);
 
-      // 6. The agent takes its call back, and no card waits: an undo holds
-      //    two ids. The word is as before. Both sentences of the operator
-      //    stay.
       const uncalled = await ask(
         "Take your change back.",
         "product_description_draft_edit_undo",
@@ -357,9 +302,6 @@ it(
       expect(cards).toHaveLength(1);
       await shows(`${PRESSED}${MORNING}${SOLD_OUT}`);
 
-      // 7. A press. The undo of the undo makes the call of the agent again.
-      //    A second undo of the first call has the answer of the first
-      //    undo, and an unknown record is refused.
       const redone = await operate(fixture, operator, undo, {
         productId: PRODUCT,
         edit: uncalled.edit,
@@ -386,9 +328,6 @@ it(
       results.press = { redone: redone.body, again: secondUndo.body };
       results.draft = page.read();
 
-      // 8. The photos. The owner adds two on the product page. The agent
-      //    reads them for the administrator and sends the other order, which
-      //    waits on one card for her. The read then gives the new order.
       for (const [expectedPhotoRevision, tail] of [1, 2].entries())
         await addProductPhoto({
           organisationId,
@@ -465,8 +404,6 @@ it(
       await page.close();
     }
 
-    // 9. The product that buyers read keeps its description: a draft changes
-    //    no product.
     const stored = await fixture.organisation.readProductDescriptionDraft({
       organisationId,
       request: { productId: PRODUCT },
@@ -479,7 +416,6 @@ it(
       },
     });
 
-    // 10. One line of the activity for each call, whoever asked.
     const lines = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),

@@ -1,6 +1,3 @@
-// Loose-tin multi-body payload limits browser journey (Plan 42B M3):
-// verifies nominal 1.0x financier carry completes within safe slip/tip limits,
-// and that a 3.0x slick tall-mould stress carry flags LIMIT EXCEEDED.
 async function verifyLooseTinBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });

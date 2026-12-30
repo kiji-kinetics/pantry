@@ -1,7 +1,3 @@
-/* The account menu. The avatar with its usage ring opens a menu that names
-   the person and the usage, then holds the actions. The sidebar foot, the top
-   bar and a canvas page each place the trigger in their own CSS. */
-
 .identity-menu {
   position: relative;
 }
@@ -32,8 +28,6 @@
 .identity-menu > summary::-webkit-details-marker {
   display: none;
 }
-
-/* ---------- the avatar: the photo or the initial, in the usage ring ---------- */
 
 .identity-usage-avatar {
   position: relative;
@@ -97,7 +91,6 @@
   opacity: 1;
 }
 
-/* The mark for waiting permission requests. */
 .identity-usage-attention {
   position: absolute;
   inset-block-start: 0;
@@ -109,10 +102,6 @@
   background: var(--pantry-primary);
 }
 
-/* ---------- the menu ---------- */
-
-/* Under the trigger in the top bar; the sidebar foot opens it upward. Its
-   rows are as high as the sidebar rows. */
 .identity-menu > div {
   position: absolute;
   z-index: 10;
@@ -200,7 +189,6 @@
   background: var(--portal-sidebar-hover);
 }
 
-/* The icon stands in a 24 px column, as the icons of the sidebar rows. */
 .identity-menu-action > svg:first-child {
   flex: none;
   width: 18px;
@@ -234,9 +222,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The language: the icon, then each language by its own name, so that a
-   person who cannot read the current language still finds their own. The
-   choice names itself for a screen reader. */
 .identity-menu-language {
   display: flex;
   align-items: center;

@@ -6,10 +6,6 @@ import {
   isWasmModule,
 } from "./lib/side-worker.mjs";
 
-// The sandbox Worker runs the QuickJS VM of a Pi Code Mode script. The
-// platform Worker binds its class by name, so this Worker deploys first: a
-// platform deployment that names a missing Worker fails.
-
 const [operation, environment = "production", ...extra] = process.argv.slice(2);
 if (operation !== "check" && operation !== "deploy")
   throw new Error("Select check or deploy");
@@ -27,10 +23,6 @@ checkAndDeploy({
   check: requireSandboxScript,
 });
 
-/**
- * The script holds the Worker module and one Wasm module, the QuickJS VM. A
- * second Wasm module means that an import brought platform code into it.
- */
 function requireSandboxScript(bundle) {
   const modules = readdirSync(bundle).filter(isUploadedModule);
   const wasm = modules.filter(isWasmModule);

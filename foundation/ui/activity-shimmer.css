@@ -1,4 +1,3 @@
-/* A calm, readable sweep shared by Trace titles and response indicators. */
 @media (prefers-reduced-motion: no-preference) {
   .activity-shimmer,
   .pantry-trace-line[data-status="running"] > .pantry-trace-title {

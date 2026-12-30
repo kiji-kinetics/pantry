@@ -11,12 +11,6 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
-/**
- * The agent's view commands on Costs & margins (Plan 87 phase 4). Each one
- * runs in the person's browser as their own click does and saves nothing;
- * a save stays a tool with its own approval. The result is what the page
- * shows after the command.
- */
 const RERUN = {
   kind: "any_caller",
   reason: "A view command shows the same view when it runs again.",

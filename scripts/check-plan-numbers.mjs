@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Fails when source code names a plan that the spec index does not list
-// (Refactor 17, step S1).
-//
-// A comment such as "Plan 40B phase 7" must lead a reader to a document. The
-// table "Old plan numbers" in docs/specs/README.md maps each plan and each
-// refactor to its spec, to its plan file, or to the archive. This check reads
-// each tracked source file and each form of a mention: "Plan 53", "plan-53",
-// "plan53", "Refactor 10". A number that the table lacks is a fault: add a row.
-//
-//   node scripts/check-plan-numbers.mjs           check
-//   node scripts/check-plan-numbers.mjs --list    print each number with its count of mentions
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,13 +13,7 @@ const EXCLUDED = [
   /(^|\/)(node_modules|dist|vendor|generated|public)\//,
   /^scripts\/[^/]+-ratchet\.json$/,
 ];
-// "plan-9" in a path such as tests/plan9-lab is a mention too. A version such
-// as "Plan 2026" or "plan-2.1" is not: a plan number has at most three digits,
-// and no digit follows its period. A mention at the end of a sentence, such as
-// "See Plan 92.", is one. A word such as "floor-plan-2d" is not a mention: no
-// letter or hyphen stands before "plan".
 const MENTION = /(?<![\w-])(plan|refactor)[ -]?(\d{1,3}[A-Z]?)(?!\w|\.\d)/gi;
-// Text that has the form of a mention and is not one. Give each its reason.
 const NOT_A_PLAN = new Map([
   [
     "Plan 409",
@@ -51,7 +34,6 @@ const tracked = execFileSync("git", ["ls-files"], {
       existsSync(join(root, path)),
   );
 
-/** "Plan 40B" -> { count, first } */
 const mentions = new Map();
 for (const path of tracked) {
   const text = readFileSync(join(root, path), "utf8");

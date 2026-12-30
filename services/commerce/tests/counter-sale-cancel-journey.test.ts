@@ -1,10 +1,3 @@
-// Plan 90 Phase 6: a café cancels counter sales before pickup. A paid cash
-// sale gets its cash back one time and its cookies return to the shelf, also
-// when the pickup is already ready. A sale that staff refunded first stays in
-// the queue and cannot be handed over; a cancellation with no refund closes
-// it, also after its drink was made, and moves no money. A sale that was
-// handed over is refused. Set COUNTER_SALE_CANCEL_ARTIFACT_DIR to keep the
-// run's evidence; the file repeats byte for byte for one commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -49,12 +42,10 @@ async function counterSaleCancelJourney(): Promise<void> {
     });
     const shelf = await desk.stock(COOKIE_ITEM);
 
-    // 1. A paid cash sale of two cookies, cancelled while it waits.
     const paid = await desk.sell(COOKIE_ENTRY, 2);
     expect(await desk.stock(COOKIE_ITEM)).toMatchObject({
       available: shelf.available - 2,
     });
-    // A cancellation in a wrong refund way changes nothing.
     expect(await desk.cancel(paid, "none")).toMatchObject(
       rejectedWith({ field: "cancellation.refundOutstanding" }),
     );
@@ -72,7 +63,6 @@ async function counterSaleCancelJourney(): Promise<void> {
         resource: { kind: "refund_attempt" },
       },
     });
-    // The same command again answers the first receipt and refunds nothing.
     expect(await required(admin.cancelOrder(cancelCommand))).toEqual({
       ...cancelled,
       outcome: "replayed",
@@ -89,7 +79,6 @@ async function counterSaleCancelJourney(): Promise<void> {
     });
     expect(await desk.stock(COOKIE_ITEM)).toEqual(shelf);
 
-    // 2. A pickup that is ready and not handed over can still be cancelled.
     const ready = await desk.sell(COOKIE_ENTRY, 1);
     await desk.ready(ready.orderId);
     expect(await desk.queued(ready)).toBe("ready");
@@ -105,8 +94,6 @@ async function counterSaleCancelJourney(): Promise<void> {
     });
     expect(await desk.stock(COOKIE_ITEM)).toEqual(shelf);
 
-    // 3. Staff refund a sale in cash first, as the Register does. The pickup
-    //    stays in the queue, and Commerce refuses its hand-over.
     const refunded = await desk.sell(COOKIE_ENTRY, 3);
     await desk.refundInFull(refunded);
     await desk.ready(refunded.orderId);
@@ -114,8 +101,6 @@ async function counterSaleCancelJourney(): Promise<void> {
       rejectedWith({ field: "pickupCompletion.lifecycle" }),
     );
     expect(await desk.queued(refunded)).toBe("ready");
-    // An ordinary cancellation would refund again: the payment has nothing
-    // left, so it is refused.
     expect(await desk.cancel(refunded, undefined)).toMatchObject(
       rejectedWith({ code: "invalid_transition", machine: "payment" }),
     );
@@ -137,7 +122,6 @@ async function counterSaleCancelJourney(): Promise<void> {
       order: "cancelled",
       pickup: "cancelled",
       payment: "refunded",
-      // One refund: the one that staff made before the cancellation.
       refundedMinor: refundedAfter.totalMinor,
       totalMinor: refundedAfter.totalMinor,
       refunds: ["succeeded"],
@@ -145,16 +129,12 @@ async function counterSaleCancelJourney(): Promise<void> {
     });
     expect(await desk.stock(COOKIE_ITEM)).toEqual(shelf);
 
-    // 4. A refunded sale whose drink is made: the close keeps the completed
-    //    ticket and the milk that it used.
     const milk = await desk.stock(MILK_ITEM);
     const made = await desk.sell(TEA_ENTRY, 1);
     const ticketId = await desk.makeDrink(made);
     const milkUsed = await desk.stock(MILK_ITEM);
     expect(milk.onHand - milkUsed.onHand).toBeGreaterThan(0);
     await desk.refundInFull(made);
-    // With money still out, a made drink refuses the cancellation; here the
-    // money is back, so only the no-refund close applies.
     expect(await desk.cancel(made, "none")).toMatchObject({
       outcome: "applied",
     });
@@ -168,8 +148,6 @@ async function counterSaleCancelJourney(): Promise<void> {
     expect(await desk.ticketState(ticketId)).toBe("completed");
     expect(await desk.stock(MILK_ITEM)).toEqual(milkUsed);
 
-    // 5. A paid sale whose drink is made keeps the rule of section 15: it is
-    //    refused, and its money and its pickup stay.
     const paidDrink = await desk.sell(TEA_ENTRY, 1);
     await desk.makeDrink(paidDrink);
     expect(await desk.cancel(paidDrink, undefined)).toMatchObject(
@@ -185,7 +163,6 @@ async function counterSaleCancelJourney(): Promise<void> {
       queue: "preparing",
     });
 
-    // 6. A sale that was handed over is refused in both ways.
     const collected = await desk.sell(COOKIE_ENTRY, 1);
     await desk.ready(collected.orderId);
     await desk.complete(collected.orderId);
@@ -239,7 +216,6 @@ class CancelDesk extends RegisterDesk {
     super(admin, "cancel");
   }
 
-  /** Rings up one menu entry and takes its exact total in cash. */
   async sell(menuEntryId: string, pieces: number): Promise<RegisterSale> {
     const sale = await this.ring(menuEntryId, pieces);
     await this.payCash(sale);
@@ -269,7 +245,6 @@ class CancelDesk extends RegisterDesk {
     );
   }
 
-  /** The Register's refund of a whole sale: the cash goes back. */
   async refundInFull(sale: RegisterSale): Promise<void> {
     const { order, payments } = await this.record(sale.orderId);
     await this.apply(
@@ -311,7 +286,6 @@ class CancelDesk extends RegisterDesk {
     );
   }
 
-  /** Staff make the sale's drink: its ticket is created, started and completed. */
   async makeDrink(sale: RegisterSale): Promise<string> {
     const entry = await this.#queueEntry(sale);
     if (
@@ -350,12 +324,10 @@ class CancelDesk extends RegisterDesk {
     )?.lifecycle.state;
   }
 
-  /** The stage of the sale in the barista's queue, or null when it left. */
   async queued(sale: RegisterSale): Promise<string | null> {
     return (await this.#queueEntry(sale))?.stage ?? null;
   }
 
-  /** What staff and the books see of one sale. */
   async state(sale: RegisterSale) {
     const { order, payments, fulfillments, refundAttempts } = await this.record(
       sale.orderId,
@@ -376,7 +348,6 @@ class CancelDesk extends RegisterDesk {
     };
   }
 
-  /** The counted and the free stock of one item at the counter. */
   async stock(
     inventoryItemId: string,
   ): Promise<Readonly<{ onHand: number; available: number }>> {

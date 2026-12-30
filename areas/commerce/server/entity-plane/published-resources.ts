@@ -419,7 +419,6 @@ export async function enumeratePublishedResources(
     : unavailable();
 }
 
-/** If the shop has this list. Null when Commerce does not answer. */
 export async function isCommerceListPublished(
   input: Readonly<{ env: Env; organisationId: OrganisationId; listId: string }>,
 ): Promise<boolean | null> {

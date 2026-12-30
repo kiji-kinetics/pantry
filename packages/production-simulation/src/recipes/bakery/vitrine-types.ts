@@ -1,11 +1,5 @@
 import type { HumanId } from "./schedule-types.ts";
 
-// The types of the vitrine demand of the simulated café: the customer orders
-// and their channels, the refill waves, the stock snapshot, the rush presets
-// and the saved order overrides. Moved from schedule.ts (file-size ratchet);
-// they are types only, so the execution bundle of the Kitchen physics keeps
-// its bytes.
-
 export type VitrineOrderChannel =
   "counter" | "qr-order" | "walk-in" | "click-collect" | "boutique";
 

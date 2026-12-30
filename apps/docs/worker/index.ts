@@ -1,4 +1,3 @@
-/** The first address of the docs. Old bookmarks and the Portal before its next release use it. */
 const OLD_HOST = "docs.pantry.kiji.sh";
 const HOST = "docs.kiji.sh";
 

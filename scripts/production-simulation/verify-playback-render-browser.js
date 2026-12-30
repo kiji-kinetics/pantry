@@ -1,24 +1,5 @@
-// Playback render budget (Refactor 16, step 13). For one recipe production
-// (Caffe Latte), the workflow simulator's shift replay and the recording
-// viewer (Robot rehearsal, the "Table to rack" example), the journey counts
-// React commits and WebGL frames while the run plays, and WebGL frames while
-// it is paused. A paused, unchanged scene draws no frame, and playback
-// time does not pass through React state on each frame. In the recording
-// viewer, Next event after the pause goes forward from the paused time.
-//
-// React commits: a minimal __REACT_DEVTOOLS_GLOBAL_HOOK__ that the page sees
-// before React loads. Frames: wrappers of the draw and clear calls of the
-// WebGL contexts. One frame is one task of those calls, so a shadow pass or a
-// post-processing chain counts one time. (three.js defines render on each
-// WebGLRenderer instance, so a wrapper on its prototype sees no call.)
-//
-// node scripts/bakery-robots/browser-acceptance.mjs \
-//   --url http://127.0.0.1:5194/factory-acceptance.html \
-//   --journey scripts/production-simulation/verify-playback-render-browser.js \
-//   --output <directory> --timeout 900000
 async function verifyPlaybackRenderBrowser(page) {
   const origin = new URL(page.url()).origin;
-  // Under SwiftShader a scene load blocks the page for about 50 seconds.
   page.setDefaultTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(installRenderCounters);
@@ -32,7 +13,6 @@ async function verifyPlaybackRenderBrowser(page) {
     `${origin}/workflow-preview.html`,
   );
   const report = { recipe, simulator, recording };
-  // The browser console keeps the numbers in the CI log, also on a failure.
   await page.evaluate(function logReport(text) {
     console.log(`[bakery-acceptance] playback render ${text}`);
   }, JSON.stringify(report));
@@ -48,10 +28,6 @@ async function verifyPlaybackRenderBrowser(page) {
       failures.push(
         `${name}: Next event went from ${row.nextEvent.from} s to ${row.nextEvent.to} s after the pause`,
       );
-    // The gate compares the commits with the frames: a commit at a run event
-    // or a stage change is a coarse change, one commit for each frame is not.
-    // About one commit each second is the coarse rate. Without a GPU a frame
-    // takes one to several seconds, so only a GPU separates the two rates.
     const allowed = Math.max(
       2,
       row.playing.frames / 2,
@@ -68,9 +44,7 @@ async function verifyPlaybackRenderBrowser(page) {
   return { result: "passed", ...report, failures };
 }
 
-// Runs in the page before any page script.
 function installRenderCounters() {
-  // Vite serves each module as one request; the default buffer keeps 250.
   performance.setResourceTimingBufferSize(100000);
   const counters = { commits: 0, renders: 0, frames: 0, wrapped: false };
   window.__renderCounters = counters;
@@ -91,8 +65,6 @@ function installRenderCounters() {
     onPostCommitFiberRoot() {},
     checkDCE() {},
   };
-  // three.js defines render on each renderer instance, so the journey counts
-  // at the WebGL context: one frame is one task of draw calls and clears.
   let burst = false;
   function endBurst() {
     burst = false;
@@ -131,16 +103,10 @@ async function progress(page, step) {
   }, step);
 }
 
-/** The time of one frame while the run played, in milliseconds. */
 function framePeriod(playing) {
   return playing.frames > 0 ? (playing.seconds * 1000) / playing.frames : 25000;
 }
 
-/**
- * After a pause, waits until no frame came for two frame periods (at least
- * one second), for one minute at most. A frame that began before the pause
- * then has ended; a scene that keeps drawing never goes quiet.
- */
 async function settleAfterPause(page, playing) {
   const quiet = Math.max(1000, 2 * framePeriod(playing));
   const started = Date.now();
@@ -156,7 +122,6 @@ async function settleAfterPause(page, playing) {
   }
 }
 
-/** The paused window: 10 s, or two frame periods where a frame is slower. */
 function pausedWindow(page, clock, playing) {
   return sampleWindow(page, clock, {
     milliseconds: Math.max(10000, 2 * framePeriod(playing)),
@@ -167,11 +132,6 @@ function readCounters() {
   return { ...window.__renderCounters, now: performance.now() };
 }
 
-/**
- * Counts for `milliseconds`, and longer while the window has fewer than
- * `frames` frames, up to `cap` milliseconds. Under SwiftShader on a CI runner
- * one frame takes 1 to 25 s, so a short window can hold no frame.
- */
 async function sampleWindow(page, clock, { milliseconds, frames = 0, cap }) {
   const startTime = await clock();
   const start = await page.evaluate(readCounters);
@@ -217,8 +177,6 @@ async function measureLatte(page, url) {
   const workspace = page.getByRole("region", { name: "Persistent production" });
   await workspace.waitFor({ timeout: 30000 });
   await progress(page, "latte prepared");
-  // Wait for the MuJoCo WASM solver and the latte station's own first frame
-  // before measuring steady-state playback render budget.
   await workspace
     .locator('[data-mujoco-status="ready"]')
     .waitFor({ state: "visible", timeout: 120000 });
@@ -235,10 +193,6 @@ async function measureLatte(page, url) {
   async function clock() {
     return Number(await clockText.textContent());
   }
-  // The latte run ends after about 56 simulated seconds, about 10 s of
-  // playback, so the window is short: it ends at the first frame after 3 s,
-  // or at 6 s. A CI runner draws one latte frame in about 3 s, and the pause
-  // click then waits for two more frames.
   await workspace
     .getByRole("button", { name: "Start production", exact: true })
     .click();
@@ -301,7 +255,6 @@ async function measureRecordingViewer(page, url) {
   await viewer
     .getByRole("button", { name: "Rehearse this recording", exact: true })
     .waitFor();
-  // The viewer loads its own scene; a person waits until it shows the robot.
   await page.waitForFunction(
     function recordingSceneDrawn() {
       return (
@@ -338,8 +291,6 @@ async function measureRecordingViewer(page, url) {
   await settleAfterPause(page, playing);
   const paused = await pausedWindow(page, clock, playing);
   await page.screenshot({ path: "playback-render-recording.png" });
-  // React state holds no frame time, but a pause keeps the time that the
-  // person sees: Next event goes forward from it.
   const from = await clock();
   await controls
     .getByRole("button", { name: "Next event", exact: true })

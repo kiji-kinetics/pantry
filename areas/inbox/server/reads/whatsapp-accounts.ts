@@ -16,7 +16,6 @@ import { INSTALLED_AGENT, installedAgent } from "./mailboxes";
 
 const NUMBERS = 20;
 
-/** The WhatsApp numbers of the shop, and how the agent answers on each. */
 export const whatsappAccountsRead = defineRead({
   id: "whatsapp_accounts.read",
   title: { en: "WhatsApp numbers", ja: "WhatsAppの番号" },

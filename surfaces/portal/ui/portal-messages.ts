@@ -17,13 +17,6 @@ const JAPANESE_COMMERCE_ACTION_STATES: Readonly<Record<ActionState, string>> = {
   indeterminate: "結果不明",
 };
 
-/**
- * The text of the Portal around its pages (Plan 101): the sign-in page, the
- * load and route failures, the unavailable pages, the onboarding steps, the
- * document titles and the results of the app's own actions. The sign-in page
- * and the failures show before an account loads, in the device's last
- * language.
- */
 export const PORTAL_MESSAGES = defineMessages({
   en: {
     brandSubtitle: "Bakery operating system",
@@ -151,12 +144,10 @@ export const PORTAL_MESSAGES = defineMessages({
 
 type PortalMessages = (typeof PORTAL_MESSAGES)["en"];
 
-/** The Portal text in its language, for code outside a component. */
 export function portalMessages(): PortalMessages {
   return PORTAL_MESSAGES[portalLanguage()];
 }
 
-/** A document title: the page's name, then the product's. */
 export function portalDocumentTitle(name: string): string {
   return `${name} · Kiji Pantry`;
 }

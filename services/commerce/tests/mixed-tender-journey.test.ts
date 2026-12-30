@@ -1,11 +1,3 @@
-// Plan 77 step 2 exit journey, on a pickup order (Commerce edits pickup
-// orders only). Kai pays for a small tin with a ¥1,000 gift card and a card;
-// staff add a large tin and Kai pays the ¥1,980 balance by bank transfer; a
-// ¥600 refund goes to the card first and the transfer next; the bank
-// disputes the card payment; staff cancel the order. At each point the
-// order's balance equals the sum of its payments and their refunds. Set
-// MIXED_TENDER_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import {
   generateGiftCardCode,
   type CommerceAdminClient,
@@ -48,7 +40,6 @@ async function mixedTenders(): Promise<void> {
       return position;
     };
 
-    // Kai pays for a small tin (¥1,320) with a ¥1,000 gift card and a card.
     const code = generateGiftCardCode();
     await staff.issueGiftCard("gift_kai", code, 1_000);
     const kai = await Buyer.start(buyer, "mixed_kai");
@@ -59,7 +50,6 @@ async function mixedTenders(): Promise<void> {
       payments: { card: [320, 0], stored_value: [1_000, 0] },
     });
 
-    // Staff add a large tin; Kai pays the balance by bank transfer.
     expect(await staff.addLargeTin(kaiOrder)).toMatchObject({
       outcome: "applied",
     });
@@ -79,7 +69,6 @@ async function mixedTenders(): Promise<void> {
       },
     });
 
-    // A ¥600 refund: the card first, then the transfer; the gift card last.
     const split = await staff.splitRefund(kaiOrder, 600);
     expect(partsOf(split)).toEqual([
       { kind: "card", amount: 320 },
@@ -94,7 +83,6 @@ async function mixedTenders(): Promise<void> {
       },
     });
 
-    // The bank disputes the card payment: recorded, and nothing moves.
     const card = (await staff.payments(kaiOrder)).find(isCard);
     if (card === undefined) throw new Error("Kai has no card payment");
     expect(await staff.dispute(card)).toMatchObject({
@@ -105,8 +93,6 @@ async function mixedTenders(): Promise<void> {
       refunded: jpy(600),
     });
 
-    // Staff cancel, naming the transfer (the card has nothing left): what is
-    // left of the transfer and the gift card goes back.
     expect(
       await staff.cancelNaming(kaiOrder, "payment_transfer_kai"),
     ).toMatchObject({ outcome: "applied" });
@@ -120,7 +106,6 @@ async function mixedTenders(): Promise<void> {
     });
     expect(await staff.giftCardBalance("gift_kai")).toEqual(jpy(1_000));
 
-    // At every point the balance is the sum of the payments.
     for (const position of Object.values(positions) as Position[]) {
       const sums = Object.values(position.payments).reduce(
         ([paid, back], [amount, refunded]) => [paid + amount, back + refunded],
@@ -199,7 +184,6 @@ class MixedDesk extends OrderDesk {
     );
   }
 
-  /** The order's balance and, for each tender kind, [paid, refunded]. */
   async position(orderId: string): Promise<Position> {
     const changes = await required(
       this.admin.readOrderChanges(merchantId, orderId),
@@ -264,7 +248,6 @@ class MixedDesk extends OrderDesk {
     );
   }
 
-  /** The bank's dispute of the card payment, as the provider reports it. */
   async dispute(card: CommercePaymentV1) {
     const identity = card.id.slice("payment_".length);
     const order = (await this.snapshot()).orders.find(

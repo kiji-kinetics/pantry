@@ -1,5 +1,3 @@
-// The routes of the food service built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -150,14 +148,9 @@ export const FOOD_SERVICE_ROUTES: readonly RouteDefinition<FoodServiceRoute>[] =
     ),
   ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const FOOD_SERVICE_BUYER_ROUTE_KINDS =
   [] as const satisfies readonly FoodServiceRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const FOOD_SERVICE_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

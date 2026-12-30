@@ -67,7 +67,6 @@ type Props = Readonly<{
   positionId: string;
   requestsHref: string;
   close: () => void;
-  /** The item has a recipe now, so the drawer names its next action. */
   linked: () => void;
 }>;
 
@@ -328,7 +327,6 @@ export class InventoryProductionForm extends React.Component<Props, State> {
       if (context.demand.kind !== "ready") {
         throw new Error(productionText().setUpFirst);
       }
-      // The operation reads the position, the recipe and each revision.
       const submission: ProductionSubmission<ProductionRequestCreateInput> = {
         idempotencyKey: `portal-${crypto.randomUUID()}`,
         input: {
@@ -392,9 +390,7 @@ export class InventoryProductionForm extends React.Component<Props, State> {
             });
           }
           return;
-        } catch {
-          // A retained submission must remain recoverable before another command is allowed.
-        }
+        } catch {}
       }
       if (this.active) {
         this.setState({
@@ -742,7 +738,6 @@ export class InventoryProductionRequestsPage extends React.Component<
     void this.load();
   }
   componentDidUpdate() {
-    // A plan link changes the location filter in the address only.
     if (window.location.search === this.search) {
       return;
     }
@@ -927,8 +922,6 @@ export class InventoryProductionRequestsPage extends React.Component<
         await this.sendTransition(request.id, pending);
         return;
       }
-      // The operation refuses the step when the request changed since the
-      // page showed this revision.
       const submission: ProductionSubmission<ProductionRequestAdvanceInput> = {
         idempotencyKey: `portal-${crypto.randomUUID()}`,
         input: {
@@ -1000,9 +993,7 @@ export class InventoryProductionRequestsPage extends React.Component<
             });
           }
           return;
-        } catch {
-          // Preserve recovery when browser storage cannot be cleared.
-        }
+        } catch {}
       }
       if (this.active) {
         this.setState({
@@ -1082,7 +1073,6 @@ export class InventoryProductionRequestsPage extends React.Component<
       }
     }
   }
-  /** One row: the product, the quantity and the date, then its state and actions. */
   renderRequest(
     text: StockText["requests"],
     quantity: QuantityText,
@@ -1294,7 +1284,6 @@ function productionRequestStatus(
   }
 }
 
-/** The words of the operation that refused, or the sentence of the error. */
 function productionError(error: unknown): string {
   return operationFailure(error, productionText().failed);
 }
@@ -1324,7 +1313,6 @@ function recipeOption(
   );
 }
 
-/** A confirmed batch and what it made, as the request row shows it. */
 function completedBatch(
   quantity: QuantityText,
   batch: InventoryProductionRequest["batches"][number],
@@ -1403,7 +1391,6 @@ function selectedLocation(): string | null {
   return new URLSearchParams(window.location.search).get("location");
 }
 
-/** The locations whose requests wait for acceptance, for the plan links. */
 function planLocations(
   requests: readonly InventoryProductionRequest[],
 ): [id: string, name: string][] {
@@ -1471,7 +1458,6 @@ function invalidRequestNotice(request: {
   );
 }
 
-/** The photo of the product that a request makes, when it has one. */
 function RequestPhoto(
   props: Readonly<{ itemId: string; name: string }>,
 ): React.ReactNode {

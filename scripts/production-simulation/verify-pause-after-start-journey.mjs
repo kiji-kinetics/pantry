@@ -1,11 +1,4 @@
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
-// Two real MuJoCo cells. A person pauses right after an arm starts an
-// operation, as the Portal pause loop does (Refactor 18, F2). The pause is
-// taken there, the save opens in a new host, and the continued run ends as a
-// run with no pause. A run that stops at its event limit right after a start
-// also saves and opens. Before Refactor 18 step 1 these saves failed with
-// `checkpoint_differs`; step 1 refused them with `boundary_unsettled`, and
-// step 2 saves the state that the controller has after the start.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -49,7 +42,6 @@ const codec = {
   decode: decoder.decode.bind(decoder),
 };
 
-// The last controller command of each host, to find the turn after a start.
 let lastOp = null;
 async function host() {
   const transport = E.wasmTransport(await runtimeModule(runtime), codec);
@@ -107,7 +99,6 @@ async function turn(engine) {
   assert.equal(drove.kind, "drove", JSON.stringify(drove));
   return drove;
 }
-/** Drives one turn at a time to the `count`th start; returns the events seen. */
 async function toStart(engine, count) {
   let starts = 0;
   let events = 0;
@@ -153,7 +144,6 @@ function world(run) {
   } = run;
   return { ...state, time: position.time };
 }
-/** The saved cell that started an operation and has no segment yet. */
 function startedCell(document) {
   const started = document.state.cells.filter(
     (cell) =>
@@ -163,7 +153,6 @@ function startedCell(document) {
   );
   assert.equal(started.length, 1, "one cell is saved right after its start");
   const cell = started[0];
-  // The save holds the state with the operation loaded, at the same step.
   assert.notEqual(
     cell.committed.checkpoint.digest,
     cell.attempt.startingCheckpoint,
@@ -176,8 +165,6 @@ await begin(reference, "reference", scenario);
 const finished = await toEnd(reference);
 
 const pauses = [];
-// The first three starts: both cells, and a cell that starts while the other
-// one runs.
 for (const start of [1, 2, 3]) {
   const engine = await host();
   await begin(engine, `${start}a`, scenario);
@@ -200,7 +187,6 @@ for (const start of [1, 2, 3]) {
     `${canonicalJson(saved.document)}\n`,
   );
   await engine.handle({ kind: "dispose" });
-  // A new execution continues at the saved boundary with no resume command.
   const continued = await toEnd(await open(saved, `${start}b`));
   assert.deepEqual(history(continued.events), history(finished.events));
   assert.deepEqual(world(continued), world(finished));
@@ -214,8 +200,6 @@ for (const start of [1, 2, 3]) {
 }
 
 const limits = [];
-// A run that stops at its event limit right after a start, where nobody can
-// drive one more turn.
 for (const start of [1, 2]) {
   const probe = await host();
   await begin(probe, `limit-${start}-probe`, scenario);
@@ -248,7 +232,6 @@ for (const start of [1, 2]) {
     `${canonicalJson(saved.document)}\n`,
   );
   await engine.handle({ kind: "dispose" });
-  // The controller restores the operation inside the saved world.
   const reopened = await open(saved, `limit-${start}b`);
   const state = await reopened.handle({ kind: "state" });
   const restored = state.run.cells.find((entry) => entry.id === cell.id);

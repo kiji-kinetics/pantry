@@ -222,7 +222,6 @@ function fixtureCodeMode(
         admission: boundary,
         executeTool: executeNestedFixtureTool.bind(null, boundary),
         claimedCapabilities: noClaimedCapabilities,
-        // The fixture tools keep no action record.
         callSummary: () => null,
         authorizeSources: authorizeFixtureSources,
       };
@@ -233,7 +232,6 @@ function fixtureCodeMode(
   }
 }
 
-/** The sandbox Worker of the test runtime, one object for each execution. */
 function fixtureSandbox(executionId: string): CodemodeRemote {
   const sandbox = env.CODE_MODE_SANDBOX?.getByName(executionId);
   if (sandbox === undefined) throw new Error("Missing sandbox binding");

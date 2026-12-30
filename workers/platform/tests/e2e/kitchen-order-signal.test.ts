@@ -1,7 +1,3 @@
-// The signal of the order queue pages (Plan 97 phase 2), on the production
-// Worker and Commerce: a paid order reaches each open page at once, and a page
-// hears nothing about a change that is not for it. A socket survives a sleeping
-// Organisation, and it ends when its person loses the role.
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
@@ -43,12 +39,9 @@ import { providerClient } from "./pi-sdk-effect-support";
 import { PlanJourney } from "./production-plan-support";
 import { WriteMeter } from "./write-meter";
 
-/** The plan's target for the median and for the worst order. */
 const TARGET_MEDIAN_MS = 3_000;
 const TARGET_WORST_MS = 10_000;
-/** A signal that has not come within this time does not come. */
 const QUIET_MS = 7_000;
-/** One sweep each five minutes while a page is open. */
 const SWEEPS_PER_HOUR = 12;
 
 it(
@@ -62,7 +55,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     await setupRegisterShop("kitchen-signal");
   const queuePath = `${base}/commerce/order-queue`;
   const socketPath = `${queuePath}/socket`;
-  // Pantry becomes a webhook subscriber of the shop and reads its setup.
   await runScheduledCommerceOutboxReconciliation(env, Date.now());
   const organisation = await requireActiveOrganisationActor<OrganisationDO>({
     env,
@@ -70,7 +62,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     now: Date.now(),
   });
 
-  // 1. A viewer, a page of another site and a plain read get no socket.
   const refused = async (headers: Record<string, string>): Promise<number> =>
     (await exports.default.fetch(socketPath, { headers })).status;
   const upgrade = { Upgrade: "websocket", Origin: PUBLIC_ORIGIN };
@@ -117,8 +108,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     ).orderId;
 
   try {
-    // 2. Ten customers pay, some close together. After each payment the first
-    //    signal comes, and the read that it starts shows the order.
     const waits: number[] = [];
     for (let order = 0; order < 10; order += 1) {
       tablet.clear();
@@ -126,7 +115,6 @@ async function orderQueueSignalJourney(): Promise<void> {
       const paidAt = Date.now();
       await tablet.next("orders");
       let entries = await read();
-      // The payment commits in steps; a later signal brings its last one.
       while (!entries.some((entry) => entry.orderId === orderId)) {
         await tablet.next("orders");
         entries = await read();
@@ -140,8 +128,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     expect(median, JSON.stringify(waits)).toBeLessThan(TARGET_MEDIAN_MS);
     expect(worst, JSON.stringify(waits)).toBeLessThan(TARGET_WORST_MS);
 
-    // 2b. The queue holds its messages, as a batch that waits does in
-    //     production. The pages hear the post itself.
     await quiet([tablet]);
     const sendMessage = env.EVENT_Q.send;
     let held = 0;
@@ -161,9 +147,6 @@ async function orderQueueSignalJourney(): Promise<void> {
       env.EVENT_Q.send = sendMessage;
     }
 
-    // 2c. The signal hangs in the Organisation Actor. The post does not wait
-    //     for it, so the engine's posts still arrive.
-    // The messages that 2b held are lost: the five-minute run reads for them.
     await runScheduledCommerceOutboxReconciliation(env, Date.now());
     await quiet([tablet]);
     const prototype = await runInDurableObject(
@@ -171,7 +154,6 @@ async function orderQueueSignalJourney(): Promise<void> {
       (instance) => Object.getPrototypeOf(instance) as OrganisationDO,
     );
     const signalOrderQueue = prototype.signalOrderQueue;
-    // A pending timer: the runtime ends a call whose promise can never settle.
     let hung = 0;
     prototype.signalOrderQueue = () => {
       hung += 1;
@@ -179,8 +161,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     };
     try {
       await pay("signal-hangs");
-      // A post that waited until the engine gave it up stays pending for the
-      // engine's retry a minute later, and holds the shop's other posts.
       await expect
         .poll(
           async () => {
@@ -196,9 +176,6 @@ async function orderQueueSignalJourney(): Promise<void> {
       prototype.signalOrderQueue = signalOrderQueue;
     }
 
-    // 2d. Pantry loses its secret, so it refuses the next posts. No page hears
-    //     the order; the five-minute run takes a new secret, reads the feed and
-    //     tells the pages.
     await runScheduledCommerceOutboxReconciliation(env, Date.now());
     await organisationDatabase(organisationId)
       .prepare(
@@ -214,7 +191,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     await tablet.next("orders");
     expect((await read()).map((open) => open.orderId)).toContain(lostPost);
 
-    // 3. A move on one tablet reaches the other, with no order in the signal.
     const entry = (await read())[0];
     if (entry === undefined) throw new Error("No open order");
     await quiet([tablet, counter]);
@@ -229,7 +205,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     expect(counter.frames.join()).not.toContain(entry.orderId);
     expect(counter.frames.join()).not.toContain(entry.code);
 
-    // 4. A sold-out mark reaches the pages as its own change.
     await quiet([tablet, counter]);
     const items = await send(`${base}/commerce/sold-out`, staff.session, "GET");
     const item = parseSoldOutItems(
@@ -246,7 +221,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     await quiet([tablet, counter]);
     expect(counter.changes).not.toContain("orders");
 
-    // 5. Staff change a product. Its post reaches Pantry, and no page hears it.
     tablet.clear();
     counter.clear();
     const posts = commerceWebhookPosts.length;
@@ -259,9 +233,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     expect(tablet.changes).toEqual([]);
     expect(counter.changes).toEqual([]);
 
-    // 5b. What two open pages cost the shop in one quiet hour: twelve sweeps
-    //     of their sockets. A sweep stores its next time and its alarm. The
-    //     journey itself writes two of the five rows, to make the sweep due.
     const meter = new WriteMeter({ commerceMerchantId: merchantId });
     const quietHour = await meter.during(async () => {
       for (let sweep = 0; sweep < SWEEPS_PER_HOUR; sweep += 1) {
@@ -273,8 +244,6 @@ async function orderQueueSignalJourney(): Promise<void> {
       "rows ORGANISATION": 5 * SWEEPS_PER_HOUR,
     });
 
-    // 6. The Organisation leaves memory. The sockets stay, and the next paid
-    //    order wakes it and reaches them.
     await evictDurableObject(organisation);
     await expectPong(tablet.socket);
     tablet.clear();
@@ -282,8 +251,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     await tablet.next("orders");
     expect((await read()).map((open) => open.orderId)).toContain(afterSleep);
 
-    // 7. The staff member becomes a viewer. The next sweep closes the tablet's
-    //    socket for good and keeps the owner's.
     await organisationDatabase(organisationId)
       .prepare(
         `UPDATE service_role_grant SET role = 'viewer'
@@ -297,8 +264,6 @@ async function orderQueueSignalJourney(): Promise<void> {
     expect(await closed).toBe(4403);
     await expectPong(counter.socket);
 
-    // 8. The last page closes. One more sweep finds no socket, and the sweeps
-    //    end: an Organisation with no open page pays nothing.
     await closeSocket(counter.socket);
     await runInDurableObject(organisation, dueSocketSweepNow);
     await runArmedAlarm(organisation);
@@ -319,7 +284,6 @@ async function orderQueueSignalJourney(): Promise<void> {
           status: "passed",
           paymentToReadMs: { waits, median, worst },
           refusals: { viewer: viewerStatus, otherSite: 403, noUpgrade: 426 },
-          // Two of the five rows of a sweep are the journey's own.
           quietHourWithTwoPages: quietHour,
           sweepsWithNoPage: sweepsLeft,
           catalogueChange: { posts: "reached Pantry", signals: 0 },
@@ -332,7 +296,6 @@ async function orderQueueSignalJourney(): Promise<void> {
   }
 }
 
-/** What one open page heard. */
 class SignalLog {
   readonly socket: WebSocket;
   readonly frames: string[] = [];
@@ -354,7 +317,6 @@ class SignalLog {
     this.changes.length = 0;
   }
 
-  /** Takes the next signal of this kind, one that came already included. */
   async next(wanted: OrderQueueChange): Promise<void> {
     const deadline = Date.now() + 30_000;
     for (;;) {
@@ -372,7 +334,6 @@ class SignalLog {
   }
 }
 
-/** Waits until the signals of earlier events are over, and forgets them. */
 async function quiet(logs: readonly SignalLog[]): Promise<void> {
   await new Promise((done) => setTimeout(done, QUIET_MS));
   for (const log of logs) log.clear();

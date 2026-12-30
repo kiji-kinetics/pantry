@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of the Kitchen, not the words of the read. */
 export const KITCHEN_QUESTIONS = {
   "recipe_steps.read": {
     en: [

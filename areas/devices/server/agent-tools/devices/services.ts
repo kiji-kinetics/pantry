@@ -16,10 +16,8 @@ type DeviceSnapshotReadTool = () => Promise<
   }>
 >;
 
-/** A device request that was refused, in words that the agent can act on. */
 export class DeviceRequestError extends ToolRequestError {}
 
-/** What a turn gives to the device tools. */
 export type DeviceToolServices = {
   readonly readDevices: DeviceReadTool;
   readonly readDeviceSnapshots: DeviceSnapshotReadTool;

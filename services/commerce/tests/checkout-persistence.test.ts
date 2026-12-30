@@ -774,8 +774,6 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
         },
       },
     });
-    // The payment start and the capture reach the event feed, and so the
-    // merchant's webhooks, naming the payment attempt.
     const paymentEvents = (
       await authority.readEvents("merchant_cookie", undefined, 200, undefined)
     ).events.filter((event) =>
@@ -5327,7 +5325,6 @@ function capturedPaymentAttempt(): CheckoutPaymentAttempt {
   return {
     paymentAttemptId: "payment_attempt_cookie",
     revision: 2,
-    // A buyer's online payment names its method (Plan 98).
     binding: { ...paymentAttempt().binding, method: "card" },
     lifecycle: {
       state: "captured",
@@ -5553,7 +5550,6 @@ it("refuses a counter sale at a location with no active pickup storefront", () =
         kind: "point_of_sale_configuration",
       },
     });
-    // An anonymous buyer owns no customer identity, so naming one is invalid.
     expect(
       authority.createInPersonCheckout(
         createInPersonCheckoutCommand({
@@ -5598,7 +5594,6 @@ function createInPersonCheckoutCommand(
 }
 
 function publishCounterPolicy(database: NodeCommerceDatabase): void {
-  // The counter sells under its own published policy — no storefront needed.
   publishPointOfSaleConfiguration(
     database,
     "merchant_cookie",

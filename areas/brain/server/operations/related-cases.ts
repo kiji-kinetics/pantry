@@ -21,21 +21,9 @@ import { oneOf, orNull, RECORD_ID } from "@kiji-kinetics/operations/read";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 
-/**
- * The decision of a person on one Case that Pantry found for the same matter
- * (FND-05), as an operation (FND-12). The "Related Cases" view of the Access
- * and data flow page and the chat agent ask for the same step.
- *
- * A confirmed Case goes to the mail agent as context of the matter, and an
- * agent never widens what an agent may read (Plan 200). So a person confirms
- * a Case with a press on the page, and the agent may ask only for a decision
- * that gives the mail agent less: reject and detach.
- */
-
 type Decision = "confirm" | "reject" | "detach";
 type RelationState = CaseContextCollectionRelationshipView["kind"];
 
-/** The state that a decision needs, and the state after it. */
 const STEPS: Readonly<
   Record<Decision, Readonly<{ from: RelationState; to: RelationState }>>
 > = {
@@ -76,11 +64,6 @@ type Found = Readonly<{
   relation: CaseContextCollectionRelationshipView;
 }>;
 
-/**
- * The group and the Case of a step, as the person who asks may know of them.
- * A group with a source that is hidden from that person is absent, as on the
- * page. A run with no person has no such reader.
- */
 async function relationOf(
   { env, scope, actor }: StepContext,
   input: Readonly<{
@@ -92,7 +75,6 @@ async function relationOf(
 ): Promise<Found | OperationRefused<ReviewRefusal>> {
   if (actor.kind !== "person")
     throw new Error("A related Case needs a person who may read it");
-  // Only the press of a person on the page attaches a Case.
   if (input.decision === "confirm" && actor.through !== "page")
     return refused("related_case_confirm_on_page");
   const organisation = await requireActiveOrganisationActor({
@@ -117,7 +99,6 @@ async function relationOf(
   );
   if (group === null || relation === undefined)
     return refused("related_case_missing");
-  // A page decides on the view that it showed.
   if (input.groupRevision !== null && input.groupRevision !== group.revision)
     return refused("related_case_changed");
   const { from, to } = STEPS[input.decision];
@@ -141,7 +122,6 @@ export const relatedCaseReview = defineOperation({
   input: Type.Object(
     {
       groupId: RECORD_ID,
-      // A page gives the revision that it showed.
       groupRevision: orNull(Type.Integer({ minimum: 1, maximum: 1_000_000 })),
       relationId: RECORD_ID,
       decision: oneOf(["confirm", "reject", "detach"]),
@@ -153,7 +133,6 @@ export const relatedCaseReview = defineOperation({
       groupId: RECORD_ID,
       relationId: RECORD_ID,
       state: oneOf(["attached", "rejected", "detached"]),
-      /** False: the Case had this state already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -200,15 +179,11 @@ export const relatedCaseReview = defineOperation({
     role: "admin",
     readRole: "admin",
   },
-  // Ids and a decision: the input holds no text.
   content: {
     scope: "context:related-cases",
     reaches: "organisation",
     readers: "asker",
   },
-  // A decision changes what the mail agent reads for the matter, and no step
-  // gives a Case the state "suggested" back. A confirm has no card: only the
-  // press of a person on the page makes it.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -306,7 +281,6 @@ export const relatedCaseReview = defineOperation({
       case "case_context_collection_relationship_invalid":
         return refused("related_case_state");
       default:
-        // The Actor did not take the step: nothing changed.
         return { kind: "unavailable" };
     }
   },

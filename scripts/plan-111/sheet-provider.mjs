@@ -1,7 +1,3 @@
-// Starts the fixture Worker of the sheet multiplayer journeys (Plan 111), and
-// the ledger engine of the Books as its own local Worker on the next port.
-// The journeys call no model and no outside service, so each other outside
-// request is an error.
 import { join, resolve } from "node:path";
 import {
   startFixtureWorker,
@@ -24,7 +20,6 @@ const ledger = await startServiceWorker({
   },
 });
 
-/** The binding `LEDGER`: each request goes to the ledger Worker. */
 function toLedger(request) {
   const url = new URL(request.url);
   return fetch(
@@ -44,7 +39,6 @@ const worker = await startFixtureWorker({
     throw new Error(`Unexpected external request: ${request.url}`);
   },
 });
-/** On SIGTERM or SIGINT, disposes of both Workers and exits. */
 async function stop() {
   await worker.dispose();
   await ledger.dispose();

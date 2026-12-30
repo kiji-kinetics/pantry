@@ -49,16 +49,9 @@ import {
 import { parseConversationActorIdentity } from "../chat/conversation-actor-identity";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The saved runs of the bakery workflow in the archive, for the Project
- * references that name one. Kitchen owns the run snapshots, and the Worker
- * registers its reader (`worker-ports.ts`).
- */
 export const bakeryRunSnapshots = definePort<
   Readonly<{
-    /** The archive prefix of the saved runs of an Organisation. */
     prefix(organisationId: OrganisationId): string;
-    /** The id and the name of one saved run. */
     summary(
       prefix: string,
       object: R2Object,
@@ -227,7 +220,6 @@ function isCommerceRecordType(
   );
 }
 
-/** The projects with their references as this reader may see them now. */
 export async function observeProjects(
   env: Env,
   execution: OrganisationExecutionScope,

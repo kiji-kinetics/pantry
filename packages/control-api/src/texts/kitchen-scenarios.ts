@@ -1,15 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The refusals of the Simulator that the server words and a person reads:
- * a change of a saved floor layout, and a server physics job. The server
- * sends the English sentence (`KITCHEN_SCENARIO_TEXTS.text`), and the
- * Simulator shows the sentence of its person's language
- * (`KITCHEN_SCENARIO_TEXTS.in`). A layout id, a scenario title, a cell and an
- * error kind are data and stay as they are.
- */
 export const KITCHEN_SCENARIO_TEXTS = defineServerTexts({
-  // A saved floor layout.
   "Floor layout {layoutId} was not found.":
     "間取り {layoutId} が見つかりません。",
   "Floor layout {layoutId} does not exist yet.":
@@ -29,7 +20,6 @@ export const KITCHEN_SCENARIO_TEXTS = defineServerTexts({
   "Floor layout exceeds the 512 KiB size limit.":
     "間取りがサイズの上限 512 KiB を超えています。",
 
-  // A saved customer scenario.
   "Scenario {scenarioId} was not found.":
     "シナリオ {scenarioId} が見つかりません。",
   "Scenario {scenarioId} revision {revision} was not found.":
@@ -39,7 +29,6 @@ export const KITCHEN_SCENARIO_TEXTS = defineServerTexts({
   "Scenario {scenarioId} changed concurrently.":
     "シナリオ {scenarioId} は別の操作で同時に変更されました。",
 
-  // A server physics job.
   "This schedule has no robot cell, so it has no physics to verify.":
     "このスケジュールにはロボットセルがないため、検証する物理がありません。",
   "The server does not know the model of cell {cell}. Verify this schedule in the browser.":

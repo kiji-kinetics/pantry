@@ -35,7 +35,6 @@ export const modelRouteSchema = Type.Union([
 
 export type ModelRoute = StrictUnion<Static<typeof modelRouteSchema>>;
 
-/** serde writes the tag first, followed by fields in Rust declaration order. */
 export function encodeModelRoute(route: ModelRoute): string {
   switch (route.keySource) {
     case "platform":

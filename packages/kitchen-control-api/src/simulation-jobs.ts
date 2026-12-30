@@ -7,18 +7,12 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { nullableParser } from "./nullable-parser.ts";
 
-/**
- * Plan 107 (Phase 4): server MuJoCo jobs of the Kitchen simulation, shared
- * between the Platform control routes, the Portal and the agent tool.
- */
-
 const shortText = textLimit(Type.String({ minLength: 1, maxLength: 128 }));
 const detailText = textLimit(Type.String({ minLength: 1, maxLength: 240 }));
 const jobId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,63}$" });
 const workflowId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
 const layoutId = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
 
-/** The presets of `kitchen_schedule_run`; a job needs one with a robot cell. */
 const presetSchema = Type.Union([
   Type.Literal("financier"),
   Type.Literal("pie"),
@@ -43,11 +37,6 @@ const targetSchema = Type.Union([
     { kind: Type.Literal("workflow"), workflowId },
     { additionalProperties: false },
   ),
-  /**
-   * The reach check of a saved floor layout (Plan 107, Phase 5): the engine
-   * composes the workcell around the robot cell of the floor, and the arm
-   * carries a tray from the table to the oven and to the cooling rack.
-   */
   Type.Object(
     { kind: Type.Literal("layout"), layoutId },
     { additionalProperties: false },
@@ -86,20 +75,15 @@ const jobSchema = Type.Object(
       { additionalProperties: false },
     ),
     state: stateSchema,
-    /** The status of the run at its last save: `completed`, `blocked`, … */
     runStatus: Type.Union([shortText, Type.Null()]),
     errorCode: Type.Union([shortText, Type.Null()]),
-    /** The words of the fault, when the job server gave some. */
     errorDetail: Type.Union([detailText, Type.Null()]),
-    /** The first task of the run that failed; null when none did. */
     failedTask: Type.Union([detailText, Type.Null()]),
-    /** Physics steps of 2 ms of run time: done, and expected at the end. */
     progressSteps: NonNegativeInteger,
     expectedSteps: PositiveInteger,
     chunks: NonNegativeInteger,
     reservedWallSeconds: PositiveInteger,
     usedWallSeconds: NonNegativeInteger,
-    /** Physics summaries that the job stored as `container_verified`. */
     storedSummaries: NonNegativeInteger,
     leaseExpiresAt: NonNegativeInteger,
     requestedBy: shortText,
@@ -116,7 +100,6 @@ const quotaSchema = Type.Object(
     maxConcurrentJobs: NonNegativeInteger,
     maxJobWallSeconds: PositiveInteger,
     monthlyWallSecondsLimit: NonNegativeInteger,
-    /** The calendar month of the meter, UTC: `YYYY-MM`. */
     periodKey: Type.String({ pattern: "^\\d{4}-\\d{2}$" }),
     reservedWallSeconds: NonNegativeInteger,
     usedWallSeconds: NonNegativeInteger,
@@ -156,13 +139,11 @@ const artifactSchema = Type.Object(
   { additionalProperties: false },
 );
 
-/** The stored run of a finished job: its document and the artifacts it names. */
 const recordingResponseSchema = Type.Object(
   {
     ok: Type.Literal(true),
     jobId,
     document: Type.Unknown(),
-    /** The static scene of each robot cell: `{ cell, setup, robotGlbSha256 }`. */
     scenes: Type.Array(Type.Unknown(), { maxItems: 16 }),
     artifacts: Type.Array(artifactSchema, { maxItems: 512 }),
   },

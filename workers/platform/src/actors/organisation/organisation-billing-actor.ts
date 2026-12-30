@@ -13,7 +13,6 @@ type Input<Method extends keyof OrganisationBillingRpc> = Parameters<
   OrganisationBillingRpc[Method]
 >[0];
 
-/** The billing layer of the Organisation Actor: the use of Kiji AI and its wallet (BIL-01). */
 export abstract class OrganisationBillingActor
   extends OrganisationActorBase
   implements OrganisationBillingRpc

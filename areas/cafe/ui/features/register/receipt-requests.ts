@@ -10,8 +10,6 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/** The receipt control's calls to the Platform. */
-
 export async function readSaleReceipt(
   organisationId: string,
   checkoutId: string,
@@ -23,7 +21,6 @@ export async function readSaleReceipt(
   return read;
 }
 
-/** Prints on the bound printer, through the operation `counter_receipt.print`. */
 export async function printOnPrinter(
   organisationId: string,
   checkoutId: string,
@@ -37,7 +34,6 @@ export async function printOnPrinter(
       copy,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
-    // Each press is one print. A retry of the same press prints nothing more.
     await counterRequestKey("receipt", checkoutId, crypto.randomUUID()),
   );
   const printed = parseCounterReceiptPrintResponse({ ok: true, ...outcome });

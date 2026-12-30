@@ -173,8 +173,6 @@ describe("counter policy control routes", function counterPolicySuite() {
       publicationRequest({
         expectedRevision: null,
         configuration: policy({
-          // A body claiming another organisation's identity must not reach Commerce
-          // with that claim intact.
           organisationId: "organisation_someone_else",
           merchantId: "merchant_someone_else",
         }),

@@ -26,14 +26,6 @@ it(
   proposePermissionJourney,
 );
 
-/**
- * An owner switches "Propose governed commerce actions" off for the
- * workspace, then sends a reviewed product description for approval. Pantry
- * must answer with the permission that the prompt offers, not a bare
- * refusal, so that the owner can switch the capability on and grant it in
- * place. After the prompt's own Access changes, the same request creates the
- * action that waits for approval.
- */
 async function proposePermissionJourney({ task }: TestContext): Promise<void> {
   const fixture = await installSlackActorFixture();
   const session = await installEffectAuthority(
@@ -41,7 +33,6 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
     "listing",
   );
 
-  // 0. The owner switches proposals off on the Access page.
   const on = await accessCapability(session);
   expect(on.mode).toBe("enabled");
   await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
@@ -53,8 +44,6 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
   const off = await accessCapability(session);
   expect(off.mode).toBe("disabled");
 
-  // 1. Send for approval returns the permission that the prompt offers:
-  //    switch the capability on, and grant it for this product.
   const refused = await sendForApproval(session, "first");
   expect(refused.status).toBe(403);
   expect(refused.body).toMatchObject({
@@ -67,7 +56,6 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
     },
   });
 
-  // 2. The owner allows it, through the prompt's two Access changes.
   const permission = (refused.body as { permission: { grant: object } })
     .permission;
   await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
@@ -81,7 +69,6 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
     ...permission.grant,
   }));
 
-  // 3. The same description now waits for approval.
   const proposed = await sendForApproval(session, "second");
   expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
   expect(proposed.body).toMatchObject({

@@ -26,7 +26,6 @@ export function CostsBomDrawer(
     product: CalculatedProductMargin | null;
     recipe: CalculatedRecipeCost | null;
     actualsRow?: ProductPlanVsActualRow | null;
-    /** Plan 108 phase 3: the product's options, after the recipe lines. */
     options?: readonly CalculatedProductOption[];
     recipesHref: string;
     onClose: () => void;

@@ -1,10 +1,3 @@
-// The one floor-plan command function (Refactor 18, step 10, F18). A command
-// changes the floor-plan store of the open plan and answers only after the
-// change ran: "applied" is never an answer for a change that can still be
-// refused. The agent's surface commands come here through
-// `runFloorPlanSurfaceCommand`, which first checks that the plan the agent
-// read is still the open plan.
-
 import type {
   BakeryFloorPlanResetAction,
   BakeryStoreInteriorAction,
@@ -56,7 +49,6 @@ export type FloorPlanRefusal = Readonly<{
   message: string;
 }>;
 
-/** Changes the open floor plan, or refuses and leaves it unchanged. */
 export function applyFloorPlanCommand(
   command: FloorPlanCommand,
 ): Result<void, FloorPlanRefusal> {
@@ -103,7 +95,6 @@ export function applyFloorPlanCommand(
       floorPlanWorkspace.setOpeningTarget(opening, command.open ? 1 : 0);
       const progress = floorPlanWorkspace.progress(opening);
       if (command.open ? progress > 0 : progress < 1) return ok(undefined);
-      // A blocked opening leaves no history step behind.
       if (floorPlanWorkspace.getHistoryVersion() !== before)
         floorPlanWorkspace.undo();
       return refused("invalid_edit", TEXT.blockedOpening);
@@ -152,10 +143,6 @@ export function isFloorPlanSurfaceCommand(
   }
 }
 
-/**
- * Runs an agent's floor-plan command on the plan that the agent read. The
- * answer is "applied" only after the store changed.
- */
 export function runFloorPlanSurfaceCommand(
   prepared: FloorPlanSurfaceCommand,
 ): RejectedBakerySurfaceCommandResultV1 | null {
@@ -312,7 +299,6 @@ function refused(
   return err({ code, message });
 }
 
-// Agent-facing English, as the other surface refusals.
 const TEXT = {
   notOpen: "The floor plan is not open.",
   planChanged: "The floor plan changed before the command could run.",

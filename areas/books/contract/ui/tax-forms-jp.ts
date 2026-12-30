@@ -1,9 +1,3 @@
-// The forms that a small shop in Japan hands in for a year (Plan 113, phase
-// 1): the exact list for a small company in the 23 wards of Tokyo, and the
-// short list for a sole proprietor with a blue return (phase 9). Each form
-// has the condition that makes the shop need it, and its source, read on 13
-// December 2026. Phases 4 to 7 build one sheet for each form; a form whose
-// condition is false for the shop is not shown.
 import { Type, type Static } from "typebox";
 
 import { StrictObject } from "@kiji-kinetics/contract-schema";
@@ -12,7 +6,6 @@ import {
   ledgerDateSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
-/** The return that a form is a part of, in the order that Pantry fills them. */
 const taxReturnSchema = Type.Union([
   Type.Literal("consumption_tax"),
   Type.Literal("corporate_tax"),
@@ -20,10 +13,6 @@ const taxReturnSchema = Type.Union([
   Type.Literal("income_tax"),
 ]);
 
-/**
- * `always`: each shop of the scope hands it in. Each other value is the fact
- * of the year that makes the shop need the form.
- */
 const taxFormNeedSchema = Type.Union([
   Type.Literal("always"),
   Type.Literal("standard_method"),
@@ -43,22 +32,17 @@ const taxFormNeedSchema = Type.Union([
 ]);
 
 export const taxFormSchema = StrictObject({
-  /** A stable code of the form. */
   code: Type.String({ pattern: "^[a-z0-9_]+$" }),
   taxReturn: taxReturnSchema,
   forms: Type.Array(ledgerBooksFormSchema, { minItems: 1 }),
-  /** The number of the form, as the office prints it. */
   numberJa: Type.String({ minLength: 1 }),
-  /** The name of the form, as the office prints it. */
   nameJa: Type.String({ minLength: 1 }),
   nameEn: Type.String({ minLength: 1 }),
   need: taxFormNeedSchema,
-  /** The office that gets it. */
   office: Type.Union([
     Type.Literal("tax_office"),
     Type.Literal("tokyo_tax_office"),
   ]),
-  /** The format of the data through e-Tax or eLTAX, when one is fixed. */
   eFilingFormat: Type.Array(
     Type.Union([
       Type.Literal("xml"),
@@ -96,7 +80,6 @@ const CONSUMPTION_FORMS = {
   url: "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026010-002-01.pdf",
   readOn: READ_ON,
 } as const;
-/** The list of the consumption tax forms, with both prints of 付表6, read on 14 December 2026. */
 const SMALL_ISSUER_FORMS = {
   cite: "国税庁 消費税関係申告書等の様式の制定について（最終改正 令和8年8月31日）、付表6",
   url: "https://www.nta.go.jp/law/tsutatsu/kobetsu/kansetsu/951225/01.htm",
@@ -107,7 +90,6 @@ const TOKYO_RETURN = {
   url: "https://www.tax.metro.tokyo.lg.jp/kazei/work/houjinji",
   readOn: READ_ON,
 } as const;
-/** The forms of the return of depreciable assets (地方税法 第383条), read on 14 December 2026. */
 const ASSET_RETURN = {
   cite: "東京都主税局 固定資産税（償却資産）申請様式",
   url: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z10",
@@ -249,10 +231,6 @@ function consumptionForms(sole: boolean): TaxForm[] {
   ];
 }
 
-/**
- * The forms of a small company: capital of ¥100M or less, one place of
- * business in the 23 wards of Tokyo, no group, no income outside Japan.
- */
 export const JP_COMPANY_TAX_FORMS: readonly TaxForm[] = [
   ...consumptionForms(false),
   schedule(
@@ -416,7 +394,6 @@ export const JP_COMPANY_TAX_FORMS: readonly TaxForm[] = [
   }),
 ];
 
-/** The short list of a sole proprietor with a blue return (phase 9). */
 export const JP_SOLE_PROPRIETOR_TAX_FORMS: readonly TaxForm[] = [
   form({
     code: "sole_income_return",

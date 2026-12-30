@@ -124,11 +124,6 @@ export type MailboxProcessingPauseReason =
       readonly limitBytes: number;
     }
   | {
-      /**
-       * Gmail will not issue an access token for this mailbox any more. Unlike
-       * a limit pause, no window rolls over and no operator setting clears it:
-       * processing stays closed until someone re-authorizes.
-       */
       readonly kind: "authorization_expired";
       readonly reasonCode: string;
       readonly observedAt: number;
@@ -219,14 +214,6 @@ export function gmailThreadCaseIdValue(
     : { ok: false, error: { code: "invalid_field", field: "gmailThreadId" } };
 }
 
-/**
- * Google's test-user allowance counts unique Google accounts that have ever
- * granted consent to the project, and removing a user is not assumed to give
- * the slot back. So this counts distinct Google subjects ever registered in an
- * environment rather than currently-active mailboxes: aliases of one account
- * cost one slot, a re-authorization costs nothing, and a revoked mailbox does
- * not refund one.
- */
 export async function readGmailPilotBudget(
   input: GmailPilotBudgetQuery,
 ): Promise<GmailPilotBudget> {
@@ -273,12 +260,6 @@ export async function readEmailMailboxIdentityClaimant(
     }>();
 }
 
-/**
- * Routes a push hint to the single mailbox observed at this address. The
- * observed address is display data, never authorization: an ambiguous or
- * unknown address drops the hint, and the Connector reconciles against its
- * own credentials before accepting any message fact.
- */
 export async function findEmailMailboxByAddress(input: {
   readonly env: OrganisationPlacementBindings;
   readonly observedAddress: string;
@@ -661,7 +642,6 @@ export async function readMailboxIngressPolicy(input: {
   };
 }
 
-/** The mailboxes of the Organisation whose agent is on. */
 export async function listEnabledMailboxAccounts(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -792,11 +772,6 @@ export async function publishMailboxIngressPolicy(input: {
   };
 }
 
-/**
- * The limits that a mailbox turns on with. The Portal sends none, so every
- * mailbox that a person turns on gets these. Processing pauses at a limit
- * until a person resumes it.
- */
 const DEFAULT_MAILBOX_LIMITS = {
   maxActiveCases: 3,
   maxMessagesPerHour: 20,
@@ -805,10 +780,6 @@ const DEFAULT_MAILBOX_LIMITS = {
   maxAttachmentBytes: 5_242_880,
 } as const;
 
-/**
- * An enabled policy with no limits takes `DEFAULT_MAILBOX_LIMITS`. A request
- * that names limits names all five, with the fixed debounce and overflow.
- */
 export function parseMailboxIngressPolicyPublishRequest(
   raw: unknown,
 ): Result<MailboxIngressPolicyPublishRequest, EmailFieldError> {
@@ -1271,13 +1242,6 @@ export type EmailReplyProposalProjection = {
   readonly updatedAt: number;
 };
 
-/**
- * Copies one move of a reply proposal to the Portal queue. The row moves only
- * forward: a later version replaces a version that it may supersede, and a
- * move of the same version must be one that the proposal machine allows. A
- * repeat changes nothing. The write is a compare-and-set on the row that this
- * call read; a lost race reads the row again and decides again.
- */
 export async function projectEmailReplyProposal(input: {
   readonly scope: OrganisationExecutionScope;
   readonly integrationAccountId: IntegrationAccountId;
@@ -1392,7 +1356,6 @@ export async function projectEmailReplyProposal(input: {
   }
 }
 
-/** How the queue row may follow a move: by the version, then by the machine. */
 function projectedMove(
   stored: Readonly<{ version: number; kind: string }>,
   next: Readonly<{
@@ -1426,10 +1389,6 @@ export async function readEmailReplyProposalProjection(input: {
     .first<EmailReplyProposalProjection>();
 }
 
-/**
- * The organisation's reply queue. Open proposals are the ones an approver can still
- * act on; settled ones are listed only so the recent outcome stays visible.
- */
 export async function listEmailReplyProposalProjections(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1542,10 +1501,6 @@ export async function recordEmailMessageReceipt(input: {
   }
 }
 
-/**
- * The verified contact one admitted message is bound to, or null when the
- * message has no receipt in this Case or its receipt names no contact.
- */
 export async function readEmailMessageReceiptContact(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -1626,11 +1581,6 @@ export async function emailMessageReceiptMatches(
   return row?.matched === 1;
 }
 
-/**
- * Binds a message's receipt to its sender's verified contact as the message
- * is admitted. Only the verification's identity and revision are stored; the
- * address that matched it is not.
- */
 export async function bindAdmittedEmailMessageSender(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -1761,9 +1711,7 @@ export async function bindEmailMessageReceiptContact(
     ) {
       return { ok: true, value: null };
     }
-  } catch {
-    // The source receipt remains unbound and therefore unusable by CaseContextCollections.
-  }
+  } catch {}
   return {
     ok: false,
     error: { code: "email_message_receipt_binding_failed" },

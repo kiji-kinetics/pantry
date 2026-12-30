@@ -78,22 +78,13 @@ type ConnectorCaseTurnStreamSession = Pick<
   "replayStream" | "readSessionTurnFlowBinding"
 >;
 
-/**
- * The part of the answer that reached the thread. A turn's flow binding only
- * grows, so text written before a binding version carries at most that
- * version. Each release checks the binding that the Session holds at release
- * time, which covers all text written before it.
- */
 type LiveStream = StrictUnion<
   | {
       readonly kind: "open";
       readonly slackTs: string | null;
       readonly releasedChars: number;
-      /** The end of a start or append that was sent and has no known result. */
       readonly appendingTo: number | null;
-      /** When text was last released, or 0 before the first safe text. */
       readonly releasedAt: number;
-      /** No start or append goes out before this time (a Slack retry time). */
       readonly notBefore: number;
     }
   | {
@@ -105,30 +96,18 @@ type LiveStream = StrictUnion<
 >;
 
 type LiveCloseReason =
-  | "unsupported"
-  | "held"
-  | "withheld"
-  | "uncertain"
-  | "stopped"
-  // Slack ended the message: the person stopped it, or Slack did.
-  | "ended";
+  "unsupported" | "held" | "withheld" | "uncertain" | "stopped" | "ended";
 
 type StreamProgress = {
-  /** All text of the turn. The Session's completed answer must match it. */
   readonly canonicalText: string;
   readonly currentMessageText: string;
-  /** The answer for the thread: the turn's text without its working notes. */
   readonly answerText: string;
-  /** The current model response's text that may still be a working note. */
   readonly heldResponse: string;
-  /** This model response is long enough to count as the answer. */
   readonly responseReleased: boolean;
   readonly lastSequence: number;
   readonly screen: IncrementalScreenState;
-  /** The prefix of the answer that passed the incremental text screen. */
   readonly safeText: string;
   readonly live: LiveStream;
-  /** The binding version that the last release check allowed. */
   readonly checked: { readonly digest: string; readonly at: number } | null;
 };
 
@@ -151,7 +130,6 @@ type ConnectorSlackStreamState =
       readonly canonicalMessage: string;
       readonly completedAt: number;
     }
-  /** Part of the answer reached the thread before its binding was denied. */
   | {
       readonly kind: "withheld";
       readonly slackTs: string;
@@ -186,24 +164,11 @@ const STREAM_INTERRUPTED_TEXT =
   "Sous Chef lost its connection to the running task, so this request did not finish. Some actions may have completed: check the results before you ask again.";
 const STREAM_REPLAY_ATTEMPTS = 20;
 const STREAM_REPLAY_RETRY_MS = 25;
-/** Text is released at most about once a second, or sooner in a large part. */
 const RELEASE_INTERVAL_MS = 1_000;
 const RELEASE_CHARS = 400;
-/**
- * The first part leaves at about one sentence, so the thread shows the answer
- * early. A shorter answer that ends within the interval is one post.
- */
 const FIRST_RELEASE_CHARS = 80;
-/**
- * A model response stays out of the thread until it has this many characters
- * or the turn ends. A short response that a tool call follows is a working
- * note, such as "Now propose directly", and an appended text cannot be taken
- * back. The hold moves the first text of a long answer a little later.
- */
 const ANSWER_HOLD_CHARS = 200;
-/** An allowed binding version is checked again with live authority after this. */
 const RELEASE_RECHECK_MS = 10_000;
-/** The end of a turn waits at most this long for a Slack retry time. */
 const FINAL_RETRY_WAIT_MS = 5_000;
 const CLOSE_NOTICES: Readonly<Record<LiveCloseReason, string | null>> = {
   unsupported: null,
@@ -212,11 +177,9 @@ const CLOSE_NOTICES: Readonly<Record<LiveCloseReason, string | null>> = {
   held: "\n\n_Pantry held the rest of this answer._",
   withheld:
     "\n\n_Pantry cannot share the rest of this answer in this channel._",
-  // The final delivery decides whether the full answer follows.
   uncertain: "\n\n_Pantry could not finish this answer here._",
 };
 
-/** What one call of the stream needs to release text into the thread. */
 type StreamRun = {
   readonly sql: SqlStorage;
   readonly env: Env;
@@ -224,11 +187,9 @@ type StreamRun = {
   readonly input: ConnectorCaseTurnStreamInput;
   readonly session: ConnectorCaseTurnStreamSession;
   readonly release: ConnectorCaseStreamRelease;
-  /** The read of the Slack token. Every part of the stream shares it. */
   token: Promise<Result<string, ConnectorCaseTurnStreamError>> | null;
 };
 
-/** What stopping an open Slack message needs. */
 type StreamOutlet = Pick<
   StreamRun,
   "sql" | "env" | "scope" | "input" | "token"
@@ -293,7 +254,6 @@ export function parseConnectorCaseTurnStreamInput(
     organisationId.value !== identityOrganisationId.value
   )
     return null;
-  // A Session has its derived name, or the warm slot it started in.
   if (
     !isRegisteredActorName(
       value.sessionRoute.physicalObjectName,
@@ -331,12 +291,6 @@ export function parseConnectorCaseTurnStreamInput(
   };
 }
 
-/**
- * Follow one Case turn's output from its Session. The answer streams into the
- * thread while each part passes the text screen and the turn's current
- * binding. The caller must have read the placement fence of `scope` as its
- * last wait.
- */
 export async function streamConnectorCaseTurn(input: {
   readonly storage: DurableObjectStorage;
   readonly env: Env;
@@ -347,9 +301,6 @@ export async function streamConnectorCaseTurn(input: {
 }): Promise<
   Result<ConnectorCaseTurnStreamResult, ConnectorCaseTurnStreamError>
 > {
-  // The caller admitted the scope: it read the placement fence as its last
-  // wait. The stream row is written, and the Session's stream is opened,
-  // without a further wait.
   if (!actorExecutionAdmissionOpen(input.storage.sql))
     return failure("connector_placement_conflict");
   const placement = input.stream.sessionRoute.placement;
@@ -387,8 +338,6 @@ export async function streamConnectorCaseTurn(input: {
     release: input.release,
     token: null,
   };
-  // A start or append whose result was lost may have reached the thread.
-  // The stream never sends that text again.
   let state: ReplayStreamState = initialized.value;
   if (
     state.progress.live.kind === "open" &&
@@ -406,9 +355,6 @@ export async function streamConnectorCaseTurn(input: {
     state.progress.lastSequence,
   );
   if (!response.ok) return response;
-  // The model works for a while before the first text. The Slack token is
-  // read meanwhile. The first part still checks the binding and the live
-  // authority when it leaves.
   void streamToken(run).catch(ignoreReadAhead);
   return consumeReplayResponse({
     run,
@@ -417,11 +363,6 @@ export async function streamConnectorCaseTurn(input: {
   });
 }
 
-/**
- * Whether the delivery's prepared stream allows the post. The placement fence
- * is read first, and only this Connector's storage after it, so a caller that
- * posts at once has waited for nothing since the fence read.
- */
 export async function checkPreparedConnectorDelivery(input: {
   readonly sql: SqlStorage;
   readonly scope: OrganisationExecutionScope;
@@ -458,7 +399,6 @@ export async function checkPreparedConnectorDelivery(input: {
     case "failed":
       return { kind: "rejected", reason: state.reason };
     case "withheld":
-      // Part of the answer is in the thread; the rest may not go there.
       return { kind: "rejected", reason: "connector_stream_withheld" };
     case "buffering":
       return {
@@ -520,10 +460,6 @@ export function completeConnectorSlackDelivery(
   );
 }
 
-/**
- * A person approved a held answer whose stream stopped part way. The delivery
- * posts the full answer in the thread, below the part that it shows.
- */
 export function reopenWithheldConnectorSlackDelivery(
   sql: SqlStorage,
   delivery: ConnectorDelivery,
@@ -606,11 +542,6 @@ function sameStreamIntent(
   );
 }
 
-/**
- * Whether the thread already tells why the turn's answer ended: the failure
- * text of a failed stream (stored only after its post), or the notice of a
- * withheld one.
- */
 export function connectorSlackStreamPostedFailure(
   sql: SqlStorage,
   streamId: string,
@@ -628,11 +559,6 @@ export function connectorSlackStreamPostedFailure(
   return kind === "failed" || kind === "withheld";
 }
 
-/**
- * Stops the turn's Slack message if it still streams, with the notice that
- * the answer is not complete. A caller that gives up on the turn uses it, so
- * no message keeps streaming in the thread.
- */
 export async function stopOpenConnectorSlackStream(input: {
   readonly sql: SqlStorage;
   readonly env: Env;
@@ -673,8 +599,6 @@ async function openReplayStream(
   afterSequence: number,
 ): Promise<Result<Response, ConnectorCaseTurnStreamError>> {
   for (let attempt = 0; attempt < STREAM_REPLAY_ATTEMPTS; attempt += 1) {
-    // The caller has not waited since its fence read. A retry follows a
-    // wait, so it reads the fence again.
     if (attempt > 0 && !(await isActorExecutionActive(sql, scope)))
       return failure("connector_placement_conflict");
     const replay = await session.replayStream({
@@ -719,10 +643,6 @@ async function consumeReplayResponse(input: {
   let previousBatchArrivedAt = batchArrivedAt;
   try {
     for (;;) {
-      // Reading the Session's stream changes nothing here. The fence is read
-      // once after each batch: the chunks that had arrived when the read
-      // started. Their records are then applied without a further wait, and
-      // any effect a record causes reads the fence itself.
       const batch = await readArrivedChunks(replay);
       chunkCount += batch.values.length;
       batchCount += 1;
@@ -738,9 +658,6 @@ async function consumeReplayResponse(input: {
       state = consumed.value.state;
       buffer = consumed.value.remaining;
       if (consumed.value.result !== null) {
-        // The last batch waits for one fence read and the final release. A
-        // gap that is as short as that shows a batch that waited behind the
-        // batch before it.
         traceLog("connector.slack_stream_chunks", {
           requestId: run.input.requestId,
           organisation_id: run.input.organisationId,
@@ -759,7 +676,6 @@ async function consumeReplayResponse(input: {
     try {
       await reader.cancel();
     } catch {
-      // Preserve the persisted replay outcome if the transport already failed.
     } finally {
       reader.releaseLock();
     }
@@ -767,7 +683,6 @@ async function consumeReplayResponse(input: {
   return failure("session_stream_incomplete");
 }
 
-/** The Session's stream, and a read that has not resolved yet. */
 type ReplayChunks = {
   readonly reader: ReadableStreamDefaultReader<Uint8Array>;
   pending: Promise<ReadableStreamReadResult<Uint8Array>> | null;
@@ -776,11 +691,6 @@ type ReplayChunks = {
 const NOT_ARRIVED = Symbol("not_arrived");
 const NOTHING_ARRIVED = Promise.resolve(NOT_ARRIVED);
 
-/**
- * Waits for the next chunk, then takes every chunk that has already arrived
- * behind it. A read that is still waiting stays for the next batch, so each
- * chunk of a batch arrived before the batch's fence read starts.
- */
 async function readArrivedChunks(replay: ReplayChunks): Promise<{
   readonly values: readonly Uint8Array[];
   readonly done: boolean;
@@ -794,7 +704,6 @@ async function readArrivedChunks(replay: ReplayChunks): Promise<{
     const read = replay.reader.read();
     const arrived = await Promise.race([read, NOTHING_ARRIVED]);
     if (arrived === NOT_ARRIVED) {
-      // The next batch awaits it; a stream that ends first leaves it unread.
       void read.catch(ignoreReadAhead);
       replay.pending = read;
       return { values, done: false };
@@ -803,7 +712,6 @@ async function readArrivedChunks(replay: ReplayChunks): Promise<{
   }
 }
 
-/** A read ahead decides nothing; the read that needs it asks again. */
 function ignoreReadAhead(): void {}
 
 async function consumeReplayLines(
@@ -827,8 +735,6 @@ async function consumeReplayLines(
   for (;;) {
     const newline = remaining.indexOf("\n");
     if (newline < 0) {
-      // The text of every record that arrived together leaves in one release.
-      // An answer whose text and end arrive together keeps one final post.
       if (!applied)
         return { ok: true, value: { state, remaining, result: null } };
       const released = await releaseText(
@@ -860,7 +766,6 @@ async function consumeReplayLines(
       };
     state = record.value.state;
     applied = true;
-    // The agent wrote its last text. The turn still completes its checks.
     if (
       parsed.value.kind === "event" &&
       parsed.value.envelope.event.type === "done"
@@ -945,7 +850,6 @@ async function applyAgentEvent(
       return failActiveStream(run, state, envelope.event.error.code);
     case "agent_tool_use":
     case "custom_tool_use":
-      // The text that this tool call follows was a working note.
       progress = { ...progress, heldResponse: "", responseReleased: false };
       break;
     case "status":
@@ -1031,10 +935,6 @@ async function prepareCompletedStream(
   };
 }
 
-/**
- * The agent's card is the whole answer of this turn. The thread gets no text,
- * and the card's message is the receipt of the answer's delivery.
- */
 function completeOnCard(
   run: StreamRun,
   progress: StreamProgress,
@@ -1065,11 +965,6 @@ function completeOnCard(
   };
 }
 
-/**
- * The message of the last decision card in this turn's thread that was posted
- * after the turn's request. An earlier card does not count, so a later turn
- * that repeats the reply still gets a post.
- */
 function cardOfThisTurn(run: StreamRun): string | null {
   const cards = run.sql
     .exec<{ delivery_id: string; ts: string }>(
@@ -1095,11 +990,6 @@ function cardOfThisTurn(run: StreamRun): string | null {
   );
 }
 
-/**
- * The end state of a turn whose output is complete. A stream that released
- * the whole answer stops and is delivered; a stream that lost text leaves the
- * final post to the delivery; a denied stream keeps its partial answer only.
- */
 async function endLiveStream(
   run: StreamRun,
   progress: StreamProgress,
@@ -1122,7 +1012,6 @@ async function endLiveStream(
           },
         };
       case "ended":
-        // The thread keeps what it shows; nothing more is posted.
         return {
           ok: true,
           value: completedState(live.slackTs, finalMessage, progress),
@@ -1149,15 +1038,11 @@ async function endLiveStream(
     finalMessage === OUTPUT_HELD_TEXT ||
     live.releasedChars !== progress.answerText.length
   ) {
-    // The final screen held the answer, or the last part could not be checked.
     const reason = finalMessage === OUTPUT_HELD_TEXT ? "held" : "uncertain";
     const closed = await closeLive(run, progress, reason);
     if (!closed.ok) return closed;
     return endLiveStream(run, closed.value, finalMessage);
   }
-  // The whole answer is in the message. A stop that fails (Slack ended the
-  // message, or the result of an earlier stop was lost) changes nothing that
-  // the thread shows, so the answer is complete either way.
   const stopped = await stopSlackStreamAtFence(run, live.slackTs, null);
   if (!stopped.ok && isPlacementConflict(stopped.error)) return stopped;
   return {
@@ -1187,12 +1072,6 @@ function completedState(
   };
 }
 
-/**
- * Takes new text of the model's response. Text waits until the response is
- * long enough to be the answer, or until the turn's answer is complete. A turn
- * whose last response has no text keeps the text it wrote, so the thread still
- * gets an answer.
- */
 function acceptResponseText(
   progress: StreamProgress,
   assembly: Pick<StreamProgress, "canonicalText" | "currentMessageText">,
@@ -1207,7 +1086,6 @@ function acceptResponseText(
     response.trim().length < ANSWER_HOLD_CHARS
   )
     return { ...progress, ...assembly, heldResponse: response };
-  // The answer starts at this response, without its separator.
   const first = progress.answerText === "";
   const released = !first
     ? response
@@ -1222,7 +1100,6 @@ function acceptResponseText(
   };
 }
 
-/** Feeds new answer text through the incremental screen. */
 function screenedProgress(
   progress: StreamProgress,
   assembly: Pick<StreamProgress, "canonicalText" | "currentMessageText">,
@@ -1248,19 +1125,8 @@ function screenedProgress(
   };
 }
 
-/**
- * When a release happens: a part of the answer, the end of the agent's text
- * while the turn still completes its checks, or the end of the turn.
- */
 type ReleaseMoment = "part" | "text_end" | "turn_end";
 
-/**
- * Releases the screened text that waits, when the interval passed or the part
- * is large, or when the text or the turn ended. The first part is large at
- * about one sentence. Each release first checks the binding that the Session
- * holds now. A short answer that ends before its first release keeps the
- * single final post.
- */
 async function releaseText(
   run: StreamRun,
   progress: StreamProgress,
@@ -1276,8 +1142,6 @@ async function releaseText(
     return { ok: true, value: progress };
   let now = Date.now();
   if (now < live.notBefore) {
-    // The end of the turn waits a short Slack retry time; a longer one
-    // leaves the rest to the final post.
     if (moment !== "turn_end" || live.notBefore - now > FINAL_RETRY_WAIT_MS)
       return { ok: true, value: progress };
     await scheduler.wait(live.notBefore - now);
@@ -1286,7 +1150,6 @@ async function releaseText(
     now = Date.now();
   }
   if (live.slackTs === null && live.releasedAt === 0) {
-    // The first safe text starts the wait of the first part.
     const waiting = withLive(progress, { ...live, releasedAt: now });
     persistStreamState(
       run.sql,
@@ -1303,14 +1166,11 @@ async function releaseText(
     pending.length < partChars
   )
     return { ok: true, value: progress };
-  // The token is read beside the check; a denied part sends nothing with it.
   const [checked, token] = await Promise.all([
     checkRelease(run, progress, now),
     streamToken(run),
   ]);
   if (checked.kind === "unavailable") {
-    // The next check waits one interval, so an outage is not asked again on
-    // every part.
     const waiting = withLive(progress, {
       ...live,
       notBefore: now + RELEASE_INTERVAL_MS,
@@ -1364,7 +1224,6 @@ async function releaseText(
       stream_id: run.input.streamId,
       elapsed_ms: releasedAt - run.input.receivedAt,
       chars: pending.length,
-      // From the start of this release: its checks and the Slack call.
       release_ms: releasedAt - now,
     });
   const released = withLive(allowed, {
@@ -1381,13 +1240,11 @@ async function releaseText(
     { kind: "buffering", progress: released },
     releasedAt,
   );
-  // A long answer leaves in parts of at most one Slack call each.
   return moment !== "part" && target < released.safeText.length
     ? releaseText(run, released, moment)
     : { ok: true, value: released };
 }
 
-/** A start or append that Slack refused, rate-limited or left unknown. */
 async function releaseFailed(
   run: StreamRun,
   progress: StreamProgress,
@@ -1397,7 +1254,6 @@ async function releaseFailed(
   if (live.kind !== "open") return { ok: true, value: progress };
   switch (error.code) {
     case "rate_limited": {
-      // Slack applied nothing. The next release waits for the retry time.
       const waiting = withLive(progress, {
         ...live,
         appendingTo: null,
@@ -1414,15 +1270,12 @@ async function releaseFailed(
     case "ambiguous":
       return closeLive(run, progress, "uncertain");
     case "ended":
-      // Slack applied nothing, and the message keeps what it shows.
       return closeLive(
         run,
         withLive(progress, { ...live, appendingTo: null }),
         "ended",
       );
     case "slack_stream_failed": {
-      // A refused start leaves no message; a refused append leaves the text
-      // released so far.
       const reason = live.slackTs === null ? "unsupported" : "uncertain";
       return closeLive(
         run,
@@ -1435,10 +1288,6 @@ async function releaseFailed(
   }
 }
 
-/**
- * Checks the binding that the Session holds now against the thread. An
- * allowed version is reused until its live authority is checked again.
- */
 async function checkRelease(
   run: StreamRun,
   progress: StreamProgress,
@@ -1479,10 +1328,6 @@ async function checkRelease(
   }
 }
 
-/**
- * Releases nothing more. An open Slack message stops with the notice of
- * `reason`, so no stream stays open in the thread.
- */
 async function closeLive(
   run: StreamOutlet,
   progress: StreamProgress,
@@ -1496,8 +1341,6 @@ async function closeLive(
       live.slackTs,
       CLOSE_NOTICES[reason],
     );
-    // A stream that Slack does not stop now ends by itself; the closed state
-    // keeps any further text out of it.
     if (!stopped.ok && isPlacementConflict(stopped.error)) return stopped;
   }
   const closed = withLive(progress, {
@@ -1536,7 +1379,6 @@ async function stopSlackStreamAtFence(
     : failure(slackFailureReason(stopped.error));
 }
 
-/** The stream's one token read. A read that failed is made again. */
 async function streamToken(
   run: StreamOutlet,
 ): Promise<Result<string, ConnectorCaseTurnStreamError>> {
@@ -1586,11 +1428,8 @@ async function failActiveStream(
   reason: string,
 ): Promise<Result<never, ConnectorCaseTurnStreamError>> {
   const { sql, scope, input } = run;
-  // A failed turn stops its open answer before the failure text follows it.
   const stopped = await closeLive(run, state.progress, "stopped");
   if (!stopped.ok) return stopped;
-  // A stop at a budget or at the balance of Kiji AI gets its own notice with
-  // its link from the Case processing, not the generic failure text.
   if (
     reason === "budget_exhausted" ||
     reason === PLATFORM_MODEL_BALANCE_USED_UP
@@ -1729,7 +1568,6 @@ function parseProgress(value: unknown): StreamProgress | null {
     typeof value.safeText !== "string"
   )
     return null;
-  // A stream that a release interrupted has no notes to leave out.
   const answerText =
     typeof value.answerText === "string"
       ? value.answerText
@@ -1807,7 +1645,6 @@ function isLiveCloseReason(value: unknown): value is LiveCloseReason {
   return LIVE_CLOSE_REASONS.has(value);
 }
 
-/** The checked binding version, `null` before a check, `undefined` if invalid. */
 function parseChecked(value: unknown): StreamProgress["checked"] | undefined {
   if (value === null) return null;
   return isRecord(value) &&
@@ -1888,7 +1725,6 @@ function failure<T>(code: string): Result<T, ConnectorCaseTurnStreamError> {
 function restoredSessionFailure(
   code: string,
 ): Result<never, ConnectorCaseTurnStreamError> {
-  // Persisted stream failures are decoded once at this boundary.
   const historyCode: VariantBy<
     EmbeddedHarnessTurnError,
     "code",

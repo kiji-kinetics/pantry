@@ -49,7 +49,6 @@ export type CheckoutProfileCollection = Readonly<{
   profiles: readonly CheckoutProfileSummary[];
   activations: readonly CommerceCheckoutProfileActivationV1[];
   storefrontIds: readonly string[];
-  /** The bindings that a payment route can name, with the methods of each. */
   paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 
@@ -88,7 +87,6 @@ export async function createCheckoutProfileDraft(
   input: Readonly<{
     checkoutProfileId: string;
     name: string;
-    /** Absent: the design of the source. */
     design?: CheckoutDesign;
   }>,
   mutate: CheckoutProfileMutationTransport,
@@ -218,12 +216,6 @@ export async function activateCheckoutProfile(
   return { profile: requirePublishedSummary(summary), activation };
 }
 
-/**
- * Puts a design on the live checkout of a storefront: a new profile from the
- * live one with the design, published and activated. `checkoutProfileId`
- * names the new profile, so a second try with the same id goes on from where
- * the first one stopped.
- */
 export async function publishCheckoutDesign(
   organisationId: string,
   input: Readonly<{
@@ -294,13 +286,11 @@ function isPublishedSummary(
   return summary.profile.lifecycle.state === "published";
 }
 
-/** A storefront with the profile that its checkout uses now. */
 export type LiveCheckout = Readonly<{
   storefrontId: string;
   profile: PublishedCheckoutProfileSummary;
 }>;
 
-/** The checkouts that are live, the pickup shop first. */
 export function liveCheckouts(
   collection: CheckoutProfileCollection,
 ): readonly LiveCheckout[] {
@@ -325,7 +315,6 @@ function shipsOnly({ profile }: LiveCheckout): boolean {
   );
 }
 
-/** The name of the shop that a live checkout shows to the buyer. */
 export function liveCheckoutName({ profile }: LiveCheckout): string {
   return profile.profile.configuration.presentationPolicy.merchantDisplayName;
 }

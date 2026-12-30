@@ -1,13 +1,3 @@
-// Plan 190 phase 1: delivery dates. A shop in Tokyo opens Monday to Saturday
-// and closes on Saturday 15 August, a holiday. It needs one preparation day,
-// takes an order for the next ship day until noon, and ships one parcel with a
-// day. On Thursday before noon an order ships on Friday; five minutes after
-// noon the next ship day is Monday. Ken asks for Thursday 20 August, 14 to 16,
-// and the carrier needs two days, so the parcel ships on Tuesday. That day is
-// then full. The label carries Ken's date, and the order list says when each
-// parcel ships. A parcel to Singapore takes no date.
-// Set DELIVERY_DATE_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import type { CommerceDeliverySchedulePolicyV1 } from "@kiji-kinetics/commerce-client";
 import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import { expect, it } from "vitest";
@@ -32,7 +22,6 @@ import {
 } from "./parcel-buyer.ts";
 import { OrderDesk } from "./order-desk.ts";
 
-// Tokyo is nine hours ahead of UTC, with no clock change.
 const THURSDAY_1155 = "2026-08-13T02:55:00.000Z";
 const THURSDAY_1205 = "2026-08-13T03:05:00.000Z";
 const OPEN = { closed: false, opensAtMinute: 540, closesAtMinute: 1_140 };
@@ -87,7 +76,6 @@ async function deliveryDates(): Promise<void> {
     await openDomesticShop(admin);
     await required(admin.setShopHours(merchantId, { hours: HOURS }));
 
-    // Without a schedule a parcel has no ship day, and a date is refused.
     const ken = await ParcelBuyer.start(buyer, "ken", DOMESTIC_SHOP);
     const kenCart = await ken.prepare(TOKYO);
     expect((await ken.deliveryDates(kenCart)).state).toBe("off");
@@ -98,7 +86,6 @@ async function deliveryDates(): Promise<void> {
       field: "checkout.deliveryDate",
     });
 
-    // The owner turns the schedule on. A page with the old one changes nothing.
     expect(await setSchedule(DOMESTIC_SHOP, 0, ONE_PARCEL_A_DAY)).toMatchObject(
       { outcome: "set", deliverySchedule: { revision: 1 } },
     );
@@ -109,7 +96,6 @@ async function deliveryDates(): Promise<void> {
       }),
     ).toMatchObject({ outcome: "stale", actualRevision: 1 });
 
-    // The holiday and Sunday ship nothing: their dates ship on Friday.
     const offered = await ken.deliveryDates(kenCart);
     expect(offered).toEqual({
       schemaVersion: "commerce.delivery-dates.v1",
@@ -130,7 +116,6 @@ async function deliveryDates(): Promise<void> {
       expect(refusal(change)).toMatchObject({ field });
     }
 
-    // Ken moves the open checkout to a date, then pays.
     const kenQuote = quotedParcel(await ken.refresh(plain, kenCart, wish));
     const kenDelivery = {
       deliveryPlan: { shipOn: "2026-08-18", date: "2026-08-20", slot: "14_16" },
@@ -146,7 +131,6 @@ async function deliveryDates(): Promise<void> {
       throw new Error("Ken has no order");
     expect(kenOrder.shipping).toMatchObject(kenDelivery);
 
-    // That ship day is full now, for its one date and for nothing else.
     const aki = await ParcelBuyer.start(buyer, "aki", DOMESTIC_SHOP);
     const akiCart = await aki.prepare(TOKYO);
     const afterKen = await aki.deliveryDates(akiCart);
@@ -161,8 +145,6 @@ async function deliveryDates(): Promise<void> {
     const akiQuote = quotedParcel(await aki.checkout(akiCart));
     expect(akiQuote.quote.shipping.deliveryPlan?.shipOn).toBe("2026-08-14");
 
-    // Noon passes. Friday is gone, so Aki's date is not possible any more.
-    // Aki takes the first delivery, which now ships on Monday.
     clock = THURSDAY_1205;
     expect(refusal(await aki.refresh(akiQuote, akiCart))).toMatchObject({
       field: "checkout.deliveryDate",
@@ -170,7 +152,6 @@ async function deliveryDates(): Promise<void> {
     const akiSoon = quotedParcel(await aki.refresh(akiQuote, akiCart, null));
     expect(akiSoon.quote.shipping).toMatchObject({
       deliveryPlan: { shipOn: "2026-08-17", date: null, slot: null },
-      // The carrier's one to two days start on the ship day, not now.
       estimatedDelivery: {
         kind: "window",
         earliest: "2026-08-18T03:05:00.000Z",
@@ -180,7 +161,6 @@ async function deliveryDates(): Promise<void> {
     const akiOrder = await aki.pay(akiSoon);
     if (akiOrder.state !== "placed") throw new Error("Aki has no order");
 
-    // Monday and Tuesday are full, so a third parcel waits for Wednesday.
     const rin = await ParcelBuyer.start(buyer, "rin", DOMESTIC_SHOP);
     const rinDates = await rin.deliveryDates(await rin.prepare(TOKYO));
     expect(rinDates.soonest).toEqual({
@@ -188,14 +168,12 @@ async function deliveryDates(): Promise<void> {
       deliveredBy: "2026-08-21",
     });
 
-    // The label takes the date to the carrier.
     if (kenOrder.shipmentId === undefined) throw new Error("No shipment");
     await buyLabel(admin, kenOrder.shipmentId);
     expect(labels.map((label) => label.requestedDelivery)).toEqual([
       { date: "2026-08-20", slot: "14_16" },
     ]);
 
-    // The order list says when each parcel ships.
     const list = await orderAttributes(backend.fetch, /^(ship_on|delivery_)/u);
     expect(list).toEqual({
       [kenOrder.orderId]: {
@@ -206,8 +184,6 @@ async function deliveryDates(): Promise<void> {
       [akiOrder.orderId]: { ship_on: "2026-08-17" },
     });
 
-    // The other storefront ships to Singapore by its own schedule: a ship
-    // day, and no date to choose.
     await setSchedule(PARCEL_SHOP, 0, {
       ...ONE_PARCEL_A_DAY,
       shipWeekdays: [2],

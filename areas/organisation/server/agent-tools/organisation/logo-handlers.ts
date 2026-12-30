@@ -20,10 +20,6 @@ import {
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { LogoRequestError, type LogoChangeRequest } from "./services";
 
-/**
- * The owner's logo change, as the Logos dialog does it: the person who asked
- * must be the owner now, and the image must be a file of this message.
- */
 export async function changeLogoForEmbeddedHarness(
   turn: ToolTurnContext,
   request: LogoChangeRequest,
@@ -110,11 +106,6 @@ function logoSubject(request: LogoChangeRequest): LogoSubject {
   return { kind: "workspace", workspaceId: workspaceId.value };
 }
 
-/**
- * The bytes of the one image of this message, after their digest check. The
- * model sees an image as a picture with no file name, so the tool takes the
- * message's only image and refuses a message with none or with two.
- */
 async function attachedImage(
   archive: R2Bucket,
   attachments: readonly StoredMessageAttachment[],

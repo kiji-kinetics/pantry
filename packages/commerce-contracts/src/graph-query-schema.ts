@@ -26,7 +26,6 @@ import {
 } from "./query-parts.ts";
 import { trimmedIdentityTextSchema } from "./identity-text.ts";
 
-// Preserve recursive filter types beyond TypeBox's static recursion limit.
 const filter = Type.Unsafe<CommerceFilter>(commerceFilterSchema);
 const optionalFilter = Type.Union([filter, Type.Null()]);
 const seeds = Type.Array(commerceEntityRefSchema, {

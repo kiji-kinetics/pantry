@@ -17,7 +17,6 @@ export type CaseContextCollectionScope = Readonly<{
   issueInstance: string;
 }>;
 
-/** Exact source-owned selection. There is deliberately no transcript or excerpt. */
 export type CaseContextCollectionSelection = Readonly<{
   caseId: string;
   source: "gmail" | "whatsapp" | "commerce";

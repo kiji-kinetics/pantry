@@ -120,11 +120,9 @@ type BrainContent =
   | Readonly<{
       kind: "ready";
       memories: readonly MemoryView[];
-      /** The Evals this person may read, or null when they were not read. */
       evals: readonly EvalView[] | null;
       playbooks: readonly Skill[];
       agents: readonly AgentDefinition[];
-      /** The runs of each Eval, for the learning flow and its log. */
       runs: Readonly<Record<string, readonly EvalRunView[]>>;
     }>;
 
@@ -151,56 +149,34 @@ type MemoryFeedback = Readonly<{
 
 type BrainRouteViewProps = MemoryReviewProps &
   Readonly<{
-    /** The page that is open. Only Knowledge shows tabs. */
     section: BrainSection;
     content: BrainContent;
-    /** The open view and the record selected in it. */
     address: BrainAddress;
     href: (address: BrainAddress) => string;
     onOpen: (address: BrainAddress) => void;
     feedback: MemoryFeedback | null;
-    /** How many items wait for this person, or null while it is not known. */
     toDecide: number | null;
-    /** What this browser has opened, for the "New" mark of a row. */
     seen: SeenRecords;
     onSeen: (key: string, changedAt: number | null) => void;
-    /** The page that owns playbooks and agents, or null when none is known. */
     agentsHref: string | null;
     onOpenAgents: () => void;
-    /** The pages that own the inspection of Case context, or null. */
     contextLinks: ContextLinks | null;
     onOpenPage: (href: string) => void;
-    /** The Portal chat, where a person teaches a fact, or null. */
     teach: TeachLink | null;
-    /** The Skills view. It reads its own records when it is opened. */
     skills: React.ReactNode;
-    /** The Evals view. It reads its own records when it is opened. */
     evals: React.ReactNode;
-    /** The Activity view. It reads its own records when it is opened. */
     activity: React.ReactNode;
     onReload: () => void;
   }>;
 
-/**
- * What the agents have learned, and what waits for a person to decide.
- *
- * A memory is a short fact with the place it applies and the evidence behind
- * it. The agent may propose one. It is not used until an owner or admin
- * accepts it, and it stops being used when one revokes it.
- */
 export function BrainRoute(props: {
-  /** The page that is open: Knowledge, Activity or Tests. */
   readonly section: BrainSection;
   readonly organisationId: string;
   readonly canManage: boolean;
   readonly transport: BrainTransport;
-  /** The Agents page of this workspace, which owns playbooks and agents. */
   readonly agentsHref?: string;
-  /** The pages of this workspace that show Case context. */
   readonly contextLinks?: ContextLinks;
-  /** The chat of this workspace, where a person teaches a fact. */
   readonly chatHref?: string;
-  /** The Skills view, which the Agents operations own. */
   readonly skills: React.ReactNode;
 }): React.ReactNode {
   const [content, setContent] = React.useState<BrainContent>({
@@ -225,12 +201,9 @@ export function BrainRoute(props: {
     try {
       const [memories, evals, agentKnowledge] = await Promise.all([
         readMemories(props.transport, props.organisationId),
-        // The Knowledge view lists them. The Evals view reads them again.
         readEvals(props.transport, props.organisationId).catch(() => null),
         readAgentKnowledge(props.transport, props.organisationId),
       ]);
-      // The runs of each Eval are lines of the learning log. An Eval whose
-      // runs cannot be read adds none.
       const runs: Record<string, readonly EvalRunView[]> = {};
       await Promise.all(
         (evals ?? []).map(async (entry) => {
@@ -243,7 +216,6 @@ export function BrainRoute(props: {
       );
       if (request.current === current)
         setContent({ kind: "ready", memories, evals, ...agentKnowledge, runs });
-      // The navigation shows what waits, so it follows each read of the page.
       void refreshBrainSummary(props.organisationId, props.transport.read);
     } catch (error) {
       if (request.current === current)
@@ -255,7 +227,6 @@ export function BrainRoute(props: {
   }, [props.organisationId, props.transport]);
 
   React.useEffect(() => {
-    // An earlier visit's records stay on screen while both are read again.
     setContent(lastBrainContent(props.organisationId));
     void load();
   }, [load, props.organisationId]);
@@ -285,8 +256,6 @@ export function BrainRoute(props: {
           message: memoryErrorMessage(error, portalLanguage()),
         });
       }
-      // The list is read again either way: a refused command usually means
-      // someone else changed the memory.
       await load();
       setBusyMemoryId(null);
     },
@@ -297,8 +266,6 @@ export function BrainRoute(props: {
     draft === null || content.kind !== "ready"
       ? undefined
       : content.memories.find((memory) => memory.memoryId === draft.memoryId);
-  // On the Agents page this names nothing: that page has its own tabs, and
-  // Activity is one of them.
   useSurfacePlace({
     page: "knowledge",
     tab:
@@ -318,7 +285,6 @@ export function BrainRoute(props: {
       address={address}
       href={href}
       onOpen={(next) => {
-        // A notice about one memory does not follow the reader elsewhere.
         setFeedback(null);
         open(next);
       }}
@@ -341,7 +307,6 @@ export function BrainRoute(props: {
           ? null
           : {
               chatHref,
-              // The chat opens beside this page and returns to it.
               onOpenChat: () =>
                 void navigate(chatHref, {
                   state: chatRouteState(
@@ -404,7 +369,6 @@ export function BrainRoute(props: {
   );
 }
 
-/** The open record by its id: a fact and a Case have no name. */
 function openBrainRecord(address: BrainAddress): SurfaceRecord | null {
   const { memoryId, evalId, caseId } = address;
   if (memoryId !== null)
@@ -433,7 +397,6 @@ function decisionCommand(
   };
 }
 
-/** The version a reviewer edits: the candidate, else the one in use. */
 function editedRevision(memory: MemoryView): MemoryRevisionView | null {
   return openCandidate(memory) ?? acceptedRevision(memory);
 }
@@ -462,7 +425,6 @@ function editCommand(
     expectedRevision: memory.headRevision,
     kind: "propose",
     memoryId: memory.memoryId,
-    // An edit on this page goes to the readers of the version it edits.
     submission: "shared_review",
     content: {
       ...content,
@@ -478,19 +440,14 @@ function editCommand(
   };
 }
 
-/** The page without its data lifecycle, for previews and tests. */
 function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
-  // What the last selection opened. The keyboard moves to it in the render
-  // that shows it, so a person who does not use a pointer keeps their place.
   const focusNext = React.useRef<string | null>(null);
   React.useLayoutEffect(() => {
     if (focusNext.current === null) return;
     document.getElementById(focusNext.current)?.focus();
     focusNext.current = null;
   });
-  // Skills and Activity read their own records, so a failed read of the
-  // memories does not hide them.
   if (
     props.content.kind !== "ready" &&
     (props.address.view === "skills" || props.address.view === "activity")
@@ -540,7 +497,6 @@ function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
   return (
     <div className="brain-page">
       <KnowledgeTabs {...props} />
-      {/* A decided memory can change its place, so the result is shown here. */}
       {props.feedback === null ? null : (
         <Notice tone={props.feedback.tone} announcement="polite">
           {props.feedback.message}
@@ -624,7 +580,6 @@ function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
   );
 }
 
-/** The views of the Knowledge page. The other pages have one view each. */
 function KnowledgeTabs(props: BrainRouteViewProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
   if (props.section !== "knowledge") return null;

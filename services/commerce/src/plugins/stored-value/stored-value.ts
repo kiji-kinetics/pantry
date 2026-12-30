@@ -1,9 +1,3 @@
-// Gift cards and store credit (Plan 76 phase 8). An account's balance is the
-// sum of its entries: credits and refunds add, a checkout's hold and an
-// order's redemption take away. A checkout holds what it will take when it is
-// quoted; the placed order turns each hold into a redemption with its own
-// payment, and an expired checkout deletes its holds. Every change happens in
-// the merchant object's one writer, so a balance never goes below zero.
 import {
   parseCreditStoreCreditCommand,
   parseDisableStoredValueAccountCommand,
@@ -236,10 +230,6 @@ export class StoredValueAuthority {
       .map((row) => accountView(this.#options.database, merchantId, row));
   }
 
-  /**
-   * The balance a buyer sees for a gift card code, or undefined when no
-   * card has that code.
-   */
   giftCardBalance(
     merchantId: string,
     code: string,
@@ -274,11 +264,6 @@ export class StoredValueAuthority {
     };
   }
 
-  /**
-   * Unused balances at one moment: every entry made by then except holds,
-   * which are still unused value. A gift card that expired by then counts
-   * nothing.
-   */
   liability(merchantId: string, at: string): CommerceStoredValueLiabilityV1 {
     const rows = this.#options.database
       .prepare(
@@ -342,17 +327,10 @@ export class StoredValueAuthority {
   }
 }
 
-/** What a checkout asks of stored value. */
 export type CheckoutStoredValueRequest = Readonly<{
   giftCardCodes: readonly string[];
-  /** The buyer's customer; store credit needs one. */
   customerId: string | null;
   storeCredit: boolean;
-  /**
-   * Accounts that a refreshed checkout already holds. The buyer does not
-   * enter the code again; one that no longer pays drops from the new quote
-   * instead of refusing it.
-   */
   keptAccountIds?: readonly string[];
 }>;
 
@@ -360,11 +338,6 @@ type StoredValueEvaluation =
   | Readonly<{ kind: "applied"; tenders: readonly CheckoutStoredValueTender[] }>
   | Readonly<{ kind: "rejected"; field: string }>;
 
-/**
- * The tenders that pay a checkout total: entered gift cards in order, then
- * kept accounts, then store credit, each paying what it can of what is left.
- * The checkout's own earlier holds do not count against the balances.
- */
 export function evaluateCheckoutStoredValue(
   database: CommerceDatabase,
   merchantId: string,
@@ -402,7 +375,6 @@ export function evaluateCheckoutStoredValue(
       amount: { amountMinor: amount, currency: total.currency },
     });
   };
-  // A buyer learns only that the card does not pay, not that it is off.
   const usable = (account: AccountRow | undefined): account is AccountRow =>
     account !== undefined &&
     commerceTransition(
@@ -460,7 +432,6 @@ export function evaluateCheckoutStoredValue(
   return { kind: "applied", tenders };
 }
 
-/** Records the holds of a quoted checkout, in its transaction. */
 export function holdStoredValue(
   database: CommerceDatabase,
   merchantId: string,
@@ -468,7 +439,6 @@ export function holdStoredValue(
   tenders: readonly CheckoutStoredValueTender[],
   at: string,
 ): void {
-  // A refreshed checkout replaces what it held before.
   releaseStoredValue(database, merchantId, checkoutId);
   for (const tender of tenders)
     insertEntry(database, merchantId, tender.accountId, {
@@ -480,7 +450,6 @@ export function holdStoredValue(
     });
 }
 
-/** Ends the holds of a checkout that expired or will be quoted again. */
 export function releaseStoredValue(
   database: CommerceDatabase,
   merchantId: string,
@@ -494,7 +463,6 @@ export function releaseStoredValue(
     .run(merchantId, checkoutId);
 }
 
-/** The accounts a checkout holds, for a refresh that keeps them. */
 export function heldStoredValueAccounts(
   database: CommerceDatabase,
   merchantId: string,
@@ -510,7 +478,6 @@ export function heldStoredValueAccounts(
     .map((row) => row.accountId);
 }
 
-/** The payment of an order that one stored-value tender makes. */
 export function storedValuePaymentId(
   orderId: string,
   accountId: string,
@@ -518,10 +485,6 @@ export function storedValuePaymentId(
   return `payment_stored_value_${sha256(`${orderId}:${accountId}`).slice(0, 24)}`;
 }
 
-/**
- * At placement: each hold becomes the redemption of its order's payment.
- * Refuses when a hold no longer matches the quote's tender.
- */
 export function redeemStoredValue(
   database: CommerceDatabase,
   merchantId: string,
@@ -568,8 +531,6 @@ export function redeemStoredValue(
   return undefined;
 }
 
-/** The account that a stored-value payment redeemed, if it is one. */
-/** How many checkouts hold stored value now. */
 export function storedValueHeldCheckouts(
   database: CommerceDatabase,
   merchantId: string,
@@ -604,11 +565,6 @@ export function storedValueRedemption(
     );
 }
 
-/**
- * Returns a refund to an account, in the refund's transaction: to the
- * stored-value payment's own account, or to a customer's store credit,
- * which it opens when the customer has none in that currency.
- */
 export function creditStoredValueRefund(
   database: CommerceDatabase,
   merchantId: string,
@@ -778,8 +734,6 @@ function insertAccount(
     );
 }
 
-// A credit to an existing account moves its revision, so a reader of the
-// account's events sees each change.
 function touchAccount(
   database: CommerceDatabase,
   merchantId: string,

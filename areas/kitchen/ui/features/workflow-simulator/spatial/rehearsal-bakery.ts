@@ -29,9 +29,6 @@ import {
 } from "../store-interior-design";
 import { storeDecorIds } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 
-// The bakery around the robot cell: assumed stations for orientation. Robot
-// work comes from native recordings; production timing is in the production
-// workspace.
 export class RehearsalBakery {
   readonly root = new THREE.Group();
   readonly labels = new Map<StationId, CSS2DObject>();
@@ -88,7 +85,6 @@ export class RehearsalBakery {
     });
   }
 
-  /** Keep the sky and the surrounding street out of the workcell camera fit. */
   bounds(): THREE.Box3 {
     const bounds = new THREE.Box3();
     this.root.updateWorldMatrix(true, true);
@@ -200,7 +196,6 @@ export class RehearsalBakery {
       updateOvenVisual(bindOvenVisual(root), "idle", 0);
   }
 
-  /** Assumed stations, drawn in the plan exactly where the 3D view places them. */
   floorPlanItems(): readonly FloorPlanItem<WorkcellSelection>[] {
     const items: FloorPlanItem<WorkcellSelection>[] = [];
     for (const station of stations) {

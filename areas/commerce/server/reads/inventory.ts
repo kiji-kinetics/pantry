@@ -20,7 +20,6 @@ const ROWS = 300;
 const LOTS = 20;
 
 const NAME = writtenText("member", 280);
-/** A quantity with its unit, such as "8,000 ml", as the page writes it. */
 const QUANTITY = orNull(writtenText("pantry", 60));
 const PRODUCT = {
   productId: RECORD_ID,
@@ -30,7 +29,6 @@ const PRODUCT = {
   price: Type.Object({ amountMinor: Type.Integer(), currency: CODE_WORD }),
 };
 
-/** The products and the stock, as the Products and Stock pages show them. */
 export const inventoryRead = defineRead({
   id: "inventory.read",
   title: { en: "Products and stock", ja: "商品と在庫" },

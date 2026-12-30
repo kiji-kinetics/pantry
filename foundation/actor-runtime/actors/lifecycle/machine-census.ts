@@ -1,39 +1,20 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/** The age of the rows in one state of one machine. Times, never content. */
 export type MachineStateAge = Readonly<{
-  /** The earliest `since` time of the rows in the state, or null. */
   oldestSince: number | null;
-  /** The rows for which the store keeps no time. */
   untimed: number;
-  /** The rows that are older than the due exit of their state. */
   pastExit: number;
-  /**
-   * The rows past their exit in an Actor that has no alarm: no reconciler
-   * wakes for them.
-   */
   pastExitNoAlarm: number;
 }>;
 
-/**
- * The count of rows in each state that is not terminal, for one machine,
- * and the age of the rows in each state that holds one, when the store
- * names its `since` time.
- */
 export type MachineCensus = Readonly<{
   machine: string;
   states: Readonly<Record<string, number>>;
   ages?: Readonly<Record<string, MachineStateAge>>;
 }>;
 
-/** The Actor's alarm and the time of the census. */
 type CensusClock = Readonly<{ alarm: number | null; now: number }>;
 
-/**
- * The census of an Actor's machines, read with its alarm and the time. The
- * Worker gives the list of the machines whose state lives in an Actor's
- * SQLite (`actors/actor-machines.ts`).
- */
 export async function actorMachineCensus(
   storage: DurableObjectStorage,
   machines: readonly MachineDefinition[],
@@ -46,11 +27,6 @@ export async function actorMachineCensus(
   );
 }
 
-/**
- * Counts the rows of each machine whose table this Actor holds, in each
- * state that is not terminal, with the age of those rows. It reads counts
- * and times only, never content.
- */
 export function censusOfActorMachines(
   sql: SqlStorage,
   clock: CensusClock,
@@ -114,11 +90,6 @@ export function censusOfActorMachines(
   return census;
 }
 
-/**
- * The age of the rows in each named state. When the `since` expression
- * cannot run on this Actor's table, every row reads as untimed, so the
- * census still counts it.
- */
 function stateAges(
   sql: SqlStorage,
   machine: MachineDefinition,

@@ -64,18 +64,10 @@ import {
   type WorkcellLayout,
 } from "@kiji-kinetics/bakery-model/bakery-workcell-layout";
 
-/**
- * The execution adapter over the shared Rust controller's cell protocol. A
- * transport carries one command and returns one reply: a line to a headless
- * process, or a call into the browser's Wasm module. Everything a reply
- * claims is parsed here before the engine sees it.
- */
-
 export type CellTransport = Readonly<{
   send(command: Readonly<Record<string, unknown>>): Promise<unknown>;
 }>;
 
-/** A cell world's definition as the controller pinned it to its own build. */
 export type NativeCell = Readonly<{
   cellId: CellId;
   runId: string;
@@ -83,7 +75,6 @@ export type NativeCell = Readonly<{
   controllerSourceHash: Sha256Hex;
   controllerHash: Sha256Hex;
   runtimeHash: Sha256Hex;
-  /** The controller's own document, returned to it unchanged. */
   definition: unknown;
 }> &
   (
@@ -100,7 +91,6 @@ export type NativeCell = Readonly<{
         robot: string;
         station: PourOverStation;
         grinderModelHash?: Sha256Hex;
-        /** The layout of a composed station: its skill gives the pour curve. */
         layout?: WorkcellLayout;
         appliance?: never;
       }>
@@ -135,16 +125,13 @@ export type NativeCell = Readonly<{
         station?: never;
       }>
     | Readonly<{
-        /** A workcell composed from curated packs (Plan 107 Phase 5). */
         fixture: "persistent-composed/1";
-        /** Its layout: the skill table gives the intents of an operation. */
         layout: WorkcellLayout;
         appliance?: never;
         station?: never;
       }>
   );
 
-/** Whether a cell is a station cell, not a floor-mounted robot cell. */
 function isStation(definition: NativeCell): boolean {
   return isStationFixture(definition.fixture);
 }
@@ -210,7 +197,6 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
       definition: raw,
     };
     if (fixture === "persistent-espresso/1") {
-      // Persistence boundary for earlier Linea-only definitions; retain raw bytes.
       const appliance = raw.appliance === undefined ? "linea" : raw.appliance;
       if (appliance !== "linea" && appliance !== "eagle-one")
         throw new TypeError("Unsupported espresso appliance");
@@ -326,11 +312,6 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
   }
 }
 
-/**
- * The controller accepts letters, digits, `-` and `_` in an identity. Every
- * other character is written as `_` and its code, so distinct identities
- * stay distinct and the original can be read back.
- */
 export function nativeIdentity(id: string): string {
   let encoded = "";
   for (const character of id)
@@ -374,9 +355,6 @@ function slotAt(
   return active;
 }
 
-// Scheduled load and unload are independent mechanical trials. The scheduler
-// explicitly freezes the idle fixture between them, including the oven dwell.
-// Only scenarios that opt into this hold model can accept the offer.
 function stagedGantryHold(): HoldOffer {
   return {
     model: GANTRY_STAGED_HOLD,
@@ -404,10 +382,6 @@ const DISPOSITIONS: Readonly<Record<string, CarrierDisposition>> = {
   unknown: "unknown",
 };
 
-/**
- * What a start names for a skill: the task of a baked cell or a station,
- * or the intents of that skill in the layout of a composed cell (D21).
- */
 function nativeStart(
   skill: string,
   cell: NativeCell,
@@ -472,7 +446,6 @@ function outcomeAt(record: Record<string, unknown>): Outcome {
         reason: textAt(outcome, "reason"),
       };
     }
-    // The controller could not finish a step: where the carrier is, is unknown.
     case "execution-error":
       return {
         kind: "failed",
@@ -486,9 +459,7 @@ function outcomeAt(record: Record<string, unknown>): Outcome {
 
 type Live = {
   definition: NativeCell;
-  /** The attempt the cell executes, by its engine and controller identities. */
   attempt: { id: AttemptId; native: string; segments: number[] } | null;
-  /** Carriers this host prepared to admit, by their controller identity. */
   carriers: Map<string, ActiveSlot>;
 };
 
@@ -499,11 +470,6 @@ function failure(
   return err({ code, detail });
 }
 
-/**
- * Builds the adapter for the cells in `definitions`. `bundle` is the build
- * the transport's controller belongs to; a definition pinned to another
- * build is refused when its cell is opened.
- */
 export function cellAdapter(
   transport: CellTransport,
   bundle: ExecutionBundle,
@@ -511,7 +477,6 @@ export function cellAdapter(
 ): ExecutionAdapter {
   const cells = new Map<CellId, Live>();
 
-  // One exchange: a reply of the expected kind, or the controller's refusal.
   async function exchange(
     command: Readonly<Record<string, unknown>>,
     kind: string,
@@ -671,7 +636,6 @@ export function cellAdapter(
         );
       const native = nativeIdentity(dispatch.attemptId);
       if (dispatch.origin.kind === "continuation") {
-        // The restored world already executes the saved attempt.
         return state.value.attempt?.native === native
           ? ok({ kind: "started" })
           : failure("incompatible_start", "No saved attempt to continue");
@@ -702,7 +666,6 @@ export function cellAdapter(
         state.value.attempt = { id: dispatch.attemptId, native, segments: [] };
         return ok({ kind: "started" });
       }
-      // The plan failed before any step: the cell is where it was.
       const exported = await exchange(
         { op: "export", cell: dispatch.cellId },
         "exported",
@@ -768,7 +731,6 @@ export function cellAdapter(
           throw new TypeError("A segment lists its events");
         for (const event of rawEvents) {
           if (!isRecord(event)) throw new TypeError("An event is an object");
-          // A phase change is controller progress, not a domain event.
           if (event.kind === "phase" || event.kind === "recovery-completed")
             continue;
           const head = {
@@ -804,7 +766,6 @@ export function cellAdapter(
           events,
           recording: {
             digest: (await sha256Hex(recording)) as Sha256Hex,
-            // Controller recordings are ASCII: one byte for each character.
             byteLength: recording.length,
           },
           checkpoint,
@@ -839,7 +800,6 @@ export function cellAdapter(
       if (!state.ok) return state;
       if (state.value.attempt !== null)
         return failure("incompatible_start", "The cell is executing");
-      // A station cell offers no hold, and its host refuses the field.
       const advanced = await exchange(
         isStation(state.value.definition)
           ? { op: "advance", cell, steps }
@@ -1025,7 +985,6 @@ function matchesCell(id: unknown, cell: NativeCell): boolean {
   return cell.cellId === id;
 }
 
-/** Fixed fixtures answer through their own command namespace. */
 function commandNamespace(
   cell: NativeCell | undefined,
 ): StationNamespace | null {

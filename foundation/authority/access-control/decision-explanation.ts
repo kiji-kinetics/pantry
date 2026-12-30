@@ -71,7 +71,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 
-// Each reason and next step has its Japanese in `ACCESS_TEXTS` (Plan 101).
 const accessText = ACCESS_TEXTS.text;
 
 const SUBJECT_RESOLUTION_LIMIT = 1_000;
@@ -314,7 +313,6 @@ async function explainConversationDelivery(
       destinationAuthority: destination.value.requestAuthority,
     },
   });
-  // Only a tool effect can need an approval, so a delivery is allowed or denied.
   if (decision.kind !== "allow")
     return denied(
       "flow_sink",

@@ -1,10 +1,3 @@
-// Pantry as a webhook subscriber of each of its Commerce merchants (Plan 77
-// step 8). The five-minute reconcile makes sure that each Pantry commerce
-// merchant posts every event to /hook/commerce/:organisationId. A post with
-// a valid signature queues a feed read; it replaced the merchant's wake-up
-// call. The feed stays the truth: a post carries no change, so a lost post
-// waits for the five-minute read and a forged one is refused before it costs
-// a read.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
@@ -33,23 +26,15 @@ import { sendTraced, traceWarn } from "@kiji-kinetics/kernel/observability";
 import { touchesOrderQueue } from "./order-queue-events";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/** A post signed longer ago than this is refused, so a copy cannot replay. */
 const SIGNATURE_TOLERANCE_MS = 5 * 60 * 1_000;
 const MAXIMUM_BODY_BYTES = 64 * 1_024;
-/** How long a queued feed read covers later posts. */
 const QUEUED_READ_MS = 60_000;
-/** How long a post waits for its signal to the order queue pages. */
 const SIGNAL_LIMIT_MS = 2_000;
 const textEncoder = new TextEncoder();
 
 type CommerceWebhookSubscriptionOutcome =
   "current" | "subscribed" | "rotated" | "restarted" | "unavailable";
 
-/**
- * Makes the merchant post every event to Pantry: subscribes when there is no
- * subscription, takes a new secret when Pantry cannot open the one it keeps
- * (after an operator token rotation), and restarts a `failing` one.
- */
 export async function ensureCommerceWebhookSubscription(
   input: Readonly<{
     env: Env;
@@ -72,7 +57,6 @@ export async function ensureCommerceWebhookSubscription(
   let subscription = listed.value.find(
     (item) => item.id === PANTRY_WEBHOOK_SUBSCRIPTION_ID,
   );
-  // An address from an earlier origin gets no more posts here.
   if (subscription !== undefined && subscription.url !== url) {
     const deleted = await client.deleteWebhookSubscription({
       ...commandBase(binding),
@@ -126,10 +110,6 @@ export async function ensureCommerceWebhookSubscription(
   return "current";
 }
 
-/**
- * POST /hook/commerce/:organisationId. A post signed with a secret that
- * Pantry keeps for the organisation's merchant queues a feed read.
- */
 export async function handleCommerceWebhook(
   request: Request,
   env: Env,
@@ -193,13 +173,8 @@ export async function handleCommerceWebhook(
     match.integrationAccountId,
   );
   if (!integrationAccountId.ok) return refused();
-  // The order queue pages read Commerce itself, so they need no feed read, and
-  // a queue message can wait five seconds for its batch.
   if (touchesOrderQueue(event.resources))
     await signalOrderQueue(env, organisationId.value);
-  // A read that is queued and has not started yet will see this event too,
-  // so a burst of posts queues one read. A mark older than a minute is taken
-  // as a lost message.
   const now = Date.now();
   const marked = await execution.value.database
     .prepare(
@@ -211,8 +186,6 @@ export async function handleCommerceWebhook(
   if (marked.meta.changes === 0)
     return jsonResponse({ ok: true, queued: false }, 202);
   if (await consumeAcceptanceFault(env, organisationId.value, match, now)) {
-    // As a lost queue send: Commerce posts again later, and the
-    // scheduled read stays the backstop.
     await startCommerceWebhookRead(execution.value.database, match.bindingId);
     return errorResponse(
       "commerce_webhook_queue_unavailable",
@@ -233,10 +206,6 @@ export async function handleCommerceWebhook(
   return jsonResponse({ ok: true, queued: true }, 202);
 }
 
-/**
- * A lost signal costs a page its next timed read, never the post: a post that
- * waits on a slow Organisation Actor would hold the shop's later posts.
- */
 async function signalOrderQueue(
   env: Env,
   organisationId: OrganisationId,
@@ -257,10 +226,6 @@ async function signalOrderQueue(
   }
 }
 
-/**
- * The Café acceptance fault (development organisations only, with the
- * fault injection token): it fails the first queue step after it is armed.
- */
 async function consumeAcceptanceFault(
   env: Env,
   organisationId: OrganisationId,
@@ -302,7 +267,6 @@ type KeptSecret = Readonly<{
   secret: string;
 }>;
 
-/** The secrets that Pantry keeps and can open for an organisation. */
 async function readKeptSecrets(
   db: OrganisationDatabase,
   operatorToken: string,
@@ -381,9 +345,6 @@ function commandBase(binding: Pick<CommerceMerchantBinding, "merchantId">) {
   };
 }
 
-// The secret is sealed with a key derived from the operator token, bound to
-// the binding id. A new operator token leaves the old secret unopenable, and
-// the next reconcile takes a new one.
 async function sealingKey(operatorToken: string): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey(
     "raw",
@@ -464,18 +425,12 @@ function hexBytes(hex: string): Uint8Array {
   return bytes;
 }
 
-/**
- * Clears the queued-read mark of a merchant's subscription. The feed reader
- * calls it before it reads, so a post that arrives during the read queues
- * the next one.
- */
 export async function startCommerceWebhookRead(
   db: OrganisationDatabase,
   bindingId: string,
 ): Promise<void> {
   await db
     .prepare(
-      // A scheduled read with no post before it finds no mark and writes no row.
       "UPDATE commerce_webhook_subscription SET read_queued_at = NULL WHERE binding_id = ? AND read_queued_at IS NOT NULL",
     )
     .bind(bindingId)

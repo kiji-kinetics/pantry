@@ -2,19 +2,6 @@ import type { MachineStore } from "@kiji-kinetics/std/state-machine";
 
 type SqlValue = string | number | null;
 
-/**
- * One move of a machine whose state lives in a D1 table with a `revision`
- * column (Refactor 15, S2). The statement is a compare-and-set: it changes
- * the row only while it still has the state and the revision that the caller
- * read. It is returned unrun, so the caller can put it in a `batch` with the
- * other rows of the same move. Read the result with `d1TransitionApplied`:
- * when no row changed, the caller reads the row again and decides; it never
- * writes again blindly.
- *
- * `where` holds the row's key columns; `set` holds the other columns that
- * the move writes. The helper writes the state, the revision and
- * `updated_at` itself.
- */
 export function prepareD1Transition(
   database: Readonly<{ prepare(query: string): D1PreparedStatement }>,
   store: MachineStore,
@@ -53,7 +40,6 @@ export function prepareD1Transition(
     );
 }
 
-/** True when the compare-and-set of one move changed its row. */
 export function d1TransitionApplied(result: D1Result): boolean {
   return result.meta.changes === 1;
 }

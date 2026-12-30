@@ -568,7 +568,6 @@ async function freezePlacement() {
     fixtureDatabase(),
   );
   if (!frozen.ok) throw new Error(frozen.error.code);
-  // Relocation freezes the source database's copy too.
   const regional = await freezeRegionalOrganisationPlacement(
     fixtureDatabase(),
     frozen.value,

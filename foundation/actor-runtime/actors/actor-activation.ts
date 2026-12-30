@@ -47,10 +47,6 @@ type ActivationRow = Record<string, SqlStorageValue> & {
 };
 
 const INITIAL_STATE_VERSION = 1;
-/**
- * How long a deferred Actor waits before its alarm tries again: a placement
- * that is reserved or frozen, or a registry row that is not published yet.
- */
 const ACTOR_RECOVERY_DEFERRED_RETRY_MS = 15_000;
 
 export type ActorRecoveryAdmission = StrictUnion<
@@ -68,7 +64,6 @@ export async function admitActorRecovery(
     case "admitted":
       return admission;
     case "deferred":
-      // Imported alarms can fire before placement publication; retain their wakeup.
       await storage.setAlarm(Date.now() + ACTOR_RECOVERY_DEFERRED_RETRY_MS);
       return admission;
     case "inactive":
@@ -79,12 +74,6 @@ export async function admitActorRecovery(
   }
 }
 
-/**
- * The regional database this Actor's activation pins, when the Actor belongs
- * to the named organisation. A caller may start a read there beside its
- * recovery admission. That read decides nothing unless the admission then
- * returns a scope on the same database.
- */
 export function pinnedActorDatabase(
   env: OrganisationPlacementBindings,
   sql: ActorActivationSql,
@@ -196,7 +185,6 @@ async function admitActiveActorRecovery(
   );
   if (activationMatches && execution.ok)
     return { kind: "admitted", scope: execution.value };
-  // A staged target can be active locally before its placement is published.
   const placement = await readPlacementByEpoch(
     env.DB.withSession("first-primary"),
     entry.identity.organisationId,
@@ -462,11 +450,6 @@ export function advanceActorActivationSchema(
   };
 }
 
-/**
- * True when the Actor holds its activation. An Actor whose storage its
- * owner released holds none: its tables are gone, or a later wake made
- * them empty again.
- */
 export function hasActorActivation(sql: ActorActivationSql): boolean {
   return (
     sql

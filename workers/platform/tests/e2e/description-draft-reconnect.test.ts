@@ -24,22 +24,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The product description editor stays live through Access changes and
- * comes back after an access check that could not run.
- *
- * The owner and an admin have a product's description draft open. The owner
- * turns a capability on and adds two grants, as Allow in a permission prompt
- * does; the owner's next edit is accepted and reaches the admin. Then one
- * access check of the owner's socket cannot run, as when a database write
- * fails. The room closes the socket without a final failure, so the editor
- * does not stop. The owner's client reconnects, syncs and sends its unsent
- * edit again; the edit is accepted, and the draft holds both edits. A refused
- * access check still ends a socket with a final failure; the draft safety
- * journey covers that. Last, the page asks for the current product of an id
- * that the shop does not have: the shop answered, so Pantry says that the
- * product is not found, not that the read failed for a time.
- */
 it(
   "keeps the description editor live through Access changes and reconnects it after an access check that could not run",
   draftReconnectJourney,
@@ -73,12 +57,10 @@ async function draftReconnectJourney({ task }: TestContext): Promise<void> {
   const admin = await openEditor(reviewer, newDocument());
   expect(owner.doc.read()).toBe(INITIAL);
 
-  // 1. Access changes as Allow makes them; the editor stays live.
   await allowLikeAPrompt(author);
   await submit(owner, edit(owner.doc, AFTER_ACCESS));
   await expect.poll(admin.doc.read.bind(admin.doc)).toBe(AFTER_ACCESS);
 
-  // 2. One access check cannot run: the socket closes without a failure.
   const unsent = edit(owner.doc, UNSENT);
   await failAccessChecks(author.organisationId);
   owner.socket.send(
@@ -93,7 +75,6 @@ async function draftReconnectJourney({ task }: TestContext): Promise<void> {
   expect(owner.received.filter(isFailure)).toEqual([]);
   expect(owner.doc.read()).toBe(UNSENT);
 
-  // 3. The client reconnects and sends its unsent edit again.
   const reconnected = await openEditor(author, owner.doc);
   expect(reconnected.received.filter(isFailure)).toEqual([]);
   const draft = await readDraft(author.organisationId);
@@ -101,16 +82,12 @@ async function draftReconnectJourney({ task }: TestContext): Promise<void> {
     ok: true,
     value: { draft: { kind: "active", description: UNSENT } },
   });
-  // The admin's editor reaches the same text, live or after its own reconnect.
   if (admin.closed) await openEditor(reviewer, admin.doc);
   await expect
     .poll(admin.doc.read.bind(admin.doc), { timeout: 15_000 })
     .toBe(UNSENT);
   expect(admin.received.filter(isFailure)).toEqual([]);
 
-  // 4. The page reads the current product of an id that the shop does not
-  // have. The shop answered, so the answer is "not found", not a failure
-  // to try again.
   const missingProduct = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${author.organisationId}/commerce/products/${MISSING_PRODUCT_ID}/description-draft`,
     {
@@ -140,11 +117,6 @@ async function draftReconnectJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Opens the editor's socket and syncs it as the Portal client does: the
- * client's state vector goes out, the missing update comes back, and any
- * local change the server lacks is sent as one update.
- */
 async function openEditor(
   person: Member,
   doc: ProductDescriptionDoc,
@@ -240,7 +212,6 @@ function nextMessage(
     });
 }
 
-/** Turns a capability on and adds two grants, as Allow in a prompt does. */
 async function allowLikeAPrompt(owner: Member): Promise<void> {
   await enableCapability(
     owner.organisationId,
@@ -277,11 +248,6 @@ async function allowLikeAPrompt(owner: Member): Promise<void> {
   });
 }
 
-/**
- * Makes each access check fail in its read, as a failed database read would:
- * the check reads the lifecycle of the Organisation, so it cannot run, and it
- * refuses nobody.
- */
 async function failAccessChecks(organisationId: OrganisationId): Promise<void> {
   for (const db of await databases(organisationId))
     await db

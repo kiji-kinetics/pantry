@@ -1,6 +1,3 @@
-// Returns (Plan 76A step 2C). A buyer or staff request a return of fulfilled
-// order lines; staff authorize or reject each line, receive the items with a
-// disposition for each line, and close the return with the refund they made.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import { parseAuthorizeCommerceReturnV1 as parseAuthorizeCommerceReturnV1Record, parseCloseCommerceReturnV1 as parseCloseCommerceReturnV1Record, parseReceiveCommerceReturnV1 as parseReceiveCommerceReturnV1Record, parseRequestCommerceBuyerReturnV1 as parseRequestCommerceBuyerReturnV1Record, parseRequestCommerceReturnV1 as parseRequestCommerceReturnV1Record, parseCommerceReturnV1 as parseCommerceReturnV1Record, parseCommerceReturnsV1 as parseCommerceReturnsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-returns";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
@@ -35,7 +32,6 @@ export type CommerceReturnLifecycleV1 =
       state: "closed";
       closedAt: CommerceEngineTimestamp;
       refundAttemptId: string | null;
-      /** The exchange that settled the return instead of a refund. */
       exchangeId?: string;
     }>;
 
@@ -83,7 +79,6 @@ export type ReceiveCommerceReturnV1 = ReturnCommandBase &
   Readonly<{
     schemaVersion: "commerce.receive-return.v1";
     expectedReturnRevision: number;
-    /** Restocked items go back to stock at this location. */
     locationId: string;
     dispositions: readonly Readonly<{
       orderLineId: string;
@@ -95,7 +90,6 @@ export type CloseCommerceReturnV1 = ReturnCommandBase &
   Readonly<{
     schemaVersion: "commerce.close-return.v1";
     expectedReturnRevision: number;
-    /** The succeeded refund for this return, or null when none was made. */
     refundAttemptId: string | null;
   }>;
 
@@ -105,7 +99,6 @@ export type CommerceReturnCommandV1 =
   | ReceiveCommerceReturnV1
   | CloseCommerceReturnV1;
 
-/** The buyer's request, sent with an order recovery token. */
 export type RequestCommerceBuyerReturnV1 = Readonly<{
   schemaVersion: "commerce.request-buyer-return.v1";
   idempotencyKey: string;

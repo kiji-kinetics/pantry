@@ -3,7 +3,6 @@ import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-w
 import { readBillingAccountForEmbeddedHarness } from "./billing-handlers";
 import type { BillingToolServices } from "./services";
 
-/** What the Billing area gives to one turn: the read of the billing state. */
 export function billingToolServices(
   turn: ToolTurnContext,
 ): BillingToolServices {

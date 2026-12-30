@@ -25,7 +25,6 @@ import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
 import { assertNever } from "@kiji-kinetics/std";
 import type { BuyerCheckoutProfileClaims } from "./types.ts";
 
-/** The order of a buyer's checkout, when it came from that checkout. */
 export function buyerOrderOf(
   order: CommerceOrderV1 | undefined,
   storefrontId: string,
@@ -80,12 +79,6 @@ export function retainedBuyerContactAuthority(
   };
 }
 
-/**
- * The payments of a placed online order: the one its checkout names (the
- * card payment, or with nothing due the first stored-value payment) and the
- * order's other stored-value payments. Undefined when the order has any
- * other payment, such as the balance of an edit.
- */
 export function placedOrderPayments(
   payments: readonly CommercePaymentV1[],
   orderId: string,
@@ -125,8 +118,6 @@ export function placedOrderPayments(
       };
 }
 
-// The payment that placed an accepted checkout: its captured card payment
-// for the amount due, or with nothing due, its first stored-value payment.
 export function placedPaymentMatches(
   payment: CommercePaymentV1,
   paymentAttempt: CheckoutPaymentAttempt | undefined,
@@ -157,7 +148,6 @@ export function placedPaymentMatches(
 export function buyerCancellationRefundStatus(
   order: CommerceOrderV1,
   payment: CommercePaymentV1,
-  /** The order's other stored-value payments; cancellation refunds each. */
   storedValuePayments: readonly CommercePaymentV1[],
   storedAttempts: readonly StoredRefundAttempt[],
 ): CommerceBuyerRefundStatusV1 | undefined {
@@ -167,8 +157,6 @@ export function buyerCancellationRefundStatus(
     order.origin.configuration.kind !== "checkout_profile"
   )
     return undefined;
-  // The buyer's refund status is that of the payment the checkout named;
-  // the refunds of other stored-value payments return to their accounts.
   const primaryAttempts = storedAttempts.filter(
     (stored) => stored.attempt.paymentId === payment.id,
   );

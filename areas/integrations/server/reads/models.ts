@@ -23,7 +23,6 @@ const NOT_CONNECTED = {
   use: null,
 } as const;
 
-/** The model that answers for the shop, and the accounts that it can use. */
 export const aiModelsRead = defineRead({
   id: "ai_models.read",
   title: { en: "AI model accounts", ja: "AIモデルの接続" },
@@ -48,7 +47,6 @@ export const aiModelsRead = defineRead({
     ]),
     chatGpt: Type.Object({
       state: oneOf(["disconnected", "connected", "action_required"]),
-      /** A person started a sign-in and did not finish it. */
       signInOpen: Type.Boolean(),
       signIn: orNull(oneOf(["codex_device", "chatgpt_agent"])),
       plan: orNull(writtenText("pantry", 80)),

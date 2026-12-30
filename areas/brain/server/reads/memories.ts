@@ -36,7 +36,6 @@ import {
 const MEMORIES = 40;
 const VERSIONS = 20;
 
-/** What a record that people review does now, as the Knowledge page says it. */
 export const REVIEW_STATE = oneOf([
   "in_use",
   "in_use_and_change_waits",
@@ -83,7 +82,6 @@ function versionStateOf(
   }
 }
 
-/** Memory and Evals open only to a person who may read the Cases behind them. */
 export async function reviewerOf(
   context: ReadContext<Env>,
 ): Promise<MemoryViewer | null> {
@@ -97,11 +95,9 @@ export const NOT_A_REVIEWER = {
 
 const APPLIES_TO = Type.Object({
   kind: oneOf(["portal_chat", "skill", "commerce_record"]),
-  /** The skill, or the type and the id of the record. */
   of: orNull(writtenText("member", 300)),
 });
 
-/** What the agents learned, as the Knowledge page lists it for this person. */
 export const memoriesRead = defineRead({
   id: "memories.read",
   title: { en: "What the agents remember", ja: "エージェントの記憶" },
@@ -150,7 +146,6 @@ export const memoriesRead = defineRead({
   },
 });
 
-/** One memory with its versions. */
 export const memoryRead = defineRead({
   id: "memory.read",
   title: { en: "One memory", ja: "記憶の詳細" },
@@ -226,7 +221,6 @@ export const memoryRead = defineRead({
   },
 });
 
-/** A memory in use with a change that waits is in both lists. */
 export function inState(
   record: Readonly<{ revisions: readonly MemoryRevisionState[] }>,
   state: "in_use" | "waits_for_review" | "not_in_use",

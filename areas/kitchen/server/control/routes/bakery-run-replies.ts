@@ -4,10 +4,6 @@ import { controlError } from "@kiji-kinetics/control/worker/http";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Recheck, SavedRunRefusal } from "../../bakery/saved-run";
 
-/**
- * Checks again, before a saved-run function writes or replies, that the same
- * request is still allowed: a role can be removed while a large run uploads.
- */
 export function recheckRequest(
   request: Request,
   env: Env,
@@ -27,7 +23,6 @@ export function recheckRequest(
   };
 }
 
-/** The response to a refused saved-run request. */
 export function savedRunRefusal(refusal: SavedRunRefusal<Response>): Response {
   switch (refusal.kind) {
     case "denied":

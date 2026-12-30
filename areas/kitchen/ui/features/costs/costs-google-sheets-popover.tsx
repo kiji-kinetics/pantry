@@ -23,10 +23,8 @@ type Props = Readonly<{
   organisationId: string;
   status: CostsGoogleSheetStatus | undefined;
   canEdit: boolean;
-  /** Save changes runs: no Sheets action starts. */
   saving: boolean;
   integrationsHref: string;
-  /** Reloads the page after an action, with its notice. */
   onDone: (notice: string, isError: boolean) => Promise<void>;
 }>;
 
@@ -42,11 +40,6 @@ function formatSyncTime(iso: string | null, never: string): string {
   });
 }
 
-/**
- * The Sheets popover of Costs & margins (KIT-04): create or link a Google
- * Sheet, push the saved model, pull edited cells into the draft, and set
- * auto-push on Save changes.
- */
 export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
   const text = useMessages(COSTS_MESSAGES).sheets;
   const [open, setOpen] = React.useState(false);

@@ -11,11 +11,6 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { permissionRequestsPath } from "@kiji-kinetics/control/portal/control-paths";
 
-/**
- * The permission requests that wait for an owner or admin. The navigation
- * and the Access page read one copy for each Organisation, so both show one
- * number.
- */
 const lists = new Map<string, AgentPermissionRequestList>();
 const listeners = new Set<() => void>();
 
@@ -35,7 +30,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** Reads the list again, for example after a decision. */
 export async function refreshPermissionRequests(
   organisationId: string,
 ): Promise<void> {
@@ -46,7 +40,6 @@ export async function refreshPermissionRequests(
     if (list === null) lists.delete(organisationId);
     else lists.set(organisationId, list);
   } catch {
-    // The list is supplementary. A failed read shows no count.
     lists.delete(organisationId);
   }
   notify();
@@ -63,11 +56,6 @@ function watchPermissionRequests(organisationId: string): () => void {
   return () => window.clearInterval(timer);
 }
 
-/**
- * The requests that wait, or null before the first read. The list is read
- * when the workspace opens, every minute while the tab is in view, and after
- * a decision.
- */
 export function usePermissionRequests(
   organisationId: string,
 ): AgentPermissionRequestList | null {
@@ -80,7 +68,6 @@ export function usePermissionRequests(
   return React.useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** How many requests wait for this person's decision; null when none. */
 export function useRequestsToDecide(organisationId: string): number | null {
   const list = usePermissionRequests(organisationId);
   if (list === null) return null;

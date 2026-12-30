@@ -1,7 +1,3 @@
-// Who may call a route of one set of books (Plan 110). The operator token
-// opens every route. An app installation token opens the routes of its
-// scopes on its own books only: its installation lives in the books' own
-// SQLite, so another object never finds it, and its signature names the books.
 import { timingSafeEqual } from "node:crypto";
 
 import {
@@ -33,7 +29,6 @@ export function bearerToken(request: Request): string | undefined {
   return match?.[1];
 }
 
-/** The installation id that an app token names, or undefined. */
 function tokenInstallationId(token: string): string | undefined {
   const match = new RegExp(
     `^${LEDGER_APP_TOKEN_PREFIX}_([0-9a-f]{24})_[A-Za-z0-9_-]+$`,

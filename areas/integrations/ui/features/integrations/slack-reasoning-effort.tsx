@@ -28,9 +28,7 @@ const MESSAGES = defineMessages({
       `Slack answers use ${level}. An owner or admin can change it.`,
     standard: "Standard",
     forSlack: "For answers in Slack.",
-    /** "Standard" in a sentence, when the source's level is the lowest one. */
     standardLevel: "the standard level",
-    /** The source's own level by its tier name: "High (standard)". */
     withStandard: (level: string) => `${level} (standard)`,
     saved: (level: string) => `Slack answers now use ${level}.`,
     notSaved: "Could not save the reasoning effort. Try again.",
@@ -52,7 +50,6 @@ const MESSAGES = defineMessages({
 
 type EffortMessages = (typeof MESSAGES)["en"];
 
-/** The inference sources, as the settings page names them. */
 type InferenceSourceKind = OrganisationInferenceSelection["kind"];
 
 type State =
@@ -62,15 +59,8 @@ type State =
 
 type Notice = Readonly<{ kind: "saved" | "failed"; message: string }>;
 
-/** A choice in the form. "standard" is no choice: the source's own level. */
 type Draft = SlackReasoningEffort | "standard";
 
-/**
- * The reasoning effort of Slack answers, in the Slack drawer. Portal chat
- * keeps its own choice in each chat; Slack has one choice for the
- * organisation. The panel reads and saves its own record, so a save does not
- * change the configuration version that the other settings on the page hold.
- */
 export function SlackReasoningEffortPanel(props: {
   readonly organisationId: string;
   readonly source: InferenceSourceKind;
@@ -86,7 +76,6 @@ export function SlackReasoningEffortPanel(props: {
     [props.organisationId],
   );
 
-  // ChatGPT answers always use one level, so there is nothing to choose.
   if (props.source === "codex_subscription") return null;
   if (state.kind === "loading") return null;
   if (state.kind === "failed")
@@ -154,10 +143,6 @@ export function SlackReasoningEffortPanel(props: {
   );
 }
 
-/**
- * The choices of the menu. "Standard" names the level that it gives, when
- * that is not the lowest one: "High (standard)".
- */
 function draftItems(
   messages: EffortMessages,
   source: InferenceSourceKind,
@@ -232,7 +217,6 @@ async function saveEffort(
     organisationId: string;
     source: InferenceSourceKind;
     draft: Draft;
-    /** The level before this change, which a failed save restores. */
     saved: Draft;
     setState: React.Dispatch<React.SetStateAction<State>>;
     setDraft: React.Dispatch<React.SetStateAction<Draft>>;

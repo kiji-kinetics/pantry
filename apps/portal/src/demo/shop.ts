@@ -11,11 +11,6 @@ import { DAY, HOUR, MINUTE, startOfLocalDay } from "./clock";
 import { amountOf, pickupCode, salesOfDay, type Sale } from "./generate/orders";
 import { localText } from "./language";
 
-/*
- * The one state of the demo shop. Each answer of the backend reads it, and
- * each write changes it, so that the pages always agree with each other. A
- * reload of the page starts it again.
- */
 export type OpenOrder = {
   readonly sale: Sale;
   stage: "preparing" | "ready" | "finished";
@@ -24,7 +19,6 @@ export type OpenOrder = {
   readonly expectedBy: number;
 };
 
-/** A checkout that waits for its payment at a convenience store. */
 export type UnpaidCheckout = Readonly<{
   paymentAttemptId: string;
   item: DemoItem;
@@ -32,14 +26,8 @@ export type UnpaidCheckout = Readonly<{
   payBy: number;
 }>;
 
-/** The minutes that an order takes from the placed time to the hand-over. */
 const SERVED_AFTER = 11;
 
-/**
- * The gifts of the demo (Plan 190): a thank-you gift with a noshi, a name and
- * a card, and a gift with a card only. A buyer carries each one from the
- * counter, so the noshi goes on the wrapping.
- */
 const GIFTS: readonly OrderGiftView[] = [
   {
     message: localText(
@@ -63,17 +51,12 @@ const GIFTS: readonly OrderGiftView[] = [
 ];
 
 export class DemoShop {
-  /** The sales that a person made at the Register of the demo. */
   readonly added: Sale[] = [];
   readonly open: OpenOrder[] = [];
-  /** What staff wrap and write for each gift order, by the order's id. */
   readonly gifts = new Map<string, OrderGiftView>();
-  /** The shop holds the pieces of an unpaid checkout until its time ends. */
   readonly unpaid: UnpaidCheckout[] = [];
   readonly soldOut = new Map<string, number>();
-  /** The asks of today on the Register's sold-out keys, by variant (Plan 106). */
   readonly sellOutAsks = new Map<string, readonly string[]>();
-  /** The suggestions of the bake plan that a person accepted or kept, by product. */
   readonly planDecisions = new Map<string, "accepted" | "kept">();
   readonly proposals: BakeProposalView[] = [];
   readonly handRecords: BakeHandRecordView[] = [];
@@ -100,7 +83,6 @@ export class DemoShop {
     return this.#counter.get(item.inventoryItemId) ?? 0;
   }
 
-  /** The pieces to bake now: the shortfall in whole trays. */
   toBake(item: DemoItem): number {
     const tray = trayOf(item);
     return (
@@ -116,7 +98,6 @@ export class DemoShop {
     );
   }
 
-  /** The orders of today so far, oldest first. */
   salesToday(): readonly Sale[] {
     const now = Date.now();
     return [
@@ -125,7 +106,6 @@ export class DemoShop {
     ];
   }
 
-  /** How far one order is, for the orders that the queue does not hold. */
   stageOf(sale: Sale): Readonly<{
     stage: "preparing" | "ready" | "finished";
     at: number | null;
@@ -204,7 +184,6 @@ export class DemoShop {
     return true;
   }
 
-  /** A hand bake, its correction or its undo; null when it is out of date. */
   handBake(recordId: string, body: unknown): BakeHandRecordView | null {
     const input = parseHandBakeInput(body);
     if (input === null) return null;
@@ -245,7 +224,6 @@ export class DemoShop {
     return next;
   }
 
-  /** The last orders of today are still in the kitchen or at the counter. */
   #seedOpenOrders(): void {
     const recent = this.salesToday().slice(-6);
     const now = Date.now();
@@ -260,8 +238,6 @@ export class DemoShop {
         expectedBy: sale.at + (sale.online ? 20 : 10) * MINUTE,
       });
     });
-    // The newest orders with a bake are the gifts, an online order first: a
-    // buyer asks for a gift on the order page. A drink is no gift.
     const boxes = [...this.open]
       .reverse()
       .filter((order) => order.sale.lines.some((line) => line.item.stocked))
@@ -276,7 +252,6 @@ export class DemoShop {
 
   #seedBakes(): void {
     const at = this.dayStart;
-    // The morning bakes of two people, by hand.
     const morning: readonly (readonly [string, number, number, number])[] = [
       ["financier_houjicha", 48, 47, 6.4],
       ["financier_maple", 48, 48, 6.8],
@@ -315,7 +290,6 @@ export class DemoShop {
         ),
       );
     });
-    // The first proposal was approved some minutes ago, and it bakes now.
     const [first] = this.proposals;
     if (first !== undefined) {
       this.decideBake(first.proposalId, "approve");
@@ -330,7 +304,6 @@ export const DEMO_PERSON = {
   displayName: localText("Demo owner", "デモオーナー"),
 } as const;
 
-/** The second member of the shop, who bakes. */
 export const DEMO_BAKER = {
   userId: "user_demo_baker",
   email: "baker@demo.example",
@@ -339,13 +312,11 @@ export const DEMO_BAKER = {
 
 export const KITCHEN = localText("Shop kitchen", "店舗の厨房");
 
-/** The oven of the robot line, which each bake proposal names. */
 export const DECK_OVEN = {
   deviceId: "device_oven_1",
   name: localText("Deck oven 1", "デッキオーブン 1"),
 } as const;
 
-/** A product of one tray bakes a whole tray at a time. */
 export function trayOf(item: DemoItem): number {
   return item.item.supply.kind === "stocked"
     ? Math.min(12, item.item.supply.batchYield)
@@ -356,12 +327,10 @@ export function fulfillmentOf(sale: Sale): string {
   return `fulfillment_${sale.orderId}`;
 }
 
-/** An id of the shape that the Bakes records need. */
 function hexId(prefix: "bake" | "hand", index: number): string {
   return `${prefix}_${index.toString(16).padStart(24, "0")}`;
 }
 
-/** Financiers bake on the robot line; a person bakes each other product. */
 export function bakedByRobot(item: DemoItem): boolean {
   return item.slug.startsWith("financier_");
 }

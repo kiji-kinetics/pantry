@@ -37,18 +37,12 @@ declare module "vitest" {
 
 const MODEL = PLATFORM_DEFAULT_PI_MODEL;
 
-// Plan 95 step 1, journey J3. Pantry decides access from its own member
-// records. When an owner removes a member, that member's next message is
-// refused at once, and the member's private chats go back to the default
-// Project.
 it(
   "refuses the next message of a removed member and returns the member's private chats to the default Project",
   memberRemovalJourney,
   60_000,
 );
 
-// Only an owner gives the role owner, takes it away, or removes an owner.
-// An admin keeps the roles below owner.
 it(
   "refuses an admin who makes itself owner or changes an owner, and lets an owner do both",
   ownerRoleJourney,
@@ -75,7 +69,6 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
   const model = countingModel();
   network.use(model.handler);
 
-  // The member keeps a private chat in a Project of their own.
   const projectId = newProjectId();
   const created = await post(
     member.session,
@@ -102,7 +95,6 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
   );
   expect(saved.kind).toBe("saved");
 
-  // Before the removal, the member's message runs.
   const first = await send(member, conversationId, "removal_first");
   expect(first.status, await first.clone().text()).toBe(200);
   await expect
@@ -110,16 +102,13 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
     .toBe("ready");
   expect(model.calls()).toBe(1);
 
-  // The owner removes the member while the chat is open.
   const removed = await removeMember(ownerSession, member.userId);
   expect(removed.status, await removed.clone().text()).toBe(200);
 
-  // Denied: the next message of the removed member starts no turn.
   const refused = await send(member, conversationId, "removal_after");
   expect(refused.status).toBe(404);
   const refusal: unknown = await refused.json();
   expect(refusal).toMatchObject({ ok: false });
-  // Denied: the member can no longer read the chat either.
   const read = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat?conversation=${conversationId}`,
     { headers: headers(member.session) },
@@ -127,8 +116,6 @@ async function memberRemovalJourney(context: TestContext): Promise<void> {
   expect(read.status).toBe(404);
   expect(model.calls()).toBe(1);
 
-  // The private chat is in the default Project, and the member is in no
-  // Project of the Organisation.
   const defaultProjectId = await requireDefaultProjectId(
     fixtureDatabase(),
     ORGANISATION_ID,
@@ -212,15 +199,12 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
     body: { error: "organisation_owner_required" },
   };
 
-  // Denied: the admin gives itself the role owner.
   const selfPromotion = await change(admin, admin, "owner");
   expect(selfPromotion).toMatchObject(refusal);
 
-  // Allowed: the admin changes a viewer to operator.
   const viewerToOperator = await change(admin, viewer, "operator");
   expect(viewerToOperator.status).toBe(200);
 
-  // Allowed: the owner gives the admin the role owner.
   const ownerPromotion = await change(owner, admin, "owner");
   expect(ownerPromotion.status).toBe(200);
   expect(await roles()).toEqual({
@@ -230,7 +214,6 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
     viewer: "operator",
   });
 
-  // Denied: the second admin demotes or removes an owner.
   const adminDemotion = await change(secondAdmin, admin, "admin");
   expect(adminDemotion).toMatchObject(refusal);
   const adminRemoval = await memberMutation(
@@ -246,7 +229,6 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
   }).toMatchObject(refusal);
   expect((await roles()).admin).toBe("owner");
 
-  // Allowed: an owner demotes the other owner.
   const ownerDemotion = await change(owner, admin, "admin");
   expect(ownerDemotion.status).toBe(200);
   expect(await roles()).toEqual({
@@ -266,7 +248,6 @@ async function ownerRoleJourney(context: TestContext): Promise<void> {
   };
 }
 
-/** A person joins as an admin, who may use the Portal chat. */
 async function addAdmin(
   joining: Awaited<ReturnType<typeof commerceClient>>,
   personId: string,

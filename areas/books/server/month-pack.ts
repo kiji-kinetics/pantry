@@ -1,12 +1,3 @@
-// The month pack (Plan 110 phase 4): one ZIP file for one month of the books,
-// for a shop that still has an accountant and for the archive download. The
-// engine gives the journal, the trial balance and the list of documents;
-// Books adds the waste list of Kitchen and the stock list that the stock of
-// the month keeps (`stock-value.csv`), and streams the bytes of each
-// document from the engine, one file at a time, so the memory holds one file
-// and not the month. Each document's bytes are checked against its size and
-// its SHA-256 before they go into the ZIP file: a pack never holds a file
-// that is not the one that the books keep.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   ledgerLocalDateTime,
@@ -30,7 +21,6 @@ import { keptStockList } from "./month-stock";
 import { PACK_LABELS } from "./pack-labels";
 import { booksWasteList, type BooksWasteRow } from "./waste-list";
 
-/** The ZIP file of a month, as the route sends it. */
 export type BooksMonthPackFile = Readonly<{
   fileName: string;
   body: ReadableStream<Uint8Array>;
@@ -73,7 +63,6 @@ const WASTE_LABELS: Readonly<
   },
 };
 
-/** `waste.csv`: each waste and damage movement of the month (section 2). */
 function wasteCsv(
   pack: LedgerMonthPack,
   rows: readonly BooksWasteRow[],
@@ -95,11 +84,6 @@ function wasteCsv(
   );
 }
 
-/**
- * The pack of one month as a ZIP stream. The ledger part and the waste list
- * are read first, so a refusal answers before any byte goes out; the
- * documents follow, one at a time.
- */
 export async function readBooksMonthPack(
   scope: BooksScope,
   input: Readonly<{ month: string; env: Env; now: number }>,
@@ -142,11 +126,6 @@ export async function readBooksMonthPack(
   };
 }
 
-/**
- * What the pack of a month holds, with no file: for the chat agent
- * (`books_month_export`). The file opens in the Portal only, so no amount
- * of the books leaves through a chat.
- */
 export async function readBooksMonthPackSummary(
   scope: BooksScope,
   month: string,
@@ -194,11 +173,6 @@ export async function readBooksMonthPackSummary(
   };
 }
 
-/**
- * The kept stock list of the month (`stock-value.csv`), or null when the
- * month has no stock entry. Its entries name it, so the pack's documents
- * hold it with its size and SHA-256.
- */
 async function stockListOf(
   ledger: LedgerClient,
   booksId: string,
@@ -251,7 +225,6 @@ async function* packFiles(
     };
 }
 
-/** The bytes of a document, checked against its size and its SHA-256. */
 async function documentBytes(
   ledger: LedgerClient,
   booksId: string,

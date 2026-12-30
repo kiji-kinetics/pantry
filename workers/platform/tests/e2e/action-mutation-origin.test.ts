@@ -119,9 +119,6 @@ async function actionMutationJourney(
       }),
     ).toEqual(approved);
   } else {
-    // The proposal pauses at the first hash it computes: the restore of its
-    // flow label, before any authority check. A restored label is remembered
-    // by its text, so the in-flight proposal carries a label of its own.
     const inFlight = {
       ...input,
       flowBinding: {
@@ -224,7 +221,6 @@ async function revokeOrigin(session: ActiveControlSession) {
     .bind(Date.now(), session.controlSessionId)
     .run();
 }
-/** A flow label that no other proposal carries, and so no restore has seen. */
 async function inFlightFlowLabel(boundary: string) {
   const label = await FlowLabel.create([
     {

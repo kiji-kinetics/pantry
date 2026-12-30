@@ -20,8 +20,6 @@
   overscroll-behavior: contain;
 }
 
-/* A field or a message that comes into view stays clear of the header and the
-   footer, which cover the edges. */
 .side-drawer[open],
 .center-dialog[open] {
   scroll-padding-block: 64px 84px;
@@ -31,10 +29,6 @@
   background: color-mix(in oklch, var(--pantry-shadow-color) 14%, transparent);
 }
 
-/* The drawer moves its own way (data-own-motion), in the timing of the
-   modals (dialog.css): it slides 24px in from its edge as its backdrop fades
-   in, and it slides back out as it fades, over 150ms. Reduced motion keeps
-   only the fades. */
 .side-drawer[open],
 .side-drawer[open]::backdrop {
   transition: opacity var(--sheet-fade);
@@ -127,8 +121,6 @@
   background: var(--ground);
 }
 
-/* The centred dialog: the same header, body and footer in the middle of the
-   window. It fades and resizes with the other modals (dialog.css). */
 .center-dialog[open] {
   display: flex;
   flex-direction: column;
@@ -158,7 +150,6 @@
   padding-block-end: 24px;
 }
 
-/* The question before an action with no way back (confirm-dialog.tsx). */
 .confirm-dialog-consequence {
   margin: 0;
   color: var(--ink-2);

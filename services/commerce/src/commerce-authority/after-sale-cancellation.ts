@@ -119,17 +119,12 @@ import { commandHistory } from "./command-history.ts";
 export type CancellationReservationPlan = Readonly<{
   order: CommerceOrderV1;
   fulfillment: CommerceFulfillmentV1;
-  /** The order's preparation tickets, cancelled before preparation ended. */
   tickets: readonly CommercePreparationTicketV1[];
   allocations: readonly InventoryAllocation[];
   positions: readonly CommerceInventoryPositionV1[];
   refundAttempt: RefundAttempt;
 }>;
 
-/**
- * The close of an order whose payments are refunded in full: no refund
- * attempt. A completed ticket and the stock that it used stay as they are.
- */
 export type RefundedOrderClosePlan = Omit<
   CancellationReservationPlan,
   "refundAttempt"
@@ -138,9 +133,7 @@ export type RefundedOrderClosePlan = Omit<
 type CancellationResolutionBase = Readonly<{
   order: CommerceOrderV1;
   refundAttempt: RefundAttempt;
-  /** Where a refund with no payment provider credits its money. */
   storedValueCredit?: StoredValueCreditTarget;
-  /** True when cash was handed back at the counter for a non-provider-refundable capture. */
   manualCashRefund?: boolean;
 }>;
 
@@ -161,16 +154,10 @@ export type RefundReservationPlan = Readonly<{
 type RefundResolutionBase = Readonly<{
   order: CommerceOrderV1;
   refundAttempt: RefundAttempt;
-  /** Where a refund with no payment provider credits its money. */
   storedValueCredit?: StoredValueCreditTarget;
-  /** True when cash was handed back at the counter for a non-provider-refundable capture. */
   manualCashRefund?: boolean;
 }>;
 
-/**
- * A refund that no payment provider makes: a stored-value payment returns
- * to its own account, and a refund to store credit goes to the customer.
- */
 type StoredValueCreditTarget =
   | Readonly<{ kind: "account"; accountId: string }>
   | Readonly<{ kind: "store_credit"; customerId: string; currency: string }>;
@@ -232,12 +219,10 @@ type AfterSaleCommandAuthorityOptions =
         merchant: MerchantRow,
         plan: RefundResolutionPlan,
       ) => CommerceMutationResultV1;
-      /** The answer that a command key keeps, whatever the command. */
       readReceiptOfKey: (
         merchantId: string,
         idempotencyKey: string,
       ) => CommerceMutationResultV1 | undefined;
-      /** The customer an order belongs to, for a refund to store credit. */
       customerIdForOrder: (
         merchantId: string,
         orderId: string,
@@ -272,7 +257,6 @@ export class AfterSaleCommandAuthority {
       rawCommand,
       parseCancelOrderCommand,
     );
-    // A replayed cancellation still refunds the other payments.
     if (start.kind === "replayed") {
       await this.#refundOtherPayments(start.command);
     }
@@ -280,8 +264,6 @@ export class AfterSaleCommandAuthority {
       return start.result;
     }
     const { command, merchant } = start;
-    // An order that is refunded in full returns no money: one commit closes
-    // it, with no refund attempt and no provider call.
     if (command.refund === "none")
       return this.#closeRefundedOrder(command, merchant);
     const digest = this.#options.commandDigest(command);
@@ -303,8 +285,6 @@ export class AfterSaleCommandAuthority {
     const manualCash = command.refund === "manual_cash";
     let executionResult: CommercePaymentRefundResultV1;
     if (manualCash) {
-      // The reservation checked that the provider cannot refund this counter
-      // capture: staff hand the cash back, and no provider is called.
       executionResult = internalRefundResult(
         "manual_cash",
         attempt,
@@ -386,10 +366,6 @@ export class AfterSaleCommandAuthority {
       : this.#options.closeRefundedOrder(command, merchant, plan.value);
   }
 
-  // A cancelled order also refunds what is left of its other payments, such
-  // as the balance of an edit. Each refund has an attempt derived from the
-  // cancellation, so a repeated cancellation starts none of them twice; an
-  // attempt that did not finish is left to refund reconciliation.
   async #refundOtherPayments(command: CancelCommerceOrderV1): Promise<void> {
     const { database } = this.#options;
     const first = this.#options.readSnapshot(command.merchantId);
@@ -536,12 +512,6 @@ export class AfterSaleCommandAuthority {
     );
   }
 
-  /**
-   * Records a counter cash refund for a non-provider-refundable electronic
-   * capture (such as Japan FeliCa) without calling the payment provider's
-   * Refunds API, preserving exact provider bank payouts while accounting for
-   * cash drawer outflow.
-   */
   recordCounterManualCashRefund(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginMerchantCommand(
       this.#options,
@@ -554,12 +524,6 @@ export class AfterSaleCommandAuthority {
     return this.#recordRefundWithoutProvider(start.command, start.merchant);
   }
 
-  /**
-   * Records a refund that staff made on the provider's dashboard (Plan 98):
-   * KOMOJU refunds a konbini, bank transfer or Pay-easy payment only there.
-   * Commerce calls no provider. The provider's refund id is one refund: a
-   * second record of it, under any key, answers the first record's result.
-   */
   recordProviderRefund(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginMerchantCommand(
       this.#options,
@@ -586,8 +550,6 @@ export class AfterSaleCommandAuthority {
     return this.#recordRefundWithoutProvider(command, start.merchant);
   }
 
-  // A refund that no provider makes: reserved, then resolved at once as
-  // succeeded.
   #recordRefundWithoutProvider(
     command:
       RecordCommerceCounterManualCashRefundV1 | RecordCommerceProviderRefundV1,
@@ -640,12 +602,6 @@ export class AfterSaleCommandAuthority {
     );
   }
 
-  /**
-   * Splits one refund over the order's payments and runs each part as an
-   * ordinary refund of one payment. A part whose attempt exists runs again
-   * with the command that reserved it, so the same request resumes where it
-   * stopped. A refused part stops the parts after it.
-   */
   async refundOrderTenders(
     rawCommand: unknown,
   ): Promise<CommerceTenderRefundV1> {
@@ -713,7 +669,6 @@ export class AfterSaleCommandAuthority {
     };
   }
 
-  // A part's own refund command, with the revisions that hold now.
   #tenderRefundCommand(
     command: RefundCommerceOrderTendersV1,
     part: TenderRefundPart,
@@ -748,7 +703,6 @@ export class AfterSaleCommandAuthority {
     };
   }
 
-  /** Whether staff took the payment in cash or by bank transfer. */
   #isManual(command: CancelCommerceOrderV1 | RefundCommerceOrderV1): boolean {
     return (
       readManualTender(
@@ -759,10 +713,6 @@ export class AfterSaleCommandAuthority {
     );
   }
 
-  /**
-   * Where a refund goes with no payment provider: back to the account of a
-   * stored-value payment, or to the order's customer as store credit.
-   */
   #storedValueCredit(
     command: CancelCommerceOrderV1 | RefundCommerceOrderV1,
     destination: "store_credit" | undefined,
@@ -789,12 +739,6 @@ export class AfterSaleCommandAuthority {
         };
   }
 
-  /**
-   * Reads again each refund that waits on the payment provider and is due,
-   * by replaying the command that reserved it: the receipt is the one that
-   * the caller's own retry gets. Returns when the next refund is due, or
-   * null when none waits.
-   */
   async reconcilePendingRefunds(): Promise<string | null> {
     const now = this.#options.now();
     for (const pending of listPendingRefunds(this.#options.database, 20)) {
@@ -849,11 +793,6 @@ export class AfterSaleCommandAuthority {
     }
   };
 
-  /**
-   * Whether the same refund, sent two times at once, moved on while this one
-   * waited for the provider. The command then runs again: it answers the
-   * receipt of the other one, or reads a refund that still waits.
-   */
   #movedMeanwhile(merchantId: string, attempt: RefundAttempt): boolean {
     return (
       readRefundAttempt(
@@ -892,10 +831,6 @@ export class AfterSaleCommandAuthority {
     });
   }
 
-  /**
-   * Staff gave the money of a refund with no answer back on the provider's
-   * dashboard: the command that reserved it ends with that refund.
-   */
   recordUnansweredRefund({
     merchantId,
     refundAttemptId,
@@ -991,12 +926,6 @@ export class AfterSaleCommandAuthority {
       : this.#options.resolveRefund(command, currentMerchant, resolution.value);
   }
 
-  // A new cancellation checks the revisions of the records that it changes:
-  // the order, the payment and the fulfillment. It does not compare the
-  // merchant revision of its command, so another change in the shop since
-  // the proposal does not refuse it. The money and the stock that it returns
-  // come from the records as they are now, and the ledger moves the merchant
-  // revision only from the revision that this command read.
   #reserveNewCancellation(
     command: CancelCommerceOrderV1,
     merchant: MerchantRow,
@@ -1063,7 +992,6 @@ export class AfterSaleCommandAuthority {
     return reservation.value.refundAttempt;
   }
 
-  // The records that a new reservation plans against.
   #currentResources(
     merchantId: string,
   ): CommerceMerchantSnapshotV1["resources"] | CommerceMutationErrorV1 {
@@ -1136,11 +1064,6 @@ type CancellationRecords = Readonly<{
   accepted: AcceptedOrder;
 }>;
 
-/**
- * The records that a cancellation changes, at the revisions that the command
- * names, in states that the machines let it leave. `cancel` returns money
- * through the named payment; `close_refunded` returns none.
- */
 function readCancellationRecords(
   database: CommerceDatabase,
   command: CancelCommerceOrderV1,
@@ -1226,8 +1149,6 @@ function planCancellationReservation(
     commandHistory(resources).paymentsOf(order.id).length,
   );
   if (wayRefusal !== undefined) return cancellationRejected(wayRefusal);
-  // The cancellation refunds what is left of the named payment; the order's
-  // other payments are refunded after it.
   const remaining = tenderPosition(
     database,
     command.merchantId,
@@ -1237,8 +1158,6 @@ function planCancellationReservation(
   if (remaining === undefined || remaining.amountMinor === 0) {
     return cancellationRejected("cancellation.amount");
   }
-  // Staff can cancel a made-to-order order until its preparation ends
-  // (Refactor 15 decision 1); a completed ticket used its stock.
   const ticketPlan = planOrderTicketCancellation(
     database,
     command.merchantId,
@@ -1281,11 +1200,6 @@ function planCancellationReservation(
   };
 }
 
-/**
- * Why the command's refund way does not fit the payment, or undefined. A
- * capture that the provider cannot refund (FeliCa, transit IC) goes back
- * only as cash from the drawer of a counter, and only such a capture does.
- */
 function cancellationRefundWayRefusal(
   database: CommerceDatabase,
   command: CancelCommerceOrderV1,
@@ -1299,8 +1213,6 @@ function cancellationRefundWayRefusal(
     readManualTender(database, command.merchantId, payment.id) === undefined &&
     readCapturedCheckoutContext(database, command.merchantId, order, payment)
       ?.paymentAttempt.lifecycle.providerRefundable === false;
-  // A counter sale has one payment. With another, the refunds that follow
-  // the cancellation could meet a second capture that only cash returns.
   if (command.refund === "manual_cash")
     return order.origin.kind === "point_of_sale" &&
       cashOnly &&
@@ -1310,13 +1222,6 @@ function cancellationRefundWayRefusal(
   return cashOnly ? "payment.providerRefundable" : undefined;
 }
 
-/**
- * The close of an order that is refunded in full (`refund: "none"`): the
- * order and its fulfillment become cancelled, the open tickets are
- * cancelled and the stock that the order still holds comes back. Every
- * payment of the order must have nothing left to refund and no refund that
- * waits, so this command can never keep a buyer's money.
- */
 function planRefundedOrderClose(
   database: CommerceDatabase,
   command: CancelCommerceOrderV1,
@@ -1469,7 +1374,6 @@ function planRefundReservation(
   if (
     !paymentIsRefundable(database, command.merchantId, order, payment) ||
     !orderIsAccepted(database, command.merchantId, order) ||
-    // Store credit takes the place of a card refund, not of stored value.
     (command.schemaVersion === "commerce.refund-order.v1" &&
       command.destination === "store_credit" &&
       storedValueRedemption(database, command.merchantId, payment.id) !==
@@ -1491,8 +1395,6 @@ function planRefundReservation(
       return cancellationRejected("payment.providerRefundable");
     }
   } else if (command.schemaVersion === "commerce.record-provider-refund.v1") {
-    // Only a payment that the provider refunds by hand: a KOMOJU konbini,
-    // bank transfer or Pay-easy payment.
     const attempt = capturedContext?.paymentAttempt;
     const method = attempt?.binding.method;
     if (
@@ -1842,9 +1744,6 @@ function refundRelationshipsAreValid(
   order: CommerceOrderV1,
   payment: CommercePaymentV1,
 ): boolean {
-  // An order can hold more than one payment, so a refund is bounded by the
-  // named payment. A cancelled order still refunds what its other payments
-  // took; the order and payment machines decide the states.
   return (
     payment.orderId === order.id &&
     payment.amount.currency === order.totals.total.currency &&
@@ -1854,8 +1753,6 @@ function refundRelationshipsAreValid(
   );
 }
 
-// Each part of a refund is bounded by the most that part of the order has
-// been, so a refund after an edit can name a line the edit removed.
 function refundAllocationMatchesOrder(
   amount: Money,
   allocation: RefundAllocation,
@@ -1875,8 +1772,6 @@ function refundAllocationMatchesOrder(
     }
     lineTotal = safeMoneySum(lineTotal, line.amount.amountMinor);
   }
-  // A line refund already returns the tax that its price included, so tax
-  // named on top would pay it back twice.
   if (order.totals.taxIncluded === true && allocation.taxAllocations.length > 0)
     return false;
   let taxTotal = 0;
@@ -1913,10 +1808,6 @@ function refundAllocationMatchesOrder(
   return sameMoney(refundAllocationMoney(allocation), amount);
 }
 
-/**
- * Spreads a refund over the order: line amounts first, then line taxes,
- * duty and shipping. A refund of the whole order names every part in full.
- */
 function allocateRefund(
   order: CommerceOrderV1,
   ceilings: RefundCeilings,
@@ -1938,7 +1829,6 @@ function allocateRefund(
     if (taken > 0)
       lineAllocations.push({ orderLineId: line.id, amount: money(taken) });
   }
-  // A line refund already returns the tax that its price included.
   const taxAllocations = [];
   for (const line of order.totals.taxIncluded === true ? [] : order.lineItems) {
     const taken = take(ceilings.lineTaxes.get(line.id) ?? 0);
@@ -1979,8 +1869,6 @@ function cancellationRelationshipsAreValid(
   payment: CommercePaymentV1,
   fulfillment: CommerceFulfillmentV1,
 ): boolean {
-  // The named payment is the order's first. An edited order may hold more
-  // payments and earlier refunds; none of its refunds may still be pending.
   const openSince = openFulfillmentSince(fulfillment);
   return (
     (payment.lifecycle.state !== "captured" ||
@@ -2002,10 +1890,6 @@ function cancellationRelationshipsAreValid(
   );
 }
 
-/**
- * Since when a fulfillment that is not handed over waits: a pickup that is
- * requested or ready, or a requested shipping fulfillment.
- */
 function openFulfillmentSince(
   fulfillment: CommerceFulfillmentV1,
 ): string | undefined {
@@ -2086,7 +1970,6 @@ function supportedCancellationTotals(order: CommerceOrderV1): boolean {
     lineTotal = safeMoneySum(lineTotal, line.lineTotal.amountMinor);
     taxTotal = safeMoneySum(taxTotal, line.tax.amountMinor);
   }
-  // Included tax is a part of the line totals, not an amount on top.
   const allocatedTotal = safeMoneySum(
     order.totals.taxIncluded === true
       ? lineTotal
@@ -2129,11 +2012,6 @@ type CapturedCheckoutContext = Readonly<{
   paymentAttempt: CapturedPaymentAttempt;
 }>;
 
-/**
- * A payment that a refund can return: a captured card payment of the
- * order's checkout or of a balance checkout, a stored-value payment that
- * redeemed its account for this order, or a manual payment of this order.
- */
 function paymentIsRefundable(
   database: CommerceDatabase,
   merchantId: string,
@@ -2167,10 +2045,6 @@ function paymentIsRefundable(
   );
 }
 
-/**
- * The result of a refund that Commerce makes itself: to stored value, or
- * of a manual payment that staff return in cash or by bank transfer.
- */
 function internalRefundResult(
   tender: "stored_value" | "manual" | "manual_cash",
   attempt: RefundAttempt,
@@ -2191,10 +2065,6 @@ function readCapturedCheckoutContext(
   order: CommerceOrderV1,
   payment: CommercePaymentV1,
 ): CapturedCheckoutContext | undefined {
-  // Refund reads the captured Checkout behind a payment. The first payment's
-  // Checkout is on the order origin, for both channels; only online pins a
-  // storefront profile. A later payment came from a balance checkout that its
-  // order change names.
   const change = readPaymentChange(database, merchantId, payment.id);
   const checkoutId =
     change === undefined
@@ -2260,7 +2130,6 @@ function planOrderAllocationRelease(
   order: CommerceOrderV1,
   fulfillmentLocationId: string,
   accepted: AcceptedOrder,
-  /** `keep`: stock that a completed ticket of this order used stays used. */
   used: "refuse" | "keep",
 ): CancellationPlanResult<AllocationReleasePlan> {
   const expectedAllocationIds = new Set<string>();
@@ -2277,8 +2146,6 @@ function planOrderAllocationRelease(
   if (accepted.lines.length !== order.lineItems.length) {
     return cancellationRejected("cancellation.checkoutLines");
   }
-  // An edit releases the allocations of the lines it changed; the order still
-  // holds only the ones its last change accepted.
   const ownedAllocations = listInventoryAllocations(
     database,
     command.merchantId,
@@ -2305,8 +2172,6 @@ function planOrderAllocationRelease(
       kept += 1;
       continue;
     }
-    // A made-to-order line holds its stock until its ticket completes; the
-    // ticket's cancellation (planned with this one) gives the stock back.
     if (
       allocation === undefined ||
       allocation.lifecycle.state !== "allocated_to_order" ||
@@ -2375,7 +2240,6 @@ function planOrderAllocationRelease(
   };
 }
 
-/** The order of a no-refund close: cancelled, with one cancellation record. */
 function closedRefundedOrder(
   command: CancelCommerceOrderV1,
   order: CommerceOrderV1,
@@ -2743,7 +2607,6 @@ function refundedPayment(
         amountMinor: refundedAmountMinor,
         currency: payment.amount.currency,
       },
-      // The day close counts a sale at its capture (Plan 110 phase 2).
       ...(capturedAt === undefined ? {} : { capturedAt }),
     },
     occurredAt: result.refundedAt,
@@ -2800,7 +2663,6 @@ function refundAttemptWithLifecycle(
   });
 }
 
-/** The refund request, with what an earlier try of the attempt left. */
 function withEarlierTry(
   request: MerchantPaymentRefundCommand,
   attempt: RefundAttempt | undefined,
@@ -2822,7 +2684,6 @@ function withEarlierTry(
   }
 }
 
-/** The refund attempt machine's event for a provider's answer. */
 function refundAttemptEvent(
   result: CommercePaymentRefundResultV1,
 ): CommerceMachineEvent<"refund_attempt"> {
@@ -2838,7 +2699,6 @@ function refundAttemptEvent(
   }
 }
 
-/** The first move that a machine refuses, if one is refused. */
 function firstRefusal(
   ...moves: readonly (
     | Readonly<{ allowed: true }>
@@ -2849,7 +2709,6 @@ function firstRefusal(
   return undefined;
 }
 
-/** A cancellation's refund moves the cancelled order, its payment and the attempt. */
 function cancellationMoveRefusal(
   order: CommerceOrderV1,
   payment: CommercePaymentV1,

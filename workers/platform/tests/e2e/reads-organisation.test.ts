@@ -1,11 +1,3 @@
-// What an agent reads of the Organisation (FND-12). Mika is a member of staff
-// and may not change a shift. An administrator asks the agent why, hears which
-// permission is missing and who can give it, and the owner gives it to Mika.
-// Then the owner switches it off for everybody, and the agent says that too.
-// The agent also says who works here, who is invited, what the setup needs,
-// what one run may use, what an agent of the shop is told to do, how Pantry
-// looks for the person, and what a support reference stands for. A person
-// outside the shop gets nothing, and no read changes a row.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
@@ -56,8 +48,6 @@ it(
     agent.listen();
     const before = await rowCounts(organisationId);
 
-    // 1. Mika may not change a shift. The agent gives the reason of the Access
-    //    page, the missing permission and the roles that can give it.
     const why = (question: string, personId: string | null = mika.personId) =>
       agent.ask(fixture, admin, {
         question,
@@ -79,7 +69,6 @@ it(
       changedBy: ["owner", "admin"],
     });
 
-    // 2. The owner gives it to Mika in person, and the agent sees it.
     await createGrant(organisationId, owner.session, {
       subjectRef: {
         subjectRefId: await opaqueSubjectReference(organisationId, {
@@ -104,8 +93,6 @@ it(
       places: { list: [{ place: null, answer: "allowed" }], more: false },
       heldBy: { list: [{ kind: "person", name: "mika", place: null }] },
     });
-    // The administrator has no permission of their own: the same question
-    // about the person who asks has the other answer, as on the Access page.
     const mine = await why("Why may I not change a shift myself?", null);
     expect(mine.found.slice(0, 3)).toContain("access_reason_read");
     expect(mine.answer).toMatchObject({
@@ -122,8 +109,6 @@ it(
       await explainedOnPage(admin, organisationId, SHIFT),
     );
 
-    // 3. Who may change a shift, and what may Mika do? The answers are the
-    //    grants of the Access page.
     const holders = await agent.ask(fixture, admin, {
       question: "シフトを変更する権限があるのはだれですか？",
       tool: "access_read",
@@ -153,7 +138,6 @@ it(
       await capabilitiesOnPage(owner, ["operator"], "mika"),
     );
 
-    // 4. The owner switches it off for everybody.
     await enableCapability(organisationId, owner.session, SHIFT, "disabled");
     const off = await why(
       "ミカさんのシフト変更がまた拒否されました。理由は何ですか？",
@@ -165,7 +149,6 @@ it(
       missing: ["switched_off"],
     });
 
-    // 5. Who works here, and who is invited? The members are those of the page.
     const team = await agent.ask(fixture, admin, {
       question: "この店のスタッフはだれですか？健太さんは招待を受けましたか？",
       tool: "members_read",
@@ -190,7 +173,6 @@ it(
         .map(({ personId, role }) => ({ personId, role })),
     );
 
-    // 6. The setup, the limits of one run, and the agent of the morning.
     const shop = await agent.ask(fixture, admin, {
       question: "Which plan is our organisation on, and is the setup finished?",
       tool: "organisation_read",
@@ -214,7 +196,6 @@ it(
           .map(({ step, kind }) => ({ step, state: kind })),
       },
     });
-    // A new shop that nobody checked yet: the read says so and checks nothing.
     const newShop = {
       ...outsider,
       organisationId: await commerceWorkspace(outsider, "New bakery"),
@@ -293,8 +274,6 @@ it(
       },
     });
 
-    // 7. The settings of the person who asks, and the number on a page after a
-    //    connection failed. Nobody else has these settings.
     const patched = await exports.default.fetch(
       "https://localhost/v1/control/user/preferences/appearance",
       {
@@ -358,8 +337,6 @@ it(
       ).status,
     ).toBe(404);
 
-    // 8. An unknown id is missing. A viewer reads the reason about themselves
-    //    on the page, and a person outside the shop reads nothing.
     const missing = await Promise.all([
       readOnPage(admin, "agent.read", { agentId: "agent_unknown" }),
       readOnPage(admin, "access.read", { search: null, personId: "person_x" }),
@@ -420,7 +397,6 @@ it(
   },
 );
 
-/** The answer that the Access page gets for the person who asks. */
 async function explainedOnPage(
   person: Member,
   organisationId: string,
@@ -466,7 +442,6 @@ async function explainedOnPage(
   return { answer: kind, reason, nextStep: remediation };
 }
 
-/** The capabilities that the Access page gives to a role or to a person. */
 async function capabilitiesOnPage(
   person: Member,
   roles: readonly string[],
@@ -497,7 +472,6 @@ function capabilityIds(view: unknown): readonly string[] {
     .sort();
 }
 
-/** The stored settings of a person: a read must not store the defaults. */
 async function preferenceRows({ userId }: Member): Promise<number> {
   const row = await env.DB.prepare(
     "SELECT COUNT(*) AS count FROM user_preferences WHERE user_id = ?",
@@ -507,7 +481,6 @@ async function preferenceRows({ userId }: Member): Promise<number> {
   return row?.count ?? -1;
 }
 
-/** The rows of the shop in the tables that these pages can write. */
 async function rowCounts(organisationId: string) {
   const tables = [
     "access_grant",

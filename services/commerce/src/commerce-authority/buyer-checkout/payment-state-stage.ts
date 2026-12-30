@@ -36,7 +36,6 @@ import type {
   WithoutOrderRecovery,
 } from "./types.ts";
 
-/** The state of a buyer's payment; the route adds the order recovery token. */
 export type BuyerCheckoutPayment =
   | Exclude<CommerceBuyerCheckoutPaymentV1, Readonly<{ state: "placed" }>>
   | WithoutOrderRecovery<
@@ -48,11 +47,6 @@ type BuyerPaymentRefresh = Readonly<{
   payment: BuyerCheckoutPayment;
 }>;
 
-/**
- * Stage 10 of a buyer checkout (Plan 98): what the payment frame reads. It
- * names each state of the checkout, so a reload, a second tab and a buyer who
- * comes back after a webhook read the same thing.
- */
 export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
   async readBuyerCheckoutPayment(
     claims: BuyerCheckoutProfileClaims,
@@ -131,13 +125,6 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
     };
   }
 
-  /**
-   * Asks the provider about the payment that the checkout waits for, as its
-   * webhook would. A captured payment places the order. A payment that can
-   * bring no money any more ends as a change of method does, so the buyer can
-   * pay another way. A card that the provider refused changes nothing: the
-   * same payment takes the next card.
-   */
   async refreshBuyerPayment(
     input: Readonly<{
       claims: BuyerCheckoutProfileClaims;
@@ -172,9 +159,6 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
       case "declined":
         if (settled.provider.reason === PAYMENT_METHOD_REQUIRED)
           return answered("no_payment");
-        // The provider says that the payment can bring no money any more. A
-        // cancelled one is the buyer's own change, or one whose answer was
-        // lost, so it does not count as a failed payment.
         return this.endOpenPayment(
           claims.merchantId,
           paymentAttemptId,
@@ -187,7 +171,6 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
     }
   }
 
-  // The checkout of this buyer's session on this storefront.
   #ownCheckout(
     claims: BuyerCheckoutProfileClaims,
     checkoutId: string,
@@ -234,7 +217,6 @@ export abstract class BuyerPaymentStateStage extends BuyerMethodChangeStage {
   }
 }
 
-/** What makes the amount due of the line totals of a quote. */
 function quoteCharges(
   quote: CheckoutQuoteSnapshot,
 ): CommerceBuyerCheckoutPaymentV1["charges"] {
@@ -243,7 +225,6 @@ function quoteCharges(
   const charges = [
     {
       kind: "tax" as const,
-      // The listed prices can include the tax.
       amountMinor: totals.taxIncluded === true ? 0 : totals.tax.amountMinor,
     },
     { kind: "shipping" as const, amountMinor: totals.shipping.amountMinor },

@@ -1,14 +1,3 @@
-// Plan 111 phase 3: the room of the Recipes page. The owner and a cook
-// (operator) have the recipes open, and a viewer reads them; a person of
-// another shop gets no socket. Each sees the others' chips, the recipe and
-// the cell that each selected, and the pointer over a cell; the viewer joins
-// with read access. Each new revision of a recipe, from the Recipes page or
-// from a save of Costs & margins, tells each open page the recipe and the
-// person who saved it, and nothing of the recipe; a refused save tells
-// nothing. The page itself never loads a revision under a typed draft (the
-// browser journey proves that). The room stores nothing: an open and a
-// close change no row but the sweep row of the Actor, and the next sweep
-// deletes that row.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
@@ -77,7 +66,6 @@ it(
       `recipe-room-stranger-${crypto.randomUUID()}`,
     );
     const organisationId = await commerceWorkspace(owner, "Recipe room");
-    // The Organisation actor holds its record, as each shop's actor does.
     const stub = await requireActiveOrganisationActor({
       env,
       organisationId: organisationIdOf(organisationId),
@@ -123,12 +111,9 @@ it(
 
     const url = `https://localhost/v1/control/organisations/${organisationId}/commerce/recipes/socket?${COLLABORATION_POINTER_ANCHOR_QUERY}=1`;
 
-    // 1. A person of another shop gets no socket.
     const refused = await socketStatus(url, stranger.session);
     expect(refused).not.toBe(101);
 
-    // 2. The owner, the cook and the viewer open the page and see each other.
-    //    The viewer joins with read access.
     const meter = new WriteMeter();
     const pages: RecipePage[] = [];
     const opened = await meter.during(async () => {
@@ -149,8 +134,6 @@ it(
       "read",
     ]);
 
-    // 3. The cook opens the recipe and selects a quantity; the owner points
-    //    at the same cell. Each sees the other's place; no row changes.
     const presence = await meter.during(async () => {
       cookOn.select({ sheet: recipe.recipeId, cellKey: cell });
       ownerOn.point(0.4, 0.5, cell);
@@ -166,8 +149,6 @@ it(
     });
     expect(changedRows(presence)).toEqual({});
 
-    // 4. The owner saves a new revision on the Recipes page: each open page
-    //    hears the recipe and the owner, and nothing more.
     const saveMore = (person: Person, more: number) =>
       operate(
         { organisationId },
@@ -203,16 +184,12 @@ it(
     for (const page of pages)
       await expect.poll(() => page.events).toEqual([fromRecipes]);
 
-    // 5. The cook saves an edit of the revision before: the save is refused,
-    //    and the refusal tells nobody.
     const late = await saveMore(cook, 3);
     expect(late).toMatchObject({
       status: 409,
       body: { error: "recipe_changed" },
     });
 
-    // 6. The cook changes a quantity of the recipe in Costs & margins: the
-    //    new revision tells each page too, with the cook as its saver.
     const afterEdit = await readRecipes(organisationId, owner);
     const current = afterEdit.recipes.find(
       (candidate) => candidate.recipeId === recipe.recipeId,
@@ -250,15 +227,12 @@ it(
     };
     for (const page of pages)
       await expect.poll(() => page.events).toEqual([fromRecipes, byCook]);
-    // The refused save of step 5 sent no frame of its own.
     expect(viewerOn.events).toHaveLength(2);
 
-    // No frame of the room carries the name of a recipe or of an item.
     const frames = pages.flatMap((page) => page.frames).join("\n");
     expect(frames).not.toContain(recipe.name);
     expect(frames).not.toContain(`"amount"`);
 
-    // 7. Each page closes; the next sweep deletes the sweep row.
     for (const page of pages) await closeSocket(page.socket);
     await runInDurableObject(stub, dueSocketSweepNow);
     await runArmedAlarm(stub);
@@ -276,9 +250,6 @@ it(
       lateSave: late.status,
       eventsToViewer: viewerOn.events,
     };
-    // Each open writes the sweep row and sets the alarm of the sweep: at
-    // most two changes for each of the three pages, in the Actor alone. (An
-    // open whose sweep time is already armed sets no alarm again.)
     expect(Object.keys(evidence.rowsOfOpen)).toEqual(["rows ORGANISATION"]);
     expect(evidence.rowsOfOpen["rows ORGANISATION"]).toBeLessThanOrEqual(3 * 2);
     Object.assign(task.meta, { recipeSheetRoom: evidence });
@@ -290,7 +261,6 @@ it(
   },
 );
 
-/** A member of the shop with `role`. */
 async function grant(
   organisationId: string,
   person: Person,

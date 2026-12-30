@@ -36,8 +36,6 @@ export async function loadRobotVisual(
   return visual;
 }
 
-// The CAD export has one mesh per link. Paint the existing end faces in
-// link-local metres so the finishes move with the six verified joint frames.
 function finishFairinoLink(node: THREE.Object3D): void {
   if (
     !(node instanceof THREE.Mesh) ||
@@ -48,7 +46,6 @@ function finishFairinoLink(node: THREE.Object3D): void {
   const bounds = geometry.boundingBox;
   if (bounds === null) return;
   const position = geometry.getAttribute("position");
-  // A narrow texture keeps the paint edges sharp across long CAD triangles.
   const link = node.parent?.name.split("__").pop();
   const axis = link === "wrist1_link" || link === "wrist2_link" ? "z" : "y";
   const low = bounds.min[axis];

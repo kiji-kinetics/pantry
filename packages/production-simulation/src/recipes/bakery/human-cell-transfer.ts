@@ -5,8 +5,6 @@ import { validateProductionMaterial } from "./production-material.ts";
 import type { CompletedAttempt } from "./workcell-attempt.ts";
 import { compileWorkcellInput, type WorkcellInput } from "./workcell-input.ts";
 
-// This bounded rehearsal transfers custody between independent model frames.
-// Each placement is assumed; no native integration state crosses the boundary.
 export const HUMAN_CELL_TRANSFER = Object.freeze({
   id: "cold-rack-1-to-source-2",
   evidence: "assumed-simulation",

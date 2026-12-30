@@ -102,7 +102,6 @@ export async function handleProjectAccessRoute(
     route.projectIdRaw,
     command,
   );
-  // Project membership decides who sees its shared conversations.
   if (result.kind === "accepted")
     signalChat(execution.value, { kind: "organisation" });
   return controlJson(result, result.kind === "accepted" ? 200 : 409);

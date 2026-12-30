@@ -565,7 +565,6 @@ async function compactionGoalJourney(context: TestContext): Promise<void> {
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(4);
   expect(provider.calls).toBe(4);
   expect(provider.summaries).toBe(1);
-  // The answer streams into the message, so its text grows after it shows.
   await expect
     .poll(() => slack.messages[3]?.text?.trim(), { timeout: 15_000 })
     .toBe("Accepted bakery evidence. ".repeat(5000).trim());

@@ -10,19 +10,15 @@ import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-/** The Order ahead panel's calls to the Platform (Plan 104). */
-
 export type OrderAheadPolicy = CommercePickupAheadPolicyV1;
 
 export type OrderAheadSettings = Readonly<{
   revision: number;
   policy: OrderAheadPolicy;
-  /** Null: the menu has no serving hours. */
   timeZone: string | null;
   paused: boolean;
 }>;
 
-/** The settings that an admin saves, or the pause that staff set and end. */
 export type OrderAheadChange =
   | (Readonly<{ expectedRevision: number }> &
       Pick<
@@ -65,11 +61,6 @@ export async function readOrderAheadSettings(
   );
 }
 
-/**
- * Saves the settings through the operation `order_ahead.set`, or sets and
- * ends the pause of today through `order_ahead.pause` (FND-12). The panel
- * reads the settings again after each change.
- */
 export async function changeOrderAheadSettings(
   organisationId: string,
   change: OrderAheadChange,
@@ -91,8 +82,6 @@ export async function changeOrderAheadSettings(
       state: change.state,
       daysAhead: change.daysAhead,
       slotMinutes: change.slotMinutes,
-      // The operation names "no limit" and "never" with a value, because
-      // null in its input is a field that does not change.
       slotCapacity: change.slotCapacity ?? 0,
       cutoff: change.cutoff ?? "none",
       expectedRevision: change.expectedRevision,
@@ -101,11 +90,6 @@ export async function changeOrderAheadSettings(
   );
 }
 
-/**
- * A refused change. `code` is `forbidden` for a person without the role, else
- * the code of the Platform. `message` is the text that the answer gives for a
- * person, as the example shop does. Null: the change got no answer.
- */
 export function orderAheadRefusal(
   error: unknown,
 ): Readonly<{ code: string | null; message: string | null }> | null {

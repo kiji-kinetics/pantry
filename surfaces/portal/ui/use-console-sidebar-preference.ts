@@ -2,7 +2,6 @@ import { moveStoredValue } from "@kiji-kinetics/std";
 import React from "react";
 
 const CONSOLE_SIDEBAR_STORAGE_KEY = "pantry:sidebar-expanded";
-// The key before the product names changed; its value moves one time.
 const RENAMED_CONSOLE_SIDEBAR_STORAGE_KEY = "pantry:cafeos:sidebar-expanded";
 
 type ConsoleSidebarPreference = {

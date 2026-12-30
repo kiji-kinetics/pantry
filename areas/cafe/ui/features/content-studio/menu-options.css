@@ -1,7 +1,3 @@
-/* The options of the menu draft (Plan 108): one framed list after the
-   sections. A group row has its name, "Choose up to", "Required" and Remove;
-   its options follow, set in, with a name and a price change. */
-
 .menu-options {
   display: grid;
   gap: 12px;
@@ -49,7 +45,6 @@
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 
-/* A group after another group starts with a full line; its options do not. */
 .menu-option-add-row + .menu-option-group-row {
   border-top: 1px solid var(--border);
 }
@@ -106,7 +101,6 @@
   text-align: end;
 }
 
-/* The Options field of an item sits under its section field. */
 .content-studio-menu-item:has(.menu-item-options) .content-studio-menu-placement {
   grid-area: 1 / 4;
 }
@@ -121,7 +115,6 @@
   min-width: 0;
 }
 
-/* Phase 3: the stock changes of an option, set in under it. */
 .menu-option-stock-row,
 .menu-option-stock-add-row {
   display: grid;
@@ -168,7 +161,6 @@
   }
 }
 
-/* The option prices that a publication changed, under its status line. */
 .content-studio-price-changes {
   grid-column: 1 / -1;
   color: var(--ink-2);

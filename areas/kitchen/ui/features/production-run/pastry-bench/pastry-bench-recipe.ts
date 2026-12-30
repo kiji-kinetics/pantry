@@ -1,7 +1,3 @@
-// The settings of a pastry bench recipe. They are data only, so that the
-// Simulator page state can name a prepared recipe without the browser worker
-// of pastry-bench-model.ts.
-
 import type { PieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
 
 export type PastryBenchFaultCheck = "none" | "unfloured-bench";

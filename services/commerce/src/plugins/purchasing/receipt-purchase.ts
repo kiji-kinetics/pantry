@@ -6,12 +6,6 @@ import { checkInventoryRevision } from "../../commerce-authority/inventory.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import { readPurchaseRequest, receivedForRequest } from "./purchase-request.ts";
 
-/**
- * A receipt that names a purchase request must match its item and place,
- * and the request must still wait for stock. Whether it waits comes from the
- * receipts that already name it, not from its status, so a second receipt
- * before the reconciler runs sees the first.
- */
 export function checkReceiptPurchase(
   database: CommerceDatabase,
   command: ReceiveCommerceInventoryV3,

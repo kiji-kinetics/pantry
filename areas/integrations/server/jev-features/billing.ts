@@ -3,11 +3,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { JevPaymentAccount } from "./paid-use";
 
-/**
- * What Jev gives to billing (`jev-billing-port.ts` of the billing area): the
- * Organisation Actor keeps the payment state for its admission of paid use,
- * and is the record of the Jev use.
- */
 export async function syncJevPayment(
   input: Readonly<{
     env: Env;
@@ -24,7 +19,6 @@ export async function syncJevPayment(
   if (!synced.ok) throw new Error(synced.error.code);
 }
 
-/** The free and paid Jev use of the month. */
 export async function readJevUseOfMonth(
   input: Readonly<{ env: Env; organisationId: OrganisationId; now: number }>,
 ) {

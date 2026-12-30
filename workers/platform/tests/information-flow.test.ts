@@ -48,12 +48,10 @@ const workflowAuthority: Variant<RequestAuthority, "workflow"> = {
   workflowRevision: 1,
 };
 
-/** The organisation's current policy, with no capability rules. */
 const NO_ORGANISATION_RULES = organisationAuthzFromPolicy(
   defaultDenyPolicy({ now: 0 }),
 );
 
-/** The organisation's current policy, which sends refunds for approval. */
 const REFUND_APPROVAL_RULES = organisationAuthzFromPolicy({
   ...defaultDenyPolicy({ now: 0 }),
   authz: {

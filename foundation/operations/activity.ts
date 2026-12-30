@@ -8,22 +8,6 @@ import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OperationSubject } from "./operation";
 
-/**
- * The activity of an Organisation (FND-12): the table `activity` of the
- * regional D1. One line is one change that a person, an agent or a workflow
- * asked for: an operation, or an agent tool call that is not a read. A line
- * holds names of the operation list and the tool list, a status, ids and
- * times. It holds no text of a person, of a model or of a record, so a new
- * column must not either (FND-07).
- */
-
-/**
- * - `unknown`: the step started and no outcome is recorded, so the change
- *   possibly happened.
- * - `done`: the change happened.
- * - `staged`: a person or a time must come first.
- * - `failed`: nothing changed.
- */
 export const ACTIVITY_STATUSES = [
   "unknown",
   "done",
@@ -32,7 +16,6 @@ export const ACTIVITY_STATUSES = [
 ] as const;
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
 
-/** The effects of a tool that is not a read, as `ToolEffect` names them. */
 const ACTIVITY_EFFECTS = [
   "receipt",
   "proposal",
@@ -42,7 +25,6 @@ const ACTIVITY_EFFECTS = [
 ] as const;
 export type ActivityEffect = (typeof ACTIVITY_EFFECTS)[number];
 
-/** What the id of a reference names, for a later read. */
 export const ACTIVITY_REFERENCE_KINDS = [
   "receipt",
   "commerce_action",
@@ -60,32 +42,25 @@ export type ActivityReference = Readonly<{
 export type ActivityOutcome = Readonly<{
   status: ActivityStatus;
   reference: ActivityReference | null;
-  /** The record that the change made, when only the outcome names it. */
   subject?: OperationSubject;
 }>;
 
-/** How the change was asked for. */
 const ACTIVITY_CALLERS = ["page", "voice", "agent", "workflow"] as const;
 export type ActivityCaller = (typeof ACTIVITY_CALLERS)[number];
 
-/** The turn of an agent that made the call. */
 export type ActivityTurn = Readonly<{
   caseId: string;
   sessionId: string;
   turnId: string;
   callId: string;
-  /** The Code Mode execution of a call that a script made. */
   executionId: string | null;
 }>;
 
 type ActivityStart = Readonly<{
   scope: OrganisationExecutionScope;
-  /** The same call gives the same key, so it writes one line. */
   key: readonly string[];
   caller: ActivityCaller;
-  /** The person who acts, or for whom the agent acts. */
   personId: string | null;
-  /** The reader of the line under the rule of the Case journal. */
   readerKey: string;
   what:
     | Readonly<{ kind: "tool"; tool: string; effect: ActivityEffect }>
@@ -93,7 +68,6 @@ type ActivityStart = Readonly<{
         kind: "operation";
         operation: string;
         subject: OperationSubject;
-        /** The lowest role that may read the subject, and so the line. */
         readRole: ControlRole;
       }>;
   turn: ActivityTurn | null;
@@ -103,7 +77,6 @@ export type ActivityLine = Readonly<{
   activityId: string;
   caller: ActivityCaller;
   personId: string | null;
-  /** The operation or the tool of the line. */
   operation: string | null;
   tool: string | null;
   effect: ActivityEffect | null;
@@ -115,13 +88,9 @@ export type ActivityLine = Readonly<{
   settledAt: number | null;
 }>;
 
-/** The most lines that one read returns. */
 const ACTIVITY_READ_LIMIT = 50;
-/** The lines that each step of a Portal chat gets of its own chat. */
 export const ACTIVITY_PROMPT_LINES = 20;
-/** A line stays this long after its step started. */
 export const ACTIVITY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
-/** One daily pass deletes at most this many lines of one Organisation. */
 const ACTIVITY_DELETE_PAGE = 1_000;
 
 const COLUMNS = `activity_id AS activityId, caller, person_id AS personId,
@@ -130,12 +99,10 @@ const COLUMNS = `activity_id AS activityId, caller, person_id AS personId,
   session_id AS sessionId, turn_id AS turnId, call_id AS callId,
   execution_id AS executionId, started_at AS startedAt, settled_at AS settledAt`;
 
-/** The reader key of the lines that a turn of this authority writes and reads. */
 export function activityReaderKey(authority: RequestAuthority): string {
   return encodeContextVisibility(sourceReaderForAuthority(authority));
 }
 
-/** The reader of the lines that a person writes on a page: that person. */
 export function personReaderKey(personId: PersonId): string {
   return encodeContextVisibility({ kind: "person", personId });
 }
@@ -144,11 +111,6 @@ export async function activityIdOf(key: readonly string[]): Promise<string> {
   return `act_${(await sha256Hex(JSON.stringify(key))).slice(0, 32)}`;
 }
 
-/**
- * Writes the line of a step that starts, with the status `unknown`, and
- * returns the function that writes its outcome. A step that runs again after
- * a lost process has the same id: the first line stays.
- */
 export async function beginActivity(
   start: ActivityStart,
   now: () => number = Date.now,
@@ -166,7 +128,6 @@ export async function beginActivity(
   };
 }
 
-/** Writes the line of a step whose outcome is known, in one statement. */
 export async function recordActivity(
   start: ActivityStart,
   status: Exclude<ActivityStatus, "unknown">,
@@ -175,7 +136,6 @@ export async function recordActivity(
   await insertActivity(start, status, now);
 }
 
-/** A step that is there already keeps its line. */
 async function insertActivity(
   start: ActivityStart,
   status: ActivityStatus,
@@ -227,11 +187,6 @@ async function insertActivity(
   return activityId;
 }
 
-/**
- * Writes the outcome of a line. A line that says `done` keeps it: a step that
- * runs again and fails does not undo the first outcome. A line that says
- * `staged` changes when its decision ends.
- */
 export async function settleActivity(
   scope: OrganisationExecutionScope,
   activityId: string,
@@ -272,7 +227,6 @@ export async function settleActivity(
 
 const ROLE_ORDER = ["viewer", "operator", "admin", "owner"] as const;
 
-/** The roles whose records a person with this role may read. */
 function readableRoles(role: ControlRole): readonly ControlRole[] {
   return ROLE_ORDER.slice(0, ROLE_ORDER.indexOf(role) + 1);
 }
@@ -280,31 +234,20 @@ function readableRoles(role: ControlRole): readonly ControlRole[] {
 type ActivityFilter = Readonly<{
   db: OrganisationDatabase;
   organisationId: OrganisationId;
-  /** The reader of the turn that asks. */
   readerKey: string;
-  /**
-   * Also the lines of other people and agents whose subject this role may
-   * read. Null: only the lines of the reader itself.
-   */
   role: ControlRole | null;
-  /** Only the lines of this Case. Null: each Case, and the pages. */
   caseId: string | null;
   status?: ActivityStatus | null;
-  /** An activity id, or the id of a reference. */
   id?: string | null;
-  /** Only the lines of one record. */
   subject?: OperationSubject | null;
   personId?: string | null;
   since?: number | null;
   until?: number | null;
-  /** False leaves out the commands to a page, which save nothing. */
   pageCommands?: boolean;
-  /** Leaves out the lines that this Session wrote. */
   exceptSessionId?: string | null;
   limit: number;
 }>;
 
-/** The lines that the reader may see, newest first. It writes nothing. */
 export async function listActivity(
   filter: ActivityFilter,
 ): Promise<readonly ActivityLine[]> {
@@ -352,7 +295,6 @@ export async function listActivity(
   });
 }
 
-/** The statement that deletes the lines of one Case, for the erase of a chat. */
 export function deleteCaseActivityStatement(
   db: OrganisationDatabase,
   organisationId: string,
@@ -363,11 +305,6 @@ export function deleteCaseActivityStatement(
     .bind(organisationId, caseId);
 }
 
-/**
- * Deletes the lines of the Organisation that are older than 90 days, oldest
- * first. The daily pass of the Organisation calls it. With no line that old,
- * it reads an index and writes nothing.
- */
 export async function deleteOldActivity(
   input: Readonly<{
     db: OrganisationDatabase;

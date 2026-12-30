@@ -1,7 +1,3 @@
-// The facts of a business year that the books do not hold (Plan 113 phase
-// 4): the interim tax that the shop declared, a bad debt, the business class
-// of the simplified method. A person types them for the tax returns. Books
-// owns `books_year_facts`; a year with no row has the defaults.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { canonicalJson } from "@kiji-kinetics/std";
@@ -13,7 +9,6 @@ import {
 
 type StoredFacts = Readonly<{
   facts: BooksYearFacts;
-  /** Null for a year with no stored facts. */
   updatedAt: number | null;
 }>;
 
@@ -35,7 +30,6 @@ export async function readYearFacts(
   };
 }
 
-/** Stores the facts of a year. The same facts again write nothing. */
 export async function writeYearFacts(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -49,7 +43,6 @@ export async function writeYearFacts(
   const before = await readYearFacts(db, input.organisationId, input.year);
   const same = canonicalJson(before.facts) === canonicalJson(input.facts);
   if (same && before.updatedAt !== null) return before;
-  // The defaults of a year with no row need no row either.
   if (same) return before;
   await db
     .prepare(

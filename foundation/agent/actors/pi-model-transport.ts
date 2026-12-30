@@ -35,22 +35,6 @@ type PiModelRouteInput = Pick<
   "model" | "modelTokenAllowance" | "modelRouteLease"
 >;
 
-/**
- * The OpenRouter models that Pantry's paid route runs, with the name that
- * Portal shows (spec FND-04). Production runs PLATFORM_DEFAULT_PI_MODEL;
- * `PANTRY_PLATFORM_PI_MODEL` selects a cheaper one for tests that call
- * OpenRouter. An earlier default stays here while a Session can pin it: an
- * unfinished turn restores only on a model that has an adapter.
- *
- * `retention` says which OpenRouter endpoints may serve the model. Every
- * request refuses an endpoint that trains on prompts. `zero` also sets
- * OpenRouter's `zdr`: only an endpoint that keeps no prompt after the
- * answer serves it, or one with Google's Safety Retention, which keeps only
- * the prompts that a safety check flags, for abuse checks. The Gmail
- * reviews of the paid route name these terms, so they take only a `zero`
- * model (`mail-inbox/gmail-model-reviews.ts`). `provider` keeps
- * the endpoint's own retention: Qwen3.7 Flash has no zero-retention endpoint.
- */
 const PLATFORM_PI_MODEL_TABLE = {
   "google/gemini-4-hydrogen": { name: "Gemini 4 Hydrogen", retention: "zero" },
   "@cf/google/gemma-4-26b-a4b-it": { name: "Gemma 4 26B", retention: "zero" },
@@ -66,7 +50,6 @@ const PLATFORM_PI_MODEL_TABLE = {
 >;
 type PlatformPiModelTable = typeof PLATFORM_PI_MODEL_TABLE;
 export type PlatformPiModel = keyof PlatformPiModelTable;
-/** A paid-route model whose every request goes to a zero-retention endpoint. */
 export type ZeroRetentionPlatformPiModel = {
   [
     Model in PlatformPiModel
@@ -86,7 +69,6 @@ export function platformPiModelName(model: PlatformPiModel): string {
   return PLATFORM_PI_MODEL_TABLE[model].name;
 }
 
-/** The OpenRouter provider preferences of every request for one model. */
 function platformPiModelRouting(
   model: PlatformPiModel,
 ): NonNullable<Model<"openai-completions">["compat"]>["openRouterRouting"] {
@@ -125,10 +107,6 @@ type OrganisationAnthropicLease = Variant<
   "organisation_anthropic_api_key" | "organisation_claude_oauth"
 >;
 
-/**
- * Each route except OpenRouter calls the provider directly, with the
- * lease's `providerFetch`: through the model exit Worker (Plan 73).
- */
 export type PiInferenceRoute =
   | {
       readonly kind: "google-vertex";
@@ -165,7 +143,6 @@ export type PiInferenceRoute =
       resolveModelApiKey(): Promise<string>;
     }
   | {
-      /** The Gemini API with the organisation's own key (spec FND-04). */
       readonly kind: "google";
       readonly model: Model<"google-generative-ai">;
       readonly provider: Provider<"google-generative-ai">;
@@ -173,7 +150,6 @@ export type PiInferenceRoute =
       resolveModelApiKey(): Promise<string>;
     }
   | {
-      /** The organisation's ChatGPT subscription through pi-ai's legacy Codex provider. */
       readonly kind: "openai-codex";
       readonly model: Model<"openai-codex-responses">;
       readonly provider: Provider<"openai-codex-responses">;
@@ -182,12 +158,6 @@ export type PiInferenceRoute =
       observeResponse: OrganisationChatGptSubscriptionLease["observeResponse"];
     }
   | {
-      /**
-       * The organisation's ChatGPT subscription through "Sign in with
-       * ChatGPT" (Plan 74B): pi-ai's OpenAI provider on api.openai.com, with
-       * the user access token as the key. pi-ai leaves out the request
-       * fields that this route refuses when the key is not an `sk-` key.
-       */
       readonly kind: "openai-chatgpt";
       readonly model: Model<"openai-responses">;
       readonly provider: Provider<"openai-responses">;
@@ -445,8 +415,6 @@ function resolvePiGoogleRoute(
     ok: true,
     value: {
       kind: "google",
-      // Each Gemini 4 model takes 1,048,576 tokens. Pantry keeps the window
-      // of its other routes, which the model menu shows.
       model: {
         ...model,
         contextWindow: Math.min(model.contextWindow, PI_CONTEXT_WINDOW),
@@ -571,23 +539,11 @@ function createPiOpenRouterModel(
   };
 }
 
-/**
- * What the provider answered to one model request. `errorStatus` becomes
- * true when each HTTP answer had an error status (4xx or 5xx). The status
- * comes before any body, so the provider generated no tokens: an error
- * answer counts as zero tokens (Refactor 15). It stays null when no answer
- * arrived, and false when an answer started a stream that failed later.
- * `status` is the HTTP status of the last answer, or null before one.
- */
 export type PiModelResponse = {
   errorStatus: boolean | null;
   status: number | null;
 };
 
-/**
- * The caller reads the API key first: a failed key read sends no request,
- * so it is no model call.
- */
 export async function dispatchPiModel(input: {
   readonly route: PiInferenceRoute;
   readonly apiKey: string;
@@ -669,7 +625,6 @@ function streamPiProvider(
         },
       );
     case "openrouter":
-      // OpenRouter is reached from the Worker itself, not the model exit.
       return inferenceRoute.provider.streamSimple(
         inferenceRoute.model,
         context,
@@ -679,7 +634,6 @@ function streamPiProvider(
           inferenceRoute.model,
         ),
       );
-    // Each provider takes only its own model type, so each API has a case.
     case "openai":
     case "openai-chatgpt":
       return inferenceRoute.provider.streamSimple(
@@ -712,9 +666,6 @@ function streamPiProvider(
         ),
       );
     case "openai-codex":
-      // The Session id is the prompt cache key. SSE: the Session holds no
-      // socket between model requests, and pi-ai's WebSocket transport
-      // would not use the exit Worker's fetch.
       return inferenceRoute.provider.streamSimple(
         inferenceRoute.model,
         context,
@@ -729,12 +680,6 @@ function streamPiProvider(
   }
 }
 
-/**
- * pi-ai reports only a 2xx answer to `onResponse`: the OpenAI and Anthropic
- * SDKs throw on a refusal first. This fetch reports every answer, so a
- * request with an error status counts as zero tokens, and the ChatGPT
- * sign-in sees a rejected token.
- */
 function reportingStreamOptions(
   streamOptions: SimpleStreamOptions,
   providerFetch: typeof fetch,

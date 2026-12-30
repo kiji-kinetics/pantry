@@ -17,7 +17,6 @@ export type StationCellIdentity = Readonly<{
   controllerSourceHash: ScenarioCell["controllerSourceHash"];
 }>;
 
-/** The 2 ms persistent native cell entry shared by station recipes. */
 export function stationCellDefinition(cell: StationCellIdentity): ScenarioCell {
   return {
     id: cell.cellId,
@@ -29,7 +28,6 @@ export function stationCellDefinition(cell: StationCellIdentity): ScenarioCell {
   };
 }
 
-/** One single-task order workflow bound to a persistent station cell. */
 export function singleStationWorkflow(options: {
   workflow: ScenarioWorkflow["id"];
   revision: ScenarioWorkflow["revision"];

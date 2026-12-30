@@ -119,19 +119,13 @@ export type BuyerPickupCheckoutCommand = Readonly<{
   cartRevision: number;
   checkoutId: string;
   lines: readonly CommercePickupCheckoutLineV1[];
-  /** The buyer's discount codes and customer, for the discount evaluator. */
   discount?: CheckoutDiscountRequest;
-  /** The buyer's market; prices and the quote are in its currency. */
   marketId?: string;
-  /** Gift cards and store credit that pay after tax. */
   storedValue?: CheckoutStoredValueRequest;
-  /** The pickup time the buyer chose; the lead time applies without one. */
   pickupAt?: string;
-  /** The buyer's gift, which the design of the checkout page must offer. */
   orderDetails?: OrderDetails;
 }>;
 
-/** The furthest ahead that a buyer can choose a pickup time. */
 const PICKUP_AHEAD_LIMIT_MS = 60 * 24 * 60 * 60 * 1_000;
 
 export type BuyerShippingCheckoutCommand = Readonly<{
@@ -156,15 +150,10 @@ export type BuyerShippingCheckoutCommand = Readonly<{
   }>[];
   shippingServiceCode: string;
   shippingDestination: BuyerShippingDestinationAuthority;
-  /** The buyer's discount codes and customer, for the discount evaluator. */
   discount?: CheckoutDiscountRequest;
-  /** Gift cards and store credit that pay after tax, duty and shipping. */
   storedValue?: CheckoutStoredValueRequest;
-  /** The buyer's market, which must have a converted rate. */
   marketId?: string;
-  /** The delivery date and slot; without one, as soon as possible. */
   delivery?: DeliveryChoice;
-  /** The buyer's gift, which the design of the checkout page must offer. */
   orderDetails?: OrderDetails;
 }>;
 
@@ -194,18 +183,14 @@ type PickupCheckoutPlanningCommand =
 export type PickupCheckoutPlan = Readonly<{
   cart: Cart;
   checkout: Checkout;
-  /** The holds of this quote: new ones, and on a refresh the kept ones. */
   allocations: readonly InventoryAllocation[];
-  /** The holds of the lines that a refresh dropped. */
   releasedAllocations?: readonly InventoryAllocation[];
   positions: readonly CommerceInventoryPositionV1[];
-  /** Discount uses this checkout holds until it is paid or expires. */
   discountHolds?: Readonly<{
     holds: readonly DiscountHold[];
     customerId: string | null;
     expiresAt: string;
   }>;
-  /** Stored value this checkout holds until it is paid or expires. */
   storedValueHolds?: readonly CheckoutStoredValueTender[];
 }>;
 
@@ -213,7 +198,6 @@ export type InPersonCheckoutPlan = Readonly<{
   checkout: Checkout;
   allocations: readonly InventoryAllocation[];
   positions: readonly CommerceInventoryPositionV1[];
-  /** Discount uses this checkout holds until it is paid or expires. */
   discountHolds?: PickupCheckoutPlan["discountHolds"];
 }>;
 
@@ -236,13 +220,6 @@ type ShippingLinePlan = Readonly<{
   quoteLine: ShippingQuoteLine;
 }>;
 
-/**
- * A shipping quote's lines and totals as the buyer pays them: unchanged with
- * no market, or each unit price, discount, tax, duty and shipping amount
- * converted on its own at the market's rate, with the line totals and the
- * totals summed from the converted amounts. Undefined when a converted
- * discount is more than its line.
- */
 function marketShippingQuote(
   market: CommerceMarketV1 | undefined,
   lines: readonly CheckoutQuoteSnapshot["lines"][number][],
@@ -385,9 +362,6 @@ export function planShippingCheckout(
   );
   if (buyerContact === undefined)
     return checkoutPlanRejected("checkout.buyerContact");
-  // A market sells at its converted rate. The carrier, tax and duty quote
-  // in the shop currency, so a market with a price list has no rate for
-  // them and cannot sell here.
   const market =
     command.marketId === undefined
       ? undefined
@@ -472,8 +446,6 @@ export function planShippingCheckout(
     allocationIds: [],
     title: planned.title,
   });
-  // Discounts come off the lines before the shipping quote, so tax and duty
-  // are on what is paid.
   const discounted = discountStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: command.discount,
@@ -552,9 +524,6 @@ export function planShippingCheckout(
   if (total === undefined || shippingQuote.total.amountMinor !== total) {
     return checkoutPlanRejected("checkout.total");
   }
-  // The buyer pays in the market's currency: each price, discount and
-  // charge converted on its own, and the totals summed from them. The
-  // shipping quote keeps the shop currency.
   const paid = marketShippingQuote(
     market,
     discounted.value.lines,
@@ -650,7 +619,6 @@ export function planShippingCheckout(
       checkout,
       allocations,
       positions: [...nextPositions.values()],
-      // Always written, so that a refresh drops the holds it no longer uses.
       discountHolds: {
         holds: [
           ...discounted.value.holds,
@@ -664,7 +632,6 @@ export function planShippingCheckout(
   };
 }
 
-/** Free shipping uses its discount when the carrier asks for money. */
 function freeShippingHold(
   discountId: string | null,
   quote: ShippingQuoteSnapshot,
@@ -887,13 +854,6 @@ function shippingCartLine(
   };
 }
 
-/**
- * Plan a Checkout rung up at a terminal.
- *
- * There is no cart and no buyer session: the operator submits the basket in one
- * command. Pricing, tax, and inventory come from the same shared core the
- * online pickup path uses, so the two channels cannot drift.
- */
 export function planInPersonCheckout(
   database: CommerceDatabase,
   command: CreateCommerceInPersonCheckoutV1,
@@ -918,7 +878,6 @@ export function planInPersonCheckout(
   ) {
     return checkoutPlanRejected("pointOfSaleConfiguration.cashEnabled");
   }
-  // Provider-quoted tax has no local rate to apply at a counter.
   const tax = configuration.tax;
   if (tax.kind !== "percentage") {
     return checkoutPlanRejected("pointOfSaleConfiguration.tax");
@@ -958,13 +917,6 @@ export function planInPersonCheckout(
   };
 }
 
-/**
- * Price a counter basket against the counter's own published policy.
- *
- * Structurally this mirrors the online pickup quote, but every policy value —
- * currency, tax, quote lifetime, pickup lead time, and which items may be sold
- * at all — comes from the POS configuration rather than a storefront.
- */
 function planPointOfSaleQuote(
   database: CommerceDatabase,
   command: CreateCommerceInPersonCheckoutV1,
@@ -1003,9 +955,6 @@ function planPointOfSaleQuote(
   const catalogScope = pointOfSaleCatalogScope(configuration);
   let subtotal = 0;
   for (const line of command.lines) {
-    // The counter sells only what its published policy permits: either its
-    // explicit `supportedItems` list or the published menu named by
-    // `catalogScope`, up to the published per-line quantity ceiling.
     if (catalogScope.kind === "supported_items") {
       if (line.source.kind !== "catalog") {
         return checkoutPlanRejected("pointOfSaleConfiguration.supportedItems");
@@ -1060,9 +1009,6 @@ function planPointOfSaleQuote(
     checkoutLines.push(held.line);
   }
   const currency = configuration.currency;
-  // The counter runs the same stages as an online pickup (Plan 77 step 2):
-  // discounts, then tax on what is paid. A basket with no codes quotes as
-  // before.
   const discounted = discountAndTaxStage(database, command.merchantId, {
     checkoutId: command.checkoutId,
     request: {
@@ -1178,7 +1124,6 @@ export function planPickupCheckout(
     expiresAt,
     allocations,
   };
-  // A market sells this storefront's offers in its own currency.
   const marketId = "marketId" in command ? command.marketId : undefined;
   const market =
     marketId === undefined
@@ -1192,7 +1137,6 @@ export function planPickupCheckout(
       !pluginActive(database, command.merchantId, "markets"))
   )
     return checkoutPlanRejected("checkout.market");
-  // The buyer's own pickup time; the menu of each line must serve then.
   const chosen = "pickupAt" in command ? command.pickupAt : undefined;
   let currency: string | undefined;
   let shopCurrency: string | undefined;
@@ -1284,7 +1228,6 @@ export function planPickupCheckout(
   if (earliest === undefined) {
     return checkoutPlanRejected("checkout.policy");
   }
-  // A chosen pickup time is at least the lead time and at most 60 days ahead.
   if (
     chosen !== undefined &&
     (Date.parse(chosen) < Date.parse(earliest) ||
@@ -1292,7 +1235,6 @@ export function planPickupCheckout(
         Date.parse(command.requestedAt) + PICKUP_AHEAD_LIMIT_MS)
   )
     return checkoutPlanRejected("checkout.pickupAt");
-  // A shop that takes orders ahead has its own rule for the time (Plan 104).
   const verdict =
     chosen === undefined
       ? "unruled"
@@ -1383,7 +1325,6 @@ export function planPickupCheckout(
       checkout,
       allocations,
       positions: [...nextPositions.values()],
-      // Always written, so that a refresh drops the holds it no longer uses.
       discountHolds: {
         holds: discounted.value.holds,
         customerId: discounted.value.customerId,
@@ -1412,8 +1353,6 @@ function checkoutBuyerContact(
             merchantId,
             buyerAuthority.contactAuthority.checkoutId,
           );
-          // Contact is retained from an online checkout; a counter sale has
-          // none to retain.
           return retained === undefined
             ? undefined
             : checkoutOnlineSource(retained)?.buyerContact;
@@ -1432,7 +1371,6 @@ function checkoutBuyerContact(
   }
 }
 
-/** The quoted checkout of a buyer's cart, at the revision of its quote. */
 function quotedOnlineCheckout(
   command: PickupCheckoutPlanningCommand | BuyerShippingCheckoutCommand,
   buyerContact: CommerceProtectedBuyerContactV1,
@@ -1453,11 +1391,6 @@ function quotedOnlineCheckout(
   });
 }
 
-/**
- * The gift of a buyer checkout as its quote keeps it: nothing for an order
- * that is not a gift. `refused`: the checkout page of the shop does not offer
- * what the buyer asks for (the `gift` field of the design, Plan 190).
- */
 function offeredOrderDetails(
   configuration: CheckoutProfileConfiguration,
   details: OrderDetails | undefined,
@@ -1493,7 +1426,6 @@ export function resolveCheckoutSelection(
   locationId: string,
   now: string,
   menus: FoodServiceMenus | undefined,
-  /** The pickup time that the buyer chose; a menu must serve then. */
   servedAt?: string,
 ): CheckoutSelectionResult {
   if (selection.kind === "catalog") {
@@ -1557,7 +1489,6 @@ export function resolveCheckoutSelection(
       },
     };
   }
-  // A paused food service plugin sells no menu line.
   return menus === undefined ||
     !pluginActive(database, merchantId, "food_service")
     ? selectionRejected("checkout.menu")
@@ -1578,14 +1509,9 @@ type CheckoutLineHold = Readonly<{
   locationId: string;
   positions: Map<string, CommerceInventoryPositionV1>;
   expiresAt: string;
-  /** The stock holds of the quote; each line adds its own. */
   allocations: InventoryAllocation[];
 }>;
 
-/**
- * One line of a counter or pickup quote at its unit price, with the stock
- * that it holds. The subtotal grows by the line total.
- */
 function holdCheckoutLine(
   database: CommerceDatabase,
   command: Readonly<{

@@ -16,15 +16,8 @@ import {
 
 type AskMessages = RegisterMessages["sellOutAsks"];
 
-/** The one write key of the popover: one ask or one undo at a time. */
 const ASK = "ask";
 
-/**
- * Plan 106: a tap on a sold-out key opens this popover. One tap on
- * "Customer asked" records one customer who asked for the product, with no
- * customer data; Undo takes the ask back for 5 seconds. The count is the
- * asks of today in the shop's time zone.
- */
 export function SoldOutAskPopover(
   props: Readonly<{
     organisationId: string;
@@ -56,7 +49,6 @@ export function SoldOutAskPopover(
   );
 }
 
-/** The popup body. It mounts when the popover opens, so it reads then. */
 function AskPanel(
   props: Readonly<{
     organisationId: string;

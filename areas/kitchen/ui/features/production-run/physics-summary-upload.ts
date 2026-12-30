@@ -6,10 +6,6 @@ import type { ExecutionWorker } from "./execution-client";
 
 const uploadedByWorker = new WeakSet<ExecutionWorker>();
 
-/**
- * Best-effort upload of Step 4 physics operation summaries after a live
- * browser run completes (Refactor 16, step 10). Never blocks or fails the UI.
- */
 export async function uploadRunPhysicsSummaries(
   worker: ExecutionWorker,
   connection: SimulatorConnection,
@@ -31,7 +27,5 @@ export async function uploadRunPhysicsSummaries(
       { summaries },
       "Record physics summaries",
     );
-  } catch {
-    // Headless runs fall back to declared durations marked not_verified.
-  }
+  } catch {}
 }

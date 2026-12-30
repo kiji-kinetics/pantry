@@ -1,11 +1,8 @@
-// The binding of an Organisation to its books in the ledger engine (Plan 110).
-// Books owns `books_binding`; the books themselves live in the engine.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 export type BooksBinding = Readonly<{
   booksId: string;
-  /** D4: a receipt that a member adds posts by itself under this total. */
   receiptPostLimit: number;
 }>;
 
@@ -21,10 +18,6 @@ export async function readBooksBinding(
     .first<BooksBinding>();
 }
 
-/**
- * Sets the limit of D4. The same limit again writes nothing. Null when the
- * Organisation has no books; `changed` is false for the same limit.
- */
 export async function writeReceiptPostLimit(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -42,10 +35,6 @@ export async function writeReceiptPostLimit(
     : { binding, changed: (written.meta.changes ?? 0) > 0 };
 }
 
-/**
- * Names the books of an Organisation, one time. A second call keeps the
- * first books id and answers it, so two setups at once share one set of books.
- */
 export async function bindBooks(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -66,11 +55,6 @@ export async function bindBooks(
   return binding;
 }
 
-/**
- * The owner's answer after the archive (Plan 110 phase 4), when it counts:
- * the Organisation is archived and the answer came in this archive. An
- * answer of an earlier archive, before a restore, does not count.
- */
 export type BooksArchiveAnswer = Readonly<{
   archived: boolean;
   release: Readonly<{
@@ -108,10 +92,6 @@ export async function readArchiveAnswer(
   };
 }
 
-/**
- * Stores the owner's answer in an archived Organisation. An answer that
- * already counts in this archive stays, so a repeat writes nothing.
- */
 export async function writeArchiveAnswer(
   db: OrganisationDatabase,
   input: Readonly<{

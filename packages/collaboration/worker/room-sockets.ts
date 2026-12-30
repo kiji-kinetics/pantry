@@ -47,14 +47,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 import { socketSessionAccess } from "@kiji-kinetics/agent/actors/socket-session-access";
 
-/*
- * The sockets and the presence of one room in the Organisation actor
- * (FND-10, Plan 111): the open, the access checks, the pointer and the
- * selection of each person, the sweep and the end of the room. A room with a
- * shared document (`CollaborationRoom`) and a room of presence only
- * (`PresenceRoom`) both run on it.
- */
-
 export type CollaborationRoomKind =
   | "books"
   | "costs_sheet"
@@ -68,17 +60,11 @@ export type CollaborationRoomKind =
   | "workflow_canvas"
   | "workflow_draft";
 
-/** The room that a socket belongs to. The host reads it after a wake. */
 export type CollaborationSocketRoute = Readonly<{
   kind: CollaborationRoomKind;
   key: string;
 }>;
 
-/**
- * Everything the room knows about one participant. It lives in the socket's
- * attachment, so it survives while the Actor leaves memory. It holds the
- * control session's identity, never the browser's bearer token.
- */
 type RoomSocketAttachment<Selection> = Readonly<{
   route: CollaborationSocketRoute;
   sessionId: string;
@@ -91,19 +77,15 @@ type RoomSocketAttachment<Selection> = Readonly<{
   activeAt: number;
   pointer: CollaborationPointer | null;
   lastMessageAt: number;
-  /** The page of this socket reads a pointer with an anchor. */
   pointerAnchors: boolean;
-  /** The page of this socket reads the signals of its sync protocol. */
   signals: boolean;
 }>;
 
-/** What the page of a socket said at the open that it can read. */
 export type CollaborationSocketFeatures = Readonly<{
   pointerAnchors: boolean;
   signals: boolean;
 }>;
 
-/** The features that the query of a socket request names. */
 export function collaborationSocketFeatures(
   request: Request,
 ): CollaborationSocketFeatures {
@@ -114,7 +96,6 @@ export function collaborationSocketFeatures(
   };
 }
 
-/** What the Actor's socket handlers need from a room of any kind. */
 export interface CollaborationSocketRoom {
   receive(socket: WebSocket, data: string | ArrayBuffer): void;
   closed(socket: WebSocket): void;
@@ -126,11 +107,6 @@ type RoomPeer<Selection> = Readonly<{
   attachment: RoomSocketAttachment<Selection>;
 }>;
 
-/**
- * A socket's access, checked again now. `access_unavailable` means the check
- * could not run; the socket closes, and its client reconnects through the
- * open path, which checks access again before it syncs.
- */
 type RoomAccess = Result<
   "read" | "edit",
   Readonly<{ code: "access_revoked" | "access_unavailable" }>
@@ -144,14 +120,6 @@ export type CollaborationParticipantCheck = Readonly<{
 export type CollaborationParticipantAccess =
   "read" | "edit" | "refused" | "unavailable";
 
-/**
- * How long a presence refresh reuses a socket's last passed access check and
- * the Actor's last admitted scope. A moving pointer refreshes presence up to
- * 20 times a second; a live access check reads D1 twice for each peer, and a
- * live admission of the scope reads D1 twice more. A sync, an edit and its
- * broadcast, and the sweep always check live. A person whose access ends can
- * still see pointers and selections for up to this long, but no content.
- */
 export const PRESENCE_ACCESS_REUSE_MS = 10_000;
 
 type CheckedAccess = Readonly<{ access: "read" | "edit"; checkedAt: number }>;
@@ -160,7 +128,6 @@ type CheckedScope = Readonly<{
   checkedAt: number;
 }>;
 
-/** The failures that every room sends, in the codes of its protocol. */
 export type RoomFailureCodes<FailureCode extends string> = Readonly<{
   invalidMessage: FailureCode;
   accessRevoked: FailureCode;
@@ -181,10 +148,6 @@ type RoomSocketsInput<
   onEmpty: () => void;
   frameLimit: number;
   failureCodes: RoomFailureCodes<FailureCode>;
-  /**
-   * The least role that the room admits, checked again with each live
-   * check of a socket, as at its open. Default: `viewer`.
-   */
   role?: ControlRole;
   parse(
     frame: string,
@@ -192,25 +155,16 @@ type RoomSocketsInput<
     PresenceClientMessage<Selection> | Message,
     Readonly<{ code: FailureCode }>
   >;
-  /** A client message other than a pointer or a selection, in the queue. */
   handle(socket: WebSocket, message: Message): Promise<void>;
-  /** The presence frame of the room, for the participants of a socket. */
   presenceFrame(
     participants: readonly CollaborationParticipant<Selection>[],
   ): string;
   failureFrame(code: FailureCode): string;
-  /**
-   * The feature's own check of one participant, after the role check
-   * passed. It may lower `edit` to `read`, refuse the participant, or
-   * report that it could not run.
-   */
   participantAccess?(
     participant: CollaborationParticipantCheck,
     scope: OrganisationExecutionScope,
   ): Promise<CollaborationParticipantAccess>;
-  /** Checks what else the presence frame shows, before it goes out. */
   beforePresence?(): Promise<void>;
-  /** Ends what lives only in the memory of the room. */
   release?(): void;
 }>;
 
@@ -230,23 +184,12 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
   readonly #tag: Promise<string>;
   readonly #input: RoomSocketsInput<Selection, FailureCode, Message>;
   readonly #queue = createContinueSerialQueue();
-  // Messages of one socket that wait in the queue. A wake resets the count,
-  // because the queue of the earlier activation is gone with it.
   readonly #queued = new WeakMap<WebSocket, number>();
-  // The last live access check of each socket that passed. A wake starts
-  // empty, so the first presence refresh after it checks live.
   readonly #checkedAccess = new WeakMap<WebSocket, CheckedAccess>();
-  // The last admitted scope of the Actor. A presence refresh reuses it for
-  // `PRESENCE_ACCESS_REUSE_MS`: the admission reads D1 twice, and a moving
-  // pointer refreshes presence up to 20 times a second. A wake starts empty.
   #checkedScope: CheckedScope | null = null;
-  // Set while one presence refresh waits in the queue. Pointer and presence
-  // frames between them only change their socket's own state.
   #presenceQueued = false;
   #pendingOpens = 0;
   #pendingWork = 0;
-  // Set when the host drops the room. The Organisation's sweep can still hold
-  // the room after that, and a new room then serves the same sockets.
   #dropped = false;
 
   constructor(input: RoomSocketsInput<Selection, FailureCode, Message>) {
@@ -267,10 +210,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return this.#queue.enqueue(work);
   }
 
-  /**
-   * Accepts a socket after the checks of the open. `initialize` prepares
-   * what the room stores, before the feature's own check.
-   */
   open(
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
@@ -293,7 +232,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       .then(this.#opened.bind(this), this.#openFailed.bind(this));
   }
 
-  /** A message on one of this room's sockets, from the Actor's handler. */
   receive(socket: WebSocket, data: string | ArrayBuffer): void {
     const limit = this.#input.frameLimit;
     if (
@@ -310,9 +248,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       return;
     }
     const message = parsed.value;
-    // A pointer or presence frame changes only its own socket's state. The
-    // room writes it at once and sends presence from one waiting refresh, so
-    // a moving pointer never fills the queue while access checks are slow.
     if (isPresenceMessage(message)) {
       this.#notePresence(socket, message);
       return;
@@ -332,8 +267,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#queued.set(socket, Math.max(0, (this.#queued.get(socket) ?? 1) - 1));
     const current = this.attachment(socket);
     if (current === null) return;
-    // Written before the room waits for anything, so that a presence frame
-    // that arrives meanwhile is not lost under this older copy of the state.
     if (!this.#write(socket, { ...current, lastMessageAt: Date.now() })) return;
     await this.#input.handle(socket, message);
   }
@@ -386,7 +319,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     if (!this.#dropped) await this.refreshPresence("reuse");
   }
 
-  /** A socket of this room closed or failed, from the Actor's handler. */
   closed(socket: WebSocket): void {
     this.#queued.delete(socket);
     void this.#queue
@@ -394,10 +326,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       .catch(this.#ignore.bind(this));
   }
 
-  /**
-   * Closes sockets whose client stopped answering and sockets whose access
-   * ended, then sends presence once. The Actor's alarm runs it.
-   */
   sweep(): Promise<void> {
     return this.#queue.enqueue(this.#sweep.bind(this));
   }
@@ -406,10 +334,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     if (!this.#dropped) await this.refreshPresence("live");
   }
 
-  /**
-   * Ends each socket with a final failure, after the feature closed what the
-   * room shows. It runs after the work that the queue already holds.
-   */
   end(code: FailureCode): Promise<void> {
     return this.#queue.enqueue(this.#end.bind(this, code));
   }
@@ -418,7 +342,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     for (const peer of await this.peers()) this.fail(peer.socket, code);
   }
 
-  /** Work outside a socket that the room must finish before it may go. */
   holdWork(): void {
     this.#pendingWork++;
   }
@@ -428,15 +351,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#cleanup((await this.peers()).length);
   }
 
-  /**
-   * Sends frames that carry no content, such as `changed`, to each socket
-   * of the room whose access holds, checked as for presence: at most
-   * `PRESENCE_ACCESS_REUSE_MS` late. One job checks the sockets one time for
-   * all the frames. With `announced`, only a socket whose page said at the
-   * open that it reads signals gets them: a page of an older bundle refuses a
-   * kind that it does not know. It runs after the work that the queue already
-   * holds, and the room stays until the frames are sent.
-   */
   signal(frames: readonly string[], announced = false): Promise<void> {
     this.holdWork();
     return this.enqueue(this.#signal.bind(this, frames, announced)).finally(
@@ -458,8 +372,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       if (!access.ok) this.refuse(peer.socket, access.error.code);
       else allowed.push(peer.socket);
     }
-    // The checks waited: a move of the Organisation that started meanwhile
-    // sends nothing more from here.
     if (!(await this.placementActive(admission.value))) {
       await this.closeAll();
       return;
@@ -530,10 +442,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     );
   }
 
-  /**
-   * A socket's access for content, checked live now. Null when the socket
-   * ended: refused, or the placement moved and every socket closed.
-   */
   async contentAccess(
     socket: WebSocket,
     scope: OrganisationExecutionScope,
@@ -552,7 +460,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return access.value;
   }
 
-  /** Checks a socket's access live, and keeps a passed result for presence. */
   async authorize(
     socket: WebSocket,
     attachment: RoomSocketAttachment<Selection>,
@@ -568,7 +475,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return access;
   }
 
-  /** A socket's access for presence: a recent passed check, or a live one. */
   async presenceAccess(
     peer: RoomPeer<Selection>,
     scope: OrganisationExecutionScope,
@@ -613,7 +519,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return { ok: true, value: access };
   }
 
-  /** The role's access, lowered or refused by the feature's own check. */
   async #participantAccess(
     participant: CollaborationParticipantCheck,
     scope: OrganisationExecutionScope,
@@ -642,11 +547,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#cleanup((await this.peers()).length);
   }
 
-  /**
-   * Checks the peers, then sends presence. The sweep checks each peer live;
-   * a pointer, a presence frame, a sync or a close reuses a recent check
-   * (`PRESENCE_ACCESS_REUSE_MS`).
-   */
   async refreshPresence(checks: "live" | "reuse"): Promise<void> {
     const reused = checks === "reuse" ? this.#recentScope() : null;
     const admission: Result<
@@ -684,8 +584,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
         if (!access.ok) this.refuse(peer.socket, access.error.code);
       }
     }
-    // With a reused scope, the Actor's own record of a move is the check:
-    // the placement in D1 was read with the scope, at most 10 s ago.
     if (
       reused === null
         ? !(await isOrganisationExecutionActive(
@@ -703,9 +601,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
   async publishPresence(): Promise<void> {
     const peers = await this.peers();
     const participants: CollaborationParticipant<Selection>[] = [];
-    // The same people for a page of an older bundle, which refuses a pointer
-    // with an anchor. Without the anchor, the position is a place inside a
-    // cell and means nothing on the page, so that pointer does not show.
     const withoutAnchors: CollaborationParticipant<Selection>[] = [];
     for (const peer of peers) {
       const participant: CollaborationParticipant<Selection> = {
@@ -759,12 +654,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return { ok: true, value: admission.scope };
   }
 
-  /**
-   * The last admitted scope, for a presence refresh that reuses checks: only
-   * when it is recent and the Actor's own record says that no move started.
-   * A move of the Organisation can thus show presence, and no content, for
-   * up to `PRESENCE_ACCESS_REUSE_MS` more.
-   */
   #recentScope(): OrganisationExecutionScope | null {
     const checked = this.#checkedScope;
     return checked !== null &&
@@ -774,15 +663,10 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       : null;
   }
 
-  /**
-   * Whether the Organisation still runs on this Actor at `scope`, after
-   * the room waited for something. A frame goes out only when it does.
-   */
   placementActive(scope: OrganisationExecutionScope): Promise<boolean> {
     return isOrganisationExecutionActive(this.#storage.sql, scope);
   }
 
-  /** The recent scope of a presence refresh, or a live admission. */
   presenceScope(): Promise<
     Result<
       OrganisationExecutionScope,
@@ -833,7 +717,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     }
   }
 
-  /** Sends an encoded frame; a socket that cannot take it closes. */
   send(socket: WebSocket, frame: string): void {
     try {
       socket.send(frame);
@@ -847,10 +730,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#close(socket);
   }
 
-  /**
-   * Ends a socket for a message that the room does not take. The client
-   * shows one text for all of them, so the trace names the cause.
-   */
   malformed(
     socket: WebSocket,
     reason: "frame_size" | "queue_limit" | "frame_shape" | "attachment_write",
@@ -871,11 +750,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
 
   #ignore(): void {}
 
-  /**
-   * A refused socket ends with a failure that its client shows as final. A
-   * socket whose check could not run closes, so that its client reconnects
-   * and is checked again; its unsent edits stay with it.
-   */
   refuse(
     socket: WebSocket,
     code: "access_revoked" | "access_unavailable",
@@ -889,11 +763,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     closeSocket(socket, 1000, this.#input.closeReason);
   }
 
-  /**
-   * The placement changed under the room. Each client reconnects, without a
-   * failure that it would show as final, and reaches the Actor that serves
-   * the Organisation now.
-   */
   async closeAll(): Promise<void> {
     this.#input.release?.();
     for (const peer of await this.peers()) {
@@ -914,13 +783,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     return this.rejectedSocket(this.#input.failureCodes.storageUnavailable);
   }
 
-  // The room holds no state that the sockets and storage do not hold, so a
-  // host may drop it when it is idle and build it again for the next event.
-  // What the room keeps only in memory (a held agent label) goes with it:
-  // with no socket open nobody sees it, and its timer would otherwise
-  // publish the dropped room's presence to the sockets of the next room. A
-  // dropped room does not sweep, for the same reason, and tells its host
-  // only once, so a late call cannot remove the next room from the host.
   #cleanup(openPeers: number): void {
     if (
       !this.#dropped &&
@@ -934,9 +796,6 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     }
   }
 
-  // A browser cannot read the body of a refused upgrade, so a refusal is sent
-  // on a socket that closes at once. The socket never waits, so it uses the
-  // standard API.
   rejectedSocket(code: FailureCode): Response {
     const pair = new WebSocketPair();
     pair[1].accept();
@@ -960,7 +819,6 @@ const ROOM_KINDS: ReadonlySet<string> = new Set<CollaborationRoomKind>([
   "workflow_draft",
 ]);
 
-/** The route of a socket's attachment, for the Actor's dispatch. */
 export function collaborationSocketRoute(
   value: unknown,
 ): CollaborationSocketRoute | null {
@@ -978,26 +836,16 @@ export function collaborationSocketRoute(
   };
 }
 
-/** An open socket of a room, with the room's key and the socket's user. */
 export type CollaborationRoomSocket = Readonly<{
   socket: WebSocket;
   key: string;
   userId: UserId;
 }>;
 
-/**
- * The tag of each socket of the rooms of one kind, beside the tag of its
- * room. A deploy closes every socket of the Actor, so each open socket has it.
- */
 function roomKindTag(kind: CollaborationRoomKind): string {
   return `room-kind:${kind}`;
 }
 
-/**
- * The open sockets of every room of `kind`, found by their tag: the Actor
- * holds the sockets of every page of the Organisation. The host sends a
- * frame on them without the room, such as a signal that carries no content.
- */
 export function openRoomSockets(
   ctx: DurableObjectState,
   kind: CollaborationRoomKind,
@@ -1048,14 +896,11 @@ function parseSocketAttachment<Selection>(
     displayName: value.displayName,
     openedAccess: value.openedAccess,
     state: value.state,
-    // The room wrote this selection after the protocol parsed it.
     selection: (value.selection ?? null) as Selection | null,
     activeAt: value.activeAt,
     pointer: value.pointer,
     lastMessageAt: value.lastMessageAt,
-    // A socket from before Plan 111 has no such field.
     pointerAnchors: value.pointerAnchors === true,
-    // A socket from before the Costs `changed` frame has no such field.
     signals: value.signals === true,
   };
 }

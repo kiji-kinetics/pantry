@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-// Refactor 16 step 12 + Plan 107 Track B Phase 3: one signed appliance registry.
-//
-// assets/bakery-mujoco/appliances.json is the single source of truth for all
-// engine appliances and their physical/control descriptors. Rust loads it
-// directly from verified assets.json / models-core.pack with zero closed
-// appliance enum or per-appliance match arms. This script writes from it:
-//
-// - ApplianceName and the cases of parseName in
-//   packages/bakery-model/src/bakery-appliance-protocol.ts;
-// - the appliance entries (and appliances.json itself) in
-//   assets/bakery-mujoco/fr10-workcell/native/assets.json, and its SHA-256 in
-//   PHYSICS_ASSETS_SHA256 of packages/bakery-model/src/bakery-physics.ts.
-//   ASSESSED_ASSETS_SHA256 is not written: a person sets it after the UR5e
-//   mass check (ur5e_mass_check.py).
-//
-// model-packs.mjs and retain-appliance-builds.mjs read the table through
-// `applianceTable`. The script also checks every descriptor against its
-// native.xml (bodies, joints, actuators, sites, geoms, payload, live panels,
-// timestep, asset files, and safety bounds) and checks that each bundled
-// example recording names a model of the pinned asset list.
-//
-//   node scripts/bakery-robots/appliance-registry.mjs           write the lists
-//   node scripts/bakery-robots/appliance-registry.mjs --check   fail on a difference
-//   ... --root <directory>                                      another checkout
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -35,9 +11,7 @@ const MODELS = "assets/bakery-mujoco";
 const ASSET_LIST = "assets/bakery-mujoco/fr10-workcell/native/assets.json";
 const PROTOCOL = "packages/bakery-model/src/bakery-appliance-protocol.ts";
 const CONTRACT = "packages/bakery-model/src/bakery-physics.ts";
-// The bundled examples that the Portal opens as presets and as chat sources.
 const RECORDINGS = "assets/bakery-mujoco/fr10-workcell/recordings";
-// MuJoCo's timestep when a model names none.
 const MUJOCO_TIMESTEP = 0.002;
 const FAMILIES = new Set([
   "espresso",
@@ -53,7 +27,6 @@ const FAMILIES = new Set([
   "fixture",
 ]);
 
-/** The rows of the table, checked for shape. Throws on a bad table. */
 export function applianceTable(root) {
   const table = JSON.parse(readFileSync(join(root, TABLE), "utf8"));
   const rows = table.appliances;
@@ -93,7 +66,6 @@ export function applianceTable(root) {
   return { rows };
 }
 
-/** Replaces the text between `start` and `end`; `end` is searched after `start`. */
 function between(text, file, start, end, replacement) {
   const from = text.indexOf(start);
   if (from < 0 || text.indexOf(start, from + 1) >= 0)
@@ -122,11 +94,8 @@ function protocolSource(text, table) {
   );
 }
 
-/** The asset list with its appliance entries and descriptor table written from the table. */
 function assetListSource(root, text, table) {
   const files = JSON.parse(text);
-  // A folder with its own native.xml is an appliance. Its entries leave the
-  // list here, also when its row left the table; the rows come back below.
   const folders = new Set(table.rows.map((row) => row.name));
   for (const path of Object.keys(files)) {
     const folder = /^assets\/bakery-mujoco\/([^/]+)\/native\.xml$/u.exec(
@@ -148,17 +117,12 @@ function assetListSource(root, text, table) {
   files[TABLE] = createHash("sha256")
     .update(readFileSync(join(root, TABLE)))
     .digest("hex");
-  // The order of build_native_assets.py: sorted paths, two-space indent.
   const sorted = Object.fromEntries(
     Object.entries(files).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }
 
-/**
- * A cleared example tray runs again with its recorded request, and the engine
- * refuses a model hash of another asset list. Returns the problems.
- */
 async function checkRecordings(root, assetsSha256) {
   const problems = [];
   const folder = join(root, RECORDINGS);
@@ -181,7 +145,6 @@ async function checkRecordings(root, assetsSha256) {
   return problems;
 }
 
-/** Extract named XML elements of given tags from a MuJoCo native.xml string. */
 function xmlNames(xml) {
   const names = {
     body: new Set(),
@@ -234,11 +197,8 @@ function checkRange(problems, label, field, value, min, max) {
     problems.push(`${label}: ${field} (${value}) must be in [${min}, ${max}].`);
 }
 
-/** Facts of each row against native.xml, safety bounds, and robots.json. */
 function checkRows(root, table) {
   const problems = [];
-  // A model may name a file of another appliance's folder (the dishwasher
-  // names Hobart meshes), so a named file must be in some row's assets.
   const listed = new Set(
     table.rows.flatMap((row) =>
       (row.assets ?? []).map((file) => `${MODELS}/${row.name}/${file}`),
@@ -542,7 +502,6 @@ function checkRows(root, table) {
     }
   }
 
-  // Verify robots.json catalog entries exist on disk.
   if (!existsSync(join(root, ROBOTS_TABLE))) {
     problems.push(`${ROBOTS_TABLE} is missing.`);
   } else {
@@ -561,7 +520,6 @@ function checkRows(root, table) {
   return problems;
 }
 
-/** Writes or checks each generated file. Returns the problems. */
 export async function applianceRegistry(root, { check }) {
   const table = applianceTable(root);
   const problems = checkRows(root, table);
@@ -575,8 +533,6 @@ export async function applianceRegistry(root, { check }) {
   for (const [file, generate] of [
     [PROTOCOL, (text) => protocolSource(text, table)],
     [ASSET_LIST, () => assetList],
-    // The engine hashes the asset list into each model hash; a request with
-    // another PHYSICS_ASSETS_SHA256 names models that the engine does not run.
     [
       CONTRACT,
       (text) =>

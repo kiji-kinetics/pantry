@@ -242,10 +242,6 @@ function acceptStandardSlackMessage(
     : { ok: true, value: { mode: "ignored", reason: "ambient_message" } };
 }
 
-/**
- * One Slack Case message on its way to durable acceptance. The admission view
- * is known when this value exists. Acceptance can settle later.
- */
 type SlackCaseIngressFlow = {
   readonly admission: SlackCaseIngressAdmissionView;
   readonly slackCredential: PendingSlackIngressCredential | null;
@@ -262,12 +258,6 @@ type UnadmittedSlackCaseIngress = Variant<
 type SlackCaseIngressAdmissionView =
   { readonly kind: "authorized" } | UnadmittedSlackCaseIngress;
 
-/**
- * Route one Slack Case message to durable acceptance. A message whose
- * Connector already serves the published placement is decided inside that
- * Connector, beside the organisation's records. Every other message, and every
- * answer the Worker gives itself, is decided here.
- */
 async function resolveSlackCaseIngress(
   env: Env,
   event: SlackMessageEvent,
@@ -337,11 +327,6 @@ async function resolveSlackCaseIngress(
   };
 }
 
-/**
- * Hand the message to its Connector for admission and acceptance. Returns
- * null when no Connector serves the published placement, so the caller
- * decides the message and activates one.
- */
 async function admitSlackCaseWorkInConnector(
   env: Env,
   event: SlackMessageEvent,
@@ -349,9 +334,6 @@ async function admitSlackCaseWorkInConnector(
   receivedAt: number,
   route: ResolvedSlackThreadRoute,
 ): Promise<SlackCaseIngressFlow | null> {
-  // The call is shared with the Slack ingress Worker. The bot credential
-  // resolves beside it. An authorized decision and a decision that answers the
-  // person use it, and any other outcome drops it unread.
   const decided = await decideSlackCaseAtConnector(
     env,
     event,
@@ -478,15 +460,6 @@ function unadmittedSlackDurableAccept(
   }
 }
 
-/**
- * Answer a supplier-payout question in the thread that asked it.
- *
- * The reply goes back to the conversation the question came from and nowhere
- * else. A payout figure sent to a channel other than the one that asked would
- * be a disclosure nobody requested. The figures are posted only when that
- * conversation's audience passes the conversation sink; otherwise the thread
- * gets the fixed refusal.
- */
 async function answerSupplierPayoutQuery(
   env: Env,
   event: SlackMessageEvent,
@@ -556,10 +529,6 @@ async function answerSupplierPayoutQuery(
   return { ok: true, value: { mode: "supplier_payout_answered" } };
 }
 
-/**
- * Accept a message the Worker decided. It activates the Connector when the
- * published placement has none yet.
- */
 async function acceptSlackCaseCandidate(
   env: Env,
   event: SlackMessageEvent,
@@ -583,12 +552,6 @@ async function acceptSlackCaseCandidate(
       value: { mode: "rejected", reason: "command_not_permitted" },
     };
   }
-  // A supplier-payout read is answered here rather than routed to the Case,
-  // and only after the same admission every Case message passes: the requester
-  // is a linked member of this organisation, the conversation is one Pantry accepts
-  // commands from, and the channel is a registered destination. Answering
-  // before any of those would disclose a merchant's outgoing payments to
-  // whoever could type the question.
   if (payoutQuery !== null) {
     return answerSupplierPayoutQuery(
       env,
@@ -693,8 +656,6 @@ async function showSlackIngressProgress(
     admission.kind === "rejected" &&
     admission.reason === "command_not_permitted"
   ) {
-    // A plain reply can be talk between people, so only a mention gets an
-    // answer.
     if (event.trigger === "mention")
       await showSlackCommandRefusal(event, requestId, ingress.slackCredential);
     return;
@@ -782,7 +743,6 @@ async function showSlackRoutingSetupPrompt(
   }
 }
 
-/** Tell one person, and nobody else, why the agent did not take the message. */
 async function showSlackCommandRefusal(
   event: SlackMessageEvent,
   requestId: RequestId,

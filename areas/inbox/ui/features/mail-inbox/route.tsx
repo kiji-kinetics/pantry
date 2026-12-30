@@ -111,10 +111,6 @@ type Page = Readonly<{
 type Thread = MailThread;
 type InboxFilter =
   Readonly<{ kind: "all"; ruleId?: never }> | MailClassifiedFilter;
-/**
- * The Inbox is one list in sections: what waits for the person, what the
- * agent answered and the other mail. Done, All mail and Spam are views.
- */
 type InboxScope = Exclude<InboxView, "settings">;
 type InboxChannel = "all" | "email" | "whatsapp";
 type SelectItem = Readonly<{ value: string; label: string }>;
@@ -143,7 +139,6 @@ function renderMailSelectItem(item: SelectItem): React.ReactNode {
     </Select.Item>
   );
 }
-/** One conversation that the pane can step to. */
 type PaneRow =
   | Readonly<{ kind: "thread"; threadId: string }>
   | Readonly<{ kind: "case"; caseId: string }>;
@@ -158,79 +153,48 @@ type InboxState = Readonly<{
   decision: Readonly<{ kind: "closed" }> | Load<MailDecision>;
   panel: "closed" | "jev";
   processing: MailProcessingState;
-  /** The email proposals of the organisation. Null until the first read. */
   replies: readonly EmailReplyQueueItem[] | null;
   scope: InboxScope;
-  /** Gmail's Spam, read when the person opens it. No agent reads it. */
   spam: Load<Page> | null;
   agent: MailAgentState | null;
-  /** The sheet that turns the mailbox's agent on. */
   turnOn: boolean;
-  /** When the agent reads the new mail that a check found, if one did. */
   mailCheckAt: number | null;
-  /** The drafts that the person decided here, until the queue shows it. */
   decided: ReadonlySet<string>;
-  /** The conversation that opened by itself after the last decision. */
   openedByDecision: string | null;
-  /** The sender of each draft that the page named, by proposal. */
   names: ReadonlyMap<string, string>;
-  /** Mail of mailboxes with no agent, with no reply yet. */
   unanswered: readonly InboxUnansweredThread[];
-  /** The email source failed, and the page names that. */
   emailFailed: boolean;
   whatsapp: InboxWhatsAppSource;
-  /** The open WhatsApp conversation. An open email thread closes for it. */
   whatsappCaseId: string | null;
   channel: InboxChannel;
-  /** The prompt that asks for a grant on a WhatsApp number. */
   whatsappPrompt: boolean;
   agentSheet: boolean;
-  /** The mailbox whose settings page shows in place of the list. */
   settings: string | null;
 }>;
 type InboxProps = Readonly<{
   organisationId: string;
   integrationsPath: string;
-  /**
-   * One mailbox's settings page, with a back link to the Inbox. The Portal
-   * gives it, so that the Integrations code stays out of the Inbox's code.
-   */
   mailboxSettings: (accountId: string, backHref: string) => React.ReactNode;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
   orderHref: (orderId: string) => string;
-  /** The Brain page with one Memory open. */
   memoryHref: (memoryId: string) => string;
-  /** The Suppliers page, for a sender that no supplier exists for yet. */
   suppliersPath: string;
 }>;
 type InboxViewProps = InboxProps & Readonly<{ language: Language }>;
-/** The conversation that the address of the page names. */
 type Selection =
   | Readonly<{ kind: "proposal"; id: string }>
   | Readonly<{ kind: "thread"; id: string }>
   | Readonly<{ kind: "case"; id: string }>;
 
-/**
- * The mailbox list that this tab last read for each Organisation. It names
- * mailboxes only and holds no message. The page shows it while it reads the
- * list again, so the first mailbox does not wait for that read.
- */
 const LAST_ACCOUNTS = new Map<string, readonly MailInboxAccount[]>();
 forgetWithControlReads(LAST_ACCOUNTS.clear.bind(LAST_ACCOUNTS));
 
-/** The Inbox in the Portal's language. A new language renders it again. */
 export function MailInboxRoute(props: InboxProps): React.ReactNode {
   const language = useLanguage();
   return <MailInbox {...props} language={language} />;
 }
 
-/**
- * The Inbox: one list of email and WhatsApp in sections. What waits for the
- * person comes first, the longest wait at the top. A row opens its
- * conversation in the pane beside the list. After a reply, the next one
- * opens. Done, All mail and Spam are views.
- */
 class MailInbox extends React.Component<InboxViewProps, InboxState> {
   state: InboxState = {
     accounts: { kind: "loading" },
@@ -277,17 +241,9 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private listHeading = React.createRef<HTMLHeadingElement>();
   private viewHeading = React.createRef<HTMLHeadingElement>();
   private jevHeading = React.createRef<HTMLHeadingElement>();
-  /** The control that opened JEV takes focus again when JEV closes. */
   private jevOpener: HTMLElement | null = null;
-  /** The conversation that the page's address named when it loaded. */
   private selection: Selection | null = readSelection();
-  /** The drafts in the order that the list last showed them. */
   private shownDrafts: readonly string[] = [];
-  /**
-   * The list's order when the open case opened. A decided draft can leave
-   * the queue before its decision returns, and the next draft is the one
-   * after it in this order.
-   */
   private openOrder: readonly string[] = [];
 
   private get text(): RouteText {
@@ -331,7 +287,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       this.showAccounts(result.accounts, last ?? null);
     } catch (error) {
       if (request.signal.aborted) return;
-      // Nothing of an earlier list stays when the list cannot be read.
       LAST_ACCOUNTS.delete(organisationId);
       this.request?.abort();
       this.setState({
@@ -344,10 +299,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     }
   };
 
-  /**
-   * Shows the mailbox list. The first mailbox is read, with the reply queue,
-   * unless `shown` is the earlier list and the open mailbox is still listed.
-   */
   private showAccounts(
     accounts: readonly MailInboxAccount[],
     shown: readonly MailInboxAccount[] | null,
@@ -371,7 +322,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     void this.loadPage(accountId, "", null, { kind: "all" });
   }
 
-  /** A thread that the page's address names opens with the first mailbox. */
   private openSelectedThread = (): void => {
     const selection = this.selection;
     if (selection?.kind !== "thread") return;
@@ -379,9 +329,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     void this.openThread(selection.id);
   };
 
-  // The queue names proposals, threads and the mail that a waiting draft
-  // answers. A queue that cannot be read lists nothing; a conversation still
-  // shows its own draft.
   private loadReplies = async (): Promise<void> => {
     this.repliesRequest?.abort();
     const request = new AbortController();
@@ -415,7 +362,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   };
 
-  /** A draft that the page's address names opens when the queue lists it. */
   private openSelectedProposal = (): void => {
     const selection = this.selection;
     if (selection?.kind === "case") {
@@ -443,8 +389,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private agentChanged = (agent: MailAgentState | null): void => {
     this.setState({ agent });
   };
-  // The strip reports a resume from its own update. The status control
-  // shows the new state in that update, so focus waits for one more update.
   private agentResumed = (): void => {
     this.forceUpdate(this.focusStatus);
   };
@@ -457,20 +401,17 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private closeTurnOn = (): void => {
     this.setState({ turnOn: false });
   };
-  // The sheet closes on the mailbox that is on, and the status takes focus.
   private turnedOn = async (): Promise<void> => {
     this.setState({ turnOn: false });
     await this.agentStrip.current?.refresh();
     this.agentResumed();
   };
 
-  // A decision or a saved draft changes what waits and the thread in Gmail.
   private reviewChanged = async (): Promise<void> => {
     this.refreshAgent();
     await this.reloadThread();
   };
 
-  /** Reads the open thread again. A failed read keeps the messages shown. */
   private reloadThread = async (): Promise<void> => {
     const { accountId, thread } = this.state;
     if (accountId === null || thread.kind !== "ready") return;
@@ -501,10 +442,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     });
   };
 
-  /**
-   * Reads a page of the mailbox. Another mailbox closes the conversation; a
-   * read of the same list keeps it open beside the list.
-   */
   private loadPage = async (
     accountId: string,
     query: string,
@@ -527,7 +464,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
         thread: { kind: "closed" },
         decision: { kind: "closed" },
       });
-    // Google refused this mailbox's sign-in: the page asks for a reconnect.
     if (awaitsReconnect(this.state.accounts, accountId)) return;
     try {
       const result = await readMailInbox(
@@ -570,10 +506,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     }
   };
 
-  /**
-   * Records a refusal that a read found. The list then names the mailbox
-   * and asks for a reconnect, and the page reads no more of its mail.
-   */
   private markReconnectRequired(accountId: string): void {
     const accounts = this.state.accounts;
     if (accounts.kind !== "ready") return;
@@ -592,7 +524,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     this.threadRequest = request;
     this.openOrder = this.shownDrafts;
     this.showSelection(threadId);
-    // A case that the person opens shows in the drawer in place of JEV.
     this.setState(
       {
         thread: { kind: "loading", threadId },
@@ -668,7 +599,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       else this.focusList();
     });
   };
-  /** A reply went. The next conversation that needs a person opens. */
   private whatsappSent = (caseId: string): void => {
     toast.success(this.words.replySent, { id: `whatsapp-sent-${caseId}` });
     const next = this.whatsappRows("needs").find(
@@ -682,7 +612,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     if (email !== undefined) void this.openThread(email.draft.gmailThreadId);
     else this.closeWhatsApp();
   };
-  /** The open mailbox's mail with no reply yet, for the chosen channel. */
   private unansweredRows(): readonly InboxUnansweredThread[] {
     const { unanswered, accountId, channel } = this.state;
     return channel === "whatsapp"
@@ -691,7 +620,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
           (thread) => thread.integrationAccountId === accountId,
         );
   }
-  /** The person's reply went. The next mail with no reply opens. */
   private personReplied = (threadId: string): void => {
     toast.success(this.words.replySent, {
       id: `mail-person-reply-${threadId}`,
@@ -737,7 +665,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private focusList = (): void => {
     (this.viewHeading.current ?? this.listHeading.current)?.focus();
   };
-  /** Focus goes back to the row that opened the conversation, if it shows. */
   private focusRow(threadId: string | null): void {
     const row =
       threadId === null
@@ -762,10 +689,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       ),
     );
   };
-  /**
-   * The drawer closes with Escape, unless the person writes in it. A menu of
-   * the drawer lies outside it in the page, and its Escape closes the menu.
-   */
   private drawerKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
     if (
       event.key !== "Escape" ||
@@ -794,7 +717,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     this.closeWhatsApp();
   };
 
-  /** The address of the page names the open conversation, or none. */
   private showSelection(
     threadId: string | null,
     caseId: string | null = null,
@@ -820,7 +742,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       window.history.replaceState(window.history.state, "", href);
   }
 
-  /** The conversations that the pane steps through, in the list's order. */
   private paneRows(items: readonly MailDraftItem[]): readonly PaneRow[] {
     const { scope, page, replies, accountId, channel } = this.state;
     const threads = (ids: readonly string[]): readonly PaneRow[] =>
@@ -855,7 +776,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
         return assertNever(scope);
     }
   }
-  /** What waits for the person, the longest wait first, as the list shows. */
   private waitingRows(items: readonly MailDraftItem[]): readonly PaneRow[] {
     const waiting: { readonly since: number; readonly row: PaneRow }[] = [];
     for (const item of this.channelItems(items))
@@ -877,11 +797,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       .sort((left, right) => left.since - right.since)
       .map((entry) => entry.row);
   }
-  /**
-   * The newest mail of the mailbox that waits for nobody: one row for each
-   * thread. A thread that waits shows above it. A decided thread is done,
-   * until newer mail comes in it.
-   */
   private otherMail(): readonly MailInboxMessage[] {
     const { page, replies, accountId, channel, decided } = this.state;
     if (channel === "whatsapp" || page.kind !== "ready") return [];
@@ -925,12 +840,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     else void this.openThread(next.threadId);
   }
 
-  /**
-   * An approved or rejected draft leaves the list at once, and the next draft
-   * that needs the person opens.
-   * The backend cannot take back a send or a rejection, so the toast offers
-   * no undo.
-   */
   private draftDecided = (decision: MailDraftDecision): void => {
     const sender = this.state.names.get(decision.proposalId) ?? null;
     const text = receiptText(decision, sender);
@@ -962,7 +871,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     }
   };
 
-  /** The drafts of the open mailbox that wait for a decision, as rows. */
   private needsItems(): readonly MailDraftItem[] {
     const { replies, accountId, page, decided } = this.state;
     const messages = page.kind === "ready" ? page.value.messages : [];
@@ -988,7 +896,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private changeSearch = (event: React.ChangeEvent<HTMLInputElement>): void => {
     this.setState({ searchInput: event.target.value });
   };
-  /** A search shows its results in All mail. The field keeps focus. */
   private search = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (this.state.accountId === null) return;
@@ -1001,7 +908,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       this.showScope("all", false);
     void this.loadPage(accountId, query, null, filter);
   }
-  /** The words or the filter that the agent sets, from the person's chat. */
   private showWords = (query: string): void => {
     if (query === "" && this.state.query === "") return;
     this.setState({ searchInput: query });
@@ -1018,7 +924,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     this.changeChannel(name ?? "all");
     if (this.state.filter.kind !== "all") this.showMail("", { kind: "all" });
   };
-  /** A tab that the agent opens. The focus stays where the person types. */
   private openTab = (tab: InboxView): void => {
     const { accountId } = this.state;
     if (tab === "settings") {
@@ -1036,10 +941,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private showDone = (): void => {
     this.showScope("done", true);
   };
-  /**
-   * Back to the Inbox. All mail can show a search, a view or a later page,
-   * so the Inbox reads its newest mail again.
-   */
   private closeView = (): void => this.showInbox(true);
   private showInbox(focus: boolean): void {
     const fromAll = this.state.scope === "all";
@@ -1048,10 +949,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     this.setState({ searchInput: "" });
     void this.loadPage(this.state.accountId, "", null, { kind: "all" });
   }
-  /**
-   * A view shows its list. A conversation that the list does not hold
-   * closes. Unless a tab was pressed, the list's heading takes focus.
-   */
   private showScope(scope: InboxScope, focus: boolean): void {
     this.threadRequest?.abort();
     this.correctionRequest?.abort();
@@ -1068,10 +965,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
     if (scope === "spam") void this.loadSpam(null);
   }
-  /**
-   * Reads one page of Gmail's Spam. Spam is listed only: a row opens the
-   * message in Gmail, where the person can mark it as not spam.
-   */
   private loadSpam = async (cursor: string | null): Promise<void> => {
     const accountId = this.state.accountId;
     if (accountId === null) return;
@@ -1113,7 +1006,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     if (spam?.kind === "ready" && spam.value.nextCursor !== null)
       void this.loadSpam(spam.value.nextCursor);
   };
-  /** Another mailbox shows its own folders, so its Spam is not shown. */
   private closeSpam(): void {
     this.spamRequest?.abort();
     this.setState({
@@ -1128,13 +1020,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     if (this.state.scope === "spam") void this.loadSpam(null);
     void this.checkMail();
   };
-  /**
-   * Refresh also asks Gmail for new mail, for a push that is late or that
-   * never comes, as on a local backend. The waiting drafts are read again
-   * after the time of the agent's turn. A check that fails changes nothing.
-   * While the agent state is still unread, the check goes too: the server
-   * refuses it for a mailbox that is not on.
-   */
   private checkMail = async (): Promise<void> => {
     const accountId = this.state.accountId;
     const agent = this.state.agent;
@@ -1168,7 +1053,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     for (const timer of this.checkTimers) window.clearTimeout(timer);
     this.checkTimers = [];
   }
-  /** Reads the first page again. An open conversation stays open. */
   private refreshPage = (): void => {
     if (this.state.accountId !== null)
       void this.loadPage(
@@ -1396,7 +1280,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
       </div>
     );
   };
-  /** The rule results for the messages of the open thread. */
   private renderClassifications(
     messages: readonly MailInboxThreadMessage[],
     organization: MailOrganizationView | null,
@@ -1480,16 +1363,10 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     }
   };
 
-  /** The browser's Back and Forward open and close the settings page. */
   private addressChanged = (): void => {
     this.setState({ settings: readSettings() });
   };
 
-  /**
-   * A link to this page opens or closes the mailbox settings page in place,
-   * as an entry in the browser's history. Menus and sheets render in portals,
-   * and their clicks reach here through React.
-   */
   private linkClicked = (event: React.MouseEvent): void => {
     if (
       event.defaultPrevented ||
@@ -1518,7 +1395,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   };
 
-  /** The settings page of a mailbox in place of the list, or the list. */
   private showSettings(href: string, settings: string | null): void {
     window.history.pushState(null, "", href);
     this.setState({ settings, turnOn: false, agentSheet: false });
@@ -1598,9 +1474,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
           data-drawer={drawerOpen ? "open" : "closed"}
         >
           {this.renderPage(items)}
-          {/* On a wide screen the column stays beside the list, and says
-            what it shows when no email is open. A narrow screen shows it
-            only over the list, for an open email or JEV. */}
           <div className="mail-drawer" data-open={drawerOpen}>
             <MailConsoleDock shared={caseOpen && !jevOpen} />
             {drawerOpen ? null : (
@@ -1677,8 +1550,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
             onClose={this.closeWhatsAppPrompt}
           />
         ) : null}
-        {/* The sheet sits outside the Inbox, so that the Inbox's own control
-          styles do not reach it. */}
         {accountId !== null && this.props.canManage ? (
           <MailboxTurnOnSheet
             key={accountId}
@@ -1699,7 +1570,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** The open WhatsApp conversation, while the list still names it. */
   private whatsappOpenConversation(): InboxWhatsAppConversation | null {
     const { whatsapp, whatsappCaseId } = this.state;
     if (whatsapp.kind !== "read" || whatsappCaseId === null) return null;
@@ -1720,7 +1590,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     };
   }
 
-  /** A source that failed or refused says so. The other source stays. */
   private renderSourceNotices(): React.ReactNode {
     const { whatsapp, emailFailed } = this.state;
     return (
@@ -1758,7 +1627,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** The page: its header, one list for the chosen view, and notices. */
   private renderPage(items: readonly MailDraftItem[]): React.ReactNode {
     const { accounts, accountId, replies } = this.state;
     if (accounts.kind !== "ready") return null;
@@ -1802,7 +1670,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
                 trigger={this.statusTrigger}
               />
             )}
-            {/* A fixed slot, so that the busy mark never moves the page. */}
             <span
               className="mail-busy"
               role="status"
@@ -1943,10 +1810,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     }
   }
 
-  /**
-   * One list in sections, each always open. What waits for the person comes
-   * first; the agent's answers and the other mail follow.
-   */
   private renderSections(items: readonly MailDraftItem[]): React.ReactNode {
     const { replies, accountId, thread, page, channel } = this.state;
     const openThreadId = thread.kind === "closed" ? null : thread.threadId;
@@ -2060,7 +1923,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** The conversations that wait for nobody now: what was sent or decided. */
   private renderDone(): React.ReactNode {
     const { replies, accountId, thread } = this.state;
     const openThreadId = thread.kind === "closed" ? null : thread.threadId;
@@ -2107,7 +1969,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** All mail or Spam: a list of Gmail's own, with its pages. */
   private renderView(scope: "all" | "spam"): React.ReactNode {
     const { accounts, accountId, page, spam, replies } = this.state;
     if (accounts.kind !== "ready") return null;
@@ -2204,7 +2065,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** The views of the rules: all mail, important mail and each category. */
   private renderViewHead(scope: "all" | "spam"): React.ReactNode {
     return (
       <div className="mail-view-head">
@@ -2228,7 +2088,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** Google refused the open mailbox's sign-in. */
   private renderReconnect(): React.ReactNode {
     const { accounts, accountId } = this.state;
     return (
@@ -2284,7 +2143,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** The open conversation, in the pane beside the list. */
   private renderCase(
     thread: Exclude<Thread, Readonly<{ kind: "closed" }>>,
     navigation: React.ComponentProps<typeof MailCase>["navigation"],
@@ -2329,7 +2187,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** JEV: the assistant and the rules. The rules also supply the results. */
   private renderJev(): React.ReactNode {
     const { accountId, page, thread } = this.state;
     const organization = mailProcessingView(this.state.processing);
@@ -2376,7 +2233,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
             onRule={this.assistantRule}
           />
         ) : null}
-        {/* Rule reads also supply classifications while JEV is closed. */}
         {accountId !== null ? (
           <MailOrganizationPanel
             ref={this.organizationPanel}
@@ -2393,7 +2249,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     );
   }
 
-  /** One line, as in Gmail: sender, then subject with its marks, then date. */
   private renderMessage = (
     drafts: readonly EmailReplyQueueItem[],
     message: MailInboxMessage,
@@ -2419,7 +2274,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
           onClick={this.openThread.bind(this, message.threadId)}
         >
           <span className="mail-inbox-sender" title={message.from}>
-            {/* Heavier text shows unread mail. A screen reader needs the word. */}
             {message.unread ? (
               <span className="visually-hidden">{this.text.unread}</span>
             ) : null}
@@ -2447,10 +2301,6 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   };
 }
 
-/**
- * Google refused the mailbox's sign-in, so Pantry reads none of its mail. A
- * person who manages the workspace gets the way to reconnect it.
- */
 function MailboxReconnect(
   props: Readonly<{
     address: string;
@@ -2473,7 +2323,6 @@ function MailboxReconnect(
   );
 }
 
-/** True when Google refused the sign-in of the mailbox that `accountId` names. */
 function awaitsReconnect(
   accounts: Load<readonly MailInboxAccount[]>,
   accountId: string | null,
@@ -2494,7 +2343,6 @@ function awaitingReconnect(
     : account;
 }
 
-/** A source that could not load names itself and can read again. */
 function SourceFailed(
   props: Readonly<{ text: string; onRetry: () => Promise<void> | void }>,
 ): React.ReactNode {
@@ -2516,7 +2364,6 @@ function hasCaseId(
   return conversation.caseId === caseId;
 }
 
-/** The address names a conversation by its Case, its draft or its Gmail thread. */
 function readSelection(): Selection | null {
   const params = new URLSearchParams(window.location.search);
   const caseId = params.get("case");
@@ -2529,7 +2376,6 @@ function readSelection(): Selection | null {
   return null;
 }
 
-/** "3 decisions need you. The oldest has waited 2 days." */
 function summaryLine(
   items: readonly MailDraftItem[],
   whatsapp: readonly InboxWhatsAppConversation[],
@@ -2541,8 +2387,6 @@ function summaryLine(
   if (replies === null) return text.readingWhatNeedsYou;
   const count = items.length + whatsapp.length + unanswered.length;
   if (count === 0) return text.noDecisions;
-  // A member cannot decide: the count names what waits for an owner or an
-  // admin, also the WhatsApp conversations and the mail with no reply.
   if (!canManage) return text.waitForManager(count);
   let oldest = Date.now();
   for (const item of items) oldest = Math.min(oldest, item.since);
@@ -2574,15 +2418,10 @@ function receiptText(
   }
 }
 
-/** The person who waited longest comes first. */
 function longestWaitFirst(left: MailDraftItem, right: MailDraftItem): number {
   return left.since - right.since;
 }
 
-/**
- * The subject heads the case. Until the thread is read, the queue or the row
- * that opened it names it.
- */
 function caseTitle(
   thread: Thread,
   page: Load<Page>,
@@ -2602,10 +2441,6 @@ function caseTitle(
   return words.conversation;
 }
 
-/**
- * Gmail's Spam, listed only. The agent reads none of it, so a row opens the
- * message in Gmail, where the person can mark it as not spam.
- */
 function renderSpam(spam: Load<Page> | null, address: string): React.ReactNode {
   if (spam?.kind !== "ready") return null;
   const text = routeText();
@@ -2666,7 +2501,6 @@ function renderSpamMessage(
   );
 }
 
-/** Gmail's page of one Spam thread, in the mailbox's own Google account. */
 function gmailSpamLink(address: string, threadId: string): string {
   const account = address.includes("@")
     ? `?authuser=${encodeURIComponent(address)}`
@@ -2678,7 +2512,6 @@ function mailMessageSubject(message: MailInboxMessage): string {
   return message.subject || inboxText().noSubject;
 }
 
-/** A list row names the sender as Gmail does: the name, not the address. */
 function mailMessageSender(message: MailInboxMessage): string {
   return senderParts(message.from).name;
 }
@@ -2700,12 +2533,10 @@ function classifiesOneOf(
   return false;
 }
 
-/** One mailbox's settings page, in place of the Inbox's list. */
 function mailboxSettingsHref(accountId: string): string {
   return `${window.location.pathname}?settings=${encodeURIComponent(accountId)}`;
 }
 
-/** The Inbox's list, the settings page's way back. */
 function inboxHref(): string {
   return window.location.pathname;
 }
@@ -2715,12 +2546,9 @@ function readSettings(): string | null {
   return settings === null || settings === "" ? null : settings;
 }
 
-/** The draft reads after a check, counted from the agent's evaluation. */
 const MAIL_CHECK_READS_MS = [30_000, 90_000] as const;
-/** How long the time of the check stays in the bar. */
 const MAIL_CHECK_SHOWN_MS = 90_000;
 
-/** The mailbox's address: the agent's when known, else the account's name. */
 function mailboxAddress(
   accounts: readonly MailInboxAccount[],
   accountId: string,
@@ -2732,7 +2560,6 @@ function mailboxAddress(
   return routeText().thisMailbox;
 }
 
-/** The addresses that the selected mailbox sends from, as far as known. */
 function mailboxAddresses(
   accounts: readonly MailInboxAccount[],
   accountId: string,
@@ -2740,7 +2567,6 @@ function mailboxAddresses(
 ): readonly string[] {
   const addresses: string[] = [];
   if (agent !== null) addresses.push(agent.address);
-  // A connected Gmail mailbox is named by its address.
   for (const account of accounts)
     if (
       account.integrationAccountId === accountId &&
@@ -2815,7 +2641,6 @@ function correctionAffectsFilter(
       if (rule.ruleId === ruleId && rule.kind === "prioritize") return true;
   return false;
 }
-/** A message that the current rules did not evaluate has no label. */
 function classificationLabel(
   message: MailInboxMessage,
   view: MailOrganizationView | null,

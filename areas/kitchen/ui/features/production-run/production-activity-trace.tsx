@@ -27,10 +27,8 @@ import "./production-activity-trace.css";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The group of the tasks that change equipment over, by its key. */
 const CHANGEOVERS = "Equipment changeovers";
 
-/** The words of the task trace. Task and step names come from the engine. */
 const MESSAGES = defineMessages({
   en: {
     unavailable:
@@ -126,7 +124,6 @@ type Props = Readonly<{
   atRisk?: ReadonlyMap<string, ApplianceTaskRisk>;
 }>;
 
-/** The accepted simulation view owns every state. This component never dispatches work. */
 export function ProductionActivityTrace(props: Props): React.ReactNode {
   const messages = MESSAGES[portalLanguage()];
   if (props.view.logistics.kind === "unavailable")

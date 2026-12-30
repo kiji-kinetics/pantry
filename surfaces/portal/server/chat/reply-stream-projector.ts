@@ -5,9 +5,6 @@ type ReplyStreamProjection =
   | { readonly kind: "buffered_action" }
   | { readonly kind: "reply"; readonly text: string };
 
-// Text from before a tool call can come first in the answer, so the reply
-// is the last reply object in it. A JSON string escapes its quotes, so the
-// prefix cannot match inside the reply text.
 const REPLY_PREFIX =
   /(?:```(?:json)?\s*)?\{\s*"kind"\s*:\s*"reply"\s*,\s*"text"\s*:\s*"/gu;
 

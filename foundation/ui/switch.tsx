@@ -6,11 +6,6 @@ import "./switch.css";
 export type SwitchProps = BaseSwitch.Root.Props &
   React.RefAttributes<HTMLElement>;
 
-/**
- * The Portal on/off toggle built on Base UI Switch
- * (https://base-ui.com/react/components/switch). Renders `<span role="switch">`
- * with a hidden checkbox input for forms.
- */
 export function Switch({ className, ...props }: SwitchProps): React.ReactNode {
   return (
     <BaseSwitch.Root

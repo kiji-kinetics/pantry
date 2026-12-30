@@ -6,12 +6,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The protocol between the Platform and the 1Password store Worker
- * (Plan 79). The Platform posts one operation with the Organisation's
- * service account token; the Worker answers with item views that never
- * carry a secret, except `read_secret`, which a move or a fill asks for.
- */
 export type OnePasswordOperation =
   | Readonly<{ op: "list_vaults" }>
   | Readonly<{ op: "list_items"; vaultId: string }>
@@ -72,7 +66,6 @@ function isOnePasswordErrorCode(raw: unknown): raw is OnePasswordErrorCode {
   return typeof raw === "string" && Object.hasOwn(ERROR_CODES, raw);
 }
 
-/** The Worker's answer, checked on the Platform side of the binding. */
 export function parseOnePasswordResponse(raw: unknown): OnePasswordResponse {
   if (!isRecord(raw)) return unavailable();
   if (raw.ok === false)

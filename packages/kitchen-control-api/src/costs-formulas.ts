@@ -1,19 +1,3 @@
-/**
- * Plan 86: Safe deterministic spreadsheet expression parser (`fx`) and two-way
- * goal solvers for the Kitchen Costs & margins workbook.
- *
- * Operators can either:
- * 1. Type a plain number into any column (`Units / d`, `Spoil`, `Price`, `COGS`,
- *    `Waste`, `Unit net`, `Margin`, `Net / day`) to set an override or back-solve
- *    the upstream input (`Price` or `Units / d`), or
- * 2. Type an Excel-style formula starting with `=` (for example `= BOM * 0.92`,
- *    `= INGR + PACK + 15`, `= D4 * 1.08`, or `= CEIL(COGS / (1 - 65% - TAX_RATE - FEE_RATE))`).
- */
-
-/**
- * The largest scenario value that a margin calculation takes. The draft cells
- * of costs-sheet-crdt, costs_read and costs_sheet_edit accept the same range.
- */
 export const COST_SCENARIO_LIMITS = Object.freeze({
   bakeShelfWastePct: 95,
   prepRejectPct: 95,
@@ -42,7 +26,6 @@ export function isCostFormulaColumn(
   return typeof value === "string" && FORMULA_COLUMN_SET.has(value);
 }
 
-/** Excel column letters for `1. Product Margins` (`A` is Product title). */
 export const COST_COLUMN_LETTERS: Readonly<Record<CostFormulaColumn, string>> =
   {
     units: "B",
@@ -69,7 +52,6 @@ const LETTER_TO_COLUMN: Readonly<Record<string, CostFormulaColumn | "taxFee">> =
   };
 
 export type CostFormulaRowContext = Readonly<{
-  /** 1-based row index in the current sheet view. */
   rowNumber?: number;
   fulfillmentKind: "stocked" | "prepared";
   units: number;
@@ -93,7 +75,6 @@ export type CostFormulaRowContext = Readonly<{
   netDayMajor: number;
   batchYield: number;
   batchesPerDay: number;
-  /** Optional lookup for cross-row cell references like `D4` or `E2`. */
   resolveCell?: (
     col: CostFormulaColumn | "taxFee",
     rowNumber1Based: number,
@@ -108,7 +89,6 @@ type CostFormulaEvalResult =
       message: string;
     }>;
 
-/** Returns the human-readable default formula shown in the `fx` bar for a column. */
 export function defaultCostColumnFormula(
   column: CostFormulaColumn | "taxFee",
   fulfillmentKind: "stocked" | "prepared",
@@ -150,10 +130,6 @@ export function normalizeFormulaExpression(raw: string): string {
   return `= ${body}`;
 }
 
-/**
- * Validates that a formula string is syntactically well-formed and within CRDT
- * size limits (`<= 160` characters).
- */
 export function isValidCostFormulaString(raw: unknown): raw is string {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > 160) {
     return false;
@@ -293,9 +269,6 @@ function tokenizeFormula(
   return { ok: true, tokens };
 }
 
-/**
- * Evaluates an Excel-style formula expression against a product row's variables.
- */
 export function evaluateCostFormula(
   rawFormula: string,
   context: CostFormulaRowContext,
@@ -390,7 +363,6 @@ export function evaluateCostFormula(
         return { ok: true, value: context.batchesPerDay, normalized: name };
     }
 
-    // Check cell coordinate like D4, E1, H12
     const cellMatch = /^([B-J])([1-9][0-9]{0,2})$/u.exec(name);
     if (cellMatch !== null) {
       const colLetter = cellMatch[1]!;
@@ -574,7 +546,7 @@ export function evaluateCostFormula(
     }
     if (tok.kind === "ident") {
       if (peek()?.kind === "lparen") {
-        consume(); // '('
+        consume();
         const args: number[] = [];
         if (peek()?.kind !== "rparen") {
           while (true) {
@@ -798,10 +770,6 @@ function evaluateFunction(
   }
 }
 
-/**
- * Two-way solver: given a target per-unit net contribution (`Unit net ¥`),
- * solves for the gross offer price (`Price ¥`) after included tax and channel fee.
- */
 export function backSolveGrossPriceMinorForUnitNet(input: Readonly<{
   fixedUnitCostMinor: number;
   includedTaxBps: number;
@@ -845,10 +813,6 @@ export function backSolveGrossPriceMinorForUnitNet(input: Readonly<{
   return clampInt(approx, 0, 100_000_000);
 }
 
-/**
- * Two-way solver: given a target daily net profit (`Net / day ¥`), solves for
- * daily units sold (`Units / d`).
- */
 export function backSolveDailyUnitsForNetDay(input: Readonly<{
   targetDailyNetMinor: number;
   unitNetContributionMinor: number;

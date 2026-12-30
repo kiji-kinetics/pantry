@@ -47,7 +47,6 @@ export type AgentOperationsSnapshot = {
   readonly commerceExceptions: CommerceExceptionInbox;
 };
 
-/** The snapshot of an Organisation with no agent work. */
 export const EMPTY_AGENT_OPERATIONS_SNAPSHOT: AgentOperationsSnapshot = {
   areas: [],
   responsibilityScopes: [],
@@ -246,7 +245,6 @@ export type AgentRevisionTarget = {
   readonly id: string;
 };
 
-/** The reads and changes of the agent operations pages. */
 export type AgentOperationsTransport = {
   readonly read: (organisationId: string) => Promise<unknown>;
   readonly mutate: (
@@ -260,7 +258,6 @@ export type AgentOperationsTransport = {
   ) => Promise<unknown>;
 };
 
-/** One historical revision of an agent's instructions or a skill's body. */
 export type AgentDocumentRevision = {
   readonly revision: number;
   readonly body: string;
@@ -619,11 +616,6 @@ function parseAgentDefinitionRevisionForm(
   };
 }
 
-/**
- * Reads the complete skill set a definition revision publishes. Each field
- * value is `skillId@revision`, so one form submission names both the skill and
- * the exact revision the agent will run.
- */
 function formSkillRefs(
   values: FormData,
 ):

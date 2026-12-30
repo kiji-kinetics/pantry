@@ -9,7 +9,6 @@ import {
   booksYearFilesRead,
 } from "./year";
 
-/** The reads of the Books (FND-12), in the order of the tool list. */
 export const BOOKS_READS = [
   booksMonthChecksRead,
   billSuppliersRead,

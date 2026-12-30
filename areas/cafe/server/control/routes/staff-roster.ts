@@ -4,17 +4,6 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readStaffRosterWeek } from "../../data/staff-roster";
 
-/**
- * The staff roster of the café (Plan 102 phase 2). An operator, an admin and
- * the owner read it; a viewer reads the shop hours only (D5).
- *
- *   GET  …/roster?week=<date>   the people, the shifts and the gaps of the
- *                               week of the date (this week with no date)
- *
- * The people change through the operation `roster.people_set`, and the shifts
- * through `roster.shifts_set` (FND-12).
- */
-
 export type StaffRosterControlRoute = Readonly<{
   kind: "staffRoster";
   organisationIdRaw: string;

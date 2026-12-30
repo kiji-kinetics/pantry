@@ -34,10 +34,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * What a tile shows: the logo, or the colour of its organisation with the
- * initials of the workspace.
- */
 type ChoiceTile = {
   readonly organisationId: string;
   readonly logoUrl: string | null;
@@ -136,11 +132,6 @@ export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
   );
 }
 
-/**
- * One list: each organisation as a non-clickable heading with its workspaces
- * under it, current organisation first. The find field finds a workspace in
- * any organisation, and each result names its organisation.
- */
 function WorkspaceSwitcherMenu(props: MenuProps): React.ReactNode {
   const [query, setQuery] = React.useState("");
   const messages = useMessages(MESSAGES);
@@ -249,10 +240,6 @@ function FoundWorkspaces(
   );
 }
 
-/**
- * The rows that one organisation adds to a find. An organisation name that
- * matches brings all its workspaces.
- */
 function foundRows(
   query: string,
   current: WorkspaceShellContext,
@@ -270,7 +257,6 @@ function foundRows(
   );
 }
 
-/** The current organisation, also when the choices do not name it. */
 function currentOrganisation(props: MenuProps): OrganisationChoice {
   return (
     props.organisation.choices.find(
@@ -319,7 +305,6 @@ function currentOrganisationFirst(
   );
 }
 
-/** A workspace row. In a find, the hint names its organisation. */
 function renderWorkspace(
   current: WorkspaceShellContext,
   close: () => void,

@@ -11,7 +11,6 @@ import { runJobActive } from "../production-run/run-job";
 import { simulatorNotices } from "./simulator-notices";
 import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import * as Views from "./workspace-views";
-// Loads here, as before the split, so that the CSS order stays the same.
 import "@kiji-kinetics/ui/select";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { SimulatorHistoryControls } from "./docks/history-controls";
@@ -96,7 +95,6 @@ import {
   type RecordingCandidate,
 } from "./production-review";
 import { readProductionScenario } from "./production-scenario-api";
-// Loads here, as before the split, so that the CSS order stays the same.
 import "./recording-candidate-preview";
 import { acceptProductionCandidate } from "./scheduled-rehearsal";
 import type { RehearsalPreset } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
@@ -199,7 +197,6 @@ type Props = Readonly<{
   prepareRunOpen(id: string): Promise<void>;
   settings: Settings;
   procedure: CompiledProcedure | null;
-  // The floor layout of the open run and of each run that it recomputes.
   layout: ScheduleSpatialLayout | null;
   connection: SimulatorConnection;
   saveStatus: WorkspaceRunSaveStatus;
@@ -215,13 +212,10 @@ type Props = Readonly<{
       | "workspaceRunSaveProposalCleared"
     >,
   ): void;
-  // An agent-prepared rehearsal save awaiting operator confirmation.
   runSaveProposal: AgentRunSaveProposal | null;
   session: State;
   playback: RecordingReplayActions;
-  // Commits a prepared tray edit to the plan it was prepared from.
   rehearsalEdited(edit: PreparedRehearsalEdit): void;
-  // Financier authoring: a draft edit, a compiled preview, applying it.
   authored(
     action: Variant<
       BakeryWorkspaceAction,
@@ -264,11 +258,8 @@ type Props = Readonly<{
   stopSimulation(): void;
   robotRunner: EngineJobs;
   close(): void;
-  /** The floor's comparisons and its rows of the Recipes list. */
   floor: FloorRecipes;
-  /** The recipe view that takes the place of the production. */
   recipe: RecipeView | null;
-  /** The section of the Recipes list that the workspace opens on. */
   catalogSection: CatalogSection | null;
   page(action: SimulatorPageAction): void;
   returnToCatalog?: () => void;
@@ -324,7 +315,6 @@ export class ProductionWorkspace extends React.Component<
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly panelBox = React.createRef<HTMLDivElement>();
   private readonly panelScroll = React.createRef<HTMLDivElement>();
-  /** The place in the Recipes list, for a person who goes back to it. */
   private listScroll = 0;
   private readonly heading = React.createRef<HTMLHeadingElement>();
   readonly recordingHeading = React.createRef<HTMLHeadingElement>();
@@ -341,17 +331,11 @@ export class ProductionWorkspace extends React.Component<
   componentDidMount(): void {
     this.mounted = true;
     this.heading.current?.focus();
-    // The scene follows the live playback time, outside React state.
     this.unsubscribeTime = this.context.subscribe(this.updateScene.bind(this));
     this.updateScene();
-    // The page paused and stopped its runs; the recipe view has no scene.
     if (this.props.recipe !== null) this.disposeScene();
     this.ensurePrepared();
   }
-  /**
-   * Compiles the production one time. A recipe view of the floor needs no
-   * production, so the compile waits until the production itself shows.
-   */
   private ensurePrepared(): void {
     if (
       this.definitionRequested ||
@@ -364,7 +348,6 @@ export class ProductionWorkspace extends React.Component<
       ? RehearsalAuthoring.prepareRehearsal(this, "two-trays")
       : this.prepare());
   }
-  /** Asks again for a production that did not prepare. */
   private retryPreparation(): void {
     this.definitionRequested = false;
     this.props.authored({ kind: "productionPreparationRetried" });
@@ -381,13 +364,11 @@ export class ProductionWorkspace extends React.Component<
         transitionDirection: "forward",
       });
     }
-    // A recipe view took the place of the production.
     if (
       this.props.recipe !== null &&
       this.props.recipe.recipe !== previous.recipe?.recipe
     )
       this.disposeScene();
-    // An agent-prepared save opens Files so the operator can review it.
     if (
       this.props.runSaveProposal !== null &&
       previous.runSaveProposal?.effectId !==
@@ -439,7 +420,6 @@ export class ProductionWorkspace extends React.Component<
     )
       this.scene.resetView();
   }
-  /** The Recipes list: the Workflow panel with no section and no batch. */
   private showsList(): boolean {
     return (
       this.activePanel() === "workflow" &&
@@ -447,10 +427,6 @@ export class ProductionWorkspace extends React.Component<
       this.state.activeBatchId === null
     );
   }
-  /**
-   * A new page of the side panel opens at its top, and the Recipes list at
-   * the place where the person left it, as in the Recipes panel of the floor.
-   */
   private showPanelPlace(
     previous: Props,
     previousState: RehearsalAuthoring,
@@ -549,11 +525,6 @@ export class ProductionWorkspace extends React.Component<
     if (!timelineOpen && this.props.session.panel === "timeline")
       this.panel("workflow");
   }
-  /**
-   * A row of the Recipes list. The production on screen shows its batches;
-   * the other production and the Financier morning shift open from the floor;
-   * each other row shows its setup in this panel.
-   */
   openCatalogRow(id: CatalogEntryId): void {
     const own =
       this.props.session.procedure === "rehearsal"
@@ -587,7 +558,6 @@ export class ProductionWorkspace extends React.Component<
       transitionDirection: "forward",
     });
   }
-  /** The panel is a column of the frame; a person changes its width. */
   private startPanelResize(event: React.PointerEvent<HTMLDivElement>): void {
     if (event.button !== 0) return;
     const panelEl = this.panelBox.current;
@@ -596,13 +566,10 @@ export class ProductionWorkspace extends React.Component<
     event.stopPropagation();
     const startX = event.clientX;
     const startWidth = panelEl.getBoundingClientRect().width;
-    // The panel of the details is at the end: a pull to the start widens it.
     const direction = panelEl.matches('[data-side="end"]') ? -1 : 1;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic pointer events may not support capture.
-    }
+    } catch {}
     const onMove = (moveEvent: PointerEvent): void => {
       this.setState({
         panelWidth: Math.max(
@@ -659,12 +626,8 @@ export class ProductionWorkspace extends React.Component<
     } else this.scene.update(frame);
   }
   componentWillUnmount(): void {
-    // The session outlives the workspace: it hears the dispose of the scene,
-    // so the next mount does not start from a "ready" that is gone.
     this.disposeScene();
     this.mounted = false;
-    // An activity in flight ends with the workspace, so the session is not
-    // left busy; the next mount asks for the production again.
     this.props.authored({
       kind: "productionActivityCancelled",
       kinds: ["reading", "opening", "saving", "preparing"],
@@ -672,18 +635,12 @@ export class ProductionWorkspace extends React.Component<
     this.definitionRequested = false;
     this.unsubscribeTime?.();
   }
-  /**
-   * Frees the scene; the next updateScene mounts a new one. React can mount
-   * the same instance again (StrictMode does it at once in development).
-   */
   disposeScene(): void {
     this.scene.dispose();
   }
-  /** Shows a notice in the session. */
   notify(notice: string): void {
     this.props.authored({ kind: "productionNoticeShown", notice });
   }
-  /** Starts a session activity and returns its token (Refactor 18, step 6). */
   begin(kind: ProductionActivityKind, notice?: string): string {
     const token = newActivityToken();
     this.props.authored(
@@ -697,19 +654,15 @@ export class ProductionWorkspace extends React.Component<
     );
     return token;
   }
-  /** Ends the activity of this token; its result applies only while it runs. */
   settle(token: string, then: BakeryWorkspaceAction | null = null): void {
     this.props.authored({ kind: "productionActivitySettled", token, then });
   }
-  /** Ends the activity of this token with a notice. */
   settleNotice(token: string, notice: string): void {
     this.settle(token, { kind: "productionNoticeShown", notice });
   }
-  /** True while the session runs the activity of this token. */
   holds(token: string): boolean {
     return this.props.session.activity.token === token;
   }
-  /** A change of the run or the draft makes a preparation in flight stale. */
   cancelPreparation(): void {
     this.props.authored({
       kind: "productionActivityCancelled",
@@ -815,7 +768,6 @@ export class ProductionWorkspace extends React.Component<
       });
     }
   }
-  // Chat makes the same edits; the workspace applies them.
   editDraft(edit: ProductionDraftEdit): void {
     if (editProductionDraft(this.props.session, edit).kind === "ready")
       this.cancelPreparation();
@@ -1064,7 +1016,6 @@ export class ProductionWorkspace extends React.Component<
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file === undefined || this.props.session.data.kind !== "ready") return;
-    // A file candidate would race the run's own results (Refactor 18, 5B).
     if (runJobActive(this.props.browserJob)) {
       this.notify(simulatorNotices().fileDuringRun);
       return;
@@ -1105,7 +1056,6 @@ export class ProductionWorkspace extends React.Component<
       this.settleNotice(token, message(error));
     }
   }
-  // Prepare acceptance and its successor together, then commit against this plan.
   private async acceptResult(candidate: RecordingCandidate): Promise<void> {
     if (this.props.session.data.kind !== "ready") return;
     const plan = this.props.session.data.plan;
@@ -1181,7 +1131,6 @@ export class ProductionWorkspace extends React.Component<
     connection: null as SimulatorConnection | null,
     value: null as RecipeWorkspace | null,
   };
-  /** One value for one connection, so the recipe views keep their context. */
   private recipeWorkspace(): RecipeWorkspace | null {
     const { connection } = this.props;
     if (this.recipeWorkspaceFor.connection !== connection)
@@ -1337,8 +1286,6 @@ export class ProductionWorkspace extends React.Component<
         />
         <header className="production-topbar">
           <div className="production-topbar-row">
-            {/* The name and its arrow are the workflow picker, as in the bar
-                of the shift. The arrow is the button named "Workflow". */}
             <div className="workflow-title-picker">
               <button
                 type="button"

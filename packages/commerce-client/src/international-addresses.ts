@@ -1,8 +1,3 @@
-// Buyer addresses outside Japan and Singapore (Plan 76 phase 5). A general
-// international shipping route serves the countries of one zone: Australia,
-// the United States or the European Union. Each country keeps the postal code
-// form that its post office uses; Australia and the United States also need
-// the state.
 import {
   COMMERCE_POSTAL_CODES,
   parseInternationalShippingAddressOf,
@@ -48,7 +43,6 @@ const COMMERCE_INTERNATIONAL_SHIPPING_COUNTRIES = [
 export type CommerceInternationalShippingCountry =
   (typeof COMMERCE_INTERNATIONAL_SHIPPING_COUNTRIES)[number];
 
-/** Every country that a buyer may ship to. */
 export type CommerceShippingCountry =
   "JP" | "SG" | CommerceInternationalShippingCountry;
 
@@ -57,12 +51,10 @@ export type CommerceInternationalShippingAddressV1 = Readonly<{
   recipientName: string;
   addressLine1: string;
   locality: string;
-  /** The state in Australia and the United States; absent in the EU. */
   administrativeArea?: string;
   postalCode: string;
 }>; // prettier-ignore
 
-/** Whether `value`, upper-cased, is a postal code of `countryCode`. */
 export function isCommercePostalCode(
   countryCode: CommerceInternationalShippingCountry,
   value: string,
@@ -70,7 +62,6 @@ export function isCommercePostalCode(
   return COMMERCE_POSTAL_CODES[countryCode].test(value.trim().toUpperCase());
 }
 
-/** Australia and the United States need the state in an address. */
 export function commerceAddressNeedsState(
   countryCode: CommerceInternationalShippingCountry,
 ): boolean {

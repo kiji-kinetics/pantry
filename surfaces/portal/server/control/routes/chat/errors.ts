@@ -2,8 +2,6 @@ import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-reques
 import { controlJson } from "@kiji-kinetics/control/worker/http";
 import { saveConversation } from "@kiji-kinetics/conversation/chat/store";
 
-// A refusal of a chat request that has its Japanese in `CHAT_REQUEST_TEXTS`
-// (Plan 101).
 export const requestText = CHAT_REQUEST_TEXTS.text;
 
 export function chatError(
@@ -14,7 +12,6 @@ export function chatError(
   return controlJson({ ok: false, error: code, message }, status);
 }
 
-/** The chat of the request is gone, or the reader may not know of it. */
 export function chatNotFoundError(): Response {
   return chatError(
     "chat_not_found",
@@ -23,7 +20,6 @@ export function chatNotFoundError(): Response {
   );
 }
 
-/** A save would take the chat past its storage limit. */
 export function chatCapacityError(): Response {
   return chatError(
     "chat_capacity_reached",

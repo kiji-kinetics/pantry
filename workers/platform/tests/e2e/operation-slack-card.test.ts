@@ -1,15 +1,3 @@
-// An operation that waits, in a Slack thread (FND-12). A member asks the
-// agent to close the shop on a date, and the thread gets one card with the
-// values and two buttons. A person whose Slack account is not linked presses
-// Allow: only that person is told no. The hours change on the page before
-// the member answers, so the press of the old card changes nothing and the
-// card shows the new values. The next press runs the step, the card says so,
-// and the agent answers in the thread. A second change holds a reason that a
-// person wrote. The thread does not show that text: the card opens the
-// Portal, and Refuse works in Slack.
-//
-// The model answers from a script and Slack is a simulator. The artifact is
-// `output/operations/slack-card.json`.
 import { exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -113,7 +101,6 @@ it(
         ts,
         `<@U0PANTRY> Close the shop on ${date}.`,
       );
-      // The card, and the answer of the agent below it.
       await expect.poll(() => slack.messages.length, WAIT).toBe(before + 2);
       expect(model.lastOutput()).toContain("posted a card with the values");
       const card = slack.messages[before];
@@ -138,7 +125,6 @@ it(
       expect(response.status).toBe(200);
     };
 
-    // 1. The card has the values, and nothing changed yet.
     const card = await askToClose("EvOperationCard", ROOT_TS, closedDay, "");
     const asked = { ...card };
     expect(cardText(card)).toContain("Change the opening hours");
@@ -149,14 +135,11 @@ it(
     expect(cardButtons(card)).toEqual(["operation_allow", "operation_refuse"]);
     expect(await closedDays()).toEqual([]);
 
-    // 2. A person with no linked account gets a private refusal.
     await press(card, "operation_allow", "U0NOTLINKED");
     await expect.poll(() => onlyForClicker.length, WAIT).toBe(1);
     expect(onlyForClicker[0]).toContain("linked to Kiji Pantry");
     expect(await closedDays()).toEqual([]);
 
-    // 3. The hours change on the page. The press of the old card runs
-    //    nothing, and the same card shows the new values.
     await saveShopWeek(owner, today, 9);
     await press(card, "operation_allow");
     await expect.poll(() => onlyForClicker.length, WAIT).toBe(2);
@@ -166,8 +149,6 @@ it(
       .toContain(`${closedDay}: 09:00–18:00 → closed`);
     expect(await closedDays()).toEqual([]);
 
-    // 4. The next press runs the step. The card says so and has no button,
-    //    and the agent answers in the thread.
     model.add(model.tell("The shop is closed that day."));
     await press(card, "operation_allow");
     await expect
@@ -181,8 +162,6 @@ it(
     const told = model.requests.at(-1) ?? "";
     expect(told).toContain("the change happened");
 
-    // 5. The reason of the second change is text that a person wrote. The
-    //    thread does not show it, so the member allows it in the Portal only.
     const second = await askToClose(
       "EvOperationReason",
       "1787500300.000001",
@@ -207,7 +186,6 @@ it(
     expect(JSON.stringify(slack.messages)).not.toContain(REASON);
     expect(onlyForClicker).toHaveLength(2);
 
-    // 6. Each step has one line, and each card one message.
     const lines = await activityCounts(owner, "agent");
     expect(lines).toEqual([
       { operation: "shop_hours.change", status: "done", n: 1 },
@@ -234,7 +212,6 @@ it(
   },
 );
 
-/** The words of a card, from its blocks. */
 function cardText(card: Record<string, string>): string {
   const texts: string[] = [];
   collectText(JSON.parse(card.blocks ?? "[]"), texts);
@@ -248,7 +225,6 @@ function collectText(value: unknown, texts: string[]): void {
     else for (const part of Object.values(value)) collectText(part, texts);
 }
 
-/** The value of one button: the decision and the digest that it shows. */
 function buttonValue(card: Record<string, string>, actionId: string): string {
   const blocks: unknown = JSON.parse(card.blocks ?? "[]");
   const elements = Array.isArray(blocks)

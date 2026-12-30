@@ -1,5 +1,3 @@
-// The ids of a commerce engine resource in Pantry: `commerce:<merchant>:<id>`.
-
 export function commerceCanonicalResourceId(
   merchantId: string,
   resourceId: string,

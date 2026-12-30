@@ -1,9 +1,3 @@
-// Plan 170 phase 3: the agent reads the design of the shop's checkout page and
-// proposes a change of it. A colour too pale for white text is refused in
-// words that the agent can act on. The change waits for an owner's step-up
-// approval; then Pantry publishes and activates a new revision of the live
-// profile with the design, as the checkout builder does, and the payment
-// routes stay. An operator's proposal is refused.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -82,7 +76,6 @@ it(
     const before = await liveCheckout();
     expect(before.design).toBeUndefined();
 
-    // 1. The owner asks; a pale colour is refused, and the next one waits.
     await sendListingMessage(
       "app_mention",
       "EvPiDesignOwner",
@@ -94,7 +87,6 @@ it(
       .toContain("PI_DESIGN_WAITING");
     const nonce = listingNonce(requests);
 
-    // 2. The card reads the record that the approval signs.
     const card = parseCommerceActionRecordResponse(
       await (
         await exports.default.fetch(
@@ -114,8 +106,6 @@ it(
       after: { ...DEFAULT_CHECKOUT_DESIGN, ...CHANGE },
     });
 
-    // 3. Nothing changes before the approval. After it, the live page has the
-    //    design, and the payment routes are the same.
     const early = await postControl(
       session,
       `/${nonce}/execute`,
@@ -135,7 +125,6 @@ it(
     expect(after.routes).toEqual(before.routes);
     expect(after.profile).not.toBe(before.profile);
 
-    // 4. An operator asks; the proposal is refused.
     await setActorRole("operator");
     await sendListingMessage(
       "app_mention",
@@ -164,7 +153,6 @@ it(
   },
 );
 
-/** The model of the journey: the owner's thread, then the operator's. */
 async function respond(
   requests: Record<string, unknown>[],
   { request }: Parameters<HttpResponseResolver>[0],
@@ -204,7 +192,6 @@ async function respond(
   }
 }
 
-/** The live checkout of the café storefront, from the engine. */
 async function liveCheckout() {
   const { profile } = await required(
     providerClient().readActiveCheckoutProfile(MERCHANT, CAFE_STOREFRONT_ID),

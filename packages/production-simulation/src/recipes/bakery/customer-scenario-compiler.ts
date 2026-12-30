@@ -37,18 +37,6 @@ import {
   type LogicalTime,
 } from "../../time.ts";
 
-/**
- * Plan 107 (Phase 2): Generic customer scenario compiler built directly on
- * Refactor 18 Step 17's `scenario-builder.ts` and `floor/walk-graph.ts`.
- *
- * Compiles any tenant `CustomerScenarioDocument` + `FloorLayoutDocument`
- * (arbitrary room dimensions, arbitrary equipment lineup, arbitrary staff
- * roster and shift hours, and custom product workflows) into a valid
- * `CompiledScenario` ready for `admitScenario` and `runRecordedSchedule`.
- *
- * Zero hardcoded recipe names, zero magic resource rewrites, zero PII.
- */
-
 export type CompiledCustomerScenarioMeta = Readonly<{
   semanticDestinations: Readonly<
     Record<string, "serving" | "packed" | "waste" | "intermediate">
@@ -99,11 +87,6 @@ function snapLogicalTime(
   return parsed.value;
 }
 
-/**
- * Applies a bounded sweep variant (staff count, equipment capacity overrides,
- * demand scale %, walk-speed preset) onto a scenario + floor layout pair
- * without mutating the originals.
- */
 export function applySweepVariantToScenario(
   scenario: CustomerScenarioDocument,
   layout: FloorLayoutDocument,
@@ -193,10 +176,6 @@ export function applySweepVariantToScenario(
   return { scenario: nextScenario, layout: nextLayout };
 }
 
-/**
- * Compiles a `CustomerScenarioDocument` and its `FloorLayoutDocument` into an
- * engine-admitted `CompiledScenario` plus semantic and electrical metadata.
- */
 export async function compileCustomerScenario(
   scenario: CustomerScenarioDocument,
   layout: FloorLayoutDocument,
@@ -270,7 +249,6 @@ export async function compileCustomerScenario(
       travel: walkGraph.routes,
     });
 
-    // Block periods outside the staff member's shift window via AvailabilityInterval.
     const startOffset = Math.max(
       0,
       (person.shiftStartMinute - scenario.shiftStartMinute) * 60,

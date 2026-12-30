@@ -1,17 +1,3 @@
-// A sale at the counter that Sous Chef takes for a person (FND-12, CAFE-01).
-// The owner asks the Portal chat to ring up two cookies and to take 2,000
-// yen in cash. Each step waits on one card of the person who asked: no sale
-// opens, no drawer opens and no paper prints before her press. The total, the
-// change and the drawer agree. A second answer to a card, a second request
-// for the same cash and a second press of the Register make one sale and
-// open the drawer one time. Cash that is less than the total gets words and
-// no card. A viewer opens no sale. An operator starts no cash refund and
-// allows none: the refund waits for an owner or an admin, and the drawer
-// then opens for it one time.
-//
-// The gateway is the installed shop gateway of the journey (the
-// `shop-gateway` adapter), whose simulated printer decides what prints and
-// what opens. The journey writes output/counter-sale/agent-cash-sale.json.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -66,7 +52,6 @@ it(
     const base = controlBase(organisationId);
     const salePath = `${base}/commerce/counter-sales/${CHECKOUT}`;
 
-    // 1. The café has a cash counter with a receipt printer and a drawer.
     const { locationId } = await openRegisterCounter(
       "counter_agent",
       organisationId,
@@ -93,7 +78,6 @@ it(
       ask: [TAKE],
     });
     const journey = installScriptedModel({
-      // The agent names the item as the menu read gives it: by its variant.
       OPENSALE: {
         tool: "counter_sale_open",
         args: {
@@ -124,9 +108,6 @@ it(
         (await send(salePath, staff.session, "GET")).body,
       );
 
-    // 2. The owner asks for the sale. The card names the items and the way to
-    //    pay; the agent's answer holds no title. Nothing opens before her
-    //    press, and the operator, who did not ask, has no card.
     const openChat = await scriptedChat(fixture, owner, "OPENSALE");
     expect(toolValue(lastScriptedOutput(journey, "OPENSALE"))).toMatchObject({
       kind: "operation_staged",
@@ -160,17 +141,12 @@ it(
       quote: { lineCount: 1, amount: { amountMinor: total, currency: "JPY" } },
     });
 
-    // 3. Cash that is less than the total: words, and no card.
     await scriptedChat(fixture, owner, "SHORTCASH");
     expect(lastScriptedOutput(journey, "SHORTCASH")).toContain(
       "The cash is less than the total of the sale.",
     );
     expect(await waitingOperations(fixture, owner)).toEqual([]);
 
-    // 4. The owner says that the customer gave 2,000 yen. The card has the
-    //    total, the cash and the change. A second request in the same chat
-    //    gets the same card. Until her press the sale waits and the drawer
-    //    stays shut.
     const cashChat = await scriptedChat(fixture, owner, "TAKECASH");
     await scriptedChat(fixture, owner, "TAKECASH", undefined, cashChat);
     const [cashCard, ...otherCashCards] = await waitingOperations(
@@ -206,10 +182,6 @@ it(
     });
     expect(count(await printed(), DRAWER_OPENED)).toBe(1);
 
-    // 5. One sale. A second answer to the card finds nothing that waits. A
-    //    new request for the same cash gets words and no card. A press of
-    //    the Register for the same total answers the same order. The drawer
-    //    opened one time, and the Register lists one order.
     if (cashCard === undefined) throw new Error("No card waited");
     const allowedAgain = await decideOperation(
       fixture,
@@ -235,7 +207,6 @@ it(
       [sale.orderId, sale.pickupCode],
     ]);
 
-    // 6. The receipt prints after a press too, with the figures of the sale.
     const printChat = await scriptedChat(fixture, owner, "PRINTRECEIPT");
     expect(count(await printed(), RECEIPT_END)).toBe(0);
     const [printCard] = await waitingOperations(fixture, owner);
@@ -265,10 +236,6 @@ it(
       ["receipt_print", "done"],
     ]);
 
-    // 7. A person without the right. A viewer's message does not reach the
-    //    agent, and a viewer's own request opens no sale. The page refuses
-    //    the cash refund of an operator: nothing is refunded, and no card
-    //    waits for anybody.
     const viewerChat = await post(viewer, fixture.paths.chat, {
       kind: "message",
       conversationId: newConversationId(),
@@ -302,9 +269,6 @@ it(
       expect(await waitingOperations(fixture, person)).toEqual([]);
     expect((await saleNow()).afterSale?.refundState).toBe("none");
 
-    // 8. The owner asks for the refund in cash. Each owner and admin sees
-    //    the card. The operator cannot allow it. The admin allows it: the
-    //    sale is refunded one time, and the drawer opens for it one time.
     const refundChat = await scriptedChat(fixture, owner, "REFUNDCASH");
     expect(toolValue(lastScriptedOutput(journey, "REFUNDCASH"))).toMatchObject({
       kind: "operation_staged",
@@ -385,7 +349,6 @@ function count(text: string, part: string): number {
   return text.split(part).length - 1;
 }
 
-/** An amount as a card shows it. */
 function yen(minor: number): string {
   return `¥${minor.toLocaleString("en-US")}`;
 }

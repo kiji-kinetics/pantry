@@ -27,12 +27,6 @@ import {
   type UnitTestEnv,
 } from "./worker-fakes";
 
-/**
- * The public Meta callback. Meta is acknowledged only after the Connector has
- * durably admitted the event, so an admission failure has to become a Meta
- * retry rather than a silently dropped customer message.
- */
-
 describe("whatsapp webhook route", whatsappGatewaySuite);
 
 function whatsappGatewaySuite(): void {

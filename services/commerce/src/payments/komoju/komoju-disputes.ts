@@ -1,10 +1,3 @@
-// KOMOJU's chargeback notifications for the payments that Commerce runs
-// (Plan 98 Slice 3). A `chargeback_request.*` event names the dispute and its
-// payment. The webhook reads that payment from KOMOJU, whose
-// `external_order_num` names the attempt, and the merchant's object records
-// the dispute on the attempt's payment. KOMOJU's field names come from
-// KOMOJU's public docs and the old Seams rail; no test account proved them
-// yet.
 import type { PaymentDisputeLifecycle } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -12,7 +5,6 @@ export type KomojuDisputeObservation = Readonly<{
   eventId: string;
   providerDisputeReference: string;
   providerPaymentReference: string;
-  /** The disputed amount in yen, when the event names one. */
   amountMinor: number | undefined;
   reason: string;
   lifecycle: PaymentDisputeLifecycle;
@@ -21,7 +13,6 @@ export type KomojuDisputeObservation = Readonly<{
 const WON = new Set(["won", "merchant_won", "rejected"]);
 const LOST = new Set(["lost", "merchant_lost", "accepted", "refunded"]);
 
-/** Whether an event is a chargeback, whatever its other fields hold. */
 export function isKomojuDisputeEvent(event: unknown): boolean {
   return (
     isRecord(event) &&
@@ -30,12 +21,6 @@ export function isKomojuDisputeEvent(event: unknown): boolean {
   );
 }
 
-/**
- * The dispute of a chargeback event, or undefined when the event lacks the
- * dispute or the payment. A closed status or a `.won` / `.lost` event closes
- * the dispute; an open one needs an answer when KOMOJU names a due time,
- * else it is under review.
- */
 export function parseKomojuDisputeEvent(
   event: unknown,
   receivedAt: string,

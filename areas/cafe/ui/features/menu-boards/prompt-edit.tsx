@@ -17,33 +17,17 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 
-/**
- * Prompt to edit (Plan 40B phase 5, slice 9): the person selects elements
- * and tells the agent what to change. The message goes to a new Portal chat
- * with the board page, so the agent knows what "this" is. The agent edits
- * the shared draft with its own board tools, under the person's own checks;
- * the person sees the change at once and can undo it here.
- */
-
 type Ask =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "sending" }>
   | Readonly<{
       kind: "asked";
       conversationId: ConversationId;
-      /** The selected elements as they were when the person asked. */
       before: readonly MenuBoardElement[];
-      /** The words that the person sent, to ask again after a permission. */
       words: string;
-      /** The chat's answers before this request; a new one is the reply. */
       answersBefore: number;
       reply: string | null;
-      /**
-       * A step that the platform held: this private chat's words may reach
-       * the shared board only when the person allows it.
-       */
       held: string | null;
-      /** The agent's label showed on one of them. */
       byAgent: string | null;
       undone: boolean;
     }>
@@ -56,7 +40,6 @@ const MESSAGES = defineMessages({
     noAnswer: "Sous Chef did not answer. Open the chat for details.",
     connectAi: "Connect an AI before you ask the agent.",
     notSent: "The request could not be sent. Try again.",
-    /** The line under the person's words that names the selection for the agent. */
     about: (names: readonly string[], menu: string) =>
       `(About the selected ${names.map((name) => name.toLowerCase()).join(", ")} on the menu “${menu}”.)`,
     permissionNotSaved:
@@ -124,7 +107,6 @@ export function PromptEdit(props: Readonly<{
   const conversationId = ask.kind === "asked" ? ask.conversationId : null;
   const waiting = ask.kind === "asked" && ask.reply === null;
   const answersBefore = ask.kind === "asked" ? ask.answersBefore : 0;
-  // The agent's reply, read from the chat until the turn ends.
   React.useEffect(() => {
     if (conversationId === null || !waiting) return;
     let current = true;
@@ -148,7 +130,6 @@ export function PromptEdit(props: Readonly<{
       clearInterval(timer);
     };
   }, [props.organisationId, conversationId, waiting, answersBefore, language, messages.noAnswer]);
-  // The agent's label on a selected element names it as the author.
   const asked = ask.kind === "asked" ? ask : null;
   const agentOnSelection = asked === null ? undefined : props.agents.find((activity) =>
     asked.before.some((element) => element.id === activity.target));
@@ -159,7 +140,6 @@ export function PromptEdit(props: Readonly<{
       : state);
   }, [agentOnSelection]);
   const changed = asked === null ? [] : changedSince(asked.before, props.board);
-  /** Sends the words in a new chat, or again in the same chat. */
   const sendWords = async (words: string, previous: Variant<Ask, "asked"> | null): Promise<void> => {
     setAsk({ kind: "sending" });
     try {
@@ -200,7 +180,6 @@ export function PromptEdit(props: Readonly<{
     setText("");
     await sendWords(`${instruction}\n\n${messages.about(selected, props.board.title)}`, null);
   };
-  /** The person allows the held step and asks again with the same words. */
   const allow = async (held: string, previous: Variant<Ask, "asked">): Promise<void> => {
     const answer = await controlAnswer(controlWrite(
       controlPath(props.organisationId, `access-control/held-outputs/${encodeURIComponent(held)}/decision`),
@@ -258,7 +237,6 @@ export function PromptEdit(props: Readonly<{
           type="button"
           className="secondary"
           onClick={() => {
-            // The undo was this person's own edit, so their Undo takes it back.
             props.client.current?.undo();
             setAsk({ ...asked, undone: false });
           }}
@@ -271,7 +249,6 @@ export function PromptEdit(props: Readonly<{
   </section>;
 }
 
-/** The held step of this chat, if the platform holds one, or null. */
 async function heldStep(organisationId: string, conversationId: ConversationId): Promise<string | null> {
   const answer = await controlAnswer(controlRead(controlPath(organisationId, "access-control/permission-requests")));
   const raw = answer.body;
@@ -286,7 +263,6 @@ async function heldStep(organisationId: string, conversationId: ConversationId):
   return null;
 }
 
-/** The asked elements, as they were, that differ from the board now. */
 function changedSince(before: readonly MenuBoardElement[], board: MenuBoardSnapshot): MenuBoardElement[] {
   const now = new Map([...board.elements, ...board.unplaced].map((element) => [element.id, element]));
   return before.filter((element) => {
@@ -299,7 +275,6 @@ function signature(element: MenuBoardElement): string {
   return JSON.stringify([menuBoardElementProps(element), element.placement]);
 }
 
-/** A link to the chat, beside the Portal's own pages. */
 function chatLink(conversationId: ConversationId, label: string): React.ReactNode {
   const path = window.location.pathname;
   if (!path.startsWith("/portal/")) return null;

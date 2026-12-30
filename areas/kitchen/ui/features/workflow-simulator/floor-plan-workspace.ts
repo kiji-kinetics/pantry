@@ -105,7 +105,6 @@ const galleyStations: Partial<Record<ApplianceId, AppliancePose>> = {
   pack: { id: "pack", x: -0.68, z: 1.08, rotY: quarterTurn },
 };
 
-/** Owns shared room geometry, appliance placements and door openings for the Portal workspace. */
 export class FloorPlanWorkspace {
   private organisationId: string | null = null;
   private activePlan: BakeryFloorPlanId;
@@ -198,12 +197,6 @@ export class FloorPlanWorkspace {
     });
   }
 
-  /**
-   * Scopes the layout, the customer demand and the edit history to one
-   * Organisation. An entry of the history holds the layout or the demand of
-   * the Organisation that made it, so the history does not go to the next
-   * Organisation: an undo there would write that data into its storage.
-   */
   readonly setOrganisationId = (organisationId: string | null): void => {
     const normalized =
       organisationId !== null && organisationId.trim().length > 0
@@ -561,7 +554,6 @@ export class FloorPlanWorkspace {
           ) {
             continue;
           }
-          // The old freestanding furniture cannot position the new fitted counter.
           if (
             planId === "mukojima-fujii-102" &&
             parsed.fujiiLayout !== "layout-d" &&
@@ -649,9 +641,7 @@ export class FloorPlanWorkspace {
           openings,
         }),
       );
-    } catch {
-      // Ignore storage quota or restricted-context failures.
-    }
+    } catch {}
   }
 
   readonly subscribeOpenings = (
@@ -711,7 +701,6 @@ function urlFloorPlan(): BakeryFloorPlanId | null {
   return null;
 }
 
-/** The edit history's name for opening or closing a door or a window. */
 function openingHistoryLabel(opening: FloorPlanOpening, target: 0 | 1): string {
   const history = floorPlanText().history;
   const kind = opening.kind === "window" ? "window" : "door";

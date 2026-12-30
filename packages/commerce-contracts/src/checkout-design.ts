@@ -1,5 +1,3 @@
-// The design of the checkout page (Plan 170 phase 3): a small set of options
-// in the checkout profile. A profile without it has the default design.
 import { isRecord } from "@kiji-kinetics/std";
 import { Value } from "typebox/value";
 
@@ -22,22 +20,13 @@ export const DEFAULT_CHECKOUT_DESIGN: CheckoutDesign = {
   gift: "off",
 };
 
-/**
- * The fields that came after the first design. A design that a profile
- * stored before a field has no such key, and reads as the default.
- */
 const LATER_FIELDS = {
   discountCode: DEFAULT_CHECKOUT_DESIGN.discountCode,
   gift: DEFAULT_CHECKOUT_DESIGN.gift,
 } satisfies Partial<CheckoutDesign>;
 
-/** The contrast that white text needs on the accent (WCAG 2.2, 1.4.3). */
 const ACCENT_CONTRAST = 4.5;
 
-/**
- * Whether the page can use this accent: `#rrggbb`, dark enough for the white
- * text of a button and for the edge of a field in focus.
- */
 export function isCheckoutAccent(value: string): boolean {
   if (!/^#[0-9a-f]{6}$/u.test(value)) return false;
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
@@ -48,7 +37,6 @@ export function isCheckoutAccent(value: string): boolean {
   return 1.05 / (luminance + 0.05) >= ACCENT_CONTRAST;
 }
 
-/** The fields that differ between two designs, in the order of the builder. */
 export function changedDesignFields(
   before: CheckoutDesign,
   after: CheckoutDesign,
@@ -58,10 +46,6 @@ export function changedDesignFields(
   ).filter((field) => before[field] !== after[field]);
 }
 
-/**
- * A design, or the field that is wrong. A field of `LATER_FIELDS` that the
- * design does not have takes its default.
- */
 export function parseCheckoutDesign(
   raw: unknown,
 ):

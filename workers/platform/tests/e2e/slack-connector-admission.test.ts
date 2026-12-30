@@ -63,8 +63,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
   const logs = vi.spyOn(console, "log");
   test.onTestFinished(logs.mockRestore);
 
-  // First use: no Connector serves the placement, so the Worker decides and
-  // activates one.
   const root = await sendSlack({
     eventType: "app_mention",
     eventId: "Ev55E_ROOT",
@@ -75,7 +73,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
   expect(root).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.messageCount, { timeout: 15_000 }).toBe(1);
 
-  // Reuse: the Connector decides beside the organisation's records.
   const followUp = await sendSlack({
     eventType: "message",
     eventId: "Ev55E_FOLLOWUP",
@@ -86,7 +83,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
   expect(followUp).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.messageCount, { timeout: 15_000 }).toBe(2);
   expect(model.sessionIds[1]).toBe(model.sessionIds[0]);
-  // The Worker resolves the bot credential itself after a Connector decision.
   await expect.poll(slack.statusCount, { timeout: 15_000 }).toBe(2);
 
   const connector = await activeConnector(fixture.connectorId, 1);
@@ -102,7 +98,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
   });
   expect(replay).toEqual({ status: 200, durableMode: "case_accepted" });
 
-  // A member revoked after the Case began is refused at the Connector.
   await fixtureDatabase()
     .prepare(
       `UPDATE service_role_grant SET status = 'revoked', revoked_at = ?
@@ -126,7 +121,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
     .bind(ORGANISATION_ID)
     .run();
 
-  // A new thread opens its Case through the same Connector decision.
   const secondThread = await sendSlack({
     eventType: "app_mention",
     eventId: "Ev55E_OTHER_ROOT",
@@ -137,7 +131,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
   expect(secondThread).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.messageCount, { timeout: 15_000 }).toBe(3);
 
-  // An unlinked Slack identity is refused and prompted privately.
   await fixtureDatabase()
     .prepare("DELETE FROM external_identity_link WHERE organisation_id = ?")
     .bind(ORGANISATION_ID)
@@ -178,7 +171,6 @@ async function connectorAdmissionJourney(test: TestContext): Promise<void> {
       "identity_link_missing",
     ),
   ]);
-  // Three accepted messages ran once each. Refused and replayed work ran none.
   expect(model.requests).toBe(3);
   expect(slack.messages).toHaveLength(3);
   const snapshot = await connector.inspect();
@@ -233,8 +225,6 @@ async function frozenAdmissionJourney(test: TestContext): Promise<void> {
   test.onTestFinished(restoreAdmission.bind(null, pause));
   let frozenReply: Promise<SlackReply> | null = null;
   try {
-    // The Connector reads its records and an active fence in one statement,
-    // then the placement freezes and the source exports before it writes.
     frozenReply = sendSlack(followUp);
     await expect
       .poll(admissionPhase.bind(null, pause), { timeout: 10_000 })
@@ -267,7 +257,6 @@ async function frozenAdmissionJourney(test: TestContext): Promise<void> {
   });
   expect(completed.ok).toBe(true);
 
-  // Slack retries the unacknowledged event. The target Connector decides it.
   const retried = await sendSlack(followUp);
   expect(retried).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.messageCount, { timeout: 15_000 }).toBe(2);
@@ -438,8 +427,6 @@ function readExecutionBarrier(
 }
 
 function installAdmissionPause(): AdmissionPause {
-  // Every D1 statement in this runtime shares one class, so one patch
-  // observes the Connector's read.
   const statement = Object.getPrototypeOf(env.DB.prepare("SELECT 1")) as {
     first: StatementRead;
   };
@@ -462,11 +449,6 @@ function admissionPhase(pause: AdmissionPause): AdmissionPause["phase"] {
   return pause.phase;
 }
 
-/**
- * Hold the Slack admission after the statement that read its records and the
- * regional fence returned an active placement. Every other read passes
- * through untouched.
- */
 async function pauseAdmissionRead(
   this: unknown,
   ...bindings: unknown[]
@@ -521,7 +503,6 @@ async function respondToSlack(
   },
   { params, request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
-  // Every Slack call must carry this organisation's bot credential.
   if (request.headers.get("authorization") !== `Bearer ${SLACK_BOT_TOKEN}`)
     return HttpResponse.json({ ok: false, error: "invalid_auth" });
   const body: unknown = slackPostFields(await request.json());

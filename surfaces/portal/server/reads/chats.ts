@@ -47,7 +47,6 @@ const MEMBERS = 30;
 
 const ACTIVITY = oneOf(["idle", "working", "approval", "failed"]);
 
-/** The chats of the person who asks, as the list beside the chat shows them. */
 export const chatsRead = defineRead({
   id: "chats.read",
   title: { en: "Chats", ja: "チャット一覧" },
@@ -79,7 +78,6 @@ export const chatsRead = defineRead({
         unread: Type.Boolean(),
         pinned: Type.Boolean(),
         lastMessageAt: ISO_TIME,
-        /** The page where the chat started. */
         startedOnPage: orNull(writtenText("pantry", 120)),
         sideCaseOfChat: orNull(RECORD_ID),
         deletedAt: orNull(ISO_TIME),
@@ -128,7 +126,6 @@ export const chatsRead = defineRead({
   },
 });
 
-/** One chat with its messages, its goal, its readers and its Slack drafts. */
 export const chatRead = defineRead({
   id: "chat.read",
   title: { en: "One chat", ja: "チャットの内容" },
@@ -261,7 +258,6 @@ export const chatRead = defineRead({
   },
 });
 
-/** The names of the projects that this person can open. */
 async function projectNames(
   context: ReadContext<Env>,
 ): Promise<ReadonlyMap<string, string>> {
@@ -272,7 +268,6 @@ async function projectNames(
   return new Map(projects.map(({ id, name }) => [id, name]));
 }
 
-/** What the chat shows as messages. Its tool calls are steps of its Case. */
 function messagesOf(conversation: Conversation) {
   const latest = latestPublicTimelineSequence(conversation);
   return conversationTimeline(conversation)

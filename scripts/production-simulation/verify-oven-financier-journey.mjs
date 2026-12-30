@@ -6,8 +6,6 @@ import {
   textCodec,
   value,
 } from "./execution-journey.mjs";
-// Authored full recipe through one persistent oven cell, cooling congestion,
-// fresh-host continuation, and failed loading with material rejection.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";

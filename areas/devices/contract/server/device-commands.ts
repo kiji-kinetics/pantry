@@ -18,7 +18,6 @@ export type DeviceCommand =
   | Readonly<{ kind: "resume" }>
   | Readonly<{ kind: "settle" }>
   | Readonly<{ kind: "revoke" }>
-  /** The limits of a device that only reports, such as a sensor. */
   | Readonly<{ kind: "limits"; limits: SensorLimits }>;
 
 export type DeviceCommandResult =
@@ -36,7 +35,6 @@ export type Run = Readonly<{
   now: number;
 }>;
 
-/** One command to a gateway or a device (`runDeviceCommand` of `commands.ts`). */
 type RunDeviceCommand = (
   input: Run &
     Readonly<{
@@ -45,11 +43,6 @@ type RunDeviceCommand = (
     }>,
 ) => Promise<DeviceCommandResult>;
 
-/**
- * A command to a shop device, for a configuration draft that a person
- * confirms. The devices area owns the command, and the Worker registers the
- * implementation (`worker-ports.ts`).
- */
 export type DeviceCommands = Readonly<{
   runDeviceCommand: RunDeviceCommand;
 }>;

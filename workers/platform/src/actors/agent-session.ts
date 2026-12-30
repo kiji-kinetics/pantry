@@ -23,16 +23,8 @@ import { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor"
 import type { SessionToolWiring } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { registerSessionTurnAccess } from "@kiji-kinetics/agent/actors/session-turn-access";
 
-// The conversation module owns the access rule of a Session turn.
 registerSessionTurnAccess(authorizeChatHarnessLease);
 
-/**
- * The Session Durable Object class of the Worker. It keeps the deployed class
- * name and the RPC method names. The Session actor holds the logic and names
- * no product area. This class gives it the one list of the agent tools and
- * the parts of the areas, and it registers the modules of the areas: each
- * RPC method of a module calls one function of that module.
- */
 export class SessionDO
   extends SessionActor
   implements SessionInboxTurnsRpc, SessionBooksTurnsRpc
@@ -44,8 +36,6 @@ export class SessionDO
   protected actorMachines() {
     return ACTOR_MACHINES;
   }
-
-  // The transient turns of the Inbox (`actors/inbox-turns/`).
 
   async runTransientEmailTurn(input: TransientEmailTurnRequest) {
     return this.trackTransientTurn(
@@ -70,8 +60,6 @@ export class SessionDO
       prepareTransientWhatsAppTurn.bind(null, this.transientHost(), input),
     );
   }
-
-  // The one-time read of a receipt of the Books (`areas/books/server/actors/`).
 
   async runTransientReceiptRead(input: TransientReceiptReadRequest) {
     return this.trackTransientTurn(

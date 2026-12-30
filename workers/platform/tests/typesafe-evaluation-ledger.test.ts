@@ -258,7 +258,6 @@ function pinsConnection(): void {
   );
   expect(reserve(f, evaluation, authority(1, 1)).ok).toBe(true);
   f.sql.exec("UPDATE typesafe_connection SET revision = 2");
-  // Even a caller carrying the same feature revision cannot rebind the old attempt.
   const rebound = authority(1, 2);
   expect(replay(f, evaluation, rebound)).toMatchObject({
     ok: true,

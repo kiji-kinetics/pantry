@@ -5,18 +5,10 @@ import {
   forwardChatGptRequest,
 } from "@kiji-kinetics/agent/chatgpt-exit/forward";
 
-/** The mark on each request that left the E2E runtime through the exit Worker. */
 export const MODEL_EXIT_EGRESS_HEADER = "x-e2e-model-exit-egress";
 
-/** The mark on each request that left the E2E runtime through the ChatGPT exit. */
 export const CHATGPT_EXIT_EGRESS_HEADER = "x-e2e-chatgpt-exit-egress";
 
-/**
- * The internet as the model exit Worker reaches it in the E2E runtime. The
- * exit Worker's outbound requests arrive here and go on through the test
- * network with a mark that only this path adds, so a fake provider can
- * tell a request that left through the exit Worker (Plan 73).
- */
 export class ModelExitNetwork extends WorkerEntrypoint {
   override fetch(request: Request): Promise<Response> {
     const marked = new Request(request);
@@ -25,14 +17,6 @@ export class ModelExitNetwork extends WorkerEntrypoint {
   }
 }
 
-/**
- * The ChatGPT exit as the platform Worker reaches it in the E2E runtime
- * (Plan 75). The E2E runtime cannot run a container, so this entrypoint
- * stands in for the ChatGPT exit Worker and its container: it runs both of
- * their steps, `containerRequest` and `forwardChatGptRequest`, and the
- * forwarded request goes on through the test network with a mark that only
- * this path adds.
- */
 export class ChatGptExitNetwork extends WorkerEntrypoint {
   override async fetch(request: Request): Promise<Response> {
     const handOver = containerRequest(request);

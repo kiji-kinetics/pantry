@@ -38,14 +38,12 @@ export type CommerceWasmError =
       readonly reason: string;
     };
 
-/** Proves a shared query at the Platform boundary. */
 export function assertCommerceGraphQueryWithLexicon(
   value: unknown,
 ): asserts value is CommerceGraphQuery {
   decideLexiconValue(parseCommerceGraphQuery, value, "CommerceGraphQuery");
 }
 
-/** Proves a shared command at the Platform boundary. */
 export function assertCommerceEntityPlaneCommandWithLexicon(
   value: unknown,
 ): asserts value is CommerceEntityPlaneCommand {
@@ -56,7 +54,6 @@ export function assertCommerceEntityPlaneCommandWithLexicon(
   );
 }
 
-/** Proves the command/authority binding before an Commerce RPC. */
 export function assertCommerceEntityPlaneCommandAuthorityWithLexicon(
   value: unknown,
 ): void {
@@ -67,7 +64,6 @@ export function assertCommerceEntityPlaneCommandAuthorityWithLexicon(
   );
 }
 
-/** Compiles the shared graph-query grammar. */
 export function planCommerceGraphQuery(
   input: unknown,
 ): Result<CommerceQueryPlanOutcome, CommerceWasmError> {
@@ -78,7 +74,6 @@ export function planCommerceGraphQuery(
   return { ok: true, value: planned.value };
 }
 
-/** Encodes a cursor payload with the contracts codec. */
 export function encodeCommerceCursor(
   input: unknown,
 ): Result<CommerceCursor, CommerceWasmError> {
@@ -89,7 +84,6 @@ export function encodeCommerceCursor(
   return { ok: true, value: parseCommerceCursorValue(encoded.value) };
 }
 
-/** Decodes a cursor and validates the canonical payload shape at the boundary. */
 export function decodeCommerceCursor(
   input: unknown,
 ): Result<CommerceCursorPayload, CommerceWasmError> {
@@ -110,15 +104,6 @@ function plannerFailure(result: {
     : result;
 }
 
-/**
- * Move money between a payable's buckets, under Lexicon's rules.
- *
- * The worker holds no arithmetic of its own here. Whether an allocation fits,
- * whether a settlement is legal, and above all whether held money may be freed
- * are decided by the contract — the last of those from the payout's own state,
- * so a caller cannot assert a failure in order to release money the provider
- * may still move.
- */
 export function applySupplierPayableCommandWithLexicon(
   input: Readonly<{
     payable: unknown;
@@ -142,31 +127,15 @@ export function applySupplierPayableCommandWithLexicon(
     : { ok: false, error: { code: "commerce_wasm_response_invalid" } };
 }
 
-// Successful output has already passed the payable constructors.
 function isSupplierPayableResponse(value: unknown): value is SupplierPayable {
   return isRecord(value) && isRecord(value.allocation);
 }
 
-/**
- * What Lexicon says about a payout plan.
- *
- * `matchesApproval` is the one an executor must consult: a plan whose
- * economics no longer digest to the seal it carries was approved for something
- * else, whatever else about it still validates.
- */
 type SupplierPayoutPlanValidation = Readonly<{
   economicsDigest: string;
   matchesApproval: boolean;
 }>;
 
-/**
- * Prove a payout plan with Lexicon's own constructors, and get back the digest
- * of its economics.
- *
- * The worker deliberately owns no copy of this arithmetic. One implementation,
- * in the language that owns the rules, is what stops an approval being checked
- * against a digest computed two different ways.
- */
 export function validateSupplierPayoutPlanWithLexicon(
   plan: unknown,
 ): Result<SupplierPayoutPlanValidation, CommerceWasmError> {
@@ -254,14 +223,12 @@ export function reconcileSupplierPayoutWithLexicon(
     : { ok: false, error: { code: "commerce_wasm_response_invalid" } };
 }
 
-// The successful response has already parsed the state and rebuilt the payable.
 function isPayoutReconciliationResponse(
   value: unknown,
 ): value is SupplierPayoutReconciliation {
   return isRecord(value) && isRecord(value.state) && isRecord(value.payable);
 }
 
-/** The response of a commerce boundary function as a Platform result. */
 function decideCommerceResponse(
   typescript: (input: unknown) => CommerceBoundaryResponse,
   input: unknown,
@@ -269,7 +236,6 @@ function decideCommerceResponse(
   return decodeWasmValue(typescript(input));
 }
 
-/** A commerce validation that throws on refusal. */
 function decideCommerceValue(
   typescript: (input: unknown) => CommerceBoundaryResponse,
   value: unknown,
@@ -289,7 +255,6 @@ function decideCommerceValue(
   }
 }
 
-/** The contract parser decides, and a refusal throws. */
 function decideLexiconValue(
   parse: (input: unknown) => ContractDecodeResult<unknown>,
   value: unknown,
@@ -331,7 +296,6 @@ function typescriptDecodedCursor(
   return decodeCommerceCursorTypescript(input as CommerceCursor);
 }
 
-/** A TypeScript refusal in the Rust boundary's error form, `code: reason`. */
 function typescriptRefusal(result: {
   readonly ok: false;
   readonly error: Readonly<{ code: string; reason: string }>;
@@ -352,7 +316,6 @@ function typescriptRefusal(result: {
   };
 }
 
-/** The JSON copy of a value, as the contract parsers read it. */
 function encodeJson(value: unknown): Result<unknown, CommerceWasmError> {
   let encoded: string | undefined;
 

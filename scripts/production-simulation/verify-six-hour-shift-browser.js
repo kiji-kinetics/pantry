@@ -1,7 +1,3 @@
-// The Portal shift author and results on the output of six-hour-shift. This
-// harness uses actual Portal components and retained execution evidence. It
-// mocks no product result. The row opens the page with
-// ?evidence=/@fs/<six-hour-shift>.
 async function verifySixHourShiftBrowser(page) {
   const evidenceUrl = new URL(page.url()).searchParams.get("evidence");
   const options = {
@@ -169,8 +165,6 @@ async function verifySixHourShiftBrowser(page) {
     measuredShiftSpanError: expected.spanError,
   };
 
-  // The values that six-hour-shift computed, as the Results panel shows them:
-  // a share with two decimals, and a signed error in minutes and seconds.
   async function expectedResults(page, evidence) {
     const read = async (name) =>
       (await page.request.get(`${evidence}/${name}`)).json();

@@ -5,10 +5,6 @@ import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { readChatStream, type ChatStreamRecord } from "./stream";
 
-/**
- * The state of a response stream. Its `progress` and its failure `message`
- * are sentences that the server words, in the Portal's language.
- */
 export type ChatStreamState =
   | { readonly kind: "idle" }
   | {
@@ -42,7 +38,6 @@ type DeliveryObserver = {
     state: ChatStreamState,
   ) => void;
   readonly refresh: (identity: DeliveryIdentity) => Promise<void>;
-  /** While the page's signal socket is live, a signal replaces the status poll. */
   readonly signalsLive: () => boolean;
 };
 
@@ -138,9 +133,6 @@ export class ChatDelivery {
           kind: "active",
           requestId,
           afterSequence: record.sequence,
-          // A step that writes answer text is the last step of its request.
-          // A new step after it means that the server started the answer
-          // again, so the text of the earlier step is not part of it.
           text:
             record.kind === "run_state" && record.run === "running"
               ? ""
@@ -233,7 +225,6 @@ export class ChatDelivery {
         await this.observer.refresh(this.identity);
       else this.observe(status.revision, status.work);
     } catch {
-      // An observation outage does not establish the durable turn's outcome.
     } finally {
       this.scheduleObservation();
     }

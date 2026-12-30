@@ -1,6 +1,3 @@
-// The customers who asked for a product that was off sale (Plan 106). Staff
-// record one ask with one tap on the Register, or the agent records it from a
-// message. A row holds the time and the product, and no customer data.
 import type { CommerceDatabase } from "../../database.ts";
 
 export type SellOutAsk = Readonly<{
@@ -25,7 +22,6 @@ export function readSellOutAsk(
     .get<SellOutAsk>(merchantId, askId);
 }
 
-/** The asks of a location in a half-open window, in the order of time. */
 export function readSellOutAsks(
   database: CommerceDatabase,
   merchantId: string,

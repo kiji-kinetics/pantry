@@ -138,7 +138,6 @@ export function pauseMailWorkBudget(
     work.workId,
   );
 }
-/** Plan 88: the free Jev use of the month is used; the work waits for the next month. */
 export function pauseMailWorkUntil(
   sql: SqlStorage,
   work: MailWork,
@@ -258,7 +257,6 @@ export function finishMailWork(
     work.workId,
   );
 }
-/** The work tries again after `waitMs` (a minute by default), at most 5 times. */
 export function retryMailWork(
   sql: SqlStorage,
   work: MailWork,
@@ -282,7 +280,6 @@ export async function projectMailClassifications(
 ): Promise<void> {
   if (input.scope.organisationId !== input.head.organisationId)
     throw new Error("connector_placement_conflict");
-  // Pause/resume advances the control revision while keeping the same rules.
   const statements: D1PreparedStatement[] = [];
   for (const classification of input.classifications) {
     statements.push(

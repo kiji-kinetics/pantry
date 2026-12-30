@@ -67,12 +67,10 @@ export type DraftMessageField = {
   readonly value: React.ReactNode;
 };
 
-/** Where the draft stands. Only `ready` offers Send and Discard. */
 export type DraftMessageStatus =
   | { readonly kind: "loading" }
   | { readonly kind: "sending" }
   | { readonly kind: "ready" }
-  /** Someone else must send it, for example an owner or admin. */
   | { readonly kind: "waiting"; readonly message: string }
   | { readonly kind: "sent" }
   | { readonly kind: "discarded" }
@@ -82,13 +80,7 @@ export type DraftMessageStatus =
 
 type DraftMessageEdit = {
   readonly maxLength: number;
-  /**
-   * The version of the body on the card. The editor starts from one version;
-   * when a newer one arrives before the save, the card saves nothing, so the
-   * save cannot replace the newer body.
-   */
   readonly revision: number;
-  /** Saves the new body. Returns an error message, or null when saved. */
   readonly onSave: (body: string) => Promise<string | null>;
 };
 
@@ -99,58 +91,36 @@ type DraftMessageDecision = {
   readonly onDiscard: () => Promise<string | null>;
 };
 
-/** The body as a person reviews it, in the editor or on the card. */
 type DraftMessageReviewDraft = Readonly<{
-  /** The text in the editor while the person edits, else the draft body. */
   body: string;
   editing: boolean;
-  /**
-   * Opens the editor, if it is closed, with these words selected. Null when
-   * the body cannot change.
-   */
   select: ((words: string) => void) | null;
 }>;
 
-/** What a person checks before they send, such as where each claim comes from. */
 export type DraftMessageReview = Readonly<{
-  /** The body with its marks, in place of the plain text. */
   renderBody: (body: string) => React.ReactNode;
-  /** Shown under the message, also while the person edits. */
   renderPanel: (draft: DraftMessageReviewDraft) => React.ReactNode;
 }>;
 
 export type DraftMessageCardProps = {
-  /** A decorative provider mark beside the title. */
   readonly icon: React.ReactNode;
   readonly title: string;
   readonly status: DraftMessageStatus;
   readonly fields: readonly DraftMessageField[];
-  /** The exact message text. Null while the draft loads or after it is gone. */
   readonly body: string | null;
-  /** Null when the body cannot change, for example after it was sent. */
   readonly edit: DraftMessageEdit | null;
-  /** Null when this viewer cannot send, or the draft is settled. */
   readonly decision: DraftMessageDecision | null;
-  /** A short line under the message, such as why the last send failed. */
   readonly notice?: string | null;
-  /** Actions for a state that needs a person, such as an unconfirmed send. */
   readonly footer?: React.ReactNode;
   readonly review?: DraftMessageReview | null;
 };
 
 type Pending = "send" | "discard" | "save" | null;
 
-/** Someone saved a new version of the draft while this person edited it. */
 async function draftChangedWhileEditing(): Promise<string> {
   return MESSAGES[portalLanguage()].changedWhileEditing;
 }
 
-/**
- * A message that the agent drafted for another app. Nothing leaves Pantry
- * until a person selects Send on the card; Discard throws the draft away.
- * The card is presentation only: the caller does the work in the callbacks
- * and returns an error message, or null when the step succeeded.
- */
 export function DraftMessageCard(
   props: DraftMessageCardProps,
 ): React.ReactNode {
@@ -161,7 +131,6 @@ export function DraftMessageCard(
   const [pending, setPending] = React.useState<Pending>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<string | null>(null);
-  // The revision that the open editor started from.
   const editBase = React.useRef<number | null>(null);
   const startEditing = (): void => {
     editBase.current = props.edit?.revision ?? null;
@@ -169,7 +138,6 @@ export function DraftMessageCard(
   };
   const editButton = React.useRef<HTMLButtonElement>(null);
   const editor = React.useRef<HTMLTextAreaElement>(null);
-  // Words to select once the editor holds them.
   const selection = React.useRef<string | null>(null);
   const card = React.useRef<HTMLElement>(null);
   const errorNotice = React.useRef<HTMLParagraphElement>(null);
@@ -450,7 +418,6 @@ function focusDraftError(
   if (error !== null) ref.current?.focus();
 }
 
-/** Long messages fold to a few lines, with a control to show the rest. */
 function DraftBody(
   props: Readonly<{
     body: string | null;

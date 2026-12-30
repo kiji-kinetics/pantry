@@ -5,7 +5,6 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 
-/** One supplier payout as the store keeps it, at its current revision. */
 export type SupplierPayoutRow = Readonly<{
   payoutId: string;
   payableId: string;
@@ -19,25 +18,16 @@ export type SupplierPayoutRow = Readonly<{
   feeCeilingMinor: number;
   idempotencyKey: string;
   stateKind: SupplierPayoutStateKind;
-  /** Null only before approval, or after cancellation without one. */
   approvalDigest: string | null;
   payoutJson: string;
   revision: number;
 }>;
 
-/**
- * The supplier payout reads that a Slack reply shows: the label of a
- * reader's payout read grants, and the payouts of one supplier or the ones
- * that need an operator. Commerce owns the payouts and their read rule, and
- * the Worker registers the implementation (`worker-ports.ts`).
- */
 export type SupplierPayoutReads = Readonly<{
-  /** The label of the payout figures, or null when no grant admits them. */
   supplierPayoutLabel(
     input: Readonly<{
       db: OrganisationDatabase;
       organisationId: OrganisationId;
-      /** The active grants that the reader's request authority selects. */
       grants: readonly AccessGrant[];
     }>,
   ): Promise<FlowLabel | null>;
@@ -46,7 +36,6 @@ export type SupplierPayoutReads = Readonly<{
     organisationId: OrganisationId,
     supplierId: string,
   ): Promise<readonly SupplierPayoutRow[]>;
-  /** The payouts whose outcome is not yet known. */
   listUnresolvedSupplierPayouts(
     db: OrganisationDatabase,
     organisationId: OrganisationId,

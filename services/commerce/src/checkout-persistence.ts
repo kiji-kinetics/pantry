@@ -487,8 +487,6 @@ export function writeCheckout(
 ): void {
   const online = checkoutOnlineSource(checkout);
   if (online !== undefined) {
-    // Cart ownership and profile agreement are online invariants: a counter
-    // sale has no durable cart to own or disagree with.
     const existingOwner = readBuyerSessionOwner(database, merchantId, {
       kind: "checkout",
       id: checkout.checkoutId,
@@ -544,8 +542,6 @@ export function writeCheckout(
       pointOfSale?.buyer.kind === "identified_customer"
         ? pointOfSale.buyer.customerId
         : null,
-      // Each channel writes only its own: the CHECK requires the other to be
-      // null, so neither carries a field it does not have.
       online?.checkoutProfile.checkoutProfileId ?? null,
       online?.checkoutProfile.revision ?? null,
       pointOfSale?.posConfigurationRevision ?? null,
@@ -587,10 +583,6 @@ export function readCheckout(
   merchantId: string,
   checkoutId: string,
 ): Checkout | undefined {
-  // The columns are the authority for the fields they mirror, and each channel
-  // restores only its own. A point-of-sale row has no buyer session and no
-  // checkout profile; writing those NULLs into the JSON would produce a source
-  // the parser must reject.
   return readStoredJson(
     database,
     `SELECT CASE WHEN source_kind = 'online' THEN json_set(
@@ -667,10 +659,6 @@ export function readCheckoutPaymentAttempt(
   );
 }
 
-/**
- * The last payment attempt of a checkout. A checkout has several when the
- * buyer ended a payment to pay another way.
- */
 export function readCheckoutPaymentAttemptForCheckout(
   database: CommerceDatabase,
   merchantId: string,
@@ -686,7 +674,6 @@ export function readCheckoutPaymentAttemptForCheckout(
   );
 }
 
-/** The captured payment attempts of a checkout, newest first. */
 export function listCapturedPaymentAttemptsForCheckout(
   database: CommerceDatabase,
   merchantId: string,
@@ -702,21 +689,9 @@ export function listCapturedPaymentAttemptsForCheckout(
     .map((row) => parseCheckoutPaymentAttempt(parseJson(row.storedJson)));
 }
 
-/**
- * How a commit changes one allocation: `open` writes a new allocation at
- * revision 1 in an initial state; any other value is the machine event that
- * moves the stored allocation to `allocation` (Refactor 15, refactor 7).
- */
 type InventoryAllocationWrite =
   "open" | CommerceMachineEvent<"inventory_allocation">;
 
-/**
- * The one writer of `inventory_allocation`. A new allocation is inserted and
- * a second insert of the same ID fails. A move reads the stored allocation,
- * checks `event` through the allocation machine, and writes only over the
- * revision and the state that it read. A refused or stale move is a planner
- * bug, so it throws and the commit rolls back.
- */
 export function writeInventoryAllocation(
   database: CommerceDatabase,
   merchantId: string,
@@ -776,10 +751,6 @@ export function writeInventoryAllocation(
     throw new Error("Inventory allocation revision changed during commit");
 }
 
-/**
- * An order edit or exchange releases the allocations of the lines that it
- * changed and opens new ones for the lines that it added.
- */
 export function orderChangeAllocationWrite(
   allocation: InventoryAllocation,
 ): "open" | "release" {

@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Builds the ledger Worker into an artifact that a test runs with Miniflare:
-// `<outdir>/worker.js` plus the module files it imports, as a deployment
-// bundles it. Usage: node scripts/build-worker.mjs <outdir> [test]
-// With `test`, it builds the test Worker (tests/test-worker/worker.ts): the
-// production Worker with one route that runs a statement on the books, so a
-// journey can prove that the triggers refuse a change of a posted row.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -28,11 +28,6 @@ export function matchChatSignalRoute(pathname: string): ChatSignalRoute | null {
   }
 }
 
-/**
- * The chat GET's checks for the page's signal socket: an Organisation admin
- * with a live session. A browser sends the session cookie with any socket,
- * so the socket must also come from the Portal's origin.
- */
 export async function authorizeChatSignalRequest(
   request: Request,
   env: Env,

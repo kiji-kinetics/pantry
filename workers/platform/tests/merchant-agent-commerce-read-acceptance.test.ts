@@ -558,7 +558,6 @@ async function createFixture(): Promise<Fixture> {
     createdAt: SOURCE_TIME,
   });
   if (!provisioned.ok) throw new Error(JSON.stringify(provisioned.error));
-  // Imported marketplace data, written as a provider import writes it.
   await writeRecords(
     commerceEngine,
     [

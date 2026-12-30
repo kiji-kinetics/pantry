@@ -27,21 +27,6 @@ it(
   feedCatchUpJourney,
 );
 
-/**
- * Plan 76 phase 4. Pantry reads each merchant's event feed after its own
- * cursor. A café is set up while Pantry's reader is stopped. Pantry's first run
- * stops when the cursor move after its fourth event is lost; more changes
- * arrive while it is stopped again. The next run starts from the cursor:
- * every event is applied, the one event read twice is a replay that changes
- * nothing, and a third run finds nothing new. A change with no aggregate
- * observation (a market) is delivered like any other, not refused. The shop's
- * sync state follows Pantry's place in the feed: "Syncing" before the first
- * read, up to date and then behind while events wait, and up to date after
- * the drain; the drain that finds nothing writes no row of the Organisation
- * (Refactor 19 step 4). Pantry keeps no copy of the shop's records, so a
- * change that it does not follow writes no row of the Organisation either
- * (Refactor 19 step 5).
- */
 async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`feed-owner-${crypto.randomUUID()}`);
   const organisationId = await commerceWorkspace(owner, "Feed catch-up café");
@@ -58,7 +43,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   );
   const shop = new PlanJourney(organisationId, merchantId, owner.session);
 
-  // 1. Pantry's reader is stopped while the café is set up.
   const provisioned = await shop.native.provisionDemo({
     schemaVersion: "commerce.provision-demo.v2",
     externalReference: organisationId,
@@ -70,11 +54,9 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const start = await consumer(merchantId);
   const firstBacklog = await eventsAfter(merchantId, start.cursor);
   expect(firstBacklog.length).toBeGreaterThan(4);
-  // Pantry has read no event of the shop yet: the card reads "Syncing".
   const beforeFirstRead = await commerceSyncStatus(organisationId);
   expect(beforeFirstRead).toEqual({ ok: true, value: { kind: "syncing" } });
 
-  // 2. Pantry starts; the cursor move after its fourth event is lost.
   let moves = 0;
   const losingFourthMove: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -94,9 +76,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   });
   const afterInterruption = await consumer(merchantId);
   expect(afterInterruption.cursor).toBe(firstBacklog[2]);
-  // Events wait after the last drain. The shop reads as up to date while the
-  // oldest has waited less than 15 minutes, and as behind after that, with
-  // the time of the drain that last moved Pantry's place.
   const interruptedAt = Date.parse(afterInterruption.updatedAt ?? "");
   const waiting = await commerceSyncStatus(organisationId);
   const behind = await commerceSyncStatus(
@@ -114,16 +93,12 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     },
   });
 
-  // 3. More changes arrive while Pantry is stopped again: staff change two
-  //    product descriptions and open a market in Commerce directly.
   for (const slug of ["ginger_cookie", "taro_cookie"])
     await shop.describeProduct(slug);
   await openMarket(shop, merchantId);
   const backlog = await eventsAfter(merchantId, afterInterruption.cursor);
   expect(backlog.length).toBeGreaterThan(firstBacklog.length - 3);
 
-  // 4. Pantry starts again from its cursor: the fourth event is read again
-  //    and counts as a replay; every later event is applied once.
   const resumed = await drainCommerceFeed(organisationId);
   expect(resumed, JSON.stringify(resumed)).toMatchObject({
     kind: "drained",
@@ -135,9 +110,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   const caughtUp = await consumer(merchantId);
   expect(caughtUp.cursor).toBe(backlog.at(-1));
 
-  // 5. A third run finds nothing, and Commerce counts every delivery as
-  //    delivered. The run writes no row, and the shop still reads as in sync
-  //    at the time of that run.
   const idleAt = Date.now();
   let idle: unknown;
   const idleWrites = await new WriteMeter({
@@ -161,8 +133,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   expect(outbox).toEqual([
     { status: "delivered", reason: null, count: expect.any(Number) },
   ]);
-  // 6. One more description change: Pantry reads the event and writes no row
-  //    of the Organisation, because it keeps no copy of the product.
   const meter = new WriteMeter({ commerceMerchantId: merchantId });
   await shop.describeProduct("ginger_cookie");
   const oneChange = await meter.during(() => drainOne(organisationId));
@@ -171,9 +141,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
     JSON.stringify(oneChange),
   ).toBe(0);
 
-  // 7. Staff count the oat milk below its reorder point, and then above it.
-  //    The policy's own record stays the same, but the Portal's answer follows
-  //    the stock at once, with no stop of the merchant's object between.
   const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
     await shop.countOatMilk(7_000);
@@ -214,7 +181,6 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   );
 }
 
-/** One reader run that drains the feed. */
 async function drained(organisationId: string) {
   const run = await drainCommerceFeed(organisationId);
   expect(run, JSON.stringify(run)).toMatchObject({
@@ -224,7 +190,6 @@ async function drained(organisationId: string) {
   return run;
 }
 
-/** One reader run that applies exactly one event. */
 async function drainOne(organisationId: string): Promise<void> {
   expect(await drained(organisationId)).toMatchObject({
     acknowledged: 1,
@@ -232,7 +197,6 @@ async function drainOne(organisationId: string): Promise<void> {
   });
 }
 
-/** How many stock policies the Portal answers as low. */
 async function lowStockPolicies(shop: PlanJourney): Promise<unknown> {
   const answer = await shop.write("/graph", {
     query: {
@@ -258,7 +222,6 @@ async function lowStockPolicies(shop: PlanJourney): Promise<unknown> {
   return isRecord(count) ? Number(count.value) : answer;
 }
 
-/** A staff market, straight to Commerce; its event has no observation. */
 async function openMarket(
   shop: PlanJourney,
   merchantId: string,
@@ -305,7 +268,6 @@ async function consumer(
   };
 }
 
-/** The cursors of every event after `after`. */
 async function eventsAfter(
   merchantId: string,
   after: string,

@@ -16,7 +16,6 @@ import type { ShopNameRegistry } from "../shop-names.ts";
 
 import type { PostalCodeReader } from "@kiji-kinetics/checkout/postal-codes";
 
-/** What the route functions of the HTTP API read (Refactor 14). */
 export type HttpRouteContext = Readonly<{
   authority: CommerceAuthority;
   buyerSessions: BuyerSessionAuthority;
@@ -35,6 +34,5 @@ export type HttpRouteContext = Readonly<{
   archive: ArchiveStore | undefined;
   media: MediaStore | undefined;
   shopNames: ShopNameRegistry | undefined;
-  /** Kiji's own pages, which may embed the frame of every storefront. */
   firstPartyOrigins: readonly string[];
 }>;

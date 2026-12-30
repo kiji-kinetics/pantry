@@ -1,26 +1,3 @@
-// Plan 107, Phase 5: the Portal draws a workcell that the engine composed at
-// runtime, and it plays the recording of that cell with no engine.
-// Run through scripts/bakery-robots/browser-acceptance.mjs on
-// composed-cell-preview.html?recording=<fixture>. The fixture serves
-//  - the cell of the journey runtime-mjspec-workcell: a workcell derived
-//    from a floor layout, with a column, an articulated oven door and two
-//    carriers, with the scene that MuJoCo reports and the samples of its
-//    three operations (the door opens, carrier 1 goes into the oven, carrier
-//    2 onto the rack);
-//  - the stored run of a reach check, which the job server made across a
-//    killed process (the journey server-mujoco-job).
-//
-// The journey checks what a person sees:
-//  - before any recording, each fixed part of the scene (the table, the
-//    rack, the oven, its door, the column) stands at the pose that MuJoCo
-//    reports for its body, and the first carrier rests on the table;
-//  - during the replay, the door, both carriers and the gripper are at the
-//    poses of the recorded samples: the door opens to 100°, carrier 1 ends
-//    in the oven and carrier 2 on the rack;
-//  - the recording player of the product shows the reach check with the
-//    composed scene: two carries, and the carrier that Three.js draws is
-//    where the samples record it;
-//  - the page fetches no engine file: no Wasm and no model pack.
 async function verifyRuntimeMjspecWorkcellBrowser(page) {
   page.setDefaultTimeout(240000);
   await page.setViewportSize({ width: 1200, height: 1500 });
@@ -36,7 +13,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
       first[1] - second[1],
       first[2] - second[2],
     );
-  /** The angle between two unit quaternions (w, x, y, z), in radians. */
   const turned = (first, second) => {
     const dot = Math.abs(
       first[3] * second[3] +
@@ -51,7 +27,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
   const POSE_BOUND_M = 1e-6;
   const TURN_BOUND_RAD = 1e-5;
 
-  // 1. At rest: each fixed part is where MuJoCo reports its body.
   const reported = await page.evaluate(() => window.composedCell.reported());
   let farthest = 0;
   let mostTurned = 0;
@@ -75,7 +50,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
   ])
     if (!names.includes(needed))
       throw new Error(`MuJoCo reports no part ${needed}.`);
-  // The door is closed, the first carrier is on the table, the second parked.
   const closed = await page.evaluate(() => window.composedCell.doorAngle());
   if (Math.abs(closed) > 1e-9) throw new Error(`The door stands at ${closed}.`);
   const start = await page.evaluate(() =>
@@ -91,7 +65,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
     path: "composed-cell-rest.png",
   });
 
-  // 2. The replay: each moving part is at the pose of the recorded sample.
   async function shown(operation, fraction) {
     const seconds =
       (await page.evaluate(
@@ -105,7 +78,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
       },
       [operation, seconds],
     );
-    // The scene shows a frame at its next animation frame.
     await page.waitForFunction((tool) => {
       const pose = window.composedCell.partPose("tool");
       return (
@@ -149,7 +121,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
   const rackEnd = await shown("rack", 1);
   if (rackEnd.carriers !== 2)
     throw new Error("The replay does not show both carriers.");
-  // Carrier 1 stays in the oven while carrier 2 goes onto the rack.
   if (apart(rackEnd.sample.carriers[0], loadEnd.sample.carriers[0]) > 0.005)
     throw new Error("Carrier 1 left the oven during the rack transfer.");
   const sites = await page.evaluate(() => ({
@@ -166,7 +137,6 @@ async function verifyRuntimeMjspecWorkcellBrowser(page) {
     path: "composed-cell-both-placed.png",
   });
 
-  // 3. The recording player of the product shows the reach check.
   const viewport = page.locator(".job-recording-viewport");
   await page.locator("#job-recording-operation").click();
   await page.getByRole("option").first().waitFor();

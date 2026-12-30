@@ -188,9 +188,6 @@ export async function loadOrganisationPolicy(input: {
   organisationId: OrganisationId;
   now: number;
 }): Promise<Result<OrganisationPolicyLoad, OrganisationPolicyError>> {
-  // The three reads are independent, so they share one wait. The budget
-  // reader reports a failure as a result, and it counts only when the
-  // authoritative policy exists.
   const [stored, distributed, budget] = await Promise.all([
     readAuthoritativePolicy(input.bindings, input.organisationId),
     readDistributedPolicy(input.bindings, input.organisationId),
@@ -453,11 +450,6 @@ async function activateAndDistributeOrganisationPolicy(input: {
   };
 }
 
-/**
- * The scheduled check of the snapshot that the turns read. It settles D1, KV
- * and the Organisation Actor on one snapshot, and it publishes a new one when
- * the capability rows give other rights. It writes nothing when all agree.
- */
 export async function reconcileOrganisationPolicyPublication(input: {
   bindings: PolicyBindings;
   organisationId: OrganisationId;
@@ -484,9 +476,6 @@ export async function reconcileOrganisationPolicyPublication(input: {
       return loaded;
     const published = await compilePublishAndActivateOrganisationPolicy(input);
     if (published.ok) return published;
-    // A person who changed the rights in this moment published first, or a
-    // store failed. The turns keep the snapshot that they have, and the next
-    // run compares again.
     traceWarn("policy.capability_rows_not_published", {
       requestId: newRequestId(),
       organisation_id: input.organisationId,
@@ -728,12 +717,6 @@ function compileCapabilityRules(
   return { allowedTools, deniedTools, approvalRequired };
 }
 
-/**
- * Whether the snapshot gives other rights than the capability rows of the
- * Organisation now. A release patch writes the rows with SQL and publishes
- * nothing. Rows that this version cannot read change no snapshot: a patch of
- * the next release can come before its Worker.
- */
 async function capabilityRulesChanged(
   input: Readonly<{
     bindings: PolicyBindings;
@@ -1474,11 +1457,6 @@ async function distributePolicy(
   await bindings.kv.put(latestPolicyKey(organisationId), body);
 }
 
-// Plan 12 V6: archiving an organisation removes its latest policy pointer so any
-// consumer that reloads converges on the fail-closed default-deny path.
-// Versioned snapshot keys remain immutable history. Enforcement does not
-// depend on this: every resolver rechecks the authoritative organisation and
-// onboarding lifecycle in D1 before decrypting.
 export async function holdOrganisationPolicyDistribution(input: {
   readonly kv: KVNamespace;
   readonly organisationId: OrganisationId;

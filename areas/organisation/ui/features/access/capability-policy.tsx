@@ -31,7 +31,6 @@ import {
 export function CapabilityListView(
   props: Readonly<{
     view: AccessControlView;
-    /** The search that the page opens with, such as one system's name. */
     initialSearch: string;
     busy: boolean;
     integrationsPath: string | null;
@@ -152,11 +151,6 @@ function isNotEmpty(term: string): boolean {
   return term.length > 0;
 }
 
-/**
- * Each term must be in the action's name, description, group or provider, as
- * the person reads them. The row does not show the description; the search
- * still reads it.
- */
 function matchesCapability(
   language: Language,
   terms: readonly string[],
@@ -211,7 +205,6 @@ function renderCapability(
   capability: AccessControlCapabilityView,
 ): React.ReactNode {
   const modes = capabilityModeOptions(capability);
-  // The server words the name and the description (`CAPABILITY_TEXTS`).
   const label = CAPABILITY_TEXTS.in(language, capability.definition.label);
   const description = CAPABILITY_TEXTS.in(
     language,
@@ -222,8 +215,6 @@ function renderCapability(
       className="access35-action-row"
       key={`${capability.definition.capabilityId}@${capability.definition.capabilityVersion}`}
     >
-      {/* The row shows the name; the description stays on hover and for
-          screen readers, because it can carry a limit of the action. */}
       <div className="access35-action-text" title={description}>
         <h4>{label}</h4>
         <span id={descriptionId(capability)} className="visually-hidden">
@@ -258,7 +249,6 @@ function renderCapability(
   );
 }
 
-/** What the action does, what it needs and who has it, in one quiet line. */
 function capabilityMeta(capability: AccessControlCapabilityView): string {
   const messages = accessMessages();
   const { definition, activeGrantCount, availability } = capability;

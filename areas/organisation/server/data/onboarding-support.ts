@@ -126,7 +126,6 @@ type ManifestRow = {
   readonly health: unknown;
 };
 
-/** The number that a person reads out to the support of Pantry. */
 export function isSupportReference(raw: string): boolean {
   return /^PANTRY-[A-Za-z0-9-]{16,80}$/u.test(raw);
 }

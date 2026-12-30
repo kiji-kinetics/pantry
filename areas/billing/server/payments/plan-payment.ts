@@ -31,17 +31,9 @@ import { PAID_PLANS, PLAN_KEY } from "../prices/products";
 import { endStripeSubscription, readStripeSubscription } from "./stripe-client";
 import { subscriptionPaymentState } from "./subscription-state";
 
-/** The plan at Stripe as it is now, with the month that runs. */
 type PlanAtStripe = PlanSubscription &
   Readonly<{ currency: AiCurrency; periodStart: number; paid: boolean }>;
 
-/**
- * Gives the shop the plan that Stripe has now. Each event of a plan subscription
- * runs this. It reads the subscription from Stripe, so the order of the events
- * does not matter. The wallet gets the change first and the row last, so an
- * event that failed between two writes runs again in full at Stripe's retry.
- * It throws when Stripe or a store does not answer.
- */
 export async function syncPlan(
   input: Readonly<{
     env: Env;
@@ -61,8 +53,6 @@ export async function syncPlan(
   const same = row?.subscriptionId === plan.subscriptionId;
   if (same && row.paymentState === "canceled") return "unchanged";
   if (plan.paymentState !== "canceled" && !(await isOpen(scope))) {
-    // The owner paid on a Stripe page that was open before the archive. Kiji
-    // staff see this in the log and return the payment.
     const ended = await endStripeSubscription(call, plan.subscriptionId, "now");
     if (!ended.ok) throw new Error(ended.error.code);
     traceWarn("billing.plan_of_archived_shop_ended", {
@@ -72,14 +62,11 @@ export async function syncPlan(
     return "unchanged";
   }
   if (!same) {
-    // A plan counts from its first payment. An event of an earlier
-    // subscription says nothing about the plan of now.
     if (
       !plan.paid ||
       (row !== null && row.subscriptionCreatedAt > plan.subscriptionCreatedAt)
     )
       return "unchanged";
-    // The owner paid two Checkout pages. The newer plan stays.
     if (row !== null && row.paymentState !== "canceled") {
       const ended = await endStripeSubscription(
         call,
@@ -116,11 +103,6 @@ async function isOpen(scope: OrganisationExecutionScope): Promise<boolean> {
   return shop?.status === "active";
 }
 
-/**
- * Ends the plan of a shop at once, before its archive. True: the shop has no
- * plan that Stripe charges. The month that was paid stays in the wallet for a
- * restore.
- */
 export async function stopPlan(
   input: Readonly<{ env: Env; scope: OrganisationExecutionScope; now: number }>,
 ): Promise<boolean> {
@@ -132,7 +114,6 @@ export async function stopPlan(
   const call = { config };
   const { subscriptionId } = plan;
   try {
-    // Stripe refuses to end a plan that ended before. The read then says so.
     await endStripeSubscription(call, subscriptionId, "now");
     await syncPlan({ env, call, scope, subscriptionId, now });
     const after = await readPlanSubscription(
@@ -145,7 +126,6 @@ export async function stopPlan(
   }
 }
 
-/** Applies a payment in the Organisation Actor. It throws when it is not stored. */
 export async function applyToWallet(
   env: Env,
   scope: OrganisationExecutionScope,

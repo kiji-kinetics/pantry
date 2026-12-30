@@ -16,14 +16,12 @@ export type ControlMutationIntent =
   | Readonly<{
       kind: "prepared";
       idempotencyKey: string;
-      /** The write goes out even when the page closes now. It is small. */
       keepalive?: boolean;
     }>;
 
 export class ControlApiError extends Error {
   readonly kind: ControlErrorKind;
   readonly details: unknown;
-  /** The HTTP status of the refused response, or null without one. */
   readonly status: number | null;
 
   constructor(
@@ -39,7 +37,6 @@ export class ControlApiError extends Error {
   }
 }
 
-/** The code of a refusal that a control route answered (`{ error }`), or null. */
 export function controlRefusalCode(error: unknown): string | null {
   if (!(error instanceof ControlApiError)) return null;
   const details = error.details;
@@ -51,13 +48,6 @@ export function controlRefusalCode(error: unknown): string | null {
     : null;
 }
 
-/**
- * One read of a path. A read that is in flight serves every caller that asks
- * for its path before it ends. A read that the Portal started early, before
- * the page that needs it was on screen, also serves the callers that ask
- * after it ended: the first of them, and those that mount with it. Every
- * other caller reads again.
- */
 type SharedRead = {
   readonly response: Promise<unknown>;
   readonly early: boolean;
@@ -66,18 +56,11 @@ type SharedRead = {
 };
 
 const sharedReads = new Map<string, SharedRead>();
-/**
- * How long an early response waits for the page that needs it. It is also the
- * greatest age of a response that a page can take.
- */
 const EARLY_READ_LIFETIME_MS = 10_000;
-/** How long a taken early read serves the callers that mount with the first. */
 const SHARED_MOUNT_MS = 2_000;
 
-/** How long a response that the shell offers waits for a page to take it. */
 const OFFERED_READ_LIFETIME_MS = 5_000;
 
-/** The last response of each path, for a page to show while it reads again. */
 const lastReads = new Map<string, unknown>();
 const LAST_READ_LIMIT = 64;
 
@@ -85,7 +68,6 @@ export function controlRead(
   path: string,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  // A read that its caller can cancel is its own: a cancel stops no other caller.
   if (signal !== undefined) return readControlJson(path, signal);
   const shared = sharedReads.get(path);
   if (shared === undefined) return shareControlRead(path, false);
@@ -95,30 +77,20 @@ export function controlRead(
   return shared.response;
 }
 
-/**
- * Starts the read of a page that is not on screen yet. A read of the same
- * path that still waits for its page stands for it.
- */
 export function startControlRead(path: string): void {
   if (!sharedReads.has(path)) shareControlRead(path, true).catch(ignore);
 }
 
-/**
- * The last response that `controlRead` returned for this path in this tab, or
- * undefined. A page shows it only while its own read of the path runs.
- */
 export function lastControlRead(path: string): unknown {
   return lastReads.get(path);
 }
 
 const forgetters = new Set<() => void>();
 
-/** Registers what a page keeps from its own reads, to forget with these. */
 export function forgetWithControlReads(forget: () => void): void {
   forgetters.add(forget);
 }
 
-/** Forgets every response, when the signed-in person changes. */
 export function forgetControlReads(): void {
   sharedReads.clear();
   lastReads.clear();
@@ -142,7 +114,6 @@ function shareControlRead(path: string, early: boolean): Promise<unknown> {
   };
   read.response.then(
     (value) => {
-      // A read that was forgotten while in flight leaves nothing behind.
       if (sharedReads.get(path) === read) rememberLastRead(path, value);
       settle();
     },
@@ -154,10 +125,6 @@ function shareControlRead(path: string, early: boolean): Promise<unknown> {
   return read.response;
 }
 
-/**
- * Lets one more reader take a response that the shell read a moment ago, so a
- * page that mounts under the shell does not read the same record again.
- */
 export function offerControlRead(path: string, value: unknown): void {
   const read: SharedRead = {
     response: Promise.resolve(value),
@@ -200,24 +167,17 @@ function fetchControlSession(): Promise<Response> {
   });
 }
 
-/** Starts the session read while the Portal's code still loads. */
 export function startControlSessionRead(): void {
   earlySession = fetchControlSession();
   earlySession.catch(ignore);
 }
 
-/** The session read, taken one time from the early start when there is one. */
 export function readControlSession(): Promise<Response> {
   const early = earlySession;
   earlySession = null;
   return early ?? fetchControlSession();
 }
 
-/**
- * A response that Pantry refused with a JSON body: its status and the body, as
- * the route sent them. Null for any other failure: no connection, no session
- * cookie, or a body that is not JSON.
- */
 export function controlRefusal(
   error: unknown,
 ): Readonly<{ status: number; body: unknown }> | null {
@@ -228,7 +188,6 @@ export function controlRefusal(
     : null;
 }
 
-/** The Platform's own sentence for a refused request, or null without one. */
 export function refusalMessage(error: unknown): string | null {
   return error instanceof ControlApiError &&
     isRecord(error.details) &&
@@ -238,20 +197,12 @@ export function refusalMessage(error: unknown): string | null {
     : null;
 }
 
-/** The outcome of a control request as a value, for a page that reads it itself. */
 export type ControlAnswer = Readonly<{
-  /** Pantry accepted the request. */
   ok: boolean;
-  /** The status of a refused response; null when accepted or without an answer. */
   status: number | null;
-  /** The JSON body that Pantry sent, or null without one. */
   body: unknown;
 }>;
 
-/**
- * Waits for a `controlRead` or a `controlMutation` and gives its outcome as a
- * value. A lost connection or a missing session cookie has no status and no body.
- */
 export function controlAnswer(
   request: Promise<unknown>,
 ): Promise<ControlAnswer> {
@@ -264,27 +215,17 @@ export function controlAnswer(
   );
 }
 
-/**
- * For a write whose page reads a refusal itself: the JSON body of a refused
- * response. Any other failure stays a failure.
- */
 export function refusedBody(error: unknown): unknown {
   const refused = controlRefusal(error);
   if (refused === null) throw error;
   return refused.body;
 }
 
-/** The page's document, or null outside a browser, as in a Worker test. */
 function browserDocument(): Record<string, unknown> | null {
   const found: unknown = Reflect.get(globalThis, "document");
   return isRecord(found) ? found : null;
 }
 
-/**
- * The language of the page, for the sentence of a failure. This module
- * imports no `foundation/ui`, so it reads the `lang` of `<html>`, which the
- * Portal's `LanguageScope` sets.
- */
 function documentLanguage(): Language {
   const root = browserDocument()?.documentElement;
   const lang = isRecord(root) ? root.lang : null;
@@ -317,11 +258,6 @@ export async function responseJson(response: Response): Promise<unknown> {
   return raw;
 }
 
-/**
- * A read that the record answers with 304 while it has not changed since
- * `etag`. It is not shared with other reads, because its answer depends on
- * the caller's etag.
- */
 export async function controlReadIfChanged(
   path: string,
   etag: string,
@@ -337,10 +273,6 @@ export async function controlReadIfChanged(
   return { kind: "changed", raw, etag: response.headers.get("etag") };
 }
 
-/**
- * A POST with a raw body, such as a recording. It carries the session's CSRF
- * token when there is one; the answer is JSON.
- */
 export async function controlSend(
   path: string,
   body: Blob,
@@ -349,10 +281,6 @@ export async function controlSend(
   return postOnce(path, body, headers);
 }
 
-/**
- * A read whose question is a JSON body, so it goes as a POST. It changes
- * nothing, so the shared reads stay.
- */
 export async function controlQuery(
   path: string,
   question: unknown,
@@ -386,10 +314,6 @@ async function postOnce(
   );
 }
 
-/**
- * A stream of records, one JSON line each. The caller reads the body and
- * reads a refused response itself.
- */
 export function controlStream(
   path: string,
   signal?: AbortSignal,
@@ -397,11 +321,6 @@ export function controlStream(
   return fetch(path, { headers: { accept: "application/x-ndjson" }, signal });
 }
 
-/**
- * A POST that changes no record: a presence beat, a view event or a preview.
- * It carries the session's CSRF token when there is one, and no idempotency
- * key, and it leaves the early reads in place.
- */
 export async function controlSignal(
   path: string,
   body: unknown,
@@ -439,7 +358,6 @@ export async function controlMutation(
   if (csrf === null) {
     throw new Error(CONTROL_ERROR_TEXTS[documentLanguage()].sessionExpired);
   }
-  // A prepared key keeps nothing of the body: no fingerprint is made or stored.
   const {
     intentKey,
     idempotencyKey,
@@ -460,7 +378,6 @@ export async function controlMutation(
       expectedConfigurationVersion,
     );
   }
-  // A Worker's own request type has no `keepalive`; the browser's has.
   const request = {
     method,
     headers,
@@ -473,10 +390,6 @@ export async function controlMutation(
   return result;
 }
 
-/**
- * The stored key of a write intent: the key of an earlier attempt with the
- * same fingerprint, or a new key that is stored now.
- */
 function storedMutationIntent(
   fingerprint: string,
   mutationIntent: string | undefined,
@@ -490,12 +403,6 @@ function storedMutationIntent(
   return { intentKey, idempotencyKey };
 }
 
-/**
- * A shared read that began before a write or while it ran can hold the old
- * record. No caller after the write takes it: the write forgets every shared
- * read when it starts and again when it ends. Each caller that waits on a
- * forgotten read still gets its answer.
- */
 async function writeThenForgetReads(
   write: () => Promise<Response>,
 ): Promise<unknown> {
@@ -567,10 +474,6 @@ export function readCookie(name: string): string | null {
   return null;
 }
 
-/**
- * The bytes of a file that a route answers, such as a document of the books,
- * for the page to show from a blob. A refusal throws as a read does.
- */
 export async function controlFile(
   path: string,
   signal?: AbortSignal,
@@ -580,10 +483,6 @@ export async function controlFile(
   return response.blob();
 }
 
-/**
- * Sends a form that carries a file. The browser writes the multipart
- * boundary, so the request names no content type of its own.
- */
 export async function controlUpload(
   path: string,
   form: FormData,
@@ -602,11 +501,6 @@ export async function controlUpload(
   );
 }
 
-/**
- * A write whose route keeps no replay record. It sends a fresh idempotency key
- * each time and keeps no copy of the body in the tab, so a draft text or an
- * address stays only in the request.
- */
 export function controlWrite(
   path: string,
   method: "DELETE" | "PATCH" | "POST" | "PUT",
@@ -623,12 +517,6 @@ export function controlWrite(
   );
 }
 
-/**
- * A write that carries a secret. Like `controlWrite`, it keeps no copy of the
- * body in the tab, so the secret exists only inside this request, and each
- * submission gets a fresh idempotency key: a retry enters the secret again.
- * Like every write, it forgets the shared reads.
- */
 export function controlSecretMutation(
   path: string,
   method: "POST" | "PUT",

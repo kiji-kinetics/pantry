@@ -1,5 +1,3 @@
-/* The composer's context menu (composer-menus.tsx): the context window, then
-   the usage, each with its own small title. */
 .chat-composer-toolbar .chat-context-panel {
   display: grid;
   width: min(320px, 100%);

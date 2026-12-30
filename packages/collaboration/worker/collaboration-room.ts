@@ -47,7 +47,6 @@ export {
   type CollaborationSocketRoute,
 } from "./room-sockets";
 
-/** What a client sends to a room of a shared document. */
 type DocumentClientMessage<Update, StateVector> =
   | Readonly<{ kind: "sync_request"; stateVector: StateVector }>
   | Readonly<{ kind: "submit_update"; updateId: string; update: Update }>;
@@ -138,11 +137,6 @@ export type CollaborationRoomBacking<
     >
   >;
   persist(state: Uint8Array, userId: UserId): void;
-  /**
-   * The feature's own check of one participant, after the role check passed.
-   * It may lower `edit` to `read`, refuse the participant, or report that it
-   * could not run. A room without it gives each role its usual access.
-   */
   participantAccess?(
     participant: CollaborationParticipantCheck,
     scope: OrganisationExecutionScope,
@@ -160,10 +154,6 @@ export type CollaborationMutationOrigin =
       controlSessionId: ControlSessionId;
       execution?: never;
     }>
-  /**
-   * An operation (FND-12). Its gate checked the role of the person, the
-   * information flow and the decision. `through` says who made the call.
-   */
   | Readonly<{
       kind: "operation";
       through: "page" | "voice" | "agent";
@@ -183,19 +173,11 @@ type ActiveAgentOperation = {
   readonly authority: CollaborationMutationAuthority;
   pending: number;
 };
-// An agent's edit takes a few milliseconds, too short for a person to see.
-// After an accepted edit, the room keeps the agent's label on its target for
-// this long, or until the same agent starts its next edit. The label grants
-// nothing and is not checked again: the turn often ends inside the hold.
 const AGENT_ACTIVITY_HOLD_MS = 5_000;
 type HeldAgentActivity = Readonly<{
   activity: CollaborationAgentActivity;
   timer: ReturnType<typeof setTimeout>;
 }>;
-// A draft preview (Plan 40B phase 7, slices 3 and 4): the edit that the
-// model writes now, before the Session runs it. It lasts this long after its
-// last frame, so a stream that stops leaves no box on the board. The room
-// admits the agent again at most this often while a preview streams.
 const AGENT_PREVIEW_LIFETIME_MS = 6_000;
 const AGENT_PREVIEW_ADMISSION_MS = 2_000;
 type AgentPreview = {
@@ -238,9 +220,7 @@ export class CollaborationRoom<
     DocumentClientMessage<Update, StateVector>
   >;
   readonly #agents = new Map<string, ActiveAgentOperation>();
-  // Keyed by the agent's Session: one held label for each agent.
   readonly #heldAgents = new Map<string, HeldAgentActivity>();
-  // Keyed by the agent's Session and the preview's operation.
   readonly #previews = new Map<string, AgentPreview>();
 
   constructor(
@@ -310,49 +290,26 @@ export class CollaborationRoom<
     );
   }
 
-  /** A message on one of this room's sockets, from the Actor's handler. */
   receive(socket: WebSocket, data: string | ArrayBuffer): void {
     this.#sockets.receive(socket, data);
   }
 
-  /** A socket of this room closed or failed, from the Actor's handler. */
   closed(socket: WebSocket): void {
     this.#sockets.closed(socket);
   }
 
-  /**
-   * Closes sockets whose client stopped answering and sockets whose access
-   * ended, then sends presence once. The Actor's alarm runs it.
-   */
   sweep(): Promise<void> {
     return this.#sockets.sweep();
   }
 
-  /**
-   * Ends each socket with a final failure, after the feature closed the
-   * document. It runs after the work that the queue already holds.
-   */
   end(code: FailureCode): Promise<void> {
     return this.#sockets.end(code);
   }
 
-  /**
-   * Sends a signal of the protocol, a frame with no content such as
-   * `changed`, to each socket whose access holds and whose page said at the
-   * open that it reads signals (`?signals=1`). A page of an older bundle
-   * refuses a kind that it does not know. The page reads the data through
-   * its checked routes.
-   */
   signal(frame: string): Promise<void> {
     return this.#sockets.signal([frame], true);
   }
 
-  /**
-   * Runs one change of the document for a person or an agent, after the same
-   * admission as an edit. `stored_access_ended`: the change is stored and the
-   * other sockets have it, but the editor's access ended while it committed,
-   * so the result holds no document content.
-   */
   async mutate<Value, Error extends Readonly<{ code: string }>>(
     authority: CollaborationMutationAuthority,
     mutation: CollaborationMutation<Update, Value, Error>,
@@ -392,7 +349,6 @@ export class CollaborationRoom<
         entry.pending++;
         registration = { kind: "active", key, entry };
         this.#releaseHeldAgent(activity.agent.sessionId);
-        // The real edit takes the place of the agent's draft preview.
         this.#releasePreviews(activity.agent.sessionId);
       }
       const result = await this.#sockets.enqueue(
@@ -418,12 +374,6 @@ export class CollaborationRoom<
     }
   }
 
-  /**
-   * Shows the edit that an agent's model writes now, before the Session runs
-   * it (Plan 40B phase 7). The Session sends it only after the checks of the
-   * edit pass; the room admits the agent as it admits an edit. A preview
-   * changes nothing: it is presence, and the room never stores it.
-   */
   async preview(
     authority: CollaborationMutationAuthority,
     activity: CollaborationAgentActivity,
@@ -468,7 +418,6 @@ export class CollaborationRoom<
         await this.#publishPresence();
         return accessRevoked();
       }
-      // A late frame never brings a preview back after its edit started.
       if (this.#sockets.dropped || this.#agentEditing(activity.agent.sessionId))
         return { ok: true, value: null };
       this.#releasePreview(key);
@@ -489,7 +438,6 @@ export class CollaborationRoom<
     }
   }
 
-  /** The Session ended a preview without an edit: its model stream ended. */
   async endPreview(
     authority: CollaborationMutationAuthority,
     agentSessionId: string,
@@ -531,7 +479,6 @@ export class CollaborationRoom<
     void this.#publishPresence();
   }
 
-  /** A sync or an update of a socket, in the queue. */
   async #message(
     socket: WebSocket,
     message: DocumentClientMessage<Update, StateVector>,
@@ -741,8 +688,6 @@ export class CollaborationRoom<
       if (result.value.update !== null) {
         await this.#broadcastUpdate(null, result.value.update, scope);
       }
-      // The change is stored. An editor whose access ended meanwhile gets
-      // no document content back, and a retry meets the admission above.
       if (
         !(await authorizeCollaborationMutation(this.#env, authority)) ||
         !(await isOrganisationExecutionActive(this.#storage.sql, scope)) ||
@@ -781,7 +726,6 @@ export class CollaborationRoom<
     }
   }
 
-  /** Drops the agents and the previews whose authority ended. */
   async #checkAgents(): Promise<void> {
     for (const [key, { authority }] of this.#agents) {
       if (
@@ -800,7 +744,6 @@ export class CollaborationRoom<
     }
   }
 
-  /** The held labels and the previews: nobody sees them with no socket. */
   #releaseAgents(): void {
     for (const sessionId of [...this.#heldAgents.keys()])
       this.#releaseHeldAgent(sessionId);
@@ -832,10 +775,6 @@ export class CollaborationRoom<
     void this.#publishPresence();
   }
 
-  /**
-   * The agents that edit now, then the draft previews and the held labels
-   * of the other agents.
-   */
   #visibleAgents(): CollaborationAgentActivity[] {
     const visible = [...this.#agents.values()].map(agentOperationActivity);
     const editing = new Set(visible.map(agentSessionId));
@@ -856,7 +795,6 @@ export class CollaborationRoom<
     return visible;
   }
 
-  /** Sends presence from the queue, after the work that it holds. */
   #publishPresence(): Promise<void> {
     return this.#sockets.enqueue(
       this.#sockets.publishPresence.bind(this.#sockets),
@@ -944,7 +882,6 @@ async function authorizeCollaborationMutation(
   }
 }
 
-/** The person of an operation is still a member who may edit. */
 async function isEditingMember(
   authority: CollaborationMutationAuthority,
 ): Promise<boolean> {
@@ -958,10 +895,6 @@ async function isEditingMember(
   );
 }
 
-/**
- * The origins that show an agent in the room: the turn of that agent, and an
- * operation that an agent called. A page session shows a person only.
- */
 function showsAgent(
   origin: CollaborationMutationOrigin,
   activity: CollaborationAgentActivity,
@@ -984,7 +917,6 @@ function agentOperationActivity(
   return entry.activity;
 }
 
-/** A held activity shows its action as done (Plan 40B phase 7). */
 function appliedActivity(
   activity: CollaborationAgentActivity,
 ): CollaborationAgentActivity {

@@ -17,13 +17,6 @@ import {
   USER_ID,
 } from "./slack-journey-support";
 
-/**
- * Plan 24: the Slack side of the bake journeys, in the Slack actor fixture's
- * operations channel. A proposal's card is the root of a thread that resolves
- * to its Case; its bake run posts its own card and the over-bake message in
- * that thread (S6). A click is signed as Slack signs it.
- */
-
 export async function sessionOf(userId: string): Promise<IssuedControlSession> {
   const parsed = parseUserId(userId);
   if (!parsed.ok) throw new Error(parsed.error.code);
@@ -35,7 +28,6 @@ export async function sessionOf(userId: string): Promise<IssuedControlSession> {
   });
 }
 
-/** The Slack actor's role: the same linked Slack user as a viewer or operator. */
 export async function setActorRole(role: "operator" | "viewer"): Promise<void> {
   await fixtureDatabase()
     .prepare(
@@ -57,7 +49,6 @@ export function buttonsOf(message: Record<string, string>): string[] {
   );
 }
 
-/** The card whose thread resolves to the proposal's Case. */
 export async function cardOf(
   cards: readonly Record<string, string>[],
   proposal: Pick<BakeProposalView, "caseId">,
@@ -67,7 +58,6 @@ export async function cardOf(
   throw new Error("No card for the proposal");
 }
 
-/** The Case that the thread of a card's message resolves to. */
 export async function threadCase(ts: string): Promise<string | null> {
   const pin = await env.DB.prepare(
     "SELECT case_id AS caseId FROM slack_thread_case_pin WHERE channel_id = ? AND root_message_ts = ?",
@@ -77,10 +67,6 @@ export async function threadCase(ts: string): Promise<string | null> {
   return pin?.caseId ?? null;
 }
 
-/**
- * A click on the card, as Slack signs it, with the text of its reason field.
- * A card in a thread, such as a bake run's, names the thread's root.
- */
 export async function clickCard(
   card: Record<string, string>,
   actionId: string,

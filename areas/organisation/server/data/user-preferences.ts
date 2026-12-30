@@ -35,7 +35,6 @@ export async function readUserPreferences(
   area: PreferenceArea,
 ): Promise<UserPreferenceDocument> {
   const defaults = defaultPreferenceDocument(userId, area, Date.now());
-  // One batch: the read follows the insert of the defaults in one round trip.
   const session = db.withSession("first-primary");
   const [, read] = await session.batch<PreferenceRow>([
     session
@@ -80,16 +79,10 @@ function preferenceDocumentOfRow(
   });
 }
 
-/**
- * What a person chose for Kiji Pantry, with the default for each area that
- * they never changed and for a row that does not parse. It is one read and no
- * write: an agent turn must not stop for a display preference.
- */
 export async function readChosenPreferences(
   db: GlobalDatabase,
   userId: UserId,
 ): Promise<PreferenceValues> {
-  // The primary: a turn that follows the choice at once must see it.
   const { results } = await db
     .withSession("first-primary")
     .prepare(
@@ -106,7 +99,6 @@ export async function readChosenPreferences(
   return chosen;
 }
 
-/** The language of a person, for Sous Chef's answers (Plan 101, D8). */
 export async function readPersonLanguage(
   db: GlobalDatabase,
   userId: UserId,

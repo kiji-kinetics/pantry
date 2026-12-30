@@ -36,15 +36,10 @@ export type KomojuAccountKeys = Readonly<{
   offlinePaymentDays: number;
 }>;
 
-/**
- * Connects the shop's KOMOJU account, or replaces its keys. The keys go to
- * Pantry in this request only; the answer holds no secret.
- */
 export async function connectKomojuAccount(
   organisationId: string,
   keys: KomojuAccountKeys,
 ): Promise<KomojuPaymentAccount> {
-  // The tab keeps no copy of the body, so the keys live only in this request.
   const raw = await controlSecretMutation(
     `${accountsPath(organisationId)}/komoju`,
     "PUT",
@@ -65,7 +60,6 @@ export function paymentAccountErrorMessage(error: unknown): string {
     case "payment_account_refused":
       return text.refused;
     case "komoju_account_invalid":
-      // Commerce names the field of a refusal, never its value.
       return typeof details?.detail === "string"
         ? text.komojuField(details.detail)
         : text.komojuInvalid;

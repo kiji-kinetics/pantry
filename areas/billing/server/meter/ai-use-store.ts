@@ -3,14 +3,6 @@ import type { AiWork } from "@kiji-kinetics/control-api/portal/ai-use";
 import type { PlatformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
 import { convertMicro } from "../prices/charge";
 
-/**
- * The use of Kiji AI in the SQLite of the Organisation Actor: one row for each
- * run of a turn. A row names no text of the turn. It keeps the member, the
- * Case, the kind of work, the model, the tokens, what they cost Kiji and what
- * the wallet paid.
- */
-
-/** Called inside the owning Actor's synchronous schema transaction. */
 export function createAiUseSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS ai_use (
     run_id TEXT PRIMARY KEY,
@@ -28,7 +20,6 @@ export function createAiUseSchema(sql: SqlStorage): void {
     started_at INTEGER NOT NULL,
     charge_micro INTEGER CHECK (charge_micro >= 0)
   ) WITHOUT ROWID`);
-  // An Actor from before the wallet has the table without the charge.
   if (
     sql
       .exec(
@@ -42,14 +33,11 @@ export function createAiUseSchema(sql: SqlStorage): void {
   sql.exec("CREATE INDEX IF NOT EXISTS ai_use_started ON ai_use (started_at)");
 }
 
-/** What a run cost Kiji, and what the wallet paid for it. */
 export type AiUseMoney = Readonly<{
   costMicrousd: number;
-  /** Null: the Organisation had no wallet, so the run was free. */
   chargeMicro: number | null;
 }>;
 
-/** The last count of a run, or null before its first one. */
 export function readAiUseOfRun(
   sql: SqlStorage,
   runId: string,
@@ -65,13 +53,11 @@ export function readAiUseOfRun(
   );
 }
 
-/** The charges so far, after the first payment changed the currency of the wallet. */
 export function convertAiUseCharges(
   sql: SqlStorage,
   from: AiCurrency,
   to: AiCurrency,
 ): void {
-  // Only the trial paid until then, so the rows are few.
   const rows = sql
     .exec<{ runId: string; charge: number }>(
       "SELECT run_id AS runId, charge_micro AS charge FROM ai_use WHERE charge_micro > 0",
@@ -85,7 +71,6 @@ export function convertAiUseCharges(
     );
 }
 
-/** Stores the whole use of a run so far. The first count sets its time. */
 export function writeAiUse(
   sql: SqlStorage,
   use: PlatformModelUse,
@@ -122,18 +107,15 @@ export function writeAiUse(
   );
 }
 
-/** The use of one member in one Case for one kind of work. */
 export type AiUseSum = Readonly<{
   personId: string | null;
   caseId: string;
   work: AiWork;
-  /** The turns. A turn that started again is one answer. */
   answers: number;
   costMicrousd: number;
   chargeMicro: number;
 }>;
 
-/** The sums of a time window, for one member or, with null, for all. */
 export function readAiUseSums(
   sql: SqlStorage,
   window: Readonly<{ start: number; end: number; personId: string | null }>,

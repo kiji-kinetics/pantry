@@ -23,10 +23,6 @@ const PLAN_NAMES = defineMessages({
   },
 });
 
-/**
- * The name of an Organisation's plan, such as Beta. A plan that the catalogue
- * lacks keeps the server's name, or a general word when there is none.
- */
 export function planName(
   plan: Readonly<{ id: string; name?: string }>,
   language: Language,

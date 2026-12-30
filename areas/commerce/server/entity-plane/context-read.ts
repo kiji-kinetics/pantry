@@ -34,13 +34,6 @@ type PreparedCommerceContextRead = Readonly<{
   readonly sourceGrantId: string;
 }>;
 
-/**
- * Runs one named commerce query under the Case's own read authority.
- *
- * Named reports issue aggregation and entity-page queries rather than a
- * context request, but they must clear the same sensitivity ceiling and grant
- * compilation. This shares that boundary instead of adding a second one.
- */
 export async function readNamedCommerceQuery(
   input: Readonly<{
     readonly organisationId: string;
@@ -63,7 +56,6 @@ export async function readNamedCommerceQuery(
   });
 }
 
-/** Keeps graph authority construction private to Pantry's context boundary. */
 export async function assembleCommerceContext(
   input: Readonly<{
     readonly organisationId: string;
@@ -245,7 +237,6 @@ function commerceContextAuthority(
   const compiled = compileCommerceReadAuthorities({
     organisationId: organisation.value,
     authority: input.requestAuthority,
-    // Shared replies require a source grant for the conversation's audience.
     selectedGrants:
       input.requestAuthority.kind === "shared_conversation"
         ? selected.value.filter(hasConversationSubject)
@@ -256,8 +247,6 @@ function commerceContextAuthority(
   });
   if (!compiled.ok)
     return { ok: false, error: { code: "commerce_context_authority_denied" } };
-  // A ceiling refusal means a grant matched but the authority is too weak; it
-  // must not be reported as a missing grant.
   let ceilingDenied = false;
   for (const candidate of compiled.value) {
     const enforced = enforceCommerceGraphReadAuthority({

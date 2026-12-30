@@ -1,6 +1,3 @@
-/* A side Case card (Plan 74). It uses the draft card's shell; these rules add
-   the short lead line and the brief, which never folds: a brief holds at
-   most 2,000 characters. */
 .side-case-card-lead {
   padding-inline: 4px;
   color: var(--ink-2);

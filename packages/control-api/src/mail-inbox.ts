@@ -29,10 +29,6 @@ function parseMailClassifiedFilter(raw: unknown): MailClassifiedFilter | null {
   return null;
 }
 
-/**
- * A mailbox that the person may read. `reconnect_required`: Google refused
- * the sign-in, so Pantry reads no mail of it until someone connects it again.
- */
 type MailInboxAccountAccess = "readable" | "reconnect_required";
 
 export type MailInboxAccount = Readonly<{
@@ -162,7 +158,6 @@ export type MailInboxCommand =
       cursor: string | null;
     }>
   | Readonly<{
-      /** Gmail's Spam, read only. The agent reads none of it. */
       kind: "spamPage";
       proposalId?: never;
       integrationAccountId: string;

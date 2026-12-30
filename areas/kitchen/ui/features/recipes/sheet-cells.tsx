@@ -18,12 +18,6 @@ import {
 import { compatibleUnitsForBase } from "../costs/api";
 import type { RecipesText } from "./recipes-messages";
 
-/*
- * The parts that the sheet of one recipe and the sheet of a set of flavours
- * share: the cell that chooses an ingredient, the cell that chooses a unit,
- * and the footer with the save.
- */
-
 export type SheetStatus = "idle" | "saving" | "uncertain" | "failed";
 
 type Words = RecipesText["sheet"];
@@ -32,26 +26,17 @@ export type IngredientChoice = Readonly<{
   value: string;
   label: string;
   active: boolean;
-  /** Another recipe makes this item. */
   part: boolean;
 }>;
 
-/**
- * The items that a row can take: active, in no other row, and not made with
- * an output of the open recipe.
- */
 export function ingredientChoices(
   input: Readonly<{
     words: Words;
     items: RecipeCollection["items"];
-    /** The item of the row itself. */
     itemId: string;
-    /** The items of the other rows. */
     taken: ReadonlySet<string>;
-    /** The output items of the open recipe, or of each flavour of the set. */
     outputs: readonly string[];
     made: MadeItems;
-    /** The recipes of the sheet: an item that one of them makes is no part. */
     own: ReadonlySet<string>;
   }>,
 ): readonly IngredientChoice[] {
@@ -87,12 +72,6 @@ function ingredientOption(choice: IngredientChoice): React.ReactNode {
   );
 }
 
-/**
- * The `data-sheet-key` of a cell of a recipe sheet (Plan 111): the recipe,
- * the ingredient of the row and the column, so that another person's
- * pointer and selection find the same cell. A row with no ingredient has
- * none.
- */
 export function recipeCellKey(
   recipeId: string,
   itemId: string,
@@ -101,21 +80,16 @@ export function recipeCellKey(
   return itemId === "" ? undefined : `${recipeId}:${itemId}:${column}`;
 }
 
-/** The cell that chooses the ingredient of a row. A part links to its recipe. */
 export function IngredientCell(
   props: Readonly<{
     words: Words;
     rowIndex: number;
-    /** The recipe whose sheet shows the row, for its cell key. */
     recipeId: string;
-    /** The number of the ingredient in the grid, from 1. */
     number: number;
     itemId: string;
     choices: readonly IngredientChoice[];
     editable: boolean;
-    /** The other recipe that makes the item; undefined for a bought item. */
     maker: RecipeRevision | undefined;
-    /** What the row says of its part: the batches and the cost. */
     partNote?: string;
     choose(itemId: string): void;
     openRecipe(recipeId: string): void;
@@ -197,18 +171,12 @@ export function IngredientCell(
   );
 }
 
-/**
- * The cell of the unit that a person types a row in. An item with one unit
- * shows its name only.
- */
 export function unitCell(
   props: Readonly<{
     rowIndex: number;
-    /** The cell key of the cell (`recipeCellKey`). */
     sheetKey: string | undefined;
     label: string;
     unit: CostUnit | null;
-    /** The base unit of the item of the row; undefined with no item. */
     baseUnit: CostUnit | undefined;
     unitNames: Readonly<Record<CostUnit, string>>;
     editable: boolean;
@@ -270,24 +238,17 @@ export function unitCell(
   );
 }
 
-/** What the foot of a sheet shows and does. Each sheet takes it as props. */
 export type SheetFoot = Readonly<{
-  /** The saved revision; null for a recipe that is not saved yet. */
   revision: number | null;
   dirty: boolean;
   status: SheetStatus;
   message: string;
   canEdit: boolean;
-  /** The Costs & margins page on this recipe. */
   costsLink?: string;
-  /** Shows the card of the recipe, for the bench. */
   openCard(): void;
   discard(): void;
 }>;
 
-/**
- * The field of the output of a recipe: made to order, or finished stock.
- */
 export function OutputKindField(
   props: Readonly<{
     text: RecipesText;
@@ -328,10 +289,6 @@ export function OutputKindField(
   );
 }
 
-/**
- * The foot of a sheet: the revision, the links to the costs and to the card
- * of the recipe, the fault of a save, and the save itself.
- */
 export function SheetFooter(
   input: Readonly<{ text: RecipesText; foot: SheetFoot }>,
 ): React.ReactNode {

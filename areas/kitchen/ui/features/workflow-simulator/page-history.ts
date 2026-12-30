@@ -1,8 +1,3 @@
-// An undo entry of the Simulator page is data (Refactor 18, step 10, F17): a
-// label and two page actions. The page that records an entry attaches the one
-// function that applies the actions, and its entries leave the history when it
-// unmounts. An undo never restores a draft revision: the reducer moves it on.
-
 import { assertNever } from "@kiji-kinetics/std";
 import type { Result } from "@kiji-kinetics/production-simulation";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -24,7 +19,6 @@ export type PageHistoryAction =
   | Readonly<{
       kind: "variant";
       variant: SimulatorState["run"]["variant"];
-      /** The panel to show again; null keeps the open one. */
       dock: SimulatorState["view"]["dock"] | null;
     }>
   | Readonly<{ kind: "compareOutage" }>
@@ -33,13 +27,11 @@ export type PageHistoryAction =
       draft: SimulatorState["scenario"]["assumptionDraft"];
     }>
   | Readonly<{ kind: "draftDiscarded" }>
-  /** The runs of kept inputs and the scenario of that time. */
   | Readonly<{
       kind: "floorInputs";
       inputs: FloorInputs;
       scenario: SimulatorState["scenario"];
     }>
-  /** A shift of kept inputs, shown as `action` showed it. */
   | Readonly<{
       kind: "shift";
       inputs: ShiftInputs;
@@ -49,13 +41,10 @@ export type PageHistoryAction =
       >;
     }>;
 
-/** What a page entry needs from the page that applies it. */
 export type PageHistoryHost = Readonly<{
   stopFrame(): void;
   update(update: (state: SimulatorState) => SimulatorState): void;
-  /** Gives an update to the state; settles when the state has it. */
   applied(update: (state: SimulatorState) => SimulatorState): Promise<void>;
-  /** Runs an engine floor job after the jobs before it. */
   floorJob<Value>(
     start: () => Promise<Result<Value, FloorRunError>>,
     receive: (value: Value) => void | Promise<void>,
@@ -117,7 +106,6 @@ export function applyPageHistory(
     case "shift": {
       const shown = action.action;
       host.floorJob(rerunShiftInputs.bind(null, action.inputs), (shift) => {
-        // A demo is a sample shift, and its inputs give a sample shift.
         const again =
           shown.kind === "experimentApplied"
             ? { ...shown, shift }

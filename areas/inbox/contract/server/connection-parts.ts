@@ -44,20 +44,17 @@ export type EmailOperationalDirectoryError = Readonly<{
     | "email_operational_directory_write_failed";
 }>;
 
-/** The Google account whose mailbox or sender record a query names. */
 export type EmailIdentityClaimQuery = Readonly<{
   readonly db: OrganisationDatabase;
   readonly environment: EmailEnvironment;
   readonly googleSubject: string;
 }>;
 
-/** The Organisation and the account that hold a Google account's record. */
 export type EmailIdentityClaimant = {
   readonly organisationId: string;
   readonly integrationAccountId: string;
 };
 
-/** The Google account that a mailbox or a sender record registers. */
 export type EmailAccountRegistration = Readonly<{
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -79,7 +76,6 @@ export type WhatsAppPhoneNumber = {
   readonly displayPhoneNumber: E164PhoneNumber;
   readonly verifiedName: string;
   readonly providerHealth: WhatsAppProviderHealth;
-  /** Null until the owner selects this discovered number. */
   readonly selectedAt: number | null;
 };
 
@@ -88,7 +84,6 @@ export type WhatsAppAccountError =
   | { readonly code: "whatsapp_account_missing" }
   | { readonly code: "whatsapp_account_write_failed" };
 
-/** The WhatsApp number that a connection registers. */
 export type WhatsAppPhoneNumberRegistration = Readonly<{
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -103,7 +98,6 @@ export type WhatsAppPhoneNumberRegistration = Readonly<{
   readonly now: number;
 }>;
 
-/** The provider health of one WhatsApp number, as a connection reports it. */
 export type WhatsAppProviderHealthUpdate = Readonly<{
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -144,12 +138,6 @@ type TearDownAgentMailboxForRemoval = (
   kind: "stand_down" | "erase",
 ) => Promise<AgentMailboxTeardown>;
 
-/**
- * The mailbox part of a Gmail connection. The Inbox owns the mailbox and the
- * sender records of a Google account. The connection workflow claims and
- * registers them, and the integrations routes tear the mailbox agent down
- * before an account goes.
- */
 export type MailboxConnectionPart = Readonly<{
   readEmailSenderIdentityClaimant: ReadEmailIdentityClaimant;
   readEmailMailboxIdentityClaimant: ReadEmailIdentityClaimant;
@@ -166,10 +154,6 @@ type SetWhatsAppProviderHealth = (
   input: WhatsAppProviderHealthUpdate,
 ) => Promise<Result<null, WhatsAppAccountError>>;
 
-/**
- * The WhatsApp part of a WhatsApp connection: the Inbox owns the phone
- * number record and its provider health.
- */
 export type WhatsAppConnectionPart = Readonly<{
   registerWhatsAppPhoneNumberAccount: RegisterWhatsAppPhoneNumberAccount;
   setWhatsAppProviderHealth: SetWhatsAppProviderHealth;

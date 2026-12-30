@@ -6,7 +6,6 @@ import type { FloorPlan } from "./floor-plan";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { RehearsalBakery } from "./rehearsal-bakery";
 
-/** CPU geometry remains inspectable when WebGL cannot initialize or is lost. */
 export class PhysicsFloorPlan {
   private readonly inspection: PhysicsInspection;
   private get model(): PhysicsModel {
@@ -15,7 +14,6 @@ export class PhysicsFloorPlan {
   private get guide() {
     return this.inspection.guide;
   }
-  /** The same assumed stations the 3D view shows, loaded without WebGL. */
   private readonly bakery = new RehearsalBakery();
   private selection: WorkcellSelection | null = null;
   private seconds = 0;
@@ -113,5 +111,4 @@ export class PhysicsFloorPlan {
   }
 }
 
-/** Context is optional orientation; the workcell plan stands without it. */
 function ignoreContext(): void {}

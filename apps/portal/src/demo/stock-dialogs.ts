@@ -13,11 +13,6 @@ import { openDeliveries } from "./purchasing";
 import type { DemoShop } from "./shop";
 import { inventory, recipeAmounts } from "./stock";
 
-/*
- * What the stock drawer and its dialogs read of one position: the receipt,
- * the count and the production request. The Stock timeline and the
- * Production requests tab read the lists of this file too.
- */
 const UNITS = { g: "gram", ml: "milliliter", each: "each" } as const;
 type Quantity = Readonly<{
   amount: number;
@@ -25,7 +20,6 @@ type Quantity = Readonly<{
   unit: (typeof UNITS)[keyof typeof UNITS];
 }>;
 
-/** The quantity that a stock row shows as text, as the server sends it. */
 function wire(text: string | null): Quantity {
   const { value, unit } = stockQuantity(text);
   return {
@@ -35,7 +29,6 @@ function wire(text: string | null): Quantity {
   };
 }
 
-/** The requests that the kitchen has for tomorrow. */
 function productionRequests(): readonly InventoryProductionRequest[] {
   return (
     [
@@ -79,7 +72,6 @@ function demand(
   };
 }
 
-/** A receipt is for a supply; a count is for each position. */
 function positionContext(
   shop: DemoShop,
   positionId: string | null,
@@ -139,7 +131,6 @@ function positionContext(
   };
 }
 
-/** The recipe of a product, with what the shop holds of each ingredient. */
 function productionContext(
   shop: DemoShop,
   positionId: string | null,
@@ -161,7 +152,6 @@ function productionContext(
       )?.available;
       return {
         name: supplyName(ingredient),
-        // A request counts a box or a bag in whole units.
         quantity:
           used.unit === "each"
             ? {
@@ -192,7 +182,6 @@ function productionContext(
 }
 
 export const stockDialogsArea: DemoArea = (request) => {
-  // A count and a delivery are operations: the demo refuses each change.
   if (!isRead(request)) return null;
   const position = request.query.get("position");
   switch (request.path) {

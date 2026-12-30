@@ -1,8 +1,3 @@
-/**
- * The part of a streamed `menu_board_edit` call that the canvas can draw
- * before the call ends: one change of its list at a time. It reads only the arguments, so the Plan 40B
- * real-route measurement script runs the same code outside the Worker.
- */
 import { COLLABORATION_AGENT_DRAFT_TEXT_LIMIT } from "@kiji-kinetics/collaboration";
 import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardDraftEdit } from "../../actors/menu-board-agent-action";
@@ -13,11 +8,6 @@ const DRAFT_KINDS: ReadonlySet<string> = new Set([
   "place_on_canvas",
 ]);
 
-/**
- * The change that the model writes now: the last one of the list of a
- * `menu_board_edit` call, with its place in the list. The changes before it
- * are finished, and each keeps the last frame that the canvas got for it.
- */
 export function draftChange(
   args: Readonly<Record<string, unknown>>,
 ): Readonly<{ index: number; draft: MenuBoardDraftEdit }> | null {
@@ -31,7 +21,6 @@ export function draftChange(
   return draft === null ? null : { index, draft };
 }
 
-/** The fields of one change that the canvas draws, from its arguments. */
 function draftEdit(
   args: Readonly<Record<string, unknown>>,
 ): MenuBoardDraftEdit | null {
@@ -50,11 +39,6 @@ function draftEdit(
   };
 }
 
-/**
- * The board of the call, once the model has finished its id. A string grows
- * while the model writes it, so a part such as `board_3f` would check the
- * pass of another board and fix the preview on it (Plan 40B phase 7).
- */
 export function draftBoardId(
   args: Readonly<Record<string, unknown>>,
   complete: boolean,
@@ -67,7 +51,6 @@ export function draftBoardId(
     : null;
 }
 
-/** A rect only when the model has finished all four of its numbers. */
 function draftRect(
   args: Readonly<Record<string, unknown>>,
 ): MenuBoardRect | null {
@@ -93,11 +76,6 @@ function draftRect(
   return { x, y, width, height };
 }
 
-/**
- * One finished rect number. Some models (qwen3.7-flash on OpenRouter) write
- * `"x":"80"`; the tool coerces it, but a partial string grows ("8", "80"),
- * so a string counts only after a later field has started.
- */
 function draftInteger(value: unknown, closed: boolean): number | null {
   if (typeof value === "number") return Number.isInteger(value) ? value : null;
   if (typeof value !== "string" || !closed || !/^-?\d{1,4}$/.test(value))

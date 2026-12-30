@@ -8,13 +8,6 @@ import { assertNever } from "@kiji-kinetics/std";
 import type { BakeDeciderRole } from "./records";
 import type { StoredBakeRun } from "./run-lifecycle";
 
-/**
- * The summary row of each bake run (Plan 24 S4). This module is the one
- * writer of `bake_run`. The run's Durable Object holds the engine state and
- * the dispatch records; it writes this row only when the run's state
- * changes, so a run that waits for a receipt writes nothing here.
- */
-
 type BakeRunCheck = Readonly<{
   by: string;
   role: BakeDeciderRole;
@@ -148,7 +141,6 @@ function present<Column extends keyof RunRow>(
   return value;
 }
 
-/** One run for each proposal: the run's id is the proposal's id. */
 export function bakeRunIdOf(proposalId: string): string {
   return proposalId;
 }
@@ -181,7 +173,6 @@ export async function listBakeRuns(
   return rows.results.map(fromRow);
 }
 
-/** The run did not start; the proposal shows the reason. */
 export async function writeBakeRunNotStarted(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -218,7 +209,6 @@ export async function writeBakeRunNotStarted(
     .run();
 }
 
-/** The run's Durable Object accepted the run. */
 export async function writeBakeRunStarted(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -254,7 +244,6 @@ export async function writeBakeRunStarted(
     .run();
 }
 
-/** A change of the run's state; the same state writes nothing. */
 export async function writeBakeRunState(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -282,7 +271,6 @@ export async function writeBakeRunState(
     .run();
 }
 
-/** The person's check of the released pieces, once, after the run ended. */
 export async function writeBakeRunCheck(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

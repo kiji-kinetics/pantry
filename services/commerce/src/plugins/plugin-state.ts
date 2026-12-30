@@ -1,7 +1,3 @@
-// A merchant's state of each plugin (Plan 77 step 3). A plugin with no row
-// is active at revision 1 with no settings; a change writes the row with the
-// next revision. A built-in plugin's settings (schema 79) are what staff set;
-// the plugin gives a default for each one that they did not.
 import type { CommercePluginSettingsV1 } from "@kiji-kinetics/commerce-client";
 import type { BuiltInPluginId, PluginState } from "@kiji-kinetics/commerce-contracts";
 
@@ -13,15 +9,8 @@ type PluginStateRecord = Readonly<{
   settings: CommercePluginSettingsV1;
 }>;
 
-/** What a built-in plugin's settings are, and what it accepts. */
 export type BuiltInPluginSettings = Readonly<{
-  /** A value for each setting that the definition names. */
   defaults: CommercePluginSettingsV1;
-  /**
-   * The key of a setting whose value the plugin refuses, or undefined; the
-   * settings have the defaults filled in and the kinds that the definition
-   * names.
-   */
   problem: (settings: CommercePluginSettingsV1) => string | undefined;
 }>;
 
@@ -47,7 +36,6 @@ export function readPluginState(
       };
 }
 
-/** Whether a built-in plugin's routes answer and its pipeline steps run. */
 export function pluginActive(
   database: CommerceDatabase,
   merchantId: string,
@@ -56,10 +44,6 @@ export function pluginActive(
   return readPluginState(database, merchantId, pluginId).state === "active";
 }
 
-/**
- * Writes the next revision, with the settings it had when `next` has none;
- * it throws when another change came first.
- */
 export function writePluginState(
   database: CommerceDatabase,
   merchantId: string,

@@ -9,24 +9,11 @@ import type {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { PresetId } from "./costs-sheet-draft";
 
-/*
- * The text of Costs & margins (Plan 101): the Menu, Supplies, Actuals and
- * 12w Cash tabs, the summary cards, the formula bar, the drawers, the Google
- * Sheets popover and the notices. Product, item, lot and agent names are
- * data, and so are the product types, the formula tokens (PRICE, BOM, …),
- * the week codes and the notes that the calculation writes. Money comes from
- * the formatters of `@kiji-kinetics/ui/formatting`.
- *
- * The agent's view of the page (`costs-page-view.ts`) and its command
- * refusals stay English: they are not text that a person reads.
- */
-
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
 export const COST_UNIT_NAMES = defineMessages({
-  /** The unit in a unit choice or after a quantity: its symbol, as on Stock levels. */
   en: {
     each: "each",
     gram: "g",
@@ -54,7 +41,6 @@ export const COSTS_MESSAGES = defineMessages({
     perDay: (units: number | string) => `${units} u/d`,
     perWeek: (money: string) => `${money}/wk`,
     plan: (value: string) => `Plan ${value}`,
-    /** The short unit after a quantity: "12 g", "3 ea". */
     unitShort: {
       each: "ea",
       gram: "g",

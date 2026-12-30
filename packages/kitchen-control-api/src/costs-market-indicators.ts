@@ -169,10 +169,6 @@ export function isMarketIndicatorUnitCompatible(
   return baseUnit === "each";
 }
 
-/**
- * Converts a Japan indicator's tax-excluded JPY rate per display unit
- * (`kilogram`, `liter`, or `each`) into the stock item's base unit rate.
- */
 export function indicatorRatePerBaseUnitMinor(
   indicator: Pick<
     MarketIndicatorQuote,
@@ -268,10 +264,6 @@ export function filterMarketIndicators(
   });
 }
 
-/**
- * Deterministic top-N suggestions for linking an unpriced stock item to a
- * canonical Japan indicator entry.
- */
 export function suggestMarketIndicatorsForItem(
   itemName: string,
   baseUnit: CostUnit,

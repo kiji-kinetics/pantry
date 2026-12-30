@@ -7,7 +7,6 @@ import type {
   BakerySurfaceReceiptV1,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
 
-/** One step of a Kitchen effect in the chat timeline of a turn. */
 export type BakerySurfaceTimelineEvent = Readonly<{
   sequence: number;
   requestId: string;
@@ -21,18 +20,11 @@ export type BakerySurfaceTimelineEvent = Readonly<{
     | Readonly<{ kind: "indeterminate" }>;
 }>;
 
-/** A Kitchen effect that waits for the browser of its user. */
 export type PendingBakerySurfaceEffect = Readonly<{
   effect: BakerySurfaceEffectV1;
 }>;
 
-/**
- * The reads of the Kitchen effect records that the Portal chat makes. The
- * Kitchen area owns the delivery and the timeline tables, and the Worker
- * registers the implementation (`worker-ports.ts`).
- */
 export type BakerySurfaceReads = Readonly<{
-  /** The effects that the browser of the user must run now. */
   listPendingEffects(input: {
     readonly db: OrganisationDatabase;
     readonly organisationId: OrganisationId;
@@ -40,7 +32,6 @@ export type BakerySurfaceReads = Readonly<{
     readonly browserBinding: BakeryBrowserBinding;
     readonly now?: number;
   }): Promise<readonly PendingBakerySurfaceEffect[]>;
-  /** The timeline steps of the requests after a sequence number. */
   listTimelineEvents(input: {
     readonly db: OrganisationDatabase;
     readonly organisationId: OrganisationId;
@@ -48,7 +39,6 @@ export type BakerySurfaceReads = Readonly<{
     readonly requestIds: readonly string[];
     readonly afterSequence: number;
   }): Promise<readonly BakerySurfaceTimelineEvent[]>;
-  /** The session that waits for the receipt of an effect. */
   readDeliveryTarget(input: {
     readonly db: OrganisationDatabase;
     readonly organisationId: OrganisationId;

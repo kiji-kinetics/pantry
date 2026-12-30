@@ -140,10 +140,6 @@ function relationshipReference(value: unknown): value is string {
   );
 }
 
-/**
- * The record behind one source of a reply draft, by identity. An order opens
- * its order page, a purchase request its supplier, a Memory the Brain page.
- */
 export type MailReplySourceRecord =
   | Readonly<{
       kind: "order";
@@ -170,20 +166,12 @@ export type MailReplySourceRecord =
       supplierId?: never;
     }>;
 
-/** Where a source's words are in the draft body, as UTF-16 offsets. */
 type MailReplySpan = Readonly<{ start: number; end: number }>;
 
-/**
- * One record that the agent checked for a reply draft, as far as the person
- * who reads the draft may read it. A cited source has a number and the spans
- * of the body that it supports. A Memory that the agent was shown and did
- * not cite has no number and no spans.
- */
 export type MailReplySource = Readonly<{
   number: number | null;
   record: MailReplySourceRecord;
   title: string;
-  /** One line about the record. */
   detail: string;
   spans: readonly MailReplySpan[];
 }>;
@@ -191,11 +179,6 @@ export type MailReplySource = Readonly<{
 const MAX_REPLY_SOURCES = 32;
 const MAX_REPLY_SOURCE_SPANS = 12;
 
-/**
- * The sources of a reply preview. An absent list is empty. Each span must lie
- * in a body of `bodyLength` UTF-16 code units, and a source with a number
- * must have a span.
- */
 export function parseMailReplySources(
   raw: unknown,
   bodyLength: number,

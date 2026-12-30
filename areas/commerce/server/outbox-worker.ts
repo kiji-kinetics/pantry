@@ -38,7 +38,6 @@ import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-s
 import type { OrganisationMenuBoardRpc } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { OrganisationCommerceRpc } from "./actors/organisation/organisation-commerce";
 
-/** The Organisation Actor as a Commerce outbox pass calls it. */
 type OutboxOrganisationActor = PlacedActorRpc &
   OrganisationCommerceRpc &
   Pick<OrganisationMenuBoardRpc, "signalMenuScreens">;
@@ -75,11 +74,6 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@kiji-kinetics/agent/actors/cue-delivery.machine";
 
-/**
- * A cue that the queue has not settled is sent again only after its claim can
- * have been ended as abandoned: the new message then reads a settled claim and
- * settles the cue, and the queue's own retries are not doubled.
- */
 const COMMERCE_CUE_RESEND_AFTER_MS = CUE_CLAIM_ABANDONED_AFTER_MS + 5 * 60_000;
 const SHOPS_PER_SWEEP = 50;
 
@@ -88,7 +82,6 @@ export async function runScheduledCommerceOutboxReconciliation(
   now: number,
 ): Promise<readonly CommerceOutboxReconcileResult[]> {
   const results: CommerceOutboxReconcileResult[] = [];
-  // A binding is stored with its Organisation, so every regional database is read.
   for (const databasePosition of configuredOrganisationDatabases(env).keys())
     results.push(
       ...(await sweepCommerceOutboxes({
@@ -118,8 +111,6 @@ export async function sweepCommerceOutboxes({
   const rows = await database
     .withSession("first-primary")
     .prepare(
-      // A Pantry commerce binding names an account identity that has no account row.
-      // Where a row exists, it must be active.
       `SELECT b.binding_id AS bindingId, b.organisation_id AS organisationId,
                 b.integration_account_id AS integrationAccountId
          FROM commerce_merchant_binding b
@@ -159,8 +150,6 @@ export async function sweepCommerceOutboxes({
       env,
       organisationId.value,
     );
-    // Another database owns this Organisation and reports the binding itself.
-    // An unresolved placement continues, so that reconciliation records it.
     if (execution.ok && execution.value.database !== database) continue;
     const message = createCommerceOutboxReconcileQueueMessage({
       requestId: newRequestId(),
@@ -193,10 +182,6 @@ export async function sweepCommerceOutboxes({
   return results;
 }
 
-/**
- * Makes the merchant post its events to Pantry (Plan 77 step 8). The read in
- * this run stays the backstop: a merchant that cannot post is read here.
- */
 async function subscribeToCommerceWebhooks(
   env: Env,
   database: OrganisationDatabase,
@@ -332,8 +317,6 @@ export async function reconcileCommerceOutbox(
       code: "commerce_system_mismatch",
     };
   }
-  // A drain that finds no event writes nothing; the engine keeps Pantry's
-  // place in the feed (COM-03).
   if (pending.value.length === 0)
     return { kind: "drained", acknowledged: 0, replayed: 0, rejected: 0 };
   const verifier = createCommerceEd25519Verifier({
@@ -344,19 +327,8 @@ export async function reconcileCommerceOutbox(
   let acknowledged = 0;
   let replayed = 0;
   let rejected = 0;
-  // The shop's stock rules, read once in this run when a decrease needs them.
   const stockRules = lazyLowStockRules(client, binding.value.merchantId);
-  // Commerce's purchasing recipe reads the merchant's current stock, not
-  // the delivery. Every delivery of this read committed before the read, so
-  // one reconcile, before the first inventory delivery is acknowledged,
-  // covers them all.
   let purchasingReconciled = false;
-  /* A delivery that can never be read — malformed, or signed by another key
-     — is quarantined: skipped without acknowledgement so it stays visible
-     at Commerce, while the deliveries behind it keep draining. Aborting the
-     batch here wedged every later delivery behind one poisoned one, and
-     retrying the queue message spun forever on an error retries cannot
-     change. */
   for (const { delivery, cursor, resources } of pending.value) {
     const verified = await verifyCommerceEngineDelivery({
       delivery,
@@ -415,8 +387,6 @@ export async function reconcileCommerceOutbox(
         }
       }
     } else {
-      // The low-stock cues, the paid receipts and the counter stock come
-      // from the engine's own records in the delivery (Refactor 19).
       const engineFacts = await recordEngineFacts({
         env: input.env,
         scope,
@@ -453,8 +423,6 @@ export async function reconcileCommerceOutbox(
         purchasingReconciled = true;
       }
     }
-    // A day that the shop closed goes to the queue of Books (Plan 110
-    // phase 2). The drain does not wait for the ledger engine.
     const closedDays = await enqueueClosedDays({
       env: input.env,
       message: input.message,
@@ -484,8 +452,6 @@ export async function reconcileCommerceOutbox(
         break;
       case "rejected":
       case "already_rejected":
-        /* A prior pass retired this delivery; a plain acknowledgement cannot
-           un-reject it, so it simply counts as rejected again. */
         rejected += 1;
         break;
       case "retry":
@@ -497,8 +463,6 @@ export async function reconcileCommerceOutbox(
         );
     }
   }
-  // A chat can wait for a declined payment (FND-12). A drain that comes again
-  // for the same events wakes it one time.
   await wakeDeclinedPaymentWatches({
     env: input.env,
     scope,
@@ -507,10 +471,6 @@ export async function reconcileCommerceOutbox(
     events: pending.value,
     now,
   });
-  // A new event can change what the shop's menu boards show: a sale of the
-  // last item, a stock count or a new menu (Plan 40B). The screens read
-  // their feed again; a lost signal costs them their next timed read. The
-  // order queue pages heard a post directly; this signal replaces a lost post.
   if (acknowledged > 0)
     await organisation
       .signalMenuScreens({
@@ -527,7 +487,6 @@ function ignoreScreenSignalFailure(): number {
   return 0;
 }
 
-/** Whether an engine record of a delivery changes what purchasing reads. */
 function affectsPurchasing(
   observation: CommerceAggregateObservationV1,
 ): boolean {
@@ -577,7 +536,6 @@ async function reconcilePurchasingAfterCommerceDelivery(
   return { ok: true };
 }
 
-/** Reads the shop's stock rules at most once, and only when asked. */
 function lazyLowStockRules(
   client: CommerceAdminClient,
   merchantId: string,
@@ -586,10 +544,6 @@ function lazyLowStockRules(
   return () => (rules ??= readLowStockRules(client, merchantId));
 }
 
-/**
- * Puts each close of a delivery on the event queue for Books. A delivery
- * that the drain reads again sends its close again; Books posts it one time.
- */
 async function enqueueClosedDays(
   input: Readonly<{
     env: Pick<Env, "EVENT_Q"> & TraceLinkEnv;
@@ -618,13 +572,6 @@ async function enqueueClosedDays(
   return { ok: true };
 }
 
-/**
- * Records what one verified feed delivery tells Pantry from the engine's own
- * records: the low-stock cues of its decreases (COM-01), the counter stock
- * of its positions (Plan 24 S1) and the Slack receipt of a paid online
- * order. Each is kept by its identity or its revision, so a replayed
- * delivery adds nothing.
- */
 async function recordEngineFacts(
   input: Readonly<{
     env: Env;
@@ -676,9 +623,6 @@ async function recordEngineFacts(
     });
     if (!followed.ok) return { ok: false, code: followed.error.code };
   }
-  // The Slack receipt of a paid order waits in its own outbox: a Slack
-  // connection that is missing, disabled or refused never holds the
-  // shop's later events (Refactor 15).
   const receipts = await recordPaidReceipts({
     env: input.env,
     scope: input.scope,
@@ -690,7 +634,6 @@ async function recordEngineFacts(
   return receipts.ok ? { ok: true } : { ok: false, code: receipts.error.code };
 }
 
-/** The available stock of each position of a delivery, with Pantry's ids. */
 function stockPositions(
   delivery: CommerceReceivedDeliveryV1,
   merchantId: string,
@@ -741,11 +684,6 @@ async function enqueueRecoverableCues(
   return { ok: true };
 }
 
-/**
- * Settles one delivery by moving Pantry's feed cursor past it (Plan 76
- * phase 4). A delivery that can never apply is first marked rejected, so it
- * stays visible at Commerce.
- */
 async function acknowledgeCommerceDelivery(
   input: Readonly<{
     client: CommerceAdminClient;
@@ -780,7 +718,6 @@ async function acknowledgeCommerceDelivery(
     PANTRY_FEED_CONSUMER_ID,
     input.cursor,
   );
-  // Another run of Pantry's reader passed this event first.
   if (
     advanced.ok &&
     outcome === "acknowledged" &&
@@ -810,10 +747,6 @@ type FeedEvent = Readonly<{
   resources: readonly CommerceEventResourceV1[];
 }>;
 
-/**
- * The events after Pantry's cursor, in feed order, up to ten pages. A first
- * read starts at the oldest delivery that nobody acknowledged.
- */
 async function readCommerceFeed(
   client: CommerceAdminClient,
   merchantId: string,
@@ -846,11 +779,6 @@ async function readCommerceFeed(
   return { ok: true, value: events };
 }
 
-/**
- * Retires a poisoned delivery at Commerce so it leaves the pending set for
- * good instead of resurfacing on every reconcile. Any settled outcome counts
- * as retired; only a transport failure asks the queue message to retry.
- */
 async function retireCommerceDelivery(
   input: Readonly<{
     client: CommerceAdminClient;

@@ -58,7 +58,6 @@ type State = Readonly<{
 }> &
   (Readonly<{ kind: "editing" }> | Readonly<{ kind: "preparing" }>);
 
-/** One Blue Bottle brew on a prepared FR10 station, with optional process checks. */
 export class PourOverRecipeAuthor extends React.Component<Props, State> {
   state: State = {
     kind: "editing",
@@ -99,7 +98,6 @@ export class PourOverRecipeAuthor extends React.Component<Props, State> {
       fault: this.state.check === "lost-grip" ? "lost-grip" : "none",
     });
     if (!this.mounted) return;
-    // The form can stay open behind the recipe view: it is ready again.
     this.setState({ kind: "editing", notice: result.ok ? "" : result.error });
     if (result.ok) this.props.prepared(result.value);
   }

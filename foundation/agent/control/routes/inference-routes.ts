@@ -13,7 +13,6 @@ import {
 } from "./agents/codex";
 import { handleOrganisationInference } from "./agents/inference";
 
-/** The control routes of the inference source of an Organisation. */
 export type AgentInferenceRoute =
   | Readonly<{ kind: "organisationCodex"; organisationIdRaw: string }>
   | Readonly<{

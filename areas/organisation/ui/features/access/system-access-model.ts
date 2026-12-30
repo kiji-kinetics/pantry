@@ -14,11 +14,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { accessMessages } from "./access-messages";
 import { serverLabel } from "./presentation";
 
-/**
- * The strongest thing a recipient can do in one system, derived from its
- * active grants and the current mode of each granted action. The level is a
- * reading aid only: the grants stay the unit that is created and revoked.
- */
 export type AccessLevel =
   "change" | "change_with_approval" | "prepare" | "view" | "paused";
 
@@ -39,7 +34,6 @@ export type AccessSystem = Readonly<{
   availability: AccessControlAvailability;
   recipients: readonly SystemRecipient[];
   revokedGrants: readonly AccessControlGrantView[];
-  /** Labels of this system's actions that need an approval for each use. */
   approvalActions: readonly string[];
 }>;
 
@@ -62,11 +56,6 @@ type SystemDraft = {
 const COMMERCE_KEY = "commerce";
 const WORKSPACE_KEY = "workspace";
 
-/**
- * Groups every loaded grant under the system it reaches. A connected account
- * that an action can use is listed also when nobody has a grant on it, so a
- * system that is connected but closed is visible.
- */
 export function buildAccessSystems(
   view: AccessControlView,
 ): readonly AccessSystem[] {
@@ -141,7 +130,6 @@ export function matchesSystem(
   return true;
 }
 
-/** The actions an operator can grant for one system, in catalogue order. */
 export function capabilityBelongsToSystem(
   system: Pick<AccessSystem, "kind" | "provider">,
   capability: AccessControlCapabilityView,
@@ -166,7 +154,6 @@ export function capabilityBelongsToSystem(
   }
 }
 
-/** The search text that narrows the action list to one system's actions. */
 export function systemActionSearch(
   system: Pick<AccessSystem, "kind" | "provider">,
 ): string {
@@ -286,7 +273,6 @@ function finishSystem(
   };
 }
 
-/** The exact scopes that are shared; a closed account shows its provider. */
 function systemDetail(draft: SystemDraft): string {
   const scopes = Array.from(draft.scopes);
   if (scopes.length > 0) {
@@ -399,7 +385,6 @@ function compareSystems(left: AccessSystem, right: AccessSystem): number {
   return KIND_RANK[left.kind] - KIND_RANK[right.kind];
 }
 
-/** The words of a system as the person reads them. */
 function systemSearchText(system: AccessSystem): string {
   const language = portalLanguage();
   const parts: string[] = [system.label, system.detail];

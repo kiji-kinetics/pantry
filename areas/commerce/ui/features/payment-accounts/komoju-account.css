@@ -1,4 +1,3 @@
-/* The shop's KOMOJU account (Plan 98): one flat form, one field per row. */
 .komoju-connect {
   display: grid;
   gap: 14px;

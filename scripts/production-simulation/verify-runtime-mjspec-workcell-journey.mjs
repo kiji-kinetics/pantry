@@ -1,29 +1,3 @@
-// Plan 107 Phase 5: a workcell composed at runtime from curated component
-// packs (mjSpec), with collision-aware motion. The same journey runs on the
-// native engine and on the Wasm build of a runtime bundle.
-//
-// a. The composed default layout (the `combined` cell of workcell.py) gives
-//    the outcomes and the placements of the baked oven-and-rack cell.
-// b. A workcell derived from a floor layout: a moved table and rack, a
-//    column that blocks the direct carry to the oven, an articulated oven
-//    door and two carriers. The door opens, carrier 1 goes into the oven and
-//    carrier 2 onto the rack; the blocked moves get a searched path.
-// c. A layout outside the pinned manifest or the bounds is refused and
-//    changes nothing; a target behind obstacles ends `unreachable`.
-// d. A cell exported inside an operation continues in a new process with
-//    the same samples and outcome.
-// e. A composed pour-over station at a moved robot base brews a custom
-//    pour curve.
-// f. `workcellPresentation` gives the poses that MuJoCo reports, and the
-//    production engine runs a scenario on a composed cell.
-// g. A Wasm host that holds the core model pack only defines the composed
-//    cell: it mounts the pack of each file that the engine names as missing.
-//
-//   node scripts/production-simulation/verify-runtime-mjspec-workcell-journey.mjs
-//     NEW_OUTPUT_DIRECTORY [--runtime BUNDLE_DIRECTORY] [--backend native|wasm]
-//
-// With one backend, the journey proves that build alone and compares
-// nothing between the two.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -93,9 +67,7 @@ assert.ok(
 );
 mkdirSync(output, { recursive: true });
 
-/** The placement of two runs agrees within this, in metres. */
 const PARITY_BOUND_M = 5e-4;
-/** A presentation pose and the pose that MuJoCo reports agree within this. */
 const POSE_BOUND_M = 1e-6;
 const TRANSFER_SKILLS = {
   "oven-loading": [
@@ -112,7 +84,6 @@ const TRANSFER_SKILLS = {
   ],
 };
 
-/** The `combined` cell of workcell.py for the UR5e, as a layout. */
 function defaultLayout() {
   return {
     schema: "workcell_layout.v1",
@@ -137,11 +108,6 @@ function defaultLayout() {
   };
 }
 
-/**
- * A floor with a robot cell turned a quarter, a stage, a cooling rack, an
- * oven and a storage column. The column stands in the corridor that the
- * carried tray crosses on its way to the oven.
- */
 function customFloor() {
   const quarter = Math.PI / 2;
   const item = (instanceId, modelId, x, z, halfWidth, halfDepth) => ({
@@ -232,7 +198,6 @@ async function admit(host, cell, carrier) {
   return prepared;
 }
 
-/** Runs a started operation to its end. Gives its segments and outcome. */
 async function finish(host, cell, segments = []) {
   for (;;) {
     const advanced = await expectReply(
@@ -261,7 +226,6 @@ function distance(first, second) {
   return Math.hypot(...[0, 1, 2].map((axis) => first[axis] - second[axis]));
 }
 
-/** What an operator sees of an operation, apart from continuous values. */
 function summary(run) {
   const { outcome } = run;
   return {
@@ -272,11 +236,6 @@ function summary(run) {
   };
 }
 
-/**
- * The summary of an operation with a searched path. A floating-point
- * difference between two builds can move a collision check at its margin,
- * so the two builds can find other paths: its length is no discrete result.
- */
 function searched(run) {
   const { steps: _steps, ...rest } = summary(run);
   return rest;
@@ -292,7 +251,6 @@ function peakSpeedShare(outcome) {
   );
 }
 
-/** Each geometry in contact with an obstacle in the recorded samples. */
 function obstacleContacts(segments) {
   const touching = new Set();
   for (const segment of segments)
@@ -314,7 +272,6 @@ async function runBackend(name, makeHost) {
   const host = await makeHost();
   hosts.push(host);
   try {
-    // a. Default parity against the baked oven-and-rack cell of the UR5e.
     {
       const cycle = async (cell, definition, starts) => {
         const defined = await defineCell(host, definition);
@@ -370,7 +327,6 @@ async function runBackend(name, makeHost) {
       );
       for (const apart of continuous.defaultParityM)
         assert.ok(apart <= PARITY_BOUND_M, `Placement differs by ${apart} m`);
-      // The presentation of the composed cell is the baked scene's setup.
       const shown = composed.defined.presentation;
       const cell = parsePersistentCell(composed.defined.definition);
       assert.notEqual(cell, null, "The bakery model reads the definition");
@@ -390,7 +346,6 @@ async function runBackend(name, makeHost) {
       };
     }
 
-    // b. The custom workcell of the floor layout.
     const layout = customLayout(true);
     const custom = await defineCell(host, {
       fixture: "composed",
@@ -421,13 +376,10 @@ async function runBackend(name, makeHost) {
           "completed",
           JSON.stringify(run.outcome),
         );
-        // No joint passed its rated speed, and no margin warns.
         assert.deepEqual(summary(run).warnings, []);
         assert.ok(peakSpeedShare(run.outcome) < 1);
         assert.deepEqual(obstacleContacts(run.segments), []);
       }
-      // The column blocks the direct carry to the oven: the planner
-      // searched a path for it.
       const carry = load.started.planning.searches;
       assert.deepEqual(
         carry.map((search) => search.blocked),
@@ -436,7 +388,6 @@ async function runBackend(name, makeHost) {
       assert.ok(carry[0].nodes > 2 && carry[0].nodes <= 4000);
       assert.ok(carry[0].shortcutTries <= 200 && carry[0].parts >= 2);
       assert.ok(load.started.plan.includes("via"));
-      // Without the column, the same carry is the direct move.
       const open = customLayout(false);
       const twin = await defineCell(host, {
         fixture: "composed",
@@ -456,8 +407,6 @@ async function runBackend(name, makeHost) {
       assert.deepEqual(direct.started.planning.searches, []);
       await expectReply(host, { op: "dispose", cell: twinCell }, "disposed");
 
-      // The fixture of the Portal journey: the cell, what it shows and the
-      // samples of its three operations, as the bakery model reads them.
       if (name === "native") {
         const shownCell = parsePersistentCell(custom.definition);
         assert.notEqual(shownCell, null, "The bakery model reads the cell");
@@ -472,8 +421,6 @@ async function runBackend(name, makeHost) {
           ["load", load],
           ["rack", rack],
         ].map(([operation, run]) => {
-          // Two segments share the sample of the step between them. The
-          // scene needs each 16th step and the last one: the file stays small.
           const all = [];
           for (const segment of run.segments)
             for (const sample of segment.samples)
@@ -503,8 +450,6 @@ async function runBackend(name, makeHost) {
         );
       }
 
-      // A person takes carrier 2 from the rack, and the arm returns to its
-      // ready pose: the recovery of a composed cell plans with its probe.
       const sealed = await expectReply(
         host,
         { op: "export", cell },
@@ -586,7 +531,6 @@ async function runBackend(name, makeHost) {
         assert.ok(apart < 0.01, `A carrier rests ${apart} m from its site`);
       assert.ok(Math.abs(seen.door.angleRad - (100 * Math.PI) / 180) < 0.02);
 
-      // f. The presentation of the layout is what MuJoCo reports.
       const shown = workcellPresentation(layout);
       const reported = custom.presentation;
       const apart = [distance(shown.robotBase, reported.robotBase)];
@@ -602,7 +546,6 @@ async function runBackend(name, makeHost) {
         assert.equal(mine.body, part.body);
         assert.equal(mine.shape, part.shape);
         apart.push(distance(mine.pose, part.pose));
-        // A quaternion and its negative are one rotation.
         const turn = (sign) =>
           Math.hypot(
             ...[3, 4, 5, 6].map((at) => mine.pose[at] - sign * part.pose[at]),
@@ -612,20 +555,17 @@ async function runBackend(name, makeHost) {
       }
       continuous.presentationM = Math.max(...apart);
       assert.ok(continuous.presentationM <= POSE_BOUND_M);
-      // The carriers rest where the presentation puts their sites.
       discrete.presentation = {
         geometry: reported.geometry.length,
         sites: Object.keys(reported.sites),
       };
 
-      // The stored definition gives its configuration back.
       const stored = storedCellConfiguration(custom.definition);
       assert.ok(stored.ok, JSON.stringify(stored));
       assert.deepEqual(stored.value.layout, layout);
       await expectReply(host, { op: "dispose", cell }, "disposed");
     }
 
-    // c. Refusals that change nothing.
     {
       const refusals = {
         unpinnedPack: (bad) => {
@@ -660,8 +600,6 @@ async function runBackend(name, makeHost) {
       for (const [name, change] of Object.entries(refusals)) {
         const bad = structuredClone(layout);
         change(bad);
-        // The TypeScript contract refuses what it can see; the engine
-        // refuses each of them.
         const typed = parseWorkcellLayout(bad);
         assert.ok(
           typed.ok ||
@@ -693,7 +631,6 @@ async function runBackend(name, makeHost) {
         1,
         "Only the position of an obstacle needs the engine's bounds",
       );
-      // A start that is no skill of the cell, and a task of a baked cell.
       for (const start of [
         { intents: [{ kind: "open_door", angleDeg: 20 }] },
         { task: "table-to-rack" },
@@ -707,7 +644,6 @@ async function runBackend(name, makeHost) {
       assert.equal(after.checkpoint.digest, before.checkpoint.digest);
       await expectReply(host, { op: "dispose", cell }, "disposed");
 
-      // A rack behind obstacles: the arm has no clear pose at it.
       const enclosed = customLayout(false);
       enclosed.obstacles = [
         { id: "front", center: [0.45, -0.75, 0.9], halfSize: [0.15, 0.2, 0.3] },
@@ -737,7 +673,6 @@ async function runBackend(name, makeHost) {
       await expectReply(host, { op: "dispose", cell: cagedCell }, "disposed");
     }
 
-    // d. Export inside an operation, dispose, restore in a new process.
     {
       const prelude = async (target) => {
         const defined = await defineCell(target, {
@@ -770,7 +705,6 @@ async function runBackend(name, makeHost) {
       hosts.push(first);
       const paused = await prelude(first);
       const parts = [];
-      // Stop inside the operation, between two phase boundaries.
       for (const steps of [2000, 2000, 2000, 337]) {
         const advanced = await expectReply(
           first,
@@ -832,7 +766,6 @@ async function runBackend(name, makeHost) {
       };
     }
 
-    // e. A composed pour-over station at a moved robot base.
     {
       const recipe = {
         pours: [
@@ -890,7 +823,6 @@ async function runBackend(name, makeHost) {
         },
         "opened",
       );
-      // A baked station's task name is no start of a composed station.
       await expectReply(
         host,
         {
@@ -927,7 +859,6 @@ async function runBackend(name, makeHost) {
         }
       }
       assert.equal(outcome.kind, "completed", JSON.stringify(outcome));
-      // The scale reading at the end of each pour follows the curve.
       const pours = last.report.pours.map((pour) => ({
         targetG: pour.targetG,
         finalG: pour.finalG,
@@ -942,7 +873,6 @@ async function runBackend(name, makeHost) {
       continuous.pourOver = { pours, steps: last.step };
     }
 
-    // f. One scenario on a composed cell through the production engine.
     {
       const defined = await defineCell(host, {
         fixture: "composed",
@@ -963,7 +893,6 @@ async function runBackend(name, makeHost) {
               modelHash: cell.modelHash,
               controllerSourceHash: cell.controllerSourceHash,
               timestepSeconds: 0.002,
-              // A composed cell offers no settled hold: it steps while idle.
               holdModel: null,
             },
             load: {
@@ -1059,7 +988,6 @@ const native =
         mkdirSync(directory);
         return new NativeHost(root, binary, directory);
       });
-// Each Wasm host is a new instance of the module, as a new worker is.
 const wasm =
   only === "native"
     ? null
@@ -1069,7 +997,6 @@ const wasm =
       );
 
 if (wasm !== null) {
-  // g. One module with the core pack only, as a browser worker starts it.
   const descriptor = join(runtime, "bakery-native.js");
   const { default: createModule } = await import(
     pathToFileURL(descriptor).href
@@ -1120,8 +1047,6 @@ if (wasm !== null) {
 }
 
 if (native !== null && wasm !== null) {
-  // The two builds agree on each discrete result, and on each placement
-  // within 0.1 mm.
   assert.deepEqual(wasm.discrete, native.discrete);
   const pairs = [
     ...native.continuous.defaultParityM.map((value, index) => [

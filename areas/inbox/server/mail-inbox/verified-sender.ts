@@ -24,17 +24,6 @@ type VerifiedSupplierEndpoint = Omit<
     endpoint: Extract<ContactEndpoint, { channel: "gmail" }>;
   }>;
 
-/**
- * The verified supplier contact one admitted message is from.
- *
- * It is established only by the message receipt's binding to a verification
- * that is still current for this mailbox, organisation and merchant. Mail
- * admission makes that binding when a reply to the message goes to the
- * sender's own verified address. A missing, superseded or revoked
- * verification, an ambiguous endpoint, or a contact that is not a supplier's
- * is a known absence. A record the verification rests on that cannot be
- * interpreted is not: it leaves the sender unknown.
- */
 type VerifiedMessageSender =
   | Readonly<{ kind: "supplier"; endpoint: VerifiedSupplierEndpoint }>
   | Readonly<{ kind: "none" | "unreadable"; endpoint?: never }>;
@@ -75,10 +64,6 @@ export async function readVerifiedMessageSender(
   return { kind: "supplier", endpoint: { ...verified, target, endpoint } };
 }
 
-/**
- * The recipient a reply to a verified supplier contact is bound to. It names
- * the exact verification revision, so a later revision is another recipient.
- */
 export async function supplierReplyRecipient(
   endpoint: VerifiedSupplierEndpoint,
 ): Promise<FlowRecipient> {
@@ -97,11 +82,6 @@ export async function supplierReplyRecipient(
   };
 }
 
-/**
- * The verified recipient a plain reply to one admitted message is bound to,
- * or null when the message has no verified supplier sender. An unreadable
- * verification binds nothing: a reply is never bound on an unknown.
- */
 export async function readEmailReplyRecipient(
   input: Parameters<typeof readVerifiedMessageSender>[0],
 ): Promise<FlowRecipient | null> {

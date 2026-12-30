@@ -6,11 +6,6 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { bankPayoutWindow } from "../../bank-payouts-read";
 
-/**
- * The money that Square sends to the shop's bank. Commerce holds the
- * connections and the record; this route adds only who may read. Staff who
- * may read the failed payments may read it, and a viewer may not.
- */
 export type BankPayoutsControlRoute = Readonly<{
   kind: "bankPayouts";
   organisationIdRaw: string;

@@ -1,6 +1,3 @@
-// The Stripe account of Kiji in the billing journeys. The fake only records
-// each request and answers with an id, an address or the object that the
-// journey put there. An event has the signature of the billing webhook.
 import { exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect } from "vitest";
@@ -16,7 +13,6 @@ import { controlFetch } from "./chat-journey-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { network } from "./network";
 
-// The value of vitest.e2e.config.ts.
 const WEBHOOK_SECRET = "whsec_pantrybillinge2e";
 
 export type StripeCall = Readonly<{
@@ -28,15 +24,10 @@ export type StripeCall = Readonly<{
 }>;
 
 export type FakeStripe = {
-  /** Each request that changes something. */
   readonly calls: StripeCall[];
-  /** The customer ids that the fake gave. */
   readonly customers: string[];
-  /** The prices by lookup key, as `{ id, unit_amount, currency }`. */
   readonly prices: Map<string, Readonly<Record<string, unknown>>>;
-  /** The objects that a read by id answers, by their path. */
   readonly objects: Map<string, Record<string, unknown>>;
-  /** True: Stripe answers each request with a fault. */
   down: boolean;
 };
 
@@ -118,7 +109,6 @@ function stripeRead(
     : HttpResponse.json(object);
 }
 
-/** One Stripe event with the signature of the billing webhook secret. */
 export async function signedEvent(
   type: string,
   created: number,
@@ -158,7 +148,6 @@ export function sendEvent(body: string, signature: string): Promise<Response> {
   });
 }
 
-/** Settings › Billing as this person sees it. */
 export async function billing(
   organisationId: OrganisationId,
   session: IssuedControlSession,

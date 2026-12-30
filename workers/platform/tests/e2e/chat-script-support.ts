@@ -1,6 +1,3 @@
-// A Portal chat whose model answers from a script: for each message, one tool
-// that the agent finds, asks for if its catalogue lacks it, and calls. The
-// message GETREADY asks for the commerce context.
 import type { HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import type { ConversationId } from "@kiji-kinetics/control-api";
@@ -22,11 +19,9 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 
-/** What the model does for one chat message, found by a word in the message. */
 export type ChatScript = Readonly<{
   tool: string;
   args: Record<string, unknown>;
-  /** What the agent asks for when the tool is not in its catalogue. */
   ask?: Readonly<{
     capabilityIds: readonly string[];
     entityTypeReads: readonly string[];
@@ -34,17 +29,11 @@ export type ChatScript = Readonly<{
 }>;
 
 export type ScriptedChat = {
-  /** The output of each message's tool, by the message's word. */
   readonly outputs: Record<string, string>;
   modelRequests: number;
-  /** The input of each turn that told the agent the end of its card. */
   readonly followUps?: string[];
 };
 
-/**
- * One chat message that pauses on a request. The owner allows it in place, and
- * the same step runs again.
- */
 export async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
@@ -71,7 +60,6 @@ export async function chatThrough(
   return conversationId;
 }
 
-/** The model's answer to one request, from the script of the message's word. */
 export async function replyToModel(
   journey: ScriptedChat,
   scripts: Readonly<Record<string, ChatScript>>,

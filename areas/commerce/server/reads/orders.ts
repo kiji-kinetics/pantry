@@ -30,7 +30,6 @@ import {
   orderRefundableMinor,
 } from "../order-search";
 
-/** The orders of one answer: a code gives one order, and seldom two. */
 const ORDERS = 10;
 const LINES = 50;
 const PARTS = 5;
@@ -38,7 +37,6 @@ const PARTS = 5;
 const ORDER = Type.Object({
   orderId: RECORD_ID,
   code: writtenText("pantry", 40),
-  /** A proposal of a refund or a cancellation names it. */
   revision: Type.Integer(),
   state: oneOf([
     "pending_confirmation",
@@ -50,7 +48,6 @@ const ORDER = Type.Object({
   ]),
   placedAt: orNull(ISO_TIME),
   channel: oneOf(["counter", "online", "marketplace", "agent"]),
-  /** How the order reaches the buyer, and how far each part is. */
   handover: Type.Object(
     boundedList(
       "parts",
@@ -77,7 +74,6 @@ const ORDER = Type.Object({
     taxIncluded: Type.Boolean(),
   }),
   payment: Type.Object({
-    /** What a refund can still give back, in the minor unit. */
     refundableMinor: Type.Integer(),
     ...boundedList(
       "payments",
@@ -104,14 +100,12 @@ const ORDER = Type.Object({
       title: writtenText("member", 200),
       quantity: Type.Number(),
       choices: Type.Array(writtenText("member", 120), { maxItems: 20 }),
-      /** The most that a refund of this line gives back, tax included. */
       refundableMinor: Type.Integer(),
     }),
     LINES,
   ),
 });
 
-/** The orders of the Orders page, found by what staff say. */
 export const ordersRead = defineRead({
   id: "orders.read",
   title: { en: "Orders", ja: "注文" },
@@ -142,7 +136,6 @@ export const ordersRead = defineRead({
   ),
   subject: () => ({ type: "orders", id: null }),
   view: Type.Object({
-    /** The code that the search named, as Pantry writes it. */
     searchedCode: orNull(writtenText("pantry", 40)),
     ...boundedList("orders", ORDER, ORDERS),
   }),
@@ -162,7 +155,6 @@ export const ordersRead = defineRead({
             ? "missing"
             : "unavailable",
       };
-    // A search that names an order and finds none has no answer to show.
     if (search !== null && found.value.records.length === 0)
       return { kind: "missing" };
     return {
@@ -176,11 +168,6 @@ export const ordersRead = defineRead({
   },
 });
 
-/**
- * The input of the read at a place of the Orders page: the open order, the
- * orders of the code in the search field, or the newest orders. Null for
- * other words in the field: they search what this read does not hold.
- */
 export function ordersPageInput({
   record,
   filter,

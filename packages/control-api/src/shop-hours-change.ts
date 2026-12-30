@@ -13,12 +13,6 @@ import {
   type ShopSpecialDay,
 } from "./shop-hours.ts";
 
-/**
- * One change of the shop hours (Plan 102): the hours of one date (a special
- * day), the end of a special day, or the hours of each week on one weekday.
- * The Hours & roster page and the agent's card make the same change.
- */
-
 const dayHoursSchema = shopWeekdayHoursSchema;
 const dateSchema = shopDateSchema;
 
@@ -36,7 +30,6 @@ export const shopHoursChangeSchema = Type.Union([
   Type.Object(
     {
       kind: Type.Literal("weekday"),
-      /** 0 is Monday. */
       weekday: Type.Integer({ minimum: 0, maximum: 6 }),
       day: dayHoursSchema,
     },

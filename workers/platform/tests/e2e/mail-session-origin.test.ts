@@ -632,7 +632,6 @@ function seedMailbox(
       now,
     }),
   );
-  // Start with a caught-up mailbox so only the Session issues provider requests.
   expect(claimDueEmailEvaluation(state.storage.sql, now).kind).toBe("due");
   completeEmailEvaluation(state.storage.sql, { acceptedHistoryId: "10", now });
 }
@@ -642,8 +641,6 @@ async function fixture() {
   const userId = required(
     parseUserId("user_ddea8ec2-b424-5505-a2f4-8f66b89b13ab"),
   );
-  // Only the actor becomes an administrator: the fixture's owner must stay,
-  // because an Organisation keeps at least one owner.
   await fixtureDatabase().batch([
     fixtureDatabase()
       .prepare(

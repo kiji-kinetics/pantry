@@ -93,8 +93,6 @@ export function confirmedContextObservation(
         },
       };
     case "integration_resource":
-      // A commerce record belongs to the Commerce pages (products, orders).
-      // A connected file or another resource is context of the Workspace.
       return {
         kind: "observed",
         area: source.resourceScope.startsWith("commerce")
@@ -119,7 +117,6 @@ export function confirmedContextObservation(
   }
 }
 
-/** The accepted Memory in a model context, with any limitation on it. */
 export function memoryModelContext(
   context: import("../../context/assembly").ModelContextBundle,
 ): import("../../context/assembly").ModelContextBundle {
@@ -194,11 +191,6 @@ function isChatHistoryContent(content: HarnessHistoryContent): boolean {
   return content.kind !== "project_context";
 }
 
-/**
- * True when the history ends on an answer, such as the failure note of a
- * turn that the provider failed. A turn past the checkpoint that ended so
- * stored no checkpoint, and the next turn may rebuild from its history.
- */
 export function endsOnAnswer(history: HarnessHistoryRead): boolean {
   const last = history.entries.at(-1);
   return last?.kind === "assistant_message" && last.stopReason === "completed";

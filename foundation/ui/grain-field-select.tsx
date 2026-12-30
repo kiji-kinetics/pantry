@@ -8,41 +8,17 @@ import {
 import { Select } from "./select";
 import "./grain-field-select.css";
 
-// The grain field picker: the Portal Select with a swatch trigger that shows
-// a picture of the chosen field, and a dark glass popup that lists every field
-// with its picture, a check on the chosen one and an optional tag. Ported from
-// the Speak-to-Sign hero picker and GrainFieldPicker in seams-monorepo
-// (packages/grain-field-ts). Place it on a coloured ground, for example over a
-// GrainField. The arrow keys move the highlight and Enter chooses, as in every
-// Portal select.
-//
-//   <GrainFieldSelect
-//     value={field}
-//     onValueChange={setField}
-//     label="Hero gradient"
-//     tags={{ "teal-peach-wisp": "Seams home" }}
-//   />
-
 export type GrainFieldSelectProps = {
   readonly value: GrainFieldName;
   readonly onValueChange: (field: GrainFieldName) => void;
-  /** The fields of the menu, in order. Every named field by default. */
   readonly fields?: readonly GrainFieldName[];
-  /** The menu heading, and the trigger's name with the chosen field. */
   readonly label?: string;
-  /** A short tag after a field's name, e.g. `{ "teal-peach-wisp": "Seams home" }`. */
   readonly tags?: Partial<Record<GrainFieldName, string>>;
-  /** The Root's name, for a form and for browser journeys. */
   readonly name?: string;
 };
 
 const thumbs = new Map<GrainFieldName, string>();
 
-/**
- * A picture of a field: its colour grid as a small PNG data URL. The browser
- * smooths it when it scales it up, so a swatch shows the field's soft
- * gradient. Empty when the browser has no 2D canvas.
- */
 function grainFieldThumb(field: GrainFieldName): string {
   const kept = thumbs.get(field);
   if (kept !== undefined) return kept;

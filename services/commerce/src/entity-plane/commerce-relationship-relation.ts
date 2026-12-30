@@ -153,7 +153,6 @@ export function initializeCommerceRelationshipRelation(
        WHERE relation_name = 'commerce_relationship_relation'`,
       )
       .get<RelationSchemaRow>();
-    // Versions 2 and 7 share the materialized relation; normalize its persisted marker.
     if (
       installed !== undefined &&
       installed.version !== 2 &&
@@ -200,8 +199,6 @@ export function initializeCommerceRelationshipRelation(
     }
     assertCommerceRelationshipRelation(database, expectedViewSql);
     assertCanonicalRelationshipProvenance(database);
-    // Each write keeps the relation current, so a start reads it again only
-    // when the view or the relation changed.
     if (viewNeedsInstall || installed?.version !== RELATION_SCHEMA_VERSION)
       refreshCommerceRelationshipRelation(database);
   });
@@ -262,10 +259,6 @@ export function readExactCommerceRelationship(
     : undefined;
 }
 
-/**
- * Brings one merchant's normalized rows, or every merchant's, to the
- * schema-owned source view, and writes only the rows that changed.
- */
 export function refreshCommerceRelationshipRelation(
   database: CommerceDatabase,
   merchantId?: string,
@@ -291,11 +284,6 @@ export function refreshCommerceRelationshipRelation(
   refreshCommerceAttributeRelation(database, merchantId);
 }
 
-/**
- * The stored system relationships from an order, from its fulfillments and
- * from its shipments. Each branch names every column of the source index, so
- * the read finds the order's rows and never walks the merchant's.
- */
 const ORDER_RELATIONSHIPS = `relationship_origin = 'system' AND (
     ${fromSource("order", "source_entity_id = ?")} OR
     ${fromSource(
@@ -325,14 +313,6 @@ function fromSource(
       AND source_type_id = '${type}' AND ${entity})`;
 }
 
-/**
- * Brings the system relationships of one order to the source view: those
- * from the order, from its fulfillments and from its shipments. A write of
- * an order, a fulfillment or a shipment changes no other relationship, so the
- * refresh reads only the rows of that order, whatever the merchant's history.
- * The writer has already brought the attributes of the written entity
- * (`writeCommerceEntityRelationText`), and no other attribute row follows it.
- */
 export function refreshOrderRelationships(
   database: CommerceDatabase,
   merchantId: string,
@@ -346,7 +326,6 @@ export function refreshOrderRelationships(
     )
     .all<Readonly<{ shipmentId: string }>>(...order)
     .map((row) => row.shipmentId);
-  // The production batches made for the order's shipments; none without one.
   const batches = `${latestFoodServiceResources(["production_batch"])}
        ${
          shipmentIds.length === 0
@@ -604,11 +583,6 @@ function createCommerceRelationshipRelationSourceViewSql(): string {
 ${relationshipSourceSql(allRelationshipSources())};`;
 }
 
-/**
- * Where the relation's source rows come from: each FROM of the source view,
- * with its filter. The view reads every row; a write of one order reads that
- * order's rows (`refreshOrderRelationships`).
- */
 type RelationshipSources = Readonly<{
   orders: string;
   fulfillments: string;

@@ -1,9 +1,3 @@
-// Storefront search over the buyer catalog (Plan 76 phase 7). A shop's
-// catalog is small (tens to hundreds of listings), so a scan of the catalog
-// snapshot answers in well under a millisecond and keeps search off the
-// merchant object; the Worker and the object run this same function. SQLite
-// FTS5's default tokenizer does not split Japanese text into words, so it
-// would match Japanese queries worse than this substring search.
 import type {
   CommerceBuyerCatalogListingV1,
   CommerceBuyerCatalogSearchV1,
@@ -13,11 +7,6 @@ import type {
 const CATALOG_SEARCH_DEFAULT_LIMIT = 20;
 const CATALOG_SEARCH_MAXIMUM_LIMIT = 50;
 
-/**
- * The listings that contain every term of the query, best first: a term in
- * the title counts most, then the variant, the SKU and options, then the
- * description. Available listings come before unavailable ones.
- */
 export function searchCatalog(
   catalog: CommerceBuyerCatalogV1,
   query: string,
@@ -75,7 +64,6 @@ export function searchCatalog(
   };
 }
 
-/** The query and limit of a search request; undefined for a bad limit. */
 export function catalogSearchRequest(
   request: Request,
 ): Readonly<{ query: string; limit: number }> | undefined {
@@ -87,8 +75,6 @@ export function catalogSearchRequest(
     : undefined;
 }
 
-// Full-width and half-width forms as one (NFKC), case folded, and katakana
-// as hiragana, so 「センチャ」 finds 「せんちゃ」.
 function searchText(value: string): string {
   return value
     .normalize("NFKC")

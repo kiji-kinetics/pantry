@@ -18,7 +18,6 @@ type CanvasSource = Readonly<{
   labels: ReadonlyMap<string, string>;
 }>;
 
-/** Load object membership from the saved run's content-addressed snapshot. */
 export async function readWorkflowCanvasSource(
   sql: SqlStorage,
   env: Env,

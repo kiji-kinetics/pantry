@@ -1,6 +1,3 @@
-// Checks the commerce data that TypeScript owns (Plan 78): the state machines
-// in src/commerce-machines.ts and the built-in plugins in
-// src/commerce-plugins.ts.
 import { COMMERCE_MACHINES } from "../src/commerce-machines.ts";
 import {
   BUILT_IN_PLUGINS,
@@ -10,7 +7,6 @@ import { pluginSetProblems } from "../src/plugin-definitions.ts";
 import { commerceMachineProblems } from "../src/state-machine.ts";
 
 const machines = Object.values(COMMERCE_MACHINES);
-// Each receipt kind belongs to one built-in plugin.
 const claimed = new Map();
 const kindProblems = [];
 for (const [pluginId, kinds] of Object.entries(BUILT_IN_PLUGIN_RECEIPT_KINDS))

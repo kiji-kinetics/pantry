@@ -7,8 +7,6 @@ import {
   prepareBaseProject,
 } from "@kiji-kinetics/conversation/projects/default-project";
 
-// An Organisation the product provisions has a default Project. A fixture that
-// inserts the organisation row itself adds one here before admitting a Case.
 export async function insertDefaultProject(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -23,7 +21,6 @@ export async function insertDefaultProject(
   );
 }
 
-// The Project an Organisation files work in when none is named.
 export async function requireDefaultProjectId(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -33,8 +30,6 @@ export async function requireDefaultProjectId(
   return projectId;
 }
 
-// The same default Project as statements, for a fixture that seeds SQLite
-// directly. It has no member: the fixture's users read nothing from it.
 export function defaultProjectSql(organisationId: string): string {
   const projectId = "project_00000000-0000-4000-8000-00000000ba5e";
   return `

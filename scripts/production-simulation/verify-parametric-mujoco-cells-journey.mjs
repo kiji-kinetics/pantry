@@ -1,10 +1,3 @@
-// Plan 107 Track B Phase 3 (plus Track A bundle items): parametric & data-driven
-// MuJoCo cells, oven shelf selection, custom pour-over/espresso recipes, all 11
-// newly wired native.xml appliances, runtime robot limits, and Native vs WASM
-// parity.
-//
-//   node scripts/production-simulation/verify-parametric-mujoco-cells-journey.mjs
-//     NEW_OUTPUT_DIRECTORY [--runtime BUNDLE_DIRECTORY]
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -43,7 +36,6 @@ assert.ok(
 );
 mkdirSync(output, { recursive: true });
 
-// Protocol v7 + Plan 107 Track A event cap check.
 assert.equal(HOST_PROTOCOL_VERSION, 7, "Host protocol must be v7");
 assert.equal(MAX_EVENT_CAP, 50_000, "Event cap must be raised to 50_000");
 
@@ -164,7 +156,6 @@ async function runShelfCycle(host, cell, fixture, robot, ovenShelf) {
   });
   assert.equal(def.kind, "defined", `${cell} define: ${JSON.stringify(def)}`);
   assert.equal(def.definition.ovenShelf, ovenShelf);
-  // Verify TypeScript contract round-trips parametric definitions.
   const persistent = parsePersistentCell(def.definition);
   assert.notEqual(persistent, null, `${cell} must parse in bakery-model`);
   assert.equal(persistent.ovenShelf, ovenShelf);
@@ -249,7 +240,6 @@ async function runBackend(name, host) {
     appliances: [],
   };
 
-  // 1. Oven shelf selection: MBCO-5E shelves 1 and 5 (load + unload).
   for (const shelf of [1, 5]) {
     const res = await runShelfCycle(
       host,
@@ -262,8 +252,6 @@ async function runBackend(name, host) {
     result.shelvesMbco5e.push(res);
   }
 
-  // 2. Oven shelf selection: MBCO-4ME shelves 1 & 3 (load + unload) + physical
-  // roof collision on shelf 4 (72.5 mm spanner beam vs 65 mm roof gap).
   for (const shelf of [1, 3, 4]) {
     const res = await runShelfCycle(
       host,
@@ -285,7 +273,6 @@ async function runBackend(name, host) {
     result.shelvesMbco4me.push(res);
   }
 
-  // Out-of-range shelf refusals.
   const badMbco5 = await host.send({
     op: "define",
     definition: {
@@ -309,8 +296,6 @@ async function runBackend(name, host) {
   result.refusals.mbco5Shelf6 = badMbco5.message;
   result.refusals.mbco4Shelf5 = badMbco4.message;
 
-  // 3. Parametric robot cell: custom ingredients, clampForceN, rackXMm/rackYMm
-  // on combined oven-rack, and 1 ms timestep.
   const customRobotDef = await host.send({
     op: "define",
     definition: {
@@ -353,7 +338,6 @@ async function runBackend(name, host) {
     ingredients: customRobotDef.definition.ingredients,
   };
 
-  // 4. Multi-robot pan-staging and pour-over definitions across all 4 non-FR10 robots.
   for (const robot of [
     "dobot-cr10",
     "universal-robots-ur5e",
@@ -391,7 +375,6 @@ async function runBackend(name, host) {
     result.multiRobotDefinitions.push(robot);
   }
 
-  // 5. Custom espresso recipe (right group, 20 g dose, 10 s @ 2.5 g/s = 25 g) + miicoffee-df64-gen2.
   const espDef = await host.send({
     op: "define",
     definition: {
@@ -473,7 +456,6 @@ async function runBackend(name, host) {
     servedG: Number(servedG.toFixed(4)),
   };
 
-  // Out-of-bounds espresso recipe refusal (shotDurationS * flowRateGS > 120 g).
   const badEsp = await host.send({
     op: "define",
     definition: {
@@ -490,7 +472,6 @@ async function runBackend(name, host) {
   );
   result.refusals.espressoOverCapacity = badEsp.message;
 
-  // 6. Custom 2-pour pour-over on universal-robots-ur5e + miicoffee-df64-gen2.
   const poDef = await host.send({
     op: "define",
     definition: {
@@ -575,7 +556,6 @@ async function runBackend(name, host) {
     outcome: poOutcome.kind,
   };
 
-  // Out-of-bounds pour-over recipe refusal (targetG > kettleWaterG).
   const badPo = await host.send({
     op: "define",
     definition: {
@@ -594,7 +574,6 @@ async function runBackend(name, host) {
   );
   result.refusals.pourOverOverKettle = badPo.message;
 
-  // 7. All 11 newly wired appliances + SetContents refusal on !hasPayload fixture.
   for (const app of NEW_APPLIANCES) {
     const rep = await host.send({
       op: "appliance",
@@ -674,9 +653,6 @@ try {
   await wasmHost.close();
 }
 
-// Native and WASM must agree identically on every discrete outcome, step count,
-// refusal, plan, served mass, and appliance result, and agree within 0.1 mm on
-// continuous tray placement errors (arm64 native vs wasm32 FP rounding).
 const stripShelfErrors = (shelves) =>
   shelves.map(({ loadErrorM: _l, unloadErrorM: _u, ...rest }) => rest);
 assert.deepEqual(

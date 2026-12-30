@@ -19,12 +19,6 @@ import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 import { COSTS_MESSAGES } from "./costs-messages";
 import type { CostsSheetPresence, CostsSheetView } from "./costs-sheet-client";
 
-/*
- * The people of the Costs & margins workbook. The parts are those of the
- * multiplayer module (`sheet-presence.tsx`, Plan 111); this file holds what
- * only Costs knows: the sheet of a cell key, the name of each place, and the
- * heading row. The sheets of the workbook take the parts from here.
- */
 export {
   SheetCellPeerTag,
   SheetPointers,
@@ -37,7 +31,6 @@ export {
   SheetFollowFrame,
 } from "@kiji-kinetics/collaboration/portal/sheet-follow";
 
-/** The other people and the agents of the workbook, by cell and by sheet. */
 export type CostsPresenceIndex = SheetPresence<CostsSheetTab>;
 
 export function buildCostsPresence(
@@ -47,7 +40,6 @@ export function buildCostsPresence(
   return buildSheetPresence(participants, agents, costsSheetOfCell);
 }
 
-/** The people on the sheets of one stage, each person one time. */
 export function costsStagePeers(
   presence: CostsPresenceIndex,
   tabs: readonly CostsSheetTab[],
@@ -58,7 +50,6 @@ export function costsStagePeers(
   );
 }
 
-/** The sheet of a cell key, for the cell that an agent edits. */
 function costsSheetOfCell(cellKey: string): CostsSheetTab | null {
   if (cellKey.startsWith("supply:")) return "supplies";
   if (cellKey.startsWith("recipe:")) return "recipes";
@@ -72,13 +63,6 @@ function costsSheetOfCell(cellKey: string): CostsSheetTab | null {
   return null;
 }
 
-/**
- * What the page changes to show the cell of a person, for a jump and a
- * follow: the product of a recipe cell (the view of one recipe shows one
- * recipe), and the ingredient whose lots drawer holds a lot cell or a field
- * of the bulk tier. The page also clears a search or a section that would
- * hide the row.
- */
 export type CostsPlace = Readonly<{
   sheet: CostsSheetTab;
   productId?: string;
@@ -114,7 +98,6 @@ export function costsPlace(
       supplyItemId: lot.inventoryItemId,
       lotsOpen: true,
     };
-  // The bulk tier of an ingredient is in its lots drawer.
   const bulk =
     /^supply:(.+):(?:bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor)$/u.exec(
       cellKey ?? "",
@@ -124,18 +107,12 @@ export function costsPlace(
   return { sheet: selection.sheet, lotsOpen: false };
 }
 
-/**
- * The sheet actions in the page heading row: the people in the workbook and
- * the state of its connection, then the actions of the page.
- */
 export function CostsPresenceBar(
   props: Readonly<{
     view: CostsSheetView;
     presence: CostsPresenceIndex;
     unsavedCount?: number;
-    /** Takes the page to a person's place and shows the cell. */
     onJump: (selection: CostsSheetSelection) => void;
-    /** Whom the page follows (Plan 111, phase 4). */
     follower: SheetFollower;
     onRetry: () => void;
     actions?: React.ReactNode;
@@ -162,8 +139,6 @@ export function CostsPresenceBar(
         colorBySession={props.presence.colorBySession}
         unsavedCount={props.unsavedCount}
         placeLabel={(selection) => {
-          // Where a person is: the stage, and the view when the stage has
-          // more than one.
           switch (selection.sheet) {
             case "supplies":
               return chain.stages.ingredients;

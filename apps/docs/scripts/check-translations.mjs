@@ -10,13 +10,6 @@ import {
   reportFailures,
 } from "./markdown-pages.mjs";
 
-/*
- * Each page for a shop is in English and in Japanese. A script cannot compare
- * the sentences, so it compares what a translation keeps: the headings, the
- * links, the pictures, the rows of the tables and the points of the lists. A
- * change of one language alone then stops here, unless it is only a change of
- * words.
- */
 const JAPANESE_FOLDER = "ja/";
 const ENGLISH_ONLY = /^(?:concepts|operate|reference)\//;
 
@@ -26,7 +19,6 @@ function read(page) {
   return readFileSync(join(docsRoot, page), "utf8");
 }
 
-/** The address of the English page, or of the English picture, of a target. */
 function englishTarget(target) {
   return target
     .replace(/^\/ja(?=\/)/, "")

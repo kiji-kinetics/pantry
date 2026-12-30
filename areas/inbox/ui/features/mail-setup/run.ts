@@ -8,7 +8,6 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/** Why a mailbox's setup stopped, in words the person can act on. */
 const SETUP_TEXT = defineMessages({
   en: {
     unreadable: "The server returned a mailbox setup this page cannot read.",
@@ -34,7 +33,6 @@ const SETUP_TEXT = defineMessages({
   },
 });
 
-/** The setup words in a language. The caller passes the Portal's language. */
 export function setupText(language: Language): (typeof SETUP_TEXT)["en"] {
   return SETUP_TEXT[language];
 }
@@ -49,7 +47,6 @@ export type MailboxSetupTarget = Readonly<{
   integrationAccountId: string;
 }>;
 
-/** A plan names at most nine changes for one mailbox. */
 const MAX_CHANGES = 16;
 
 function organisationPath(organisationId: string): string {
@@ -74,15 +71,6 @@ export async function readMailboxSetup(
   return plan;
 }
 
-/**
- * Makes each change that the mailbox's setup names, one at a time, and
- * returns the setup that has no change left.
- *
- * Each change goes to the control route it belongs to, with this person's
- * session. The setup is read again after each one, so a change that another
- * person made in between is not made twice. A change that the server refuses
- * stops the run, and the changes before it stay.
- */
 export async function runMailboxSetup(
   transport: MailboxSetupTransport,
   target: MailboxSetupTarget,
@@ -93,7 +81,6 @@ export async function runMailboxSetup(
   for (let made = 0; made <= MAX_CHANGES; made += 1) {
     const plan = await readMailboxSetup(transport, target, agent, language);
     if (plan.next === null) return plan;
-    // The first read settles an automatic choice. The later reads keep it.
     agent = plan.agent.choice;
     await transport.mutate(
       changePath(target, plan.next),

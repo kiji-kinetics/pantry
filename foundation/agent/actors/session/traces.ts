@@ -79,11 +79,6 @@ export function traceSessionHarnessPreparation(
   });
 }
 
-/** One step between the harness's last output and the completed turn. */
-/**
- * Names the check that refused a finished turn. Each of them ends the turn
- * with `canonical_text_turn_state_invalid`, so the code alone cannot say why.
- */
 export function traceTurnCompletionRefused(
   input: {
     readonly requestId: RequestId;

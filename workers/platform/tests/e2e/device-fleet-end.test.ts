@@ -30,10 +30,6 @@ import {
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { installMemoryFixture } from "./memory-support";
 
-/**
- * Plan 85: an Organisation ends. Its gateway's credential stops at archive, and
- * the purge leaves no device row and no sample in the fleet Actor.
- */
 it(
   "stops a gateway when its Organisation is archived, and the purge erases its records",
   { timeout: 180_000 },
@@ -54,7 +50,6 @@ it(
       found("cobot-1", "Tray cobot"),
       found("camera-1", "Bench camera", { kind: "camera", capabilities: [] }),
     ]);
-    // A camera image, which the purge must delete from the store.
     const base = controlBase(organisationId);
     const camera = requireKitchenDevice(
       await readDeviceList(organisationId, owner.session),
@@ -155,7 +150,6 @@ it(
       };
     };
 
-    // 1. The archive stops the credential.
     const archived = await archiveOrganisation({
       identityDatabase: env.DB,
       execution: await requireOrganisationExecutionScope(env, organisationId),
@@ -169,7 +163,6 @@ it(
     await runScheduledOnboardingReconciliation(env, Date.now());
     expect((await gatewaySocketResponse(credential)).status).toBe(401);
 
-    // 2. The purge erases each row, the samples and the open socket.
     const deleted = await deleteArchivedOrganisation({
       directory: env.DB,
       execution: await requireOrganisationExecutionScope(env, organisationId),

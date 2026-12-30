@@ -57,7 +57,6 @@ const CASE_MESSAGES = defineMessages({
   },
 });
 
-/** The work text in the Portal's language. */
 function caseText(): (typeof CASE_MESSAGES)["en"] {
   return CASE_MESSAGES[portalLanguage()];
 }
@@ -67,8 +66,6 @@ type Props = Readonly<{
   project: Project;
   projects: readonly Project[];
   defaultProjectId: ProjectId;
-  // Changes each time the page reads the directory again. Another member may
-  // have moved work since, so the list is read again with it.
   observation: number;
   onChanged: () => Promise<void>;
 }>;
@@ -82,9 +79,6 @@ type State = Readonly<{
   error: string | null;
 }>;
 
-// Work from Slack, email and other sources that is filed in this Project. It
-// shows where the work came from and when, never its content: that stays with
-// the source and its own access rules.
 export class ProjectCases extends React.Component<Props, State> {
   state: State = { list: { kind: "loading" }, movingCaseId: null, error: null };
   private requestVersion = 0;
@@ -107,8 +101,6 @@ export class ProjectCases extends React.Component<Props, State> {
   componentWillUnmount(): void {
     this.requestVersion += 1;
   }
-  // An observation replaces the list without a loading state. A reader who
-  // lost access gets the failure in place of what they could read before.
   private async load(mode: "open" | "observe"): Promise<void> {
     const version = ++this.requestVersion;
     if (mode === "open")
@@ -144,8 +136,6 @@ export class ProjectCases extends React.Component<Props, State> {
       await this.load("observe");
       await this.props.onChanged();
     } catch (error) {
-      // The work may have moved in another window: the list is read again so
-      // the refused entry does not stay on screen.
       await this.load("observe");
       this.setState({
         error: errorMessage(error, caseText().moveFailed),
@@ -154,7 +144,6 @@ export class ProjectCases extends React.Component<Props, State> {
       this.setState({ movingCaseId: null });
     }
   }
-  // A source's work may sit in a shared Project its mover can edit, or in the default.
   private destinations(): readonly Readonly<{ id: ProjectId; name: string }>[] {
     const destinations: { id: ProjectId; name: string }[] = [];
     for (const project of this.props.projects) {

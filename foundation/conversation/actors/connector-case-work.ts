@@ -18,10 +18,6 @@ import {
   parseJsonOrNull,
 } from "@kiji-kinetics/std";
 
-/**
- * What the queue reads of a command. A command is stored as its JSON, and
- * the queue finds the Case of a stored command at `$.target.caseId`.
- */
 export type CaseWorkCommand = Readonly<{
   requestId: RequestId;
   receivedAt: number;
@@ -29,18 +25,10 @@ export type CaseWorkCommand = Readonly<{
   target: Readonly<{ caseId: string; connectorId: string }>;
 }>;
 
-/**
- * How the queue reads the commands of the channel whose messages are Case
- * work. The queue holds the rest of a command as an opaque value.
- */
 export type CaseWorkCodec<Command extends CaseWorkCommand> = Readonly<{
-  /** Parses a stored command, or one that a caller sent. */
   parse(value: unknown): Result<Command, unknown>;
-  /** The event of the command. It names the command's work in the queue. */
   eventId(command: Command): string;
-  /** The provider's message, the same for each delivery of that message. */
   nativeMessageId(command: Command): string;
-  /** The parts of a command that a repeated delivery of it keeps. */
   stableJson(command: Command): string;
 }>;
 
@@ -54,7 +42,6 @@ type ConnectorCaseWorkRecoveryRequest = {
   readonly requestId: RequestId;
 };
 
-/** How one run of a claimed item ended. */
 export type CaseWorkOutcome =
   | { readonly kind: "completed" }
   | {
@@ -80,12 +67,6 @@ export type ConnectorCaseWorkResult =
 export type ConnectorCaseWorkClaim<Command extends CaseWorkCommand> = {
   readonly command: Command;
   readonly attempt: number;
-  /**
-   * What this claim does. `turn` runs the message. `exhausted_notice` tells
-   * the thread that the message used every attempt. `lastReason` is why the
-   * claim before this one ended, or null when its lease ran out. `final` is
-   * set on the last claim that may post the notice.
-   */
   readonly work:
     | {
         readonly kind: "turn";
@@ -99,10 +80,8 @@ export type ConnectorCaseWorkClaim<Command extends CaseWorkCommand> = {
       };
 };
 
-/** The message used every attempt, and its thread was told. */
 export const CASE_WORK_ATTEMPTS_EXHAUSTED =
   "connector_case_work_attempts_exhausted";
-/** The message used every attempt, and the notice did not reach its thread. */
 export const CASE_WORK_EXHAUSTED_NOTICE_UNDELIVERED =
   "connector_case_work_exhausted_notice_undelivered";
 
@@ -169,7 +148,6 @@ type MinimumDueRow = Record<string, SqlStorageValue> & {
 
 const CASE_WORK_LEASE_MS = 120_000;
 const CASE_WORK_MAX_ATTEMPTS = 5;
-/** Claims that may post the notice after the attempts are used up. */
 const CASE_WORK_NOTICE_ATTEMPTS = 3;
 
 export function createConnectorCaseWorkSchema(sql: SqlStorage): void {
@@ -328,10 +306,6 @@ export function acceptConnectorCaseWork<Command extends CaseWorkCommand>(
   return { ok: true, value: { kind: "accepted", eventId } };
 }
 
-/**
- * Where the work of an event is: in the queue with its due time, settled
- * with a receipt, or nowhere.
- */
 export function caseWorkPresence(
   sql: SqlStorage,
   eventId: string,
@@ -348,7 +322,6 @@ export function caseWorkPresence(
     : { kind: "settled" };
 }
 
-/** The command of an event whose turn runs now, or null. */
 export function readRunningCaseWorkCommand<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -361,7 +334,6 @@ export function readRunningCaseWorkCommand<Command extends CaseWorkCommand>(
   return command.ok ? command.value : null;
 }
 
-/** How many items of one Case wait in the queue under an event id prefix. */
 export function countCaseWorkWithEventPrefix(
   sql: SqlStorage,
   prefix: string,
@@ -380,12 +352,6 @@ export function countCaseWorkWithEventPrefix(
   return row.count;
 }
 
-/**
- * A reply that joined the running turn of its Case as a steering input
- * (Plan 71). It waits here, out of the work queue, until that turn ends.
- * The Session then says whether the turn read it: a placed reply settles as
- * completed, and a withdrawn one returns to the queue as the next turn.
- */
 type SteeredCaseWork<Command extends CaseWorkCommand> = Readonly<{
   eventId: string;
   command: Command | null;
@@ -413,7 +379,6 @@ function createConnectorCaseSteeringTable(sql: SqlStorage): void {
   )`);
 }
 
-/** The pending replies of busy Cases, oldest first. */
 export function pendingCaseWorkForCases<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -440,10 +405,6 @@ export function pendingCaseWorkForCases<Command extends CaseWorkCommand>(
     });
 }
 
-/**
- * Move a pending reply out of the queue, before it is offered to its running
- * turn (Refactor 15, refactor 9). False when the reply is no longer pending.
- */
 export function parkSteeredCaseWork(
   sql: SqlStorage,
   input: Readonly<{
@@ -473,7 +434,6 @@ export function parkSteeredCaseWork(
   return true;
 }
 
-/** The parked replies whose running turn has ended. */
 export function steeredCaseWorkToSettle<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -496,10 +456,6 @@ export function steeredCaseWorkToSettle<Command extends CaseWorkCommand>(
     });
 }
 
-/**
- * Settle a parked reply: `placed` gives it a completed receipt, `withdrawn`
- * returns it to the queue, due now.
- */
 export function settleSteeredCaseWork<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -536,10 +492,6 @@ export function settleSteeredCaseWork<Command extends CaseWorkCommand>(
   );
 }
 
-/**
- * Return a reply whose steer the Session refused to its place in the queue:
- * it waits for the next turn, as it did before the offer.
- */
 export function unparkRefusedSteer<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -608,10 +560,6 @@ function parseSteeredCaseWorkRow<Command extends CaseWorkCommand>(
   };
 }
 
-/**
- * Claim the earliest due item. An item whose Case is listed as busy is left
- * for later, so the messages of one Case never run at the same time.
- */
 export function claimConnectorCaseWork<Command extends CaseWorkCommand>(
   codec: CaseWorkCodec<Command>,
   sql: SqlStorage,
@@ -666,8 +614,6 @@ export function claimConnectorCaseWork<Command extends CaseWorkCommand>(
       );
       continue;
     }
-    // Only a notice claim whose lease ran out comes this far. Its post has
-    // no known result, so the receipt says that the thread was not told.
     if (attempt > CASE_WORK_MAX_ATTEMPTS + CASE_WORK_NOTICE_ATTEMPTS) {
       settleConnectorCaseWork(
         sql,

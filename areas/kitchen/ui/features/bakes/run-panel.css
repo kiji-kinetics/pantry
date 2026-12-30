@@ -1,6 +1,3 @@
-/* The bake run in a proposal's drawer (Plan 24 S4): one read of the run as a
-   task graph, a timeline and the place of each mould group. Colors come from
-   the portal theme tokens. */
 .bake-run {
   display: grid;
   gap: 16px;

@@ -19,14 +19,8 @@ export type OrganisationCodexConnection =
       readonly revision: number;
       readonly attempt: {
         readonly attemptId: string;
-        /**
-         * `device_code`: the person types `userCode` at OpenAI.
-         * `pasted_callback`: "Sign in with ChatGPT" (Plan 74B); the person
-         * pastes the address of the callback page.
-         */
         readonly method: "device_code" | "pasted_callback";
         readonly verificationUrl: string;
-        /** Null for the pasted-callback sign-in, which has no code to type. */
         readonly userCode: string | null;
         readonly expiresAt: number;
       };
@@ -54,10 +48,6 @@ export type OrganisationCodexConnection =
       readonly observedAt: number;
     };
 
-/**
- * `codex_device`: the old Codex sign-in on chatgpt.com (Plan 72).
- * `chatgpt_agent`: "Sign in with ChatGPT" on api.openai.com (Plan 74B).
- */
 export type ChatGptSignIn = "codex_device" | "chatgpt_agent";
 
 export type OrganisationInferenceSelection =
@@ -68,7 +58,6 @@ export type OrganisationInferenceSelection =
   | { readonly kind: "organisation_anthropic_api_key" }
   | { readonly kind: "organisation_google_api_key" };
 
-/** The selections that store an Organisation's own API key. */
 export type ApiKeyInferenceSelectionKind =
   | "organisation_openai_api_key"
   | "organisation_anthropic_api_key"
@@ -83,11 +72,6 @@ export type OrganisationEnvironment = OnboardingEnvironment;
 export type IntegrationLifecycle =
   OnboardingIntegrationAccountLifecycle["kind"];
 
-/**
- * The projection reports why a connection went unhealthy. Carrying the code up
- * to the page lets the row explain the failure in the operator's words instead
- * of showing a bare "Reconnect required" chip.
- */
 export type IntegrationAccountLifecycle =
   | {
       readonly kind: Exclude<
@@ -134,7 +118,6 @@ export type SlackRoutingConnection = {
     readonly revision: number;
     readonly boundAt: number;
   }[];
-  /** Another organisation shares this Slack workspace. */
   readonly sharedWorkspace: boolean;
 };
 

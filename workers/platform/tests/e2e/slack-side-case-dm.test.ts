@@ -34,15 +34,6 @@ import {
   type SlackCall,
 } from "./slack-side-case-support";
 
-/**
- * Journey 8 of Plan 74: a side Case in a Slack DM.
- *
- * A person asks Pantry in a DM. The agent proposes a side Case in the DM's
- * thread. A click by another member is refused to that member alone: a DM
- * belongs to its person. The person's own click starts a new thread in the
- * same DM, links it in the first thread, and runs the brief there. A reply in
- * the new thread runs in the new Case, which the DM's routing reaches.
- */
 it(
   "starts a Slack side Case from a DM as a new thread in the same DM",
   slackSideCaseDmJourney,
@@ -54,7 +45,6 @@ const TITLE = "Renew the flour supplier contract";
 const BRIEF =
   "The flour supplier contract ends on 31 October and no renewal is on file. Find the renewal terms and list what must be signed this week.";
 const REPLY = "Use the terms of last year as a start.";
-// The first thread and the brief share no word.
 const ANSWERS = {
   parent:
     "Your bake list for Tuesday holds sourdough and baguettes. I added one more task.",
@@ -66,8 +56,6 @@ type Recorded = { readonly requests: Record<string, unknown>[] };
 
 async function slackSideCaseDmJourney(test: TestContext): Promise<void> {
   await installSlackSideCaseFixture();
-  // The person never chose an Organisation for their DMs. The workspace
-  // serves one Organisation, so their first DM starts a Case there.
   const recorded: Recorded = { requests: [] };
   const slack = sideCaseSlack();
   network.use(
@@ -104,7 +92,6 @@ async function slackSideCaseDmJourney(test: TestContext): Promise<void> {
     proposalTs: proposal.ts,
   };
 
-  // Another member's click starts nothing. Only that member is told.
   const ingress = slackIngressWorker();
   const postsBefore = slack.posts().length;
   const foreign = await ingress.fetch(
@@ -115,7 +102,6 @@ async function slackSideCaseDmJourney(test: TestContext): Promise<void> {
   expect(slack.ephemeral[0]).toContain("You cannot start this side Case.");
   expect(slack.posts()).toHaveLength(postsBefore);
 
-  // The DM's person starts it: a new thread in the same DM.
   const started = await ingress.fetch(
     await signedStartClick({ ...click, user: USER_ID }),
   );
@@ -141,12 +127,10 @@ async function slackSideCaseDmJourney(test: TestContext): Promise<void> {
     .toEqual([ANSWERS.sideCase]);
   const firstTurn = recorded.requests[2];
   if (firstTurn === undefined) throw new Error("No side Case turn");
-  // No turn of the first thread: organisational context may name it.
   expect(messageRoles(firstTurn)).toEqual(["system", "user"]);
   expect(currentRequest(firstTurn)).toContain(BRIEF);
   expect(currentRequest(firstTurn)).not.toContain("bake list");
 
-  // A reply in the new DM thread runs in the new Case.
   const replied = await exports.default.fetch(
     await signedSlackRequest(
       dmEnvelope({

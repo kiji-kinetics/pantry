@@ -18,10 +18,8 @@ import { Type } from "typebox";
 import { openShopWindow } from "./shop-window";
 
 const MINUTE_MS = 60_000;
-/** The most orders of one answer: the slowest ones come first. */
 const ORDERS = 40;
 
-/** How long the orders of a window took, as Orders › Times shows it to staff. */
 export const orderTimesRead = defineRead({
   id: "order_times.read",
   title: { en: "Order times", ja: "注文の所要時間" },
@@ -39,7 +37,6 @@ export const orderTimesRead = defineRead({
     window: COVERED_WINDOW,
     summary: Type.Object({
       orders: Type.Integer(),
-      /** Ready or finished, so its time is known. */
       completed: Type.Integer(),
       cancelled: Type.Integer(),
       late: Type.Integer(),
@@ -54,7 +51,6 @@ export const orderTimesRead = defineRead({
         placedAt: ISO_TIME,
         promisedAt: orNull(ISO_TIME),
         stage: oneOf(["preparing", "ready", "finished", "cancelled"]),
-        /** Until it was ready, or until now for one that still waits. */
         minutes: Type.Integer(),
         late: Type.Boolean(),
         ...boundedList(

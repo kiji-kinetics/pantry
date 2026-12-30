@@ -5,8 +5,6 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { commerceHeaders } from "./commerce-support";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
-/** The Portal chat requests of the model-choice journeys, as Portal sends them. */
-
 export function modelIds(menu: Record<string, unknown>): unknown[] {
   const options = Array.isArray(menu.options) ? menu.options : [];
   return options.map((option: unknown) =>
@@ -14,7 +12,6 @@ export function modelIds(menu: Record<string, unknown>): unknown[] {
   );
 }
 
-/** The reasoning tiers that the menu offers for each model. */
 export function effortOptionsByModel(
   menu: Record<string, unknown>,
 ): Record<string, unknown> {

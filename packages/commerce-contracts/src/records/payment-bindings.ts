@@ -30,7 +30,6 @@ export type PaymentProviderAccountBinding = Static<
   typeof paymentProviderAccountBindingSchema
 >;
 
-/** The provider account of a checkout payment (`parsePaymentProviderAccountBinding`). */
 const paymentAccountRecordSchema = StrictObject({
   integrationAccountId: identityTextSchema,
   providerAccountId: identityTextSchema,
@@ -45,10 +44,6 @@ const gmoPgOnlineCollectionSchema = Type.Union([
   Type.Literal("hosted_redirect"),
 ]);
 
-/**
- * A way that a buyer pays online (Plan 98). A Square binding takes `card`
- * only; a KOMOJU binding names the methods that its account offers.
- */
 export const commercePaymentMethodSchema = Type.Union([
   Type.Literal("card"),
   Type.Literal("konbini"),
@@ -65,7 +60,6 @@ export type CommercePaymentMethodV1 = Static<
   typeof commercePaymentMethodSchema
 >;
 
-/** Every online method, in the order of the schema. */
 export const COMMERCE_PAYMENT_METHODS = [
   "card",
   "konbini",
@@ -87,7 +81,6 @@ const allPaymentMethodsListed: [MissingPaymentMethod] extends [never]
   : never = true;
 void allPaymentMethodsListed;
 
-/** The store chains where a buyer pays a konbini voucher. */
 export const commerceKonbiniStoreSchema = Type.Union([
   Type.Literal("seven_eleven"),
   Type.Literal("lawson"),
@@ -124,13 +117,6 @@ export const onlinePaymentBindingSchema = Type.Union([
 ]);
 export type OnlinePaymentBinding = Static<typeof onlinePaymentBindingSchema>;
 
-/**
- * How a Square counter payment is collected. `server_terminal` sends the
- * payment to a paired Square Terminal (Plan 33C). `client_app_handoff` hands
- * the payment to the Square Point of Sale app on the same iPad, which takes it
- * on a Square Reader (Plan 90 Phase 3B). Both stay the `square_terminal`
- * provider, so a stored payment attempt keeps its provider value.
- */
 const squareServerTerminalTransportSchema = Type.Literal("server_terminal");
 const squarePosAppTransportSchema = Type.Literal("client_app_handoff");
 const squareTerminalTransportSchema = Type.Union([

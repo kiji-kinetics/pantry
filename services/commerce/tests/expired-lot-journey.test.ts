@@ -1,21 +1,3 @@
-// Plan 40B phase 3 and Refactor 15 refactor 7: the menu and checkout promise
-// only what staff can make, and an expired lot leaves the shelf count.
-//
-// 1. The café's opening lots pass their date. The latte shows as sold out and
-//    a buyer is refused, with no republish. A dated delivery for one latte
-//    brings it back: a buyer who wants two is refused, a buyer who wants one
-//    pays, and staff take that order to ready and hand it over. A delivery
-//    that passes its date after a buyer paid holds the paid order until fresh
-//    stock arrives, and then it completes.
-// 2. The merchant's alarm writes each lapsed lot off as waste: the lot is
-//    expired, on hand drops by what was left in it, and the stock ledger has
-//    one waste movement for it, which the Costs page counts as a loss.
-// 3. A paid made-to-order latte whose lot lapsed before staff made it can be
-//    cancelled and refunded: its ticket is cancelled, its stock comes back,
-//    and the alarm then writes the lapsed lot off.
-//
-// Set EXPIRED_LOT_ARTIFACT_DIR to keep each run's evidence; each file repeats
-// byte for byte for the same commit.
 import type {
   CommerceInventoryPositionV1,
   CommercePickupQueueEntryV2,
@@ -42,7 +24,6 @@ const LATTE = {
   modifierOptionIds: [],
   quantity: 1,
 };
-// The scenario's opening lots expire at the start of this day.
 const OPENING_LOTS_PAST = Date.parse("2036-08-21T01:00:00.000Z");
 const DAY = 86_400_000;
 const CAFE = "location_cafe";
@@ -67,7 +48,6 @@ it(
 
 type Backend = Awaited<ReturnType<typeof startBackend>>;
 
-/** Staff at the café counter and in its kitchen, on a clock they can move. */
 class Kitchen {
   readonly #backend: Backend;
   readonly #clock: () => number;
@@ -94,7 +74,6 @@ class Kitchen {
     return recipe.inputs;
   }
 
-  /** The café's position of one inventory item. */
   async position(inventoryItemId: string) {
     const position = (
       await this.stock()
@@ -113,7 +92,6 @@ class Kitchen {
     };
   }
 
-  /** A dated delivery of exactly what `lattes` lattes need. */
   async receiveForLattes(name: string, lattes: number, expiresAt: number) {
     const { admin } = this.#backend;
     for (const input of await this.latteInputs()) {
@@ -183,7 +161,6 @@ class Kitchen {
     return queue.entries.some((item) => item.orderId === orderId);
   }
 
-  /** One staff step at a time: what the order queue route does. */
   async stepToReady(
     orderId: string,
     name: string,
@@ -264,8 +241,6 @@ async function expiredLotJourney(): Promise<void> {
     const [firstInput] = await kitchen.latteInputs();
     if (firstInput === undefined) throw new Error("Latte has no inputs");
 
-    // The opening lots pass their date. The shelf count still shows them
-    // until the alarm writes them off.
     clock = OPENING_LOTS_PAST;
     const position = await kitchen.position(firstInput.inventoryItemId);
     expect(position.balance.available.amount).toBeGreaterThan(0);
@@ -275,7 +250,6 @@ async function expiredLotJourney(): Promise<void> {
     ).tryQuote([LATTE]);
     expect(refusedOnLapse.kind).toBe("refused");
 
-    // Staff receive a delivery for one latte, and the menu follows.
     await kitchen.receiveForLattes("first", 1, clock + DAY);
     expect(await kitchen.latteAvailability()).toBe("available");
     const refusedForTwo = await (
@@ -290,11 +264,9 @@ async function expiredLotJourney(): Promise<void> {
       },
     });
 
-    // Cai pays for the one latte, so the next buyer sees it as sold out.
     const paid = await (await Buyer.start(buyer, "one_cai")).buyLines([LATTE]);
     expect(await kitchen.latteAvailability()).toBe("unavailable");
 
-    // Staff make it from the fresh lots and hand it over.
     expect(await kitchen.stepToReady(paid, "cai_ready")).toBe("ready");
     const { entry, revision } = await kitchen.queueEntry(paid);
     if (entry.payment === null) throw new Error("Cai's order has no payment");
@@ -314,7 +286,6 @@ async function expiredLotJourney(): Promise<void> {
       ),
     ).toMatchObject({ outcome: "applied" });
 
-    // Dee pays before the next delivery lapses; staff reach it too late.
     await kitchen.receiveForLattes("second", 1, clock + DAY);
     const heldOrder = await (
       await Buyer.start(buyer, "held_dee")
@@ -324,7 +295,6 @@ async function expiredLotJourney(): Promise<void> {
     expect(heldOutcome).toBe("preparationTicket.lotAvailability");
     expect(await kitchen.latteAvailability()).toBe("unavailable");
 
-    // Fresh stock frees the paid order, and it takes nothing from a new buyer.
     await kitchen.receiveForLattes("third", 1, clock + DAY);
     expect(await kitchen.latteAvailability()).toBe("unavailable");
     expect(await kitchen.stepToReady(heldOrder, "dee_fresh")).toBe("ready");
@@ -351,7 +321,6 @@ async function lotWriteOffJourney(): Promise<void> {
     const [firstInput] = await kitchen.latteInputs();
     if (firstInput === undefined) throw new Error("Latte has no inputs");
 
-    // The opening lots pass their date while they still count on hand.
     clock = OPENING_LOTS_PAST;
     const before = await kitchen.stock();
     const now = new Date(clock).toISOString();
@@ -368,7 +337,6 @@ async function lotWriteOffJourney(): Promise<void> {
     const onHandBefore = (await kitchen.position(firstInput.inventoryItemId))
       .balance.onHand.amount;
 
-    // The merchant's alarm runs its due work.
     await backend.runDueWork();
     const after = await kitchen.stock();
     const waste = after.movements.filter(
@@ -402,7 +370,6 @@ async function lotWriteOffJourney(): Promise<void> {
       position.balance.allocated.amount,
     );
 
-    // The next run finds nothing more to write off.
     await backend.runDueWork();
     expect((await kitchen.stock()).movements).toHaveLength(
       after.movements.length,
@@ -437,7 +404,6 @@ async function madeToOrderCancellationJourney(): Promise<void> {
     const [firstInput] = await kitchen.latteInputs();
     if (firstInput === undefined) throw new Error("Latte has no inputs");
 
-    // Eli pays for a latte from a delivery that lapses the next day.
     clock = OPENING_LOTS_PAST;
     await kitchen.receiveForLattes("eli", 1, clock + DAY);
     const order = await (
@@ -446,13 +412,10 @@ async function madeToOrderCancellationJourney(): Promise<void> {
     const held = await kitchen.position(firstInput.inventoryItemId);
     expect(held.balance.allocated.amount).toBe(firstInput.quantity.amount);
 
-    // Staff start it two days later, and cannot finish it from lapsed lots.
     clock += 2 * DAY;
     const blocked = await kitchen.stepToReady(order, "eli_late");
     expect(blocked).toBe("preparationTicket.lotAvailability");
 
-    // The alarm writes off the lapsed stock that no order holds; Eli's
-    // latte still holds its share.
     await backend.runDueWork();
     const beforeCancel = await kitchen.position(firstInput.inventoryItemId);
     expect(beforeCancel.balance.onHand.amount).toBe(firstInput.quantity.amount);
@@ -465,7 +428,6 @@ async function madeToOrderCancellationJourney(): Promise<void> {
       throw new Error("Eli's ticket is not in preparation");
     const ticketId = entry.preparation.ticketId;
 
-    // Staff cancel the order and refund Eli.
     const cancelled = await required(
       admin.cancelOrder({
         merchantId,
@@ -496,7 +458,6 @@ async function madeToOrderCancellationJourney(): Promise<void> {
     expect(ticket.lifecycle.state).toBe("cancelled");
     expect(await kitchen.inQueue(order)).toBe(false);
 
-    // Its stock comes back, and the alarm writes the lapsed lot off.
     const released = await kitchen.position(firstInput.inventoryItemId);
     expect(released.balance.allocated.amount).toBe(0);
     await backend.runDueWork();

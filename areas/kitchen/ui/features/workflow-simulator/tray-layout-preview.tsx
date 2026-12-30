@@ -33,8 +33,6 @@ type Props = Readonly<{
   preview(xMm: number, yMm: number): void;
 }>;
 
-// The floor plan of a rehearsal tray's first request. Dragging the rack
-// previews a translation; the scene is the model's rack setup, not a result.
 export class TrayLayoutPreview extends React.Component<
   Props,
   { unavailable: boolean }
@@ -64,13 +62,11 @@ export class TrayLayoutPreview extends React.Component<
   }
   private sceneChanged(status: SceneLife): void {
     if (!this.mounted) return;
-    // Without WebGL the plan remains as a CPU floor plan.
     this.setState({
       unavailable: status === "unavailable" && this.sceneHost.fallback === null,
     });
     this.updateScene();
     if (status === "ready") this.sceneHost.webgl?.openPlan();
-    // The plan opens on the rack and the equipment it must clear.
     if (status === "ready" || this.sceneHost.fallback !== null)
       this.sceneHost.framePlan([RACK.destination, RACK.source, RACK.arm]);
   }
@@ -91,7 +87,6 @@ export class TrayLayoutPreview extends React.Component<
     return {
       applied,
       draft,
-      // The plan reports the drag from where it started.
       move: this.drag.bind(this, x, y),
       setup: true,
       checks,
@@ -130,5 +125,4 @@ async function rackSetup(): Promise<PhysicsReplay> {
   if (parsed.kind === "rejected") throw new Error(parsed.message);
   return parsed.recording;
 }
-// Selecting equipment only highlights it; the editor owns the layout.
 function ignoreSelection(): void {}

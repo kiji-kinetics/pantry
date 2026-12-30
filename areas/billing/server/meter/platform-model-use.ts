@@ -9,12 +9,6 @@ import { tellAiBalance } from "../wallet/balance-notice";
 import { readShopWallet } from "../wallet/shop-wallet";
 import type { AiWallet } from "../wallet/wallet-store";
 
-/**
- * The port of the agent runs. Before a run it asks the wallet, and after each
- * model call it stores the use. The Organisation Actor answers from its own
- * rows. The owner hears of a low or an empty balance here, so no timer looks
- * for one. A run that may start never waits for that notice.
- */
 export const billedModelUse: ReturnType<typeof platformModelUse.use> = {
   admit: async ({ env, scope }) => {
     const wallet = await readShopWallet(env, scope, Date.now());
@@ -34,7 +28,6 @@ export const billedModelUse: ReturnType<typeof platformModelUse.use> = {
   },
 };
 
-/** A notice that fails changes no admission and no count: the next use tries again. */
 async function tell(
   env: Env,
   scope: OrganisationExecutionScope,

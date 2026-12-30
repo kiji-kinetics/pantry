@@ -1,8 +1,3 @@
-// The gantry bake cell on the native engine (Plan 24; Refactor 18, step 11).
-// Each run defines the cell through the host, advances it to its outcome and
-// records the receipts: the nominal shift with 1 and 4 trays, a 4-tray unload,
-// the three declared faults, and a restore after the engine process is lost.
-// The journey replaces the unit tests that `gantry_cell.rs` held.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -55,11 +50,6 @@ async function start(host, station, attemptId) {
   return started.plan;
 }
 
-/**
- * Advances the cell to its outcome. Each segment is ASCII JSON. The digest of
- * all segments, with each SHA-256 digest in them left out (the checkpoints
- * name the engine identity), lets two engine builds compare their samples.
- */
 async function finish(host) {
   const samples = createHash("sha256");
   for (let advance = 0; advance < MAX_ADVANCES; advance += 1) {
@@ -232,10 +222,6 @@ for (const run of runs) {
   console.log(`gantry: ${run.name} ${JSON.stringify(results.at(-1).outcome)}`);
 }
 
-// A load is exported in the middle of a phase, its engine process ends, and a
-// new process restores the checkpoint and completes the load. The restored
-// load continues in the same phase, and its segments are those of the same
-// load with no export.
 const loadOven = {
   mount: "option-a1",
   mode: "load-oven",
@@ -281,7 +267,6 @@ assert.notEqual(
 const observed = await gantry(second, { op: "observe" });
 assert.equal(observed.kind, "observed", JSON.stringify(observed).slice(0, 400));
 assert.equal(observed.sample.control.phase, exportedPhase);
-// Interrupt an actual batch after 13 physics steps, then retry all 32.
 const retried = JSON.parse(second.cli(rollbackCommand, [exported.content]));
 assert.deepEqual(retried.segment, referenceStep.segment);
 const resumedStep = await gantry(second, { op: "advance", steps: STEPS });

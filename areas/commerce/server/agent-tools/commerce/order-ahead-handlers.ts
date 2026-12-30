@@ -10,10 +10,6 @@ import {
   prepareStaffPageWork,
 } from "./read-support";
 
-/**
- * Order ahead for the Portal chat agent (Plan 104). The agent reads the
- * settings and the orders that wait for a chosen time.
- */
 export async function readOrderAheadForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<OrderAheadToolRead> {

@@ -1,9 +1,3 @@
-// Plan 78 step 2: the buyer addresses outside Japan and Singapore that
-// packages/commerce-client reads in src/international-addresses.ts.
-// The schema of each country follows `parseInternationalShippingAddress`:
-// exact keys, the postal code form of the country, the state in Australia and
-// the United States, both in upper case, and the field order that an address
-// digest hashes.
 import { Type, type Static } from "typebox";
 import {
   OpenObject,
@@ -87,7 +81,6 @@ const UNITED_STATES_STATES: ReadonlySet<string> = new Set([
   "WV", "WI", "WY",
 ]); // prettier-ignore
 
-/** The postal code form of each country, after upper-casing. */
 export const COMMERCE_POSTAL_CODES: Readonly<
   Record<CommerceInternationalShippingCountry, RegExp>
 > = {
@@ -147,7 +140,6 @@ type AddressFields = Readonly<{
   postalCode: string;
 }>;
 
-/** The address in the field order that an address digest hashes. */
 function orderedAddress(
   countryCode: CommerceInternationalShippingCountry,
   fields: AddressFields,
@@ -174,7 +166,6 @@ function addressFields(
   return address;
 }
 
-/** The address schema of one country. The `countryCode` key is not read. */
 function internationalAddressSchema(
   countryCode: CommerceInternationalShippingCountry,
 ) {
@@ -223,7 +214,6 @@ const addressParsers = new Map<
   ) => ContractDecodeResult<CommerceInternationalShippingAddressV1>
 >();
 
-/** `parseInternationalShippingAddress` for an address of `countryCode`. */
 export function parseInternationalShippingAddressOf(
   countryCode: CommerceInternationalShippingCountry,
   input: unknown,

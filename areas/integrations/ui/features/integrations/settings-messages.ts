@@ -1,11 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The text of the Workspace settings route: its states and the results of its
- * changes. The route, its loads and its actions share it. The first three
- * messages also show on the Integrations route, whose own text follows below.
- */
 export const SETTINGS_MESSAGES = defineMessages({
   en: {
     settingsNotLoaded: "Settings could not be loaded. Try again.",
@@ -23,7 +18,6 @@ export const SETTINGS_MESSAGES = defineMessages({
     invitationRevoked: "Invitation revoked.",
     invitationCreated: (email: string) => `Invitation created for ${email}.`,
     invitationInvalid: "Enter a valid email and team role.",
-    /** Pantry shows an invitation link one time, so an open invitation has no link to show. */
     invitationOpen:
       "This email already has an invitation link. Revoke the invitation to make a new link.",
     invitationShare:
@@ -58,15 +52,10 @@ export const SETTINGS_MESSAGES = defineMessages({
 
 export type SettingsMessages = (typeof SETTINGS_MESSAGES)["en"];
 
-/** The settings text in the Portal's language, for code outside a component. */
 export function settingsMessages(): SettingsMessages {
   return SETTINGS_MESSAGES[portalLanguage()];
 }
 
-/**
- * The text of the Integrations route and the mailbox settings route: their
- * states, the results of their changes and the end of a provider sign-in.
- */
 export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
   en: {
     connectedSystems: "Connected systems",
@@ -111,7 +100,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
       `The ${service} window closed before sign-in finished. Nothing was changed. Try again when you're ready.`,
     sentBack: (service: string) =>
       `${service} sent you back without finishing the connection. Nothing was changed. Try again, and contact support if it keeps happening.`,
-    /** The end of a sign-in; the provider is null when the window did not say. */
     connected: (provider: string | null) =>
       provider === null ? "Connection complete." : `${provider} connected.`,
     cancelled: (provider: string | null) =>
@@ -200,7 +188,6 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
 export type IntegrationsRouteMessages =
   (typeof INTEGRATIONS_ROUTE_MESSAGES)["en"];
 
-/** The Integrations route text in the Portal's language, outside a component. */
 export function integrationsRouteMessages(): IntegrationsRouteMessages {
   return INTEGRATIONS_ROUTE_MESSAGES[portalLanguage()];
 }

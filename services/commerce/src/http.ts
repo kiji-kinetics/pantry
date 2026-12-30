@@ -35,30 +35,18 @@ type CommerceHttpApiOptions = Readonly<{
   now: () => string;
   buyerSessions: BuyerSessionAuthority;
   addressValidations?: ShippingAddressValidationService;
-  /** The postal codes of Japan; without them no code is known. */
   postalCodes?: PostalCodeReader;
   serviceToken: string;
-  /**
-   * API keys and app installations of this merchant database. Without it,
-   * only the operator token (serviceToken) opens the admin routes.
-   */
   access?: ApiAccess;
-  /** Event feed readers that keep their cursor here. */
   feedConsumers?: FeedConsumers;
-  /** Connected Square locations; without them Commerce runs no Square payment itself. */
   squareAccounts?: SquarePaymentAccounts;
-  /** Merchants' own KOMOJU accounts; without them Commerce runs no KOMOJU payment. */
   komojuAccounts?: KomojuPaymentAccounts;
-  /** The money that the providers send to the bank; without it the read is empty. */
   bankPayouts?: BankPayouts;
   notifications?: NotificationGateway;
   webhooks?: WebhookSender;
   archive?: ArchiveStore;
-  /** Product image bytes; without it uploads are refused and the catalog lists no uploads. */
   media?: MediaStore;
-  /** Shop names (Plan 40B phase 2); without it the shop name routes answer 503. */
   shopNames?: ShopNameRegistry;
-  /** Kiji's own pages, such as shop.kiji.sh; none when absent. */
   firstPartyOrigins?: readonly string[];
   entityPlane?: EntityPlaneService;
 }>;
@@ -127,10 +115,6 @@ export class CommerceHttpApi {
     };
   }
 
-  /**
-   * When the archive may next move a record of a merchant in this object, or
-   * null when it cannot, or when no archive is bound.
-   */
   nextArchiveDueAt(merchantIds: readonly string[]): number | null {
     if (this.#archive === undefined) return null;
     const due = merchantIds
@@ -139,7 +123,6 @@ export class CommerceHttpApi {
     return due.length === 0 ? null : Math.min(...due);
   }
 
-  /** Archives every merchant in this object; the Worker alarm runs it when due. */
   async runArchive(merchantIds: readonly string[]): Promise<number> {
     if (this.#archive === undefined) return 0;
     let moved = 0;
@@ -150,34 +133,20 @@ export class CommerceHttpApi {
     return moved;
   }
 
-  /** Posts due webhook deliveries; returns when the next retry is due. */
   async deliverWebhooks(): Promise<string | null> {
     if (this.#webhooks === undefined) return null;
     return (await this.#authority.dispatchWebhooks(this.#webhooks))
       .nextAttemptAt;
   }
 
-  /**
-   * Reads again the refunds that wait on the payment provider and are due;
-   * returns when the next one is due. The Worker runs it from its alarm.
-   */
   async reconcileRefunds(): Promise<string | null> {
     return this.#authority.reconcilePendingRefunds();
   }
 
-  /**
-   * Releases the stock that lapsed checkouts hold; returns when the next
-   * quote lapses. The Worker runs it from its alarm.
-   */
   expireLapsedCheckouts(): string | null {
     return this.#authority.expireLapsedCheckouts();
   }
 
-  /**
-   * The alarm's timed work; returns when the earliest next item is due. Each
-   * pass runs on its own: a pass that throws is logged and runs again a
-   * minute later, and the other passes still run (Refactor 15, S3).
-   */
   async runDueWork(): Promise<string | null> {
     const passes: readonly DueWorkPass[] = [
       { name: "refunds_due", run: () => this.reconcileRefunds() },
@@ -215,10 +184,6 @@ export class CommerceHttpApi {
     return next.sort()[0] ?? null;
   }
 
-  /**
-   * Sends the notifications that committed commands queued. The Worker runs
-   * it after each response and from its alarm; with no gateway they wait.
-   */
   async deliverNotifications(): Promise<number> {
     return this.#notifications === undefined
       ? 0
@@ -271,7 +236,6 @@ export class CommerceHttpApi {
   }
 }
 
-/** One named pass of the alarm's timed work. */
 type DueWorkPass = Readonly<{
   name: string;
   run: () => Promise<string | null>;

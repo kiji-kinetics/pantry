@@ -1,11 +1,3 @@
-// The shop's Google Business Profile beside what Pantry has (Plan 105,
-// phases 0 and 1). The Menu Designer page and the chat agent read through
-// `readGoogleProfilePage`, so both see the same differences.
-//
-// Cost rule: nothing here runs on a timer. A read of the page asks Google
-// only when the saved profile is older than one hour, and it then writes one
-// row. An Organisation where nobody opens the page reads and writes nothing.
-// Phase 1 changes nothing on the profile.
 import { readCafeShopFacts } from "@kiji-kinetics/area-cafe-contract/server/shop-facts";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { revokeGoogleOAuthToken } from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
@@ -61,9 +53,7 @@ import {
   type GoogleProfileLink,
 } from "./store";
 
-/** Pantry asks Google for the profile at most one time in this interval. */
 const GOOGLE_PROFILE_READ_INTERVAL_MS = 60 * 60 * 1_000;
-/** The accounts of one sign-in whose locations a read lists. */
 const ACCOUNT_LIMIT = 5;
 
 export const GOOGLE_PROFILE_CALLBACK_PATH =
@@ -73,12 +63,10 @@ type Configuration = NonNullable<
   ReturnType<typeof googleBusinessProfileConfiguration>
 >;
 
-/** What one read of the page needs. */
 export type GoogleProfileRead = Readonly<{
   env: Env;
   db: OrganisationDatabase;
   organisationId: OrganisationId;
-  /** The commerce engine client of the person, for the shop's merchant. */
   merchant: Parameters<typeof readCafeShopFacts>[1];
   fetcher: typeof fetch;
   now: number;
@@ -163,11 +151,6 @@ export async function readGoogleProfilePage(
 
 type CurrentLink = Readonly<{ link: GoogleProfileLink; stale: boolean }>;
 
-/**
- * The connection as the page shows it. The saved one while it is younger
- * than the interval, and after a refused sign-in until a person signs in
- * again. Else one read of Google, and one row.
- */
 async function currentLink(
   read: GoogleProfileRead,
   configuration: Configuration,
@@ -180,7 +163,6 @@ async function currentLink(
   )
     return { link, stale: false };
   const answer = await readFromGoogle(read, configuration, link);
-  // Google did not answer: the page shows the saved profile.
   if (answer === null) return { link, stale: link.readAt !== null };
   const saved = await saveGoogleProfileRead(read.db, {
     organisationId: read.organisationId,
@@ -199,7 +181,6 @@ async function currentLink(
     : { link: row.link, stale: false };
 }
 
-/** Null when Google did not answer, so that nothing changes. */
 async function readFromGoogle(
   read: GoogleProfileRead,
   configuration: Configuration,
@@ -226,8 +207,6 @@ async function readFromGoogle(
   });
   if (!secret.ok || secret.value.kind !== "oauth_tokens")
     return { state: "reconnect", accountName, locationName };
-  // The access token is not saved: a read is at most hourly, and the token
-  // lasts one hour, so a saved one would be a row for nothing.
   const tokens = await refreshGoogleBusinessProfileToken({
     configuration,
     refreshToken: secret.value.refreshToken,
@@ -306,7 +285,6 @@ function randomToken(bytes: number): string {
   return encodeBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
-/** A path of the Portal, so that the callback never leaves Pantry. */
 function portalReturnPath(raw: unknown): string {
   return typeof raw === "string" &&
     raw.startsWith("/portal") &&
@@ -316,10 +294,6 @@ function portalReturnPath(raw: unknown): string {
     : "/portal";
 }
 
-/**
- * Starts the Google sign-in of an admin. The state names the Organisation,
- * so that the callback finds its database with no session.
- */
 export async function startGoogleProfileSignIn(
   input: Readonly<{
     env: Env;
@@ -368,15 +342,9 @@ type SignInError = Readonly<{
     | "google_profile_not_configured"
     | "google_profile_sign_in_refused"
     | "google_profile_unavailable";
-  /** Where the person goes back to, when the state named a sign-in. */
   returnPath: string;
 }>;
 
-/**
- * Ends a sign-in with the answer of Google: the tokens go to the Vault, and
- * the row keeps their handle. The next read of the page asks Google for the
- * locations. A state works one time.
- */
 export async function completeGoogleProfileSignIn(
   input: Readonly<{
     env: Env;
@@ -418,7 +386,6 @@ export async function completeGoogleProfileSignIn(
   const configuration = googleBusinessProfileConfiguration(env);
   const code = input.url.searchParams.get("code");
   if (configuration === null || code === null || code.length === 0) {
-    // The person refused the consent, or the deployment lost its client.
     await finish(null);
     return failed(
       configuration === null
@@ -482,7 +449,6 @@ export async function completeGoogleProfileSignIn(
   return { ok: true, value: { returnPath: signIn.returnPath } };
 }
 
-/** The location that an admin chose from the list of the page. */
 export async function chooseGoogleProfileLocation(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -512,12 +478,6 @@ export async function chooseGoogleProfileLocation(
     : { ok: false, error: { code: "google_profile_location_unknown" } };
 }
 
-/**
- * Removes the connection: Kiji's access at Google, the tokens and the saved
- * profile. It changes nothing on the profile. A Google that does not answer
- * does not stop the removal here; the person can also remove the access in
- * their Google account.
- */
 export async function disconnectGoogleProfile(
   input: Readonly<{
     env: Env;

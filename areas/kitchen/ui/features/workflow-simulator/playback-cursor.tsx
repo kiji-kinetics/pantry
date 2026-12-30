@@ -4,7 +4,6 @@ import { PlaybackTimeContext } from "./simulator-playback";
 
 export { PlaybackTimeContext };
 
-/** The playback cursor of a timeline lane, moved by a style write on each frame. */
 export function PlaybackCursor(
   props: Readonly<{ end: number }>,
 ): React.ReactNode {
@@ -17,7 +16,6 @@ export function PlaybackCursor(
   return <span ref={cursor} className="workflow-cursor" />;
 }
 
-/** Text of the live playback time, written to the DOM on each frame. */
 export function PlaybackTimeText(
   props: Readonly<{
     text: (seconds: number) => string;
@@ -29,10 +27,6 @@ export function PlaybackTimeText(
   return <LiveText source={time} {...props} />;
 }
 
-/**
- * A range input on the live playback time. Its thumb, its value text and its
- * progress fill follow the clock; a person's input seeks.
- */
 export function PlaybackScrubber(
   props: Readonly<{
     end: number;
@@ -59,11 +53,6 @@ export function PlaybackScrubber(
   return <input ref={input} type="range" max={end} {...rest} />;
 }
 
-/**
- * A playback time as a clock of the time since the run started: "0:42",
- * "12:05" or "1:10:49". A person reads a production in minutes, not in
- * raw seconds.
- */
 export function elapsedText(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(whole / 3600);

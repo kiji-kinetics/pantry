@@ -43,7 +43,6 @@ import { SupplyBadge } from "./costs-ui";
 
 type SupplyNumberField = Exclude<keyof SupplyRowDraft, "packUnit">;
 
-/** The number cells that the cell bar can show, with their grid column. */
 const BAR_FIELDS = {
   packQuantity: "B",
   packPriceMajor: "D",
@@ -72,7 +71,6 @@ export function CostsSuppliesSheet(
     currency: string;
     currencySymbol: string;
     digits: number;
-    /** The ingredient that a link or a drawer selected, or null. */
     selectedItemId: string | null;
     onFocusCell: (
       cellKey: string,
@@ -113,7 +111,6 @@ export function CostsSuppliesSheet(
   );
   const spendOf = (item: SupplyCostItem): number =>
     usageByItemId.get(item.id)?.dailySpendMinor ?? 0;
-  // The largest spend first (Plan 109): the rows that move the cost most.
   const rows = [...items].sort((a, b) => spendOf(b) - spendOf(a));
   const totalSpend = rows.reduce((sum, item) => sum + spendOf(item), 0);
   const largestSpend = rows.length > 0 ? spendOf(rows[0]!) : 0;
@@ -121,9 +118,6 @@ export function CostsSuppliesSheet(
   const draftFor = (item: SupplyCostItem): SupplyRowDraft =>
     projected.supplyEdits[item.id] ?? supplyDraftFromItem(item, currency);
 
-  // The cell bar follows the last number cell that had the focus. Before a
-  // person selects one, it shows the pack price of the selected ingredient,
-  // else of the largest spend.
   const [picked, setPicked] = React.useState<Readonly<{
     itemId: string;
     field: BarField;
@@ -148,7 +142,6 @@ export function CostsSuppliesSheet(
       { [field]: raw },
     );
 
-  /** One number cell of a supply row, with its peers and an optional prefix. */
   const numberCell = (
     item: SupplyCostItem,
     rowIndex: number,
@@ -379,7 +372,6 @@ export function CostsSuppliesSheet(
       align: "end",
       width: 118,
       minWidth: 96,
-      // The engine gives the profit change of a week, as a loss.
       value: (item) =>
         Math.round(
           (usageByItemId.get(item.id)?.tenPctHikeWeeklyImpactMinor ?? 0) / 7,
@@ -559,7 +551,6 @@ export function CostsSuppliesSheet(
   );
 }
 
-/** The cell bar of the Ingredients grid: one pack quantity or pack price. */
 function SupplyCellBar(
   props: Readonly<{
     item: SupplyCostItem;

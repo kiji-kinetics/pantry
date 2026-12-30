@@ -42,10 +42,6 @@ export function emailReviewQueueWire(
   }
 }
 
-/**
- * An item of the review queue. A reply carries the headline of the mail that
- * it answers, or null when the queue names none for it.
- */
 export function emailReviewQueueItemWire(
   headlines: ReadonlyMap<string, EmailReplyHeadline>,
   review: EmailReviewProjection,

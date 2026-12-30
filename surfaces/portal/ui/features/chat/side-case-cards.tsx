@@ -1,11 +1,3 @@
-/**
- * Side Cases that the agent proposed in this chat (Plan 74). Each one shows
- * as a card in the timeline at the moment the agent proposed it. Nothing
- * starts until a person chooses. "Start in a subthread" starts a new chat
- * under this one, with the brief as its first message and none of this
- * chat's history. "Do it here" sends the brief as the person's next message
- * in this chat and closes the proposal.
- */
 import React from "react";
 import { GitBranch, LoaderCircle } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
@@ -26,7 +18,6 @@ import "./side-case-card.css";
 
 type SideCaseContext = Readonly<{
   actions: SideCaseActions;
-  /** False for a person whose role cannot act in Portal chats. */
   canManage: boolean;
   basePath: string;
   onOpen: (
@@ -34,7 +25,6 @@ type SideCaseContext = Readonly<{
     event: React.MouseEvent<HTMLAnchorElement>,
   ) => void;
   onChanged: () => Promise<void>;
-  /** Sends the brief as the person's next message in this chat. */
   sendHere: (card: ChatSideCaseView) => Promise<void>;
   timeline: readonly ChatTimelineView[];
 }>;
@@ -124,7 +114,6 @@ function ChatSideCaseCard(
   const text = useMessages(SIDE_CASE_MESSAGES);
   const titleId = React.useId();
   const errorId = React.useId();
-  // The answer of the last action shows at once; the next chat read replaces it.
   const [answered, setAnswered] = React.useState<ChatSideCaseView | null>(null);
   const [pending, setPending] = React.useState<Pending>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -162,15 +151,12 @@ function ChatSideCaseCard(
       await context.onChanged().catch(ignoreRefreshFailure);
       return;
     }
-    // The card shows the answer at once; the chat read that follows only
-    // brings the sidebar and the other cards up to date.
     setAnswered(answer);
     setPending(null);
     await context.onChanged().catch(ignoreRefreshFailure);
   }
   const start = (): Promise<void> =>
     run("start", async () => (await context.actions.start(card)).card);
-  // The message goes first: a proposal closes only when its work is here.
   const doHere = run.bind(
     null,
     "here",
@@ -216,7 +202,6 @@ function ChatSideCaseCard(
           {mayStart || mayDoHere ? text.choose : text.briefBelow}
         </p>
       ) : null}
-      {/* A closed proposal keeps only its title, so the timeline stays calm. */}
       {closed(card.state) ? null : (
         <div className="draft-message-sheet">
           <p className="side-case-card-brief">{card.brief}</p>
@@ -346,7 +331,6 @@ function openable(state: ChatSideCaseState): boolean {
   return state.kind === "started" && state.conversationId !== null;
 }
 
-/** How far a proposal has moved. A card never shows an earlier state again. */
 function stage(state: ChatSideCaseState): number {
   switch (state.kind) {
     case "open":
@@ -383,7 +367,6 @@ function statusOf(
       return { label: text.starting, tone: "loading" };
     case "started":
       return { label: text.started, tone: "sent" };
-    // A person closes a proposal only with "Do it here".
     case "dismissed":
       return { label: text.inThisChat, tone: "sent" };
     case "expired":

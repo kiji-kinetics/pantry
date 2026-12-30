@@ -1,8 +1,3 @@
-/**
- * Browser-owned mutation state. The ledger only tracks work that is currently
- * in flight; server state remains authoritative after the operation settles.
- */
-
 import { assertNever } from "@kiji-kinetics/std";
 
 export type MutationProvider =
@@ -42,10 +37,6 @@ export type OrganisationMutation =
       readonly operation: "approve" | "reject" | "edit" | "attest";
     };
 
-/**
- * A scope represents the record or control-plane surface that may be changed
- * by one mutation. Different scopes may proceed concurrently.
- */
 type MutationScope =
   | { readonly kind: "commerce" }
   | { readonly kind: "provider"; readonly provider: MutationProvider }
@@ -99,11 +90,6 @@ type MutationLedgerRecord = {
   readonly scope: MutationScope;
 };
 
-/**
- * Immutable in-flight mutation state suitable for React state. The private
- * constructor prevents callers from constructing a ledger that already has
- * duplicate or conflicting records.
- */
 export class MutationLedger {
   private constructor(
     private readonly records: readonly MutationLedgerRecord[],
@@ -117,7 +103,6 @@ export class MutationLedger {
     return this.records.length;
   }
 
-  /** Return a read-only snapshot for diagnostics or rendering. */
   toArray(): readonly OrganisationMutation[] {
     const mutations: OrganisationMutation[] = [];
     for (const record of this.records) mutations.push(record.mutation);
@@ -128,11 +113,6 @@ export class MutationLedger {
     return findExactRecord(this.records, mutation) !== null;
   }
 
-  /**
-   * Return the active mutation occupying the requested scope. Exact matches
-   * are included; callers that need to distinguish a duplicate should inspect
-   * the result from add().
-   */
   conflict(mutation: OrganisationMutation): MutationConflict | null {
     const requestedScope = mutationScope(mutation);
     for (const record of this.records) {

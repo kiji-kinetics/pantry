@@ -1,4 +1,3 @@
-// This program supplies setpoints. MuJoCo determines the actual motion.
 import { cell, duration, exchange, stations, wallZ } from "./exchange.mjs";
 import {
   forkOffset,

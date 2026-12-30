@@ -1,23 +1,4 @@
 async (opener) => {
-  // The pâtisserie site (shop.kiji.sh) against a local Commerce.
-  //
-  // A buyer opens the menu that the setup script published: eight financiers,
-  // the hotcake financier, five pies, three pastries and seven drinks, with
-  // the prices that Commerce sells them at and the allergens of each item, as
-  // the footer promises. The buyer adds two black sesame
-  // financiers, a steak and pepper pie and a caffè latte, reads the menu in
-  // Japanese, and asks for a quote. The latte is made to order: Commerce
-  // can quote it only from its recipe's stocked ingredients. Commerce
-  // prices the order with 8% tax inside the listed prices. The shop has no
-  // payment account yet, so Commerce offers no payment method, and the buyer
-  // reads over the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
-  // 320px phone every item name stays on the screen.
-  //
-  // The same shop's QR order page shows its published menu with the sections
-  // of the menu. A phone buyer adds two items, changes the order in the
-  // drawer and gets a quote at the prices of the menu.
-  //
-  // Run: python3 scripts/patisserie/run-storefront-journey.py
   const SITE = JOURNEY_SITE;
   const ORDER_PAGE = JOURNEY_ORDER_PAGE;
   const ARTIFACTS = JOURNEY_ARTIFACTS;
@@ -41,7 +22,6 @@ async (opener) => {
     await page.screenshot({ path: `${ARTIFACTS}/${name}.png` });
     captures.push(`${name}.png`);
   };
-  // The pastry showcase as one image, after its lazy photographs arrive.
   const capturePastries = async (target, name) => {
     const section = target.locator("#patisserie-pastries");
     await section.scrollIntoViewIfNeeded();
@@ -50,8 +30,6 @@ async (opener) => {
         node.complete ? null : node.decode().catch(() => null),
       );
     }
-    // A section taller than the screen is drawn past the screen's bottom,
-    // where the closed cart drawer waits, so the capture hides the drawer.
     await section.screenshot({
       path: `${ARTIFACTS}/${name}.png`,
       style: ".patisserie-drawer { display: none; }",
@@ -81,11 +59,7 @@ async (opener) => {
 
   async function journey() {
     await page.goto(SITE);
-    // A new buyer: no cart saved from an earlier run. A new tab also has no
-    // saved checkout, which the storefront keeps in session storage.
     await page.evaluate(() => localStorage.clear());
-    // Commerce answers slowly for a moment, so the page shows what a
-    // buyer sees while the menu loads.
     let slowCommerce = true;
     await page.route("**/v1/**", async (route) => {
       if (slowCommerce) await new Promise((done) => setTimeout(done, 1500));
@@ -104,7 +78,6 @@ async (opener) => {
       .first()
       .waitFor({ timeout: 20_000 });
 
-    // 1. The menu shows every published item at its Commerce price.
     const financiers = await text(".patisserie-chart-item h3");
     check(
       "the chart shows the eight financiers",
@@ -151,7 +124,6 @@ async (opener) => {
     );
     await capture("01-menu-desktop");
 
-    // 2. The buyer adds two black sesame financiers and one steak pie.
     await page
       .getByRole("button", { name: "Add Black sesame financier" })
       .first()
@@ -190,7 +162,6 @@ async (opener) => {
     );
     await capture("02-pies-with-cart");
     await capturePastries(page, "02b-pastries-desktop");
-    // The drink photographs load lazily; each one must arrive whole.
     const drinkImages = page.locator("#patisserie-drinks img");
     await page.locator("#patisserie-drinks").scrollIntoViewIfNeeded();
     for (const image of await drinkImages.all()) {
@@ -208,14 +179,12 @@ async (opener) => {
       { images: await drinkImages.count(), broken: brokenDrinks },
     );
     await captureSection(page, "#patisserie-drinks", "02c-drinks-desktop");
-    // The language menu opens as a list in the site's style.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".language-select select").click();
-    await page.waitForTimeout(300); // the list fades in
+    await page.waitForTimeout(300);
     await capture("02-language-menu");
     await page.keyboard.press("Escape");
 
-    // 3. The menu reads in Japanese.
     await page.getByRole("combobox").first().selectOption("ja");
     await page
       .locator(".patisserie-chart-heading h2", { hasText: "8種の" })
@@ -231,7 +200,6 @@ async (opener) => {
       .locator(".patisserie-chart-heading h2", { hasText: "Eight flavours" })
       .waitFor();
 
-    // 4. The navbar cart opens a drawer with the order and its total.
     await cartButton.click();
     const drawer = page.getByRole("dialog", { name: "Cart" });
     await drawer.getByText("¥2,800").waitFor();
@@ -239,16 +207,12 @@ async (opener) => {
       "the cart drawer totals ¥2,800",
       (await drawer.innerText()).includes("¥2,800"),
     );
-    // The panel slides in for 320 ms; the capture waits until it rests.
     await page.waitForFunction(
       () =>
         getComputedStyle(document.querySelector(".patisserie-drawer-panel"))
           .transform === "none",
     );
     await capture("03-cart-drawer");
-    // A keyboard buyer stays in the open drawer: Tab never reaches the menu
-    // behind the shade. (Past the last field focus may leave the page for
-    // the browser, where the active element is <body>.)
     const outside = [];
     for (let press = 0; press < 25; press += 1) {
       await page.keyboard.press("Tab");
@@ -267,9 +231,6 @@ async (opener) => {
       outside.length === 0,
       outside,
     );
-    // 5. The checkout page opens, and Commerce quotes the order. The shop has
-    // no payment account, as shop.purin.io had none on 25 November 2026, so
-    // Commerce offers no payment method and the payment does not open.
     let paymentSessions = 0;
     page.on("request", (request) => {
       if (request.url().includes("/payment-sessions")) paymentSessions += 1;
@@ -296,7 +257,6 @@ async (opener) => {
       /Subtotal\s+¥2,800/u.test(review),
       review.slice(0, 600),
     );
-    // 8% inside ¥2,800 is ¥2,800 × 8 / 108 = ¥207.41, so ¥207.
     check(
       "the listed prices include 8% tax, so the total stays ¥2,800",
       /Includes tax\s+¥207/u.test(review) && /Total\s+¥2,800/u.test(review),
@@ -304,8 +264,6 @@ async (opener) => {
     );
     await capture("04-quote");
 
-    // 5b. The buyer reads why the payment did not open, over the button, and
-    // that no order was placed. A second try starts no payment either.
     await pay.click();
     const refusal = page.getByRole("alert");
     await refusal.waitFor({ timeout: 20_000 });
@@ -338,7 +296,6 @@ async (opener) => {
     );
     await capture("04b-payment-refused");
 
-    // 6. On a phone (a new tab, so no open checkout) the page fits the screen.
     const phone = await opener.context().newPage();
     await phone.setViewportSize({ width: 375, height: 812 });
     await phone.goto(SITE);
@@ -358,7 +315,6 @@ async (opener) => {
     await phone.screenshot({ path: `${ARTIFACTS}/05-menu-phone.png` });
     captures.push("05-menu-phone.png");
     await phone.locator("#patisserie-pies").scrollIntoViewIfNeeded();
-    // The pie photographs load lazily; each one must arrive whole.
     const pieImages = phone.locator("#patisserie-pies img");
     for (const image of await pieImages.all()) {
       await image.scrollIntoViewIfNeeded();
@@ -379,9 +335,6 @@ async (opener) => {
     await capturePastries(phone, "06b-pastries-phone");
     await captureSection(phone, "#patisserie-drinks", "06c-drinks-phone");
 
-    // 7. The page keeps "overflow-x: clip", so a name too wide for a small
-    // phone is cut off without a sideways scroll. On a 320px phone every
-    // item name stays on the screen.
     await phone.setViewportSize({ width: 320, height: 700 });
     const cutOff = await phone.evaluate(() =>
       [...document.querySelectorAll(".patisserie-menu :is(h3, h4)")]
@@ -393,7 +346,6 @@ async (opener) => {
     check("every item name fits a 320px screen", cutOff.length === 0, cutOff);
     await captureSection(phone, "#patisserie-pies", "07-pies-320");
 
-    // 8. The QR order page of the same shop, on a phone with no open checkout.
     const order = await opener.context().newPage();
     await order.setViewportSize({ width: 375, height: 812 });
     await order.goto(ORDER_PAGE);
@@ -478,8 +430,6 @@ async (opener) => {
       orderReview.slice(0, 600),
     );
 
-    // 9. On a 320px phone nothing is cut off, and the language menu does not
-    // cover the shop's name.
     const small = await opener.context().newPage();
     await small.setViewportSize({ width: 320, height: 700 });
     await small.goto(ORDER_PAGE);
@@ -514,8 +464,6 @@ async (opener) => {
     await small.screenshot({ path: `${ARTIFACTS}/10-order-page-320.png` });
     captures.push("10-order-page-320.png");
 
-    // 10. A wide screen has the order button in the section bar, and a section
-    // with one item uses the full width.
     await small.setViewportSize({ width: 1280, height: 900 });
     const wide = await small.evaluate(() => {
       const grid = document.querySelector(".order-menu-section");

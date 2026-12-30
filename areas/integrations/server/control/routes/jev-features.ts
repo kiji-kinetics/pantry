@@ -11,11 +11,9 @@ import {
   readBoundedJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-/** Settings › AI features › Jev (Plan 88 section 2). */
 export type JevFeaturesRoute = Readonly<{
   kind: "jevFeatures";
   organisationId: OrganisationId;
-  /** `paid_use` changes paid use; only the owner may (Plan 88 section 4). */
   operation: "features" | "paid_use";
 }>;
 
@@ -52,7 +50,6 @@ export async function handleJevFeaturesRoute(
     return controlError("method_not_allowed", 405);
   if (route.operation === "paid_use" && request.method !== "POST")
     return controlError("method_not_allowed", 405);
-  // Every member reads the switches; only an admin changes one, with CSRF.
   const authorized = await authorizeOrganisationRequest(
     request,
     env,

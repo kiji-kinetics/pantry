@@ -16,22 +16,16 @@ import {
   type ShopWalletEnv,
 } from "../wallet/shop-wallet";
 
-/** The member who looks at the page. */
 export type SalesReader = Pick<
   MemberReader,
   "organisationId" | "executionScope" | "membership"
 >;
 
-/**
- * The plan of the shop and what it can buy, or null while the sale is closed
- * or Kiji AI is free for the shop. It throws when the wallet does not answer.
- */
 export async function readBillingSales(
   input: Readonly<{
     env: ShopWalletEnv;
     scope: OrganisationExecutionScope;
     account: BillingAccount | null;
-    /** Null: an agent reads for a person. */
     reader: SalesReader | null;
     now: number;
   }>,

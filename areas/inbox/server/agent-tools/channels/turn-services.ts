@@ -14,7 +14,6 @@ import {
 } from "./handlers";
 import type { ChannelToolServices } from "./services";
 
-/** What the Inbox gives to one turn: the services of the channel tools. */
 export function channelToolServices(
   turn: ToolTurnContext,
 ): ChannelToolServices {

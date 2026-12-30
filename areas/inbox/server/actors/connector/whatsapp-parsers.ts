@@ -146,7 +146,6 @@ export function parseWhatsAppProposalRequest(value: unknown):
     : { ...base, proposalId: fields.proposalId };
 }
 
-/** The reply origin of a request, or null. */
 function replyOrigin(value: unknown): WhatsAppReplyOrigin | null {
   return isRecord(value) ? parseWhatsAppReplyOrigin(value.origin) : null;
 }
@@ -317,7 +316,6 @@ export function parseWhatsAppEventRequest(value: unknown):
   }
 }
 
-/** Plan 40D: what a reply rests on. */
 export type EmailReplyProvenance =
   | Readonly<{ kind: "mailbox" }>
   | Readonly<{

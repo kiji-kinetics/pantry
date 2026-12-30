@@ -9,12 +9,6 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
-/**
- * Tells a Case that the ledger decided the action that it may wait on
- * (Refactor 15, refactor 1). The Case reads the decision from the ledger
- * itself. A failure leaves the repair to the Case alarm, so the caller's own
- * answer does not depend on it; it returns false then.
- */
 export async function syncCaseApprovalWait(
   env: Env,
   input: Readonly<{

@@ -11,21 +11,11 @@ import {
 } from "../production-run/shared/live-value";
 
 type Host = Readonly<{
-  /** The playback state that React holds: its time changes only coarsely. */
   snapshot(): PlaybackSnapshot;
-  /** The run that plays; its events are the coarse steps of the clock. */
   run(): Run | null;
-  /** Writes a coarse playback change to React state. */
   commit(update: PlaybackUpdate): void;
 }>;
 
-/**
- * The playback clock of the simulator. Each animation frame moves the live
- * time, which the scenes, the clocks and the timeline cursors read without
- * React. React state receives the time only when playback starts or stops,
- * or when the clock passes an event of the run, so the task states, the
- * captions and the inspector change with the run and not on each frame.
- */
 export class SimulatorPlayback {
   readonly time = new LiveValue(0);
   private readonly controller: PlaybackController;
@@ -39,7 +29,6 @@ export class SimulatorPlayback {
     );
   }
 
-  /** While it plays, the live time is ahead of the time in React state. */
   snapshot(): PlaybackSnapshot {
     const snapshot = this.host.snapshot();
     return snapshot.playback === "playing"
@@ -47,7 +36,6 @@ export class SimulatorPlayback {
       : snapshot;
   }
 
-  /** React state changed its time (a seek, a restart, a new run): follow it. */
   synced(): void {
     const snapshot = this.host.snapshot();
     if (snapshot.playback === "playing") this.controller.play();
@@ -76,7 +64,6 @@ export class SimulatorPlayback {
     this.host.commit(update);
   }
 
-  /** The number of run events at or before a time. */
   private step(time: number): number {
     const times = this.eventTimes();
     let low = 0;
@@ -107,7 +94,6 @@ export class SimulatorPlayback {
   }
 }
 
-/** The live playback time of the simulator, for a clock or a cursor. */
 export const PlaybackTimeContext = React.createContext<LiveSource<number>>(
   new LiveValue(0),
 );

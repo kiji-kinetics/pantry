@@ -84,7 +84,6 @@ type CredentialAccountInventory = {
   readonly generations: readonly CredentialGenerationInventory[];
   readonly webhooks: readonly CredentialWebhookInventory[];
   readonly revocation: CredentialRevocationInventory | null;
-  /** When the current result of the provider health check was first seen. */
   readonly lastManifestObservationAt: number | null;
 };
 
@@ -541,10 +540,6 @@ export async function authorizeCredentialRevocation(input: {
   };
 }
 
-/**
- * The two statements that settle a credential mutation in its batch: the
- * counters of the configuration row move on, and the receipt holds the answer.
- */
 function settledMutationStatements(
   session: OrganisationDatabaseSession,
   input: Readonly<{

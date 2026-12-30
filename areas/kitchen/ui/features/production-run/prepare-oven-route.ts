@@ -39,10 +39,6 @@ type PersistentOvenRouteInput = Readonly<{
   robot: RobotModel;
 }>;
 
-/**
- * Defines a persistent oven cell in the pinned execution worker and compiles
- * its ProductionScenario for OvenWorkspace.
- */
 export async function preparePersistentOvenRoute(
   input: PersistentOvenRouteInput,
 ): Promise<Result<OvenDefinitionSource, string>> {

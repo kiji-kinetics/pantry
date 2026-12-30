@@ -73,7 +73,6 @@ describe("Café Plan 21 contracts", () => {
         "order/42",
       ),
     ).toBe("/portal/pantry-cafes/cafe-central/orders/order%252F42");
-    // The packing slip is a second page of an order (Plan 190 phase 2).
     const slipPath = workspaceResourcePath(
       ORGANISATION_HANDLE,
       WORKSPACE_HANDLE,

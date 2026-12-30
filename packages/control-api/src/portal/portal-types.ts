@@ -28,7 +28,6 @@ export type User = {
 export type Membership = {
   readonly organisationId: string;
   readonly organisationHandle: string;
-  /** The SHA-256 of the organisation's logo, or null for the gradient tile. */
   readonly organisationLogo: string | null;
   readonly role: ControlRole;
   readonly workspaces: readonly [
@@ -42,7 +41,6 @@ export type OrganisationWorkspace = {
   readonly workspaceHandle: string;
   readonly name: string;
   readonly createdAt: number;
-  /** The SHA-256 of the workspace's logo, or null for the gradient tile. */
   readonly logo: string | null;
 };
 
@@ -94,7 +92,6 @@ export type CommerceSystemSyncView =
       readonly lastSyncedAt: number;
     };
 
-/** The selected commerce system, as the control API gives it. */
 export type CommerceSystemIdentityView = Readonly<{
   kind: "builtin_commerce";
   bindingId: string;

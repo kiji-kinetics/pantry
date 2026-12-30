@@ -1,10 +1,3 @@
-// The checks of the year end (Plan 113, design 2). A check reads the books
-// and the rule table and gives items; a check that finds nothing gives
-// none. The first three are steps that the close needs. Each other check is
-// a rule of the books or of the tax law, with the row of the rule table that
-// it reads: no rate and no limit is a number in this file. No check exists
-// only to raise a shop's tax: an item that the law lets a person decide is
-// not blocking, and the person can accept it.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   ledgerLastDay,
@@ -25,22 +18,13 @@ import { failure, type BooksResult } from "./ledger-scope";
 import type { SetUpState } from "./receipts";
 import { readYearEntries } from "./year-books";
 
-/**
- * The accounts that hold no balance at a year end: money that left with no
- * account yet (仮払金), and the cash difference that each month close
- * empties (現金過不足).
- */
 const ZERO_ACCOUNTS = ["suspense_payments", "cash_over_short"] as const;
-/** The expense accounts where a purchase can be an asset (消耗品費, 雑費). */
 const PURCHASE_EXPENSE_ACCOUNTS = ["supplies", "miscellaneous"] as const;
 const DIRECTOR_PAY_ACCOUNT = "officer_pay";
 const ENTERTAINMENT_ACCOUNT = "entertainment";
-/** The accounts whose balance a paper of the bank proves. */
 const BANK_ACCOUNT = "ordinary_deposits";
 const LOAN_ACCOUNT = "loans_payable";
-/** A check shows at most this many items. */
 const ITEM_LIMIT = 50;
-/** The longest key of an item (`booksYearCheckItemSchema`). */
 const ITEM_KEY_LIMIT = 120;
 
 type CheckFacts = Readonly<{
@@ -51,16 +35,13 @@ type CheckFacts = Readonly<{
   writeOff: LedgerDepreciationRead;
 }>;
 
-/** What the checks read from the engine, one time. */
 type YearBooks = CheckFacts &
   Readonly<{
-    /** Each live entry of the months of the year. */
     entries: readonly LedgerEntry[];
     balance: LedgerTrialBalance;
     lastMonth: LedgerPeriodRead;
     assets: readonly LedgerFixedAsset[];
     fixedEntries: readonly LedgerFixedEntry[];
-    /** The profit of each closed year before this one, the oldest first. */
     earlierProfits: readonly number[];
   }>;
 
@@ -83,7 +64,6 @@ function item(
   };
 }
 
-/** The value of a row of the rule table for a company or a sole proprietor. */
 function ruleValue(
   books: Pick<YearBooks, "state">,
   key: string,
@@ -95,7 +75,6 @@ function ruleValue(
     : undefined;
 }
 
-/** A yearly amount of the rule table for the months of this year. */
 function forMonths(amount: number, year: LedgerYearRead): number {
   return Math.floor((amount * year.months) / 12);
 }
@@ -107,7 +86,6 @@ function closingOf(books: YearBooks, accountCode: string): number {
   );
 }
 
-/** The steps that the close needs: the months, the drafts and the write-off. */
 function stepItems({ year, writeOff }: YearBooks): BooksYearCheckItem[] {
   return [
     ...year.openMonths.map((month) =>
@@ -121,8 +99,6 @@ function stepItems({ year, writeOff }: YearBooks): BooksYearCheckItem[] {
           }),
         ]
       : []),
-    // An asset with a limit and no entry of the year. The shop may post
-    // less than the limit, so the person can accept the item.
     ...writeOff.rows
       .filter((row) => row.limit > 0 && row.posted === null)
       .map((row) =>
@@ -131,7 +107,6 @@ function stepItems({ year, writeOff }: YearBooks): BooksYearCheckItem[] {
   ];
 }
 
-/** An account that must be zero at the year end is not zero. */
 function zeroAccountItems(books: YearBooks): BooksYearCheckItem[] {
   return books.balance.rows
     .filter(
@@ -148,12 +123,6 @@ function zeroAccountItems(books: YearBooks): BooksYearCheckItem[] {
     );
 }
 
-/**
- * A purchase at or above the limit of an expense of the year is on an
- * expense account, and no asset names its entry. Under the small-company
- * limit the cost can stay an expense of the year, but only an asset on the
- * list gets that rule in the return; from that limit on it is an asset.
- */
 function assetLimitItems(books: YearBooks): BooksYearCheckItem[] {
   const named = new Set(books.assets.map((each) => each.sourceEntryId));
   const items: BooksYearCheckItem[] = [];
@@ -187,23 +156,6 @@ function assetLimitItems(books: YearBooks): BooksYearCheckItem[] {
   return items;
 }
 
-/**
- * The regular pay of a director changed outside the window of the law
- * (法人税法施行令 第69条第1項第1号イ), for each director apart. The books
- * name a director by the sub-account of 役員報酬 or by the counterparty of
- * the entry; the pay that names no one is one group.
- *
- * The meeting decides a change before its first payment, so a change that
- * is first paid in the months of the window is in the window. A change
- * first paid in the month after the window is lawful when the meeting
- * decided it by the end of the window: an item with no effect on the
- * income, which the person accepts. After that month, a rise is not
- * deductible for the part above the regular pay, in each month (the answer
- * of the tax agency in the row of the rule table); a cut has no amount
- * here, and the person decides. A month with no pay is no change: the next
- * payment may hold it. Pay that starts after the window (a new director)
- * is an item with no effect.
- */
 export function directorPayItems(
   books: Pick<YearBooks, "state" | "entries"> &
     Readonly<{ year: Pick<LedgerYearRead, "firstMonth" | "lastMonth"> }>,
@@ -222,7 +174,6 @@ export function directorPayItems(
     month = ledgerNextMonth(month)
   )
     months.push(month);
-  // The pay of each director in each month.
   const paid = new Map<string, Map<string, number>>();
   for (const entry of books.entries)
     for (const line of entry.lines) {
@@ -243,7 +194,6 @@ export function directorPayItems(
     const keyOf = (month: string) =>
       director === "" ? month : `${month} ${director}`.slice(0, ITEM_KEY_LIMIT);
     let regular: number | null = null;
-    // The regular pay of the months with no pay since the last payment.
     let owed = 0;
     for (const [index, month] of months.entries()) {
       const amount = pay.get(month) ?? 0;
@@ -252,7 +202,6 @@ export function directorPayItems(
         continue;
       }
       if (index < window || regular === null) {
-        // A change in the window, or the first pay of the year.
         if (index > window && regular === null)
           items.push(
             item("director_pay", keyOf(month), {
@@ -279,15 +228,12 @@ export function directorPayItems(
           ruleKey: "corporate.director_pay.change_window_months",
         }),
       );
-      // A change in the month after the window or a cut is the new
-      // regular pay; a rise after the window does not move it.
       if (!afterWindow || rise < 0) regular = amount;
     }
   }
   return items;
 }
 
-/** The entertainment costs of the year pass the yearly limit of a small company. */
 function entertainmentItems(books: YearBooks): BooksYearCheckItem[] {
   const limit = ruleValue(
     books,
@@ -307,12 +253,6 @@ function entertainmentItems(books: YearBooks): BooksYearCheckItem[] {
   ];
 }
 
-/**
- * A balance with no proof at the year end. The proof of the last month's
- * close names the balances that the shop counted. A bank balance that it
- * does not name needs the paper of the bank; a loan needs the balance of
- * its repayment schedule.
- */
 function unprovedBalanceItems(books: YearBooks): BooksYearCheckItem[] {
   const proved = new Set(
     (books.lastMonth.proof?.balances ?? []).map((each) => each.accountCode),
@@ -328,7 +268,6 @@ function unprovedBalanceItems(books: YearBooks): BooksYearCheckItem[] {
     );
   const loan = closingOf(books, LOAN_ACCOUNT);
   const yearEnd = ledgerLastDay(books.year.lastMonth);
-  // The balance of each schedule after its last payment of the year.
   const scheduled = books.fixedEntries
     .filter((each) => each.debit.accountCode === LOAN_ACCOUNT)
     .map(
@@ -349,12 +288,6 @@ function unprovedBalanceItems(books: YearBooks): BooksYearCheckItem[] {
   return items;
 }
 
-/**
- * A tax category that does not fit its account: a purchase category on a
- * revenue account, a sales category on an expense account, a taxable
- * category on a liability or an equity account, or a taxable purchase on an
- * expense account that the chart keeps outside the tax, such as wages.
- */
 function taxCategoryItems(books: YearBooks): BooksYearCheckItem[] {
   const { accounts, taxCategories } = books.state;
   const groupOf = (code: string | null) =>
@@ -390,11 +323,6 @@ function taxCategoryItems(books: YearBooks): BooksYearCheckItem[] {
   return items;
 }
 
-/**
- * A loss of an earlier year that the return of this year can use: the
- * losses of the closed years that the law still carries, less the profits
- * since. The return of phase 5 calculates the exact amount.
- */
 function lossCarryForwardItems(books: YearBooks): BooksYearCheckItem[] {
   const years = ruleValue(
     books,
@@ -415,7 +343,6 @@ function lossCarryForwardItems(books: YearBooks): BooksYearCheckItem[] {
       ];
 }
 
-/** Each item of each check of a business year, in the order of the checks. */
 export async function yearCheckItems(
   facts: CheckFacts,
 ): Promise<BooksResult<BooksYearCheckItem[]>> {

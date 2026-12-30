@@ -28,7 +28,6 @@ type ThemeSpec = {
   anchors: readonly Anchor[];
 };
 
-// Keys match the data-pantry-theme values in packages/frontend-themes.
 const THEMES = {
   "slate-coral": {
     label: "Slate and coral",
@@ -193,8 +192,6 @@ function ThemePreview(): React.ReactNode {
   const [colorTheme, setColorTheme] =
     React.useState<PantryTheme>("slate-coral");
   const [saved, setSaved] = React.useState(false);
-  // The account hook applies its own theme on every mode change; the choice
-  // here wins after it.
   React.useEffect(() => {
     document.documentElement.dataset.pantryTheme = colorTheme;
   }, [colorTheme, appearance]);

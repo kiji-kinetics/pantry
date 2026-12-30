@@ -109,7 +109,6 @@ export function parseEmailReplyPreviewResponse(
   };
 }
 
-/** The memories the server lists for a draft. An absent list is empty. */
 function parseEmailReplyMemory(raw: unknown): readonly EmailReplyMemory[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw))
@@ -208,7 +207,6 @@ function parseEmailReplyQueueItem(
   const version = positiveIntegerOrNull(raw.version);
   const createdAt = nonNegativeIntegerOrNull(raw.created_at);
   const updatedAt = nonNegativeIntegerOrNull(raw.updated_at);
-  // A queue read in a conversation names no mail.
   const headline: EmailReplyHeadline | null | undefined =
     raw.headline === undefined || raw.headline === null
       ? null

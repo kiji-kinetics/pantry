@@ -1,5 +1,3 @@
-// The checkout profiles of the café preview, in memory: the builder of Plan
-// 170 reads the live profile, and a publish makes and activates a new one.
 import { isRecord } from "@kiji-kinetics/std";
 import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 

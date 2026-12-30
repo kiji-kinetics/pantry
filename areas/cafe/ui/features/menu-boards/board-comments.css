@@ -1,5 +1,3 @@
-/* Plan 40B phase 5, slice 6: comments pinned to a board's elements. */
-
 .menu-boards-board-area {
   position: relative;
 }
@@ -159,7 +157,6 @@
   align-self: flex-start;
 }
 
-/* The side column when no element is selected: open comments, then style. */
 .menu-boards-side {
   flex: 1 1 280px;
   max-width: 360px;

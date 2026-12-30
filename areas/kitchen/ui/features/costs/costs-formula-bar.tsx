@@ -44,7 +44,6 @@ import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 
 export type CostFormulaBarColumn = CostFormulaColumn | "taxFee";
 
-/** The name of a column in the formula bar: the sheet's, with "%" on rates. */
 function columnLabel(column: CostFormulaBarColumn, text: CostsText): string {
   if (column === "spoil") return text.formula.spoilPct;
   if (column === "margin") return text.formula.marginPct;
@@ -291,7 +290,6 @@ export function commitEditableProductCell(
   const digits = currencyDigits(row.currency);
   const scale = 10 ** digits;
 
-  // Empty string or "default" resets overrides/formulas on that column
   if (trimmed.length === 0 || trimmed.toLowerCase() === "default") {
     const changes: CostsSheetCellChange[] = [
       ...changesForProductFormula(overview, row.productId, column, null),
@@ -310,7 +308,6 @@ export function commitEditableProductCell(
     return { ok: true, changes };
   }
 
-  // Excel-style `=...` formula
   if (isFormulaExpression(trimmed)) {
     const ctx = buildRowFormulaContext(
       row,
@@ -376,7 +373,6 @@ export function commitEditableProductCell(
     return { ok: true, changes };
   }
 
-  // Plain numeric value
   const numeric = Number(trimmed);
   if (!Number.isFinite(numeric)) {
     return {
@@ -775,7 +771,6 @@ export function CostsFormulaBar(props: {
               className="costs-fx-var-chip"
               disabled={!canEdit || isReadOnlyBarColumn}
               onMouseDown={(event) => {
-                // Prevent blurring the fx input when clicking a variable token
                 event.preventDefault();
                 handleInsertToken(item.token);
               }}

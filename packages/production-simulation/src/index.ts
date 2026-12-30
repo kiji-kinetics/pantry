@@ -1,9 +1,3 @@
-/**
- * The production simulation engine's contracts: logical time, identities,
- * compiled scenarios and their admission, persistent run state, accepted
- * events and their order, commands, physics exchange and the saved-run format.
- * It imports no recipe, view, native runtime or storage.
- */
 export * from "./result.ts";
 export * from "./time.ts";
 export * from "./identity.ts";

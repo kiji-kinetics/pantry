@@ -114,7 +114,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
   const [closedPermissionRequest, setClosedPermissionRequest] = React.useState<
     string | null
   >(null);
-  // A request opened from the waiting list, not from a link.
   const [reviewedRequest, setReviewedRequest] = React.useState<string | null>(
     null,
   );
@@ -514,7 +513,6 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
   );
 }
 
-/** Read the waiting requests and the Access view again after a decision. */
 function afterPermissionDecision(
   props: AccessRouteProps,
   revision: React.MutableRefObject<number>,
@@ -771,11 +769,6 @@ async function submitGrantDialog(
     closeGrantDialog(setOpen, trigger, setInitialFileProvider);
 }
 
-/**
- * The grant form in a system's drawer: the system's own actions, its account
- * fixed, and the file choice for a file store. A grant starts the form again,
- * because the new view revision gives the form a new key.
- */
 function renderSystemGrantForm(
   props: AccessRouteProps,
   revision: React.MutableRefObject<number>,
@@ -859,12 +852,6 @@ function recipientGrants(
   return recipient.grants;
 }
 
-/**
- * Grants a level: its actions one at a time, as the mailbox setup does. Each
- * grant names the revision that the view had after the grant before it. A
- * refusal stops the run; the grants before it stay, and the message says
- * how many there are.
- */
 async function createGrants(
   props: AccessRouteProps,
   revision: React.MutableRefObject<number>,
@@ -917,7 +904,6 @@ async function createGrants(
   );
 }
 
-/** A connected account's system key is the refId of its option. */
 function findIntegration(
   integrations: readonly AccessControlOption[],
   systemKey: string,
@@ -1407,7 +1393,6 @@ async function selectCapabilityResources(
   setResources([]);
   if (capability === null || capability.definition.target === "file_resource")
     return;
-  // A drawer fixes the account: its resources are the choices.
   if (
     integration !== null &&
     capability.definition.target === "provider_resource"
@@ -1573,10 +1558,6 @@ function findCapabilityView(
   return null;
 }
 
-/**
- * Opens the grant dialog for one system, or for any system when none is
- * given. A file account starts in the focused read-only file setup.
- */
 function fileSetupProvider(
   view: AccessControlView,
   system: AccessSystem | null,
@@ -1589,7 +1570,6 @@ function fileSetupProvider(
     : null;
 }
 
-/** The dialog offers one system's actions when it opens from that system. */
 function grantCapabilities(
   view: AccessControlView,
   system: AccessSystem | null,
@@ -1788,13 +1768,11 @@ function mutationMessage(state: MutationState): string {
   }
 }
 
-/** The held answer that a Slack notice links to, if any. */
 function readHeldOutputId(search: string): string | null {
   const value = new URLSearchParams(search).get("heldOutput");
   return value !== null && /^[0-9a-f]{32}$/u.test(value) ? value : null;
 }
 
-/** The request that a Slack permission notice links to, if any. */
 function readPermissionRequestId(search: string): string | null {
   const value = new URLSearchParams(search).get("permissionRequest");
   return value !== null && /^[0-9a-f]{32}$/u.test(value) ? value : null;

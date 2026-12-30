@@ -22,17 +22,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./board-style-panel.css";
 
-/**
- * A board's style tokens (Plan 40B phase 5): a preset, four colours, the
- * fonts of headings and text, and the type scale. Every board, screen and
- * preview reads the same tokens. A token that is not set keeps the default.
- *
- * Without the design tools the panel shows the presets, the two fonts and
- * three text sizes. The design tools add the exact colours with their
- * contrast, the type scale and the item rows. A contrast that is hard to
- * read shows in both.
- */
-
 const MESSAGES = defineMessages({
   en: {
     menuStyle: "Menu style",
@@ -40,7 +29,6 @@ const MESSAGES = defineMessages({
     useDefault: "Use the default",
     presets: "Presets",
     colours: "Colours",
-    /** The colour tokens, in the order of the panel. */
     colors: {
       background: "Background",
       surface: "Cards",
@@ -53,7 +41,6 @@ const MESSAGES = defineMessages({
     hardToRead: (ratio: number) =>
       `Hard to read from across the shop. Use at least ${ratio} : 1.`,
     headings: "Headings",
-    /** The body text: its font, and its step of the type scale. */
     body: "Text",
     fonts: {
       serif: "Serif",
@@ -62,7 +49,6 @@ const MESSAGES = defineMessages({
       mono: "Monospace",
     } satisfies Record<MenuBoardFontFamily, string>,
     textSize: "Text size",
-    /** The three text sizes of the simple panel. */
     textSizes: { small: "Small", medium: "Medium", large: "Large" },
     scale: "Scale",
     ratios: {
@@ -137,14 +123,12 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The three text sizes of the simple panel, as the base of the type scale. */
 const TEXT_SIZES: readonly Readonly<{ name: keyof Messages["textSizes"]; base: number; upTo: number }>[] = [
   { name: "small", base: 16, upTo: 16 },
   { name: "medium", base: 18, upTo: 20 },
   { name: "large", base: 22, upTo: Number.POSITIVE_INFINITY },
 ];
 
-/** The steps of the type scale that the design tools list, with their names. */
 const SCALE_STEPS: readonly Readonly<{ step: number; name: keyof Messages["steps"] | "body" }>[] = [
   { step: 7, name: "display" },
   { step: 6, name: "menuTitle" },
@@ -321,7 +305,6 @@ function ContrastLine(props: Readonly<{ label: string; ratio: number; always: bo
   </p>;
 }
 
-/** The preset that the board shows: a token that the board does not set has its default value. */
 function presetOf(style: MenuBoardStyle): string | null {
   for (const [key, preset] of Object.entries(MENU_BOARD_STYLE_PRESETS))
     if ((Object.keys(preset.style) as (keyof typeof preset.style)[]).every((token) => (style[token] ?? DEFAULTS[token]) === preset.style[token])) return key;

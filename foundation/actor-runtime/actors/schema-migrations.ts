@@ -1,10 +1,6 @@
 import type { CountRow } from "./sql-rows";
 import { errorMessage } from "@kiji-kinetics/std";
 
-/**
- * How a step may change the row count of a preserved table. A preserved table
- * that a step does not name keeps its row count exactly.
- */
 type RowCountChange = "may_grow" | "may_shrink";
 
 type SchemaMigrationStep = {
@@ -14,28 +10,16 @@ type SchemaMigrationStep = {
   rowCountChanges?: Readonly<Record<string, RowCountChange>>;
 };
 
-/**
- * One schema migration path for an actor's SQLite state (Refactor 10, step 2).
- * A new actor applies `baseline`, then each step. An actor at a stored version
- * at or above the baseline applies only the steps above it. An actor at a
- * stored version below the baseline holds a retired shape and cannot start.
- */
 export type SchemaMigrationPlan = {
   key: string;
   currentVersion: number;
   preservedTables: readonly string[];
-  /** The whole schema of `baseline.version`, created on empty storage. */
   baseline: SchemaMigrationStep;
-  /** The steps after the baseline: baseline.version + 1, + 2, and so on. */
   steps: readonly SchemaMigrationStep[];
 };
 
 export type SchemaTransaction = <Value>(operation: () => Value) => Value;
 
-/**
- * The transaction of an Actor's schema steps: the one of the storage, or the
- * one of its SQL handle when the storage has none.
- */
 export function schemaTransaction(
   storage: DurableObjectStorage,
   sql: SqlStorage,
@@ -142,10 +126,6 @@ function tableHasColumn(
   return false;
 }
 
-/**
- * Adds a column to a table from before the column. A table that has it
- * changes nothing, so a start of the Actor writes nothing.
- */
 export function addMissingColumn(
   sql: SqlStorage,
   table: string,

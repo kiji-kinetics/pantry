@@ -8,22 +8,13 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import type { BakesText } from "./bakes-messages";
 
-/*
- * The words of the bake plan (Plan 106 phase 2) in the Portal's language,
- * from the structured fields of the plan. The plan's `reasonText` is English
- * for the receipt and the agent; the page words each reason itself.
- */
-
 type PlanText = BakesText["plan"];
 
-/** The same weekdays with sales that the rule needs (`FEWEST_DAYS` of bake-plan.ts). */
 const FEWEST_DAYS = 3;
 
-/** 1 November 2026 is a Sunday: weekday 0. */
 const A_SUNDAY = Date.UTC(2026, 10, 1);
 const DAY_MS = 86_400_000;
 
-/** The name of a weekday, 0 for Sunday: "Saturday", "土曜日". */
 export function weekdayName(weekday: number): string {
   return new Intl.DateTimeFormat(portalLocale(), {
     weekday: "long",
@@ -31,10 +22,6 @@ export function weekdayName(weekday: number): string {
   }).format(A_SUNDAY + weekday * DAY_MS);
 }
 
-/**
- * A local date `YYYY-MM-DD` in words: `long` is "Saturday, December 7",
- * `short` is "Dec 7".
- */
 export function dateWords(date: string, style: "long" | "short"): string {
   return new Intl.DateTimeFormat(portalLocale(), {
     ...(style === "long"
@@ -45,12 +32,10 @@ export function dateWords(date: string, style: "long" | "short"): string {
   }).format(Date.parse(`${date}T12:00:00Z`));
 }
 
-/** The local date of today on this screen, `YYYY-MM-DD`. */
 export function localToday(): string {
   return new Intl.DateTimeFormat("en-CA").format(Date.now());
 }
 
-/** `HH:MM` of a minute from 00:00. */
 export function clockOfMinute(minute: number): string {
   const whole = ((minute % 1440) + 1440) % 1440;
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(
@@ -58,14 +43,12 @@ export function clockOfMinute(minute: number): string {
   ).padStart(2, "0")}`;
 }
 
-/** "A, B and C" in the Portal's language. */
 export function listWords(items: readonly string[]): string {
   return new Intl.ListFormat(portalLocale(), { type: "conjunction" }).format(
     items,
   );
 }
 
-/** The level, or the level → the suggested level or price. */
 export function changeWords(row: BakePlanRow): string {
   const suggestion = row.suggestion;
   if (suggestion === null) return String(row.levelPieces);
@@ -78,7 +61,6 @@ export function changeWords(row: BakePlanRow): string {
   )}`;
 }
 
-/** The last same weekdays of a product as one short line. */
 export function stateWords(
   state: BakePlanRow["state"],
   text: PlanText,
@@ -99,7 +81,6 @@ export function stateWords(
   }
 }
 
-/** One reason of a suggestion; `weekday` names the day of the plan. */
 export function reasonWords(
   reason: BakePlanReason,
   weekday: string,
@@ -147,7 +128,6 @@ export function reasonWords(
   }
 }
 
-/** The two values of a step: pieces, or a price in money. */
 function stepValues(
   step: BakePlanPaidOff,
   currency: string,
@@ -160,10 +140,6 @@ function stepValues(
     : [String(step.fromValue), String(step.toValue)];
 }
 
-/**
- * D7, the line below the list: the newest accepted step, what its newest
- * day earned, and the sum of every step since the first one.
- */
 export function paidOffLine(
   latest: BakePlanPaidOff,
   total: Readonly<{ since: string | null; gainMinor: number }>,
@@ -204,7 +180,6 @@ export function paidOffLine(
   return text.sentences(lines);
 }
 
-/** D7, one line of the drawer for each accepted step of a product. */
 export function stepLine(
   step: BakePlanPaidOff,
   currency: string,

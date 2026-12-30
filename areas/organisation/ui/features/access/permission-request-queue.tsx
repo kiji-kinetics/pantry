@@ -1,9 +1,3 @@
-/**
- * The permission requests that wait for an owner or admin. Each row names
- * who asked, where and for what; Review opens the same Allow prompt that the
- * request's own link opens. A member who cannot decide sees their own
- * requests and who must decide them.
- */
 import React from "react";
 import { KeyRound, MessageSquareWarning } from "lucide-react";
 import type {
@@ -57,7 +51,6 @@ export function PermissionRequestQueue(props: Props): React.ReactNode {
   );
 }
 
-/** One row for each waiting request; Review opens its Allow prompt. */
 export function PermissionRequestRows(
   props: Readonly<{
     list: AgentPermissionRequestList;
@@ -69,7 +62,6 @@ export function PermissionRequestRows(
   const messages = useMessages(ACCESS_MESSAGES);
   const language = useLanguage();
   const words = messages.queue;
-  // The server words the names of the capabilities (`CAPABILITY_TEXTS`).
   const capabilityName = (label: string): string =>
     CAPABILITY_TEXTS.in(language, label);
   return (

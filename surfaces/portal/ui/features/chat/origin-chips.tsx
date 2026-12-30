@@ -19,11 +19,6 @@ const ORIGIN_MESSAGES = defineMessages({
 
 const PAGES = Object.keys(PORTAL_PAGE_LABELS) as PortalPage[];
 
-/**
- * The title of a page in the Portal's language. A chat keeps the English
- * title that it was sent with, so the page is found by that title. Other
- * text stays as it is.
- */
 export function pageTitleIn(title: string, language: Language): string {
   if (language === "en") return title;
   const page = PAGES.find(
@@ -43,12 +38,10 @@ function originParts(
   ];
 }
 
-/** "Kitchen › Costs & margins", with the record when there is one. */
 function chatOriginLabel(origin: ChatOrigin, language: Language): string {
   return originParts(origin, language).join(" › ");
 }
 
-/** Where the chat started, as one muted line in a chat list row (Plan 87). */
 export function ChatOriginLine({
   origin,
 }: {

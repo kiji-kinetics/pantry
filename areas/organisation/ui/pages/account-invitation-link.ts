@@ -1,4 +1,3 @@
-/** The Portal link that opens an account invitation. The token stays in the hash. */
 export function accountInvitationHref(
   organisationId: string,
   invitationId: string,

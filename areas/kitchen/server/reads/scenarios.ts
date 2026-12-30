@@ -19,7 +19,6 @@ import {
 } from "../scenarios/customer-scenarios";
 
 const SCENARIOS = 40;
-/** Each version is a read of its stored document. */
 const VERSIONS = 12;
 const STAFF = 24;
 const PRODUCTS = 32;
@@ -35,10 +34,8 @@ const DEMAND = oneOf([
   "weekday_curve",
   "production_plan",
 ]);
-/** Money in the minor unit of the currency. */
 const MINOR = Type.Integer();
 
-/** The scenarios that people saved in the simulator of the kitchen. */
 export const kitchenScenariosRead = defineRead({
   id: "kitchen_scenarios.read",
   title: { en: "Saved simulations", ja: "保存したシミュレーション" },
@@ -90,7 +87,6 @@ export const kitchenScenariosRead = defineRead({
   },
 });
 
-/** One saved scenario and its versions. */
 export const kitchenScenarioRead = defineRead({
   id: "kitchen_scenario.read",
   title: { en: "One saved simulation", ja: "シミュレーションの内容" },
@@ -114,7 +110,6 @@ export const kitchenScenarioRead = defineRead({
     layoutId: RECORD_ID,
     demand: DEMAND,
     version: Type.Integer(),
-    /** Minutes after midnight in the shop. */
     startMinute: Type.Integer(),
     lengthMinutes: Type.Integer(),
     staff: Type.Object(
@@ -229,7 +224,6 @@ export const kitchenScenarioRead = defineRead({
   },
 });
 
-/** What one scenario would cost, from a run of the simulator. */
 export const kitchenScenarioCostsRead = defineRead({
   id: "kitchen_scenario_costs.read",
   title: { en: "Costs of a simulation", ja: "シミュレーションの費用" },

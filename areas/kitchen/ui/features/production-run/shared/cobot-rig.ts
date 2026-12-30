@@ -12,13 +12,11 @@ import {
 } from "@kiji-kinetics/production-simulation/kinematics/fr10";
 import { enableSceneShadows, lerpVec3 } from "../appliance-sample-three";
 
-/** One revolute joint of the FR10 visual. */
 export type Fr10Pivot = Readonly<{
   object: THREE.Object3D;
   axis: THREE.Vector3;
 }>;
 
-/** The FR10 arm of a scene on its base: an inverse solver and a forward chain. */
 type Fr10Arm = Readonly<{
   solve(tool: Vec3, wristPitch?: number): JointVector;
   forward(
@@ -26,7 +24,6 @@ type Fr10Arm = Readonly<{
   ): Readonly<{ joints: JointVector; gripper: Pose7 }>;
 }>;
 
-/** Full 6-DOF FR10 arm on a base using exact `fr10PoseIk` and `fr10ToolKinematics`. */
 type Fr10PoseArm = Readonly<{
   solve(tool: Vec3, yaw?: number, pitch?: number, roll?: number): JointVector;
   forward(
@@ -34,7 +31,6 @@ type Fr10PoseArm = Readonly<{
   ): Readonly<{ joints: JointVector; gripper: Pose7 }>;
 }>;
 
-/** The FR10 arm on a base; horizontal wrist IK and exact tool chain by default. */
 export function fr10Arm(
   base: Vec3,
   solve: (base: Vec3) => Fr10Arm["solve"] = fr10WristIk,
@@ -45,7 +41,6 @@ export function fr10Arm(
   return { forward: forward(fr10Links(base)), solve: solve(base) };
 }
 
-/** Exact 6-DOF FR10 arm mounted flush on `wrist3_link` with `tipOffsetM` along gripper `+X`. */
 export function fr10PoseArm(base: Vec3, tipOffsetM = 0.082): Fr10PoseArm {
   return {
     forward: fr10ToolKinematics(fr10Links(base)),
@@ -53,7 +48,6 @@ export function fr10PoseArm(base: Vec3, tipOffsetM = 0.082): Fr10PoseArm {
   };
 }
 
-/** The cobot pose of a recipe sample. */
 type CobotPose = Readonly<{
   toolZUp: Vec3;
   wristPitchRad: number;
@@ -62,7 +56,6 @@ type CobotPose = Readonly<{
   wristRollRad?: number;
 }>;
 
-/** The cobot pose between two samples. */
 export function lerpCobot<Cobot extends CobotPose>(
   a: Cobot,
   b: Cobot,
@@ -83,10 +76,6 @@ export function lerpCobot<Cobot extends CobotPose>(
   };
 }
 
-/**
- * The joints of an FR10 visual in chain order. A joint that the visual lacks
- * throws, or is left out when `skipMissing`.
- */
 export function fr10Pivots(
   visual: THREE.Object3D,
   skipMissing = false,
@@ -105,7 +94,6 @@ export function fr10Pivots(
   return pivots;
 }
 
-/** Mounts the Y-up FR10 visual in a Z-up robot root and returns its joints. */
 export function mountFr10Visual(
   robot: THREE.Object3D,
   visual: THREE.Object3D,
@@ -117,7 +105,6 @@ export function mountFr10Visual(
   return pivots;
 }
 
-/** Applies a 6-DOF joint vector directly to the FR10 visual and gripper mount. */
 function poseFr10Joints(
   arm: Pick<Fr10Arm, "forward">,
   pivots: readonly Fr10Pivot[],
@@ -140,7 +127,6 @@ function poseFr10Joints(
   );
 }
 
-/** Turns the arm toward the tool target and places the gripper mount. */
 export function reachFr10(
   arm: Fr10Arm,
   pivots: readonly Fr10Pivot[],
@@ -151,7 +137,6 @@ export function reachFr10(
   poseFr10Joints(arm, pivots, gripper, arm.solve(tool, wristPitch));
 }
 
-/** Solves exact 6-DOF pose IK and places the FR10 visual and flush gripper mount. */
 export function reachFr10Pose(
   arm: Fr10PoseArm,
   pivots: readonly Fr10Pivot[],
@@ -172,7 +157,6 @@ export function reachFr10Pose(
   );
 }
 
-/** Opens the parallel fingers: each sits 14 mm off the axis plus the opening. */
 export function openFr10Fingers(
   leftFinger: THREE.Object3D,
   rightFinger: THREE.Object3D,
@@ -182,10 +166,6 @@ export function openFr10Fingers(
   rightFinger.position.set(0, -0.014 - openingM, 0);
 }
 
-/**
- * The padded parallel gripper of the patisserie scenes: a palm, two finger
- * bars at `barX` and two teal pads `padY` inside them.
- */
 export function buildPaddedGripper(
   gripper: THREE.Object3D,
   leftFinger: THREE.Object3D,

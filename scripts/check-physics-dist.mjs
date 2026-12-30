@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-// Checks that a Portal build holds each Kitchen physics bundle that a manifest
-// names, with the bytes of its hash (Refactor 16, step 9B). A production
-// upload without them ships a Portal with no engine, and no saved run can
-// resume, so scripts/run-worker.mjs refuses it.
-//
-// The bundles that the build must hold:
-// - the pins: the runtime bundle of browser-physics-asset.ts, the runtime
-//   bundles of its retained appliance builds, and the execution bundle of
-//   execution-manifest.generated.ts;
-// - each bundle folder in apps/portal/public/bakery-physics (the files in
-//   git and the fetched files), and each folder or file under it that
-//   repo-binaries.json names (the files in R2);
-// - the runtime bundle that each of those execution bundles names.
-// A runtime bundle's id is the SHA-256 of its descriptor, and the descriptor
-// gives the SHA-256 of each file. An execution manifest gives the SHA-256 of
-// its engine and of its runtime's files. A visual is named by its SHA-256.
-//
-// Usage: node scripts/check-physics-dist.mjs [--binaries <repo-binaries.json>] <Portal dist>
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -35,7 +17,6 @@ const folders = (path) =>
         .map((entry) => entry.name)
     : [];
 
-/** The problems of the Kitchen physics files of a Portal build; none when it can ship. */
 export async function physicsDistProblems(
   dist,
   { binaries = join(root, "repo-binaries.json") } = {},
@@ -57,7 +38,6 @@ export async function physicsDistProblems(
     ).href
   );
   const problems = [];
-  // Each expected file (path under dist) with its SHA-256, and who names it.
   const expected = new Map();
   const expect = (path, sha, byteLength, source) => {
     const known = expected.get(path);
@@ -68,7 +48,7 @@ export async function physicsDistProblems(
     else if (known === undefined)
       expected.set(path, { sha256: sha, byteLength, source });
   };
-  const runtimes = new Map(); // id -> who names it
+  const runtimes = new Map();
   const executions = new Map();
   const name = (map, id, source) => {
     if (!map.has(id)) map.set(id, source);

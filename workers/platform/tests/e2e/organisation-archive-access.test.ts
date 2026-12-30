@@ -23,10 +23,6 @@ declare module "vitest" {
   }
 }
 
-// Plan 95 step 1, journey J2. Pantry decides access from its own records. An
-// archive stops the work of the Organisation, but its owner can still read
-// the archived Organisation and restore it: the access check of Pantry keeps
-// an archived Organisation eligible until its purge.
 it(
   "stops Slack work after an archive and keeps the owner's read and restore",
   archiveJourney,
@@ -39,7 +35,6 @@ async function archiveJourney(context: TestContext): Promise<void> {
   const slack = slackSimulator();
   network.use(model.handler, slack.handler);
 
-  // Before the archive, a mention opens a Case and gets an answer.
   const before = await mention("EvArchive_BEFORE", ROOT_TS);
   expect(before).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
@@ -48,16 +43,13 @@ async function archiveJourney(context: TestContext): Promise<void> {
   const archived = await lifecycleCommand(ORGANISATION_ID, ownerSession, "archive");
   expect(archived.status, await archived.clone().text()).toBe(200);
 
-  // Denied: a mention during the archive starts no turn.
   const during = await mention("EvArchive_DURING", "1787500300.000001");
   expect(during.status).toBe(200);
   expect(during.durableMode).not.toBe("case_accepted");
-  // The owner still reads the archived Organisation.
   const archivedRead = await readOrganisation(ownerSession);
   expect(archivedRead.status).toBe(200);
   expect(archivedRead.text).toContain('"archived"');
 
-  // The owner restores it, and reads it again.
   const restored = await lifecycleCommand(ORGANISATION_ID, ownerSession, "restore");
   expect(restored.status, await restored.clone().text()).toBe(200);
   const restoredRead = await readOrganisation(ownerSession);
@@ -70,7 +62,6 @@ async function archiveJourney(context: TestContext): Promise<void> {
     .first<string>("lifecycle");
   expect(lifecycle).not.toBe("archived");
 
-  // The mention during the archive added no turn and no answer.
   expect(model.requests).toBe(1);
   expect(slack.visibleMessageCount()).toBe(1);
   context.task.meta.organisationArchiveAccess = {

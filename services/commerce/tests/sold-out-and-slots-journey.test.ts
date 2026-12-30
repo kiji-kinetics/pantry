@@ -1,11 +1,3 @@
-// Plan 40B phase 3: staff control what a shop sells today and when a menu
-// serves. A latte that staff mark as sold out leaves sale while its stock count
-// stays the same, a cart that already holds it is refused, and it returns by
-// itself at the shop's midnight, or sooner when staff clear the mark. A menu
-// with repeating time slots serves only in them on the shop's clock, and a
-// buyer who waits until the slot ends is refused. Set
-// SOLD_OUT_SLOTS_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -33,7 +25,6 @@ const LATTE = {
   modifierOptionIds: [],
   quantity: 1,
 };
-// Friday 14 August 2026, 19:00 in Tokyo. The next midnight there is at 15:00Z.
 const TOKYO_MIDNIGHT = Date.parse("2026-08-14T15:00:00.000Z");
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri"] as const;
 
@@ -85,7 +76,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
     expect(await latteAvailability()).toBe("available");
     const stockBefore = await latteStock(admin);
 
-    // Ana filled her cart. Then the milk ran out, and staff mark the latte.
     const ana = await Buyer.start(buyer, "ana_waits");
     await ana.fillCart([LATTE]);
     const markCommand = {
@@ -107,7 +97,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
         until: new Date(TOKYO_MIDNIGHT).toISOString(),
       },
     ]);
-    // The mark says nothing about the shelf.
     expect(await latteStock(admin)).toEqual(stockBefore);
 
     const refusedCart = await ana.buyCart().then(
@@ -120,12 +109,10 @@ async function soldOutAndSlotsJourney(): Promise<void> {
     ).tryQuote([LATTE]);
     expect(refusedNewBuyer.kind).toBe("refused");
 
-    // A lost acknowledgement sends the same command again. It applies once.
     const replayed = await required(admin.markSoldOut(markCommand));
     expect(replayed.outcome).toBe("replayed");
     expect((await marks())[0]?.revision).toBe(1);
 
-    // Staff refuse what they cannot mean.
     const refusedZone = await mark(LATTE_VARIANT, {
       kind: "today",
       timeZone: "Mars/Olympus",
@@ -143,7 +130,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
       error: { code: "resource_not_found" },
     });
 
-    // One minute before midnight it is still sold out; at midnight it returns.
     clock = TOKYO_MIDNIGHT - 60_000;
     expect(await latteAvailability()).toBe("unavailable");
     clock = TOKYO_MIDNIGHT;
@@ -154,20 +140,17 @@ async function soldOutAndSlotsJourney(): Promise<void> {
     ).buyLines([LATTE]);
     expect(paidNextDay.length).toBeGreaterThan(0);
 
-    // A new delivery came early: staff clear the mark the same day.
     await mark(LATTE_VARIANT, { kind: "today", timeZone: "Asia/Tokyo" });
     expect(await latteAvailability()).toBe("unavailable");
     await mark(LATTE_VARIANT, { kind: "cleared" });
     expect(await latteAvailability()).toBe("available");
 
-    // A day of 25 hours: New York's clock falls back on 1 November 2026.
     clock = Date.parse("2026-11-01T05:00:00.000Z");
     await mark(LATTE_VARIANT, { kind: "today", timeZone: "America/New_York" });
     const fallBackUntil = (await marks())[0]?.until;
     expect(fallBackUntil).toBe("2026-11-02T05:00:00.000Z");
     await mark(LATTE_VARIANT, { kind: "cleared" });
 
-    // Slots that make no sense stay off the menu.
     const refusedOvernight = await publishSlots({
       kind: "schedule",
       timeZone: "Asia/Tokyo",
@@ -187,8 +170,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
       error: { field: "menu.validity" },
     });
 
-    // A morning on weekdays, a shorter morning at the weekend, and the evening
-    // on Fridays. Monday 2 November 2026 in Tokyo.
     clock = Date.parse("2026-11-02T00:00:00.000Z");
     expect(
       await publishSlots({
@@ -235,7 +216,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
       "Saturday 10:00": false,
     });
 
-    // Dee buys in the morning slot. Eri fills her cart and waits too long.
     clock = Date.parse("2026-11-09T01:00:00.000Z");
     const paidInSlot = await (
       await Buyer.start(buyer, "dee_morning")
@@ -254,7 +234,6 @@ async function soldOutAndSlotsJourney(): Promise<void> {
     ).tryQuote([LATTE]);
     expect(refusedOutOfSlot.kind).toBe("refused");
 
-    // A sold-out mark and a slot work together: the slot opens without it.
     clock = Date.parse("2026-11-09T23:00:00.000Z");
     expect(await latteAvailability()).toBe("available");
 

@@ -1,7 +1,3 @@
-// Plan 170: the full-screen checkout page and the order page, in Chromium and
-// WebKit. A guest picks a financier up, and another sends a gift box to a
-// home in Tokyo. A third orders on the shop's tablet. Both pages keep the steps on the left and the order on the
-// right; on a phone the order is a bar that opens.
 import { expect, it } from "vitest";
 import { DEFAULT_CHECKOUT_DESIGN } from "@kiji-kinetics/commerce-client";
 
@@ -45,7 +41,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "checkout-details-390");
 
-      // The button needs an email. The order opens from its bar.
       await page.getByRole("button", { name: "Continue to payment" }).click();
       await page.getByText("Enter an email address.").waitFor();
       expect(await page.evaluate(() => document.activeElement?.id)).toBe(
@@ -57,7 +52,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       expect(await line.isVisible()).toBe(true);
       await page.getByRole("button", { name: /^Hide order/u }).click();
 
-      // The browser's Back is the way to the menu, and the basket stays.
       await page.evaluate(() => history.back());
       await page
         .getByRole("button", { name: "Add one Taro financier" })
@@ -70,8 +64,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "checkout-payment-390");
 
-      // Her address is wrong. A checkout keeps its contact, so she starts a
-      // new one with the same basket.
       await page.getByRole("button", { name: "Change: Contact" }).click();
       await page.getByRole("button", { name: "Change: Email" }).click();
       await email.fill("aya@example.test");
@@ -84,7 +76,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       const { orders } = await sales(cafe);
       expect(orders.length).toBe(1);
 
-      // Her laptop knows the link only: it shows the lines, not her email.
       const link = page.url();
       const laptop = await openShop(browser(), { cafe });
       try {
@@ -133,7 +124,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "order-page-kiosk");
 
-      // The next buyer starts with an empty basket and an empty form.
       await clear.click();
       await page.getByRole("button", { name: "Yes, clear the screen" }).click();
       await page
@@ -182,8 +172,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       pictures: 0,
     };
     try {
-      // The Portal shows the shop's page in a frame, with a design that no
-      // profile has yet. The page makes no cart and no checkout.
       await page.evaluate(
         ({ address, design }) =>
           new Promise<void>((resolve) => {
@@ -227,8 +215,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       );
       await picture(page, engine, "checkout-preview");
 
-      // The owner offers a gift. Nobody can type in the preview, so it shows
-      // the fields of a gift with a card and a noshi that are filled in.
       await page.evaluate(
         (design) =>
           document
@@ -258,7 +244,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
         shop.calls.filter(({ path }) => /cart|checkout/u.test(path)),
       ).toEqual([]);
 
-      // The owner publishes it, and the live page has it.
       for (const storefront of [STOREFRONT, PARCEL_SHOP]) {
         const { presentationPolicy } = (
           await required(
@@ -276,7 +261,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
         );
         expect(activated?.status).toBe(200);
       }
-      // A guest's session comes from a snapshot that Commerce keeps for 5 s.
       await page.waitForTimeout(5_200);
       await openStorefront(shop);
       await page
@@ -287,7 +271,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       expect(await look(page)).toEqual(designed);
       await picture(page, engine, "checkout-designed");
 
-      // This shop stops an address that does not agree with its code.
       await shipToTokyo(page, "hana@example.test", "錦糸1-2-3");
       await page.getByRole("button", { name: "Continue to payment" }).click();
       await page.getByText("do not agree").waitFor();
@@ -356,7 +339,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.getByRole("button", { name: "Checkout" }).click();
       await page.locator("#cafeEmail").fill("rin@example.test");
 
-      // A wrong code: the engine says so at the next step, and it goes away.
       await code.fill("no");
       await apply.click();
       await page.getByText("A code has 3 to 40 letters").waitFor();
@@ -367,7 +349,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.getByText("We do not know the code WINTER.").waitFor();
       await picture(page, engine, "checkout-code-refused-390");
 
-      // At the payment, a code prices the order again, and so does its end.
       await toPayment(page);
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       const full = await total.textContent();
@@ -388,7 +369,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await apply.click();
       await shows("¥495");
 
-      // A reload keeps the code. The buyer pays the lower price.
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       await page.reload();
       await remove.first().waitFor();
@@ -454,7 +434,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await schedule(0, 1);
       await openStorefront(shop);
 
-      // She sees the first delivery. A date opens the times of the carrier.
       await orderTo("hana@example.test");
       await page.getByText(/^The parcel arrives by /u).waitFor();
       expect(await slot.count()).toBe(0);
@@ -469,15 +448,12 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "checkout-date-390");
 
-      // The payment shows the date, also after a reload.
       await toPayment(page);
       await page.getByText(`${first.text} 14:00–16:00`).waitFor();
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       await page.reload();
       await page.getByText(`${first.text} 14:00–16:00`).waitFor();
 
-      // The shop now needs a week, so that date is gone. She learns it at the
-      // next step and takes a later one.
       await schedule(1, 7);
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Change: Delivery date" }).click();
@@ -490,7 +466,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await slot.selectOption("morning");
       await schedule(2, 14);
       await page.getByRole("button", { name: "Continue to payment" }).click();
-      // The page shows her the reason, not the top of the long form.
       const reason = page.getByText("We cannot deliver on that date now.");
       await reason.waitFor();
       const at = await reason.boundingBox();
@@ -511,7 +486,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.getByText(`${last.text} Morning`).waitFor();
       await picture(page, engine, "order-page-date-390");
 
-      // That ship day has its one parcel, so the next buyer cannot take it.
       await page.setViewportSize({ width: 1280, height: 860 });
       await orderTo("ken@example.test");
       await page.locator(".language-select select").selectOption("ja");
@@ -526,7 +500,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await date.scrollIntoViewIfNeeded();
       await picture(page, engine, "checkout-date-1280");
 
-      // A parcel to Singapore takes no date.
       await page.locator("#shippingCountry").selectOption("SG");
       await date.waitFor({ state: "detached" });
       expectClean(shop);
@@ -553,8 +526,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.locator("#shippingCountry").selectOption("JP");
       await page.locator("#shippingEmail").fill("hana@example.test");
       await page.locator("#recipientName").fill("佐藤 花");
-      // The list of postal codes does not have the first code. The next one
-      // fills the prefecture, the city and the town.
       const next = page.getByRole("button", { name: "お支払いへ進む" });
       const street = page.locator("#addressLine1");
       await page.locator("#postalCode").fill("131-0099");
@@ -574,7 +545,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.getByText("番地を入力してください").waitFor();
       await picture(page, engine, "checkout-shipping");
 
-      // One wrong letter in the town: the page suggests the right one.
       await street.fill("押下  1-1-2");
       await next.click();
       const suggested = page.getByRole("button", { name: "候補の住所を使う" });
@@ -584,8 +554,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await heading(page, "お支払い");
       await page.getByText("押上 1-1-2").waitFor();
 
-      // She sends it to another town and is sure of her address: the page
-      // warns, and does not stop her.
       await page.getByRole("button", { name: "お届け先を変更" }).click();
       await street.fill("錦糸1-2-3");
       await next.click();

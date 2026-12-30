@@ -292,7 +292,6 @@ const ACCEPTED_EVENT_SCHEMAS: Readonly<Record<DomainEvent["kind"], TSchema>> = {
   }),
 };
 
-// Only events that may hold a MaterialQuantity need Value.Decode to freeze quantities.
 const CODEC_EVENT_KINDS = new Set<string>([
   "waiting-changed",
   "lot-produced",

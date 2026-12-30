@@ -1,8 +1,3 @@
-// Where the workers and the customers stand in the room at one time of a shift
-// (Refactor 18, step 10, F48). The functions read the run and the orders; the
-// page gives the positions of its open floor plan through `RoomGeometry`, and
-// it writes the customer status in its own language.
-
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import type { ApplianceId, AppliancePose } from "./appliance-catalogue";
 import { plan61ASubstepAt } from "../recipes/bakery/plan-61a-substeps";
@@ -11,7 +6,6 @@ import type { VitrineCustomerOrder } from "../recipes/bakery/vitrine-types";
 
 type RoomPoint = readonly [number, number];
 
-/** A place to stand and the point to face from it. */
 type RoomStand = Readonly<{ point: RoomPoint; facingTarget: RoomPoint }>;
 
 type StorefrontPoints = Readonly<{
@@ -21,9 +15,7 @@ type StorefrontPoints = Readonly<{
   benchStand: RoomStand;
 }>;
 
-/** The positions of the open floor plan that the room states read. */
 export type RoomGeometry = Readonly<{
-  /** A point on the walk from `from` to `to`, at `u` from 0 to 1. */
   walk(from: RoomPoint, to: RoomPoint, u: number): RoomPoint;
   handoff(id: ApplianceId): RoomPoint;
   localHandoff(id: ApplianceId, lateralOffset: number): RoomStand;
@@ -35,7 +27,6 @@ export type RoomGeometry = Readonly<{
   storefront(): StorefrontPoints;
 }>;
 
-/** What a customer does; the page writes it as text. */
 export type CustomerStatus =
   | Readonly<{
       kind:
@@ -610,7 +601,6 @@ export function workerRoomStateAt(
   };
 }
 
-/** A worker on the walk from `from` to `to` at `u`, facing the way ahead. */
 function walkingState(
   room: RoomGeometry,
   from: RoomPoint,
@@ -632,7 +622,6 @@ function walkingState(
   };
 }
 
-/** A customer on the walk from the vitrine to the café bench. */
 function benchWalk(
   room: RoomGeometry,
   pts: StorefrontPoints,

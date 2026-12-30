@@ -1,7 +1,3 @@
-// The Worker the Brain browser journey runs against. Every /v1 request uses
-// production routing. The /test routes build the fixture and stand in for
-// what the journey cannot reach from a browser: a Gmail push, and the records
-// an Actor keeps in its own storage.
 import gateway, {
   ConnectorDO as ProductionConnectorDO,
   SessionDO as ProductionSessionDO,
@@ -77,11 +73,6 @@ const LIMITS: EmailIngressLimits = {
   debounce: { kind: "push_triggered", coalesceSeconds: 30 },
 };
 
-/**
- * The production Connector, with the two things a browser cannot do: deliver
- * a Gmail push whose coalescing delay has passed, and read the Actor's own
- * mail records.
- */
 export class ConnectorDO extends ProductionConnectorDO {
   async fixtureActivate(
     input: Readonly<{
@@ -99,7 +90,6 @@ export class ConnectorDO extends ProductionConnectorDO {
     });
   }
 
-  /** One push notification, evaluated on a clock past its coalescing delay. */
   async fixtureAdmit(
     hint: Readonly<{
       notificationId: string;
@@ -126,7 +116,6 @@ export class ConnectorDO extends ProductionConnectorDO {
       now: now + hint.delay,
       fetcher: fetch,
     });
-    // The admission ran on the later clock. Its turns are due on this one.
     sql.exec(
       "UPDATE connector_email_reply_turn SET available_at = 0 WHERE claimed_by IS NULL",
     );
@@ -165,7 +154,6 @@ export class ConnectorDO extends ProductionConnectorDO {
   }
 }
 
-/** The production Session, with a reader for what a mail turn recorded. */
 export class SessionDO extends ProductionSessionDO {
   async fixtureTurnMemory(
     lookup: Readonly<{
@@ -234,16 +222,9 @@ async function connectorOf(env: Env, fixture: Fixture) {
     now: Date.now(),
   });
   if (!connector.ok) throw new Error(connector.error.code);
-  // The namespace's class is the fixture Connector above.
   return connector.value as unknown as DurableObjectStub<ConnectorDO>;
 }
 
-/**
- * One organisation with an owner and a second administrator, a Gmail mailbox
- * that only the owner's role may read, an agent assigned to that mailbox, and
- * one supplier contact whose address is verified for it. Each control request
- * and each mailbox turn of the journey passes Pantry's real access check.
- */
 async function seed(env: Env) {
   const now = Date.now();
   const owner = await fixtureUser(env, "Owner");
@@ -293,7 +274,6 @@ async function seed(env: Env) {
     JSON.stringify(policy),
   );
 
-  // The mailbox. Only the owner's role holds its read grant.
   const handle = parseVaultHandle(
     `vault:${organisationId.toLowerCase()}:gmail:brain:oauth:g1`,
   );
@@ -392,7 +372,6 @@ async function seed(env: Env) {
   });
   if (!registered.ok) throw new Error(registered.error.code);
 
-  // The agent that answers the mailbox.
   const commands: AgentOperationCommand[] = [
     {
       kind: "create_area",
@@ -445,7 +424,6 @@ async function seed(env: Env) {
   });
   if (!assigned.ok) throw new Error(assigned.error.code);
 
-  // The merchant the supplier belongs to, and the supplier's verified address.
   const merchantId = `merchant_brain_${crypto.randomUUID()}`;
   const connectionId = `provider_connection_${crypto.randomUUID()}`;
   const merchantAccountId = `integration_${crypto.randomUUID()}`;
@@ -506,7 +484,6 @@ async function seed(env: Env) {
   });
   if (!verified.ok) throw new Error(verified.error.code);
 
-  // Mail processing for the mailbox, and leave to send its mail to the model.
   const published = await publishMailboxIngressPolicy({
     db: env.DB,
     organisationId,
@@ -556,7 +533,6 @@ async function seed(env: Env) {
   };
 }
 
-/** Gmail receives mail and pushes a notification. The Connector admits it. */
 async function arrive(env: Env, raw: unknown) {
   const body = raw as {
     historyId: number;
@@ -587,10 +563,6 @@ async function arrive(env: Env, raw: unknown) {
   return outcome;
 }
 
-/**
- * What the Connector and the providers hold, and, for one named turn, what
- * its Session recorded about Memory before it asked the model.
- */
 async function mailState(env: Env, query: URLSearchParams) {
   const fixture = await readFixture(env);
   const connector = await connectorOf(env, fixture);

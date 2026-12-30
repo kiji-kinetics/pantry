@@ -21,12 +21,6 @@ import { errorMessage } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { arrangeProductPhotos, productPhotos } from "../product-photo-changes";
 
-/**
- * The photos of a product in the order that buyers see (COM-05), as an
- * operation (FND-12). A new photo needs a screen: the product page adds it.
- */
-
-/** A product shows at most this many photos. */
 const PHOTOS = 50;
 
 const LABELS = {
@@ -35,7 +29,6 @@ const LABELS = {
   order: { en: "Order", ja: "並び順" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-/** A photo of the library that the product does not show yet. */
 const ADDED: Words = { en: "new", ja: "新規" };
 
 type Refusal =
@@ -51,10 +44,6 @@ type Outcome = Readonly<{
   replaced: string[];
 }>;
 
-/**
- * The order on a card, with no text: each photo by the place that it had
- * before, from 1, such as "2, 1, 3".
- */
 function placesText(
   before: readonly string[],
   after: readonly string[],
@@ -82,7 +71,6 @@ export const productPhotosArrange = defineOperation({
     {
       productId: RECORD_ID,
       mediaIds: Type.Array(RECORD_ID, { maxItems: PHOTOS }),
-      // The revision that a page read. Null: the photos of now.
       expectedPhotoRevision: orNull(Type.Integer({ minimum: 0 })),
     },
     { additionalProperties: false },
@@ -90,9 +78,7 @@ export const productPhotosArrange = defineOperation({
   outcome: Type.Object(
     {
       productId: RECORD_ID,
-      // False: the product had this order already, and nothing was written.
       changed: Type.Boolean(),
-      /** The photos before the change, in their order. */
       replaced: Type.Array(RECORD_ID, { maxItems: PHOTOS }),
     },
     { additionalProperties: false },
@@ -150,14 +136,11 @@ export const productPhotosArrange = defineOperation({
     role: "admin",
     readRole: "viewer",
   },
-  // Ids and an order: the input holds no text.
   content: {
     scope: "shop:products",
     reaches: "organisation",
     readers: "asker",
   },
-  // Buyers see the new first photo at once. A photo that comes back shows
-  // for each variant, so the order before is not always the exact state.
   level: 2,
   repeat: "value",
   undo: {
@@ -263,8 +246,6 @@ export const productPhotosArrange = defineOperation({
           );
       }
     }
-    // The open pages of the shop read the product again. A notice that
-    // fails loses nothing: the pages read when a person opens them.
     if (arranged.changed)
       await queueCommerceFeed(context.env, {
         organisationId: context.scope.organisationId,

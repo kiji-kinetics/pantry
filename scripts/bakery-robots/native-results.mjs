@@ -1,9 +1,3 @@
-// Compares native results (recordings, sequences, handoffs, attempts) for the
-// Kitchen journeys. assert.deepEqual builds a diff of both values when they
-// differ, and for two recordings of several MB that diff takes many GB of
-// memory: cell-robot-bindings once grew to 20 GB before macOS stopped it.
-// This check has the same deep strict meaning, builds no diff, and on a
-// mismatch names the first path that differs.
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
 
@@ -25,7 +19,6 @@ function firstDifference(actual, expected, path) {
     Array.isArray(actual) !== Array.isArray(expected)
   )
     return `${path} (${shown(actual)} against ${shown(expected)})`;
-  // "kind" first: a different kind of result is the clearest message.
   const keys = new Set(
     ["kind", ...Object.keys(actual), ...Object.keys(expected)].filter(
       (key) => Object.hasOwn(actual, key) || Object.hasOwn(expected, key),
@@ -38,7 +31,6 @@ function firstDifference(actual, expected, path) {
     const found = firstDifference(actual[key], expected[key], child);
     if (found !== null) return found;
   }
-  // Equal own keys and values, so the difference is the kind of object.
   return `${path} (a different kind of object)`;
 }
 

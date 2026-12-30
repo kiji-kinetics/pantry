@@ -21,8 +21,6 @@ export const PRODUCT_SALES_SOURCE_TYPES = [
   "product",
 ] as const;
 
-// Money and product attribution require full type reads at the restricted
-// ceiling. A list, saved selector, or one-record grant cannot cover this report.
 export function productSalesGrantProbe(
   typeId: SystemCommerceEntityKind,
 ): CommerceGraphQuery {

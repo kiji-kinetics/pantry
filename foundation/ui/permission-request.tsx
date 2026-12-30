@@ -75,7 +75,6 @@ const MESSAGES = defineMessages({
 
 type PermissionRequestParty = {
   readonly name: string;
-  /** Decorative avatar content; the title names both parties. */
   readonly icon: React.ReactNode;
 };
 
@@ -91,10 +90,8 @@ type PermissionRequestAction = {
   readonly onSelect: () => void;
 };
 
-/** The person who decides, shown as a chip under the question. */
 type PermissionRequestAccount = {
   readonly name: string;
-  /** Opens an account switcher; null shows the chip without a menu mark. */
   readonly action: PermissionRequestAction | null;
 };
 
@@ -105,18 +102,11 @@ export type PermissionRequestDecision =
       readonly denyLabel?: string;
       readonly pending: "allow" | "deny" | null;
       readonly error: string | null;
-      /**
-       * Receives the selection with every required item included. The
-       * dialog minimizes into its toast at once, and the toast shows the
-       * loading state until the promise settles: true for success, false
-       * when the caller shows an error.
-       */
       readonly onAllow: (selectedIds: readonly string[]) => Promise<boolean>;
       readonly onDeny: () => void;
     }
   | {
       readonly kind: "explain";
-      /** Who must allow the request, shown in place of Allow and Deny. */
       readonly message: React.ReactNode;
       readonly pending: "primary" | "secondary" | null;
       readonly error: string | null;
@@ -124,7 +114,6 @@ export type PermissionRequestDecision =
       readonly secondary: PermissionRequestAction | null;
     }
   | {
-      /** The answer after a decision: the dialog resizes to a short card. */
       readonly kind: "result";
       readonly tone: "allowed" | "denied";
       readonly title: string;
@@ -142,13 +131,8 @@ export type PermissionRequestCardProps = {
   readonly target: PermissionRequestParty;
   readonly title: string;
   readonly subtitle: React.ReactNode | null;
-  /**
-   * The list's name for screen readers, such as "This will allow Sous Chef
-   * to:". The title already says it on screen.
-   */
   readonly listHeading: string;
   readonly items: readonly PermissionRequestItem[];
-  /** Required items are always included, whatever this contains. */
   readonly selectedIds: readonly string[];
   readonly onSelectionChange: (ids: readonly string[]) => void;
   readonly decision: PermissionRequestDecision;
@@ -156,27 +140,14 @@ export type PermissionRequestCardProps = {
   readonly signedInAs: PermissionRequestAccount | null;
 };
 
-/**
- * Both are modal cards over the dimmed page. `compact` is a narrow sheet for a
- * short request; `split` is a wide card with the permissions in their own
- * column.
- */
 type AuthorizationLayout = "compact" | "split";
 
-/** A decided request shows the short result card in either layout. */
 type DialogLayout = AuthorizationLayout | "result";
 
 export type PermissionRequestDialogProps = PermissionRequestCardProps & {
-  /** By default, three items or fewer are compact. */
   readonly layout?: AuthorizationLayout;
   readonly open: boolean;
-  /** Called for Escape and for a click on the backdrop. */
   readonly onClose: () => void;
-  /**
-   * Called when the dialog has closed after `open` turned false, at the end
-   * of its exit. A caller that removes the dialog when it closes sets `open`
-   * to false first and removes it here.
-   */
   readonly onClosed?: () => void;
 };
 
@@ -187,10 +158,6 @@ type ContentIds = {
   readonly error: string;
 };
 
-/**
- * The consent card alone, for inline use such as a chat timeline. It stacks
- * its parts in one narrow column.
- */
 export function PermissionRequestCard(
   props: PermissionRequestCardProps,
 ): React.ReactNode {
@@ -216,22 +183,6 @@ export function PermissionRequestCard(
   );
 }
 
-/**
- * The consent card as an authorization screen in a modal `<dialog>` over the
- * dimmed page. A short request is a compact sheet. A longer one is a wide
- * split card: the two parties, the question and the decision centred on the
- * left, every permission on the right. A `result` decision resizes the card to a short
- * answer. Escape and the close button call `onClose`. A click outside the
- * card does not, because a decision on a consent screen is always an
- * explicit button.
- *
- * The person can minimize the prompt into a toast at the bottom right, and
- * Allow minimizes it by itself: the card moves and resizes into the toast
- * with a shared layout morph, so the page stays usable while Pantry saves the
- * decision. The toast shows the loading state, then the success or the
- * failure. A click on the toast grows it back into the modal. With reduced
- * motion the card and the toast fade instead.
- */
 export function PermissionRequestDialog(
   props: PermissionRequestDialogProps,
 ): React.ReactNode {
@@ -243,7 +194,6 @@ export function PermissionRequestDialog(
     open,
     onClose,
   );
-  // A prompt that closes while it is a toast has no exit to play.
   React.useEffect(() => {
     if (!open && minimizer.minimized) onClosed?.();
   }, [open]);
@@ -270,21 +220,17 @@ export function PermissionRequestDialog(
   );
 }
 
-/** What `AuthorizationDialog` needs from a prompt that can minimize. */
 type Minimizer = Readonly<{
   minimized: boolean;
   minimize: () => void;
   dialog: React.RefObject<HTMLDialogElement | null>;
   card: React.RefObject<HTMLDivElement | null>;
   reopenTrigger: React.RefObject<HTMLElement | null>;
-  /** The caller's decision, with Allow minimizing the prompt first. */
   decision: PermissionRequestDecision;
 }>;
 
-/** What became of the last Allow. */
 type AllowOutcome = "idle" | "working" | "succeeded" | "failed";
 
-/** The toast's corner radius, as prompt-toast.css draws it. */
 const TOAST_RADIUS = "14px";
 
 function useMinimizablePrompt(
@@ -326,11 +272,6 @@ function useMinimizablePrompt(
   };
 }
 
-/**
- * The minimize and maximize of one prompt. It lives as long as the prompt's
- * component and reads the latest props from the fields that each render
- * sets, so the toast's callbacks stay the same.
- */
 class PromptMinimizer {
   readonly dialog: React.RefObject<HTMLDialogElement | null> = {
     current: null,
@@ -345,11 +286,8 @@ class PromptMinimizer {
   mounted = true;
   minimized = false;
   outcome: AllowOutcome = "idle";
-  /** True while a morph or a fade moves between the card and the toast. */
   private moving = false;
-  /** True while the morph draws the toast in its place. */
   private hidden = false;
-  /** The control that opened the prompt; it gets focus back at the end. */
   private trigger: HTMLElement | null = null;
 
   constructor(
@@ -358,13 +296,10 @@ class PromptMinimizer {
     private readonly setOutcome: (outcome: AllowOutcome) => void,
   ) {}
 
-  /** Allow minimizes the prompt while the caller saves the decision. */
   allow(
     onAllow: (selectedIds: readonly string[]) => Promise<boolean>,
     selectedIds: readonly string[],
   ): Promise<boolean> {
-    // The caller runs first, inside the click, for work that needs a user
-    // gesture such as starting speech.
     const result = onAllow(selectedIds);
     this.outcome = "working";
     this.setOutcome("working");
@@ -388,12 +323,9 @@ class PromptMinimizer {
         : holdLayoutMorph(toastEnd(toastCard), null);
     this.moving = true;
     dismissPromptToast(this.toastId);
-    // The card stays invisible while the morph grows into its place.
     if (morph !== null) dialog.dataset.morphing = "";
     this.reopenTrigger.current = this.trigger;
     this.minimized = false;
-    // The layout effect of the commit opens the dialog, so the card can be
-    // measured right after.
     flushSync(() => this.setMinimized(false));
     const card = this.card.current;
     const settle = (): void => {
@@ -429,7 +361,6 @@ class PromptMinimizer {
     );
   }
 
-  /** The caller closed the prompt while it was a toast. */
   closedByCaller(): void {
     if (!this.minimized) return;
     this.minimized = false;
@@ -441,8 +372,6 @@ class PromptMinimizer {
   unmount(): void {
     this.mounted = false;
     if (!this.minimized) return;
-    // A toast whose decision is still saving, or saved, stays to say how it
-    // ended; it no longer opens a prompt.
     if (this.outcome === "working" || this.outcome === "succeeded")
       this.showToast();
     else dismissPromptToast(this.toastId);
@@ -454,13 +383,11 @@ class PromptMinimizer {
     else this.showToast();
   }
 
-  /** A settled toast closed by itself: the decision is done, so is the prompt. */
   private readonly closeSettled = (): void => {
     if (!this.mounted || !this.minimized) return;
     this.minimized = false;
     this.reopenTrigger.current = this.trigger;
     this.onClose();
-    // A caller that keeps the prompt open shows it again as the modal.
     this.setMinimized(false);
   };
 
@@ -472,7 +399,6 @@ class PromptMinimizer {
     if (!dialog.open) return;
     this.moving = true;
     const reduced = prefersReducedMotion();
-    // A copy of the card holds its place while the toast mounts.
     const morph = reduced
       ? null
       : holdLayoutMorph(
@@ -492,7 +418,6 @@ class PromptMinimizer {
     this.showToast();
     const toastCard = await promptToastCard(this.toastId);
     if (toastCard === null) {
-      // No toast stack on this page: the prompt stays a modal.
       morph?.cancel();
       this.hidden = false;
       this.moving = false;
@@ -518,7 +443,6 @@ function toastEnd(card: HTMLElement): MorphEnd {
   };
 }
 
-/** The plain fade of a prompt that minimizes with reduced motion. */
 async function fadeOut(dialog: HTMLDialogElement): Promise<void> {
   const fade = dialog.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: 150,
@@ -532,7 +456,6 @@ async function fadeOut(dialog: HTMLDialogElement): Promise<void> {
   fade.cancel();
 }
 
-/** What the toast says for the prompt's state. */
 function promptToastViewOf(
   title: string,
   decision: PermissionRequestDecision,
@@ -577,35 +500,21 @@ function noop(): void {}
 
 export type AuthorizationScreenProps = {
   readonly open: boolean;
-  /** Called for Escape. */
   readonly onClose: () => void;
-  /** An extra class on the `<dialog>`, for a caller that styles or finds it. */
   readonly className?: string;
   readonly requester: PermissionRequestParty;
   readonly target: PermissionRequestParty;
   readonly title: string;
   readonly subtitle: React.ReactNode | null;
-  /** The list's name for screen readers, such as "What happens next". */
   readonly asideHeading: string;
-  /** The list content, such as a `<ul>` of consent points. */
   readonly aside: React.ReactNode;
-  /** The one action, such as Continue. */
   readonly confirm: PermissionRequestAction;
-  /** The split screen's button beside `confirm`; it calls `onClose`. */
   readonly cancelLabel: string;
   readonly footnote: React.ReactNode | null;
-  /** The signed-in person, when the caller knows them. */
   readonly account?: PermissionRequestAccount | null;
-  /** Compact by default. */
   readonly layout?: AuthorizationLayout;
 };
 
-/**
- * The authorization screen for a consent that has no choices, such as a
- * provider sign-in. It has the layouts of `PermissionRequestDialog` with the
- * caller's own list and one action. Both close with the close button; the
- * split card also has a cancel button beside the action.
- */
 export function AuthorizationScreen(
   props: AuthorizationScreenProps,
 ): React.ReactNode {
@@ -670,15 +579,12 @@ function AuthorizationDialog(
   props: Readonly<{
     open: boolean;
     onClose: () => void;
-    /** After the exit of a close; not after a minimize. */
     onClosed?: () => void;
     ids: ContentIds;
     hasSubtitle: boolean;
     className: string | null;
     layout: DialogLayout;
-    /** A sign-in screen takes the place of the sheet that opened it. */
     standIn?: boolean;
-    /** A permission prompt that can minimize into a toast. */
     minimizer?: Minimizer;
     children: React.ReactNode;
   }>,
@@ -709,7 +615,6 @@ function AuthorizationDialog(
     ),
     [props.open],
   );
-  // A closing card keeps its view until its exit ends.
   const held = useHeldWhileClosed(
     { layout: props.layout, children: props.children },
     props.open,
@@ -727,7 +632,6 @@ function AuthorizationDialog(
           : `permission-request-dialog ${props.className}`
       }
       data-layout={view.layout}
-      // The card grows from one layout to the other itself (resizeFrom).
       data-own-resize=""
       aria-labelledby={props.ids.title}
       aria-describedby={props.hasSubtitle ? props.ids.subtitle : undefined}
@@ -764,17 +668,9 @@ type AuthorizationDialogParts = Readonly<{
   card: React.RefObject<HTMLDivElement | null>;
   size: React.RefObject<Size | null>;
   standingFor: React.RefObject<HTMLDialogElement | null>;
-  /** The control that opened a prompt before it minimized into a toast. */
   reopenTrigger: React.RefObject<HTMLElement | null> | null;
 }>;
 
-/**
- * Opens and closes the screen. A sign-in screen that opens over a shown sheet
- * stands in for it: the sheet hides and keeps its backdrop, and the card
- * grows from the sheet's size while its content fades in. When the screen
- * closes, the sheet grows back from the card. With reduced motion the screen
- * and the sheet cross-fade instead.
- */
 function syncAuthorizationDialog(
   parts: AuthorizationDialogParts,
   open: boolean,
@@ -820,7 +716,6 @@ function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** The card takes the sheet's size, then resizes to its own. */
 function growFromSheet(
   parts: AuthorizationDialogParts,
   from: DOMRectReadOnly,
@@ -840,11 +735,6 @@ function growFromSheet(
 
 type Size = Readonly<{ width: number; height: number }>;
 
-/**
- * The card's border-box size as the browser last laid it out. A layout
- * effect still reads the size from before the render, because the observer
- * reports the new size only after the effect.
- */
 function useLastSize(
   card: React.RefObject<HTMLDivElement | null>,
 ): React.RefObject<Size | null> {
@@ -863,12 +753,6 @@ function useLastSize(
   return size;
 }
 
-/**
- * When the card changes its view, such as from the question to the result,
- * it grows or shrinks from its old size to the new one. The new content
- * keeps its final width while the card moves, so its text does not wrap
- * again on each frame.
- */
 function resizeFrom(
   card: React.RefObject<HTMLDivElement | null>,
   size: React.RefObject<Size | null>,
@@ -885,7 +769,6 @@ function resizeFrom(
   );
   element.style.width = `${from.width}px`;
   element.style.height = `${from.height}px`;
-  // Lay out the old size first, so the change below is a transition.
   void element.offsetWidth;
   element.dataset.resizing = "";
   element.style.width = `${to.width}px`;
@@ -901,7 +784,6 @@ function resizeFrom(
   const onEnd = (event: TransitionEvent): void => {
     if (event.target === element && event.propertyName === "height") settle();
   };
-  // A hidden tab can skip the transition events.
   const fallback = window.setTimeout(settle, 1000);
   element.addEventListener("transitionend", onEnd);
   return settle;
@@ -917,12 +799,6 @@ function useContentIds(): ContentIds {
   };
 }
 
-/**
- * The three parts of the card as siblings: the head with the two parties, the
- * question and the account, the right-hand list, and the decision. The layout
- * attribute of the parent places them in one column or in two. Every part of
- * the head and the decision is centred, in each layout.
- */
 function AuthorizationFrame(
   props: Readonly<{
     ids: ContentIds;
@@ -967,10 +843,6 @@ function AuthorizationFrame(
   );
 }
 
-/**
- * The person who decides, as on a provider's consent page. With an action the
- * chip is a button that opens the account switcher.
- */
 function AccountChip(
   props: Readonly<{ account: PermissionRequestAccount }>,
 ): React.ReactNode {
@@ -1008,11 +880,6 @@ function initialOf(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
-/**
- * The permissions, every one in view: the list grows with its items, and the
- * dialog scrolls when the card is taller than the window. Its heading names
- * the group for screen readers only, because the title says it on screen.
- */
 function AsideList(
   props: Readonly<{
     id: string;
@@ -1101,11 +968,6 @@ function PermissionRequestContent(
   );
 }
 
-/**
- * The short card after a decision: a mark, what happened, what comes next,
- * and the caller's actions. Focus moves to the first action when the card
- * replaces the question, because the button that had focus is gone.
- */
 function ResultView(
   props: Readonly<{
     ids: ContentIds;
@@ -1162,7 +1024,6 @@ function ResultView(
 
 type ItemContext = {
   readonly items: readonly PermissionRequestItem[];
-  /** True when the list has both required items and choices. */
   readonly mixed: boolean;
   readonly selected: ReadonlySet<string>;
   readonly readOnly: boolean;
@@ -1199,9 +1060,6 @@ function PermissionRow(
       )}
     </span>
   );
-  // A required item is not a choice, so it shows as a granted line, as on a
-  // provider's consent page. The "Required" mark tells it apart only in a
-  // list that also has choices.
   if (item.required)
     return (
       <li>
@@ -1305,10 +1163,6 @@ function DecisionActions(
   }
 }
 
-/**
- * A pending request blocks both buttons with aria-disabled instead of the
- * disabled attribute, so the focused button keeps focus while it waits.
- */
 function ActionButton(
   props: Readonly<{
     tone: "primary" | "secondary";

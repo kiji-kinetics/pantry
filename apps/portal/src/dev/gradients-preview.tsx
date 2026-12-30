@@ -8,9 +8,6 @@ import {
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./gradients-preview.css";
 
-// Development preview of GrainField and GrainFieldSelect: a hero panel on a
-// moving grain field, with the field picker at its top right.
-
 function GradientsPreview(): React.ReactNode {
   const [field, setField] = React.useState<GrainFieldName>("apricot-beam");
   return (

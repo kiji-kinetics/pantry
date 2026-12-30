@@ -47,18 +47,12 @@ import { workflowRoom, workflowsArea } from "./workflows";
 import { rosterArea, shopHoursArea } from "./shop-hours";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
 
-/*
- * The server of the demo, in the tab. It answers each request to `/v1`, and
- * it sends none of them to Pantry. A file of the build, such as a photo or a
- * physics bundle, loads as usual.
- */
 const AREAS: readonly DemoArea[] = [
   workspaceArea,
   commerceArea,
   stockArea,
   stockDialogsArea,
   workflowsArea,
-  // Before the Kitchen and Café areas, which refuse the other paths they own.
   shopDayArea,
   sellOutsArea,
   bakePlanArea,
@@ -84,7 +78,6 @@ const AREAS: readonly DemoArea[] = [
 
 const ORGANISATION_ROOT = `/v1/control/organisations/${ORGANISATION_ID}`;
 
-/** The reads that no area answers; `demo-journey.js` expects an empty list. */
 type DemoMisses = Set<string>;
 
 declare global {
@@ -93,11 +86,6 @@ declare global {
   }
 }
 
-/*
- * The preferences of the demo person. They apply each edit as Pantry does,
- * and the tab's storage keeps them (`preferences.ts`). The shop starts again
- * on each load, in the language of the person (`language.ts`).
- */
 function demoUserId(): UserId {
   const userId: unknown = DEMO_PERSON.userId;
   if (!isUserId(userId)) throw new Error("The demo person needs a user ID.");
@@ -115,10 +103,6 @@ function languageOf(document: UserPreferenceDocument): string | null {
   return document.area === "language" ? document.values.language : null;
 }
 
-/**
- * The time from the save answer to the new start of the tab. The Portal
- * keeps the answer first, so the new start shows the new language at once.
- */
 const RESTART_AFTER_MS = 300;
 
 function preference(area: string, method: string, body: unknown): DemoAnswer {
@@ -128,7 +112,6 @@ function preference(area: string, method: string, body: unknown): DemoAnswer {
       body: { ok: false, error: "preferences_area_unknown" },
     };
   const current = storedPreference(area);
-  // Pantry answers with the bare document, as `controlJson` sends it.
   if (method === "GET") return { status: 200, body: current };
   const edit = isRecord(body) ? parsePreferenceEdit(area, body.command) : null;
   if (edit === null)
@@ -142,8 +125,6 @@ function preference(area: string, method: string, body: unknown): DemoAnswer {
     updatedAt: Date.now(),
   };
   storeDocument(document);
-  // The shop's records have one language, so a new language starts the shop
-  // again: the tab loads again after the Portal has the answer.
   if (languageOf(document) !== languageOf(current))
     setTimeout(() => window.location.reload(), RESTART_AFTER_MS);
   return { status: 200, body: { kind: "saved", document } };
@@ -220,7 +201,6 @@ export function installDemoBackend(): void {
       url.pathname,
     );
     init?.signal?.throwIfAborted();
-    // A file, such as a document of the books, answers as its bytes.
     return body instanceof Blob
       ? new Response(body, {
           status,

@@ -42,7 +42,6 @@ export function ensureConnectorIdentity(
   return checkConnectorIdentity(sql, identity);
 }
 
-/** The check of a read: a Connector that has no identity yet keeps none. */
 export function checkConnectorIdentity(
   sql: SqlStorage,
   identity: ConnectorIdentity,
@@ -114,7 +113,6 @@ export function parseIngress(value: unknown): ConnectorIngressRecord | null {
       };
 }
 
-/** The stored attachments of a record; a record without the field has none. */
 function parseAttachments(
   record: object,
 ): ReturnType<typeof parseStoredAttachmentList> {
@@ -203,7 +201,6 @@ export function parseDeliveryState(
       return receipt === null ? null : { kind: "delivered", receipt };
     }
     case "rejected":
-      // Credential availability is recoverable; normalize older persisted failures.
       if (state.reason === "connector_credential_unavailable") {
         return {
           kind: "retryable",
@@ -216,7 +213,6 @@ export function parseDeliveryState(
   }
 }
 
-/** A route read that started beside an admission which then refused. */
 export function ignoreUnusedCredentialRoute(): void {}
 
 export function parseDeliveryRows(rows: readonly DeliveryRow[]): {

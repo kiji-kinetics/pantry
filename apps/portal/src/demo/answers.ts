@@ -2,10 +2,6 @@ import { isRecord } from "@kiji-kinetics/std";
 import { localText } from "./language";
 import type { DemoShop } from "./shop";
 
-/*
- * What an area of the demo answers. `path` is the part of the address after
- * the Organisation, with no query.
- */
 export type DemoRequest = Readonly<{
   method: string;
   path: string;
@@ -16,7 +12,6 @@ export type DemoRequest = Readonly<{
 
 export type DemoAnswer = Readonly<{ status: number; body: unknown }>;
 
-/** The answers of one area; null when the request belongs to another one. */
 export type DemoArea = (request: DemoRequest) => DemoAnswer | null;
 
 export function ok(body: object): DemoAnswer {
@@ -31,7 +26,6 @@ export function refused(
   return { status, body: { ok: false, error, message } };
 }
 
-/** The refusal of a change. */
 export const NOT_SAVED = refused(
   "demo_not_saved",
   localText(
@@ -44,10 +38,6 @@ export function isRead(request: DemoRequest): boolean {
   return request.method === "GET";
 }
 
-/**
- * The input of one operation of a page (FND-12), or null for another request.
- * The answer of an area to it is `ok({ outcome })`.
- */
 export function operationInput(
   { path, body }: DemoRequest,
   operation: string,
@@ -59,7 +49,6 @@ export function operationInput(
     : null;
 }
 
-/** The window of a period read, in milliseconds. */
 export function windowOf(
   query: URLSearchParams,
 ): Readonly<{ from: number; to: number }> {

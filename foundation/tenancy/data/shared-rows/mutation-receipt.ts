@@ -1,11 +1,3 @@
-/**
- * The control mutation receipts (Refactor 12). The table is in both baselines,
- * but a receipt is never copied between the databases: each receipt lives in
- * the database of the effect that it records, and it is written in the same
- * batch as that effect. Its replay reads the same database. A receipt moves
- * and is restored with its Organisation's rows (organisation-row.ts holds the
- * rules of the regional copy). See docs/history/refactor-12.md.
- */
 import { assertNever } from "@kiji-kinetics/std";
 import {
   configuredOrganisationDatabases,
@@ -32,7 +24,6 @@ type MutationReceiptRow = {
 };
 
 const MUTATION_RECEIPT_TTL_MS = 24 * 60 * 60 * 1_000;
-/** The expired receipts that one scheduled run deletes in each database. */
 const EXPIRED_RECEIPT_PAGE = 500;
 
 export async function readControlMutationReplay(input: {
@@ -101,10 +92,6 @@ export function prepareControlMutationReceiptAfterWrite(
   });
 }
 
-/**
- * Finishes a receipt that was stored as accepted (202) with its final body,
- * when the request hash still matches.
- */
 export function prepareControlMutationReceiptCompletion(
   db: QuerySource,
   input: Readonly<{
@@ -202,10 +189,6 @@ function controlMutationReceiptStatement(
     );
 }
 
-/**
- * Onboarding answers 201 once the global placement is active. The receipt is
- * in the global database, beside the reservation that it records.
- */
 export function prepareBootstrapReceiptPublication(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -231,12 +214,6 @@ export function prepareBootstrapReceiptPublication(
     );
 }
 
-/**
- * Deletes receipts whose day ended, oldest first, a page at a time. After it,
- * the key of the receipt starts a new request. A receipt that still waits for
- * its final answer (202) stays. With nothing expired, it reads the expiry
- * index and writes nothing.
- */
 function prepareExpiredReceiptsDeletion(
   db: QuerySource,
   now: number,
@@ -251,11 +228,6 @@ function prepareExpiredReceiptsDeletion(
     .bind(now, EXPIRED_RECEIPT_PAGE);
 }
 
-/**
- * A receipt answers a repeat of its request for one day. The 15-minute
- * onboarding run deletes the receipts whose day ended, in the global
- * database and in each regional one.
- */
 export async function deleteExpiredMutationReceipts(
   env: OrganisationPlacementBindings,
   now: number,
@@ -265,7 +237,6 @@ export async function deleteExpiredMutationReceipts(
     await prepareExpiredReceiptsDeletion(database, now).run();
 }
 
-/** A purge drops the Organisation's expired receipts with its other rows. */
 export function prepareExpiredOrganisationReceiptsDeletion(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,

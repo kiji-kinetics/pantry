@@ -1,5 +1,3 @@
-/* The question of ConfirmInPlace takes the full row above its two buttons. */
-
 .pantry-confirm {
   display: flex;
   flex-wrap: wrap;

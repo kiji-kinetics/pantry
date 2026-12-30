@@ -3,16 +3,6 @@ import { extractMailbox } from "../mail/gmail-adapter";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { encodeBase64, encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * The trusted, frozen reply target. The mailbox Connector derives it from
- * the exact triggering Gmail message: one recipient selected by trusted
- * reply semantics, a normalized subject, and the In-Reply-To/References
- * chain. The model supplies only the plain-text body; recipients, subjects,
- * threads, and headers offered by any other source are rejected at this
- * boundary, and a later inbound message can never mutate an existing
- * proposal's target.
- */
-
 export type GmailReplyTarget = {
   readonly accountAddress: string;
   readonly sourceMessageId: string;
@@ -127,14 +117,6 @@ export function dispatchRfcMessageId(
   return `<pantry-dispatch-${sanitizeIdSegment(proposalId)}-v${version}@${rfcIdDomain(accountAddress)}>`;
 }
 
-/**
- * Builds the immutable RFC 5322 reply from the frozen target and the exact
- * body snapshot. Every header value is trusted-derived; the body is encoded
- * as base64 so model-supplied text can never introduce header lines. The
- * returned string is the base64url raw message for drafts.create or
- * messages.send.
- */
-/** A file of a reply, as its bytes. */
 export type GmailReplyAttachment = Readonly<{
   name: string;
   type: string;
@@ -145,9 +127,7 @@ export function buildGmailReplyRaw(
   input: Readonly<{
     target: GmailReplyTarget;
     body: string;
-    /** A formatted reply also carries an HTML part beside the text. */
     html?: string;
-    /** Files go after the text, in one multipart/mixed message. */
     attachments?: readonly GmailReplyAttachment[];
     rfcMessageId: string;
   }>,
@@ -164,7 +144,6 @@ export function buildGmailReplyRaw(
       : [`References: ${assertHeaderSafe(input.target.references)}`]),
     "MIME-Version: 1.0",
   ];
-  // Each boundary is base64url, which never appears in a base64 part.
   const tag = encodeBase64Url(
     new TextEncoder().encode(input.rfcMessageId),
   ).slice(0, 40);
@@ -204,7 +183,6 @@ function multipart(
   ];
 }
 
-/** The file name travels in RFC 2231 form, so no name can break a header. */
 function attachmentPart(file: GmailReplyAttachment): readonly string[] {
   const name = file.name.replaceAll(/[\u0000-\u001f\u007f"\\]/gu, "_");
   const fallback = name.replaceAll(/[^\x20-\x7e]/gu, "_");
@@ -277,7 +255,6 @@ function encodeHeaderText(value: string): string {
   return `=?UTF-8?B?${encodeBase64(new TextEncoder().encode(value))}?=`;
 }
 
-/** Base64 text in lines of 76 characters, as MIME requires. */
 export function wrapBase64(encoded: string): string {
   const lines: string[] = [];
   for (let index = 0; index < encoded.length; index += 76) {

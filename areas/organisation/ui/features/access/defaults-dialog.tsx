@@ -7,10 +7,6 @@ import { ACCESS_MESSAGES } from "./access-messages";
 import { cancelDialog, DialogHeading, syncDialog } from "./dialog-elements";
 import "./defaults-dialog.css";
 
-/**
- * Confirms the baseline materializer before it runs, naming exactly what the
- * recommended profile grants and what it deliberately leaves closed.
- */
 export function ApplyDefaultsDialog(
   props: Readonly<{
     open: boolean;

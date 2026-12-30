@@ -167,10 +167,6 @@ async function writeCatalogueCache(
   });
 }
 
-/**
- * Reads the shared Japan indicator catalogue, preferring `POLICY_KV` and
- * falling back to Global D1 (`DB`) on a cache miss.
- */
 export async function readJapanMarketIndicators(
   env: MarketIndicatorStoreEnv,
   nowMs: number,
@@ -189,7 +185,6 @@ export async function readJapanMarketIndicators(
       }
     }
   } catch {
-    // Fall through to Global D1 if KV cache is malformed or unavailable.
   }
   const items = await loadCatalogueFromGlobalDb(env.DB, nowMs);
   await writeCatalogueCache(env.POLICY_KV, items);
@@ -248,11 +243,6 @@ async function stableObservationId(
   return `mobs_${hex.slice(0, 32)}`;
 }
 
-/**
- * Ingests a scraper batch of typed numeric price observations, strips tax,
- * quarantines outliers against the 90-day rolling median, updates Global D1
- * rollups and history, and refreshes the `POLICY_KV` snapshot.
- */
 export async function ingestMarketPriceBatch(
   env: MarketIndicatorStoreEnv,
   batch: MarketPriceBatchInput,
@@ -264,7 +254,6 @@ export async function ingestMarketPriceBatch(
     catalogue.map((item) => [item.indicatorId, item] as const),
   );
 
-  // Preload 90-day rolling medians for referenced indicators.
   const referencedIds = [
     ...new Set(batch.observations.map((obs) => obs.indicatorId)),
   ].filter((id) => itemById.has(id));
@@ -402,7 +391,6 @@ export async function ingestMarketPriceBatch(
     await env.DB.batch(insertStatements);
   }
 
-  // Recompute live rollups & weekly history for each touched indicator.
   const liveCutoff = nowMs - LIVE_WINDOW_MS;
   const retentionCutoff = nowMs - RETENTION_WINDOW_MS;
   const currentWeek = weekStartIso(nowMs);
@@ -423,7 +411,6 @@ export async function ingestMarketPriceBatch(
       .bind(indicatorId, liveCutoff)
       .all<ObservationSummaryRow>();
 
-    // Deduplicate to the latest observation per (source_key, external_sku).
     const latestBySku = new Map<string, ObservationSummaryRow>();
     for (const row of rows.results ?? []) {
       const key = `${row.source_key}::${row.external_sku}`;
@@ -536,10 +523,6 @@ async function readOrganisationMarketIndicatorLinks(
   return map;
 }
 
-/**
- * Resolves the linked Japan market indicator quotes for one Organisation.
- * When an Organisation has zero links, skips Global D1 / KV completely.
- */
 export async function resolveOrganisationMarketIndicatorQuotes(
   env: MarketIndicatorStoreEnv,
   db: OrganisationDatabase,
@@ -622,7 +605,6 @@ export async function saveOrganisationMarketIndicatorLink(
   return { ok: true, value: toMarketIndicatorQuote(indicator) };
 }
 
-/** The indicator of one stock item, or null when the item has none. */
 export async function readOrganisationMarketIndicatorLink(
   db: OrganisationDatabase,
   organisationId: string,

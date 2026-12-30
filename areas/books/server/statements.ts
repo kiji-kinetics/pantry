@@ -1,18 +1,3 @@
-// The bank and card statements of the books (Plan 110 phase 7, part 2). An
-// admin names the shop's bank accounts (sub-accounts of 普通預金) and cards
-// (sub-accounts of 未払金, each with its closing day); the engine keeps them
-// as accounts with statements, with the column map of their file. An upload
-// of one CSV file for an account and a month keeps the file as a document
-// (`bank_file`), reads its lines, keeps each line one time in the engine,
-// posts the payouts of the month, and matches each new line
-// (statement-match.ts). A line that no entry proves waits as a row whose
-// source is the line: Add a receipt, No receipt, a confirm in the journal
-// or the fee of a KOMOJU or GMO payout posts it, and the post matches the
-// line; the post of a KOMOJU or GMO payout also clears the days that it
-// pays (paid-days.ts).
-//
-// Nothing here runs by itself: an admin uploads each file, and the month
-// close matches the lines of its fixed entries after it posts them.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -88,7 +73,6 @@ const ACCOUNT_UNKNOWN: BooksFailure = {
   status: 404,
 };
 
-/** The accounts with statements in the order that they were named. */
 export async function readStatementAccounts(
   ledger: LedgerClient,
   booksId: string,
@@ -99,7 +83,6 @@ export async function readStatementAccounts(
     : { ok: false, error: failure(listed) };
 }
 
-/** The shop's bank accounts and cards, with their names and holders. */
 export async function listStatementAccounts(
   scope: BooksScope,
 ): Promise<BooksResult<BooksStatementAccounts>> {
@@ -132,10 +115,6 @@ export async function listStatementAccounts(
   };
 }
 
-/**
- * Sets the bank account that a provider pays into, or clears it with null:
- * a bank account of the shop. The same account again writes nothing.
- */
 export async function setPayoutBank(
   scope: BooksScope,
   input: Readonly<{
@@ -164,7 +143,6 @@ export async function setPayoutBank(
   return listStatementAccounts(scope);
 }
 
-/** The holder of each card, and the members who may hold one. */
 type Holders = Readonly<{
   holders: ReadonlyMap<string, string>;
   members: Awaited<ReturnType<typeof cardHolderCandidates>>;
@@ -206,10 +184,6 @@ function accountView(
   };
 }
 
-/**
- * Sets the holder of a card, or clears it with null. The holder must be an
- * operator, an admin or the owner now. The same holder again writes nothing.
- */
 export async function setCardHolder(
   scope: BooksScope,
   input: Readonly<{
@@ -245,14 +219,8 @@ export async function setCardHolder(
   return listStatementAccounts(scope);
 }
 
-/** The role of the sub-account of a bank account and of a card. */
 const STATEMENT_ROLE = { bank: "bank_account", card: "card" } as const;
 
-/**
- * The sub-accounts of the banks that the setup names, `bank-1`, `bank-2`, …
- * in their order, so that the opening entry can name them. Null when two
- * banks have one name.
- */
 export function setupBanks(
   names: readonly string[],
 ): AddLedgerSubAccount[] | null {
@@ -268,10 +236,6 @@ export function setupBanks(
   }));
 }
 
-/**
- * Makes each bank of the setup a bank account with statements, as a bank
- * that an admin names later. A repeat writes nothing.
- */
 export async function nameSetupBanks(
   ledger: LedgerClient,
   booksId: string,
@@ -290,11 +254,6 @@ export async function nameSetupBanks(
   return { ok: true, value: null };
 }
 
-/**
- * Names a bank account or a card of the shop: a sub-account of 普通預金 or
- * 未払金 (`bank-1`, `card-1`, …) and its account with statements. The same
- * name again answers the account that it named.
- */
 export async function addStatementAccount(
   scope: BooksScope,
   input: Readonly<{ userId: string; request: BooksStatementAccountRequest }>,
@@ -335,7 +294,6 @@ export async function addStatementAccount(
   return listStatementAccounts(scope);
 }
 
-/** The statement of an account for a month, with the state of each line. */
 export async function readStatement(
   scope: BooksScope,
   input: Readonly<{ subAccountCode: string; month: string }>,
@@ -353,7 +311,6 @@ export async function readStatement(
   return view.ok ? withAsks(scope, view.value) : view;
 }
 
-/** The statement with Sous Chef's question of each line that waits. */
 async function withAsks(
   scope: BooksScope,
   view: BooksStatementView,
@@ -385,7 +342,6 @@ async function statementAccountOf(
     : { ok: true, value: account };
 }
 
-/** The statement of a month, with no question of a line yet. */
 async function statementView(
   bound: Bound,
   holders: Holders,
@@ -459,10 +415,6 @@ function lineState(
   return atClose.has(line.lineId) ? "at_close" : "open";
 }
 
-/**
- * The row of each line that waits, by its id: the list of the rows that
- * wait (at most 500), and a read of each row past it.
- */
 async function lineDrafts(
   ledger: LedgerClient,
   booksId: string,
@@ -486,7 +438,6 @@ async function lineDrafts(
   return { ok: true, value: drafts };
 }
 
-/** The memo of each entry that a line of the statement matches. */
 async function entryMemos(
   ledger: LedgerClient,
   booksId: string,
@@ -506,7 +457,6 @@ async function entryMemos(
   return { ok: true, value: memos };
 }
 
-/** The open lines of a statement that a fixed entry of the month will prove. */
 async function plannedLines(
   bound: Bound,
   account: LedgerStatementAccount,
@@ -518,8 +468,6 @@ async function plannedLines(
   if (open.length === 0) return { ok: true, value: new Set() };
   const accounts = await readStatementAccounts(bound.ledger, bound.booksId);
   if (!accounts.ok) return accounts;
-  // A read posts nothing: the match without posts names the lines that the
-  // close will match, and links only lines that an entry proves already.
   const dry = await matchStatementLines(
     { ...matchContext(bound, "pantry"), statementAccounts: accounts.value },
     account,
@@ -549,12 +497,6 @@ function matchContext(
   };
 }
 
-/**
- * Reads one statement file of an account for a month. With no column map
- * that Pantry knows, the answer is the header for the person to map, and
- * nothing is kept. Else the file is kept, its new lines are kept one time,
- * the payouts of the month post, and each new line is matched.
- */
 export async function uploadStatement(
   scope: BooksScope &
     Readonly<{ env: Env; execution: OrganisationExecutionScope }>,
@@ -600,7 +542,6 @@ export async function uploadStatement(
       },
     };
   const actor = personActor(input.userId);
-  // The person's map is the account's map from now on.
   if (input.columns !== null) {
     const kept = await ledger.setStatementAccount(booksId, {
       accountCode: account.accountCode,
@@ -620,7 +561,6 @@ export async function uploadStatement(
     actor,
   });
   if (!document.ok) return { ok: false, error: failure(document) };
-  // A card's balance is the sum of the lines of its cycle.
   const cycles = new Map<string, number>();
   const lines = read.lines.map((line) => {
     if (line.balance !== null) return { ...line, balance: line.balance };
@@ -638,12 +578,8 @@ export async function uploadStatement(
     lines,
   });
   if (!added.ok) return { ok: false, error: failure(added) };
-  // A payout posts when the bank file arrives (section 2), so its line
-  // finds it. A Commerce that does not answer leaves the line to wait.
   if (account.kind === "bank")
     await postMonthPayouts(scope, { userId: input.userId, month: input.month });
-  // Each line of the file that has no entry and no row: the new lines, and
-  // the lines of an earlier upload whose match stopped before their row.
   const outcomes = await matchStatementLines(
     {
       ...matchContext(bound.value, input.userId),
@@ -658,7 +594,6 @@ export async function uploadStatement(
   const holders = await holdersOf(scope);
   const view = await statementView(bound.value, holders, account, input.month);
   if (!view.ok) return view;
-  // Sous Chef asks for the receipt of each line of this file that waits.
   const inFile = new Set(added.value.lines.map((line) => line.lineId));
   await askForMissingReceipts(scope, {
     account: view.value.account,
@@ -683,11 +618,6 @@ export async function uploadStatement(
   };
 }
 
-/**
- * Matches the open lines of each account's statement of a month to the
- * entries in the books, with no post: the month close runs it after it
- * posts the fixed entries of the month.
- */
 export async function matchMonthStatements(
   scope: BooksScope,
   input: Readonly<{ userId: string; month: string }>,
@@ -723,10 +653,6 @@ export async function matchMonthStatements(
   return { ok: true, value: true };
 }
 
-/**
- * A statement line that no entry covers yet and whose row waits, with its
- * account and its row: any open line, also past the first 500.
- */
 async function openLine(
   bound: Bound,
   lineId: string,
@@ -760,11 +686,6 @@ async function openLine(
   };
 }
 
-/**
- * The row of a KOMOJU or GMO payout line that waits for its fee: 支払手数料
- * and 売掛金 of the provider after the bank line. Each other line answers
- * `statement_line_not_waiting`.
- */
 async function feeRow(bound: Bound, lineId: string) {
   const open = await openLine(bound, lineId);
   if (!open.ok) return open;
@@ -796,10 +717,6 @@ async function feeRow(bound: Bound, lineId: string) {
   };
 }
 
-/**
- * What a card shows of a payout line that waits for its fee: its date, the
- * net that reached the bank and the version of its row.
- */
 export async function readProviderFeeLine(
   scope: BooksScope,
   lineId: string,
@@ -820,13 +737,6 @@ export async function readProviderFeeLine(
   };
 }
 
-/**
- * The fee of a KOMOJU or GMO payout from the provider's statement: the row
- * of the bank line posts the net, the fee and the gross (the net and the
- * fee), so 売掛金 of the provider returns to zero, and the line matches.
- * The gross then clears the 売掛金 of the provider's closed days up to the
- * line's date, as a Square payout does (`afterLinePost`).
- */
 export async function postProviderFee(
   scope: BooksScope,
   input: Readonly<{
@@ -870,12 +780,6 @@ export async function postProviderFee(
   return afterLinePost(bound.value, input.userId, confirmed.value, line);
 }
 
-/**
- * After a row posts: the row of a statement line (a confirm on the page,
- * "No receipt" or the fee of a payout) matches the line with its entry, and
- * the row of a payout (a KOMOJU or GMO bank line, a Square payout) clears
- * the days that it pays.
- */
 export async function afterRowPost(
   scope: BooksScope,
   input: Readonly<{ userId: string; draft: PostedLedgerDraft }>,
@@ -898,10 +802,6 @@ export async function afterRowPost(
   return clearAfterPost(bound.value, draft);
 }
 
-/**
- * The one step after each post of a statement line's row: the line matches
- * the entry, and a KOMOJU or GMO payout clears the days that it pays.
- */
 async function afterLinePost(
   bound: Bound,
   userId: string,
@@ -917,11 +817,6 @@ async function afterLinePost(
   return clearAfterPost(bound, draft);
 }
 
-/**
- * The posted row of a payout clears its days. A failed link call answers
- * its refusal; the entry stays, and the next post of the month's payouts or
- * the month close adds the missing links.
- */
 async function clearAfterPost(
   bound: Bound,
   draft: PostedLedgerDraft,
@@ -933,11 +828,6 @@ async function clearAfterPost(
   return cleared.ok ? { ok: true, value: draft } : cleared;
 }
 
-/**
- * Add a receipt on a statement line: the file is a document of the books,
- * and the line's row keeps it. A person then names the expense and
- * confirms the row, which matches the line.
- */
 export async function addLineReceipt(
   scope: BooksScope,
   input: Readonly<{ userId: string; lineId: string; file: BooksReceiptFile }>,
@@ -960,10 +850,6 @@ export async function addLineReceipt(
   });
 }
 
-/**
- * A new version of the row of a line: the fields that `change` names, the
- * rest as the row has them. `documentIds` adds documents to the row's own.
- */
 async function reviseLineRow(
   bound: Bound,
   draft: LedgerDraft,
@@ -1010,7 +896,6 @@ async function reviseLineRow(
   );
 }
 
-/** The row of a statement line that waits, for "No receipt" and the agent. */
 export async function waitingLineRow(
   scope: BooksScope,
   lineId: string,
@@ -1028,7 +913,6 @@ export async function waitingLineRow(
   return openLine(bound.value, lineId);
 }
 
-/** Each statement line that no entry proves yet, for the agent. */
 export async function readOpenStatementLines(
   scope: BooksScope,
 ): Promise<BooksResult<readonly LedgerStatementLineView[]>> {
@@ -1043,14 +927,6 @@ export async function readOpenStatementLines(
     : { ok: false, error: failure(open) };
 }
 
-/**
- * Stages the expense of a bank or card line from a person's words, as Sous
- * Chef heard them: the line's row gets the expense lines, the memo and the
- * counterparty, and keeps the line's date and amount. The photo or the PDF
- * of the receipt, when the person sent one, becomes the row's document; a
- * row with no document confirms as an expense with no receipt. It posts
- * nothing; an admin confirms the row, which matches the line.
- */
 export async function stageLineExpense(
   scope: BooksScope,
   input: Readonly<{

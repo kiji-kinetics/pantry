@@ -137,7 +137,6 @@ export async function runMailAssistant(
     conversationRisk: snapshot.conversationRisk,
     modelRoute: authorized.value.modelRoute,
   };
-  // Failed dispatches retain their allowance: partial provider usage must never become free retries.
   try {
     return await executeAssistant(
       context,
@@ -190,7 +189,6 @@ async function executeAssistant(
     authority: input.authority,
     controlSessionId: input.controlSessionId,
     policy,
-    // No verified subject is in scope, so no Memory scope can match.
     memoryReader: turnMemoryReaderWithoutSubjects(),
     completion: "Completed read-only Inbox assistance. Response was transient.",
     run: async (turn) => {

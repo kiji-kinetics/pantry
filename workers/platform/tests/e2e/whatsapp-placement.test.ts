@@ -660,7 +660,6 @@ async function noticeJourney(
       boundary === "notice_response",
     );
     await evictDurableObject(target);
-    // Advance the persisted retry deadline without changing the runtime clock.
     await runInDurableObject(target, makeNoticeDue);
     await runAlarmHandler(target);
     expect(await runInDurableObject(target, readNoticeDelivered)).toBe(true);

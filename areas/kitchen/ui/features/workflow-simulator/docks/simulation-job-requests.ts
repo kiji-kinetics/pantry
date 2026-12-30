@@ -14,11 +14,6 @@ import {
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * Plan 107 Phase 4: the request module of the server MuJoCo jobs for the
- * Workflow Simulator docks.
- */
-
 const JOBS = "kitchen/simulation-jobs";
 
 export async function readSimulationJobs(
@@ -64,7 +59,6 @@ export async function cancelSimulationJob(
   );
 }
 
-/** Saves the stored run of a finished job as a saved run; its name on success. */
 export async function saveSimulationRun(
   organisationId: string,
   jobId: string,
@@ -100,7 +94,6 @@ export async function readSimulationRecording(
   return parsed;
 }
 
-/** One artifact of a job's recording, as the text that its digest names. */
 export async function readSimulationArtifact(
   organisationId: string,
   jobId: string,

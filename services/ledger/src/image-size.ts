@@ -1,7 +1,3 @@
-// The pixel count of a photo from its header (Plan 110): JPEG, PNG and WebP.
-// The engine decodes no image; it reads the size that the file states.
-
-/** The width times the height of the image, or null for another format. */
 export function imagePixelCount(bytes: Uint8Array): number | null {
   const size = pngSize(bytes) ?? jpegSize(bytes) ?? webpSize(bytes);
   return size === null ? null : size.width * size.height;
@@ -16,7 +12,6 @@ function pngSize(bytes: Uint8Array): ImageSize | null {
   return { width: uint32(bytes, 16), height: uint32(bytes, 20) };
 }
 
-/** The size of the first frame header (SOF) of a JPEG. */
 function jpegSize(bytes: Uint8Array): ImageSize | null {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let at = 2;

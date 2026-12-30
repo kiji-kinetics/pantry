@@ -19,7 +19,6 @@ describe("adjust_offer_price action requests", () => {
     const parsed = parseCommerceActionRequest(VALID);
     if (!parsed.ok) throw new Error(`refused: ${parsed.error.code}`);
     expect(parsed.value).toEqual(VALID);
-    // The Offer revision is what staleness is checked against downstream.
     expect(commerceActionExpectedRevision(parsed.value)).toBe(5);
   });
 
@@ -44,8 +43,6 @@ describe("adjust_offer_price action requests", () => {
         field: "expectedOfferRevision",
       },
     });
-    // Without the policy revision, an approval could outlive the allowance it
-    // was given under.
     expect(
       parseCommerceActionRequest({ ...VALID, expectedPolicyRevision: 0 }),
     ).toEqual({
@@ -76,9 +73,6 @@ describe("adjust_offer_price action requests", () => {
   });
 
   it("accepts the null-padded shape the proposal tool schema forces", () => {
-    // The tool schema is one flat strict object covering every action kind, so
-    // a model that obeys it sends the other kinds' fields explicitly as null.
-    // Refusing that would make the action unproposable.
     expect(
       parseCommerceActionRequest({
         ...VALID,

@@ -24,10 +24,6 @@ export class CodeModeSandbox extends CodemodeSandboxDurableObject {
   protected override maxInterruptBudget = CODE_MODE_SANDBOX_INTERRUPT_BUDGET;
   protected override maxMemoryLimitBytes = CODE_MODE_SANDBOX_MEMORY_BYTES;
 
-  /**
-   * The exchange arrives as an RPC stub of the session Actor. Pi does not
-   * release it, so this class does when the execution ends.
-   */
   override async execute(
     request: CodemodeRemoteRequest,
     exchange: CodemodeRemoteExchange,
@@ -50,10 +46,6 @@ function isDisposable(value: object): value is Disposable {
 
 declare module "@kiji-kinetics/kernel/env" {
   interface Env {
-    /**
-     * The sandbox Worker that runs the VM of a Pi Code Mode script. Absent in a
-     * deployment without that Worker: Pi Code Mode admission then fails.
-     */
     CODE_MODE_SANDBOX?: DurableObjectNamespace<CodeModeSandbox>;
   }
 }

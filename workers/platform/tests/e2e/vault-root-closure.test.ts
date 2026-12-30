@@ -15,16 +15,6 @@ import {
   organisationDatabase,
 } from "./organisation-database";
 
-/**
- * The retained-root check that the Vault runbook requires before an
- * operator removes a Vault root, on a Vault with more than 1,000 rows.
- *
- * Two Organisations in two regional databases keep 1,050 secrets, and 50 of
- * them are revoked. The operator's check reads every row of both databases,
- * revoked rows too, and passes. Then one stored secret is damaged, in the
- * last rows that the check reads: the check fails and names that one row.
- * The artifact is `output/vault/root-closure.json`.
- */
 it(
   "checks every retained Vault row before a root removal, also above 1,000 rows, and finds one damaged row in the last rows",
   { timeout: 180_000 },
@@ -76,7 +66,6 @@ async function rootClosureJourney({ task }: TestContext): Promise<void> {
       now: Date.now(),
     });
 
-  // 1. More than 1,000 rows: the check reads each one and passes.
   const full = await inspect();
   const added = WNAM_SECRETS + APAC_SECRETS;
   expect(full).toMatchObject({
@@ -93,8 +82,6 @@ async function rootClosureJourney({ task }: TestContext): Promise<void> {
     },
   ]);
 
-  // 2. One damaged secret in the last rows of the last database: the check
-  // fails and names that one row. An operator must not remove a root now.
   const damaged = eastHandles.at(-1);
   if (damaged === undefined) throw new Error("No secret to damage");
   await eastDb
@@ -129,7 +116,6 @@ async function rootClosureJourney({ task }: TestContext): Promise<void> {
   expect(written.status, await written.text()).toBe(200);
 }
 
-/** `GET /v1/admin/vault-root-closure`, as the runbook has the operator call it. */
 async function inspect(): Promise<Closure> {
   const response = await exports.default.fetch(
     "https://localhost/v1/admin/vault-root-closure",

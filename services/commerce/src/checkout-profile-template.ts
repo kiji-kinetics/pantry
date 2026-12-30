@@ -16,7 +16,6 @@ export function buildStorefrontCheckoutProfileTemplate(
   input: Readonly<{
     storefront: Storefront;
     currency: string;
-    /** A working account's binding; the lab binding when there is none. */
     paymentProviderBindingId?: string;
   }>,
 ): CheckoutProfileTemplate {

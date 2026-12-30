@@ -1,14 +1,8 @@
-/** A value that changes on each playback frame, outside React state. */
 export type LiveSource<T> = Readonly<{
   get(): T;
-  /** Calls the listener after each change; returns the unsubscribe. */
   subscribe(listener: (value: T) => void): () => void;
 }>;
 
-/**
- * The store of a playback frame: the scenes, the clocks and the cursors
- * subscribe to it, and React reads only coarse values from it.
- */
 export class LiveValue<T> implements LiveSource<T> {
   private readonly listeners = new Set<(value: T) => void>();
 
@@ -30,10 +24,6 @@ export class LiveValue<T> implements LiveSource<T> {
   };
 }
 
-/**
- * A live value that one function derives from another live value. It keeps
- * the last result, so many readers of one frame derive it one time.
- */
 export function deriveLive<T, S>(
   source: LiveSource<T>,
   derive: (value: T) => S,
@@ -50,7 +40,6 @@ export function deriveLive<T, S>(
   };
 }
 
-/** Two arrays with the same items in the same order. */
 export function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }

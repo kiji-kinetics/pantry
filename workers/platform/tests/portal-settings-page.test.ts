@@ -1,4 +1,3 @@
-// The portal owns its browser-only React runtime; the platform test harness renders it through the app-local package.
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -342,8 +341,6 @@ describe("Café settings page ownership", () => {
       readiness: {
         kind: "blocked",
         blockers: [
-          // Stale assessment: it still lists the commerce blocker even
-          // though the page can see a chosen commerce system above.
           { code: "commerce_system_missing", integrationAccountId: null },
           {
             code: "communication_connection_missing",
@@ -358,22 +355,16 @@ describe("Café settings page ownership", () => {
         ],
         approvalAuthentication: [],
       },
-      // A ChatGPT plan without a connection leaves the AI step open.
       inferenceSelection: { kind: "codex_subscription" },
       organisationIsActive: false,
     });
 
-    // The page can see the chosen commerce system, so live evidence outranks
-    // the stale blocker code and the step stays visibly done, with its label.
     expect(markup).toContain("1 of 5 done");
     expect(markup).toContain("Choose your commerce system");
     expect(markup).toContain("Kiji Checkout");
-    // Slack is the first open step and carries the only enabled action.
     expect(markup).toContain(">Connect Slack</button>");
-    // Steps behind an unmet dependency wait instead of competing for a click.
     expect(markup).toContain("Needs Slack");
     expect(markup).toContain("Needs a channel");
-    // Codes outside the guided steps surface once as their own issue row.
     expect(markup).toContain("Assign an active workspace owner.");
   });
 
@@ -392,14 +383,11 @@ describe("Café settings page ownership", () => {
       initialIntegrationId: "commerce",
     });
 
-    // A genuinely stuck sync still says so, but no longer instructs a manual
-    // click (the page syncs itself) and no longer exposes internals.
     expect(markup).toContain("Behind");
     expect(markup).toContain("Sync now");
     expect(markup).not.toContain("Select Sync now");
     expect(markup).not.toContain("merchant_cafe");
 
-    // The auto-sync fires once per visit, and only while actually behind.
     const started = { current: false };
     const sync = vi.fn(async () => {});
     autoSyncCommerce(started, false, sync);
@@ -606,7 +594,6 @@ describe("Café settings page ownership", () => {
     expect(markup).toContain('id="commerce-sync-error"');
     expect(markup).toContain('aria-describedby="commerce-sync-error"');
     expect(markup).toContain('role="alert"');
-    // Slack's own feedback belongs to the Slack panel, asserted separately.
     expect(markup).not.toContain("Slack could not be connected. Try again.");
   });
 
@@ -618,8 +605,6 @@ describe("Café settings page ownership", () => {
     });
 
     expect(markup).toContain("Slack could not be connected. Try again.");
-    // No workspace means no channel form to bind the save error to, so it
-    // still has to announce itself on its own.
     expect(markup).toContain('id="setup-form-error"');
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("Slack destination could not be saved.");
@@ -635,8 +620,6 @@ describe("Café settings page ownership", () => {
 
     expect(markup).toContain('id="setup-form-error"');
     expect(markup).toContain('aria-describedby="setup-form-error"');
-    // Remove waits behind the workspace's "…" menu, which a failed save
-    // leaves usable.
     expect(markup).toMatch(
       /<button(?![^>]*disabled)[^>]*aria-label="Options for Cafe workspace"/u,
     );

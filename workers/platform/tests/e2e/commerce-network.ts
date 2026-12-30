@@ -3,13 +3,6 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import platform from "../../src/integration-gateway";
 
-/**
- * The internet as Commerce's fixture Worker reaches it in the E2E runtime
- * (Plan 77 step 8). A webhook post to the platform's public origin
- * (`https://localhost` here) reaches the platform Worker, as a post to
- * pantry does in production; every other request goes on through the
- * test network.
- */
 export class CommerceNetwork extends WorkerEntrypoint<Env> {
   override fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -20,5 +13,4 @@ export class CommerceNetwork extends WorkerEntrypoint<Env> {
   }
 }
 
-/** The event id of each webhook post that reached the platform, in order. */
 export const commerceWebhookPosts: string[] = [];

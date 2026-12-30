@@ -53,7 +53,6 @@ export async function moveChatDirectoryEntry(
   const changesProject = destination !== source.placement.projectId;
   if (changesProject && access.execution.kind === "active")
     return { kind: "rejected", code: "chat_running" };
-  // The admission below is fenced on the revision this state was read at.
   if (
     changesProject &&
     holdsAdmittedWork(
@@ -64,8 +63,6 @@ export async function moveChatDirectoryEntry(
     return { kind: "rejected", code: "chat_work_unfinished" };
   if (changesProject && access.access.kind !== "private")
     return { kind: "rejected", code: "chat_destination_unavailable" };
-  // A member may always return their own chat to the default Project. Any
-  // other destination needs their access to it.
   const project = await authorizeProject(db, scope, destination, "read");
   if (
     project === null &&

@@ -13,13 +13,6 @@ import {
 } from "@kiji-kinetics/connections/whatsapp/identifiers";
 import { bytesToHex, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The Meta Cloud API webhook boundary. Raw provider JSON is parsed exactly
- * once, here, into a closed union. Nothing downstream sees a Meta-shaped
- * object, so adding a supported message type is a deliberate edit to this
- * union rather than an accidental widening somewhere in the runtime.
- */
-
 export type WhatsAppWebhookEvent =
   | {
       readonly kind: "text_message";
@@ -31,7 +24,6 @@ export type WhatsAppWebhookEvent =
       readonly providerTimestamp: number;
       readonly body: string;
     }
-  /** Recorded content-free: the type name is diagnostics, the payload is dropped. */
   | {
       readonly kind: "unsupported_message";
       readonly wabaId: WhatsAppBusinessAccountId;
@@ -79,11 +71,6 @@ const SIGNATURE_PREFIX = "sha256=";
 const HEX_SIGNATURE = /^[0-9a-f]{64}$/u;
 const UNIX_SECONDS = /^[0-9]{1,12}$/u;
 
-/**
- * Meta's subscription handshake. The mode and verify token must both match
- * before the challenge is echoed; nothing about the request identifies a
- * organisation, so this proves only that the caller knows the deployment token.
- */
 export function verifyWhatsAppWebhookChallenge(input: {
   readonly url: URL;
   readonly verifyToken: string | undefined;
@@ -105,11 +92,6 @@ export function verifyWhatsAppWebhookChallenge(input: {
     : { ok: true, value: { challenge } };
 }
 
-/**
- * `X-Hub-Signature-256` over the exact bytes Meta sent. The caller must pass
- * the unmodified request body; re-serializing parsed JSON would change the
- * bytes and make every signature fail.
- */
 export async function verifyWhatsAppWebhookSignature(input: {
   readonly rawBody: string;
   readonly signatureHeader: string | null;
@@ -149,12 +131,6 @@ export async function verifyWhatsAppWebhookSignature(input: {
     : { ok: false, error: { code: "whatsapp_signature_invalid" } };
 }
 
-/**
- * Parses one webhook body into zero or more closed-union events. A payload
- * whose envelope is wrong fails; individual entries that carry fields this
- * version does not support are dropped without failing the delivery, so Meta
- * is not asked to retry an event Pantry will never accept.
- */
 export function parseWhatsAppWebhookBody(
   raw: unknown,
 ): Result<readonly WhatsAppWebhookEvent[], WhatsAppWebhookParseError> {
@@ -304,7 +280,6 @@ function parseStatus(
   };
 }
 
-/** Only the numeric code travels onward; Meta's message text is not retained. */
 function parseFailureCode(raw: unknown): string | null {
   if (!Array.isArray(raw)) return null;
   const first = raw[0];

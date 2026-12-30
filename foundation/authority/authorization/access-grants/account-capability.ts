@@ -20,11 +20,6 @@ export type AccountCapability = Variant<
   readonly integrationAccountId: IntegrationAccountId;
 };
 
-/**
- * The granted capability on the exact account that the model named by its
- * reference. The model never sees an account ID, only the reference that
- * integration_list returned.
- */
 export async function resolveAccountCapability(
   organisationId: OrganisationId,
   capabilityKeys: readonly string[],

@@ -15,11 +15,6 @@ import { DAY, HOUR, MINUTE, localDay } from "./clock";
 import { DELIVERY_TITLE, deliveryRuns } from "./evals";
 import { demoText } from "./language";
 
-/*
- * What the agents of the demo shop did: the Cases of the Activity page, the
- * runs of each schedule, and the execution of one Case.
- */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -131,18 +126,13 @@ const TEXT = demoText(
   }),
 );
 
-/** How a Case ended, or where it stands. */
 type Ending =
-  /** A reply reached the person who asked. */
   | "delivered"
-  /** A proposed change waits for a person. */
   | "waiting"
-  /** A person approved a change, and the provider confirmed it. */
   | "receipt"
   | "rejected"
   | "failed"
   | "running"
-  /** The agent finished, and nothing left the shop. */
   | "done";
 
 type DemoCase = Readonly<{
@@ -156,16 +146,11 @@ type DemoCase = Readonly<{
     | "commerce_approval";
   title: string;
   startedAt: number;
-  /** For how long the agent worked. */
   minutes: number;
-  /** The read tools that the agent called, in order. */
   reads: readonly string[];
-  /** The memories that the turn was given. */
   memories: number;
   ending: Ending;
-  /** What the agent wrote at the end, if it wrote something. */
   reply: string | null;
-  /** The schedule that opened the Case, if one did. */
   bindingId?: string;
 }>;
 
@@ -196,7 +181,6 @@ const SCHEDULES = [
   },
 ] as const;
 
-/** The runs of the schedules in the last days, the newest first. */
 function scheduleCases(now: number): readonly DemoCase[] {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const cases: DemoCase[] = [];
@@ -204,7 +188,6 @@ function scheduleCases(now: number): readonly DemoCase[] {
     for (const [index, schedule] of SCHEDULES.entries()) {
       const startedAt = midnight - day * DAY + schedule.hour * HOUR;
       if (startedAt > now) continue;
-      // One opening check of this week stopped with a provider error.
       const failed = day === 3 && index === 0;
       cases.push({
         caseId: `case_${schedule.bindingId}_${localDay(startedAt)}`,
@@ -222,7 +205,6 @@ function scheduleCases(now: number): readonly DemoCase[] {
   return cases;
 }
 
-/** The Cases that a person, a customer or a supplier started. */
 function askedCases(now: number): readonly DemoCase[] {
   const at = (hoursAgo: number) => now - hoursAgo * HOUR;
   return [
@@ -306,7 +288,6 @@ function askedCases(now: number): readonly DemoCase[] {
   ];
 }
 
-/** The Case of each run of a test. Its page links to the Case. */
 function evalRunCases(): readonly DemoCase[] {
   return deliveryRuns().map((run) => ({
     caseId: run.caseId,
@@ -328,7 +309,6 @@ function cases(): readonly DemoCase[] {
   );
 }
 
-/** A Case that another page names and that this list does not hold. */
 function otherCase(caseId: string): DemoCase {
   return {
     caseId,
@@ -343,7 +323,6 @@ function otherCase(caseId: string): DemoCase {
   };
 }
 
-/** The times of a Case: when the agent stopped and when a person decided. */
 function times(from: DemoCase) {
   const agentFrom = from.startedAt + 5_000;
   const agentTo = agentFrom + from.minutes * MINUTE;
@@ -415,12 +394,10 @@ function triggerOf(from: DemoCase): "connector" | "cue" | "api" {
 
 type Step = Readonly<{
   node: OpenCaseExecutionNode;
-  /** The node that this one hangs from, and why. */
   under: Readonly<{ nodeId: string; basis: CaseExecutionEdge["basis"] }> | null;
   content: CaseExecutionNodeDetail["content"];
 }>;
 
-/** The records of one Case, from its trigger to its outcome. */
 function steps(from: DemoCase): readonly Step[] {
   const { agentFrom, agentTo, decidedAt } = times(from);
   const id = from.caseId;
@@ -560,7 +537,6 @@ function steps(from: DemoCase): readonly Step[] {
     return list;
   }
 
-  // The agent proposed a change, and a person decides it.
   const approval = `approval:${id}`;
   const state = {
     waiting: ["awaiting_approval", "waiting"],
@@ -653,7 +629,6 @@ function scheduleRun(from: DemoCase, bindingId: string): ScheduleRun {
   };
 }
 
-/** The Cases of a time window that a read names with `from` and `to`. */
 function inWindow(query: URLSearchParams): Readonly<{
   from: number;
   to: number;
@@ -673,7 +648,6 @@ export const activityArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path, query } = request;
   switch (path) {
-    // Nothing waits for an answer in the demo shop.
     case "/decisions":
       return ok({ decisions: [] } satisfies PendingDecisionList);
     case "/case-executions":

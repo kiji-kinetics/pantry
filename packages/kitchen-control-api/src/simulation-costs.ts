@@ -1,13 +1,5 @@
 import type { CostsOverview } from "./costs.ts";
 
-/**
- * Plan 107 (Phase 2): Pure reverse-loop projection from simulation results and
- * floor layout power ratings into Plan 86 Costs & margins metrics.
- *
- * Every output is explicitly labelled `source: "simulated"` so operators never
- * confuse simulated estimates with actual accounting or realized sales.
- */
-
 export type SimulationProductOutcomeInput = Readonly<{
   workflowId: string;
   productId: string;
@@ -17,7 +9,6 @@ export type SimulationProductOutcomeInput = Readonly<{
   producedPieces: number;
   rejectedPieces: number;
   stockoutPieces: number;
-  /** Total attended worker seconds spent on this workflow's tasks. */
   handsOnWorkerSeconds: number;
 }>;
 
@@ -31,23 +22,15 @@ export type SimulationEquipmentDutyInput = Readonly<{
 type ProjectSimulationToCostsInput = Readonly<{
   scenarioId: string;
   scenarioTitle: string;
-  /** Total simulated shift duration in seconds. */
   completedAtSeconds: number;
-  /** Standard planned shift duration in seconds (default 28_800 = 8 hours). */
   standardShiftSeconds?: number;
-  /** Total worker busy seconds across all staff in the simulated shift. */
   totalWorkerBusySeconds: number;
-  /** Total scheduled worker capacity seconds across all staff. */
   totalWorkerCapacitySeconds: number;
-  /** Hourly staff rate in minor currency units (fallback when overview has no hourly rate). */
   hourlyLaborRateMinor: number;
-  /** Electricity price in minor currency units per kWh (e.g. 32 JPY/kWh). */
   electricityRateMinorPerKwh: number;
-  /** Simulated shelf waste percentage (0..100). */
   shelfWastePct: number;
   products: readonly SimulationProductOutcomeInput[];
   equipmentDuty: readonly SimulationEquipmentDutyInput[];
-  /** Live Plan 86 Costs overview supplying currency, prices, and forecast thresholds. */
   costOverview: Pick<
     CostsOverview,
     "currency" | "products" | "costPlan"
@@ -96,7 +79,6 @@ export type SimulationCostProjection = Readonly<{
   totalPredictedWasteCostMinor: number;
   totalStockoutPieces: number;
   totalStockoutLostMarginMinor: number;
-  /** Combined daily simulated cost delta (labor + energy + waste + extra shift + lost margin). */
   totalSimulatedImpactMinor: number;
   equipmentEnergy: readonly SimulatedEquipmentEnergyLine[];
   skuProjections: readonly SimulatedSkuCostProjection[];
@@ -106,10 +88,6 @@ const DEFAULT_STANDARD_SHIFT_SECONDS = 8 * 3_600;
 const FALLBACK_UNIT_PRICE_MINOR = 350;
 const FALLBACK_UNIT_COGS_MINOR = 140;
 
-/**
- * Pure projection from Tier-1/Tier-2 simulation resource history and floor
- * layout `ratedKw` values into Plan 86 Costs & margins P&L figures.
- */
 export function projectSimulationToCosts(
   input: ProjectSimulationToCostsInput,
 ): SimulationCostProjection {
@@ -122,7 +100,6 @@ export function projectSimulationToCosts(
   const hourlyRate = Math.max(0, input.hourlyLaborRateMinor);
   const kwhRate = Math.max(0, input.electricityRateMinorPerKwh);
 
-  // Compute appliance energy from active duty seconds × ratedKw (single source of truth).
   let totalEnergyKwh = 0;
   let totalEnergyCostMinor = 0;
   const equipmentEnergy: SimulatedEquipmentEnergyLine[] = input.equipmentDuty.map(
@@ -160,7 +137,6 @@ export function projectSimulationToCosts(
     ? Math.round((forecast?.extraShiftWeeklyMinor ?? 0) / 7)
     : 0;
 
-  // Match Commerce products by finishedGoodItemId, productId, or title for unit price.
   const priceByKey = new Map<string, number>();
   for (const product of costOverview.products) {
     if (product.finishedGoodItemId !== null) {

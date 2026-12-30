@@ -72,7 +72,6 @@ export class ProductionNativeScene extends React.Component<
   private mounted = false;
   componentDidMount(): void {
     this.mounted = true;
-    // The robot follows the live playback time, outside React state.
     this.unsubscribe = this.context.subscribe(this.updateScene.bind(this));
     void this.load();
   }
@@ -117,7 +116,6 @@ export class ProductionNativeScene extends React.Component<
   private updateScene(): void {
     const { task } = this.props;
     const time = this.context.get();
-    // A continuation replays only its own motion within the cumulative recording.
     const prefix = continuationPrefix(task.operation);
     const seconds =
       prefix + Math.max(0, Math.min(task.end - task.start, time - task.start));
@@ -131,7 +129,6 @@ export class ProductionNativeScene extends React.Component<
       { kind: "task", id: task.operation.attempt.input.taskInstanceId },
       recordingReplayView(session),
     );
-    // A tray moved by a layout experiment replays with its applied rack.
     this.scene?.update({
       seconds,
       workcell: view,

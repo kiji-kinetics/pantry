@@ -10,8 +10,6 @@ import {
   type LedgerReadRequest,
 } from "./services";
 
-/** The books of the Books page for the Portal chat agent (Plan 110). */
-
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
@@ -309,7 +307,6 @@ export const booksMonthExport = defineBooksTool({
     readLedger === undefined ? undefined : (request) => readLedger(request),
 });
 
-/** Who paid, with the supplier of a bill on account. */
 function payerOf(
   paidBy: "drawer" | "card" | "me" | "on_account" | null,
   supplierId: string | null,

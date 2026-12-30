@@ -76,21 +76,14 @@ type Channel = "email" | "whatsapp";
 type Props = Readonly<{
   open: boolean;
   organisationId: string;
-  /** The open mailbox, if the Organisation has one. */
   accountId: string | null;
   agent: MailAgentState | null;
-  /** Whether a WhatsApp number is connected. */
   hasWhatsApp: boolean;
   close: () => void;
-  /** The mailbox's agent must turn on. The Inbox opens its own sheet. */
   onTurnOnMailbox: () => void;
   onSaved: () => void;
 }>;
 
-/**
- * How the agent helps on each channel (Plan 83). The agent is optional: with
- * none, people read and answer every message.
- */
 export function InboxAgentSheet(props: Props): React.ReactNode {
   const { open, organisationId } = props;
   const language = useLanguage();

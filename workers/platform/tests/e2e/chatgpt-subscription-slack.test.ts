@@ -31,51 +31,18 @@ import {
   threadAnswers,
 } from "./slack-journey-support";
 
-/**
- * Plan 72: a "Sign in with ChatGPT" sign-in that no turn uses still
- * refreshes every week. The 15-minute cron refreshes a sign-in whose last
- * refresh is older than seven days one time, and leaves a newer one alone. A Slack turn that needs a
- * token while that refresh runs waits for it, and OpenAI sees one refresh.
- * When OpenAI refuses the weekly refresh, Portal asks for a new sign-in.
- * After the owner archives the Organisation, its sign-in stays until the
- * purge, and the cron does not refresh it.
- */
 it(
   "refreshes a week-old ChatGPT sign-in once at the cron, beside a Slack turn",
   weeklyRefreshJourney,
   120_000,
 );
 
-/**
- * Plan 74B: the subscription route runs on api.openai.com through "Sign in
- * with ChatGPT". The owner signs in by pasting the callback address. Two
- * Slack threads start at the same time with an access token that is about
- * to expire: OpenAI sees one refresh, and Pi calls a tool and answers once
- * in each thread, through the model exit Worker. A request that OpenAI
- * refuses at the usage limit gets one notice and leaves the thread open.
- * The next sign-in of the organisation reuses its issued client and host
- * id, so OpenAI can skip the consent screen. When OpenAI refuses a refresh,
- * the connection asks for a new sign-in and no request repeats the
- * exchange.
- *
- * Plan 73: the fake OpenAI refuses each request that does not leave through
- * the model exit Worker, as OpenAI refuses a request from Hong Kong. The
- * model exit Worker refuses a host outside its list and sends nothing.
- * Plan 75: the ChatGPT exit refuses the hosts of the model exit, and the
- * model exit refuses chatgpt.com, which blocks requests from a Worker.
- */
 it(
   "answers Slack threads on api.openai.com through Sign in with ChatGPT with one shared token refresh",
   signInSlackJourney,
   120_000,
 );
 
-/**
- * The organisation's own OpenAI API key: OpenAI refuses the first request of
- * a thread at the rate limit. The refusal used no tokens: the thread gets
- * one notice, and the next message in the thread answers with the same key,
- * through the model exit Worker.
- */
 it(
   "answers the next message of a Slack thread after OpenAI refuses the organisation's API key at the rate limit",
   apiKeyRefusalSlackJourney,
@@ -99,7 +66,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
   network.use(slack.handler);
   openai.answer = answerWithIntegrationList;
 
-  // The sign-in gives an access token that expires within five minutes.
   openai.accessTokenLifetimeSeconds = 120;
   await connectChatGptSignIn(openai);
   const signedIn = await readConnection();
@@ -119,8 +85,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
   const refreshAnswered = Promise.withResolvers<void>();
   openai.refreshGate = refreshAnswered.promise;
 
-  // Both threads start before the refresh answers. The first Session holds
-  // the refresh lease while the second Session asks for the token.
   expect(await sendMention("Ev_P74_FIRST", P74_FIRST_THREAD)).toBe(
     "case_accepted",
   );
@@ -145,9 +109,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
     .toEqual(["Two integrations answer here."]);
   expect(openai.refreshCount()).toBe(1);
 
-  // Each thread made two requests to the Responses API: the tool call, then
-  // the answer. Each carried the user access token and only the fields that
-  // this route accepts.
   const requests = [...openai.modelRequests];
   expect(requests).toHaveLength(4);
   expect(new Set(requests.map(promptCacheKey)).size).toBe(2);
@@ -165,9 +126,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
   for (const output of toolOutputs)
     expect(output).toContain("integration_ref_");
 
-  // OpenAI refuses the first request of a thread at the usage limit. The
-  // refusal used no tokens: the thread gets one notice, the sign-in stays
-  // connected, and the next message in the thread answers.
   openai.usageLimitRefusals = 1;
   expect(await sendMention("Ev_P74_LIMITED", P74_LIMITED_THREAD)).toBe(
     "case_accepted",
@@ -193,7 +151,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
     })
     .toEqual([...limitNotice, "Two integrations answer here."]);
 
-  // The next sign-in reuses the issued client and the host id.
   openai.accessTokenLifetimeSeconds = 120;
   await connectChatGptSignIn(openai, { reconnect: true });
   const secondAuthorize = authorizeParams(openai.authorizeRequests[1]);
@@ -204,7 +161,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
   expect(secondAuthorize.agent_name_hint).toBeUndefined();
   expect(secondAuthorize.id_token_hint).toBeTruthy();
 
-  // OpenAI refuses the refresh of that sign-in.
   openai.refuseRefresh = true;
   const modelRequestsBefore = openai.modelRequestCount();
   expect(await sendMention("Ev_P74_REFUSED", P74_REFUSED_THREAD)).toBe(
@@ -221,8 +177,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
     })
     .toHaveLength(1);
   const refusalNotice = threadAnswers(slack.messages, P74_REFUSED_THREAD);
-  // A second message finds no route: it reaches no model and repeats no
-  // exchange.
   expect(
     await sendReply(
       "Ev_P74_REFUSED_AGAIN",
@@ -245,8 +199,6 @@ async function signInSlackJourney(test: TestContext): Promise<void> {
       signIn: "chatgpt_agent",
     },
   });
-  // Every request to OpenAI left through the model exit Worker, and each
-  // exit refuses a host outside its list.
   expect(openai.directRequests).toEqual([]);
   const exitRefusals = await sendOutsideModelExitHosts();
 
@@ -313,8 +265,6 @@ async function apiKeyRefusalSlackJourney(test: TestContext): Promise<void> {
     })
     .toEqual([...limitNotice, "Two integrations answer here."]);
 
-  // The reply made two requests with the organisation's key: the tool call,
-  // then the answer.
   const requests = [...openai.modelRequests];
   expect(requests).toHaveLength(2);
   for (const request of requests) {
@@ -342,7 +292,6 @@ async function apiKeyRefusalSlackJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** The query of one authorize address that the person opened. */
 function authorizeParams(url: URL | undefined): Record<string, string> {
   if (url === undefined) throw new Error("No authorize request");
   return Object.fromEntries(url.searchParams.entries());
@@ -357,11 +306,9 @@ async function weeklyRefreshJourney(test: TestContext): Promise<void> {
   openai.answer = answerWithIntegrationList;
   await connectChatGptSignIn(openai);
 
-  // A sign-in from today needs no refresh.
   await runWeeklyChatGptLoginRefresh(env, Date.now());
   expect(openai.refreshCount()).toBe(0);
 
-  // Eight days later, with no turn in between, the cron refreshes it once.
   await ageSignIn(8);
   await runWeeklyChatGptLoginRefresh(env, Date.now());
   expect(openai.refreshCount()).toBe(1);
@@ -373,9 +320,6 @@ async function weeklyRefreshJourney(test: TestContext): Promise<void> {
     signIn: "chatgpt_agent",
   });
 
-  // A later sign-in is a week old and its access token expires within five
-  // minutes. A Slack turn starts while the cron holds the refresh: the turn
-  // waits for it, and OpenAI sees one refresh.
   openai.accessTokenLifetimeSeconds = 120;
   await connectChatGptSignIn(openai, { reconnect: true });
   await ageSignIn(8);
@@ -402,7 +346,6 @@ async function weeklyRefreshJourney(test: TestContext): Promise<void> {
   for (const request of openai.modelRequests)
     expect(openai.accepts(request.headers.authorization)).toBe(true);
 
-  // OpenAI refuses the next weekly refresh: Portal asks for a new sign-in.
   await ageSignIn(8);
   openai.refuseRefresh = true;
   await runWeeklyChatGptLoginRefresh(env, Date.now());
@@ -413,9 +356,6 @@ async function weeklyRefreshJourney(test: TestContext): Promise<void> {
     connection: { kind: "action_required", reason: "authorization_expired" },
   });
 
-  // The owner signs in again and then archives the Organisation. The sign-in
-  // stays for the 30 days before the purge, but OpenAI sees no refresh for
-  // an Organisation that its owner archived.
   openai.refuseRefresh = false;
   await connectChatGptSignIn(openai, { reconnect: true });
   await ageSignIn(8);
@@ -441,11 +381,6 @@ async function weeklyRefreshJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * The model exit Worker and the ChatGPT exit each refuse a host outside
- * their list, also one whose name starts with an allowed host, and no
- * request leaves them.
- */
 async function sendOutsideModelExitHosts(): Promise<unknown[]> {
   const reached: string[] = [];
   network.use(
@@ -463,7 +398,6 @@ async function sendOutsideModelExitHosts(): Promise<unknown[]> {
   for (const url of [
     "https://example.com/v1/responses",
     "https://chatgpt.com.attacker.test/backend-api/codex/responses",
-    // chatgpt.com blocks Workers; only the ChatGPT exit sends to it.
     "https://chatgpt.com/backend-api/codex/responses",
   ]) {
     const refused = await env.MODEL_EXIT.fetch(url, {
@@ -508,7 +442,6 @@ function recordOutsideRequest(
   return HttpResponse.json({ reached: true });
 }
 
-/** Move the last sign-in or refresh of the connection this many days back. */
 async function ageSignIn(days: number): Promise<void> {
   await fixtureDatabase()
     .prepare(
@@ -519,7 +452,6 @@ async function ageSignIn(days: number): Promise<void> {
     .run();
 }
 
-/** Each thread asks for the integration list once, then answers. */
 function answerWithIntegrationList(
   request: ChatGptModelRequest,
 ): ChatGptAnswer {

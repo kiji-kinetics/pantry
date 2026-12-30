@@ -111,10 +111,6 @@ export function advanceRefundAttempt(
   if (result.changes !== 1) throw new Error("Refund attempt revision conflict");
 }
 
-/**
- * Keeps the command that reserved a refund attempt, as its caller sent it,
- * so that a pending refund can be read again with that same command.
- */
 export function insertRefundCommand(
   database: CommerceDatabase,
   merchantId: string,
@@ -129,11 +125,6 @@ export function insertRefundCommand(
     .run(merchantId, refundAttemptId, JSON.stringify(command));
 }
 
-/** The command that reserved a refund attempt, as its caller sent it. */
-/**
- * The first record of a refund that the provider made by hand (Plan 98), by
- * the provider's own refund id: one id is one refund.
- */
 export function readProviderRefundCommand(
   database: CommerceDatabase,
   merchantId: string,
@@ -179,15 +170,10 @@ type PendingRefund = Readonly<{
   merchantId: string;
   refundAttemptId: string;
   reconcileAfter: string;
-  /** When the refund was asked for, while no answer to it is recorded. */
   unansweredSince: string | null;
   command: unknown;
 }>;
 
-/**
- * The refunds that wait on the payment provider, the earliest due first. A
- * refund that waits for staff is not one of them.
- */
 export function listPendingRefunds(
   database: CommerceDatabase,
   limit: number,
@@ -270,7 +256,6 @@ export function listRefundAttemptsForOrder(
   return rows.map(readRequiredRefundAttemptRow);
 }
 
-/** The refund attempts that succeeded in a window, by `refundedAt` (Plan 110 phase 2). */
 export function listRefundAttemptsSucceededIn(
   database: CommerceDatabase,
   merchantId: string,
@@ -326,8 +311,6 @@ export function reservePaymentDispute(
       dispute.amount.currency,
       dispute.lifecycle.state,
       JSON.stringify(dispute),
-      // The first observation opens the dispute, also one that the provider
-      // reports as won or lost at once.
       utcMilliseconds(paymentDisputeLifecycleTimestamp(dispute.lifecycle)),
       disputeResolvedAt(dispute.lifecycle),
     );
@@ -388,13 +371,8 @@ const DISPUTE_SELECT = `SELECT dispute_id AS disputeId, order_id AS orderId,
   lifecycle_state AS lifecycleState, dispute_json AS disputeJson
   FROM payment_dispute`;
 
-/** The disputes that one read lists; the read says when more exist. */
 const DISPUTE_LIST_LIMIT = 200;
 
-/**
- * The merchant's disputes for staff (Plan 98): those that need an answer or
- * wait for the card network first, then the closed ones, the newest first.
- */
 export function listPaymentDisputes(
   database: CommerceDatabase,
   merchantId: string,
@@ -414,18 +392,12 @@ export function listPaymentDisputes(
   };
 }
 
-/** A dispute and the day-close times that its row keeps (schema 105). */
 export type DatedPaymentDispute = Readonly<{
   dispute: PaymentDispute;
   openedAt: string;
   resolvedAt: string | null;
 }>;
 
-/**
- * The disputes that opened, or that were won or lost, in a window (Plan 110
- * phase 2), each one time, by dispute id. The indexes on `opened_at` and
- * `resolved_at` find them.
- */
 export function listPaymentDisputesChangedIn(
   database: CommerceDatabase,
   merchantId: string,
@@ -608,14 +580,12 @@ export function validatePaymentDisputeLifecycleAdvance(
   return { kind: "accepted" };
 }
 
-/** The time that a won or lost dispute ended, else null. */
 function disputeResolvedAt(lifecycle: PaymentDisputeLifecycle): string | null {
   return lifecycle.state === "won" || lifecycle.state === "lost"
     ? utcMilliseconds(lifecycle.resolvedAt)
     : null;
 }
 
-/** A timestamp as UTC with milliseconds, so that the text sorts as the time. */
 function utcMilliseconds(timestamp: string): string {
   return new Date(
     Number(paymentDisputeTimestampNanoseconds(timestamp) / 1_000_000n),

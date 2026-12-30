@@ -1,9 +1,3 @@
-/**
- * The `side-cases` scenario of the chat preview (Plan 74). The first chat
- * holds three side Case cards: one that its owner started, one open and one
- * dismissed. The started side Case shows under its source chat in the
- * sidebar, and "Start in a subthread" on the open card adds another one.
- */
 import {
   parseConversationId,
   type ChatSideCaseView,
@@ -73,7 +67,6 @@ export function sideCasesPreviewEnabled(): boolean {
   return previewParams.get("scenario") === "side-cases";
 }
 
-/** "Start in a subthread" and the close of "Do it here" on a preview card. */
 export function previewSideCaseResponse(
   url: URL,
   init: RequestInit | undefined,
@@ -112,10 +105,6 @@ type PreviewSummary = Readonly<{
 }> &
   Record<string, unknown>;
 
-/**
- * The chat page with the scenario's cards, the side Case rows in the
- * sidebar, and the source link of an open side Case.
- */
 export function withSideCasePreview<
   T extends Readonly<{
     conversations: readonly PreviewSummary[];

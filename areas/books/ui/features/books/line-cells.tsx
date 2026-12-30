@@ -24,14 +24,6 @@ import {
   type LineAccount,
 } from "./entry-draft";
 
-/*
- * The cells of a typed line in a Books sheet: the journal's new entry and
- * entry in edit, and the opening balances of the setup. Each cell is a
- * `.sheet-cell` of the shared `SheetGrid`, so the keys of a spreadsheet move
- * between them.
- */
-
-/** Whole digits with their thousands apart; other text stays as it is. */
 function groupedAmount(text: string): string {
   const digits = text.replace(/[,\s]/gu, "");
   return /^[0-9]{4,13}$/u.test(digits)
@@ -39,7 +31,6 @@ function groupedAmount(text: string): string {
     : text;
 }
 
-/** A field that fills its cell: a memo or an amount. */
 export function SheetInputCell(
   props: Readonly<{
     row: number;
@@ -54,7 +45,6 @@ export function SheetInputCell(
     onChange: (value: string) => void;
   }>,
 ): React.ReactNode {
-  // An amount shows with its thousands apart, and as it was typed in edit.
   const [editing, setEditing] = React.useState(false);
   const shown =
     props.numeric === true && !editing
@@ -88,7 +78,6 @@ export function SheetInputCell(
   );
 }
 
-/** The book date of an entry: the day in words, and a calendar to choose it. */
 export function SheetDateCell(
   props: Readonly<{
     row: number;
@@ -125,12 +114,6 @@ export function SheetDateCell(
   );
 }
 
-/**
- * The account of a line and, when the account has them, its sub-account.
- * `subAccountName` asks for the name of a sub-account that does not exist
- * yet, such as the bank of an opening balance: the line keeps the typed name
- * in `subAccountCode` until its form turns it into a code.
- */
 export function LineAccountCell(
   props: Readonly<{
     row: number;
@@ -231,11 +214,6 @@ export function LineAccountCell(
   );
 }
 
-/**
- * The tax category of a line. The first choice is the default of its account,
- * so a line changes only when the person chooses another category, such as
- * 8% for food on a receipt.
- */
 export function LineTaxCell(
   props: Readonly<{
     row: number;
@@ -298,7 +276,6 @@ export function LineTaxCell(
   );
 }
 
-/** The two amount cells of a line: a line has a debit or a credit. */
 export function LineAmountCell(
   props: Readonly<{
     row: number;
@@ -319,7 +296,6 @@ export function LineAmountCell(
       numeric
       value={line[side]}
       disabled={props.disabled}
-      // A line has one side: an amount on this side clears the other.
       onChange={(value) =>
         props.onChange(
           value.trim() === ""
@@ -331,7 +307,6 @@ export function LineAmountCell(
   );
 }
 
-/** The button that removes a line, in the last cell of its row. */
 export function RemoveLineCell(
   props: Readonly<{ disabled: boolean; onRemove: () => void }>,
 ): React.ReactNode {

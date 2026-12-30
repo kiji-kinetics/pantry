@@ -1,16 +1,3 @@
-// Plan 40B phase 5, slice 7: version history with restore. A board keeps a
-// version when it is made, when the owner names one and when it is
-// published. Later, the owner and staff change the open board, and staff
-// remove the heading, which has a comment. A viewer reads the history but
-// cannot restore. The owner restores the named version while both editors
-// are open: both replicas converge on it at once, the comment is on the
-// board again, and a repeated restore changes nothing. The TV keeps its
-// release. Sous Chef reads the history, an unknown version is refused in words
-// that it can act on, and it undoes the owner's restore by restoring the
-// version that the restore saved. That restore runs at once and has a record:
-// its undo gives the morning look back. The name that Sous Chef gives the
-// version waits on one card for the owner. The next release carries the
-// result.
 import { expect, it, type TestContext } from "vitest";
 import type {
   MenuBoardCommentThread,
@@ -66,7 +53,6 @@ const MORNING_QR: MenuBoardPlacement = {
 type Script = {
   boardId: string;
   beforeRestoreId: string;
-  /** The record of the restore that the agent made. */
   restoreEdit: string;
   outputs: string[];
   steps: number;
@@ -104,8 +90,6 @@ it(
       const heading = elementOf(ownerPeer.read(), "heading");
       const qr = elementOf(ownerPeer.read(), "order_qr");
 
-      // The morning look: a new title and the QR code on the left. The owner
-      // names that version.
       await ownerPeer.submit("morning-title", ownerPeer.doc.updateElement(heading.id, { title: "Morning" }));
       await ownerPeer.submit("morning-qr", ownerPeer.doc.moveElement(qr.id, MORNING_QR));
       await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(ownerPeer.read());
@@ -119,8 +103,6 @@ it(
       const morningId = versionsOf((await send(versionsPath, journey.owner, "GET")).body)
         .find((version) => version.label === "Morning look")?.versionId ?? "";
 
-      // Later changes: a new title, a text from staff, a comment on the
-      // heading, and staff remove the heading.
       await ownerPeer.submit("lunch-title", ownerPeer.doc.updateElement(heading.id, { title: "Lunch" }));
       await staffPeer.submit(
         "staff-soup",
@@ -150,7 +132,6 @@ it(
       expect(lunch.elements.map((element) => element.id)).not.toContain(heading.id);
       expect(onBoard(await send(commentsPath, journey.owner, "GET"))).toEqual([false]);
 
-      // The owner publishes the lunch board to a TV.
       const token = await pairScreen(journey.owner, script.boardId);
       const first = await publishBoard(journey.owner, script.boardId, null);
       expect(kinds((await send(versionsPath, journey.owner, "GET")).body)).toEqual([
@@ -159,14 +140,12 @@ it(
         "created",
       ]);
 
-      // A viewer reads the history but cannot restore.
       const viewerRead = await send(versionsPath, journey.viewer, "GET");
       expect(viewerRead.status).toBe(200);
       const viewerRestore = await restore(journey.viewer, script.boardId, morningId);
       expect(viewerRestore.status).toBe(404);
       expect(viewerRestore.body).toMatchObject({ error: "organisation_role_insufficient" });
 
-      // The owner restores the morning look into both open editors.
       const restored = await restore(journey.owner, script.boardId, morningId);
       expect(restored.status, JSON.stringify(restored.body)).toBe(200);
       expect(restored.body).toMatchObject({ outcome: { changed: true } });
@@ -184,18 +163,15 @@ it(
         "created",
       ]);
       script.beforeRestoreId = afterRestore[0]?.versionId ?? "";
-      // The same restore again: the draft is that version, and nothing is kept.
       const again = await restore(journey.owner, script.boardId, morningId);
       expect(again.body).toMatchObject({ outcome: { changed: false } });
       expect(versionsOf((await send(versionsPath, journey.owner, "GET")).body)).toHaveLength(4);
       expect(staffPeer.read()).toEqual(morning);
-      // The TV keeps the lunch release until a person publishes.
       expect((await feed(token)).release?.releaseRevision).toBe(first);
       expect((await feed(token)).release?.elements.map((element) => element.id)).toEqual(
         lunch.elements.map((element) => element.id),
       );
 
-      // Sous Chef undoes the owner's restore.
       await sendListingMessage(
         "app_mention",
         "EvHistoryUrk",
@@ -207,8 +183,6 @@ it(
         .toContain("HS_DONE");
       await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(lunch);
       expect(ownerPeer.read()).toEqual(lunch);
-      // The restore of Sous Chef ran at once: its undo takes it back. The
-      // name of a version waits for the owner, who asked.
       const owner = { session: journey.owner };
       const [card, ...others] = await waitingOperations(BOARD_SHOP, owner);
       expect(others).toEqual([]);
@@ -228,8 +202,6 @@ it(
         .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
         .toContain(LISTING_OUTCOME_REPLY);
 
-      // The undo of the agent's restore gives the morning look back to both
-      // editors, and the undo of that undo is the lunch board again.
       const undone = await boardOperation(BASE, journey.owner, "menu_board.edit_undo", {
         boardId: script.boardId,
         edit: script.restoreEdit,
@@ -311,8 +283,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       const read: unknown = JSON.parse(last);
       const board =
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
-      // The read shows the history, newest first: the owner's restore saved
-      // the board as it was.
       expect(isRecord(board) && Array.isArray(board.versions) ? board.versions[0] : null).toMatchObject({
         kind: "before_restore",
         versionId: script.beforeRestoreId,
@@ -331,7 +301,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "hs_undo",
       );
     case 5: {
-      // The restore ran at once, and its answer names the record of the change.
       const answer: unknown = JSON.parse(last);
       expect(answer).toMatchObject({
         kind: "operation_done",
@@ -349,7 +318,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       );
     }
     case 6:
-      // A name of a version waits for the person who asked.
       expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
       return openRouterText("HS_DONE", "hs_done");
     default:
@@ -357,7 +325,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
-/** A restore of a version, as the history panel sends it. */
 function restore(
   session: Parameters<typeof send>[1],
   boardId: string,
@@ -396,7 +363,6 @@ function elementOf(
   return element;
 }
 
-/** Version IDs that hash the operation change from run to run. */
 function redactVersions(text: string): string {
   return text
     .replace(/version_before_[0-9a-f]{16}/gu, "version_before_…")

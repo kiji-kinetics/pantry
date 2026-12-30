@@ -11,7 +11,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The words of the scenario form, and what a person must correct in it. */
 const MESSAGES = defineMessages({
   en: {
     criterionKind: {
@@ -53,16 +52,10 @@ function messages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/**
- * The scenarios of one Eval while a person edits them. Saving makes a new
- * version to review. Nothing here reads the network.
- */
 export type CriterionDraft = Readonly<{
   criterionId: string;
   kind: EvalCriterion["kind"];
-  /** The expected result of an `outcome` criterion. */
   expected: EvalReplyOutcome;
-  /** The words of a `reply_includes` or `reply_excludes` criterion. */
   text: string;
 }>;
 
@@ -70,11 +63,9 @@ export type ScenarioDraft = Readonly<{
   scenarioId: string;
   role: EvalScenario["role"];
   title: string;
-  /** The chosen sender, as `senderKey` names it. */
   sender: string;
   subject: string;
   body: string;
-  /** The arrival time on a clock in `timezone`, as `YYYY-MM-DDTHH:mm`. */
   arrives: string;
   timezone: string;
   criteria: readonly CriterionDraft[];
@@ -90,7 +81,6 @@ export function criterionKindLabel(kind: EvalCriterion["kind"]): string {
   return messages().criterionKind[kind];
 }
 
-/** The name of one verification revision in a sender choice. */
 export function senderKey(
   sender: Readonly<{ verificationId: string; revision: number }>,
 ): string {
@@ -126,16 +116,11 @@ function clockParts(epoch: number, zone: string): Record<string, number> {
 const two = (value: number | undefined): string =>
   String(value ?? 0).padStart(2, "0");
 
-/** A time as a clock in one zone shows it, for a date and time field. */
 function clockInZone(epoch: number, zone: string): string {
   const at = clockParts(epoch, zone);
   return `${String(at.year ?? 1970).padStart(4, "0")}-${two(at.month)}-${two(at.day)}T${two(at.hour)}:${two(at.minute)}`;
 }
 
-/**
- * The time at which a clock in one zone shows `clock`, or null when the text
- * is no date and time. A time that a zone skips takes the next valid time.
- */
 function epochFromClock(clock: string, zone: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/u.exec(clock);
   if (match === null || !isIanaTimezone(zone)) return null;
@@ -147,8 +132,6 @@ function epochFromClock(clock: string, zone: string): number | null {
     Number(match[5]),
   );
   if (Number.isNaN(wanted)) return null;
-  // The offset of the zone at the guessed time corrects the guess. A second
-  // pass settles a guess that crossed a change of the offset.
   let epoch = wanted;
   for (let pass = 0; pass < 2; pass += 1) {
     const shown = clockParts(epoch, zone);
@@ -204,10 +187,6 @@ export function newCriterionDraft(): CriterionDraft {
   };
 }
 
-/**
- * A new scenario that starts from the last one: the same sender and time
- * zone, and a message for the person to write.
- */
 export function newScenarioDraft(
   like: ScenarioDraft | undefined,
   senders: readonly EvalSenderChoice[],
@@ -236,10 +215,6 @@ export function canAddCriterion(draft: ScenarioDraft): boolean {
   return draft.criteria.length < MAX_EVAL_CRITERIA;
 }
 
-/**
- * The scenarios that the drafts describe, or the first thing that a person
- * must correct. The platform checks the same rules again.
- */
 export function scenariosFromDrafts(
   drafts: readonly ScenarioDraft[],
 ):

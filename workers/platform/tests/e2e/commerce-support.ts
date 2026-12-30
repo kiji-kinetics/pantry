@@ -24,7 +24,6 @@ export async function connectCommerceFixture(
   organisationId: string,
   userId: string,
   merchantId: string,
-  // Platform installs Pantry when it provisions a merchant (Plan 76 phase 2).
   options: Readonly<{
     installPantry?: boolean;
     environment?: "development" | "production";
@@ -103,11 +102,6 @@ export async function connectCommerceFixture(
   ]);
 }
 
-/**
- * One run of Pantry's reader of the shop's event feed, as the reconcile queue
- * starts it. `fetcher` stands between Pantry and Commerce when a journey
- * injects a fault.
- */
 export async function drainCommerceFeed(
   organisationId: string,
   options: Readonly<{ now?: number; fetcher?: typeof fetch }> = {},
@@ -141,7 +135,6 @@ export async function drainCommerceFeed(
   });
 }
 
-/** The time of the shop's last sync with Commerce; zero before the first one. */
 export function lastSyncedAt(
   status: Awaited<ReturnType<typeof commerceSyncStatus>>,
 ): number {
@@ -150,7 +143,6 @@ export function lastSyncedAt(
     : 0;
 }
 
-/** If the shop reads as in sync with Commerce at `now`, as the Portal shows it. */
 export async function commerceSyncStatus(
   organisationId: string,
   now = Date.now(),

@@ -13,13 +13,6 @@ import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * Whom a chat signal reaches. The Organisation Actor sends a conversation's
- * signal only to the users who may see that conversation, a user's signal
- * only to that user, and an Organisation's signal to every open chat page of
- * the Organisation. A signal carries no content, so a page that gets one
- * reads through the checked chat routes.
- */
 export type ChatSignalTarget =
   | Readonly<{
       kind: "conversation";
@@ -29,29 +22,16 @@ export type ChatSignalTarget =
   | Readonly<{ kind: "user"; userId: UserId; conversationId?: never }>
   | Readonly<{ kind: "organisation"; conversationId?: never; userId?: never }>;
 
-/**
- * The RPC method of the Organisation Actor that sends one chat signal to its
- * open chat sockets. `OrganisationDO`, the class of the Worker, implements
- * it.
- */
 export interface OrganisationChatSignalRpc extends Rpc.DurableObjectBranded {
   signalChat(
     input: Readonly<{
       organisationId: OrganisationId;
       target: ChatSignalTarget;
-      /** Absent from a caller of an earlier build: the chat changed. */
       kind?: ChatSignal["kind"];
     }>,
   ): Promise<void>;
 }
 
-/**
- * Tells the open chat pages that a committed write changed what they show.
- * Call it after the write commits. The signal leaves in the background: the
- * writer does not wait for it, and a lost signal costs only a later read,
- * because a page reads everything again when its socket reconnects and reads
- * now and then while it stays connected.
- */
 export function signalChat(
   scope: OrganisationExecutionScope,
   target: ChatSignalTarget,
@@ -69,9 +49,6 @@ async function sendSignal(
   kind: ChatSignal["kind"],
 ): Promise<void> {
   try {
-    // An Actor that holds chat sockets is active at the scope's placement,
-    // so its stub needs no registry reservation. An Actor that holds none
-    // drops the signal.
     const organisation = actorStub<OrganisationChatSignalRpc>(
       actors,
       actorPhysicalName(

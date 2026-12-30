@@ -9,24 +9,15 @@ import {
 import { localText } from "./language";
 import { shopPhoto } from "./shop-photo";
 
-/*
- * What the demo shop sells, from the menu that `configure:patisserie-menu`
- * writes to a real shop, with how well each item sells and what the shop
- * keeps on the counter.
- */
 export type DemoItem = Readonly<{
   item: PatisserieItem;
   slug: string;
-  /** The title and the description in the demo person's language. */
   title: string;
   description: string;
   priceMinor: number;
   stocked: boolean;
-  /** How often a buyer takes it, against the other items. */
   weight: number;
-  /** The pieces that the shop keeps on the counter; null without a level. */
   level: number | null;
-  /** The pieces on the counter at the start of the demo. */
   counter: number;
   productId: string;
   variantId: string;
@@ -38,7 +29,6 @@ export type DemoItem = Readonly<{
   image: Readonly<{ url: string; altText: string }>;
 }>;
 
-/** The weight, the level and the pieces on the counter of each item. */
 const SHOP: Readonly<
   Record<string, readonly [weight: number, level: number, counter: number]>
 > = {
@@ -58,7 +48,6 @@ const SHOP: Readonly<
   pie_chicken_vegetables: [2, 12, 12],
   pastry_pear: [7, 24, 8],
   pastry_apple: [6, 24, 25],
-  // Sold out since lunch: the Products page shows one "Out of stock".
   pastry_nectarine: [4, 12, 0],
   drink_caffe_latte: [16, 0, 0],
   drink_pour_over: [11, 0, 0],
@@ -69,10 +58,6 @@ const SHOP: Readonly<
   drink_ginger_latte: [3, 0, 0],
 };
 
-/*
- * The Japanese of each menu item, by its slug, as a Japanese pâtisserie
- * writes it. The English stays in `PATISSERIE_ITEMS`, which real shops get.
- */
 const FINANCIER = "焦がしバターとアーモンドのフィナンシェに、";
 const PIE = "直径12 cm、約450 gのパイです。ふたはパイ生地、底はタルト生地で、";
 const JAPANESE_ITEMS: Readonly<
@@ -197,7 +182,6 @@ export const ITEMS: readonly DemoItem[] = PATISSERIE_ITEMS.map((item) => {
   };
 });
 
-/** The menu of the shop: the Register and the menu draft show it. */
 export const MENU_NAME = localText("Shop menu", "店舗メニュー");
 
 export const MENU_SECTIONS: readonly Readonly<{ id: string; name: string }>[] =
@@ -212,7 +196,6 @@ export const MENU_SECTIONS: readonly Readonly<{ id: string; name: string }>[] =
     { id: "drinks", name: localText("Drinks", "ドリンク") },
   ];
 
-/** The options of a drink at the Register, which an order line names. */
 export const DRINK_OPTION_NAMES = {
   oatMilk: localText("Oat milk", "オーツミルク"),
   extraShot: localText("Extra shot", "ショット追加"),
@@ -229,7 +212,6 @@ export function itemBy(
 
 export type DemoSupply = Readonly<{
   supply: (typeof PATISSERIE_SUPPLIES)[number];
-  /** The name and the cost notes in the demo person's language. */
   name: string;
   notes: string | null;
   available: number;
@@ -237,11 +219,9 @@ export type DemoSupply = Readonly<{
   target: number;
   status: "out" | "low" | "healthy";
   supplierId: string;
-  /** The days until the open lot expires; null for dry goods. */
   expiresInDays: number | null;
 }>;
 
-/** The share of the target that is left, for the items that run short. */
 const SHORT: Readonly<Record<string, number>> = {
   inventory_candied_citrus: 0,
   inventory_cultured_butter: 0.18,
@@ -271,12 +251,10 @@ export const SUPPLIERS = [
 
 export type SupplierId = (typeof SUPPLIERS)[number]["id"];
 
-/** The name of a supplier in the demo person's language. */
 export function supplierName(id: string): string {
   return SUPPLIERS.find((supplier) => supplier.id === id)?.name ?? id;
 }
 
-/** The Japanese name and cost notes of each supply, by its inventory item. */
 const JAPANESE_SUPPLIES: Readonly<
   Record<string, readonly [name: string, notes: string]>
 > = {
@@ -342,7 +320,6 @@ const JAPANESE_SUPPLIES: Readonly<
   ],
 };
 
-/** The name of a supply in the demo person's language, by its item. */
 export function supplyName(
   supply: Readonly<{ inventoryItemId: string; name: string }>,
 ): string {
@@ -396,7 +373,6 @@ export const LOCATIONS = {
   },
 } as const;
 
-/** The supplies with back stock in the store room, in days of use. */
 export const BACK_STOCK: Readonly<Record<string, number>> = {
   inventory_pastry_flour: 3,
   inventory_sugar: 4,
@@ -404,24 +380,17 @@ export const BACK_STOCK: Readonly<Record<string, number>> = {
   inventory_almond_flour: 2,
 };
 
-/*
- * Records off the menu. Each one shows a state of the Products page or of
- * the Ingredients page that no menu item has. None of them sells in the demo, so
- * the orders, the counter and the costs do not know them.
- */
 export type OffMenuProduct = Readonly<{
   slug: string;
   title: string;
   description: string;
   priceMinor: number;
-  /** Why the shop cannot delete it: an order holds it, or nothing does. */
   deleteBlock: "sold" | null;
   productId: string;
   variantId: string;
   offerId: string;
 }>;
 
-/** A title or a description: English, then Japanese. */
 type Texts = readonly [english: string, japanese: string];
 
 function offMenu(
@@ -443,7 +412,6 @@ function offMenu(
   };
 }
 
-/** On sale with no stock position: the shop does not know how many it has. */
 export const NOT_TRACKED: readonly OffMenuProduct[] = [
   offMenu(
     "gift_card_3000",
@@ -467,7 +435,6 @@ export const NOT_TRACKED: readonly OffMenuProduct[] = [
   ),
 ];
 
-/** A new bake with a stock position that nobody counted yet. */
 export const NOT_COUNTED: OffMenuProduct = offMenu(
   "financier_chestnut",
   ["Chestnut financier", "栗のフィナンシェ"],
@@ -479,14 +446,12 @@ export const NOT_COUNTED: OffMenuProduct = offMenu(
   ],
 );
 
-/** Finished goods in stock that no product sells yet. */
 export const NOT_LINKED = {
   inventoryItemId: "inventory_demo_gift_box_6",
   name: localText("Financier gift box of 6", "フィナンシェ 6個入りギフト箱"),
   pieces: 14,
 } as const;
 
-/** Past seasonal products, off sale. */
 export const ARCHIVED: readonly OffMenuProduct[] = [
   offMenu(
     "financier_sakura",
@@ -503,18 +468,15 @@ export const ARCHIVED: readonly OffMenuProduct[] = [
   offMenu("pie_pumpkin", ["Pumpkin pie", "かぼちゃのパイ"], 680, null),
 ];
 
-/** Supplies of the shop itself, which no recipe uses. */
 export const OPERATING_SUPPLIES = [
   {
     inventoryItemId: "inventory_demo_receipt_paper",
     name: localText("Receipt paper rolls", "レシート用ロール紙"),
-    // In stock with no reorder point: the page cannot call it low.
     pieces: 14,
   },
   {
     inventoryItemId: "inventory_demo_sanitiser",
     name: localText("Sanitiser refill", "消毒液の詰め替え"),
-    // Never counted.
     pieces: null,
   },
 ] as const;

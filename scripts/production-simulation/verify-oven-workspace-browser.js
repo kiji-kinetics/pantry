@@ -29,7 +29,6 @@ async function verifyOvenWorkspaceBrowser(page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openOvenProduction(page);
   const recipe = await exerciseFinancierOperator(page);
-  // Back to recipes reloads the production scene, which blocks the page.
   await waitForProductionScene(page);
   await page.evaluate(rememberOvenSurface);
   await page
@@ -99,7 +98,6 @@ async function verifyOvenWorkspaceBrowser(page) {
     .last()
     .getByRole("button")
     .click();
-  // Selecting the task opens the Inspector; the waits are in History.
   await openFactoryHistory(page);
   await page
     .getByLabel("Accepted task wait intervals", { exact: true })
@@ -130,7 +128,6 @@ async function verifyOvenWorkspaceBrowser(page) {
   );
   await page.screenshot({ path: "oven-paused.png", fullPage: true });
 
-  // A page reload destroys the original worker and all its in-memory worlds.
   await page.reload();
   await installRecipeMutation(page, saveRecipeCopyWithArtifacts);
   await page.evaluate(mountConnectedOvenWorkspace, portalSimulationSource());
@@ -206,7 +203,6 @@ async function verifyOvenWorkspaceBrowser(page) {
     fullPage: true,
   });
   await backToRecipes(page);
-  // Back to recipes reloads the production scene, which blocks the page.
   await waitForProductionScene(page);
   await page.evaluate(rememberOvenSurface);
   const damagedPath = await downloadOvenFixture(page, "damaged-run", {
@@ -317,7 +313,6 @@ async function verifyOvenWorkspaceBrowser(page) {
   };
 }
 
-// Serve the fixture's exact retained build without changing the Portal's pin.
 async function serveOvenRetainedExecution(route) {
   const file = new URL(route.request().url()).pathname.split("/").at(-1);
   if (file !== "execution.json" && file !== "production-engine.mjs")
@@ -600,7 +595,6 @@ async function checkOvenLogistics({ path, phase }) {
     if (row?.dataset.kind !== task.kind)
       throw new Error(`Task ${task.id} differs from its committed save.`);
   }
-  // The workflow graph and the timeline are separate task views now.
   const views = [
     ...document.querySelectorAll('[aria-label="Persistent task views"]'),
   ];
@@ -795,8 +789,6 @@ async function checkStorageHistory(path) {
   };
 }
 
-// The stubbed preview module would turn on the evidence views; the mount
-// does it on the Portal's own module instance.
 async function mountConnectedOvenWorkspace(simulationSource) {
   const { sourceUrl } = await import("/source-url.js");
   const { showPhysicsEvidence } = await import(
@@ -919,9 +911,6 @@ function ovenPaused() {
     "paused"
   );
 }
-// The run loop and the 3D view share the page thread, so the run can pass a
-// short state between two Playwright actions. The person's Pause press
-// happens in the same page task that sees the state.
 function pressPauseWhen(conditionSource) {
   if (!new Function(`return (${conditionSource})();`)()) return false;
   const pause = [...document.querySelectorAll("button")].find(
@@ -1000,7 +989,6 @@ async function checkSharedTaskSelection(page) {
   await button.focus();
   await page.keyboard.press("Enter");
   await page.evaluate(assertSharedTaskSelection, timelineTask);
-  // A selection opens the Inspector; the histories are in History.
   await openFactoryHistory(page);
   const ovenHistory = page.locator('[data-resource-history="oven"]');
   await ovenHistory.locator("summary").click();
@@ -1157,7 +1145,6 @@ async function checkOvenPhysicsSample({ path, task, endpoint }) {
     section.querySelector('[aria-label="Exact physics sample"]').textContent,
   );
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    // The boundary parser changes property order only.
     for (const key of ["step", "joints", "tool", "jaw", "tray"])
       if (JSON.stringify(actual[key]) !== JSON.stringify(expected[key]))
         throw new Error(
@@ -1280,7 +1267,6 @@ async function inspectCellRecordings(page, path) {
     await page
       .getByRole("button", { name: "Inspect cell recording", exact: true })
       .click();
-    // The inspection loads its own 3D scene, about 40 s under SwiftShader.
     await page.waitForFunction(ovenPhysicsReady, null, { timeout: 120000 });
     if (target.purpose === "admission" || target.purpose === "removal") {
       for (const endpoint of ["before", "after"]) {
@@ -1565,7 +1551,6 @@ async function checkIndexedRecordingAccess(paths) {
   if (!futureRefused)
     throw new Error("Future recording inspection was accepted.");
 
-  // The outer pack and save have valid new hashes. Its internal offsets remain invalid.
   const engine = await import(
     `/bakery-physics/executions/${latestSave.document.bundle.id}/production-engine.mjs`
   );
@@ -1625,7 +1610,6 @@ async function checkIndexedRecordingAccess(paths) {
   }
   if (!offsetsRefused)
     throw new Error("Rehashed invalid recording offsets were accepted.");
-  // Sort numeric durations within this browser-evaluated function.
   for (let index = 1; index < times.length; index++) {
     const value = times[index];
     let destination = index;
@@ -1650,9 +1634,6 @@ async function checkIndexedRecordingAccess(paths) {
   };
 }
 
-// The recipe form left the catalog in 4f14e14dd. A person opens the same full
-// financier recipe (3 loads, 1 cooling grid, 15 bake minutes) as a recipe file,
-// which the Portal prepares with the same prepareFinancierRecipe.
 async function exerciseFinancierOperator(page) {
   const recipe = await page.evaluate(
     financierRecipeFile,
@@ -1673,7 +1654,6 @@ async function exerciseFinancierOperator(page) {
     .filter({ hasText: "awaiting-inspection" })
     .waitFor();
   const held = await saveOvenDownload(page, "recipe-held-inspection");
-  // The workspace save form is in the factory's Save panel.
   await openFactoryPanel(page, "Save");
   const shared = page.getByRole("region", {
     name: "Workspace saved runs",
@@ -1746,7 +1726,6 @@ async function exerciseFinancierOperator(page) {
   });
   const decisions = [];
   for (let turn = 0; turn < 6; turn++) {
-    // Pending inspections are listed in the Inspector panel.
     await openFactoryPanel(page, "Inspector");
     const row = page.locator('[data-inspection-state="pending"]').first();
     await row.waitFor();
@@ -1824,7 +1803,6 @@ async function checkFinancierOperatorFiles({ held, completed }) {
 }
 
 async function saveRecipeCopyWithArtifacts(path, body) {
-  // A save with artifacts also posts to runs/prepared/<id> and its artifacts.
   const runs = "/v1/control/organisations/oven-ui-acceptance/bakery/runs";
   if (path !== runs && !path.startsWith(`${runs}/prepared/`))
     throw new Error("This journey must not mutate commerce.");
@@ -1838,16 +1816,12 @@ async function saveRecipeCopyWithArtifacts(path, body) {
   return response.json();
 }
 
-// HTTP storage fixture for UI acceptance. Workerd E2E verifies the real archive,
-// authorization, revocation, lost receipts and identical file continuation.
 async function recipeArchiveRequest(route) {
   const request = route.request();
   const url = new URL(request.url());
   const prefix = "/v1/control/organisations/oven-ui-acceptance/bakery/runs";
   const id = url.pathname.slice(prefix.length + 1);
   const archive = globalThis.ovenRecipeArchive;
-  // A save with artifacts first sends its artifact index to prepared/<id>,
-  // uploads each missing artifact there, and then posts the run.
   const artifacts = (globalThis.ovenRecipeArtifacts ??= new Map());
   const prepared = id.match(
     /^prepared\/([0-9a-f]+)(?:\/artifacts\/([0-9a-f]+))?$/u,

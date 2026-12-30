@@ -1,7 +1,3 @@
-// Money that staff took outside a payment provider (Plan 77 step 2): cash at
-// the counter, or a bank transfer with the reference on the statement. The
-// tender belongs to one captured payment. Commerce resolves a refund of
-// that payment itself, and staff return the money the same way.
 import type { CommerceManualTenderV1 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../database.ts";
@@ -66,7 +62,6 @@ export function writeManualTender(
     );
 }
 
-/** The manual tender of a payment, or undefined for any other payment. */
 export function readManualTender(
   database: CommerceDatabase,
   merchantId: string,
@@ -155,7 +150,6 @@ export function listManualCashRefundsForOrder(
     .all<ManualCashRefund>(merchantId, orderId);
 }
 
-/** The cash that staff handed back in a window (Plan 110 phase 2). */
 export function listManualCashRefundsIn(
   database: CommerceDatabase,
   merchantId: string,
@@ -175,7 +169,6 @@ export function listManualCashRefundsIn(
     .filter((refund) => holdsTimestamp(window, refund.recordedAt));
 }
 
-/** Whether a refund attempt was a manual cash refund: cash went back. */
 export function isManualCashRefund(
   database: CommerceDatabase,
   merchantId: string,

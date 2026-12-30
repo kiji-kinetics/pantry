@@ -1,15 +1,7 @@
-/**
- * ?scenario=commerce-action: the agent's answer proposes a menu price and
- * links to the action, and the chat shows the change as a card with one
- * Approve and apply button (the owner, 2026-11-07). The fake action moves
- * from proposed to signed to confirmed, as the Worker answers them; the
- * shape is a production record with its ids replaced.
- */
 const NONCE = "00000000-0000-4000-8000-00000000c0de";
 let previewState: "proposed" | "signed" | "confirmed" | "rejected" = "proposed";
 const calls: string[] = [];
 let stepUpPending = new URLSearchParams(window.location.search).get("stepup") === "1";
-// A browser journey reads which steps the card asked for.
 Object.assign(window, { builtInCommercePreviewCalls: calls });
 
 export function commercePreviewEnabled(): boolean {
@@ -46,7 +38,6 @@ function record(): Record<string, unknown> {
   };
 }
 
-/** The Worker's answers for the one preview action; null for other paths. */
 export function previewCommerceActionResponse(url: URL, init?: RequestInit): Response | null {
   const match = /\/commerce\/actions\/([^/]+)(\/(approval|execute|rejection))?$/u.exec(url.pathname);
   if (match === null || match[1] !== NONCE) return null;
@@ -56,8 +47,6 @@ export function previewCommerceActionResponse(url: URL, init?: RequestInit): Res
   if (step === "read" && method === "GET") return Response.json(record());
   if (method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   if (step === "approval") {
-    // &stepup=1: the first approval needs the step-up sign-in, as a stale
-    // sign-in does in production.
     if (stepUpPending) {
       stepUpPending = false;
       return Response.json({ ok: false, error: "approval_step_up_required" }, { status: 409 });

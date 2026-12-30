@@ -1,6 +1,3 @@
-// The table `provider_credential_generation` holds one row for each
-// credential that a provider connection had. This module owns each write of
-// it (Refactor 17). Another module puts a statement into its own batch.
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -10,7 +7,6 @@ import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisat
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/** Revokes the active and superseded generations of a connection that a cleanup ended. */
 export function prepareCleanedConnectionGenerationsRevocation(
   db: Database,
   input: Readonly<{ now: number; providerConnectionId: string }>,
@@ -24,7 +20,6 @@ export function prepareCleanedConnectionGenerationsRevocation(
     .bind(input.now, input.providerConnectionId);
 }
 
-/** Revokes the superseded generations of a connection after a credential cutover. */
 export function prepareSupersededGenerationsRevocation(
   db: Database,
   input: Readonly<{
@@ -50,7 +45,6 @@ export function prepareSupersededGenerationsRevocation(
     );
 }
 
-/** Revokes the generations of the connection of a removed account. */
 export function prepareRemovedConnectionGenerationsRevocation(
   db: Database,
   input: Readonly<{
@@ -69,7 +63,6 @@ export function prepareRemovedConnectionGenerationsRevocation(
     .bind(input.now, input.organisationId, input.providerConnectionId);
 }
 
-/** Revokes every live generation of an archived Organisation, under the guard. */
 export function prepareArchivedOrganisationGenerationsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; guard: RowGuard }>,
@@ -83,7 +76,6 @@ export function prepareArchivedOrganisationGenerationsRevocation(
     .bind(input.now, input.organisationId, ...input.guard.bindings);
 }
 
-/** Revokes the live generations that hold a revoked credential. */
 export function prepareCredentialHandleGenerationsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; handle: string }>,
@@ -98,7 +90,6 @@ export function prepareCredentialHandleGenerationsRevocation(
     .bind(input.now, input.organisationId, input.handle);
 }
 
-/** Revokes the generations of the connection of a disconnected account. */
 export function prepareDisconnectedAccountGenerationsRevocation(
   db: Database,
   input: Readonly<{
@@ -123,7 +114,6 @@ export function prepareDisconnectedAccountGenerationsRevocation(
     );
 }
 
-/** The purge revokes the handle of each credential generation. */
 export function prepareOrganisationPurgeCredentialGenerations(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {

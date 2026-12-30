@@ -85,8 +85,6 @@ const validated: unique symbol = Symbol("compiled production workcells");
 export type ProductionSource =
   | Readonly<{ kind: "local"; definition?: never }>
   | Readonly<{ kind: "shared"; definition: ProductionScenario }>;
-// Financier production runs one table-to-rack transfer per tray after cooling.
-// A rehearsal tray runs a chain of cold-proxy skills in the workcell.
 export type ProductionProcedure = "financier" | "rehearsal";
 export type ContinuationSkill =
   | Readonly<{
@@ -96,8 +94,6 @@ export type ContinuationSkill =
     }>
   | Readonly<{ kind: "unload"; rackCase?: never }>
   | Readonly<{ kind: "rack"; rackCase: "nominal" | "slip" }>;
-// A continuation resumes its predecessor's handoff. Once its own result is
-// settled, a saved run keeps only the handoff digest and the recorded prefix.
 export type ProductionStart =
   | Readonly<{
       kind: "restaged";
@@ -137,9 +133,6 @@ type OperationIdentity = Readonly<{
   earliestStartSeconds: number;
   material: ProductionMaterialBinding;
 }>;
-// A bound operation waits for its evidence. A completed one owns the
-// continuation state that its result produced. A held one needs recovery. A
-// loading-only attempt never becomes a production workcell.
 type WorkcellState =
   | Readonly<{ state: "bound"; attempt: WaitingAttempt; handoff: null }>
   | Readonly<{
@@ -151,12 +144,10 @@ type WorkcellState =
 export type ProductionWorkcell = OperationIdentity &
   Readonly<{ start: ProductionStart }> &
   WorkcellState;
-// An operation whose result the run has: it runs as a native task.
 export type SettledProductionWorkcell = Exclude<
   ProductionWorkcell,
   Readonly<{ state: "bound" }>
 >;
-// A planned successor has no request until its predecessor's state is accepted.
 export type PlannedProductionWorkcell = OperationIdentity &
   Readonly<{
     predecessorId: string;
@@ -169,8 +160,6 @@ export type CellRobot =
   | Readonly<{ kind: "assigned"; robot: RobotModel }>;
 type CellRobots = Readonly<Record<CellId, CellRobot>>;
 
-// Derive the saved cell configuration from roots and reserved human transfers.
-// A cell has one physical arm for the entire run.
 function bindCellRobots(
   operations: readonly ProductionWorkcell[],
   planned: readonly PlannedProductionWorkcell[],
@@ -232,7 +221,6 @@ export type ProductionWorkcells = Readonly<{
   procedureFingerprint: string | null;
   settings: Settings;
   variant: "normal" | "outage";
-  // Rehearsal assumptions. Production scenarios keep the oven outage variant.
   faults: RunFaults;
   source: ProductionSource;
   operations: readonly ProductionWorkcell[];
@@ -419,9 +407,6 @@ export type RehearsalTray = Readonly<{
   }>[];
 }>;
 
-// Rehearsal trays run robot-only chains in the cold workcell: staging, the
-// authored skills, then clearance. Prerequisites gate a tray before it takes
-// the cell, so a held cell never waits for work that needs it.
 export async function compileRehearsalWorkcells(
   settings: Settings,
   trays: readonly RehearsalTray[],
@@ -572,11 +557,6 @@ export async function compileRehearsalWorkcells(
   };
 }
 
-// The skills that may follow a prepared first skill, in order.
-/**
- * The seconds of the predecessor recording before this operation starts: 0
- * for a reset or a restaged start.
- */
 export function continuationPrefix(operation: ProductionWorkcell): number {
   switch (operation.start.kind) {
     case "reset":
@@ -742,7 +722,6 @@ export function acceptProductionRecording(
     );
   const settled = settleWorkcell(operation.attempt, recording);
   if (settled.kind === "rejected") return settled;
-  // A loading-only result is input that a production run cannot hold.
   if (settled.attempt.kind === "awaiting-return")
     return rejected(
       "Accept the complete loading and unloading cycle for this operation.",
@@ -760,8 +739,6 @@ export function acceptProductionRecording(
   return { kind: "ready", plan: planWith(plan, operations, plan.planned) };
 }
 
-// The state of a settled operation. A handoff comes only from the operation's
-// own completed result.
 function settledState(
   attempt: CompletedAttempt | HeldAttempt,
   handoff: NativeContinuation | null,
@@ -777,8 +754,6 @@ function settledState(
   return { state: "completed", attempt, handoff };
 }
 
-// Binding follows acceptance: the successor's request derives from the exact
-// handoff, so its attempt identity includes the predecessor evidence digest.
 export async function bindProductionSuccessor(
   plan: ProductionWorkcells,
   predecessorId: string,
@@ -803,8 +778,6 @@ export async function bindProductionSuccessor(
   });
 }
 
-// A saved run restores a settled successor from its predecessor's accepted
-// result and the handoff digest; the resumable handoff file is not retained.
 export async function restoreProductionSuccessor(
   plan: ProductionWorkcells,
   predecessorId: string,
@@ -883,7 +856,6 @@ async function bindSuccessor(
   }
 }
 
-// A planned successor becomes a bound operation that waits for its evidence.
 async function bindPlanned(
   plan: ProductionWorkcells,
   planned: PlannedProductionWorkcell,
@@ -942,9 +914,6 @@ function retainsPredecessor(
   return false;
 }
 
-// Browser execution prepares a request with the browser build identity. It
-// replaces the pending request only when the authored task and fixture match;
-// the run fingerprint then covers the request that actually executes.
 export async function replaceProductionRequest(
   plan: ProductionWorkcells,
   fingerprint: string,
@@ -1104,8 +1073,6 @@ function runFingerprint(
       )
     : rehearsalFingerprint(plan.settings, operations, planned, plan.faults);
 }
-// Rehearsal roots start from a prepared fixture: a transfer, or loading with
-// its unloading in one continuous cycle. Recorded rack cycles replay only.
 function rehearsalRoot(input: WorkcellInput): boolean {
   return input.requestedDispatchTime === 0;
 }
@@ -1216,7 +1183,6 @@ function startTime(value: unknown): number {
   return value;
 }
 
-// Verify historical fingerprints at the persistence boundary before normalizing loads.
 function previousRequestFingerprint(
   version: 5 | 6,
   _key: string,
@@ -1340,8 +1306,6 @@ export async function parseProductionWorkcells(
       return rejected(
         "The saved cell robots differ from their operation requests.",
       );
-    // Stored snapshots preserve their original request/evidence identities. Editing
-    // always recompiles and binds new requests to the new executable workflow.
     const original: ProductionWorkcell[] = [];
     for (const assignment of assignments) {
       const reserved = reserveWorkcell({ kind: "empty" }, assignment.input);
@@ -1494,8 +1458,6 @@ function productionRunFingerprintSource(
   };
 }
 
-// Rehearsal files store each continuation without its predecessor's motion and
-// keep a handoff only while its successor still needs to resume from it.
 export function exportRehearsalWorkcells(plan: ProductionWorkcells): string {
   const text = JSON.stringify(rehearsalDocument(plan));
   if (new TextEncoder().encode(text).length > MAX_EXPERIMENT_BYTES)
@@ -1556,11 +1518,8 @@ export type RehearsalEdit =
     }>
   | Readonly<{ kind: "faults"; faults: RunFaults }>
   | Readonly<{ kind: "reset"; batchId: string }>
-  // A reviewed rack translation replaces the tray's first request.
   | Readonly<{ kind: "layout"; batchId: string; input: WorkcellInput }>;
 
-// Edits pass through the saved form, so accepted evidence carries over exactly
-// as it does when a saved rehearsal reopens. A new tray takes the next letter.
 export async function editRehearsalWorkcells(
   plan: ProductionWorkcells,
   edit: RehearsalEdit,
@@ -1735,8 +1694,6 @@ export async function editRehearsalWorkcells(
   }
 }
 
-// Clears accepted results across every tray or batch while keeping the
-// requests, faults and chain structure so "Run in browser" can run them again.
 export async function resetProductionWorkcells(
   plan: ProductionWorkcells,
 ): Promise<ProductionWorkcellsResult> {
@@ -1763,7 +1720,6 @@ export async function resetProductionWorkcells(
   };
 }
 
-// Version 4 fingerprints explicit ingredient loads. Older files normalize at import.
 type RehearsalDocument = Readonly<{
   kind: "bakery-rehearsal-run";
   schemaVersion: 4;
@@ -1795,7 +1751,6 @@ function rehearsalDocument(plan: ProductionWorkcells): RehearsalDocument {
     trays: plan.operations.filter(isChainRoot).map(savedTray.bind(null, plan)),
   };
 }
-// Removing a tray drops the faults injected into or recovering its tasks.
 function withoutTray(faults: RunFaults, batchId: string): RunFaults {
   const prefix = `batch:${batchId}:`;
   return {
@@ -1808,8 +1763,6 @@ function withoutTray(faults: RunFaults, batchId: string): RunFaults {
       : faults.recovery,
   };
 }
-// Clearing a tray's results keeps its requests, so it runs again from its
-// first skill.
 function clearedStep(step: SavedStep): SavedStep {
   return { ...step, digest: null, evidence: null, handoff: null };
 }
@@ -1842,8 +1795,6 @@ function newStep(
   };
 }
 
-// Rebuild a rehearsal from its saved form. A file must match its recorded
-// fingerprint; an in-memory edit has no prior fingerprint to match.
 async function restoreRehearsal(
   value: unknown,
   expectedFingerprint: string | null,
@@ -2185,8 +2136,6 @@ function compactRecording(
     };
   throw new Error("A continuation result must extend its predecessor.");
 }
-// Rebuild the cumulative recording the runner produced from the accepted
-// predecessor and the saved new motion.
 function expandRecording(
   value: unknown,
   predecessor: PhysicsReplay | null,

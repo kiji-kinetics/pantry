@@ -6,11 +6,6 @@ import { parseRehearsalWorkcells } from "../../packages/production-simulation/sr
 import { rackPlacementFit } from "../../areas/kitchen/ui/features/workflow-simulator/rack-layout.ts";
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 
-// Verifies the runs saved by verify-tray-layout-drag-browser.js with WebGL
-// and without it (--mode fallback): the dragged placement was applied to
-// tray A's request and simulated in browser MuJoCo.
-//
-//   tsx verify-tray-layout-drag-artifacts.mjs WEBGL_DIRECTORY FALLBACK_DIRECTORY
 assert.equal(process.argv.length, 4, "Give the WebGL and fallback outputs.");
 const evidence = resolve(process.argv[2]);
 const fallbackEvidence = resolve(process.argv[3]);

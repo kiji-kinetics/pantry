@@ -138,10 +138,6 @@ export function isValidQuarantinedTransition(
   );
 }
 
-/**
- * The end of a quarantine that only termination may leave: the Session ends
- * as `failed`, as the interrupted turn that quarantined it did.
- */
 export function isValidTerminatedTransition(
   sql: SqlStorage,
   input: TerminatedSessionCommit,

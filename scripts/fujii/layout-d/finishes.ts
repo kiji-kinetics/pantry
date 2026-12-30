@@ -218,7 +218,6 @@ export function fitCafe(parent, navy, skirting, rail) {
   }
   const wood = finish(0xe1b37c, 0.03, 0.53);
   const tile = whiteTileGlaze();
-  // Finished wall faces, from the brass rail to the ceiling trim.
   tileWall(parent, tile, -2.44, 0.035, -2.44, -2.23);
   tileWall(parent, tile, -2.44, -2.23, -0.66, -2.23);
   tileWall(parent, tile, -0.61, -3.4, 0.6, -3.3244);
@@ -421,7 +420,6 @@ function menuArtwork() {
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#282620";
-  // Sample prices in yen for the layout study.
   const sections = [
     [
       "ベーカリー",
@@ -542,7 +540,6 @@ function litOakSlats(
   const inset = 0.036;
   oakSlats(parent, wood, width, height - inset - bottom, bottom);
 
-  // Fade the strip light down the timber without a point light per slat.
   const fade = document.createElement("canvas");
   fade.width = 1;
   fade.height = 128;
@@ -591,13 +588,11 @@ function litOakSlats(
 function doughCabinets(ceiling: THREE.Group, oak: THREE.Material) {
   const cabinets = new THREE.Group();
   cabinets.name = "Dough bench cabinets";
-  // Customer side faces +Z. The three handleless doors face the staff aisle.
   const depth = 0.32;
   const width = contour.doughLength;
   const height = cafeCeiling - cabinetBase;
   const maple = finish(0xead3ad, 0, 0.55);
   const navy = finish(0x173553, 0, 0.48);
-  // The oak lip and the face of the 21 mm tile share the same front plane.
   const lipDepth = 0.036;
   const tileFace = contour.frontZ + 0.021 / 2;
   cabinets.position.set(contour.prepX, cabinetBase, tileFace - lipDepth);
@@ -663,7 +658,6 @@ function doughCabinets(ceiling: THREE.Group, oak: THREE.Material) {
     fixtureLight(cabinets, x, -0.035, -depth + 0.07, 0.68, 1.45);
 }
 
-// Concept only. The duct stops at the modelled ceiling.
 function ovenHood(ceiling: THREE.Group) {
   const hood = new THREE.Group();
   hood.name = "Oven extraction hood";
@@ -727,7 +721,6 @@ function whiteTileGlaze() {
   return tile;
 }
 
-// Vary the last few tiles in each course while keeping the fade continuous around the corner.
 function wallpaperMask(
   columns: number,
   rows: number,
@@ -740,7 +733,6 @@ function wallpaperMask(
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < columns; col++) {
       const x = firstColumn === "bench" ? columns - 1 - col : firstColumn + col;
-      // The vertical tiles are about three times as tall as they are wide.
       const center = firstColumn === "bench" ? columns / 2 : 12;
       const diagonal = center + (row - (rows - 1) / 2) * 3;
       const noise = Math.sin((row + 1) * 127.1 + (x + 1) * 311.7) * 43758.5453;
@@ -821,7 +813,6 @@ function tileWall(
   return typeof firstColumn === "number" ? firstColumn + columns : columns;
 }
 
-// Keep five aligned courses between the skirting and the sill, including the curved end.
 function navyWallTile() {
   const canvas = document.createElement("canvas");
   canvas.width = 110;

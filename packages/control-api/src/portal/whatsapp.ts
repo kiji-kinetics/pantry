@@ -48,7 +48,6 @@ export type WhatsAppAccountView = {
   readonly phoneNumberId: string;
   readonly displayPhoneNumber: string;
   readonly verifiedName: string;
-  /** Null while the number is a discovered candidate the owner has not chosen. */
   readonly selectedAt: number | null;
   readonly providerHealth: WhatsAppProviderHealth;
   readonly policy: WhatsAppPolicyView;

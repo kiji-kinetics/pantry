@@ -9,8 +9,6 @@ import {
 } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
 import { releasePhysicsResultCache } from "./physics-result-directory";
 
-// The browser releases this lock when the page closes or crashes. A later page
-// removes abandoned staging directories without touching another active tab.
 let pageDirectory: Promise<FileSystemDirectoryHandle> | null = null;
 
 declare global {
@@ -61,7 +59,6 @@ async function removeAbandonedDirectory(
   try {
     await root.removeEntry(name, { recursive: true });
   } catch (error) {
-    // Another page can finish cleanup after this page enumerates the directory.
     if (!(error instanceof DOMException) || error.name !== "NotFoundError")
       throw error;
   }
@@ -74,7 +71,6 @@ function retryPageDirectory(error: unknown): never {
   throw error;
 }
 
-/** Local staging belongs to one worker. A complete exported save remains the recovery boundary. */
 export class RunArtifactStore {
   private readonly retained = new Map<string, RunArtifactFile>();
   private bytes = 0;
@@ -109,7 +105,6 @@ export class RunArtifactStore {
     try {
       await writeArtifact(file, encoded);
     } catch (error) {
-      // The optional physics result cache can fill the quota; the save cannot wait.
       if (!isQuotaExceeded(error) || !(await releasePhysicsResultCache()))
         throw error;
       await writeArtifact(file, encoded);

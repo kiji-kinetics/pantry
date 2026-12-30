@@ -44,21 +44,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An agent proposes side Cases in a Portal chat, and the owner decides.
- *
- * The owner asks a question in a chat of the Launch Project. While the agent
- * answers, it proposes separate work as a side Case; the chat shows the card
- * and nothing starts. The owner starts it twice, as a double click does: one
- * new chat starts in the Launch Project, under its source chat, and its first
- * model request holds the brief as the person's request and no turn of the
- * source chat. In a second
- * turn the agent proposes four more: the chat keeps three, and the agent
- * learns that the fourth was not kept. The owner dismisses one, which then
- * cannot start. When the owner deletes the source chat, the started side
- * Case stays and its link to the source becomes unavailable, and the
- * proposals that never started are gone.
- */
 it(
   "shows an agent's side Case proposals as cards that the owner starts or dismisses",
   { timeout: 240_000 },
@@ -139,7 +124,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
     ),
   ).toEqual({ kind: "saved" });
 
-  // 1. The agent proposes a side Case while it answers; nothing starts.
   await ask(owner, paths.chat, parentId, route.model, QUESTION, "first");
   await finished(owner, parentId);
   expect(await answers(owner, parentId)).toEqual([PARENT_ANSWER]);
@@ -158,7 +142,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
   ]);
   const proposalId = cardId(proposed.sideCases, TITLE);
 
-  // 2. Two starts, as a double click sends them, make one new chat.
   const startPath = sideCasePath(paths.chat, parentId, proposalId, "start");
   const started = await postJson(owner, startPath, {});
   expect(started.status, JSON.stringify(started.body)).toBe(200);
@@ -169,15 +152,11 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
   await finished(owner, childId);
   expect(await answers(owner, childId)).toEqual([CHILD_ANSWER]);
   expect(recorded.childRequests).toHaveLength(1);
-  // The side Case holds no turn of its source chat: one system message and
-  // the person's request, which is the brief. Organisational context that
-  // any new chat reads may still name the source chat's messages.
   const childRequest = recorded.childRequests[0] ?? {};
   expect(messageRoles(childRequest)).toEqual(["system", "user"]);
   expect(currentRequest(childRequest)).toContain(BRIEF);
   expect(JSON.stringify(childRequest)).toContain(SIDE_CASE_INSTRUCTION);
 
-  // 3. The new chat is in the Launch Project, under its source chat.
   const child = await readChat(owner, paths.chat, childId);
   expect(child.conversation).toMatchObject({
     id: childId,
@@ -211,7 +190,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
     conversationId: childId,
   });
 
-  // 4. A chat keeps three proposals that wait; the agent learns of the fourth.
   await ask(owner, paths.chat, parentId, route.model, QUESTION_TWO, "second");
   await finished(owner, parentId);
   expect(await answers(owner, parentId)).toEqual([PARENT_ANSWER, LATER_ANSWER]);
@@ -230,8 +208,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
     TITLE,
   ]);
 
-  // 5. The browser loses its accepted response before it can dismiss the
-  // card. A new reader recovers the message, and a retry executes it once.
   const butter = cardId(later.sideCases, LATER_PROPOSALS[0].title);
   const hereCommand = {
     kind: "message",
@@ -292,7 +268,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
   });
   expect(recorded.childRequests).toHaveLength(1);
 
-  // 6. The started side Case outlives its source chat.
   const parent = await storedConversation(owner, parentId);
   if (parent === null) throw new Error("Source chat missing");
   const conversationPath = `${paths.chat}/conversations/${parentId}`;
@@ -329,11 +304,6 @@ async function sideCaseJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * The model of this journey. Each request belongs to the first or second
- * turn of the source chat, or to the side Case, by the person's message
- * that it answers.
- */
 async function replyToModel(
   recorded: Recorded,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -363,7 +333,6 @@ async function replyToModel(
   throw new Error("Unexpected model request");
 }
 
-/** The second turn proposes four side Cases, one call after another. */
 function laterTurn(
   body: Record<string, unknown>,
   called: string | null,
@@ -381,7 +350,6 @@ function proposeOrSearch(
   proposal: Readonly<{ title: string; brief: string }>,
   id: string,
 ): Response {
-  // A large catalogue offers the tool after a search, as a real model sees it.
   if (
     !offeredToolNames(body).includes("propose_side_case") &&
     called !== "tool_search"
@@ -398,7 +366,6 @@ function reply(text: string, id: string): Response {
   return openRouterText(JSON.stringify({ kind: "reply", text }), id);
 }
 
-/** The side Case calls after the person's message that holds `marker`. */
 function proposalCallsAfter(
   body: Record<string, unknown>,
   marker: string,
@@ -433,7 +400,6 @@ type ChatRead = Readonly<{
   sideCaseSource: unknown;
 }>;
 
-/** The chat as the Portal reads it. */
 async function readChat(
   person: Member,
   chatPath: string,
@@ -510,7 +476,6 @@ function patch(person: Member, path: string, body: unknown): Promise<Response> {
   });
 }
 
-/** Which proposals of the Organisation remain, by title. */
 async function proposalStates(
   person: Member,
 ): Promise<readonly Readonly<{ title: string; status: string }>[]> {

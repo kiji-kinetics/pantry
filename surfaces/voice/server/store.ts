@@ -21,12 +21,7 @@ import {
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 
 const CODE_TTL_MS = 15 * 60_000;
-/**
- * A heartbeat that changes no reported field writes the row at most this
- * often (`VOICE_MAC_HEARTBEAT_FRESH_MS` allows for it).
- */
 const MAC_HEARTBEAT_WRITE_MS = 5 * 60_000;
-/** A call that never finished does not hold the member's one request forever. */
 const IN_FLIGHT_MS = 60_000;
 const USE_RETENTION_MS = 90 * 24 * 60 * 60_000;
 
@@ -50,10 +45,6 @@ const MAC_COLUMNS = `mac_id, name_id, state, created_at, last_heartbeat_at,
 export type VoiceMac = Omit<VoiceMacView, "hostname"> &
   Readonly<{ nameId: string }>;
 
-/**
- * The engines that a Mac's service reported and that a Mac can run. A service
- * from before Plan 82C Phase 2 reports only the engine that it runs.
- */
 function reportedEngines(row: MacRow): VoiceEngineId[] {
   let raw: unknown = null;
   try {
@@ -139,7 +130,6 @@ export async function beginVoiceTranscription(
   return inserted.meta.changes === 1;
 }
 
-/** `audioMilliseconds` is what the provider bills; a failed call records 0. */
 export async function finishVoiceTranscription(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -186,7 +176,6 @@ export async function listVoiceMacs(
   return (rows.results ?? []).map(macFromRow);
 }
 
-/** The Mac with the latest heartbeat, if one is enrolled and fresh. */
 export async function readAnsweringVoiceMac(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -236,7 +225,6 @@ export async function startVoiceMacEnrollment(
   return { macId, code, expiresAt };
 }
 
-/** The code works one time. It returns the credential's secret. */
 export async function completeVoiceMacEnrollment(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -287,24 +275,16 @@ export async function readVoiceMacByCredential(
   return row === null ? null : macFromRow(row);
 }
 
-/**
- * It writes the row when a reported field changed, else at most every
- * `MAC_HEARTBEAT_WRITE_MS`, so an idle Mac writes one row in five minutes.
- * It returns the engine that a manager chose for the Mac.
- */
 export async function recordVoiceMacHeartbeat(
   db: OrganisationDatabase,
   input: Readonly<{
     organisationId: OrganisationId;
-    /** The row that the Mac's credential read for this request. */
     mac: VoiceMac;
     heartbeat: VoiceMacHeartbeat;
-    /** Null while the DNS record does not yet hold the new address. */
     privateAddress: string | null;
     now: number;
   }>,
 ): Promise<VoiceEngineId> {
-  // A service from before Plan 82C reports no engine, and it runs Whisper.
   const engine = input.heartbeat.engine ?? DEFAULT_MAC_VOICE_ENGINE;
   const row = await db
     .prepare(
@@ -331,7 +311,6 @@ export async function recordVoiceMacHeartbeat(
       input.now - MAC_HEARTBEAT_WRITE_MS,
     )
     .first<{ engine_choice: string | null }>();
-  // No write: the row that the credential read holds the current choice.
   if (row === null) return input.mac.engineChoice;
   return isVoiceEngineId(row.engine_choice)
     ? row.engine_choice
@@ -340,10 +319,6 @@ export async function recordVoiceMacHeartbeat(
 
 type VoiceEngineChoiceResult = "chosen" | "not_found" | "unsupported";
 
-/**
- * A manager chooses the engine of an enrolled Mac. The Mac takes the choice
- * with its next heartbeat, so it must be an engine that its service reported.
- */
 export async function chooseVoiceMacEngine(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -371,7 +346,6 @@ export async function chooseVoiceMacEngine(
   return updated.meta.changes === 1 ? "chosen" : "not_found";
 }
 
-/** Every name that this Organisation's Macs ever used, for its end. */
 export async function listVoiceMacNameIds(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -383,11 +357,6 @@ export async function listVoiceMacNameIds(
   return rows.results.map((row) => row.name_id);
 }
 
-/**
- * Revokes a Mac and clears its secrets at once. It keeps the private address
- * while the Mac's public name still holds it: `forgetRevokedVoiceMacAddress`
- * clears it when the name is gone from DNS.
- */
 export async function revokeVoiceMac(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -410,20 +379,14 @@ export async function revokeVoiceMac(
   return row === null ? null : { nameId: row.name_id };
 }
 
-/** A revoked Mac whose public name may still hold its private address. */
 export type RevokedVoiceMacName = Readonly<{
   organisationId: OrganisationId;
   macId: string;
   nameId: string;
 }>;
 
-/** A run that tries again finds at most this many names. */
 const REVOKED_NAME_BATCH = 50;
 
-/**
- * The revoked Macs whose names a revoke could not remove from DNS, in every
- * Organisation of this database, the oldest revoke first.
- */
 export async function listRevokedVoiceMacNames(
   db: OrganisationDatabase,
 ): Promise<readonly RevokedVoiceMacName[]> {
@@ -452,7 +415,6 @@ export async function listRevokedVoiceMacNames(
   });
 }
 
-/** The name of a revoked Mac is gone from DNS, so its row keeps no address. */
 export async function forgetRevokedVoiceMacAddress(
   db: OrganisationDatabase,
   mac: Pick<RevokedVoiceMacName, "organisationId" | "macId">,
@@ -467,10 +429,6 @@ export async function forgetRevokedVoiceMacAddress(
     .run();
 }
 
-/**
- * Revokes each Mac of an archived Organisation and clears its secrets and
- * its address, while the guard holds.
- */
 export function prepareArchivedOrganisationVoiceMacsRevocation(
   db: Pick<OrganisationDatabase, "prepare">,
   input: Readonly<{

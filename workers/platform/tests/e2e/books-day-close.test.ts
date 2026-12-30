@@ -1,59 +1,3 @@
-// Plan 110 phase 2: the books post a day that the shop closed. A café sells
-// two cookies and a milk tea for cash at the Register and gives one cookie
-// back in cash. The barista closes the shop's first day on the Close the day
-// sheet: a viewer gets no day and closes nothing, and a cash sale after the
-// barista's read refuses the close, so the barista counts again. The drawer
-// started with a float of ¥1,000, which the opening entry of the books holds
-// in 現金 (レジ) beside ¥50,000 in 現金 (金庫); ¥500 went on milk, and the
-// count is ¥100 less than the drawer should hold. A repeat of the request answers the same
-// close, and a second close of the day is refused. The feed drain puts the
-// close on the event queue, and the queue consumer posts one entry with the
-// close as its source. While the ledger engine does not answer, the day
-// waits for a retry and nothing is posted. The entry keeps the tax of each
-// receipt (積上げ), and the drawer holds the next float in the books. A second
-// delivery posts nothing more. A second shop charges no consumption tax at
-// its counter, and its drawer started with a float of ¥500 that its books do
-// not hold. Books does not post a sale at 0%, and the first day in the books
-// must start from their 現金 (レジ): the day waits as a row with both
-// reasons and a line of the float. The owner confirms it with the accounts
-// they choose, the float from the bank, and the books' drawer then holds the
-// next float. A third shop closes today but starts its books next month: the
-// day is before the books, so its delivery is done with nothing to post and
-// is not retried. The artifact is `output/plan-110/books-day-close.json`.
-//
-// The second journey closes a day through the chat agent, with the operation
-// `shop_day.close` (FND-12). The owner asks: the agent reads the day and asks
-// for its close with the owner's count, and nothing closes: a card waits for
-// the owner. A viewer and the barista cannot answer that card, and the owner
-// says no. The barista's own card waits while a customer pays in cash, so its
-// allow closes nothing and the day stays open; the barista's fresh card
-// closes the day, and the books post it. A close of a closed day is refused,
-// and no card waits. The model answers from a script and only chooses the
-// tool call; product code reads the day, makes the card and closes the day.
-// The artifact is `output/plan-110/books-day-close-agent.json`.
-//
-// The third journey (slice 5) is the café of the KOMOJU journeys. Buyers pay
-// three konbini orders. The first buyer's chargeback opens, the second
-// buyer's opens and the café wins it, and the third buyer's opens. Two
-// buyers pay vouchers whose checkout had ended, so no order holds the money;
-// staff refund the first. The day posts one balanced entry by itself: the
-// money of each open chargeback waits in 未収入金, the money with no order
-// in 預り金, and 売掛金 of KOMOJU moves with each. The next day the café
-// loses the third chargeback and staff make the second payment's order by
-// hand: the day waits with both checks, and the owner confirms it with the
-// accounts they choose. KOMOJU then pays the first day into the bank in two
-// parts: each line of the bank file waits for KOMOJU's fee. The admin enters
-// the first fee while the ledger engine refuses each clearing link: the
-// payout posts and its line matches, but the day stays open. A second "Post
-// the payouts" adds the missing links (a third adds nothing), and the admin
-// confirms the second line's row in the journal, not on the fee route: the
-// rest of 売掛金 of KOMOJU of that day clears (no open line stays). A shop closes one
-// day for each local date, so the shop moves its zone from Pago Pago (UTC−11)
-// to Kiritimati (UTC+14) between the two closes. The KOMOJU webhook of a chargeback ends in the engine's
-// dispute command, which the journey sends with the operator token. An
-// export order is proven in the engine journey only: no Platform kit has a
-// shipping storefront. The artifact is
-// `output/plan-110/books-day-close-payments.json`.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
@@ -134,11 +78,6 @@ const HOURS = {
 };
 const jpy = (amountMinor: number) => ({ amountMinor, currency: "JPY" });
 
-/**
- * The opening entry of a shop whose drawer starts with a float of ¥1,000:
- * the float in 現金 (レジ), ¥50,000 in the safe and the rest in the bank.
- * The first closed day posts by itself only from the float in the drawer.
- */
 const FLOAT_IN_THE_DRAWER: Parameters<typeof setUpBooks>[2] = [
   {
     accountCode: "cash",
@@ -157,7 +96,6 @@ const FLOAT_IN_THE_DRAWER: Parameters<typeof setUpBooks>[2] = [
 ];
 
 type Shop = Awaited<ReturnType<typeof setupRegisterShop>>;
-/** A shop with books, and its owner, as the Books routes need them. */
 type BooksShop = Readonly<{
   organisationId: Shop["organisationId"];
   owner: Readonly<{ session: IssuedControlSession }>;
@@ -167,7 +105,6 @@ it(
   "posts a closed day from the feed through the queue of Books, retries while the ledger engine is away, and makes a row that waits for a sale at 0%",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // 1. The café opens its books and its hours, and sells for cash.
     const shop = await setupRegisterShop("dayclose");
     const admin = adminClient();
     await required(admin.setShopHours(shop.merchantId, { hours: HOURS }));
@@ -183,7 +120,6 @@ it(
       COOKIE_ENTRY,
       DRINK_ENTRY,
     ]);
-    // The tax of the cookie's receipt, as the engine keeps the order.
     const cookieTax = (
       await required(
         admin.readOrderRecord(
@@ -192,7 +128,6 @@ it(
         ),
       )
     ).order.totals.tax.amountMinor;
-    // The owner gives the first cookie back in cash at the Register.
     const refunded = await refundCounterSale(
       shop.organisationId,
       cookie.checkoutId,
@@ -200,7 +135,6 @@ it(
     );
     expect(refunded.afterSale?.refundState).toBe("completed");
 
-    // 2. The Close the day sheet. A viewer gets no day and closes nothing.
     const viewerRead = await sheet(shop, shop.viewer, "GET");
     expect(viewerRead.status).toBe(403);
     expect(viewerRead.body).toMatchObject({ error: "bake_role_insufficient" });
@@ -217,9 +151,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // The barista reads the shop's first day, then a customer pays a milk
-    // tea in cash: the expected cash that the barista saw no longer holds,
-    // so the close is refused and nothing closes.
     const seen = await openDay(shop);
     expect(seen.firstClose).toBe(true);
     expect(seen.summary.cash.openingFloat).toEqual(jpy(0));
@@ -237,7 +168,6 @@ it(
     expect(stale.status).toBe(409);
     expect(stale.body).toMatchObject({ error: "shop_day_changed" });
 
-    // The day as the sheet shows it after the barista looks again.
     const open = await openDay(shop);
     expect(open.firstClose).toBe(true);
     const { summary } = open;
@@ -252,9 +182,6 @@ it(
     expect(summary.exceptions).toEqual([]);
     expect(cashRefunds).toBe(cookie.quote?.amount.amountMinor);
 
-    // 3. The barista closes the day: the drawer started with a float of
-    //    ¥1,000, ¥500 went on milk, the count is ¥100 short, and ¥300 stays
-    //    as the float for tomorrow; the rest goes to the safe.
     const openingFloat = 1_000;
     const expected = openingFloat + cashSales - cashRefunds - 500;
     const counted = expected - 100;
@@ -283,8 +210,6 @@ it(
     expect(close.summary.cash.openingFloat).toEqual(jpy(openingFloat));
     expect(close.expectedCash).toEqual(jpy(expected));
     expect(close.difference.amountMinor).toBe(-100);
-    // The same request again answers the same close; the sheet reads the
-    // day as closed; a second close of the day is refused.
     const repeat = await sheet(shop, staff, "POST", cash, closeKey);
     expect(repeat).toEqual(closed);
     const after = await sheet(shop, staff, "GET");
@@ -297,8 +222,6 @@ it(
     expect(second.body).toMatchObject({ error: "day_already_closed" });
     const message = dayCloseMessage(shop.organisationId, close.closeId);
 
-    // 4. The ledger engine does not answer: the day waits for a retry, and
-    //    the books have no entry of it.
     const away = await receiveClosedDay({ env: ledgerAway(), message });
     expect(away).toEqual({ kind: "retry", code: "books_unavailable" });
     const businessMonth = close.businessDate.slice(0, 7);
@@ -306,9 +229,6 @@ it(
       dayEntries(await month(shop, shop.owner, businessMonth), close),
     ).toHaveLength(0);
 
-    // 5. The feed drain puts the close on the queue; the consumer posts it.
-    //    The books hold the day's opening float in 現金 (レジ), so the first
-    //    day posts by itself; the ¥50,000 in 現金 (金庫) is not the drawer.
     const drained = await drainCommerceFeed(shop.organisationId);
     expect(drained.kind).toBe("drained");
     const entry = await postedDay(shop, close);
@@ -319,7 +239,6 @@ it(
       side: "debit" | "credit",
       subAccountCode: string | null = null,
     ) => lineSum(entry, accountCode, side, subAccountCode);
-    // The sales at 10% keep the tax of each receipt that the engine gave.
     const sales = entry.lines.find(
       (each) => each.accountCode === "sales" && each.side === "credit",
     );
@@ -329,12 +248,9 @@ it(
       taxCategory: "sales_10",
       taxAmount: counterSales.tax.amountMinor,
     });
-    // With these prices the sum of the receipts' tax is not the tax of the
-    // day's total rounded down: the books keep the receipts' sum.
     expect(counterSales.tax.amountMinor).not.toBe(
       Math.floor((counterSales.amount.amountMinor * 10) / 110),
     );
-    // The refund takes back the tax that the cookie's receipt charged.
     const refund = summary.refunds[0];
     expect(refund?.tax.amountMinor).toBe(cookieTax);
     expect(
@@ -352,23 +268,16 @@ it(
     expect(line("cash", "debit", "safe")).toBe(
       counted - close.nextFloat.amountMinor,
     );
-    // The drawer goes from the float that it started with to the next
-    // float, in the books as in the shop.
     expect(
       line("cash", "debit", "drawer") - line("cash", "credit", "drawer"),
     ).toBe(close.nextFloat.amountMinor - openingFloat);
 
-    // 6. A second delivery of the same close posts nothing more.
     const again = await receiveClosedDay({ env, message });
     expect(again).toEqual({ kind: "done", outcome: "posted" });
     expect(
       dayEntries(await month(shop, shop.owner, businessMonth), close),
     ).toHaveLength(1);
 
-    // 7. A second shop charges no consumption tax at its counter, and its
-    //    drawer started with a float of ¥500 that its books do not hold.
-    //    Books does not post a sale at 0%, and the first day in the books
-    //    starts from their 現金 (レジ): the day waits with both reasons.
     const exempt = await setupRegisterShop("dayclose-exempt");
     await required(admin.setShopHours(exempt.merchantId, { hours: HOURS }));
     await setUpBooks(exempt);
@@ -380,7 +289,6 @@ it(
       [COOKIE_ENTRY],
     );
     const plainAmount = plain.quote?.amount.amountMinor ?? 0;
-    // The whole count stays in the drawer as the next float.
     const exemptFloat = 500;
     const exemptClose = await closeDay(admin, exempt, {
       openingFloat: exemptFloat,
@@ -430,8 +338,6 @@ it(
         memo: "開始時の釣銭",
       }),
     ]);
-    // The owner books the sale as sales outside the tax and the float as
-    // money from the bank, and confirms.
     const confirmed = await books(
       exempt,
       exempt.owner,
@@ -480,13 +386,11 @@ it(
     expect(exemptMonth.drafts).toHaveLength(0);
     const exemptEntries = dayEntries(exemptMonth, exemptClose);
     expect(exemptEntries).toHaveLength(1);
-    // The books' drawer started at nothing and now holds the next float.
     const exemptEntry = exemptEntries[0]!;
     expect(
       lineSum(exemptEntry, "cash", "debit", "drawer") -
         lineSum(exemptEntry, "cash", "credit", "drawer"),
     ).toBe(exemptClose.nextFloat.amountMinor);
-    // A later delivery of the confirmed day posts nothing more.
     expect(
       await receiveClosedDay({
         env,
@@ -494,10 +398,6 @@ it(
       }),
     ).toEqual({ kind: "done", outcome: "posted" });
 
-    // 8. A third shop closes today, but its books start next month. The
-    //    day is before the books: its delivery is done with nothing to
-    //    post, so the queue does not retry it into the dead letters, and no
-    //    row waits.
     const early = await setupRegisterShop("dayclose-early");
     await required(admin.setShopHours(early.merchantId, { hours: HOURS }));
     const earlyClose = await closeDay(admin, early, {
@@ -578,7 +478,6 @@ it(
   "the chat agent reads the day and asks for its close on a card: only the person who asked answers it, a sale since the card stops it, and a fresh card closes the day that the books post",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // 1. A café with its books and its hours sells a cookie for cash.
     const fixture = await installMemoryFixture();
     const { organisationId, author: owner, viewer } = fixture;
     const barista = await joinMember(
@@ -603,10 +502,6 @@ it(
       COOKIE_ENTRY,
     ]);
 
-    // 2. The owner asks. The agent reads the day as the sheet shows it.
-    //    The access defaults of a shop hold the read and the close of the
-    //    day, so no script asks for a permission: a turn without the tool
-    //    fails here.
     const read = installScriptedModel({
       READDAY: {
         tool: "shop_day_read",
@@ -619,7 +514,6 @@ it(
       lastScriptedOutput(read, "READDAY"),
     );
     const seen = await openDay(shop);
-    // The same day as the sheet; the window ends at each read.
     expect(agentDay).toMatchObject({
       state: "open",
       expectedBeforePaidOutMinor: seen.expectedBeforePaidOutMinor,
@@ -633,9 +527,6 @@ it(
     });
     expect(agentDay.firstClose).toBe(true);
 
-    // The agent asks for the close with the owner's count: a float of
-    // ¥1,000, ¥500 paid out for milk, ¥300 for tomorrow, and ¥630 over. It
-    // gives the date and the expected cash of the day that it read.
     const openingFloat = 1_000;
     const paidOut = 500;
     const expectedSeen =
@@ -690,8 +581,6 @@ it(
     });
     expect((await openDay(shop)).state).toBe("open");
 
-    // 3. The card is for the owner: a viewer and the barista cannot answer
-    //    it. The owner says no, and the day stays open.
     const byViewer = await decideOperation(shop, viewer, ownerCard, "allow");
     expect(byViewer.status).toBe(404);
     expect(
@@ -703,11 +592,6 @@ it(
     expect(await waitingOperations(shop, owner)).toEqual([]);
     expect((await openDay(shop)).state).toBe("open");
 
-    // 4. The barista asks for a card with their count, then a customer
-    //    pays a milk tea in cash. The expected cash of the card no longer
-    //    holds: the allow closes nothing, and the day stays open.
-    //    A barista chats from the Register page. The access defaults give
-    //    the operators the close, as the Close the day sheet does.
     const register = registerObservation("Empty");
     const staleChat = await scriptedChat(
       fixture,
@@ -727,8 +611,6 @@ it(
     expect(stale.status).toBe(409);
     const staleBody = stale.body;
     expect(staleBody).toMatchObject({ error: "shop_day_changed" });
-    // A chat of an operator gets no turn of its own after a card: the
-    // Register page must be on the screen for each turn (PRT-01).
     expect(await workKind(barista, staleChat)).toBe("ready");
     expect(await waitingOperations(shop, barista)).toEqual([]);
     const after = await openDay(shop);
@@ -736,8 +618,6 @@ it(
       agentDay.expectedBeforePaidOutMinor,
     );
 
-    // 5. The barista counts again. The fresh card has the new figure, and
-    //    its allow closes the day with the count that matches.
     const expectedNow =
       openingFloat + after.expectedBeforePaidOutMinor - paidOut;
     const fresh = installScriptedModel({
@@ -781,7 +661,6 @@ it(
     expect(close.difference.amountMinor).toBe(0);
     expect(close.nextFloat).toEqual(jpy(300));
 
-    // 6. A close of the closed day is refused, and no card waits.
     const again = installScriptedModel({
       CLOSEAGAIN: {
         tool: "shop_day_close",
@@ -795,7 +674,6 @@ it(
     expect(refusedAgain).not.toContain("operation_staged");
     expect(await waitingOperations(shop, owner)).toEqual([]);
 
-    // 7. The feed drain puts the close on the queue; the books post it.
     expect((await drainCommerceFeed(organisationId)).kind).toBe("drained");
     const entry = await postedDay(shop, close);
     expect(entry.bookDate).toBe(close.businessDate);
@@ -829,8 +707,6 @@ it(
   "posts a day with chargebacks and money with no order, and makes a row that waits for a lost chargeback and an order made by hand",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // 1. The café of the KOMOJU journeys opens its books. Its first day
-    //    closes in Pago Pago, so the books start in that day's month.
     const { komoju, owner } = await openKomojuShop();
     const shop: BooksShop = {
       organisationId: ORGANISATION_ID,
@@ -845,9 +721,6 @@ it(
       ledgerLocalDate(new Date().toISOString(), FIRST_ZONE).slice(0, 7),
     );
 
-    // 2. Three konbini orders. The first chargeback opens; the second opens
-    //    and the café wins it; the third opens. Two vouchers are paid after
-    //    their checkout ended, and staff refund the first in KOMOJU.
     const open = await payKonbini(komoju, "dispute-open");
     const won = await payKonbini(komoju, "dispute-won");
     const lost = await payKonbini(komoju, "dispute-lost");
@@ -877,8 +750,6 @@ it(
       "refunded",
     ]);
 
-    // 3. The feed drain gives the day to Books, which posts one balanced
-    //    entry by itself.
     await drainCommerceFeed(ORGANISATION_ID);
     const entry = await postedDay(shop, firstClose);
     const sum = (
@@ -896,19 +767,14 @@ it(
       0,
     );
     expect(sales).toBe(amountOf(open) + amountOf(won) + amountOf(lost));
-    // Each open chargeback waits in 未収入金; the won one comes back.
     expect(sum("other_receivables", "debit")).toBe(
       amountOf(open) + amountOf(won) + amountOf(lost),
     );
     expect(sum("other_receivables", "credit")).toBe(amountOf(won));
-    // The money with no order is owed to its buyers: 預り金 until staff
-    // refund it.
     expect(sum("deposits_received", "credit")).toBe(
       capture(refunded) + capture(byHand),
     );
     expect(sum("deposits_received", "debit")).toBe(capture(refunded));
-    // 売掛金 of KOMOJU takes the sales, the money with no order and the won
-    // chargeback, and gives the open chargebacks and the refund.
     expect(sum("accounts_receivable", "debit", "komoju")).toBe(
       sales + capture(refunded) + capture(byHand) + amountOf(won),
     );
@@ -921,9 +787,6 @@ it(
         .reduce((total, each) => total + each.amount, 0);
     expect(side("debit")).toBe(side("credit"));
 
-    // 4. The next day, in Kiritimati: the café loses the third chargeback,
-    //    and staff make the second payment's order by hand. The day waits
-    //    with both checks.
     await zone(SECOND_ZONE);
     await chargeback(admin, lost, "cb_lost", {
       state: "lost",
@@ -961,8 +824,6 @@ it(
         amount: byHandAmount,
       }),
     ]);
-    // The owner books the loss as 雑損失 and the money of the order made by
-    // hand as its online sale, and confirms.
     const confirmed = await books(
       shop,
       shop.owner,
@@ -1011,9 +872,6 @@ it(
     ).toHaveLength(0);
     expect(dayEntries(secondMonth, secondClose)).toHaveLength(1);
 
-    // 5. KOMOJU pays the first day into the bank in two parts, each less
-    //    its fee. The admin names the bank account and uploads its file:
-    //    each line waits for the fee of KOMOJU's statement.
     const paidDay = firstClose.businessDate;
     const owed =
       sum("accounts_receivable", "debit", "komoju") -
@@ -1041,7 +899,6 @@ it(
         openAmount: item.openAmount,
       }));
     };
-    /** What is still open of the paid day's 売掛金 of KOMOJU. */
     const openOfPaidDay = (items: Awaited<ReturnType<typeof openOfKomoju>>) =>
       items
         .filter(
@@ -1089,9 +946,6 @@ it(
     const [firstLine, secondLine] = read.statement.lines;
     expect([firstLine?.state, secondLine?.state]).toEqual(["fee", "fee"]);
 
-    // 6. The admin enters the fee of the first line while the ledger engine
-    //    refuses each clearing link: the payout posts and its line matches,
-    //    but the day stays open.
     const organisationId = parseOrganisationId(ORGANISATION_ID);
     if (!organisationId.ok) throw new Error("The Organisation id is invalid");
     const linkAway = await postProviderFee(
@@ -1116,18 +970,12 @@ it(
     const openLinkAway = await openOfKomoju();
     expect(openOfPaidDay(openLinkAway)).toBe(owed);
 
-    // 7. A second "Post the payouts" of the month finds the payout in the
-    //    books and adds the links that it missed: the first payout's part
-    //    of the day clears. A third post adds nothing more.
     await postPayouts(shop, shop.owner, paidDay.slice(0, 7));
     const openHealed = await openOfKomoju();
     expect(openOfPaidDay(openHealed)).toBe(owed - firstGross);
     await postPayouts(shop, shop.owner, paidDay.slice(0, 7));
     expect(await openOfKomoju()).toEqual(openHealed);
 
-    // 8. The admin types the fee and the gross of the second line in the
-    //    journal and confirms its row there, not on the fee route: the
-    //    rest of the day clears, and no open line of the paid day stays.
     const secondRow = (
       await month(shop, shop.owner, paidDay.slice(0, 7))
     ).drafts.find((each) => each.source.id === secondLine!.lineId);
@@ -1218,11 +1066,9 @@ it(
   },
 );
 
-/** The zones of the two days of the KOMOJU café: 25 hours apart. */
 const FIRST_ZONE = "Pacific/Pago_Pago";
 const SECOND_ZONE = "Pacific/Kiritimati";
 
-/** A paid konbini order and the money that it took. */
 type Paid = Readonly<{
   orderId: string;
   voucher: Voucher;
@@ -1238,10 +1084,6 @@ async function payKonbini(
   return { ...paid, amountMinor: payment.amount.amountMinor };
 }
 
-/**
- * KOMOJU reports a chargeback of a paid order. Its webhook ends in this
- * engine command, which the journey sends with the operator token.
- */
 async function chargeback(
   admin: CommerceAdminClient,
   paid: Paid,
@@ -1278,7 +1120,6 @@ async function chargeback(
   expect(observed.outcome, JSON.stringify(observed)).toBe("applied");
 }
 
-/** Staff record what they did for money with no order. */
 async function resolveCapture(
   voucher: Voucher,
   resolution: "refunded" | "placed_by_hand",
@@ -1292,16 +1133,10 @@ async function resolveCapture(
   );
 }
 
-/** Staff close the KOMOJU café's day with an empty drawer. */
 async function closeKomojuDay(
   admin: CommerceAdminClient,
   key: string,
 ): Promise<CommerceShopDayCloseV1> {
-  // A day ends where its close begins, so a change in the same millisecond
-  // as the close belongs to the next day. The engine's clock moves only
-  // between requests, and under load it can stamp the last change and the
-  // close with the same time. Staff never close in the same millisecond as
-  // their last change, so the journey waits a moment before it closes.
   await new Promise((resolve) => setTimeout(resolve, 5));
   const closed = await required(
     admin.closeShopDay({
@@ -1316,7 +1151,6 @@ async function closeKomojuDay(
   return required(admin.readShopDayClose(MERCHANT, closed.receipt.resource.id));
 }
 
-/** The sum of the lines of an entry on one account, side and sub-account. */
 function lineSum(
   entry: LedgerEntry,
   accountCode: string,
@@ -1341,7 +1175,6 @@ function adminClient(): CommerceAdminClient {
   });
 }
 
-/** The counter of a shop that charges no consumption tax. */
 async function noTaxCounter(
   admin: CommerceAdminClient,
   shop: Shop,
@@ -1362,10 +1195,6 @@ async function noTaxCounter(
   );
 }
 
-/**
- * The Close the day sheet's read (no body), or its close as the Portal sends
- * it: the operation `shop_day.close` (FND-12).
- */
 function sheet(
   shop: Pick<Shop, "base">,
   person: Shop["staff"],
@@ -1384,7 +1213,6 @@ function sheet(
       );
 }
 
-/** The open day as the operator's sheet reads it. */
 async function openDay(shop: Pick<Shop, "base" | "staff">) {
   const read = await sheet(shop, shop.staff, "GET");
   expect(read.status, JSON.stringify(read.body)).toBe(200);
@@ -1399,7 +1227,6 @@ function closedDay(body: unknown): CommerceShopDayCloseV1 {
   return day.close as CommerceShopDayCloseV1;
 }
 
-/** The second shop closes on the engine client, as a shop's own app would. */
 async function closeDay(
   admin: CommerceAdminClient,
   shop: Shop,
@@ -1451,7 +1278,6 @@ function dayCloseMessage(
   });
 }
 
-/** The Worker's bindings with a ledger engine that does not answer. */
 function ledgerAway(): typeof env {
   return new Proxy(env, {
     get(target, key, receiver) {
@@ -1464,10 +1290,6 @@ function ledgerAway(): typeof env {
   });
 }
 
-/**
- * The Worker's bindings with a ledger engine that refuses each clearing
- * link and answers every other call.
- */
 function ledgerLinksAway(): typeof env {
   return new Proxy(env, {
     get(target, key, receiver) {
@@ -1495,7 +1317,6 @@ function dayEntries(
   );
 }
 
-/** The entry of the day, once the queue consumer has posted it. */
 async function postedDay(
   shop: BooksShop,
   close: CommerceShopDayCloseV1,
@@ -1517,7 +1338,6 @@ async function postedDay(
   return found!;
 }
 
-/** The row of the day that waits, once the queue consumer has made it. */
 async function waitingDay(shop: BooksShop, close: CommerceShopDayCloseV1) {
   let found: BooksMonthView["drafts"][number] | undefined;
   await expect

@@ -1,18 +1,8 @@
-/*
- * Which focus owns Cmd/Ctrl+Z in the Costs & margins workbook. The keys
- * between cells are those of the shared sheet (`SheetGrid` of
- * `@kiji-kinetics/ui`).
- */
-
 const WORKBOOK_INPUT_SELECTOR =
   ".sheet-cell, .costs-overhead-chip, .sheet-bar, .costs-forecast-inline-field, .costs-pop-field";
 const WORKBOOK_OVERLAY_SELECTOR =
   ".costs-assumptions-popover, .costs-bom-side-drawer";
 
-/**
- * Returns true when Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z belong to the Costs &
- * margins workbook rather than an unrelated text input (search, chat, modal).
- */
 export function isCostsUndoRedoTarget(
   surface: HTMLElement | null,
   target: EventTarget | null,

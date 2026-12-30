@@ -29,10 +29,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { isRecord, isString } from "@kiji-kinetics/std";
 
-// Earlier rehearsal files convert at the import boundary. Evidence replays
-// through the same acceptance and binding as a live run. Anything the one
-// engine does not model is listed; free-form tasks and local faults make the
-// result read-only until the operator starts a new rehearsal from it.
 export type RehearsalConversion = Readonly<{
   plan: ProductionWorkcells;
   notes: readonly string[];
@@ -82,7 +78,6 @@ export async function openRehearsalDocument(
   }
 }
 
-// An operation as a previous multi-tray file saved it (versions 1–4).
 type SavedOperation = {
   id: string;
   trayId: string;
@@ -101,7 +96,6 @@ async function convertTrayRun(
   const saved = readTrayRun(text);
   if (saved.kind === "rejected") return saved;
   const { trays: names, operations } = saved;
-  // Each reset operation starts a chain; a continuation joins its predecessor's.
   const chains: SavedOperation[][] = [];
   for (const operation of operations) {
     if (operation.predecessorId === null) {
@@ -174,9 +168,6 @@ async function convertTrayRun(
   return { kind: "ready", conversion: { plan, notes, readOnly: [] } };
 }
 
-// Reads the saved operations of a previous multi-tray file without the engine
-// that wrote it. Versions 2 and 3 keep a handoff on its successor's start;
-// version 4 keeps it on the operation that produced it.
 function readTrayRun(text: string):
   | Readonly<{
       kind: "ready";
@@ -247,7 +238,6 @@ function readTrayRun(text: string):
       if (experiment.kind === "rejected") return experiment;
       saved.experiment = experiment.experiment;
     }
-    // Earlier versions saved the predecessor's handoff with its successor.
     if (predecessorId !== null && typeof start.file === "string") {
       const predecessor = operations.find(hasId.bind(null, predecessorId));
       if (predecessor !== undefined) predecessor.handoff = start.file;
@@ -267,8 +257,6 @@ async function convertExperiment(
     document.schemaVersion === 1 || saved === null
       ? null
       : legacyWorkflow(saved.chain);
-  // The request and its evidence parse as a current file. A robot task that
-  // never dispatched keeps no evidence.
   const parsed = parseWorkcellExperiment(
     JSON.stringify({
       ...document,
@@ -336,15 +324,10 @@ async function convertExperiment(
   return { kind: "ready", conversion: { plan, notes, readOnly } };
 }
 
-// Earlier single rehearsals saved a workflow around their robot task: manual
-// and equipment tasks, prerequisites, faults and a financier batch. Only the
-// robot task carries forward; the rest is listed and the tray opens
-// read-only.
 type LegacyWorkflow = Readonly<{
   freeForm: readonly string[];
   production: boolean;
   faults: boolean;
-  // A prerequisite of the robot task failed, so it never dispatched.
   blocked: boolean;
   earliestStart: number;
 }>;
@@ -407,7 +390,6 @@ function legacyList(value: unknown): readonly unknown[] {
     throw new Error("This saved run's workflow is invalid.");
   return value;
 }
-// A failed task never satisfies the tasks that depend on it, directly or not.
 function dependsOnFailure(
   task: LegacyTask,
   tasks: readonly LegacyTask[],
@@ -445,8 +427,6 @@ async function acceptAndBind(
   return bindProductionSuccessor(accepted.plan, id);
 }
 
-// A rehearsal tray starts its first skill at dispatch zero; an authored
-// dispatch delay becomes the tray's earliest start.
 function rootInput(input: WorkcellInput): WorkcellInput {
   let compiled;
   switch (input.kind) {

@@ -124,8 +124,6 @@ export function parseConversationPlacement(
   return placement;
 }
 
-// A member's own sidebar: the order of their Projects and of their chats.
-// Project content, deletion and the default Project are general commands.
 export async function mutateChatDirectory(
   execution: OrganisationExecutionScope,
   userId: UserId,

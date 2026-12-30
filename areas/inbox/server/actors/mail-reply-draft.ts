@@ -54,14 +54,6 @@ import {
   type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
-/**
- * Plan 40D: a shared draft of one Inbox reply. The Gmail draft stays the
- * reviewed record; the room holds the text that people and agents edit
- * between saves. Each save becomes the next Gmail version through the
- * reviewed edit path, and the room deletes its text when the reply closes.
- */
-
-/** How long one participant's mailbox check stays valid in memory. */
 const PARTICIPANT_CHECK_TTL_MS = 30_000;
 
 type MailReplyDraftAgentEditRequest = Readonly<{
@@ -85,7 +77,6 @@ export type MailReplyDraftAgentEdit = Readonly<{
   userId: UserId;
   deadlineAt: number;
 }>;
-/** What a save needs: the room's text and the version that it started from. */
 export type MailReplyDraftForSave =
   | Readonly<{ kind: "none" }>
   | Readonly<{
@@ -93,7 +84,6 @@ export type MailReplyDraftForSave =
       body: string;
       savedVersion: number;
       unsaved: boolean;
-      /** True when the saver alone wrote every change since the last save. */
       singleAuthor: boolean;
     }>;
 export type MailReplyDraftError = Readonly<{
@@ -137,8 +127,6 @@ type ParticipantCheckEntry = Readonly<{
 export class MailReplyDraftRooms {
   readonly #rooms = new Map<string, MailReplyRoom>();
   readonly #checks = new Map<string, ParticipantCheckEntry>();
-  // Each agent edit of a reply counts up, so a check that was in flight
-  // during the edit does not keep its answer.
   readonly #checkGenerations = new Map<string, number>();
   readonly #ctx: DurableObjectState;
   readonly #storage: DurableObjectStorage;
@@ -149,11 +137,9 @@ export class MailReplyDraftRooms {
     this.#storage = ctx.storage;
     this.#env = env;
     createMailReplyDraftSchema(ctx.storage.sql);
-    // A reply that nobody opened again after it expired leaves no text.
     deleteExpiredDrafts(ctx.storage.sql, Date.now());
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     proposalId: string,
@@ -179,7 +165,6 @@ export class MailReplyDraftRooms {
     );
   }
 
-  /** The agent's read. It opens the draft from the current reply when needed. */
   async read(
     scope: OrganisationExecutionScope,
     proposalId: string,
@@ -203,8 +188,6 @@ export class MailReplyDraftRooms {
     const proposalId = input.request.proposalId;
     const ensured = await this.#ensure(scope, proposalId, input.userId);
     if (!ensured.ok) return ensured;
-    // The reply's sources may have grown with this edit, so each participant
-    // is checked again before the edit reaches them.
     this.#forgetChecks(proposalId);
     const edited = await this.#room(input.organisationId, proposalId).mutate(
       {
@@ -236,7 +219,6 @@ export class MailReplyDraftRooms {
     }
   }
 
-  /** The room's text for a save, or `none` when nobody opened the draft. */
   async forSave(
     proposalId: string,
     saver: UserId,
@@ -263,10 +245,6 @@ export class MailReplyDraftRooms {
     }
   }
 
-  /**
-   * Records that `body` is now Gmail version `version`. Text written after
-   * the save read stays unsaved, and its authors stay recorded.
-   */
   async markSaved(
     proposalId: string,
     version: number,
@@ -297,10 +275,6 @@ export class MailReplyDraftRooms {
     }
   }
 
-  /**
-   * Whether a send of `version` sends what the room shows: the room must
-   * hold no unsaved text, and its last save must be that version.
-   */
   async approval(
     proposalId: string,
     version: number,
@@ -320,11 +294,6 @@ export class MailReplyDraftRooms {
     }
   }
 
-  /**
-   * Starts the draft again from the current Gmail version, which drops the
-   * room's unsaved text. A person chooses it after a save found a newer
-   * version in Gmail.
-   */
   async reload(
     scope: OrganisationExecutionScope,
     organisationId: OrganisationId,
@@ -340,8 +309,6 @@ export class MailReplyDraftRooms {
       return source;
     }
     const followed = await followSourceDigest(source.value);
-    // The newer text is an edit of the shared document, so open clients
-    // receive it, and a client that reconnects later merges with it.
     return this.#room(organisationId, proposalId).mutate(
       {
         scope,
@@ -362,7 +329,6 @@ export class MailReplyDraftRooms {
     );
   }
 
-  /** Deletes the draft's text and ends its sockets. A closed reply stays closed. */
   async close(
     organisationId: OrganisationId,
     proposalId: string,
@@ -387,11 +353,6 @@ export class MailReplyDraftRooms {
     );
   }
 
-  /**
-   * The mailbox check of one participant, after the role check. A person who
-   * may read the mailbox and review this reply reads the draft; an owner or
-   * admin edits it, as with a reviewed edit.
-   */
   async participantAccess(
     proposalId: string,
     participant: CollaborationParticipantCheck,
@@ -414,8 +375,6 @@ export class MailReplyDraftRooms {
       participant,
     );
     if (access === "unavailable") this.#checks.delete(key);
-    // An agent edit during the check may have added sources, so an answer
-    // from before the edit is not kept.
     else if ((this.#checkGenerations.get(proposalId) ?? 0) === generation)
       this.#checks.set(key, {
         access,
@@ -455,12 +414,10 @@ export class MailReplyDraftRooms {
     this.#rooms.delete(proposalId);
   }
 
-  /** For the room's backing. */
   get storage(): DurableObjectStorage {
     return this.#storage;
   }
 
-  /** For the room's backing. */
   get env(): Env {
     return this.#env;
   }
@@ -625,12 +582,6 @@ function encodeMailReplyRoomServerMessage(
   }
 }
 
-/**
- * Opens the draft from the current Gmail version when no row exists. A
- * draft whose reply is no longer current closes. A clean draft follows a
- * newer Gmail version; a draft with unsaved text keeps it, and its next save
- * fails as stale.
- */
 async function initializeFromReply(
   storage: DurableObjectStorage,
   env: Env,
@@ -664,8 +615,6 @@ async function initializeFromReply(
   } finally {
     stored.value.document.destroy();
   }
-  // A clean draft follows the newer Gmail version as an edit. Open clients
-  // receive it when they sync again.
   const followed = await followSourceDigest(source.value);
   const result = storage.transactionSync(
     followSource.bind(
@@ -688,7 +637,6 @@ async function followSourceDigest(
   return { ...source, body, bodyDigest: await digestBody(body) };
 }
 
-/** Edits the draft to the Gmail version's text and records it as saved. */
 function followSource(
   sql: SqlStorage,
   proposalId: string,
@@ -742,7 +690,6 @@ async function createDraftRow(
     const bodyDigest = await digestBody(document.value.read());
     const now = Date.now();
     storage.transactionSync(() => {
-      // Two opens at the same time create one document.
       if (draftExists(storage.sql, proposalId)) return;
       storage.sql.exec(
         `INSERT INTO mail_reply_draft
@@ -771,7 +718,6 @@ async function createDraftRow(
   }
 }
 
-/** The reply's current Gmail version, read through its Connector. */
 async function readReplySource(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -822,10 +768,6 @@ async function readReplySource(
   };
 }
 
-/**
- * The gate of a reply preview: the person may read the mailbox, and the
- * Connector allows this person to review this reply.
- */
 async function checkMailboxParticipant(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -901,7 +843,6 @@ function createMailReplyDraftSchema(sql: SqlStorage): void {
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`);
-  // Who changed the text since the last save: "user:<id>" or "agent:<id>".
   sql.exec(`CREATE TABLE IF NOT EXISTS mail_reply_draft_author (
     proposal_id TEXT NOT NULL,
     author TEXT NOT NULL,

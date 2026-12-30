@@ -1,16 +1,3 @@
-// A change of the access settings while chats answer (FND-06). Three people of
-// one shop ask their Portal chats at the same time. The owner's agent asks for
-// a permission, and the owner allows it on the prompt, as the Portal does. The
-// admin's answer was in progress then: it starts again one time with the
-// admin's current rights, and the admin reads the full answer. A second admin
-// loses the admin role while their answer is in progress: that person gets no
-// answer, and reads that their access changed when they can open the chat
-// again. Then the owner turns the page reads off while the admin's next answer
-// is in progress: the answer starts again without the read, and the read does
-// not run. Two changes during one answer end it, and the admin reads why. Only
-// the model answers from a script, and it holds an answer until the journey
-// lets it go.
-// The artifact is `output/access/chat-access-change-during-answer.json`.
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -50,7 +37,6 @@ import {
 import { toolAnswer } from "./tool-answer-support";
 
 const READ = "needs_me_read";
-/** The word of each message. The model finds its script by it. */
 const OWNER_ASKS = "GETREADY";
 const ADMIN_ASKS = "WAITING";
 const LEAVER_ASKS = "LEAVING";
@@ -65,7 +51,6 @@ const ACCESS_CHANGED =
 const SETTINGS_CHANGED =
   "The settings of this workspace changed while the AI was working. Retry to get the response.";
 
-/** An answer of the model that waits until the journey lets it go. */
 type Held = {
   readonly reached: PromiseWithResolvers<void>;
   readonly release: PromiseWithResolvers<void>;
@@ -73,13 +58,9 @@ type Held = {
 };
 
 type Script = {
-  /** How many times the model got each question with no tool result yet. */
   readonly starts: Record<string, number>;
-  /** How many requests the model got for each question. */
   readonly requests: Record<string, number>;
-  /** What the read gave the agent, for each question. */
   readonly reads: Record<string, unknown[]>;
-  /** The answers that the model holds for each question, in order. */
   readonly hold: Record<string, readonly Held[]>;
 };
 
@@ -108,16 +89,12 @@ it(
       ),
     );
 
-    // 1. The two admins ask. Each agent found its read, and the model now
-    //    writes the next step of each answer.
     const adminChat = await startChat(fixture, admin, ADMIN_ASKS);
     const leaverChat = await startChat(fixture, leaver, LEAVER_ASKS);
     await inProgress(script, ADMIN_ASKS);
     await inProgress(script, LEAVER_ASKS);
     const versionAtStart = await configurationVersion(fixture);
 
-    // 2. The owner's agent asks for a permission, and the owner allows it on
-    //    the prompt. The owner's chat goes on and answers.
     const ownerChat = await startChat(fixture, owner, OWNER_ASKS);
     const pause = await pausedRequest(owner, fixture.paths.chat, ownerChat);
     const allowed = await allowAsPortal(
@@ -138,10 +115,6 @@ it(
     const versionAfterAllow = await configurationVersion(fixture);
     expect(versionAfterAllow).toBeGreaterThan(versionAtStart);
 
-    // 3. The admin's answer was in progress during the Allow. The admin still
-    //    has each right, so the answer starts again one time and ends. The
-    //    admin's page follows the answer: its stream ends with the first step,
-    //    and the next stream gives a new step and the full answer.
     const firstStream = await followAnswer(
       fixture,
       admin,
@@ -165,8 +138,6 @@ it(
     expect(secondStep[0]).toMatchObject({ kind: "run_state", run: "running" });
     expect(secondStep.map(textOf).join("")).toBe(ANSWER);
     expect(secondStep.at(-1)).toMatchObject({ kind: "complete" });
-    //    The admin reads one answer, and one note that says why it started
-    //    again.
     await ended(admin, adminChat);
     expect(await chatWork(fixture, admin, adminChat)).toMatchObject({
       status: 200,
@@ -175,13 +146,9 @@ it(
     expect(await answers(admin, adminChat)).toEqual([ANSWER]);
     expect(await notes(admin, adminChat, RESTARTED)).toBe(1);
     expect(script.starts[ADMIN_ASKS]).toBe(2);
-    // The read ran for the answer that the admin got, and for no other.
     expect(script.reads[ADMIN_ASKS]).toHaveLength(1);
     expect(CHAT_TEXTS.in("ja", RESTARTED)).not.toBe(RESTARTED);
 
-    // 4. The owner makes the second admin an operator while that answer is
-    //    in progress. The answer ends there: the read does not run, and the
-    //    model is not asked again. An operator cannot open this chat.
     const demoted = await memberMutation(
       organisationId,
       owner,
@@ -201,8 +168,6 @@ it(
       status: 404,
       error: "organisation_role_insufficient",
     });
-    //    The owner gives the role back. The person opens the chat and reads
-    //    that their access changed. The chat has no answer.
     const restored = await memberMutation(
       organisationId,
       owner,
@@ -221,10 +186,6 @@ it(
     expect(script.requests[LEAVER_ASKS]).toBe(requestsBeforeTheEnd);
     expect(CHAT_TEXTS.in("ja", ACCESS_CHANGED)).not.toBe(ACCESS_CHANGED);
 
-    // 5. The admin asks again. While the answer is in progress, the owner
-    //    turns the page reads off on the Access page. The admin keeps the
-    //    role, so the answer starts again, with the rights of now: the agent
-    //    finds no read, the read does not run, and the answer says so.
     const secondChat = await startChat(fixture, admin, ADMIN_ASKS_AGAIN);
     await inProgress(script, ADMIN_ASKS_AGAIN);
     await pageReads(fixture, "disabled");
@@ -235,10 +196,6 @@ it(
     expect(script.starts[ADMIN_ASKS_AGAIN]).toBe(2);
     expect(script.reads[ADMIN_ASKS_AGAIN]).toBeUndefined();
 
-    // 6. The admin asks once more, and the owner changes the page reads two
-    //    times while that answer is in progress. The answer starts again
-    //    after the first change. The second change ends the request: the
-    //    admin gets no answer, and reads that the settings changed.
     const lastChat = await startChat(fixture, admin, ADMIN_ASKS_LAST);
     await inProgress(script, ADMIN_ASKS_LAST);
     await pageReads(fixture, "enabled");
@@ -324,17 +281,14 @@ function requireHold(script: Script, word: string, nth: number): Held {
   return hold;
 }
 
-/** Waits until the model holds its answer to this question. */
 function inProgress(script: Script, word: string, nth = 0): Promise<void> {
   return requireHold(script, word, nth).reached.promise;
 }
 
-/** The model gives the answer that it held. */
 function letGo(script: Script, word: string, nth = 0): void {
   requireHold(script, word, nth).release.resolve();
 }
 
-/** The owner turns the reads of the pages on or off, on the Access page. */
 function pageReads(
   fixture: MemoryFixture,
   mode: "enabled" | "disabled",
@@ -347,13 +301,6 @@ function pageReads(
   );
 }
 
-/**
- * The model's answer to one request. The owner's agent asks for the commerce
- * context. Each other agent searches for the read, calls it when the search
- * found it, and answers. When such an agent has its search result, the model
- * holds its answer until the journey lets it go, one time for each hold of
- * the question.
- */
 async function replyToModel(
   script: Script,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -405,14 +352,12 @@ async function replyToModel(
   }
 }
 
-/** Waits until the chat's work is at rest: ready or failed. */
 function ended(person: Member, conversationId: ConversationId): Promise<void> {
   return expect
     .poll(workKind.bind(null, person, conversationId), { timeout: 60_000 })
     .toMatch(/^(ready|failed)$/u);
 }
 
-/** What the Portal gets when this person reads the state of the chat. */
 async function chatWork(
   fixture: MemoryFixture,
   person: Member,
@@ -433,12 +378,6 @@ async function chatWork(
 
 type StreamRecord = Record<string, unknown>;
 
-/**
- * The page of this person follows the answer to a question from the sequence
- * `after`. It resolves when the stream gave its first record, so the stream
- * follows the step that runs now. `ended` has each record of the stream, when
- * Kiji Pantry ends it.
- */
 async function followAnswer(
   fixture: MemoryFixture,
   person: Member,
@@ -491,7 +430,6 @@ function sequenceOf(record: StreamRecord): number {
   return typeof record.sequence === "number" ? record.sequence : -1;
 }
 
-/** The answer text of a record, or nothing. */
 function textOf(record: StreamRecord): string {
   return record.kind === "assistant_text_delta" &&
     typeof record.text === "string"
@@ -499,7 +437,6 @@ function textOf(record: StreamRecord): string {
     : "";
 }
 
-/** How many notes with this text the chat shows. */
 async function notes(
   person: Member,
   conversationId: ConversationId,

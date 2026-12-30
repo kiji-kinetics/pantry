@@ -52,7 +52,6 @@ async function saved(
   return answer.body;
 }
 
-/** A floor with a mixer of 0.75 kW and a deck oven of 4.2 kW. */
 export async function saveFloor(owner: Member): Promise<string> {
   const machine = (
     instanceId: string,
@@ -94,7 +93,6 @@ export async function saveFloor(owner: Member): Promise<string> {
   });
 }
 
-/** Two batches of one product: 10 minutes at the mixer, 30 in the oven. */
 export async function saveScenario(
   owner: Member,
   floorLayoutDigest: string,
@@ -172,7 +170,6 @@ export async function saveScenario(
   expect(saving.status, JSON.stringify(saving.body)).toBe(200);
 }
 
-/** The owner publishes the latte. The answer is the digest of its steps. */
 export async function publishLatte(owner: Member): Promise<string> {
   const { receipt } = await saved(owner, `/bakery/workflows/${LATTE}/apply`, {
     document: importScenario(await compileLatte({ revision: 1, milkG: 180 }), {
@@ -186,7 +183,6 @@ export async function publishLatte(owner: Member): Promise<string> {
   return receipt.digest;
 }
 
-/** Two checks through the store of the jobs: one ends, and one gets lost. */
 export async function runRobotChecks(
   organisationId: OrganisationId,
   owner: Member,

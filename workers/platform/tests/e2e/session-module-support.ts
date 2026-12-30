@@ -1,8 +1,3 @@
-/**
- * A module of the Session actor. A journey puts a fault hook on a method of
- * the module that owns the step, because the modules call each other and
- * not the Actor class.
- */
 export function sessionModule(
   actor: object,
   name: "checkpoints" | "harnessTurns",

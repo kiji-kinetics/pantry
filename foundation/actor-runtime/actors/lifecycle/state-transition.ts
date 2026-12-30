@@ -2,17 +2,6 @@ import type { MachineStore } from "@kiji-kinetics/std/state-machine";
 
 const COLUMN_NAME = /^[a-z_][a-z0-9_]*$/u;
 
-/**
- * Writes one move of a machine whose state lives in Actor SQLite (Refactor
- * 15, S2). The write is a compare-and-set: it changes the row only while the
- * stored state is still `from`. It returns false when no row changed, so the
- * caller reads the row again and decides; it never writes again blindly.
- *
- * `value` is the whole new column value, for example the new JSON payload.
- * `match` adds conditions to the compare-and-set: the rest of a compound key,
- * or the claim that the caller holds. A null in `match` matches a null.
- * `set` writes more columns of the same move in the same statement.
- */
 export function writeActorTransition(
   sql: SqlStorage,
   store: MachineStore,
@@ -47,7 +36,5 @@ export function writeActorTransition(
     input.from,
     ...match.map(([, value]) => value),
   );
-  // The key matches one row at most. SQLite also counts each index entry that
-  // the write changes, so a table with an index on the state counts more.
   return updated.rowsWritten > 0;
 }

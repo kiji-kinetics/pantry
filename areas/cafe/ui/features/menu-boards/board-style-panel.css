@@ -1,5 +1,3 @@
-/* Plan 40B phase 5: the board's style panel, in the editor's side panel. */
-
 .menu-board-style {
   display: flex;
   flex-direction: column;
@@ -113,7 +111,6 @@
   color: var(--ink-2);
 }
 
-/* The simple panel: three text sizes, and the switch of the design tools. */
 .menu-board-style-size {
   display: grid;
   gap: 6px;

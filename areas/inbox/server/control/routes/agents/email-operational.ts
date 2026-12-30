@@ -141,7 +141,6 @@ export async function handleEmailOperational(
   }
   const accountId = parseIntegrationAccountId(projection.integrationAccountId);
   if (!accountId.ok) return controlError("email_operational_not_found", 404);
-  // A member who may not read the draft gets the answer of an unknown id.
   if (action === null) {
     const authority = await memberControlAuthority(authorized);
     if (

@@ -1,8 +1,3 @@
-/**
- * Presentation formatters with no JSX, so logic that only decides wording can
- * be imported and tested without pulling a component tree along with it.
- * Each one writes in the Portal's language (`language-state.ts`).
- */
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "./language-state";
 import { calendarDay } from "./local-day";
@@ -94,17 +89,12 @@ export function formatAbsoluteTime(value: number): string {
   });
 }
 
-/** The time of day: "2:20 PM", "14:20". */
 export function formatClockTime(at: number): string {
   return new Intl.DateTimeFormat(portalLocale(), { timeStyle: "short" }).format(
     new Date(at),
   );
 }
 
-/**
- * The time since which something is so: the time of day, with the weekday
- * before it when that was not today: "2:20 PM", "Tue 2:20 PM".
- */
 export function formatSince(at: number): string {
   if (calendarDay(at) === calendarDay(Date.now())) return formatClockTime(at);
   return new Intl.DateTimeFormat(portalLocale(), {
@@ -114,7 +104,6 @@ export function formatSince(at: number): string {
   }).format(new Date(at));
 }
 
-/** A date with the month as a word: "Oct 10, 2026", not "10/10/2026". */
 export function formatMediumDate(value: number): string {
   return new Date(value).toLocaleDateString(portalLocale(), {
     dateStyle: "medium",
@@ -134,10 +123,6 @@ function isLifecycle(
   return Object.hasOwn(MESSAGES.en.lifecycle, value);
 }
 
-/**
- * Renders a commerce minor-unit amount in the viewer's locale, deriving the
- * currency's minor-unit digits from Intl so ¥ and $ amounts both read right.
- */
 export function formatMoneyMinor(
   amountMinor: number | bigint,
   currency: string,
@@ -155,9 +140,6 @@ export function formatMoneyMinor(
   }
 }
 
-/**
- * A minor-unit amount in a few characters, for a chart: "¥61K", "$1.2K".
- */
 export function formatMoneyMinorCompact(
   amountMinor: number,
   currency: string,
@@ -179,10 +161,6 @@ export function formatMoneyMinorCompact(
   }
 }
 
-/**
- * A minor-unit amount in English, whatever the viewer's locale: the menu
- * boards, the menu price card and the refund card show money so.
- */
 export function formatMoneyMinorEnglish(
   amountMinor: number,
   currency: string,
@@ -192,7 +170,6 @@ export function formatMoneyMinorEnglish(
   return format.format(amountMinor / 10 ** digits);
 }
 
-/** A signed amount, rounded to a whole minor unit, with a minus sign (U+2212). */
 export function formatSignedMoneyRounded(
   amountMinor: number,
   currency: string,
@@ -203,7 +180,6 @@ export function formatSignedMoneyRounded(
   return formatMoneyMinor(Math.round(amountMinor), currency);
 }
 
-/** A change of money with its sign: "+¥540", "−¥120" or "¥0". */
 export function formatMoneyChange(
   amountMinor: number,
   currency: string,
@@ -229,11 +205,6 @@ export function formatRelativeTime(
   return messages.onDate(formatMediumDate(at));
 }
 
-/**
- * Last-resort label for an identifier the caller could not resolve to a
- * published label: `expected_delivery_at` reads as "Expected delivery at".
- * Prefer the definition's own label whenever one is available.
- */
 export function humanizeIdentifier(value: string): string {
   const words = value.replace(/[._-]+/gu, " ").trim();
   if (words.length === 0) return "this resource";

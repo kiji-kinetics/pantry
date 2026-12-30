@@ -1,9 +1,3 @@
-// The governed action that changes the price of one café menu item, or sets
-// or ends a deal on it (Plan 40B phase 4). A board never holds a price: the
-// price lives on the Commerce offer, and every menu, board and the QR order
-// page reads it live. The path carries the price before and after, so the
-// card shows both and the approval signs exactly that change. A deal is the
-// new price with the earlier price kept as the offer's compare-at price.
 import { isRecord } from "@kiji-kinetics/std";
 
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -51,7 +45,6 @@ function parseSide(value: unknown): MenuPriceSide | null {
   if (price === null) return null;
   if (value.compareAtPrice === null) return { price, compareAtPrice: null };
   const compareAtPrice = parseMoney(value.compareAtPrice);
-  // A "was" price is in the same currency and above the price, or no deal.
   if (
     compareAtPrice === null ||
     compareAtPrice.currency !== price.currency ||
@@ -128,7 +121,6 @@ export function menuPriceActionPath(action: ChangeMenuPriceAction): string {
   return `/menu-prices/${encodeURIComponent(action.offerId)}?${params.toString()}`;
 }
 
-/** Null when the path names no menu price change. */
 export function parseMenuPriceActionPath(
   verb: string,
   url: URL,
@@ -159,21 +151,14 @@ export function parseMenuPriceActionPath(
   });
 }
 
-/** One item of the published café menu, with its live offer and price. */
 type MenuPriceItem = Readonly<{
   menuEntryId: string;
   offerId: string;
   offerRevision: number;
   before: MenuPriceSide;
-  /** The title of the item's product in Commerce, when Commerce has one. */
   productTitle: string | null;
 }>;
 
-/**
- * One item of the published café menu and its price now, in the records of
- * the shop. The operation `menu_item_price.change` (FND-12) starts here, for
- * the agent and for the price step of the Bakes page.
- */
 export function findMenuPriceItem(
   stock: CommerceStockSnapshot,
   menuEntryId: string,

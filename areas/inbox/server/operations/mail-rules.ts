@@ -33,17 +33,6 @@ import {
   findInboxConnector,
 } from "../mail-inbox/agent-mailbox-connector";
 
-/**
- * The rules that sort the mail of one mailbox (INB-01, "Review Inbox rules"),
- * as operations (FND-12): a pause, a resume and the correction of one result.
- * The Inbox and the chat agent ask for the same step, and the Connector of the
- * mailbox makes the change, as before.
- *
- * No step here gives the classifier more to read: a person publishes the
- * rules on the page, with the consent of that page. A resume runs only the
- * rules that a person published, for the same readers of the mailbox.
- */
-
 const ACCOUNT_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const MAIL_ID = "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,199}$";
 const OUTCOMES = ["matched", "not_matched", "needs_review"] as const;
@@ -129,8 +118,6 @@ const authority = {
   readRole: "viewer",
 } as const;
 
-// The input holds ids and a state. The card goes to the person who asked,
-// who may read the mailbox.
 const content = {
   scope: "inbox:mail-rules",
   reaches: "organisation",
@@ -142,7 +129,6 @@ const REVISION = Type.Integer({ minimum: 0, maximum: 1_000_000_000 });
 const rulesInput = Type.Object(
   {
     accountId: Type.String({ pattern: ACCOUNT_ID }),
-    // A page gives the revision that it showed. The agent gives null.
     expectedRevision: orNull(REVISION),
   },
   { additionalProperties: false },
@@ -153,7 +139,6 @@ const rulesOutcome = Type.Object(
     accountId: Type.String({ pattern: ACCOUNT_ID }),
     state: oneOf(["published", "paused"]),
     revision: REVISION,
-    /** False: the rules had this state already, and nothing was written. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -175,14 +160,9 @@ type Sorting = Readonly<{
   id: IntegrationAccountId;
   authority: MailAuthority;
   address: string;
-  /** Null: no Connector ever worked for the mailbox, so it has no rule. */
   view: MailOrganizationView | null;
 }>;
 
-/**
- * The rules of one mailbox, for the person who asks. `missing`: no such
- * mailbox, or the person may not read its mail. It reserves no Connector.
- */
 async function sortingOf(
   { env, scope, actor }: StepContext,
   accountId: string,
@@ -231,7 +211,6 @@ async function sortingOf(
   return view === null ? "unavailable" : { ...found, view };
 }
 
-/** The address of a mailbox is text of a person, so it is the value. */
 function mailboxFact({ address }: Sorting): OperationFact {
   return { label: LABELS.mailbox, before: null, after: address, written: true };
 }
@@ -241,11 +220,6 @@ type Sent =
   | Readonly<{ kind: "unavailable" }>
   | Readonly<{ kind: "refused"; code: string }>;
 
-/**
- * One command of the rules, as the Connector of the mailbox takes it. The
- * Connector checks the person, the readers of the mailbox and the revision
- * again, and it refuses before it writes.
- */
 async function sendCommand(
   { env, scope }: OperationContext<Env>,
   { id, authority: member }: Sorting,
@@ -260,7 +234,6 @@ async function sendCommand(
     command,
   });
   if (result.ok) return { kind: "done" };
-  // The Connector moved while the command ran: nobody knows its end.
   if (result.error.code === "connector_placement_conflict")
     throw new Error("The Connector of the mailbox did not confirm the change");
   return { kind: "refused", code: result.error.code };
@@ -275,7 +248,6 @@ type Open =
   | OperationRefused<SharedRefusal>
   | Readonly<{ kind: "unavailable" }>;
 
-/** The published or paused rules of the mailbox, at the revision asked for. */
 async function openRules(
   context: StepContext,
   accountId: string,
@@ -293,7 +265,6 @@ async function openRules(
   return { kind: "open", sorting, rules };
 }
 
-/** A card with no read shows nothing: the run answers for the Connector. */
 function cardRead(open: Readonly<{ kind: "unavailable" }>): never {
   throw new Error(`The rules of the mailbox are ${open.kind}`);
 }
@@ -319,8 +290,6 @@ export const mailRulesPause = defineOperation({
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
   content,
-  // New mail is not sorted meanwhile, and a late supplier gets no look. A
-  // resume starts at the mail of then, so it does not give that mail back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -388,8 +357,6 @@ export const mailRulesResume = defineOperation({
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
   content,
-  // The classifier reads new mail again, and a rule can start a look into a
-  // late supplier.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -450,7 +417,6 @@ export const mailRulesResume = defineOperation({
       case "mail_action_mailbox_inactive":
         return refused("mail_rules_mailbox_inactive");
       default:
-        // Gmail took no watch, or the Connector did not answer: no change.
         return { kind: "unavailable" };
     }
   },
@@ -473,13 +439,11 @@ const correctInput = Type.Object(
     messageId: Type.String({ pattern: MAIL_ID }),
     ruleId: Type.String({ pattern: MAIL_ID }),
     outcome: oneOf(OUTCOMES),
-    // A page gives the revision that it showed. The agent gives null.
     expectedRevision: orNull(REVISION),
   },
   { additionalProperties: false },
 );
 
-/** The result that the rules saved for one message and one rule. */
 async function savedResult(
   context: StepContext,
   input: Readonly<{
@@ -506,7 +470,6 @@ async function savedResult(
     : ({ ...open, saved, rule } as const);
 }
 
-/** What a person wrote for the rule: its category, or its instruction. */
 function ruleText(rule: MailRule): string {
   return rule.kind === "categorize" ? rule.category : rule.instruction;
 }
@@ -529,7 +492,6 @@ export const mailClassificationCorrect = defineOperation({
       ruleId: Type.String({ pattern: MAIL_ID }),
       outcome: oneOf(OUTCOMES),
       before: oneOf(OUTCOMES),
-      /** False: a person had saved this result already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -549,8 +511,6 @@ export const mailClassificationCorrect = defineOperation({
   subject: ({ messageId }) => ({ type: "mail_message", id: messageId }),
   authority,
   content,
-  // The result then names a person as its source, and no step gives the
-  // source of before back. So the person who asked decides.
   level: 2,
   repeat: "value",
   undo: {
@@ -576,7 +536,6 @@ export const mailClassificationCorrect = defineOperation({
       kind: "card",
       facts: [
         mailboxFact(found.sorting),
-        // The words of a rule are text of a person, so they are the value.
         {
           label: LABELS.rule,
           before: null,

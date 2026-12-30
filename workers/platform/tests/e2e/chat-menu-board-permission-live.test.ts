@@ -1,14 +1,3 @@
-// Plan 40B: the permission tool tells a real model that the board tools need
-// commerce.menu_draft.read. The owner has no grant for it. In a Portal chat
-// with no page on screen, the owner asks about a saved board. The real model
-// (Pantry's OpenRouter route) finds no board tool, asks
-// for the access with the Allow prompt, and after Allow reads the board and
-// answers with its content. Only Slack-free control routes and the model
-// network are real; the run is skipped without PANTRY_PI_ACCEPTANCE_API_KEY.
-//
-// Run:
-//   PANTRY_PI_ACCEPTANCE_API_KEY=<OpenRouter key> \
-//   ./node_modules/.bin/vitest run --config vitest.e2e.config.ts tests/e2e/chat-menu-board-permission-live.test.ts
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -38,7 +27,6 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
   async ({ task }: TestContext): Promise<void> => {
     const fixture = await installMemoryFixture();
     const { author, paths } = fixture;
-    // The owner's café shop, as in production.
     await connectCommerceFixture(author.organisationId, author.userId, MERCHANT_ID);
     const demo = await providerClient().provisionDemo({
       schemaVersion: "commerce.provision-demo.v2",
@@ -57,8 +45,6 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
       }),
     );
 
-    // The owner makes a board from the two-column template: a heading with
-    // its name, the menu sections and the order QR code.
     const created = await postJson(
       author,
       `${paths.organisation}/operations/menu_board.create`,
@@ -66,7 +52,6 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
     );
     expect(created.status, JSON.stringify(created.body)).toBe(200);
 
-    // The owner asks in a chat with no page on screen.
     const conversationId = newConversationId();
     await createConversation(author, conversationId, fixture.route);
     await ask(
@@ -77,8 +62,6 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
       `What does the saved "${BOARD}" menu board show? Read the saved board. Change nothing.`,
       "board",
     );
-    // The owner allows each request, as the Portal's prompt does, and the
-    // chat goes on. The first request must name the menu draft read.
     const requests: Readonly<{ id: string; items: readonly string[]; action: unknown }>[] = [];
     let kind = "";
     while (requests.length < 4) {

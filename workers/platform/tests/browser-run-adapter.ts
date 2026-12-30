@@ -1,11 +1,3 @@
-// A real browser for the E2E journeys, in the place of Cloudflare Browser Run
-// (CAFE-01). The local Workers runtime has no Quick Actions, so the binding
-// `BROWSER` of a journey carries the options of a `snapshot` to this side.
-// Here one Chrome draws the page that the Worker made, waits for the selector
-// and answers the page's HTML and its screenshot, as Browser Run does. The
-// browser reaches no network: the Portal's build answers each request of the
-// page, which asks for the fonts of the boards. PANTRY_CHROME names another
-// Chrome.
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,13 +45,11 @@ type Send = (
   sessionId?: string,
 ) => Promise<Record<string, unknown>>;
 
-/** A DevTools event of one page; `connect` gives each event to its listener. */
 type Listen = (
   event: string,
   listener: (params: Record<string, unknown>, sessionId?: string) => void,
 ) => void;
 
-/** One browser for one page: it leaves no process when the journeys end. */
 async function snapshot(
   options: SnapshotOptions,
 ): Promise<{ content: string; screenshot: string }> {
@@ -98,7 +88,6 @@ async function drawPage(
     if (sessionId === page) void answerFromPortal(send, page, paused);
   });
   await send("Fetch.enable", { patterns: [{ urlPattern: "http*" }] }, page);
-  // The main frame of a page has the ID of its target.
   await send(
     "Page.setDocumentContent",
     { frameId: targetId, html: options.html },
@@ -128,7 +117,6 @@ async function drawPage(
   return { content, screenshot: String(data) };
 }
 
-/** Answers one request of the page from the Portal's build, as its network does. */
 async function answerFromPortal(
   send: Send,
   page: string,
@@ -154,8 +142,6 @@ async function answerFromPortal(
       page,
     );
   } catch {
-    // The browser ended, or the Portal gave no answer: the page keeps the
-    // fonts of this computer and reports the fonts that it lacks.
     await send(
       "Fetch.failRequest",
       { requestId, errorReason: "Failed" },
@@ -197,7 +183,6 @@ function startChrome(
       "--no-default-browser-check",
       "--disable-background-networking",
       "--hide-scrollbars",
-      // No name resolves: the Portal's files answer each request of the page.
       "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
       ...(process.env.CI === undefined ? [] : ["--no-sandbox"]),
       "about:blank",
@@ -206,7 +191,6 @@ function startChrome(
   );
 }
 
-/** The DevTools connection to a Chrome that starts. */
 async function connect(
   chrome: ChildProcessByStdio<null, null, Readable>,
 ): Promise<{ send: Send; listen: Listen }> {

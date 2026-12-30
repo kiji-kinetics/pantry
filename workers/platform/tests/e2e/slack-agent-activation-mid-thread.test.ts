@@ -26,20 +26,6 @@ import {
   shownSlackPost,
 } from "./slack-journey-support";
 
-/**
- * A conversation keeps the instructions it started with. A Slack thread that
- * started while the organisation had no agent runs on platform instructions,
- * and it must keep them when an agent installation becomes active later.
- *
- * The journey runs two turns of one thread with no installation, so its
- * Session holds a checkpoint made under platform instructions. Then one
- * installation becomes active:
- *
- * - the next reply in that thread completes on platform instructions;
- * - a new thread runs the agent's instructions and records its pin;
- * - a reply that addresses the agent in the old thread is refused with one
- *   post and no model call.
- */
 it(
   "keeps a Slack thread on platform instructions when an agent installation becomes active in the middle of it",
   activationMidThreadJourney,
@@ -51,7 +37,6 @@ const AGENT_INSTRUCTIONS =
   "Give every oven time in minutes and name the tray it applies to.";
 const SECOND_THREAD_TS = "1787500400.000001";
 
-/** Each answer has its own text: the context keeps one entry for each excerpt. */
 const ANSWERS = [
   "The flour order is open.",
   "The flour order holds two trays.",
@@ -86,7 +71,6 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
   );
   const turn = runTurn.bind(null, fixture.connectorId, recorded);
 
-  // Two turns with no installation. The thread runs on platform instructions.
   expect(
     await turn("Ev_PIN_ROOT", ROOT_TS, ROOT_TS, "open the flour order"),
   ).toEqual(COMPLETED);
@@ -109,14 +93,12 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
   const assignment = firstThread.case.value.assignmentLifecycles[0]?.assignment;
   if (assignment === undefined)
     throw new Error("First thread has no assignment");
-  // The Session holds a checkpoint, so the next turn restores it.
   const platformDigest = await checkpointInstructionDigest(
     firstThread.sessionId,
   );
 
   await installAgent();
 
-  // The next reply stays on platform instructions and records no pin.
   expect(
     await turn(
       "Ev_PIN_REPLY_2",
@@ -132,7 +114,6 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
     platformDigest,
   );
 
-  // A thread that starts after the activation runs the agent and pins it.
   expect(
     await turn(
       "Ev_PIN_SECOND_ROOT",
@@ -151,8 +132,6 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
     assignment.assignmentId,
   );
 
-  // An address names another configuration than the old thread runs. The
-  // turn is refused with one post. It calls no model and records no pin.
   expect(
     await turn(
       "Ev_PIN_ADDRESSED",
@@ -168,7 +147,6 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
   expect(ANSWERS).not.toContain(refusal?.text);
   expect(await pins()).toEqual(pinsAfterSecondThread);
 
-  // The old thread's checkpoint still holds the platform instructions.
   expect(await checkpointInstructionDigest(firstThread.sessionId)).toBe(
     platformDigest,
   );
@@ -187,10 +165,6 @@ async function activationMidThreadJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * Send one Slack message and wait for the Connector to settle it or to set it
- * aside for a retry. A turn that completes has made its one post by then.
- */
 async function runTurn(
   connectorId: string,
   recorded: Recorded,
@@ -229,7 +203,6 @@ async function runTurn(
   return outcome;
 }
 
-/** The receipt of a settled message, or the reason of a message set aside. */
 function readTurnOutcome(
   eventId: string,
   _actor: unknown,
@@ -316,7 +289,6 @@ async function pins(): Promise<
   return rows.results;
 }
 
-/** The instruction digest of the Session's latest checkpoint. */
 async function checkpointInstructionDigest(
   sessionId: Awaited<ReturnType<typeof inspectSlackActors>>["sessionId"],
 ): Promise<string> {

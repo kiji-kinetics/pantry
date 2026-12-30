@@ -21,7 +21,6 @@ const MESSAGES = defineMessages({
     behind: "Behind",
     upToDate: "Up to date",
     checking: "Checking products, inventory, and orders…",
-    /** The sentence of a sync that is behind ends with a full stop. */
     lastSyncedBehind: (when: string) => `Last synced ${when}.`,
     lastSynced: (when: string) => `Last synced ${when}`,
   },
@@ -60,7 +59,6 @@ export function renderCommerceSystemCard(
 ): React.ReactNode {
   const messages = MESSAGES[portalLanguage()];
   if (system === null) {
-    // A manager gets the choice itself under this card instead.
     return canManage ? null : (
       <p className="empty-state">{messages.chooseSystem}</p>
     );
@@ -103,9 +101,6 @@ export function renderCommerceSystemCard(
     </div>
   );
 }
-
-/* An in-flight sync command reads as syncing even while the projection still
-   says delayed, so auto-sync never flashes "Behind" on its way to current. */
 
 function renderCommerceSystemSyncChip(
   messages: CommerceMessages,

@@ -119,10 +119,6 @@ function buildMesh(
   return mesh;
 }
 
-/**
- * A group that shows each chosen part as its own solid. With `ownColour`, a
- * part with no style of its name has the colour that the engine gives it.
- */
 export function buildSpannerGroup(
   items: readonly PhysicsGeometry[],
   predicate: (item: PhysicsGeometry) => boolean,

@@ -1,7 +1,3 @@
-// The selection of the source grant of a commerce read, for the access model
-// and the Project references of the foundation (Refactor 17). The port is
-// authorization/access-grants/commerce-grant-selection.ts, and the Worker
-// registers this implementation.
 import { parseSystemEntityRef } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceGrantSelection,
@@ -60,7 +56,6 @@ function selected(
   };
 }
 
-/** A query that only a grant over the whole read scope admits. */
 function requestableReadQuery(read: RequestableEntityTypeRead): unknown {
   const scope = requestableReadScope(read);
   switch (scope.kind) {

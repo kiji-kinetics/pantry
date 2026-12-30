@@ -5,11 +5,6 @@ import { readerOf } from "@kiji-kinetics/operations/read-member";
 
 type Opened = Awaited<ReturnType<typeof openMemberEntityPlane>>;
 
-/**
- * The lists of the shop for the one who reads: purchase requests, production
- * requests. `published` says if the shop turned a list on. Not ok: the
- * Organisation has no merchant (`error`), or Commerce gave no answer.
- */
 export async function openShopLists(
   context: Pick<ReadContext<Env>, "env" | "scope"> &
     Parameters<typeof readerOf>[0],

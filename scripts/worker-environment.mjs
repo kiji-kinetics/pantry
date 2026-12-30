@@ -9,17 +9,9 @@ const root = resolve(import.meta.dirname, "..");
 const require = createRequire(resolve(root, "workers/platform/package.json"));
 const { unstable_readConfig } = require("wrangler");
 
-/**
- * The Workers of the Pantry stack (Plan 93), by service and profile. Every
- * profile check below reads its name here, and a deployment refuses a name
- * that is not here: no release can reach a Worker of the old stack, or make
- * a new, empty Worker by mistake.
- */
 export const WORKER_NAMES = {
   platform: { local: "pantry", production: "pantry" },
   commerce: { local: "pantry-commerce", production: "pantry-commerce" },
-  // The ledger engine (Plan 110). Pantry reaches it only through its service
-  // binding, so it has no public address.
   ledger: { local: "pantry-ledger", production: "pantry-ledger" },
   "slack-ingress": { production: "pantry-slack-ingress" },
   "code-mode-sandbox": {
@@ -42,12 +34,6 @@ export const WORKER_NAMES = {
   shop: { production: "kiji-shop" },
 };
 
-/**
- * The addresses of each public Worker: custom domains on kiji.sh. A
- * production Worker has no other route, no workers.dev address and no
- * preview address. The shop serves its site at shop.kiji.sh and the QR
- * order pages at `menu.kiji.sh/<shop name>/`.
- */
 export const WORKER_DOMAINS = {
   pantry: ["pantry.kiji.sh"],
   "pantry-commerce": ["commerce.pantry.kiji.sh", "checkout.kiji.sh"],
@@ -56,20 +42,8 @@ export const WORKER_DOMAINS = {
   "kiji-shop": ["shop.kiji.sh", "menu.kiji.sh"],
 };
 
-/**
- * The one Cloudflare account of the production stack. Two accounts hold a
- * Pantry stack during Plan 99, and each has Workers with the same names: a
- * deployment with the sign-in of the other account would replace its Worker.
- * Every production profile names this account in `account_id`, and Wrangler
- * then uses no other.
- */
 export const PRODUCTION_ACCOUNT_ID = "b381df26ac06e153a7aea0ea5189a23b";
 
-/**
- * The stack is in one Cloudflare account, so its hosts are in one zone. A tree
- * that names two may not be deployed: one of the hosts would be in another
- * account.
- */
 export function releaseZoneProblems(domains = WORKER_DOMAINS) {
   const zones = new Set(
     Object.values(domains)
@@ -85,7 +59,6 @@ const PRODUCTION_WORKER_NAMES = new Set(
   Object.values(WORKER_NAMES).map((names) => names.production),
 );
 
-/** Each reason why a resolved production profile may not be deployed. */
 export function releaseTargetProblems(config) {
   const problems = [];
   if (!PRODUCTION_WORKER_NAMES.has(config.name))
@@ -103,7 +76,6 @@ export function releaseTargetProblems(config) {
   return problems;
 }
 
-/** Each reason why a production profile may not deploy to its account. */
 export function releaseAccountProblems(
   config,
   productionAccountId = PRODUCTION_ACCOUNT_ID,
@@ -115,7 +87,6 @@ export function releaseAccountProblems(
     : ["an account other than the production Cloudflare account"];
 }
 
-/** Refuses a deployment of a production profile that is not a Pantry Worker. */
 export function requireReleaseTarget(config) {
   const problems = [
     ...releaseTargetProblems(config),
@@ -136,7 +107,6 @@ function routeTarget(route) {
     : route.pattern;
 }
 
-/** The resolved Wrangler profile of the file at `path`. */
 export function readWranglerProfile(path, environment) {
   return unstable_readConfig({
     config: path,
@@ -144,7 +114,6 @@ export function readWranglerProfile(path, environment) {
   });
 }
 
-/** The source folder of a Worker service. */
 export function workerDirectory(service) {
   if (service === "platform") return resolve(root, "workers/platform");
   if (service === "commerce") return resolve(root, "services/commerce");
@@ -180,14 +149,6 @@ const SLACK_INGRESS_VARS = [
   "SLACK_APP_ID",
 ];
 
-/**
- * The production profile of the Slack ingress Worker.
- *
- * The ingress Worker reads the databases and the vault roots of the platform
- * Worker and calls its Connector class. Its profile repeats those values. A
- * value that differs would decide a Slack message against other records, so
- * the read fails on a difference.
- */
 export function readSlackIngressEnvironment(environment) {
   if (environment !== "production")
     throw new Error("The Slack ingress Worker has a production profile only");
@@ -253,23 +214,8 @@ function slackIngressProfileDifferences(platform, ingress) {
 
 const CODE_MODE_SANDBOX_CONFIG =
   "workers/platform/wrangler.code-mode-sandbox.jsonc";
-/**
- * The slowest rate of QuickJS interrupt polls that the CPU limit must cover.
- * Cloudflare measured about 10,000 polls for each second of computation, and
- * the local runtime about 6,400. A quarter of the first value leaves room for
- * a slow machine.
- */
 const SLOWEST_INTERRUPT_POLLS_PER_SECOND = 2_500;
 
-/**
- * The profile of the Code Mode sandbox Worker.
- *
- * The platform Worker binds the class of this Worker by name. A name that
- * differs would send a script to another Worker, or to none. This Worker runs
- * generated code, so it holds no credential, database, storage, or outbound
- * binding. Its CPU limit must cover the interrupt budget of one execution: a
- * VM that the platform stops first fails without its own stated reason.
- */
 export function readCodeModeSandboxEnvironment(environment) {
   const platform = readWorkerEnvironment("platform", environment);
   const sandbox = unstable_readConfig({
@@ -343,19 +289,8 @@ const CODE_MODE_SANDBOX_FORBIDDEN_BINDINGS = [
 ];
 
 const MODEL_EXIT_CONFIG = "workers/platform/wrangler.model-exit.jsonc";
-/** The data centre closest to AWS Tokyo. Never Smart Placement. */
 const MODEL_EXIT_PLACEMENT = { region: "aws:ap-northeast-1" };
 
-/**
- * The profile of the model exit Worker (Plan 73).
- *
- * The platform Worker sends each direct model-provider request through this
- * Worker by its name. A name that differs would send provider credentials to
- * another Worker, or to none, and a region that differs would let a provider
- * see a location that it refuses. The Worker holds no credential, database,
- * storage or service binding, and it has no public route. Its invocation
- * logs are off, so Cloudflare keeps no record of its requests.
- */
 export function readModelExitEnvironment(environment) {
   const platform = readWorkerEnvironment("platform", environment);
   const exit = unstable_readConfig({
@@ -405,15 +340,6 @@ function modelExitProfileDifferences(platform, exit, environment, name) {
 const VAULT_ONEPASSWORD_CONFIG =
   "workers/platform/wrangler.vault-onepassword.jsonc";
 
-/**
- * The profile of the 1Password store Worker (Plan 79).
- *
- * The platform Worker sends each Vault operation of an Organisation that
- * uses 1Password through this Worker by its name, with that Organisation's
- * service account token. A name that differs would send the token to another
- * Worker, or to none. The Worker holds no credential, database, storage,
- * service binding or public route, and its invocation logs are off.
- */
 export function readVaultOnePasswordEnvironment(environment) {
   const platform = readWorkerEnvironment("platform", environment);
   const store = unstable_readConfig({
@@ -455,17 +381,6 @@ export function readVaultOnePasswordEnvironment(environment) {
 
 const CHATGPT_EXIT_CONFIG = "workers/platform/wrangler.chatgpt-exit.jsonc";
 
-/**
- * The profile of the ChatGPT exit Worker (Plan 75).
- *
- * The platform Worker sends each chatgpt.com request of the ChatGPT
- * subscription route through this Worker by its name, with the
- * organisation's token. A name that differs would send that token to
- * another Worker, or to none. The Worker holds one Actor binding for one
- * small container in Asia Pacific, and nothing else: no credential,
- * database, storage, service binding or public route. Its invocation logs
- * are off, so Cloudflare keeps no record of its requests.
- */
 export function readChatGptExitEnvironment(environment) {
   const platform = readWorkerEnvironment("platform", environment);
   const exit = unstable_readConfig({
@@ -596,14 +511,6 @@ function isConnectorBinding(binding) {
 
 const CONTAINERS_ROLLOUT_MODES = new Set(["immediate", "gradual", "none"]);
 
-/**
- * The Wrangler arguments of a deployment.
- *
- * Wrangler creates a KV namespace, a D1 database or an R2 bucket that a
- * binding names and the account lacks, and deploys with the new, empty
- * resource. A profile that names a deleted bucket would give production an
- * empty archive. With this option the deployment fails instead.
- */
 export function workerDeployArguments(environment, { containersRollout } = {}) {
   const args = [
     "deploy",
@@ -622,11 +529,6 @@ export function workerDeployArguments(environment, { containersRollout } = {}) {
   return args;
 }
 
-/**
- * Validates any `--containers-rollout` option passed through to Wrangler.
- * Only deployments of a Worker with configured containers accept it, and only
- * with Wrangler's three supported rollout modes.
- */
 export function validateContainersRolloutOption(operation, config, extra) {
   for (let index = 0; index < extra.length; index += 1) {
     const argument = extra[index];
@@ -709,12 +611,6 @@ export function validateWorkerOrigins(service, environment, config) {
   }
 }
 
-/**
- * Builds the child-process environment for Wrangler. For production calls, if
- * `CLOUDFLARE_API_TOKEN` is not already in `baseEnv`, reads it from the
- * git-ignored `.env.local.kiji` (Plan 99 step 3) so deploys always target the
- * Kiji Kinetics Cloudflare account without disturbing a personal `wrangler login`.
- */
 export function wranglerEnvironment(
   environment,
   {

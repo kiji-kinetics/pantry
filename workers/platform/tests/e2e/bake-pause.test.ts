@@ -1,12 +1,3 @@
-// Plan 24 S6: a pause of an approved bake run from the Portal, from Slack
-// and from the agent, and the late unload, through the real gateway relay and
-// the controller simulator. A pause stops the next dispatch and pauses the
-// run's cobots with the controller's `ack`; only a person resumes. The run's
-// card in the proposal's Slack thread has a Pause button with the Portal's
-// check. When the bake ends and no unload starts within the recipe's grace
-// time, the run shows the over-bake risk and posts one message in the thread.
-// Slack and the model are fakes that only record or answer; the relay and the
-// simulator decide every receipt.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -56,11 +47,8 @@ import {
 } from "./slack-journey-support";
 
 const TIME_SCALE = 10;
-/** A bake long enough for the pauses and the chat turns: 30 s of wall. */
 const LONG_BAKE_SECONDS = 300;
-/** The late unload case: 12 s of wall. */
 const SHORT_BAKE_SECONDS = 120;
-/** The financier recipe's `examine-bake` step. */
 const GRACE_SECONDS = 30;
 
 type SlackShop = Readonly<{
@@ -111,7 +99,6 @@ function pausesOf(kitchen: CobotKitchen) {
   return kitchen.sentToGateway.filter((message) => message.type === "pause");
 }
 
-/** The Slack messages of one thread, by the root's ts. */
 function threadOf(shop: SlackShop, rootTs: string) {
   return shop.slack.messages.filter((message) => message.thread_ts === rootTs);
 }
@@ -131,8 +118,6 @@ it(
       ["running", "completed"].includes(taskOf(read, "load-1").state),
     );
 
-    // 1. The Portal: the run pauses, the cobots get the Devices page's pause
-    //    and answer it, and no next task goes while it is paused.
     const portalPause = await runAction(
       ORGANISATION_ID,
       operator,
@@ -165,8 +150,6 @@ it(
       ).status,
     ).toBe(200);
 
-    // 2. Slack: the run's card in the proposal's thread has Pause. A viewer's
-    //    click is refused; an operator's click pauses the run.
     const root = shop.slack.messages.find((message) =>
       String(message.text).startsWith("Bake proposal:"),
     );
@@ -199,8 +182,6 @@ it(
     await expect.poll(() => runCard()?.text ?? "").toContain(": paused.");
     expect(buttonsOf(runCard() ?? {})).not.toContain("bake_run_pause");
 
-    // 3. A person resumes in the Portal; the run ends with one move for
-    //    each task.
     expect(
       (
         await runAction(ORGANISATION_ID, operator, proposal.proposalId, {
@@ -245,8 +226,6 @@ it(
         })
       ).status,
     ).toBe(200);
-    // The person on shift pauses the run during the bake. The oven keeps
-    // its program, so the bake ends while the cobots wait.
     await runUntil(kitchen, proposal.proposalId, (read) =>
       ["accepted", "running"].includes(taskOf(read, "bake").state),
     );
@@ -284,7 +263,6 @@ it(
       );
     await expect.poll(() => warnings().length).toBe(1);
     expect(warnings()[0]?.text).toContain(`within ${GRACE_SECONDS} s`);
-    // The person resumes; the unload goes, and no second message comes.
     expect(
       (
         await runAction(ORGANISATION_ID, operator, proposal.proposalId, {
@@ -367,7 +345,6 @@ it(
       ).status,
     ).toBe(200);
 
-    // 1. The agent reads the run for the person.
     await chatThrough(fixture, author, "READRUN");
     const read = toolValue(journey.outputs.READRUN?.at(-1) ?? "");
     expect(read).toMatchObject({
@@ -375,8 +352,6 @@ it(
       proposalId: proposal.proposalId,
     });
 
-    // 2. A viewer has no Portal chat, and the Bakes page refuses the
-    //    viewer's own pause. The run goes on.
     const viewerChat = await post(viewer, fixture.paths.chat, {
       kind: "message",
       conversationId: newConversationId(),
@@ -395,10 +370,6 @@ it(
     expect(viewerPause.status).toBeGreaterThanOrEqual(403);
     expect(pausesOf(kitchen)).toEqual([]);
 
-    // 3. A person pauses the second cobot on the Devices page. Then the
-    //    owner asks the agent for a pause of the run: no next task goes, the
-    //    first cobot gets the run's pause, and the agent is told that one
-    //    cobot got none. The run's read shows which one.
     const second = (
       await readRun(organisationId, author.session, proposal.proposalId)
     ).run.devices.find((device) => device.sourceKey === "cobot-2");
@@ -411,8 +382,6 @@ it(
     );
     expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(200);
     await chatThrough(fixture, author, "PAUSERUN");
-    // The pause is the operation `bake_run.pause` (FND-12): it waits for
-    // nobody, and its answer counts the cobots that the pause reached.
     const pausedOutput = journey.outputs.PAUSERUN?.at(-1) ?? "";
     const paused = toolValue(pausedOutput);
     expect(paused).toMatchObject({
@@ -448,11 +417,6 @@ it(
     for (const name of journey.offered)
       expect(name).not.toMatch(/bake.*(approve|dispatch|settle)/u);
 
-    // 4. A person resumes the second cobot on the Devices page. The owner
-    //    then asks the agent to resume the run: machines move after a
-    //    resume, so the step waits on a card, and the run stays paused. A
-    //    viewer cannot answer the card. The owner allows it, and the run
-    //    ends with one move for each task.
     expect(
       (
         await deviceCommand(

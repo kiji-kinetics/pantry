@@ -4,7 +4,6 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Funding acknowledgement is not evidence of delivery to the supplier. */
 export type PayoutProviderOutcome =
   | Readonly<{ kind: "accepted"; providerTransferId: string }>
   | Readonly<{ kind: "funded"; fundingOperationId: string }>
@@ -156,7 +155,6 @@ export async function executeSupplierPayout(
     attemptId: input.attemptId,
     providerTransferId: created.providerTransferId,
   });
-  // A domestic bank transfer has no separate Wise-style funding operation.
   if (input.plan.kind === "gmo_aozora") {
     return {
       kind: "provider_pending",
@@ -175,7 +173,6 @@ export async function executeSupplierPayout(
   });
 }
 
-/** Fund one already-recorded Wise transfer after a fresh governed approval. */
 export async function fundSupplierPayoutTransfer(
   input: PayoutFundingInput,
 ): Promise<PayoutExecutionResult> {
@@ -229,7 +226,6 @@ export async function fundSupplierPayoutTransfer(
   }
 }
 
-/** Recovery only inquires. Resuming funding requires a fresh governed execution. */
 export async function recoverSupplierPayout(
   input: PayoutExecutionInput &
     Readonly<{

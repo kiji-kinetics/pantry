@@ -1,10 +1,3 @@
-/**
- * The colour of each person in a room: one palette and one rule for the
- * module (Plan 111). A person keeps the colour of their user id where it is
- * free, and two people in one room never share a colour while the palette
- * has one left. Each tab of one person has that person's colour. The order
- * is by user id, so each screen gives the same colours.
- */
 const PARTICIPANT_PALETTE = [
   "#0d9488",
   "#e11d48",
@@ -18,7 +11,6 @@ const PARTICIPANT_PALETTE = [
 
 type ColoredParticipant = Readonly<{ sessionId: string; userId: string }>;
 
-/** The colour of each session of a room, by session id. */
 export function participantColors(
   participants: readonly ColoredParticipant[],
 ): ReadonlyMap<string, string> {
@@ -47,7 +39,6 @@ export function participantColors(
   );
 }
 
-/** The colour of one session, or the first colour for an unknown session. */
 export function participantColor(
   colors: ReadonlyMap<string, string>,
   sessionId: string,

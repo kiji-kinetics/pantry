@@ -132,7 +132,6 @@ export type {
 } from "./bakery-surface-types.ts";
 
 const MAX_EFFECT_BYTES = 20 * 1024;
-/** A page command's receipt carries a fresh observation of up to 24 KiB. */
 const MAX_PAGE_RECEIPT_BYTES = 28 * 1024;
 
 export async function createBakerySurfaceAttachment(
@@ -185,12 +184,6 @@ export async function createBakerySurfaceReceipt(
   };
 }
 
-/**
- * The attachment of a Kitchen state that a screen observation carries
- * (Plan 87 phase 2). The server computes the digest, so the browser sends
- * none; it is the digest that `createBakerySurfaceAttachment` gives. Null
- * when the state is not a valid Kitchen context of at most 16 KiB.
- */
 export function bakerySurfaceAttachmentFromState(
   raw: unknown,
 ): BakerySurfaceAttachmentV1 | null {
@@ -377,7 +370,6 @@ export function isPageCommandEffect(
 export function bakeryEffectDeliveryTarget(
   effect: BakerySurfaceEffectV1,
 ): Readonly<{ surfaceSessionId: string; surfaceEpoch: number }> {
-  // A page command goes to the browser of the request, as a preparation does.
   if (effect.command.kind === "page_command")
     return {
       surfaceSessionId: `browser:${effect.command.binding.browserInstanceId}`,

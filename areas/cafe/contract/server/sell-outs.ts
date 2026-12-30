@@ -1,8 +1,3 @@
-// Sell-outs and the demand after them (Plan 106). Staff record a customer
-// who asks for a product that is off sale with one tap on the Register, and
-// the Portal chat agent records one from a message. The Bakes page and the
-// agent read the sell-outs of the café's location. The engine keeps the
-// records; these functions find the café's location and the shop's day.
 import type { CommerceSellOutReportV1 } from "@kiji-kinetics/commerce-client";
 
 import { CAFE_MENU_ID } from "./menu-publication";
@@ -32,19 +27,15 @@ type SellOutAskResult =
       ok: false;
       code:
         | "sell_out_ask_on_sale"
-        /** The shop has an ask with this id already. */
         | "sell_out_ask_exists"
-        /** The shop has no ask with this id: nothing to take back. */
         | "sell_out_ask_unknown"
         | "sell_out_ask_refused"
         | "sell_out_ask_busy";
     }>
   | CommerceGaveNoAnswer;
 
-/** An ask id: the Register makes one for each tap, so that a repeat counts once. */
 export const SELL_OUT_ASK_ID = /^ask_[A-Za-z0-9_-]{8,64}$/u;
 
-/** The location of the café's menu; null when the café has no menu yet. */
 async function cafeMenuLocation(
   context: OrderQueueContext,
 ): Promise<string | null | "unavailable"> {
@@ -58,7 +49,6 @@ async function cafeMenuLocation(
   return menu?.scope.kind === "location" ? menu.scope.locationId : null;
 }
 
-/** One customer asked for a product that is off sale, or the ask is taken back. */
 export async function recordSellOutAsk(
   context: OrderQueueContext,
   request: SellOutAskRequest,
@@ -116,17 +106,12 @@ export async function recordSellOutAsk(
   }
 }
 
-/**
- * The sell-outs of the café's location for the `days` local days that end
- * with today in `timeZone`. Null when the café has no menu yet.
- */
 export async function readCafeSellOuts(
   context: OrderQueueContext,
   query: Readonly<{
     timeZone: string;
     days: number;
     now: number;
-    /** Plan 106 D6: also the sales curve of each product (the bake plan). */
     productCurves?: boolean;
   }>,
 ): Promise<CommerceSellOutReportV1 | null | "unavailable"> {
@@ -147,7 +132,6 @@ export async function readCafeSellOuts(
   return report.ok ? report.value : "unavailable";
 }
 
-/** The asks for one product today, for the Register's sold-out key. */
 export async function readSellOutAsksToday(
   context: OrderQueueContext,
   variantId: string,

@@ -1,6 +1,3 @@
-// The first setup file. It answers Vitest's module requests from the module
-// pack of the Vitest process (`tests/module-pack.ts`). It must import nothing
-// of the Worker, so that the pack serves each import of the next setup file.
 import { env } from "cloudflare:workers";
 import { afterAll } from "vitest";
 
@@ -42,10 +39,6 @@ async function fetchModule(
   return answer;
 }
 
-/**
- * Only a resolved address names the same module for each importer. A test file
- * is of no use to the other files.
- */
 function isShared(url: string): boolean {
   return url.startsWith("/") && !url.includes(".test.ts");
 }

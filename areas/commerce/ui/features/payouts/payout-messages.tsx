@@ -1,12 +1,6 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the payouts (Plan 101): the supplier payouts of the Suppliers
- * page and the bank payouts of the Payouts page. `period` is the words of the
- * period from `periodWords`, in the same language. Amounts and dates come from
- * `Intl` in the Portal's language; a provider and a bank keep their names.
- */
 export const PAYOUT_MESSAGES = defineMessages({
   en: {
     loading: "Loading the payouts",

@@ -1,11 +1,3 @@
-// The e-Tax files of a business year (Plan 113, design 5, route 2; phase 7):
-// the financial statements and the account details of a company as the CSV
-// files of the tax office, in Shift_JIS. The person loads them into
-// e-Taxソフト and signs there. The files are built in the contract
-// (`etax-csv.ts`); this module reads what they start from: the statements
-// of the engine, and each entry from the first month of the books to the end
-// of the year, whose sums are the balance of each sub-account. A read writes
-// nothing and keeps no file.
 import {
   ledgerLocalDateTime,
   ledgerPreviousMonth,
@@ -35,11 +27,6 @@ type YearFiles = Readonly<{
 
 const FILE_NOT_FOUND = { code: "books_file_not_found", status: 404 } as const;
 
-/**
- * The files of a business year of the books, each in Shift_JIS. With a
- * `limit`, the year and the months before it are refused when one of the two
- * has more entries.
- */
 async function yearFiles(
   scope: BooksScope,
   year: string,
@@ -52,16 +39,11 @@ async function yearFiles(
   if (!statements.ok) return { ok: false, error: failure(statements) };
   const { books, accounts, timeZone } = state;
   const head = { year: read.year, form: books.form, state: read.state };
-  // A sole proprietor files the income tax return, which takes no file.
   if (books.form !== "company")
     return {
       ok: true,
       value: { view: { ...head, files: [], typed: [] }, files: [], timeZone },
     };
-  // The months before the year and the year, each read by itself: an entry
-  // and its reversal drop out only in the same part, so the rent of the year
-  // keeps a reversal of an earlier year's rent, as the trial balance does.
-  // In the first year of the books, the part before the year has no month.
   const [before, during] = await Promise.all([
     readYearEntries(
       ledger,
@@ -115,7 +97,6 @@ async function yearFiles(
   };
 }
 
-/** The list of the e-Tax files of a year and the sheets that the person types. */
 export async function readBooksYearFiles(
   scope: BooksScope,
   year: string,
@@ -125,7 +106,6 @@ export async function readBooksYearFiles(
   return files.ok ? { ok: true, value: files.value.view } : files;
 }
 
-/** One e-Tax file of a year: its name for e-Tax and its Shift_JIS bytes. */
 export async function readBooksYearFile(
   scope: BooksScope,
   year: string,
@@ -147,7 +127,6 @@ async function* zipFiles(
     yield { path: each.fileName, bytes: each.bytes, modified };
 }
 
-/** Each e-Tax file of a year in one ZIP file, with the time of the read. */
 export async function readBooksYearFilesZip(
   scope: BooksScope,
   input: Readonly<{ year: string; now: number }>,

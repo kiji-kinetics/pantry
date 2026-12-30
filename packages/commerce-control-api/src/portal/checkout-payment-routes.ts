@@ -1,7 +1,3 @@
-// The payment routes of a checkout profile (Plan 98): which binding takes
-// each payment method that a buyer chooses. The Checkout page, its control
-// route and the agent's tools read and check the routes with these
-// functions, so that the three give the same answer.
 import type {
   CheckoutPaymentMethodRoute,
   CheckoutProfileConfiguration,
@@ -12,33 +8,25 @@ import type { CommercePaymentAccountsV1 } from "@kiji-kinetics/commerce-contract
 import { isRecord } from "@kiji-kinetics/std";
 import { PAYMENT_METHOD_LABELS as METHOD_LABELS } from "@kiji-kinetics/control-api/portal/payment-accounts";
 
-/** The words for each method. */
 export const PAYMENT_METHOD_LABELS: Readonly<
   Record<CommercePaymentMethodV1, string>
 > = METHOD_LABELS;
 
-/** Every online method, in the order of the contract. A KOMOJU account can take each. */
 export const PAYMENT_METHODS: readonly CommercePaymentMethodV1[] =
   COMMERCE_PAYMENT_METHODS;
 
 type CheckoutPaymentProvider = "square" | "komoju";
 
-/**
- * A payment binding that a route can name: its provider, whether it takes
- * payments now, and the methods that it takes. It holds no key.
- */
 export type CheckoutPaymentBinding = Readonly<{
   paymentProviderBindingId: string;
   provider: CheckoutPaymentProvider;
   active: boolean;
   methods: readonly CommercePaymentMethodV1[];
-  /** The test or live mode of the account. */
   environment: "development" | "production";
 }>;
 
 type PaymentAccount = CommercePaymentAccountsV1["accounts"][number];
 
-/** The bindings of a merchant's payment accounts. Square takes a card. */
 export function checkoutPaymentBindings(
   accounts: readonly PaymentAccount[],
 ): readonly CheckoutPaymentBinding[] {
@@ -51,11 +39,6 @@ export function checkoutPaymentBindings(
   }));
 }
 
-/**
- * The routes of a profile. A revision of the old `external_provider` kind
- * sends each method of its one binding to that binding; with no known
- * binding, it sends a card there.
- */
 export function checkoutPaymentRoutes(
   policy: CheckoutProfileConfiguration["paymentPolicy"],
   bindings: readonly CheckoutPaymentBinding[],
@@ -71,11 +54,6 @@ export function checkoutPaymentRoutes(
   }));
 }
 
-/**
- * The configuration that a draft holds: a revision of the old
- * `external_provider` kind becomes a route for each method of its binding,
- * because Pantry writes only `method_routes`.
- */
 export function editableConfiguration(
   configuration: CheckoutProfileConfiguration,
   bindings: readonly CheckoutPaymentBinding[],
@@ -93,7 +71,6 @@ export function editableConfiguration(
       };
 }
 
-/** The routes in the order of the contract's methods. */
 export function sortedPaymentRoutes(
   routes: readonly CheckoutPaymentMethodRoute[],
 ): readonly CheckoutPaymentMethodRoute[] {
@@ -110,12 +87,6 @@ export type CheckoutPaymentRouteProblem = Readonly<{
   reason: "binding_missing" | "binding_inactive" | "method_not_taken";
 }>;
 
-/**
- * Why routes cannot go live: a route names a binding that does not exist,
- * that does not take payments now, or that does not take the method. An
- * empty list of routes offers no method, which is a problem too (null
- * method and binding).
- */
 export function checkoutPaymentRouteProblems(
   routes: readonly CheckoutPaymentMethodRoute[],
   bindings: readonly CheckoutPaymentBinding[],
@@ -139,7 +110,6 @@ export function checkoutPaymentRouteProblems(
   return problems;
 }
 
-/** One plain sentence for a route problem, for a page, an error or the agent. */
 export function checkoutPaymentRouteProblemText(
   problem: CheckoutPaymentRouteProblem,
 ): string {
@@ -154,7 +124,6 @@ export function checkoutPaymentRouteProblemText(
   }
 }
 
-/** The words of a binding, such as "KOMOJU (test)". */
 export function checkoutPaymentBindingLabel(
   binding: CheckoutPaymentBinding,
 ): string {
@@ -162,7 +131,6 @@ export function checkoutPaymentBindingLabel(
   return binding.environment === "production" ? provider : `${provider} (test)`;
 }
 
-/** Reads the bindings of a control answer; throws on another shape. */
 export function parseCheckoutPaymentBindings(
   raw: unknown,
 ): readonly CheckoutPaymentBinding[] {

@@ -1,14 +1,3 @@
-// Plan 40B phase 5, acceptance journey 4 ("Together"). Two people and Sous Chef edit
-// one free-canvas board at the same time, and all three converge. The owner
-// and a member of staff hold the board open. From the same state they change
-// different elements, and both move the order QR code at the same moment.
-// While their sockets stay open, Sous Chef reads the boards, retitles the heading,
-// moves the featured card on the canvas and asks for a new price of an item
-// that only the published menu holds (the menu draft dropped it). A viewer's
-// edit is refused. Every replica and the stored board end the same, with one
-// QR placement. Nothing reaches the TV and no price moves until people act:
-// the owner publishes the merged board, the TV plays it on a canvas layout,
-// and only the allow of the owner changes the price.
 import { expect, it, type TestContext } from "vitest";
 import {
   type MenuBoardElement,
@@ -102,9 +91,6 @@ it(
       script.productIds[title] = productId;
     }
 
-    // Turn 1: Sous Chef puts two drinks on the menu draft. The owner publishes the
-    // menu, then staff drop the matcha from the draft: it stays on the
-    // published menu only, as on a shop whose draft and menu differ.
     await sendListingMessage(
       "app_mention",
       "EvTogetherItems",
@@ -129,8 +115,6 @@ it(
     const matchaId = script.itemIds[MATCHA] ?? "";
     await dropFromDraft(staff, matchaId);
 
-    // The owner makes a free-canvas board for a landscape TV. Its template
-    // places every element on the canvas with a rect and constraints.
     const created = await createBoard(BASE, owner, {
       title: "Drinks",
       layout: "canvas_landscape",
@@ -160,9 +144,6 @@ it(
       script.featuredId = featured.id;
       script.headingTitle = heading.kind === "heading" ? heading.title : "";
 
-      // Both people edit from the same state at the same moment. The owner
-      // widens the heading and moves the QR code to the bottom left; staff
-      // relabel the featured card and move the QR code to the top right.
       const [ownerAccepted, staffAccepted] = await Promise.all([
         ownerPeer.submit(
           "owner-move",
@@ -189,16 +170,12 @@ it(
       expect(ownerAccepted.kind).toBe("update_accepted");
       expect(staffAccepted.kind).toBe("update_accepted");
 
-      // A viewer sees the board but cannot change it.
       const refused = await viewerPeer.submitRefused(featured.id);
       expect(refused).toMatchObject({
         kind: "failure",
         code: "access_revoked",
       });
 
-      // Turn 2, with both editors still open: Sous Chef reads the boards, edits
-      // the canvas, and proposes a price for the matcha, which only the
-      // published menu holds.
       await sendListingMessage(
         "message",
         "EvTogetherCanvas",
@@ -210,8 +187,6 @@ it(
         .poll(delivered.bind(null, slack), { timeout: 45_000 })
         .toContain("TG_PRICE_WAITING");
 
-      // All three converge: both open replicas and a fresh read of the
-      // stored board are the same board, with one placement of the QR code.
       await expect
         .poll(() => headingTitleOf(ownerPeer.read()), { timeout: 15_000 })
         .toBe(MERCHANT_AGENT_TITLE);
@@ -232,8 +207,6 @@ it(
       const qrRect = rectOf(merged, qr.id);
       expect([OWNER_QR_RECT, STAFF_QR_RECT]).toContainEqual(qrRect);
 
-      // Sous Chef's price waits for the owner: the card is there, and the
-      // offer keeps its price.
       const shop = { organisationId: ORGANISATION_ID };
       const [card, ...others] = await waitingOperations(shop, {
         session: owner,
@@ -256,7 +229,6 @@ it(
       const priceBefore = (await offer(matchaId)).price.amountMinor;
       expect(priceBefore).not.toBe(550);
 
-      // The owner publishes the merged board; a TV plays it as one release.
       const token = await pairScreen(owner, script.boardId);
       const unpublished = await feed(token);
       expect(unpublished.release).toBeNull();
@@ -266,7 +238,6 @@ it(
       expect(published.release?.layout).toBe("canvas_landscape");
       expect(published.release?.elements).toEqual(merged.elements);
 
-      // Only the allow of the owner moves the price; the TV reads it live.
       const allowed = await decideOperation(
         shop,
         { session: owner },
@@ -296,8 +267,6 @@ it(
         ],
         template: canvasSummary(template),
         merged: canvasSummary(merged, qr.id),
-        // Yjs keeps one of the two moves; which one depends on the replicas'
-        // random client IDs, so the evidence names no winner.
         qrIsOneOfTheTwo:
           sameRect(qrRect, OWNER_QR_RECT) || sameRect(qrRect, STAFF_QR_RECT),
         viewerRefusal: refused,
@@ -357,7 +326,6 @@ async function respond(
         addItem(script, MATCHA),
         "tg_add_matcha",
       );
-    // An edit answers with its record. The read gives the two new items.
     case 4:
       return menuDraftReadCall("tg_read_draft");
     case 5:
@@ -387,8 +355,6 @@ async function respond(
         !Array.isArray(read.boards)
       )
         throw new Error(`No board read: ${last}`);
-      // The matcha left the draft but stays on the published menu, so the
-      // read still names it, with its price, for a proposal.
       expect(read.items).toContainEqual(
         expect.objectContaining({
           itemId: script.itemIds[MATCHA],
@@ -399,7 +365,6 @@ async function respond(
       );
       const board: unknown = read.boards[0];
       expect(board).toMatchObject({ layout: "canvas_landscape" });
-      // One call holds the two changes of the request.
       return openRouterToolCall(
         "menu_board_edit",
         menuBoardEditArgs(
@@ -421,8 +386,6 @@ async function respond(
       );
     }
     case 9:
-      // The answer names the element of each change. The two open editors
-      // show the title and the rect below.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: {
@@ -494,7 +457,6 @@ function sameRect(first: unknown, second: unknown): boolean {
   return JSON.stringify(first) === JSON.stringify(second);
 }
 
-/** The board without generated IDs, for a repeatable evidence file. */
 function canvasSummary(
   board: MenuBoardSnapshot,
   contestedId: string | null = null,

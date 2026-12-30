@@ -1,8 +1,3 @@
-/**
- * The entry of the Code Mode sandbox Worker. A Worker's main module may export
- * only handlers and classes: the class is in `sandbox.ts` and the limits are
- * in `limits.ts`.
- */
 export { CodeModeSandbox } from "@kiji-kinetics/agent/code-mode-sandbox/sandbox";
 
 export default {

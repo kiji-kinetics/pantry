@@ -7,34 +7,22 @@ import {
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
 
-/**
- * What each row of the Bake tab shows. The Platform gives the number to bake
- * and the records; this module only chooses. It shows a bake as baked only
- * from a record that the Platform gave.
- */
-
-/** One write of a hand bake. The same write again finishes the same bake. */
 export type HandBakeWrite = Readonly<{
   recordId: string;
   input: HandBakeInput;
 }>;
 
 export type BakeRowView =
-  /** The product has a proposal that a person decides, or that runs. */
   | Readonly<{ kind: "proposal"; proposal: BakeProposalView }>
-  /** Nobody knows if a write reached the stock; it can be sent again. */
   | Readonly<{ kind: "unknown"; write: HandBakeWrite }>
-  /** A bake is being saved, here or on another screen. */
   | Readonly<{ kind: "saving"; pieces: number }>
   | Readonly<{ kind: "baked"; record: BakeHandRecordView }>
   | Readonly<{ kind: "todo"; pieces: number }>
   | Readonly<{ kind: "enough" }>
   | Readonly<{ kind: "uncounted" }>;
 
-/** A write of another screen that is this old has lost its answer. */
 const LOST_MS = 8_000;
 
-/** Each record in its newest form: the board's, or a later answer to a write. */
 export function newestRecords(
   board: readonly BakeHandRecordView[],
   answers: ReadonlyMap<string, BakeHandRecordView>,
@@ -65,7 +53,6 @@ export function isUnsettledRecord(record: BakeHandRecordView): boolean {
   );
 }
 
-/** The write that a record waits for, with its id and its revision. */
 export function writeOfRecord(record: BakeHandRecordView): HandBakeWrite {
   const { recordId } = record;
   switch (record.state) {
@@ -96,10 +83,6 @@ export function writeOfRecord(record: BakeHandRecordView): HandBakeWrite {
   }
 }
 
-/**
- * The end of a write that got no answer, as a later read shows it. A settled
- * record of the write means that the Platform has it.
- */
 export function isResolved(
   write: HandBakeWrite,
   record: BakeHandRecordView | undefined,
@@ -110,7 +93,6 @@ export function isResolved(
   );
 }
 
-/** A record counts while it is not undone and Commerce did not refuse it. */
 function isRecorded(record: BakeHandRecordView): boolean {
   return (
     record.state === "recorded" ||
@@ -119,22 +101,12 @@ function isRecorded(record: BakeHandRecordView): boolean {
   );
 }
 
-/** What this screen does with one product now. */
 export type RowDraft = Readonly<{
-  /** The record of the newest `Baked` press on this screen, if any. */
   pressed: Readonly<{ recordId: string; pieces: number }> | null;
-  /** A write of this screen whose end nobody knows. */
   unknown: ReadonlyMap<string, HandBakeWrite>;
-  /** A write of this screen runs for the record. */
   running: (recordId: string) => boolean;
-  /** The record whose count the person changes now. */
   counting: string | null;
-  /**
-   * The records that the person changed in the list of today. They stay in
-   * that list: a button does not move to the row under a finger.
-   */
   listed: ReadonlySet<string>;
-  /** The person asked for one tray of a product at its level. */
   oneTray: boolean;
 }>;
 
@@ -199,7 +171,6 @@ export function bakeRowView(
     : { kind: "enough" };
 }
 
-/** When the next row changes by itself, or null when no row does. */
 export function nextRowChange(
   records: readonly BakeHandRecordView[],
   now: number,
@@ -213,7 +184,6 @@ export function nextRowChange(
   return times.length === 0 ? null : Math.min(...times);
 }
 
-/** The bakes of today that no row shows, newest first. */
 export function bakedToday(
   records: readonly BakeHandRecordView[],
   shown: ReadonlySet<string>,
@@ -229,7 +199,6 @@ export function bakedToday(
   );
 }
 
-/** The pieces that were planned and are not good. */
 export function wastedPieces(
   record: Readonly<{ plannedPieces: number }>,
   goodPieces: number,

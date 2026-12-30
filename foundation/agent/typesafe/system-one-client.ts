@@ -17,12 +17,6 @@ const GEMINI_DECISION_MODEL = "gemini-decision-2";
 const MAX_RESPONSE_BYTES = 32_768;
 export const SYSTEM_ONE_MAX_REQUEST_BYTES = 24_576;
 
-/**
- * What the selected classifier backend bills per million input tokens (output
- * tokens cost $0 on all backends):
- * - TypeSafe Jev 1.13: $0.042 / 1M input tokens
- * - Google Decisions API `gemini-decision-2` (Gemini API or Vertex AI): $0.10 / 1M input tokens
- */
 export function jevInputCostMicrousd(
   inputTokens: number,
   backend: ClassifierBackend = "typesafe",
@@ -31,7 +25,6 @@ export function jevInputCostMicrousd(
   return Math.ceil(inputTokens * rate);
 }
 
-/** The wait after a 429 with no usable `Retry-After` header. */
 const RATE_LIMIT_RETRY_MS = 60_000;
 
 export type JevError = Readonly<{
@@ -44,11 +37,9 @@ export type JevError = Readonly<{
     | "jev_unavailable"
     | "jev_rate_limited"
     | "jev_response_invalid";
-  /** With `jev_rate_limited`: the wait that the provider asked for. */
   retryAfterMs?: number;
 }>;
 
-/** Transport only. The owning feature authorizes egress and builds/parses its contract. */
 export async function postSystemOne(input: {
   readonly backend?: ClassifierBackend;
   readonly apiKey: string;
@@ -72,7 +63,6 @@ export async function postSystemOne(input: {
   const backend: ClassifierBackend = input.backend ?? "typesafe";
   const prepared = prepareProviderRequest(backend, apiKey, input.body);
   if (!prepared.ok) return prepared;
-  // The deadline ends with the request, so it keeps no Actor awake.
   const deadline = new RequestDeadline(input.timeoutMs, input.signal);
   const signal = deadline.signal;
   const fetcher = input.fetcher;
@@ -91,7 +81,6 @@ export async function postSystemOne(input: {
         return failure("jev_credential_rejected");
       }
       if (response.status === 402) return failure("jev_budget_exhausted");
-      // Provider did not run the call: the caller may try it again later.
       if (response.status === 429)
         return {
           ok: false,
@@ -114,7 +103,6 @@ export async function postSystemOne(input: {
           prepared.value.requestedModel,
         );
   } catch {
-    // Provider bodies and exception messages may contain input or credentials.
     logProviderFailure({ kind: signal.aborted ? "cancelled" : "fetch_error" });
     return failure(signal.aborted ? "jev_cancelled" : "jev_unavailable");
   } finally {
@@ -186,10 +174,6 @@ function prepareProviderRequest(
   }
 }
 
-/**
- * Translates Google Decisions API response (`usageMetadata`) into the shared
- * System One response envelope so every caller uses one parser and ledger.
- */
 function normalizeGeminiDecisionResponse(
   raw: unknown,
   requestedModel: string,

@@ -5,12 +5,6 @@ import type {
   MenuBoardItemRow,
 } from "@kiji-kinetics/menu-board-crdt/board";
 
-/*
- * The text that several parts of the menu board editor share (Plan 101):
- * the names of the elements, the item rows, the panels and the common
- * buttons. Each file keeps the text that only it shows. The board itself is
- * the shop's content and keeps its own language: none of its text is here.
- */
 export const MENU_BOARD_MESSAGES = defineMessages({
   en: {
     menus: "Menus",
@@ -26,7 +20,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
     restore: "Restore",
     restoreNamed: (name: string) => `Restore ${name}`,
     name: "Name",
-    /** The name that a new menu starts with, and the example of a version name. */
     exampleMenuName: "Morning menu",
     width: "Width",
     height: "Height",
@@ -35,7 +28,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
     addToMenu: (name: string) => `Add ${name} to the menu`,
     productCount: (count: number) =>
       count === 1 ? "1 product" : `${count} products`,
-    /** An agent's name and what it does now, as one line. */
     agentActs: (name: string, action: string) =>
       `${name}, an AI agent, is ${action}`,
     elementNames: {
@@ -48,7 +40,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       image: "Image",
       stack: "Stack",
     } satisfies Record<MenuBoardElement["kind"], string>,
-    /** The names of the item-row variants, for the board and each section. */
     itemRowNames: {
       line: "Name and price",
       leader: "Dot leaders to the price",
@@ -62,7 +53,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       round: "Round photos",
       compact: "Short list in columns",
     } satisfies Record<MenuBoardItemRow, string>,
-    /** The alignment tools of a selection, and the alignment of a stack. */
     align: {
       left: "Left",
       center: "Centre",
@@ -71,7 +61,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       middle: "Middle",
       bottom: "Bottom",
     },
-    /** The direction of a stack. */
     direction: { vertical: "Down", horizontal: "Across" },
   },
   ja: {
@@ -133,7 +122,6 @@ export const MENU_BOARD_MESSAGES = defineMessages({
 
 export type MenuBoardMessages = (typeof MENU_BOARD_MESSAGES)["en"];
 
-/** A time of a comment, a version or a screen: "3 Dec, 14:05". */
 export function formatBoardTime(at: number): string {
   return new Date(at).toLocaleString(portalLocale(), {
     month: "short",

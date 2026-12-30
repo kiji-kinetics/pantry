@@ -20,12 +20,10 @@ import type { RelationshipDefinitionRef } from "./records/entity-plane.ts";
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
-/** Preserve serde's enum tags, declaration order and top-level cursor removal. */
 function encodeCommerceQueryFingerprint(query: CommerceGraphQuery): string {
   return JSON.stringify(orderedQuery(query, "fingerprint"));
 }
 
-/** Synchronous, so that a Durable Object read can plan inside its SQL transaction. */
 export function commerceQueryFingerprint(query: CommerceGraphQuery): string {
   return sha256HexSync(encodeCommerceQueryFingerprint(query));
 }
@@ -411,7 +409,6 @@ function orderedWatermark(watermark: CommerceReadWatermark): unknown {
   };
 }
 
-/** Only safe JSON integers can cross the existing JavaScript boundary. */
 function safeJsonInteger(value: bigint): number {
   const number = Number(value);
   if (!Number.isSafeInteger(number))

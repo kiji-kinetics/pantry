@@ -14,7 +14,6 @@ export function exactScopeIsGranted(
   return grantedScopes.has(requiredScope);
 }
 
-/** Whether the granted scopes hold each scope that the adapter requires. */
 export function scopesAreComplete(
   adapter: Readonly<{
     requiredScopes: readonly string[];
@@ -37,11 +36,6 @@ export function parseProviderOnlyStartContext<
   return isRecord(raw) && raw.provider === provider ? { provider } : null;
 }
 
-/**
- * The address of Google's consent page for an offline grant with PKCE.
- * `prompt=consent` makes Google return a refresh token on each sign-in, and
- * the grant holds only the scopes of this request.
- */
 export function googleOfflineConsentUrl(
   input: Readonly<{
     clientId: string;

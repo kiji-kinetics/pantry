@@ -1,6 +1,3 @@
-// Steps that commerce journeys share: reads of the commerce engine's admin
-// API, the trust of a shop's signed deliveries, and the headers of a
-// configuration change.
 import { env } from "cloudflare:workers";
 import { isRecord } from "@kiji-kinetics/std";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -11,7 +8,6 @@ import {
 
 const OPERATOR = "Bearer commerce-e2e-token";
 
-/** One admin read of a merchant in the commerce engine. */
 export async function commerceEngine(
   merchantId: string,
   path: string,
@@ -25,10 +21,6 @@ export async function commerceEngine(
   return body;
 }
 
-/**
- * Binds the merchant's own delivery signing key. The shared fixture binds a
- * placeholder key; a journey that reads deliveries needs the real one.
- */
 export async function trustShopDeliveries(merchantId: string): Promise<void> {
   const signing = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${merchantId}/test-signing-key`,
@@ -45,7 +37,6 @@ export async function trustShopDeliveries(merchantId: string): Promise<void> {
     .run();
 }
 
-/** The headers of one person's configuration change, with its key. */
 export function configurationHeaders(
   session: IssuedControlSession,
   idempotencyKey: string,
@@ -60,7 +51,6 @@ export function configurationHeaders(
   };
 }
 
-/** The statements that make a user a member of an Organisation with a role. */
 export function memberStatements(
   organisationId: string,
   userId: string,
@@ -82,7 +72,6 @@ export function memberStatements(
   ];
 }
 
-/** Each text value of every row of a database that holds one of `needles`. */
 export async function rowsHolding(
   db: Pick<D1Database, "prepare">,
   needles: readonly string[],

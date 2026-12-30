@@ -1,11 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The text of the floor plan, its overview, its navigation and its edit
- * history (Plan 101). The plan builds its DOM itself, so it reads the
- * Portal's language with `floorPlanText()` where it writes a text.
- */
 const FLOOR_PLAN_MESSAGES = defineMessages({
   en: {
     floorPlan: "Floor plan",
@@ -195,7 +190,6 @@ const FLOOR_PLAN_MESSAGES = defineMessages({
   },
 });
 
-/** The floor plan's text in the Portal's language. */
 export function floorPlanText(): (typeof FLOOR_PLAN_MESSAGES)["en"] {
   return FLOOR_PLAN_MESSAGES[portalLanguage()];
 }

@@ -6,10 +6,6 @@ import {
   authorizeProductionPlanSocket,
 } from "../admission/production-plan";
 
-/**
- * The socket of the shared production plan of one location (Plan 40D). The
- * changes of the plan and its acceptance are operations (FND-12).
- */
 export async function handleProductionPlanRoute(
   request: Request,
   env: Env,

@@ -32,28 +32,14 @@ import {
   saveFloorLayout,
 } from "../scenarios/floor-layouts";
 
-/**
- * The floor layouts and the scenarios of the kitchen simulator (Plan 107
- * phase 2, KIT-02), as operations (FND-12). The Simulator and the agent save,
- * delete and restore them through the same store functions. A scenario is a
- * trial plan of a shift: no stock, order or device changes with it.
- */
-
 const RECORD = "^[a-z0-9][a-z0-9-]{0,127}$";
 
-/** The document of the Simulator: its store checks each field. */
 type RecordDocument = Readonly<Record<string, unknown>>;
 const DOCUMENT = Type.Unsafe<RecordDocument>({ type: "object" });
 
-/**
- * The revision that a page read, and 0 for a record that is new. Null: the
- * record of now, for the agent.
- */
 const EXPECTED = orNull(Type.Integer({ minimum: 0 }));
-/** The revision of a record that exists. Null: the record of now. */
 const EXPECTED_EXISTING = orNull(Type.Integer({ minimum: 1 }));
 
-/** What the store takes: null for a record that does not exist yet. */
 function storeRevision(
   given: number | null,
   current: number | null,
@@ -62,13 +48,11 @@ function storeRevision(
   return given === 0 ? null : given;
 }
 
-/** True: another person changed the record after the page read it. */
 function differs(given: number | null, current: number | null): boolean {
   if (given === null) return false;
   return given === 0 ? current !== null : given !== current;
 }
 
-/** The sentence of the store, which names what the caller corrects. */
 function because<Code extends string>(
   error: Readonly<{ code: Code; message: string }>,
 ): OperationRefused<Code> {
@@ -135,7 +119,6 @@ const LABELS = {
   version: { en: "Version", ja: "バージョン" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-// A title is text of a person, so it is the value of a line.
 function titleFact(
   label: Words,
   before: string | null,
@@ -172,7 +155,6 @@ function scenarioOf({ env, scope }: Stores, scenarioId: string) {
   );
 }
 
-/** The id that a document names, for the activity line of a refused save. */
 function namedId(document: RecordDocument, field: string): string | null {
   const id = document[field];
   return typeof id === "string" && new RegExp(RECORD, "u").test(id) ? id : null;
@@ -180,10 +162,6 @@ function namedId(document: RecordDocument, field: string): string | null {
 
 type Saved<Summary> = Readonly<{ summary: Summary; changed: boolean }>;
 
-/**
- * One save of a document through its store. The caller that gives no
- * revision saves on the record of now.
- */
 async function savedDocument<
   Summary extends Readonly<{ currentRevision: number }>,
   Code extends string,
@@ -237,7 +215,6 @@ const layoutSaveOutcome = Type.Object(
   {
     layoutId: Type.String({ pattern: RECORD }),
     revision: Type.Integer({ minimum: 1 }),
-    /** False: the store had this layout already, and no revision is new. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -275,13 +252,11 @@ export const kitchenFloorLayoutSave = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The title and the labels of the equipment are text that each member reads.
   content: {
     scope: SCOPE.layouts,
     reaches: "organisation",
     readers: "every_member",
   },
-  // The answer cannot hold the document of before, so no step gives it back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -365,7 +340,6 @@ const layoutDeleteInput = Type.Object(
 const layoutDeleteOutcome = Type.Object(
   {
     layoutId: Type.String({ pattern: RECORD }),
-    /** False: the store had no layout with this id. */
     deleted: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -398,9 +372,7 @@ export const kitchenFloorLayoutDelete = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The input holds an id and a revision, and no text.
   content: { scope: SCOPE.layouts, reaches: "organisation", readers: "asker" },
-  // No step gives a deleted layout back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -439,7 +411,6 @@ export const kitchenFloorLayoutDelete = defineOperation({
   > => {
     const { env, scope } = context;
     const current = await layoutOf(context, layoutId);
-    // A second run of a delete finds no layout: the first run took it.
     if (current === null)
       return { kind: "done", outcome: { layoutId, deleted: false } };
     const deleted = await deleteFloorLayout(
@@ -479,7 +450,6 @@ const scenarioSaveOutcome = Type.Object(
   {
     scenarioId: Type.String({ pattern: RECORD }),
     revision: Type.Integer({ minimum: 1 }),
-    /** False: the store had this scenario already, and no version is new. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -491,7 +461,6 @@ const SCENARIO_AUTHORITY = {
   readRole: "viewer",
 } as const;
 
-/** The lines that a scenario shows on a card: its title and its size. */
 function scenarioFacts(
   before: CustomerScenarioDocument | null,
   after: CustomerScenarioDocument | null,
@@ -529,15 +498,11 @@ export const kitchenScenarioSave = defineOperation({
     id: outcome?.scenarioId ?? namedId(document, "scenarioId"),
   }),
   authority: SCENARIO_AUTHORITY,
-  // The title, the note and the names of staff and products are text that
-  // each member reads.
   content: {
     scope: SCOPE.scenarios,
     reaches: "organisation",
     readers: "every_member",
   },
-  // A first version has no version before it, so no one step takes each save
-  // back. A person restores an older version.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -603,7 +568,6 @@ type ScenarioDeleteRefusal =
 const scenarioDeleteOutcome = Type.Object(
   {
     scenarioId: Type.String({ pattern: RECORD }),
-    /** False: the store had no scenario with this id. */
     deleted: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -629,13 +593,11 @@ export const kitchenScenarioDelete = defineOperation({
   },
   subject: ({ scenarioId }) => ({ type: "kitchen_scenario", id: scenarioId }),
   authority: SCENARIO_AUTHORITY,
-  // The input holds an id and a revision, and no text.
   content: {
     scope: SCOPE.scenarios,
     reaches: "organisation",
     readers: "asker",
   },
-  // Each version goes with the scenario.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -675,7 +637,6 @@ export const kitchenScenarioDelete = defineOperation({
   > => {
     const { env, scope } = context;
     const current = await scenarioOf(context, scenarioId);
-    // A second run of a delete finds no scenario: the first run took it.
     if (current === null)
       return { kind: "done", outcome: { scenarioId, deleted: false } };
     const deleted = await deleteCustomerScenario(
@@ -693,7 +654,6 @@ export const kitchenScenarioDelete = defineOperation({
 const restoreInput = Type.Object(
   {
     scenarioId: Type.String({ pattern: RECORD }),
-    /** The version whose content becomes the newest version. */
     version: Type.Integer({ minimum: 1 }),
     expectedRevision: EXPECTED_EXISTING,
   },
@@ -703,11 +663,8 @@ const restoreInput = Type.Object(
 const restoreOutcome = Type.Object(
   {
     scenarioId: Type.String({ pattern: RECORD }),
-    /** The newest version after the step. */
     revision: Type.Integer({ minimum: 1 }),
-    /** The version that was the newest before the step. */
     replaced: Type.Integer({ minimum: 1 }),
-    /** False: the newest version had this content already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -724,20 +681,16 @@ export const kitchenScenarioRestore = defineOperation({
   refusals: SCENARIO_SAVE_REFUSALS,
   subject: ({ scenarioId }) => ({ type: "kitchen_scenario", id: scenarioId }),
   authority: SCENARIO_AUTHORITY,
-  // The input holds ids and numbers, and no text.
   content: {
     scope: SCOPE.scenarios,
     reaches: "organisation",
     readers: "asker",
   },
-  // A scenario is a trial plan, each version stays, and the restore of the
-  // version of before gives its content back.
   level: 1,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "kitchen_scenario.restore",
-    // A step that changed nothing has nothing to take back.
     input: ({ scenarioId }, { changed, replaced, revision }) => ({
       scenarioId,
       version: changed ? replaced : revision,

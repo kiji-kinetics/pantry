@@ -16,8 +16,6 @@ export type ProductionNavigation = Readonly<{
   >;
 }>;
 
-// Resolve external identities against the applied run. An operation may await
-// evidence and have no scheduled task yet; it opens the native Files selector.
 export function prepareProductionNavigation(
   from: ProductionReady,
   view: Variant<BakerySurfaceCommandV1, "set_view">["view"],

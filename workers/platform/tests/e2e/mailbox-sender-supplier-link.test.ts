@@ -37,7 +37,6 @@ const CORRECTED_REPLY =
   "We cannot change tomorrow's order: orders for the next day close at noon.";
 const LEARNED_FACT =
   "Next-day orders for this supplier close at noon. Changes after noon are refused.";
-/** The two suppliers that the purchasing fixture seeds. */
 const FIRST_SUPPLIER = { id: "supplier_packaging", name: "Packaging supplier" };
 const SECOND_SUPPLIER = { id: "supplier_hidden", name: "Hidden supplier" };
 
@@ -128,7 +127,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   };
   const draftOf = (threadId: string, messageId: string) =>
     `proposal_case_gmail_${account}_${threadId}_${messageId}`;
-  /** How the Case settled the learning turn of a mail's first correction. */
   const learningSettlement = async (threadId: string, messageId: string) => {
     const caseId = parseCaseId(`case_gmail_${account}_${threadId}`);
     if (!caseId.ok) throw new Error(caseId.error.code);
@@ -156,7 +154,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
       lifecycle.replaceAll(account, "<account>"),
     );
     if (!isRecord(parsed) || !isRecord(parsed.disposition)) return null;
-    // The settled time differs in each run.
     const { kind, commandId, proposalId } = parsed.disposition;
     return { kind, commandId, proposalId };
   };
@@ -176,9 +173,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     );
   };
 
-  // 1. The sender has no link. Mail from the sender is admitted and bound to
-  //    nobody. Its reply draft is corrected, and the learning turn proposes
-  //    nothing: no supplier is verified for the message.
   const unlinked = await read(owner, linksPath, SENDER);
   expect(unlinked).toEqual({
     status: 200,
@@ -199,12 +193,8 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     "before_thread",
     "before_message",
   );
-  // The Inbox shows that learning assignment as cancelled.
   expect(beforeLearning?.kind).toBe("cancelled");
 
-  // 2. People who may not link are refused, and so are a supplier that does
-  //    not exist, an address that is not one, the mailbox's own address and
-  //    a mailbox that is not this Organisation's. Nothing is written.
   const linkBody = (supplierId: string, expectedRevision: number) => ({
     address: SENDER,
     supplierId,
@@ -265,8 +255,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   });
   expect(await read(owner, linksPath, SENDER)).toEqual(unlinked);
 
-  // 3. An administrator links the sender to the first supplier. A retry of
-  //    the same request answers from its receipt. The owner reads the link.
   const key = crypto.randomUUID();
   const linked = await sendAs(
     admin,
@@ -289,21 +277,15 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     status: 200,
     body: firstLink,
   });
-  // A sender is mail content: a member without the mailbox's read grant
-  // learns nothing about its link.
   expect(await read(viewer, linksPath, SENDER)).toEqual({
     status: 404,
     body: { ok: false, error: "agent_mailbox_missing" },
   });
 
-  // 4. The link does not reach mail that was admitted before it.
   expect(await senderOf("before_thread", "before_message")).toEqual({
     kind: "none",
   });
 
-  // 5. New mail from the sender is bound to the supplier at admission. The
-  //    Collection discovery that each admission queued has not run yet. It
-  //    is held here, so the state just after admission can be read.
   await admit("after_message", "after_thread");
   await holdDiscovery(connector);
   const heldDiscovery = await runInDurableObject(connector, pendingDiscovery);
@@ -320,8 +302,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     before: { kind: "none" },
   });
 
-  // 6. Its reply draft is corrected. The learning turn proposes one Memory
-  //    for the linked supplier, which cites the exact correction.
   const afterDraft = draftOf("after_thread", "after_message");
   await runDueMailWork(connector);
   await waitForDraft(owner, afterDraft, connector);
@@ -360,10 +340,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   );
   expect(afterLearning?.kind).toBe("completed");
 
-  // 7. The held Collection discovery runs for both mails. Discovery can bind
-  //    earlier mail of a verified sender, but only for a mailbox that is a
-  //    ready Collection discovery source. This Organisation has none, so the
-  //    earlier mail stays unbound.
   await releaseDiscovery(connector);
   await expect
     .poll(() => runInDurableObject(connector, pendingDiscovery), {
@@ -373,10 +349,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   const afterDiscovery = await senderOf("before_thread", "before_message");
   expect(afterDiscovery).toEqual({ kind: "none" });
 
-  // 8. A link to another supplier is a new revision that replaces the first.
-  //    A change that names the old revision is refused. Mail admitted after
-  //    the change is bound to the second supplier, and the binding of the
-  //    earlier mail no longer stands.
   const stale = await sendAs(admin, linksPath, linkBody(SECOND_SUPPLIER.id, 0));
   expect(stale).toEqual({
     status: 409,
@@ -409,7 +381,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     relink: { kind: "supplier", supplierId: SECOND_SUPPLIER.id, revision: 2 },
     after: { kind: "none" },
   });
-  // A link to the supplier it names already changes nothing.
   expect(
     await sendAs(admin, linksPath, linkBody(SECOND_SUPPLIER.id, 2)),
   ).toEqual({ status: 200, body: secondLink });
@@ -418,7 +389,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     body: secondLink,
   });
 
-  // The record names the account by a placeholder, so two runs compare.
   const record = (value: unknown): unknown =>
     JSON.parse(JSON.stringify(value).replaceAll(account, "<account>"));
   Object.assign(task.meta, {
@@ -464,11 +434,6 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   });
 }
 
-/**
- * The mailbox agent with a fixed script. A reply turn reads its thread and
- * drafts a reply for approval. A learning turn is the one offered the tool
- * that proposes Memory: it reads the thread and proposes one fact.
- */
 class ScriptedAgent {
   replyTurns = 0;
   learningTurns = 0;
@@ -496,7 +461,6 @@ class ScriptedAgent {
   }
 }
 
-/** Moves the Collection discovery that waits a day ahead. */
 async function holdDiscovery(connector: MailboxConnector): Promise<void> {
   await runInDurableObject(
     connector,
@@ -550,7 +514,6 @@ async function waitForDraft(
     .toBe("current");
 }
 
-/** The person edits the draft in review, which records a correction. */
 async function correct(person: Member, proposalId: string): Promise<void> {
   const preview: unknown = await (
     await review(person, proposalId, null, {})
@@ -602,7 +565,6 @@ function review(
   );
 }
 
-/** One person's read of the link of one address. */
 async function read(
   person: Member,
   path: string,

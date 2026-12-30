@@ -1,6 +1,3 @@
-// The four-order cold-cell scenarios of Plan 70 J2: `base` has one cell,
-// and `scenario` adds a second cell that finishes each tray after a
-// handoff. The two-cell journey and the phase 1 measurement use them.
 import {
   coldCellJourneyAdapter,
   coldCellJourneySnapshot,
@@ -11,7 +8,6 @@ function value(result) {
   return result.value;
 }
 
-/** Both scenarios for two parsed native cell definitions. */
 export async function twoCellScenarios(firstCell, secondCell) {
   const base = value(
     coldCellJourneyAdapter.compile(
@@ -80,8 +76,6 @@ export async function twoCellScenarios(firstCell, secondCell) {
   finish.executor.operation.parameters = secondCell.modelHash;
   finish.carriers[0].from = "second-table";
   finish.carriers[0].to = "second-rack";
-  // A declared rack wait makes the downstream slot stay occupied long enough
-  // to block the next handoff. The arm remains a real, evolving/qualified cell.
   const rackWait = {
     key: "rack-wait",
     priority: 0,

@@ -67,7 +67,6 @@ type State = Readonly<{
   notice: string;
 }>;
 
-/** FAIRINO FR10 Caffe Latte & Rosetta milk-steaming recipe author. */
 export class LatteRecipeAuthor extends React.Component<Props, State> {
   state: State = {
     appliance: "linea",

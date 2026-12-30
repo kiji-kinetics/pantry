@@ -20,13 +20,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * Every integration dialog reads the organisation's newest open support
- * reference, whichever provider it belongs to. A provider's failure is news
- * only in that provider's own dialog: an old Square failure must not
- * appear when the owner opens the AI account. An activation failure has no
- * provider and belongs to every dialog.
- */
 export function ownSupportDiagnostics(
   diagnostics: SupportDiagnostics | null,
   active: { readonly id: string } | null,
@@ -35,11 +28,6 @@ export function ownSupportDiagnostics(
   return active?.id === diagnostics.provider ? diagnostics : null;
 }
 
-/**
- * Activation failures are support material, not page furniture: the full fact
- * sheet goes to the console for a bug report, and the toast carries the one
- * thing worth retyping: the support reference.
- */
 export function announceSupportDiagnostics(
   diagnostics: SupportDiagnostics | null,
 ): void {

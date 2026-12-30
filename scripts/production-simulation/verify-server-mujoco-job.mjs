@@ -1,37 +1,3 @@
-// Plan 107, Phase 4: the job server of the Kitchen simulation container.
-//
-//   node scripts/production-simulation/verify-server-mujoco-job.mjs NEW_OUTPUT_DIRECTORY
-//     [--server URL]
-//
-// The journey drives the real job program (services/bakery-simulation/server.mjs
-// with the native runner) through its chunk protocol, as the job's Actor does.
-// With --server it drives a server that already runs, for example the built
-// container image; it then skips the step that kills the process.
-//
-// 1. A financier schedule runs to its end in one chunk. The runner defines the
-//    cell with the model hash that the TypeScript rule gives, and its
-//    controller source is the source of the pinned browser bundle: the summary
-//    has the key that a schedule run on the server reads.
-// 2. The same schedule runs in short chunks. The process is killed after a
-//    chunk, a new process answers `session_lost`, and the last save continues
-//    the run. The end time and the summaries equal those of step 1.
-// 3. The recorded executor runs the schedule with the summaries: each robot
-//    task is verified, and the schedule ends at the time of the real run.
-// 4. The stored run plays with no engine: its document, its scene and its
-//    recording packs give the samples of a transfer, and the carrier ends on
-//    the rack.
-// 5. A request of another shape, a cell of an unknown fixture and a second
-//    request during a chunk are refused, and the run of the server stays.
-// 6. A two-cell schedule runs to its end: the report has the wall time of
-//    the physics for one cell (the financier schedule) and for two cells.
-// 7. The reach check of a floor layout (Phase 5) runs in short chunks and
-//    across a killed process: the runner composes the workcell of the floor,
-//    and both carries pass. A floor with a far rack names the carry that
-//    failed.
-//
-// Artifacts: report.json, recording/ (document.json, scenes.json,
-// artifacts/<digest>) for the browser journey server-mujoco-job-browser, and
-// reach-recording/ of the same shape for runtime-mjspec-workcell-browser.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -84,7 +50,6 @@ function sha256(text) {
   return createHash("sha256").update(text).digest("hex");
 }
 
-/** One process of the job server: one container. */
 async function serve() {
   if (remote !== null) return { base: remote, kill() {} };
   const child = spawn(
@@ -102,7 +67,6 @@ async function serve() {
       stdio: ["ignore", "pipe", "inherit"],
     },
   );
-  // A failed journey leaves no job server behind.
   process.once("exit", () => child.kill("SIGKILL"));
   const line = await new Promise((resolveLine, reject) => {
     child.once("exit", () => reject(new Error("The job server ended.")));
@@ -116,7 +80,6 @@ async function serve() {
   };
 }
 
-/** One chunk request: the artifacts of its save, and its last line. */
 async function chunk(server, body) {
   const response = await fetch(`${server.base}/v1/chunk`, {
     method: "POST",
@@ -143,7 +106,6 @@ async function chunk(server, body) {
   };
 }
 
-/** A cell definition as the server compiles it: the pins of the browser bundle. */
 async function pinnedCell(cellId) {
   const bundle = PRODUCTION_EXECUTION_MANIFEST.bundle;
   return {
@@ -167,10 +129,6 @@ async function pinnedCell(cellId) {
 
 const rackCell = (cell) => ({ fixture: "rack", cell, robot: "fairino-fr10" });
 
-/**
- * A floor with a robot cell turned a quarter, a table, a cooling rack, an
- * oven and a storage column. `rackX` moves the rack away from the arm.
- */
 function reachFloor(rackX = 2.75) {
   const item = (instanceId, modelId, x, z, halfWidth, halfDepth) => ({
     instanceId,
@@ -209,10 +167,6 @@ function reachFloor(rackX = 2.75) {
   };
 }
 
-/**
- * Runs one job to its end, from the start of its first chunk. `budgetMs` is
- * the wall time of a chunk; `fault` runs after the chunk with that number.
- */
 async function runJob(server, jobId, first, budgetMs, fault) {
   const { until } = first;
   const artifacts = new Map();
@@ -238,7 +192,6 @@ async function runJob(server, jobId, first, budgetMs, fault) {
     const end = answer.end;
     assert.ok(end !== null, JSON.stringify(answer.raw).slice(0, 300));
     if (end.kind === "refused") {
-      // A new process does not hold the run: it continues from the last save.
       assert.equal(
         end.refusal.reason,
         "session_lost",
@@ -287,7 +240,6 @@ async function runJob(server, jobId, first, budgetMs, fault) {
   };
 }
 
-/** The first chunk of a schedule on cells that the server knows. */
 function schedule(scenario, cells) {
   return {
     start: { kind: "scenario", scenario, cells },
@@ -316,7 +268,6 @@ assert.ok(compiled.ok, JSON.stringify(compiled.error));
 const scenario = compiled.value;
 const cells = [rackCell("cold-rack-cell")];
 
-// 1. One chunk to the end.
 let server = await serve();
 const whole = await runJob(
   server,
@@ -324,7 +275,6 @@ const whole = await runJob(
   schedule(scenario, cells),
   60_000,
 );
-// A server on a slow host (an emulated CPU) can need a second chunk.
 if (remote === null) assert.equal(whole.chunks, 1);
 assert.equal(whole.result.status, "completed");
 assert.equal(whole.result.summaries.length, 1);
@@ -336,8 +286,6 @@ assert.equal(
 );
 assert.equal(scene.cell.execution.backend, "native");
 
-// 2. Short chunks, with a killed process after the third chunk.
-/** After the third chunk the process is killed, and a new one answers. */
 const killAfterThree = {
   after: 3,
   async run(current) {
@@ -367,7 +315,6 @@ assert.deepEqual(
   summaryFacts(whole.result.summaries),
 );
 
-// 3. The recorded executor verifies each robot task with the summaries.
 const summaries = whole.result.summaries.map((raw) => {
   const parsed = parseNativeOperationSummary(raw);
   assert.ok(parsed !== null, "The job gives summaries of the stored shape");
@@ -402,7 +349,6 @@ for (const artifact of chunked.artifacts.values())
     artifact.content,
   );
 
-// 4. The stored run plays with no engine.
 const opened = await openSaved(chunked.result.document);
 assert.ok(opened.ok, JSON.stringify(opened.error));
 const document = opened.value;
@@ -410,7 +356,6 @@ const archive = {
   document,
   readArtifact: async (digest) => chunked.artifacts.get(digest).content,
 };
-// The scene of the chunked run: a cell definition names its run.
 const stored = chunked.scenes[0];
 const cell = parsePersistentCell(stored.cell);
 assert.ok(cell !== null, "The scene names a persistent cell");
@@ -424,10 +369,8 @@ const transfers = document.state.events
   .map((event) => event.task);
 assert.equal(transfers.length, LOADS);
 const recordings = new OvenRecordings();
-/** The samples of one transfer, and how far its carrier moved. */
 async function playbackOf(task) {
   const { motion } = await recordings.operation(archive, persistentScene, task);
-  // A pose is [x, y, z, qw, qx, qy, qz].
   const first = motion.samples[0].tray;
   const last = motion.samples.at(-1).tray;
   return {
@@ -443,7 +386,6 @@ async function playbackOf(task) {
     ),
   };
 }
-// The first transfer ran across the killed process and the restore.
 const interrupted = await playbackOf(transfers[0]);
 const final = await playbackOf(transfers.at(-1));
 for (const playback of [interrupted, final]) {
@@ -459,7 +401,6 @@ assert.equal(
   "The recording of the last transfer has the steps of the summary",
 );
 
-// 5. Refusals that leave the run of the server.
 const wrongShape = await chunk(server, { protocolVersion: 1, jobId: "x" });
 assert.equal(wrongShape.status, 422);
 assert.equal(wrongShape.raw.refusal.reason, "invalid_request");
@@ -484,8 +425,6 @@ const unknownFixture = await chunk(server, {
 });
 assert.equal(unknownFixture.end.refusal.reason, "cell_refused");
 
-// 6. Two cells in one run: the wall time of the physics beside the one cell
-// of the financier schedule.
 async function parsedCell(cellId) {
   const parsed = parseNativeCell(await pinnedCell(cellId));
   assert.ok(parsed.ok, JSON.stringify(parsed.error));
@@ -496,7 +435,6 @@ const two = await twoCellScenarios(
   await parsedCell("cold-cell-2"),
 );
 const twoCells = [rackCell("cold-cell-1"), rackCell("cold-cell-2")];
-// A second request during a chunk is refused, and the chunk ends as it must.
 const [twoCellRun, busy] = await Promise.all([
   runJob(server, "job-two-cells", schedule(two.scenario, twoCells), 60_000),
   new Promise((resolveBusy) => setTimeout(resolveBusy, 150)).then(() =>
@@ -513,11 +451,6 @@ assert.equal(busy.status, 409);
 assert.equal(busy.raw.refusal.reason, "busy");
 assert.equal(twoCellRun.result.status, "completed");
 
-// 7. The reach check of a floor layout (Phase 5): the runner composes the
-// workcell of the floor, and the arm carries a tray to the oven and to the
-// rack. The first floor is the one that the Simulator's layout drawer saves
-// with its robot cell, so the server's layout check accepts it. The run
-// takes short chunks, and a new process continues it.
 const reachRun = async (document, jobId, fault) => {
   const parsed = parseFloorLayoutDocument(document);
   assert.ok(parsed.ok, JSON.stringify(parsed));
@@ -562,8 +495,6 @@ server = reach.server;
 assert.equal(reach.result.status, "completed");
 assert.equal(reach.restores, remote === null ? 1 : 0);
 reachedBoth(reach);
-// The scene of the composed cell is the scene of its layout: the column of
-// a floor is an obstacle of the cell.
 const columnRun = await reachRun(reachFloor(), "job-reach-column");
 server = columnRun.server;
 assert.equal(columnRun.result.status, "completed");
@@ -581,8 +512,6 @@ assert.deepEqual(
     .map((part) => part.name),
   ["obstacle_storage-column"],
 );
-// A floor whose rack stands out of the arm's reach: the run names the
-// carry that failed, and the oven carry keeps its summary.
 const farFloor = parseFloorLayoutDocument(reachFloor(3.6));
 assert.ok(farFloor.ok, JSON.stringify(farFloor));
 const farLayout = reachCheckLayout(farFloor.value);
@@ -605,7 +534,6 @@ const farFailure = far.result.document.state.events.find(
   (event) => event.kind === "task-failed",
 );
 assert.ok(farFailure.task.includes("rack-transfer"), farFailure.task);
-// A floor with no oven and no rack gives no check.
 const bare = parseFloorLayoutDocument({
   ...reachFloor(),
   equipment: reachFloor().equipment.filter(
@@ -630,7 +558,6 @@ for (const artifact of reach.artifacts.values())
     artifact.content,
   );
 
-/** The simulated time that the robot cells moved, from the stored run. */
 function activeSeconds(run) {
   const started = new Map();
   let active = 0;

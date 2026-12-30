@@ -1,7 +1,3 @@
-// The stored work of the Organisation actor that sets its alarm: the action
-// and Code Mode leases, the abandoned Cue claims, the Case context
-// invalidations, the credential cleanups and the socket sweep. Each reads
-// its own rows. The Organisation actor adds the reconcilers of the areas.
 import {
   expireDueActionExecutions,
   readNextActionExecutionLeaseDeadline,
@@ -22,10 +18,8 @@ import {
   nextAbandonedCueClaimAt,
 } from "./cue-delivery";
 
-/** How often the Organisation retries stored work that waits. */
 const ORGANISATION_RETRY_MS = 30_000;
 
-/** The Organisation's alarm reconcilers of the foundation. */
 export function organisationAlarmReconcilers(
   sql: SqlStorage,
 ): readonly AlarmReconciler[] {
@@ -53,7 +47,6 @@ export function organisationAlarmReconcilers(
   ];
 }
 
-/** The lease step of the alarm: it ends the leases that are past their time. */
 export function expireOrganisationLeases(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -64,7 +57,6 @@ export function expireOrganisationLeases(
   expireAbandonedCueClaims(sql, organisationId, now);
 }
 
-/** The next end of an action lease or a Code Mode lease, or null. */
 function readNextOrganisationAlarmAt(sql: SqlStorage): number | null {
   const actionAt = readNextActionExecutionLeaseDeadline(
     sql,

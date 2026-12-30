@@ -68,7 +68,6 @@ type ContextError = Readonly<{
     | "email_supplier_needs_review";
 }>;
 
-/** The purchase request that one supplier read found, by identity. */
 type EmailPurchaseRequestRead = Readonly<{
   purchaseRequestId: string;
   supplierId: string;
@@ -92,7 +91,6 @@ export class EmailSupplierContext {
     return this.evidence;
   }
 
-  /** The purchase request this turn read, or null. */
   purchaseRequest(): EmailPurchaseRequestRead | null {
     return this.request;
   }
@@ -235,7 +233,6 @@ export function purchasingQuery(
   return parseCommerceGraphQuery({
     kind: "commerce_list_page",
     listId,
-    // Commerce filters express conjunction through De Morgan's law.
     filter:
       supplierId === null
         ? filter
@@ -399,7 +396,6 @@ function supplierDisplayName(
   return supplierId;
 }
 
-/** One commerce attribute as a person reads it: a label and a value. */
 export function replyFactDisplay(
   fact: Readonly<{ attributeId: string; value: AttributeValue }>,
 ): Readonly<{ label: string; value: string }> {
@@ -433,12 +429,6 @@ function replyFactValue(value: AttributeValue): string {
   }
 }
 
-/**
- * One commerce read of a mailbox turn, under the mailbox agent's own grant.
- * The read is refused unless the reply may carry the source's label. The
- * evidence names the grant, the source and its label digest, so each later
- * surface can check that the source still stands.
- */
 export async function readMailboxCommerceQuery(
   env: Env,
   authority: MailboxAuthority,
@@ -485,10 +475,6 @@ export async function readMailboxCommerceQuery(
   return { ok: true, value: { value: read.value.value, evidence } };
 }
 
-/**
- * One commerce read for a person who reviews a reply, under their own grant.
- * The read is refused unless the source's label reaches that person.
- */
 export async function readReviewerCommerceQuery(
   env: Env,
   authority: Variant<RequestAuthority, "control">,
@@ -523,11 +509,6 @@ export async function readReviewerCommerceQuery(
   return read.ok ? { ok: true, value: read.value.value } : read;
 }
 
-/**
- * One named commerce read under the grant that the reader's own authority
- * selects. The read happens only when the reader's Case admits the source's
- * label and `mayReceive` lets the label reach where the read goes.
- */
 async function readGrantedCommerceQuery(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -643,7 +624,6 @@ async function readGrantedCommerceQuery(
   };
 }
 
-/** Whether a source's label may reach a person as a delivery to them. */
 async function reviewerMayReceive(
   authority: Variant<RequestAuthority, "control">,
   label: FlowLabel,
@@ -762,13 +742,6 @@ export async function validateEmailCommerceEvidence(
   return { ok: true, value: null };
 }
 
-/**
- * Whether this person may be shown what a mailbox turn's commerce reads
- * gave. The evidence must still stand. For each source the person needs
- * their own grant to it, and the label that their grants derive must reach
- * them. The sources that a Portal chat read pass
- * `authorizeEmailChatSourceDelivery` instead.
- */
 export async function authorizeEmailCommerceDelivery(
   env: Env,
   authority: Variant<RequestAuthority, "control">,
@@ -826,7 +799,6 @@ export async function authorizeEmailCommerceDelivery(
         grantIds.push(grant.grantId);
     }
     if (grantIds.length === 0) return unavailable();
-    // Review derives an audience label from the operator's grants to the same source.
     const label = await createCurrentSourceFlowLabel({
       kind: "integration_resource",
       db: execution.value.database,
@@ -911,8 +883,6 @@ export function recordEmailRelationshipCorrection(
   userId: string,
   relationship: Variant<EmailRelationshipRead, "purchase_request">,
 ): void {
-  // The correction replaces the purchasing evidence. Evidence of another
-  // source the turn read, such as an order, still covers the reply.
   const scopes = new Set(relationship.evidence.map(evidenceScope));
   const kept = readEmailCommerceEvidence(sql, proposalId).filter(
     (receipt) => !scopes.has(receipt.resourceScope),
@@ -934,13 +904,8 @@ export function recordEmailRelationshipCorrection(
     relationship.relationshipDigest,
   );
 }
-/** The most orders that one mailbox turn may read. */
 export const MAX_EMAIL_ORDER_READS = 3;
 
-/**
- * The most reads one reply keeps evidence of: the supplier and its purchase
- * request, and the orders the turn read.
- */
 export const MAX_EMAIL_COMMERCE_EVIDENCE = 2 + MAX_EMAIL_ORDER_READS;
 
 function evidenceScope(receipt: EmailCommerceEvidence): string {
@@ -975,7 +940,6 @@ export function readEmailCommerceEvidence(
   return raw.map(parseEmailCommerceEvidence);
 }
 
-/** One stored receipt. A malformed one means the store is corrupt. */
 export function parseEmailCommerceEvidence(
   raw: unknown,
 ): EmailCommerceEvidence {

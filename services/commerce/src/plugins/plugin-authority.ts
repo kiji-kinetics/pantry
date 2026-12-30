@@ -1,8 +1,3 @@
-// The commands and reads of a merchant's built-in plugins (Plan 77 step 3):
-// the list, a preview of a pause or a resume, the change itself, and the
-// settings that staff set. A pause is refused while an active plugin depends
-// on the plugin; a resume is refused while a plugin that it depends on is
-// paused.
 import {
   parseConfigurePluginCommand,
   parsePluginCommand,
@@ -52,7 +47,6 @@ type PluginAuthorityOptions = MerchantCommandPorts<PluginCommand> &
   Readonly<{
     database: CommerceDatabase;
     commit: (request: PluginCommitRequest) => CommerceMutationResultV1;
-    /** What pausing a plugin leaves behind, from the plugin's own records. */
     dataEffects: (
       merchantId: string,
       pluginId: string,
@@ -63,7 +57,6 @@ type KnownPlugin = Readonly<{
   definition: BuiltInPlugin;
   state: PluginState;
   revision: number;
-  /** What staff set; the plugin gives a default for each other setting. */
   settings: CommercePluginSettingsV1;
 }>;
 
@@ -91,7 +84,6 @@ export class PluginAuthority {
     };
   }
 
-  /** The plugin that owns a route, when it is not active for the merchant. */
   inactivePluginOfRoute(
     merchantId: string,
     routeKind: string,
@@ -104,7 +96,6 @@ export class PluginAuthority {
       : plugin;
   }
 
-  /** Undefined when the merchant has no such plugin. */
   previewPluginChange(
     merchantId: string,
     pluginId: string,
@@ -178,10 +169,6 @@ export class PluginAuthority {
     });
   }
 
-  /**
-   * Sets all of a built-in plugin's settings; one that the command leaves
-   * out goes back to the plugin's default. The plugin keeps its state.
-   */
   configurePlugin(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginMerchantCommand(
       this.#options,
@@ -260,8 +247,6 @@ export class PluginAuthority {
       code: "resource_relationship_invalid",
       field: `plugin.${field}`,
     });
-    // A pause leaves no active plugin without what it needs, and a resume
-    // needs every plugin that this one depends on.
     const all = this.#all(merchantId);
     if (
       change === "pause" &&

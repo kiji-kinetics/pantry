@@ -1,11 +1,3 @@
-// The robotic pour-over brew through the production engine and the Rust/MuJoCo
-// station, native or Wasm. One case per operator outcome:
-//
-//   node --experimental-strip-types scripts/production-simulation/verify-pour-over-journey.mjs OUTPUT [CASE...]
-//
-// CASE is nominal, interrupted, kettle-420, kettle-700, grip-fault or
-// slow-drainage; all run when none is named. PLAN_70_BROWSER_BUNDLE selects a
-// retained browser runtime instead of the native runner.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -58,7 +50,6 @@ if (runtimeDirectory !== null) {
   );
 }
 const MS = 1e6;
-/** The pause lands inside the second pour's regulated flow. */
 const PAUSE_SECONDS = 56;
 const HORIZON_SECONDS = 420;
 
@@ -158,7 +149,6 @@ class NativeTransport {
     this.child.stdin.write(JSON.stringify(command) + "\n");
     return pending.promise;
   }
-  /** Ends the execution host's process without a closing exchange. */
   async terminate() {
     const done = once(this.child, "exit");
     this.child.kill("SIGKILL");
@@ -177,7 +167,6 @@ class WasmTransport {
   send(command) {
     return this.transport.send(command);
   }
-  /** A Wasm host ends with its module; nothing of it survives. */
   async terminate() {
     this.transport = null;
   }
@@ -291,7 +280,6 @@ function produced(run, product) {
   );
 }
 
-/** Water and coffee stay accounted, whatever the outcome. */
 function waterBalance(world, station) {
   const water = world.water;
   const total =
@@ -315,7 +303,6 @@ function waterBalance(world, station) {
   };
 }
 
-/** The brew met the published schedule within the declared tolerances. */
 function checkPours(report) {
   assert.equal(report.pours.length, POUR_OVER_SCHEDULE.length);
   for (const [index, pour] of report.pours.entries()) {
@@ -345,7 +332,6 @@ function checkCompleted(run, world, station) {
     lots.reduce((sum, event) => sum + event.quantity.amount, 0) +
     exits.reduce((sum, event) => sum + event.quantity.amount, 0);
   assert.equal(measured, station.kettleWaterG * 1000 + 27000);
-  // The beverage stays in the server: it is stock, not served output.
   assert.equal(
     eventsOf(run, "quantity-reported").filter(
       (event) => event.role === "final-output",
@@ -376,7 +362,6 @@ function checkCompleted(run, world, station) {
 }
 
 function checkKettleRests(sample) {
-  // The kettle base rests on its stand and the fingers are open.
   assert.ok(Math.abs(sample.kettle[2] - 0.83) < 0.002, "kettle on stand");
   assert.ok(
     sample.fingers.every((finger) => finger > 0.01),
@@ -428,7 +413,6 @@ for (const name of selected) {
     assert.equal(pausedWorld.operation.controller.phase.kind, "pour");
     assert.equal(pausedWorld.operation.controller.phase.index, 1);
     const inFlight = pausedWorld.water.airborne.length;
-    // End the execution host; the save is all that continues.
     await first.transport.terminate();
     const restored = await brew.open("restored", checkpoint);
     const resumed = await restored.host.handle({

@@ -27,16 +27,6 @@ type ScheduleDispatchOutcome = {
   readonly failed: number;
 };
 
-/**
- * One cron pass over every enabled schedule binding (plan 30 R2). For each
- * binding whose current window has not been dispatched, atomically claim the
- * window in D1 first — the claim is the double-dispatch fence — then admit
- * one metadata-only queue message. Automation resolution, assignment pinning,
- * budget capping, and receipts all happen in the queue consumer through the
- * existing direct-case path. A send failure after a claim loses that one
- * window; the next window dispatches normally and no window is ever
- * backfilled.
- */
 export async function runScheduleDispatch(
   input: Readonly<{
     env: OrganisationPlacementBindings & TraceLinkEnv;

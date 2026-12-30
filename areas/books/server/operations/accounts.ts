@@ -37,13 +37,6 @@ import {
   type BooksStep,
 } from "./parts";
 
-/**
- * The bank accounts and the cards of the shop (Plan 110 phase 7, BKS-01), as
- * operations (FND-12): a new account with statements, the holder of a card,
- * and the bank account that a provider's payouts reach. An account is a name
- * of the shop's own: the books keep no account number.
- */
-
 type Step = OperationCardContext<Env>;
 
 const AUTHORITY = {
@@ -51,7 +44,6 @@ const AUTHORITY = {
   ...BOOKS_ROLES,
 } as const;
 
-/** Codes and ids: the input holds no text. */
 const SETTINGS_FACTS = {
   scope: "books:settings",
   reaches: "organisation",
@@ -73,10 +65,6 @@ const TEXT = {
   noBank: { en: "No account chosen", ja: "口座の指定なし" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-/**
- * The accounts with statements of today, or the refusal of today. Null: the
- * books gave no answer.
- */
 async function accountsOf(
   step: BooksStep,
 ): Promise<BooksStatementAccounts | BooksRefused | null> {
@@ -86,7 +74,6 @@ async function accountsOf(
   return failed.kind === "unavailable" ? null : failed;
 }
 
-/** The accounts for a card. An error: a card with no read shows nothing. */
 async function cardAccounts(
   step: BooksStep,
 ): Promise<BooksStatementAccounts | BooksRefused> {
@@ -129,11 +116,8 @@ export const statementAccountAdd = defineOperation({
     id: outcome?.subAccountCode ?? null,
   }),
   authority: AUTHORITY,
-  // The name of the account is text of a person in the chart of the books.
   content: { ...SETTINGS_FACTS, readers: "every_member" },
-  // The account stays in the chart: no step removes it.
   level: 2,
-  // The same name again answers the account that it named.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "ledger_read",
@@ -183,7 +167,6 @@ export const statementAccountAdd = defineOperation({
     const account = added.value.accounts.find(
       (each) => each.kind === kind && each.nameJa === name.trim(),
     );
-    // The books answer with the account that they just named.
     if (account === undefined) throw new Error("The books named no account");
     return {
       kind: "done",
@@ -206,7 +189,6 @@ const holderOutcome = Type.Object(
   { additionalProperties: false },
 );
 
-/** The name of a member, which is text of a person. */
 function holderName(accounts: BooksStatementAccounts, userId: string | null) {
   return userId === null
     ? TEXT.nobody
@@ -228,8 +210,6 @@ export const cardHolderSet = defineOperation({
   }),
   authority: AUTHORITY,
   content: SETTINGS_FACTS,
-  // The holder gets the questions of Sous Chef for the card: a message goes
-  // to another person, so the person who asked decides.
   level: 2,
   repeat: "value",
   undo: {
@@ -342,8 +322,6 @@ export const payoutBankSet = defineOperation({
   subject: ({ provider }) => ({ type: "books_payout_bank", id: provider }),
   authority: AUTHORITY,
   content: SETTINGS_FACTS,
-  // The payouts that post later debit the account. The same step with the
-  // account of before takes the choice back; the entries of between stay.
   level: 2,
   repeat: "value",
   undo: {

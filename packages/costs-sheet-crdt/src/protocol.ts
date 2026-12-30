@@ -39,9 +39,6 @@ type CostsSheetExtension = {
   updateAccepted: unknown;
   updateBroadcast: unknown;
   presence: Readonly<{ agents: readonly CollaborationAgentActivity[] }>;
-  // Kitchen saved a cost that the page shows outside the sheet, such as the
-  // lot cost of a confirmed bill. The frame carries no content: the page
-  // reads the costs through its checked route.
   signal: "changed";
 };
 export type CostsSheetServerMessage = SyncServerMessage<

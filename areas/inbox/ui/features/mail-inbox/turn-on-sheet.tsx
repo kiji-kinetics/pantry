@@ -60,17 +60,10 @@ type Props = Readonly<{
   address: string;
   open: boolean;
   close: () => void;
-  /** The mailbox is on now. */
   onTurnedOn: () => void;
-  /** The mailbox's own view. */
   settingsHref: string;
 }>;
 
-/**
- * Turns a mailbox on from the Inbox, with the same one press as the
- * mailbox's own view: the setup that it still needs, the acceptance of the
- * AI model's terms, then the default limits.
- */
 export function MailboxTurnOnSheet(props: Props): React.ReactNode {
   const language = useLanguage();
   const text = TURN_ON_TEXT[language];

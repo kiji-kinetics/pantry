@@ -1,5 +1,3 @@
-/* The Books page (Plan 110): the setup, then a full-page workbook of the
-   month on the shared SheetGrid. Every colour is a theme token. */
 .books {
   display: grid;
   gap: 14px;
@@ -7,8 +5,6 @@
   color: var(--pantry-ink);
 }
 
-/* The surface of the room of the page: the pointers and the cell marks of
-   the other people are a layer over it (Plan 111). */
 .books-workbook {
   position: relative;
 }
@@ -35,8 +31,6 @@
   align-items: end;
 }
 
-/* The small buttons of the workbook take neither the height nor the ring of
-   a Portal button. */
 .books-month-step,
 .books-remove-line,
 .books-row-link {
@@ -44,8 +38,6 @@
   box-shadow: none;
 }
 
-/* The sheet tabs lead the row of the page actions in the page heading:
-   Add a receipt and New entry end it. */
 .portal-heading-actions:has(> .books-heading-tabs) {
   flex-wrap: wrap;
   align-self: stretch;
@@ -56,8 +48,6 @@
   margin-inline-end: auto;
 }
 
-/* The toolbar of the workbook: the month switch, the tools of the sheet (the
-   slot has no box of its own), then the people and the undo at the end. */
 .books-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -88,14 +78,10 @@
   align-items: center;
 }
 
-/* The grid of the journal takes the height of the window, as a spreadsheet
-   does; the heading, the toolbar and the bar above it take the rest. */
 .books-journal .crm-scroll {
   max-block-size: max(320px, calc(100dvh - 350px));
 }
 
-/* The Settings dialog: the rules of the books, one group each. It is wider
-   than a plain dialog, for the text of the office rule. */
 .books-settings-dialog[open] {
   inline-size: min(760px, calc(100vw - 24px));
 }
@@ -118,7 +104,6 @@
   font-size: 13px;
 }
 
-/* The head of the workbook: the month switch and the state of the month. */
 .books-head {
   display: flex;
   flex-wrap: wrap;
@@ -171,7 +156,6 @@
   margin: 0;
 }
 
-/* A sheet: its tools, the bar and the grid, and a status line. */
 .books-sheet {
   display: grid;
   gap: 10px;
@@ -185,7 +169,6 @@
   align-items: center;
 }
 
-/* The reason of a change and an amount of a search: Portal fields. */
 .books-field {
   box-sizing: border-box;
   block-size: 36px;
@@ -221,7 +204,6 @@
   font-size: 13px;
 }
 
-/* The frame is the measure of the bars under the rows of its grid. */
 .books-grid-frame {
   min-width: 0;
   container-type: inline-size;
@@ -239,8 +221,6 @@
   color: var(--pantry-ink-strong);
 }
 
-/* The rows of the journal: the first line of an entry starts it, a reversed
-   entry is quiet, and a line that a person types is tinted. */
 .books-grid td.books-cell.is-first {
   border-top: 1px solid var(--sheet-border);
 }
@@ -282,7 +262,6 @@
   font-size: 12px;
 }
 
-/* The account and its sub-account share one cell. */
 .books-account-cell {
   display: flex;
   gap: 2px;
@@ -338,9 +317,6 @@
   text-decoration: underline;
 }
 
-/* The bar under a new entry, an entry in edit or a reversal. */
-/* In a window that is narrower than the grid, the bar stays in view while
-   the grid moves sideways: its buttons need no sideways move. */
 .books-draft {
   position: sticky;
   inset-inline-start: 0;
@@ -371,10 +347,6 @@
   flex: 1 1 auto;
 }
 
-/* A row that waits for a person (a receipt that somebody added) keeps the
-   paper of the table: its Waits tag, the count on the Journal tab and its bar
-   of decisions say that it waits. The bar says first what to check; the two
-   decisions stay together at its end, also when the bar wraps. */
 .books-waiting-reason {
   margin: 0;
   color: var(--pantry-ink-strong);
@@ -393,7 +365,6 @@
   color: var(--pantry-warning-text);
 }
 
-/* The check of the supplier of a bill from a mail sender with no link. */
 .books-supplier-check {
   display: flex;
   gap: 8px;
@@ -401,7 +372,6 @@
   font-size: 13px;
 }
 
-/* The memo cell with the button of its document. */
 .books-with-clip {
   display: flex;
   align-items: center;
@@ -446,8 +416,6 @@
   color: var(--pantry-ink-strong);
 }
 
-/* The band above the sheet: the picture of a document, its facts and the
-   actions of its row, or Add a receipt. It covers no row. */
 .books-band {
   display: grid;
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
@@ -536,7 +504,6 @@
   align-items: center;
 }
 
-/* The choice of a receipt file: a whole box to click or to drop a file on. */
 .books-drop {
   display: grid;
   justify-items: center;
@@ -576,7 +543,6 @@
   color: var(--sheet-ink-2);
 }
 
-/* The date of a typed entry: the day in words, and the calendar on a press. */
 .books-date {
   justify-content: flex-start;
   min-height: 32px;
@@ -586,13 +552,11 @@
   font-weight: 400;
 }
 
-/* A cell with a list reads as the cells beside it: the same size and weight. */
 .books-grid .sheet-cell-select {
   font-size: inherit;
   font-weight: 400;
 }
 
-/* A field with its label above it: "No receipt" and who paid. */
 .books-labelled {
   display: grid;
   gap: 4px;
@@ -625,7 +589,6 @@
   min-inline-size: 0;
 }
 
-/* Two fields of one range, such as two dates or two amounts. */
 .books-pair {
   display: inline-flex;
   gap: 8px;
@@ -638,7 +601,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The books in the delete dialog of an organisation (Plan 110 phase 4). */
 .books-archive {
   display: grid;
   gap: 12px;
@@ -697,8 +659,6 @@
   gap: 8px;
 }
 
-/* A section under the trial balance: the bills to pay and the fixed
-   entries. Its name leads, with its sentence beside it. */
 .books-subsection {
   margin-block-start: 18px;
 }
@@ -740,8 +700,6 @@
   min-inline-size: 0;
 }
 
-/* The office rule of the receipt photos: one line on the Documents sheet,
-   and its form in the Settings dialog. */
 .books-office-rule {
   margin: 0;
   font-size: 13px;
@@ -762,8 +720,6 @@
   white-space: pre-wrap;
 }
 
-/* The Close sheet (Plan 110 phase 7): the checks of the month close, the
-   entries that it posts and its bar. Flat: one list, plain numbers. */
 .books-close {
   max-inline-size: 900px;
   gap: 18px;
@@ -865,9 +821,6 @@
   gap: 8px;
 }
 
-/* The bank and card statements under the checks (Plan 110 phase 7, part 2):
-   the form of an account, the map of a file, the lines of an account and the
-   wages. An account's side holds its holder, its upload and its lines. */
 .books-statements {
   display: grid;
   gap: 18px;
@@ -889,7 +842,6 @@
   font-size: 13px;
 }
 
-/* A line with no entry under the lines of a statement. */
 .books-statement-line {
   display: flex;
   flex-wrap: wrap;
@@ -911,14 +863,12 @@
   align-items: center;
 }
 
-/* Whom Sous Chef asked for the receipt of a line, under the line. */
 .books-statement-ask {
   display: block;
   margin-block-start: 2px;
   font-size: 13px;
 }
 
-/* The one-time map of a file's columns, with the first lines of the file. */
 .books-columns {
   display: grid;
   gap: 10px;
@@ -953,8 +903,6 @@
   font-weight: 500;
 }
 
-/* The period line of a statement and the words of the bar are small, under
-   their titles. */
 .books-close-posts > .books-muted,
 .books-closebar .books-muted {
   font-size: 13px;
@@ -970,9 +918,6 @@
   border-block-start: 1px solid var(--hairline);
 }
 
-/* The Assets sheet (Plan 113 phase 2): the assets of the business year, the
-   purchases with no asset and the form of a new asset. Flat: grids, then
-   one form. */
 .books-assets {
   gap: 16px;
 }
@@ -997,22 +942,16 @@
   margin: 0;
 }
 
-/* A typed field is as high as the class and the two dates beside it. */
 .books-asset-form .books-field {
   min-inline-size: 0;
   min-block-size: 40px;
   block-size: 40px;
 }
 
-/* The Year sheet (Plan 113 phase 2): the items of the checks of the
-   business year, its close, the next dates, then its statements. It takes
-   the measure and the check rows of the Close sheet. */
 .books-year > .books-muted {
   font-size: 13px;
 }
 
-/* A statement or a form of a return shows whole, with no scroll of its own,
-   in rows that are denser than the rows of the journal. */
 :is(.books-year, .books-returns) .crm-scroll {
   max-block-size: none;
 }
@@ -1025,15 +964,12 @@
   min-height: 35px;
 }
 
-/* The business year of the Year and Returns sheets, in the toolbar. */
 .books-year-label {
   color: var(--pantry-ink-strong);
   font-size: 15px;
   font-weight: 600;
 }
 
-/* The row of the rule table under an item or a date: its name, then each
-   source as a link. */
 .books-rule {
   display: flex;
   flex-wrap: wrap;
@@ -1062,8 +998,6 @@
   cursor: pointer;
 }
 
-/* A line of a year statement: a total is bold, a heading is quiet, and a
-   line sits at its depth. The rows of the grid carry the lines. */
 .books-year-line[data-kind="total"] {
   color: var(--pantry-ink-strong);
   font-weight: 600;
@@ -1112,9 +1046,6 @@
   border-block-end: 0;
 }
 
-/* The Returns sheet (Plan 113 phases 4 to 7): the business year and the
-   choice of the return, then its totals, each form as a grid of its boxes,
-   the facts of the year and the tax entries. Flat: one column, no panel. */
 .books-returns {
   max-inline-size: 1120px;
   gap: 18px;
@@ -1125,13 +1056,10 @@
   font-size: 13px;
 }
 
-/* The facts and the tax entries are as wide as the forms above them. */
 .books-returns .books-asset-form {
   max-inline-size: none;
 }
 
-/* The switch of the returns, then under the totals and the inputs of the
-   year the switch of the forms, one form at a time. */
 .books-returns-kinds {
   display: flex;
 }
@@ -1155,8 +1083,6 @@
   color: var(--pantry-ink-strong);
 }
 
-/* The taxes of a return and its due date: a name, an amount, and whether
-   the shop pays it or gets it back. */
 .books-return-totals {
   display: grid;
   grid-template-columns: minmax(0, max-content) max-content max-content;
@@ -1176,8 +1102,6 @@
   text-align: start;
 }
 
-/* The head of a form: its number and its name, the link to the form of the
-   tax office, and Print. */
 .books-return-form-head {
   display: flex;
   flex-wrap: wrap;
@@ -1197,8 +1121,6 @@
   font-size: 13px;
 }
 
-/* A box of a form: its name and its formula wrap, and each cell starts at
-   the top of its row. */
 .books-returns .sheet-grid tbody td {
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1210,8 +1132,6 @@
   line-height: 1.45;
 }
 
-/* The formula of a box, then the amounts that it comes from and the sources
-   of its rule. */
 .books-box-lines {
   display: grid;
   gap: 2px;
@@ -1230,8 +1150,6 @@
   font-size: 12px;
 }
 
-/* The facts of a year: each field in a column of one width, with its label
-   above it. */
 .books-fact-fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1241,18 +1159,12 @@
   inline-size: 160px;
 }
 
-/* The name of a business class needs the room of two columns, where the
-   window has two. */
 @media (min-width: 720px) {
   .books-fact-class {
     grid-column: span 2;
   }
 }
 
-/* One form as a plain sheet: only the print shows it, alone. Nothing else
-   of the page prints, and each box around the sheet lets it run over the
-   pages: the Portal frame has a fixed height and scrolls, which would cut
-   a long form at one page. */
 .books-return-print {
   display: none;
 }
@@ -1320,7 +1232,6 @@
   }
 }
 
-/* The e-Tax files of the Returns sheet: one row for each file. */
 .books-file-list {
   display: grid;
   gap: 8px;
@@ -1352,14 +1263,11 @@
   padding-left: 20px;
 }
 
-/* The filter of the journal stays pressed while it is on. */
 .books-filter[aria-pressed="true"] {
   color: var(--pantry-ink-strong);
   background: color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
-/* The next tax date in the toolbar: the day, then what is due in the room
-   that is left. */
 .books-next-date {
   display: inline-flex;
   gap: 6px;
@@ -1383,7 +1291,6 @@
   inline-size: min(680px, calc(100vw - 24px));
 }
 
-/* The close of the year, under the close of the month. */
 .books-year-close {
   margin-block-start: 28px;
   padding-block-start: 20px;
@@ -1402,7 +1309,6 @@
   font-weight: 400;
 }
 
-/* The yes or no question before the facts of a return. */
 .books-fact-question {
   display: flex;
   flex-wrap: wrap;
@@ -1418,7 +1324,6 @@ button.books-next-date:hover {
   color: var(--pantry-ink-strong);
 }
 
-/* The bar of the selected cell sits under the grid of the journal. */
 .books-journal .sheet-bar {
   margin-block-start: 8px;
   border-bottom: 1px solid var(--sheet-border);

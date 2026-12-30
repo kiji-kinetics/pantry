@@ -1,17 +1,3 @@
-// Plan 40B phase 7 and FND-12: one card covers the changes of one request.
-// The owner asks the Portal chat agent to change a text on a board and to
-// add a note under it. The agent gives both changes in one call. The private
-// chat's content may not reach the shared board, so the call waits on one
-// card, the board does not change, and no draft of the agent shows on it.
-// The owner allows the card, and the server makes both changes: the new text
-// and the new note reach the open editor, and nothing else waits. A later
-// request of the owner to change the note gets a new card: the earlier allow
-// does not cover it.
-//
-// In the shop's Slack channel the content may reach the board. There the
-// agent adds a second note with no card. Its arguments arrive in small parts,
-// as real models write them, and the open editor sees the agent's draft of
-// the note before the note lands.
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId, type SurfaceObservationV2 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -70,9 +56,7 @@ it(
     const boardId = boardIdOf(created.body);
     const socket = `${BASE}/menu-boards/${boardId}/socket`;
     const ownerPeer = await BoardPeer.open(socket, journey.owner);
-    // The agent's draft frames that reach the open editor.
     const drafts: string[] = [];
-    // Frames that the Portal's board client refuses: it stops on the first.
     const refused: string[] = [];
     ownerPeer.socket.addEventListener("message", (event: MessageEvent) => {
       const text = String(event.data);
@@ -95,8 +79,6 @@ it(
           text: BEFORE,
         }),
       );
-      // The mark of the Menu Designer page: the open board and the selected
-      // element, by id, as the Portal sends it.
       const screen: SurfaceObservationV2 = {
         kind: "surface-observation",
         schemaVersion: 2,
@@ -133,8 +115,6 @@ it(
       const person = { session: journey.owner };
       const waiting = () => waitingOperations(BOARD_SHOP, person);
 
-      // 1. One call holds both changes. It waits on one card, the board
-      // keeps its text, and no draft of the agent shows on the board.
       script.steps.push(
         streamedEdit(boardId, "first", [
           setTextChange(TEXT_ID, BEFORE, AFTER),
@@ -151,13 +131,9 @@ it(
       expect(textOf(ownerPeer, TEXT_ID)).toBe(BEFORE);
       expect(noteOf(ownerPeer)).toBeNull();
       expect(drafts).toEqual([]);
-      // The model knows which element "it" is only through the mark of the
-      // page, and the mark holds no text of the board.
       expect(script.prompts[0]).toContain(TEXT_ID);
       expect(script.prompts[0]).toContain(boardId);
       expect(script.prompts[0]).not.toContain(BEFORE);
-      // One card for the whole call, with the values of both changes. The
-      // older permission request has no part in it.
       const firstCards = await waiting();
       expect(firstCards).toMatchObject([
         {
@@ -178,11 +154,6 @@ it(
       const [firstCard] = firstCards;
       if (firstCard === undefined) throw new Error("No card waits");
 
-      // 2. The owner allows the card. The server makes both changes, the
-      // agent learns the end of the card in a turn of its own, and nothing
-      // else waits for the owner.
-      // The owner moves the pointer over the board while the change lands,
-      // at the rate of the Portal's board client.
       let tick = 0;
       const pointer = setInterval(() => {
         tick += 1;
@@ -211,7 +182,6 @@ it(
       expect(await pending(journey.owner)).toHaveLength(0);
       const noteId = noteOf(ownerPeer)?.id ?? "";
 
-      // 3. A later request to change the note gets a new card.
       script.steps.push(
         streamedEdit(boardId, "later", [setTextChange(noteId, NOTE, NOTE_LATER)]),
         reply("PR_CARD_AGAIN"),
@@ -229,9 +199,6 @@ it(
         },
       ]);
 
-      // 4. The shop's channel. The content of the channel may reach the
-      // board, so the agent adds a note with no card. The open editor sees
-      // the draft of the note while the model writes it.
       expect(drafts).toEqual([]);
       script.steps.push(
         streamedEdit(boardId, "channel", [addTextChange(CHANNEL_NOTE, 700)]),
@@ -281,7 +248,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   const last = toolOutput(body);
   if (last.length > 0) script.outputs.push(last);
   script.prompts.push(JSON.stringify(body.messages ?? []));
-  // The board tools come through the tool search, as with a real model.
   if (!offeredToolNames(body).includes("menu_board_edit"))
     return openRouterToolCall(
       "tool_search",
@@ -297,16 +263,10 @@ function setTextChange(elementId: string, before: string, text: string) {
   return { kind: "set_text", elementId, prop: "text", before, text };
 }
 
-/** A new note on the canvas. The rect comes before the text, as a model writes it. */
 function addTextChange(text: string, y: number) {
   return { kind: "add_text", frameId: "canvas", x: 200, y, width: 500, height: 96, text };
 }
 
-/**
- * One menu_board_edit call with the changes of a request. Its arguments
- * arrive in parts of 12 characters, 40 ms apart: the real routes take 0.3 to
- * 2 s for such a call (docs/evidence/plan-40b-phase-7/real-routes).
- */
 function streamedEdit(
   boardId: string,
   label: string,
@@ -363,7 +323,6 @@ async function pending(
   return held.filter(isRecord);
 }
 
-/** The newest answer of a finished run, as the Portal reads the chat. */
 async function lastAnswer(
   session: Parameters<typeof send>[1],
   conversationId: string,

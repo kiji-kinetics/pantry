@@ -1,7 +1,3 @@
-/* The top row of a canvas page: the menu with the way home and the console's
-   tools, each in its own container. The page places the containers and gives
-   them a height; this file owns their look. */
-
 .canvas-menu,
 .canvas-console {
   box-sizing: border-box;
@@ -23,7 +19,6 @@
   align-items: center;
   gap: 6px;
   height: 30px;
-  /* The Portal's 44px button height would push the hover past the row. */
   min-height: 0;
   padding: 0 8px 0 6px;
   border: 0;
@@ -42,7 +37,6 @@
   background: var(--surface);
 }
 
-/* The quick way back to the page that the person came from. */
 .canvas-menu button.canvas-menu-back {
   display: inline-grid;
   flex: none;
@@ -91,7 +85,6 @@
   white-space: nowrap;
 }
 
-/* The top bar's rules size its row to the bar; here the container sizes it. */
 .canvas-console .portal-nav {
   flex: 1;
   height: 100%;
@@ -108,8 +101,6 @@
   --console-tool-size: 30px;
 }
 
-/* In the container the tools are plain buttons, as in the zoom bar, not
-   the top bar's chips. */
 .canvas-console.portal-workspace-header
   .portal-nav
   :is(.portal-command-trigger, .portal-theme-toggle, .portal-chat-link) {
@@ -134,7 +125,6 @@
   padding-inline: 8px;
 }
 
-/* The account and its usage ring fit the row. */
 .canvas-console.portal-workspace-header
   .portal-nav
   .identity-menu

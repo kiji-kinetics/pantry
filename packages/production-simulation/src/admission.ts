@@ -42,13 +42,11 @@ import {
 
 declare const admittedBrand: unique symbol;
 
-/** A scenario the engine may execute, with the digest its run pins. */
 export type AdmittedScenario = Readonly<{
   scenario: CompiledScenario;
   digest: Sha256Hex;
 }> & { readonly [admittedBrand]: "AdmittedScenario" };
 
-/** `where` locates a problem for diagnostics. It never selects behavior. */
 export type AdmissionProblem = Readonly<{ where: string }> &
   (
     | Readonly<{
@@ -172,10 +170,6 @@ export type AdmissionProblem = Readonly<{ where: string }> &
 
 type Index<Key extends string, Value> = ReadonlyMap<Key, Value>;
 
-/**
- * Validates a compiled scenario before any run pins it. Unsupported routes,
- * capacities and references fail here, with every problem reported together.
- */
 export async function admitScenario(
   scenario: CompiledScenario,
 ): Promise<Result<AdmittedScenario, readonly AdmissionProblem[]>> {
@@ -397,7 +391,6 @@ function checkClaims(
   }
 }
 
-/** Check every possible prior endpoint, including work in another workflow. */
 function checkWorkers(
   scenario: CompiledScenario,
   resources: Index<ResourceId, ResourceDefinition>,
@@ -504,7 +497,6 @@ function checkResource(
         reason: "no_change",
         where,
       });
-    // A changeover already holds its own resource completely.
     for (const claim of changeover.claims)
       if (claim.resource === resource.id)
         problems.push({
@@ -560,7 +552,6 @@ function checkStorages(
       where,
       problems,
     );
-    // A cell's own positions hold carriers; loose material has no body there.
     if (storage.cell !== null)
       problems.push({
         code: "unsupported_storage",
@@ -696,7 +687,6 @@ type WorkflowContext = Readonly<{
   problems: AdmissionProblem[];
 }>;
 
-/** A measurement rule reads a lot that an earlier task measured. */
 function measuredBefore(
   lot: LotKey,
   before: ReadonlySet<TaskKey>,
@@ -708,14 +698,12 @@ function measuredBefore(
   return false;
 }
 
-/** Tasks in dependency order, or the keys left on a cycle. */
 function orderTasks(
   workflow: WorkflowDefinition,
   tasks: Index<TaskKey, TaskDefinition>,
 ): Result<readonly TaskDefinition[], readonly TaskKey[]> {
   const waiting = new Map<TaskKey, number>();
   const dependents = new Map<TaskKey, TaskKey[]>();
-  // Authored order breaks ties, so the result is stable.
   const ready: TaskDefinition[] = [];
   for (const task of workflow.tasks) {
     let unmet = 0;
@@ -752,7 +740,6 @@ function checkWorkflow(
   context: WorkflowContext,
 ): void {
   const { problems } = context;
-  // An instance with no task could neither complete an order nor supply one.
   if (workflow.tasks.length === 0)
     problems.push({
       code: "empty_workflow",
@@ -790,7 +777,6 @@ function checkWorkflow(
     return;
   }
 
-  // Every task's transitive prerequisites, built in dependency order.
   const ancestors = new Map<TaskKey, ReadonlySet<TaskKey>>();
   for (const task of ordered.value) {
     const set = new Set<TaskKey>();
@@ -850,7 +836,6 @@ function checkWorkflow(
       )
         problems.push({ code: "invalid_inspection", where });
     }
-    // A decision can release held lots, or it can only choose a branch.
     if (
       task.executor.kind === "inspection" &&
       (task.claims.length > 0 ||
@@ -873,7 +858,6 @@ function checkWorkflow(
         !measuredBefore(rule.lot, before, tasks)
       )
         problems.push({ code: "invalid_inspection", where });
-      // Released lots wait for a person's check. A rule cannot be that check.
       if (rule !== undefined && task.releases.length > 0)
         problems.push({ code: "invalid_inspection", where });
     }
@@ -1118,10 +1102,6 @@ type RouteReason = VariantBy<
 >["reason"];
 type Route = { at: StorageId | null; bound: boolean; last: TaskKey | null };
 
-/**
- * A role's steps form one chain: acquire, moves that each start where the
- * carrier is, then release. A workflow that keeps a carrier would drain the pool.
- */
 function checkCarrierRoutes(
   workflow: WorkflowDefinition,
   ordered: readonly TaskDefinition[],
@@ -1189,7 +1169,6 @@ function checkCarrierRoutes(
           where,
         });
     }
-    // A lot placed on a carrier needs that carrier bound when the task runs.
     for (const output of task.outputs)
       if (
         (output.kind === "lot" || output.kind === "measured-lot") &&
@@ -1213,10 +1192,6 @@ function checkCarrierRoutes(
       });
 }
 
-/**
- * Only a native controller measures outputs. A measured task measures all of
- * them, in one unit with its inputs, so its outputs can balance its inputs.
- */
 function checkMeasurements(
   task: TaskDefinition,
   where: string,
@@ -1260,7 +1235,6 @@ function moveTimingReasons(
       reasons.push("timing_differs_from_executor");
       return;
     }
-    // Native handling moves a carrier only inside its own physical world.
     const cell = task.executor.operation.cell;
     if (from?.cell !== cell || to?.cell !== cell)
       reasons.push("outside_native_cell");
@@ -1281,10 +1255,6 @@ function moveTimingReasons(
     reasons.push("placement_after_completion");
 }
 
-/**
- * Pool claims link workflows through products. That product graph must stay
- * acyclic, or no order of batches could satisfy every claim.
- */
 function checkMaterialGraph(
   scenario: CompiledScenario,
   problems: AdmissionProblem[],
@@ -1320,7 +1290,6 @@ function checkMaterialGraph(
   }
 }
 
-/** The products on a cycle reachable from `product`, or null. */
 function materialCycle(
   product: ProductId,
   edges: ReadonlyMap<ProductId, ReadonlySet<ProductId>>,

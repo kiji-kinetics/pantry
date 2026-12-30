@@ -1,7 +1,3 @@
-// The languages of the shared menu (Plan 103): the source language, the
-// translation languages, and the sheet where people translate the menu. A
-// translation that Sous Chef wrote keeps its mark until a person checks it
-// or edits it; an outdated one shows its source text to a buyer.
 import React from "react";
 import { Button, ConfirmInPlace, SegmentedChoice } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -94,10 +90,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/**
- * The language row of the menu: the source language, each translation
- * language with Add or Remove, and the language that the sheet shows.
- */
 export function MenuLanguageBar(props: Readonly<{
   draft: MenuDraftSnapshot;
   readOnly: boolean;
@@ -206,7 +198,6 @@ export function MenuLanguageBar(props: Readonly<{
   );
 }
 
-/** Every text of the menu beside its translation in one language. */
 export function MenuTranslationSheet(props: Readonly<{
   draft: MenuDraftSnapshot;
   language: MenuLanguage;
@@ -282,10 +273,6 @@ export function MenuTranslationSheet(props: Readonly<{
   );
 }
 
-/**
- * After a publication: for each translation language, how many texts a
- * guest reads in the source language.
- */
 export function MenuSourceTextNote(props: Readonly<{
   counts: Readonly<Partial<Record<MenuLanguage, number>>>;
 }>): React.ReactNode {

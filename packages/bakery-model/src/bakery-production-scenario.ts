@@ -77,7 +77,6 @@ export type ProductionScenario = ScenarioFields &
       }>
   );
 
-/** The physical route replaces the procedure's declared oven with its one-slot fixture. */
 export function productionSettingsMatchProcedure(
   definition: ProductionScenario,
   source: Settings,

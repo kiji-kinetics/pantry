@@ -1,10 +1,3 @@
-/**
- * The Jev relevance suggestion of the Portal composer (Plan 87 section 3A).
- * `POST …/chat/conversations/:id/screen-relevance` checks a draft against
- * the page on screen; `POST …/screen-relevance/:checkId/choice` records what
- * the person did with a hint or a question. Only a person who may write in
- * the chat asks.
- */
 import {
   isConversationId,
   isScreenRelevanceCheckId,
@@ -88,7 +81,6 @@ export async function handlePortalChatScreenRelevance(
   ]);
   if (stored === null || access === null || membershipRevision === null)
     return controlError("chat_not_found", 404);
-  // A reader of a shared chat cannot send in it, so it asks for nothing.
   if (access.access.kind !== "private" && access.role === "viewer")
     return controlJson({ kind: "refused", reason: "chat_read_only" });
   const checked = await checkScreenRelevance(env, {
@@ -103,7 +95,6 @@ export async function handlePortalChatScreenRelevance(
     }).requestAuthority,
     access,
     stored,
-    // Jev never reads a fact value or a table row, whatever the tab sent.
     request: {
       draft: parsed.draft,
       observation: screenRelevanceObservation(parsed.observation),

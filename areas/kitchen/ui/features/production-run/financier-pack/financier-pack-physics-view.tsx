@@ -20,7 +20,6 @@ import {
   type FinancierPackCameraPreset,
 } from "./financier-pack-scene";
 import "../oven-workspace.css";
-// The station readout uses the pour-over styles, so this view loads them itself.
 import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
@@ -201,7 +200,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
   "cool-demould": "網で冷まし Matsunaga 8P から型外し",
   "crumb-check": "10分後の断面チェックと Ohaus での計量",

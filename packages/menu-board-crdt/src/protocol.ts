@@ -45,7 +45,6 @@ export const parseMenuBoardServerMessage = protocol.parseServerMessage;
 export const encodeMenuBoardClientMessage = protocol.encodeClientMessage;
 export const encodeMenuBoardServerMessage = protocol.encodeServerMessage;
 
-/** A drag's presence stays small: a socket's presence lives in its 2 KiB attachment. */
 const MOVING_SELECTION_BYTES = 900;
 
 function isBoardSelection(value: unknown): value is MenuBoardPresenceSelection | null {
@@ -79,7 +78,6 @@ function isMovingSelection(value: Readonly<Record<string, unknown>>): boolean {
     isOffset(value.from.x) &&
     isOffset(value.from.y) &&
     value.rect === null;
-  // A resize moves one element to a new rect.
   const resized =
     offset === null && value.from === null && ids.length === 1 && isMenuBoardRect(value.rect);
   return (moved || resized) && JSON.stringify(value).length <= MOVING_SELECTION_BYTES;

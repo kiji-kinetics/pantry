@@ -3,15 +3,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { PayoutAttemptStore } from "../payouts/executor";
 import { PAYOUT_EVENT_ATTEMPT_MATCH } from "./supplier-payout-event-inbox";
 
-/**
- * Durable evidence of what Pantry sent to a payout provider.
- *
- * The ordering this enforces is the whole point: the attempt row exists before
- * the request leaves, so a crash between dispatch and the provider's answer
- * still leaves something for recovery to find. Without it, an interrupted
- * payout is indistinguishable from one that never happened, and the safe
- * response to that ambiguity is the expensive one — never sending again.
- */
 type SupplierPayoutAttemptRecord = Readonly<{
   payoutId: string;
   attemptId: string;
@@ -21,7 +12,6 @@ type SupplierPayoutAttemptRecord = Readonly<{
 }> &
   (
     | Readonly<{
-        /** Absent until the provider names a transfer. Absence is the evidence. */
         providerTransferId: null;
         fundingOperationId: null;
       }>
@@ -41,7 +31,6 @@ export function createSupplierPayoutAttemptStore(
   return {
     async recordDispatch(dispatch) {
       const at = input.now();
-      // A recorded dispatch can only be inquired about; it cannot send again.
       const written = await input.db
         .prepare(
           `INSERT INTO supplier_payout_attempt (
@@ -65,9 +54,6 @@ export function createSupplierPayoutAttemptStore(
     },
 
     async recordFundingDispatch(funding) {
-      // Write-once, and only onto the transfer it belongs to. Binding the
-      // update to the transfer id stops a funding operation being attached to
-      // an attempt that has since adopted a different transfer during recovery.
       const written = await input.db
         .prepare(
           `UPDATE supplier_payout_attempt AS a
@@ -100,9 +86,6 @@ export function createSupplierPayoutAttemptStore(
     },
 
     async recordProviderTransfer(transfer) {
-      // Only ever fills an absent identity. A transfer id that is already
-      // recorded is the one the provider gave us; overwriting it would lose
-      // the reference recovery needs.
       const written = await input.db
         .prepare(
           `UPDATE supplier_payout_attempt
@@ -134,7 +117,6 @@ export function createSupplierPayoutAttemptStore(
   };
 }
 
-/** Read one attempt, for recovery and operator readback. */
 export async function readSupplierPayoutAttempt(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -155,13 +137,6 @@ export async function readSupplierPayoutAttempt(
   return row ?? undefined;
 }
 
-/**
- * Every attempt Pantry has dispatched for one payout.
- *
- * More than one row means an earlier attempt went unresolved. That is a fact
- * worth surfacing rather than tidying away: it is exactly the shape of a payout
- * at risk of paying a supplier twice.
- */
 export async function listSupplierPayoutAttempts(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

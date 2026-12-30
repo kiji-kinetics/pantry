@@ -18,7 +18,6 @@ export type GmailPilotBudget = {
   readonly status: "healthy" | "submit_verification" | "exhausted";
 };
 
-/** The Organisation databases and the limits of one Gmail pilot budget. */
 export type GmailPilotBudgetQuery = {
   readonly databases: readonly OrganisationDatabase[];
   readonly environment: string;
@@ -26,7 +25,6 @@ export type GmailPilotBudgetQuery = {
   readonly submissionTrigger: number;
 };
 
-/** The email contact of a new supplier. */
 export type SupplierEmailContactRegistration = Readonly<{
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -62,15 +60,6 @@ type ReadConversationEmailReviews = (
   | { readonly ok: false }
 >;
 
-/**
- * The Inbox records that other areas and the surfaces use: the Gmail pilot
- * budget that the operators route shows, the email contact of a new
- * supplier, the newest email review of a Case that the Slack surface
- * announces, the email reviews of the Case of a chat that the Portal chat
- * reader shows, and the check that the email behind a related Case is still
- * the verified one. The Inbox owns them, and the Worker registers the
- * implementation (`worker-ports.ts`).
- */
 export type InboxServices = Readonly<{
   readGmailPilotBudget: ReadGmailPilotBudget;
   registerSupplierOperationalEmailContact: RegisterSupplierOperationalEmailContact;

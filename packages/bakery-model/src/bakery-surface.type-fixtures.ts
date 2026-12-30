@@ -202,7 +202,6 @@ declare function acceptEdit(edit: BakeryRehearsalEdit): void;
 const faults = { outage: null, failure: null, recovery: null };
 acceptEdit({ kind: "set_faults", faults });
 
-// A full replacement declares which assumptions it clears.
 // @ts-expect-error Missing recovery is not an explicit clear.
 acceptEdit({ kind: "set_faults", faults: { outage: null, failure: null } });
 

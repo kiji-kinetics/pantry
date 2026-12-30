@@ -27,8 +27,6 @@ async function ovenEngineBrowser() {
   });
   if (refused.kind !== "refused")
     throw new Error("Invalid definition reused an earlier result");
-  // The worker checks a station with the cell contract and names the field
-  // that it refuses (Refactor 18, step 21).
   const malformed = [
     {
       kind: "define",
@@ -232,10 +230,8 @@ async function ovenEngineBrowser() {
             task.startedAt +
               (task.subject.key === "oven-wait" ? 2_000_000 : 10_000_000),
           );
-      // Instances and their tasks are in execution order in this serial cell journey.
       if (stops.length !== 8)
         throw new Error("Expected six physical operations and two oven cycles");
-      // Insert the first cycle's blocked retrieval after its processing pause.
       stops.splice(2, 0, 50_000_000);
     } else if (leg === 10) continued = state.run;
     else {

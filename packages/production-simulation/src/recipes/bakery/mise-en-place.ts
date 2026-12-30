@@ -1,36 +1,14 @@
-/**
- * Day-before mise en place for the morning and six-hour shifts. The previous
- * afternoon's production run makes the black sesame concentrate, the ginger
- * decoction for ginger milk tea, the shortcrust dough and the pie fillings, and
- * holds them in the Hoshizaki refrigerator. The next shift starts with these
- * lots on hand and keeps only the work that must be fresh: financier batter and
- * bakes, pie assembly and baking, and drinks.
- *
- * `extractCarryoverMiseEnPlace` transfers released refrigerated lots and their
- * actual completion timestamps from an executed prep run into the next shift's
- * opening stock, checking that every lot remains within its refrigerated hold
- * through the end of the receiving shift.
- */
-
 import { err, ok, type Result } from "../../result.ts";
 import type { RunState } from "../../state.ts";
 
-/** The afternoon run starts at 13:00 on the day before a 07:00 shift. */
 export const AFTERNOON_PREP_START_SECONDS_BEFORE_SHIFT = 18 * 3_600;
 
 export type MiseEnPlaceLot = Readonly<{
-  /** Opening stock lot id in the morning scenario. */
   lot: string;
   product: string;
   storage: string;
   quantityMg: number;
-  /** The afternoon workflow and task whose output this lot is. */
   madeBy: Readonly<{ workflow: string; task: string }>;
-  /**
-   * Longest refrigerated hold, an assumption: 48 h for the cooked sesame
-   * concentrate and the raw butter dough, 72 h for cooked, chilled meat
-   * fillings held at 5 °C or colder.
-   */
   holdHours: number;
 }>;
 
@@ -55,7 +33,6 @@ export function miseEnPlaceLots(
   decoctions: readonly Readonly<{ product: string; quantityMg: number }>[],
 ): readonly MiseEnPlaceLot[] {
   const lots: MiseEnPlaceLot[] = [
-    // One chilled ginger decoction for each morning tea batch.
     ...decoctions.map((decoction) => ({
       lot: `${decoction.product}-on-hand`,
       product: decoction.product,
@@ -68,7 +45,6 @@ export function miseEnPlaceLots(
       lot: "sesame-concentrate-on-hand",
       product: "concentrate",
       storage: "concentrate-fridge",
-      // Two 760 g batches, bottled 4 × 380 g; twelve orders use 912 g.
       quantityMg: 2 * 760_000,
       madeBy: { workflow: "sesame-batch", task: "wash-and-fill-bottle-b" },
       holdHours: 48,
@@ -95,10 +71,6 @@ export function miseEnPlaceLots(
   return lots;
 }
 
-/**
- * True when a lot made `madeAtSeconds` after the afternoon run starts is still
- * inside its hold at the end of a shift of `shiftSeconds`.
- */
 export function withinHold(
   lot: MiseEnPlaceLot,
   madeAtSeconds: number,
@@ -110,11 +82,6 @@ export function withinHold(
   return ageAtShiftEnd >= 0 && ageAtShiftEnd <= lot.holdHours * 3_600;
 }
 
-/**
- * Extracts released refrigerated lots and their completion times from an
- * executed afternoon prep run so the next shift opens with verified stock and
- * lot ages.
- */
 export function extractCarryoverMiseEnPlace(
   prepRun: RunState,
   options: Readonly<{

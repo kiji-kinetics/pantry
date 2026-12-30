@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// Fails when an agent tool with an effect has no `prepare` (Refactor 17,
-// step A1.4).
-//
-// A `draft`, `receipt` or `scheduled` tool has two parts. `prepare` does the
-// live checks and the reads, and it returns the effect with its exit checks.
-// The executor's host, `settleToolEffect` in
-// foundation/tool-handlers/agent-tools/session-support.ts, reads the label, runs
-// the checks and calls `run`. So the exit check of every effect tool runs at
-// one place. A tool of this kind that defines `handler` runs its effect with
-// no such check, and this lint refuses it.
-//
-// A `read`, `proposal` or `surface` tool defines `handler`: it changes
-// nothing, or a person confirms the change, or the page runs the command.
-//
-//   node scripts/check-tool-effects.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,12 +7,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE =
   /^(services\/platform\/src\/agent-tools|foundation\/agent-tools)\/.+\.ts$/;
-// An area package and a surface package keep the folders of the Worker source
-// in server/ (Refactor 17, Stage B), with their tool families.
 const AREA_SOURCE = /^(areas|surfaces)\/[^/]+\/server\/agent-tools\/.+\.ts$/;
 const DEFINITION = /(define\w+Tool)\(\{\n([\s\S]*?)\n\}\);/g;
-// A factory such as `defineSurfaceTool` makes tools of one kind: the effect,
-// the prepare and the handler of its one definition hold for each call.
 const FACTORY =
   /\nfunction (define\w+Tool)\b[\s\S]*?\n {2}return define\w+Tool\(\{\n([\s\S]*?)\n {2}\}\);\n\}/g;
 const EFFECTS_WITH_PREPARE = new Set(["draft", "receipt", "scheduled"]);

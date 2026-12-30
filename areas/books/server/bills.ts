@@ -1,13 +1,3 @@
-// The bills of the shop's suppliers (Plan 110 phase 3): a purchase paid
-// later, on account (掛け). A bill posts one entry: a debit line for each
-// account and tax rate, each with the invoice state of the supplier on the
-// bill's date, and the credit of 買掛金 with the supplier's sub-account,
-// name and T-number. A bill with a file is a row of Add a receipt that a
-// person confirms; a bill with no file (the paper is the original) posts at
-// once. Confirming a bill can also write the invoice cost of the supplier's
-// lots in Kitchen, so a person enters a bill one time. The suppliers and the
-// lots are Kitchen's records: the Worker wires their reads and the write to
-// the ports of this file, so Books imports no Kitchen file.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -51,17 +41,12 @@ import {
 
 type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 
-/** The bindings and the Organisation that the ports of Kitchen read. */
 type KitchenReach = Readonly<{
   env: Env;
   db: OrganisationDatabase;
   organisationId: OrganisationId;
 }>;
 
-/**
- * The suppliers of the Supplier Directory, with their T-numbers. A shop with
- * no purchasing has none.
- */
 type BooksSuppliersPort = Readonly<{
   list: (
     input: KitchenReach,
@@ -75,11 +60,6 @@ type BooksSuppliersPort = Readonly<{
 
 export const booksSuppliers = definePort<BooksSuppliersPort>("books_suppliers");
 
-/**
- * The lots that a bill can pay for: the lots of the supplier's items with no
- * invoice cost; and the write of their invoice cost from a bill. A repeat of
- * the same write saves nothing new.
- */
 export type BooksBillLotsPort = Readonly<{
   openLots: (
     input: KitchenReach,
@@ -95,7 +75,6 @@ export type BooksBillLotsPort = Readonly<{
         userId: string;
         supplierId: string;
         currency: string;
-        /** The entry of the bill, which the lot cost names. */
         invoiceReference: string;
         lots: BooksBillLots;
       }>,
@@ -106,12 +85,10 @@ export type BooksBillLotsPort = Readonly<{
 
 export const booksBillLots = definePort<BooksBillLotsPort>("books_bill_lots");
 
-/** The sub-account of a supplier under 買掛金: one for each supplier, for good. */
 function supplierSubAccountCode(supplierId: string): string {
   return subAccountCodeOf(BOOKS_SUPPLIER_PREFIX, supplierId);
 }
 
-/** The suppliers of the shop, each with its lots that a bill can pay for. */
 export async function listBillSuppliers(
   reach: KitchenReach,
 ): Promise<BooksResult<BooksSupplierList>> {
@@ -135,21 +112,17 @@ export async function listBillSuppliers(
   };
 }
 
-/** What the shop owes: the open bills of one supplier, or of nobody by name. */
 type OpenBills = Readonly<{
   amount: number;
   bills: number;
-  /** The date of the oldest open bill. */
   oldestOn: string | null;
 }>;
 
-/** The suppliers of the shop, each with its bills that nobody paid yet. */
 export async function readBillSupplierBalances(reach: KitchenReach): Promise<
   BooksResult<
     Readonly<{
       suppliers: readonly (BooksSupplierList["suppliers"][number] &
         Readonly<{ open: OpenBills }>)[];
-      /** The open bills that belong to no supplier of the list. */
       others: OpenBills;
       total: OpenBills;
     }>
@@ -188,7 +161,6 @@ export async function readBillSupplierBalances(reach: KitchenReach): Promise<
   };
 }
 
-/** A credit line of 買掛金 is a bill; a debit line is money paid ahead. */
 function openBillsOf(items: readonly LedgerOpenItem[]): OpenBills {
   const bills = items.filter(({ side }) => side === "credit");
   return {
@@ -206,7 +178,6 @@ function openBillsOf(items: readonly LedgerOpenItem[]): OpenBills {
   };
 }
 
-/** The supplier of an id, or `books_supplier_not_found`. */
 export async function readBillSupplier(
   reach: KitchenReach,
   supplierId: string,
@@ -222,11 +193,6 @@ export async function readBillSupplier(
   };
 }
 
-/**
- * The credit line of a bill on account: 買掛金 with the supplier's
- * sub-account, which the first bill adds, and the supplier's name and
- * T-number for the entry.
- */
 export async function supplierPayable(
   ledger: LedgerClient,
   booksId: string,
@@ -265,10 +231,6 @@ export async function supplierPayable(
   };
 }
 
-/**
- * A bill with no file: it posts at once, keyed by the request, so a second
- * send posts nothing. Then it writes the cost of the lots that it names.
- */
 export async function postBill(
   scope: BooksScope,
   input: Readonly<{
@@ -329,11 +291,6 @@ export async function postBill(
   return written.ok ? posted : written;
 }
 
-/**
- * Writes the invoice cost of the lots that a posted bill names. A failure
- * leaves the entry posted; a repeat of the same request posts nothing new
- * and writes the lots again, so it finishes them.
- */
 export async function writeBillLots(
   reach: KitchenReach,
   input: Readonly<{
@@ -362,10 +319,6 @@ export async function writeBillLots(
   };
 }
 
-/**
- * The supplier of a bill, from the sub-account of 買掛金 of its credit line
- * (`booksBillSubAccount`): the supplier whose sub-account code it is.
- */
 export async function supplierOfBill(
   reach: KitchenReach,
   code: string,
@@ -381,10 +334,6 @@ export async function supplierOfBill(
     : { ok: true, value: supplier };
 }
 
-/**
- * The lines of an account with an open amount at a date (the open items):
- * by default 買掛金, the bills not paid yet, by supplier.
- */
 export async function readOpenItems(
   scope: BooksScope,
   query: Readonly<{
@@ -406,11 +355,6 @@ export async function readOpenItems(
   );
 }
 
-/**
- * The debit lines of a payment of a supplier's bills: 買掛金 of the supplier
- * for the bills that it pays, and the transfer fee (振込手数料) when it has
- * one. The 買掛金 line is the first line, which clears each bill.
- */
 export function billPaymentLines(
   subAccountCode: string,
   payment: Readonly<{ paid: number; bills: number; fee: number }>,
@@ -436,24 +380,11 @@ export function billPaymentLines(
   ];
 }
 
-/** The 現金 lines that a payment can come from; a bank is `bankLine`. */
 const PAID_FROM = {
   drawer: { accountCode: "cash", subAccountCode: "drawer" },
   safe: { accountCode: "cash", subAccountCode: "safe" },
 } as const;
 
-/**
- * **Pay** (Plan 110 phase 3): pays open bills of one supplier in full, from
- * the drawer, the safe or a bank account, with a transfer fee from a bank.
- * One entry posts, keyed by the request, and its 買掛金 line clears each
- * bill, so the open amount of each goes to 0. A bill named twice is paid
- * once. A bill is open today (a later payment counts, so a back-dated second
- * payment is refused) and booked on or before the payment. A repeat of the
- * request answers its entry when it is the same payment (else
- * `source_conflict`) and adds a link that the first call could not. A bank
- * line of the payment on a statement later matches this entry (rule 1 of
- * `statement-match.ts`) and posts nothing.
- */
 export async function payBills(
   scope: BooksScope,
   input: Readonly<{
@@ -516,8 +447,6 @@ export async function payBills(
       { ...paidFrom, side: "credit" as const, amount: paid + request.fee },
     ],
   });
-  // A repeat: the same payment, whose 買掛金 line has no open amount, is
-  // done; one whose links are missing links again below.
   const first = earlier.value.entries[0];
   if (first !== undefined) {
     const paidLine = first.lines[0];
@@ -529,7 +458,6 @@ export async function payBills(
     );
     if (linked) return { ok: true, value: first };
   }
-  // A payment of no bill pays nothing: only a repeat names none.
   if (named.length === 0) return { ok: false, error: BILL_NOT_OPEN };
   const paying: LedgerOpenItem[] = [];
   for (const bill of named) {
@@ -558,7 +486,6 @@ export async function payBills(
   });
 }
 
-/** Whether a posted entry is the payment that a request would post. */
 function samePayment(
   entry: LedgerEntry,
   payment: Readonly<{
@@ -583,11 +510,6 @@ function samePayment(
   );
 }
 
-/**
- * The line that the money of a payment leaves: 現金 (レジ), 現金 (金庫), or
- * 普通預金 of the named bank account, else of the shop's one bank account.
- * Null when the books have no such account.
- */
 function paidFromLine(
   state: SetUpState,
   paidFrom: BooksBillPayRequest["paidFrom"],

@@ -7,14 +7,6 @@ import {
   type OnePasswordItemCreate,
 } from "@kiji-kinetics/authority/vault-onepassword/handler";
 
-/**
- * 1Password as the store Worker reaches it in the E2E runtime (Plan 79).
- * The E2E runtime cannot run the SDK against 1Password, so this entrypoint
- * runs the store Worker's own handler with an in-memory client: the fake
- * only keeps items and answers calls, and the handler's mapping is the code
- * under test. `/__e2e/*` paths let a journey add an item as a person would
- * in the 1Password app, and read what 1Password holds.
- */
 export const E2E_ONEPASSWORD_TOKEN = "ops_e2e_service_account_token";
 export const E2E_ONEPASSWORD_VAULTS = [
   { id: "e2evaultpantry000000000000", title: "Pantry" },

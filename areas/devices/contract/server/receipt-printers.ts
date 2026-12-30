@@ -1,9 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
-/**
- * Whether an active receipt printer stands on an active gateway of a
- * location. It reads the Devices records and writes nothing.
- */
 export async function locationHasActiveReceiptPrinter(
   db: Pick<OrganisationDatabase, "prepare">,
   organisationId: string,

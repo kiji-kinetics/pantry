@@ -1,9 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/**
- * The words that several shared parts of `foundation/ui` show: the buttons
- * that every dialog and card has, and the states of a step or a task.
- */
 export const COMMON_MESSAGES = defineMessages({
   en: {
     cancel: "Cancel",
@@ -13,7 +9,6 @@ export const COMMON_MESSAGES = defineMessages({
     copied: "Copied",
     copyByHand: "Select the text and copy it by hand.",
     unavailable: "Unavailable",
-    /** The state of one task of a plan or one step of an agent's work. */
     workState: {
       pending: "Pending",
       running: "Working",

@@ -1,29 +1,3 @@
-// Plan 106: a café records when a product sells out and the customers who
-// still ask for it. The shop has five weeks of Register sales before a
-// Saturday (more than 1,000 orders, so the old limit of the product sales
-// would refuse). On the Saturday a week before, the matcha cookies do not sell
-// out: three Register sales take 7 of 10, and 3 leave as waste at close. On
-// the Saturday the cookies sell out at 10:00 through real Register sales,
-// staff record three asks (and take one wrong tap back), a bake at 11:30
-// brings the cookies back, staff mark the sesame latte sold out at 13:00, and
-// the leftover cookies leave as waste at close. The sell-out read gives both
-// periods off sale, the asks, the pieces sold before the sell-out, the waste,
-// and the shop's Saturday order curve. Only a read that asks for them gives
-// each product's own Saturday curve (D6), and its day rows are the same: the
-// cookie curve keeps the Saturday a week before and leaves out the Saturday of
-// the sell-out, so a read of the Saturday and a read of the week before give
-// the same cookie curve. The product sales read still answers for the day. An
-// ask for a product on sale is refused.
-//
-// The history is one real Register sale and copies of its order row, each with
-// its own id and time: each Register sale reads every order of the merchant,
-// so 1,000 real sales take ten minutes. The reads under test read only the
-// order rows, so a copy is the same input to them as a sale. The Friday
-// before the Saturday has no orders, so that the product sales read (which
-// looks one day back for accepted checkouts) meets only real sales.
-//
-// Set SELL_OUT_ARTIFACT_DIR to keep the read as JSON; the file repeats byte
-// for byte for the same commit.
 import {
   commerceCommandInput,
   parseReconcileInventoryCommand,
@@ -56,12 +30,10 @@ const COOKIE_VARIANT = "variant_matcha_cookie";
 const COOKIE_ITEM = "inventory_matcha_cookie";
 const LATTE_VARIANT = "variant_sesame_latte";
 const LOTS_EXPIRE = "2036-08-21T00:00:00.000Z";
-/** Five weeks of teas before the Saturday, less its Friday: 34 days of 30. */
 const HISTORY_DAYS = 35;
 const TEAS_A_DAY = 30;
 const SATURDAY = "2026-08-15";
 const LAST_SATURDAY = shiftDate(SATURDAY, -7);
-/** The cookie sales of the Saturday a week before, none of which sells out. */
 const LAST_SATURDAY_COOKIES = [
   ["09:10", 2],
   ["13:40", 3],
@@ -83,7 +55,6 @@ async function sellOutJourney(): Promise<void> {
   const evidence: Evidence = { merchantId };
   try {
     await shop.openRegister();
-    // Enough of every tea input for the five weeks.
     await shop.receiveRecipeInputs(
       "recipe_ginger_milk_tea",
       HISTORY_DAYS * TEAS_A_DAY + 10,
@@ -104,7 +75,6 @@ async function sellOutJourney(): Promise<void> {
     const firstSale = await shop.sell(TEA, 1);
     shop.copyOrder(firstSale, copyTimes);
 
-    // The Saturday a week before: 10 cookies, 7 sold, 3 left at close.
     shop.at(LAST_SATURDAY, "07:30");
     await shop.receive(
       COOKIE_ITEM,
@@ -119,7 +89,6 @@ async function sellOutJourney(): Promise<void> {
     await shop.discard(COOKIE_ITEM, 3, "waste");
     expect(await shop.available(COOKIE_ITEM)).toBe(0);
 
-    // Saturday. The first tray of cookies comes out of the oven at 07:30.
     shop.at(SATURDAY, "07:30");
     await shop.receive(
       COOKIE_ITEM,
@@ -140,7 +109,6 @@ async function sellOutJourney(): Promise<void> {
     }
     expect(await shop.available(COOKIE_ITEM)).toBe(0);
 
-    // Customers ask for cookies. One tap was a mistake, and Undo takes it back.
     for (const [time, askId] of [
       ["10:15", "ask_1015"],
       ["10:40", "ask_1040"],
@@ -165,7 +133,6 @@ async function sellOutJourney(): Promise<void> {
       outcome: "rejected",
       error: { code: "resource_not_found" },
     });
-    // The teas are on sale, so nobody can ask for one in vain.
     expect(await shop.ask("ask_tea", TEA_VARIANT)).toMatchObject({
       outcome: "rejected",
       error: { code: "resource_relationship_invalid", field: "ask.onSale" },
@@ -175,7 +142,6 @@ async function sellOutJourney(): Promise<void> {
       error: { code: "resource_already_exists" },
     });
 
-    // The second tray at 11:30 brings the cookies back.
     shop.at(SATURDAY, "11:30");
     await shop.receive(
       COOKIE_ITEM,
@@ -185,13 +151,11 @@ async function sellOutJourney(): Promise<void> {
     shop.at(SATURDAY, "12:10");
     await shop.sell(COOKIE, 2, { handOver: true });
 
-    // The sesame latte has no stock count; staff mark it at 13:00.
     shop.at(SATURDAY, "13:00");
     await shop.markSoldOut(LATTE_VARIANT);
     shop.at(SATURDAY, "14:00");
     await shop.sell(TEA, 1);
 
-    // At close, the four cookies left on the counter leave as waste.
     shop.at(SATURDAY, "17:00");
     await shop.discard(COOKIE_ITEM, 4, "waste");
 
@@ -205,7 +169,6 @@ async function sellOutJourney(): Promise<void> {
           ...(productCurves === undefined ? {} : { productCurves }),
         }),
       );
-    // A reader that does not ask gets the answer of an engine before D6.
     const report = await readSellOuts(SATURDAY);
     expect("productCurves" in report).toBe(false);
     const curvesReport = await readSellOuts(SATURDAY, true);
@@ -240,22 +203,16 @@ async function sellOutJourney(): Promise<void> {
     expect(report.truncated).toBe(false);
     expect(report.ordersWithoutLocation).toBe(0);
     const saturdays = report.orderCurves.find((curve) => curve.weekday === 6);
-    // Five Saturdays of history and this one.
     expect(saturdays?.days).toBe(6);
     expect(total(saturdays?.halfHourOrders ?? [])).toBe(
       5 * TEAS_A_DAY + LAST_SATURDAY_COOKIES.length + 14,
     );
-    // The Fridays never saw a cookie, but their teas count.
     expect(report.orderCurves.find((curve) => curve.weekday === 5)?.days).toBe(
       4,
     );
 
-    // The product curves (D6) add nothing else: the same day rows and curves.
     const { productCurves: _curves, ...withoutCurves } = curvesReport;
     expect(withoutCurves).toEqual(report);
-    // The teas never sold out, so every Saturday counts. The cookies sold out
-    // on the Saturday, so only the Saturday a week before counts, with its 7
-    // pieces and not the Saturday's 14.
     const productCurve = (
       read: CommerceSellOutReportV1,
       variantId: string,
@@ -272,7 +229,6 @@ async function sellOutJourney(): Promise<void> {
     const cookieSaturdays = productCurve(curvesReport, COOKIE_VARIANT, 6);
     expect(cookieSaturdays?.days).toBe(1);
     expect(cookieSaturdays?.days).toBeLessThan(saturdays?.days ?? 0);
-    // The day row of the Saturday a week before: its sales and no sell-out.
     const lastCookie = lastReport.days.find(
       (row) => row.variantId === COOKIE_VARIANT,
     );
@@ -285,22 +241,17 @@ async function sellOutJourney(): Promise<void> {
     expect(total(cookieSaturdays?.halfHourPieces ?? [])).toBe(
       cookieSaturdays?.soldPieces,
     );
-    // Each sale lands in the half hour of its local time.
     for (const [time, pieces] of LAST_SATURDAY_COOKIES)
       expect(cookieSaturdays?.halfHourPieces[halfHourOf(time)]).toBe(pieces);
-    // The read of the week before sees the same cookie Saturdays: the
-    // Saturday of the sell-out adds no day.
     expect(productCurve(lastReport, COOKIE_VARIANT, 6)).toEqual(
       cookieSaturdays,
     );
-    // The sesame latte sold nothing and was marked, so it has no curve.
     expect(
       curvesReport.productCurves?.some(
         (curve) => curve.variantId === LATTE_VARIANT,
       ),
     ).toBe(false);
 
-    // The product sales of the day still answer after 1,000 older orders.
     const sales = await required(
       shop.client.readProductSales(merchantId, window),
     );
@@ -318,7 +269,6 @@ async function sellOutJourney(): Promise<void> {
   }
 }
 
-/** The café on a clock that the journey moves, in Tokyo time. */
 class Shop {
   admin: CommerceAdminClient | undefined;
   database: CommerceDatabase | undefined;
@@ -342,7 +292,6 @@ class Shop {
   }
 
   async #base(name: string) {
-    // The marks read gives the merchant revision without every order.
     const marks = await required(this.client.readSoldOutMarks(merchantId));
     return {
       merchantId,
@@ -360,13 +309,11 @@ class Shop {
     expect(published.revision).toBe(1);
   }
 
-  /** Copies of one sale at later times, in the order of time. */
   copyOrder(orderId: string, times: readonly string[]): void {
     if (this.database === undefined) throw new Error("The shop is not open");
     copyPastSales(this.database, merchantId, orderId, times);
   }
 
-  /** One Register sale, paid in cash; a pastry is handed over at once. */
   async sell(
     menuEntryId: string,
     pieces: number,
@@ -490,7 +437,6 @@ class Shop {
     return (await this.#position(itemId)).balance.available.amount;
   }
 
-  /** A delivery or a tray out of the oven, dated by the clock. */
   async receive(
     itemId: string,
     quantity: Readonly<{ amount: number; scale: number }>,
@@ -544,7 +490,6 @@ class Shop {
       );
   }
 
-  /** Staff throw pieces away: one adjustment from the newest lot that holds them. */
   async discard(itemId: string, pieces: number, reason: "waste" | "damage") {
     const { stock, position } = await this.#position(itemId);
     const lot = [...stock.lots]
@@ -639,14 +584,12 @@ function expectApplied(result: Readonly<{ outcome: string }>): void {
     throw new Error(`Not applied: ${JSON.stringify(result)}`);
 }
 
-/** A Tokyo wall-clock time as a UTC instant. Tokyo has no clock changes. */
 function localInstant(date: string, time: string): string {
   return new Date(
     Date.parse(`${date}T${time}:00.000Z`) - 9 * 60 * 60_000,
   ).toISOString();
 }
 
-/** The window of one local day. */
 function dayWindow(date: string): Readonly<{ start: string; end: string }> {
   return {
     start: localInstant(date, "00:00"),

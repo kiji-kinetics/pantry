@@ -112,17 +112,12 @@ export async function resolveActiveSlackThreadCredential(input: {
   });
 }
 
-/** Where the bot credential of a Slack thread is kept. */
 type SlackThreadCredentialRoute = {
   readonly credentialOrganisationId: OrganisationId;
   readonly botTokenRef: VaultHandle;
   readonly integrationAccountId: IntegrationAccountId;
 };
 
-/**
- * Whether the scope's database holds the credential of the route. It does
- * not when another Organisation holds the credential.
- */
 export function slackThreadCredentialIsAtScope(
   scope: OrganisationExecutionScope,
   organisationId: OrganisationId,
@@ -134,18 +129,6 @@ export function slackThreadCredentialIsAtScope(
   );
 }
 
-/**
- * The thread's bot credential for a caller that holds the Organisation's
- * admitted scope and has read the credential's route. When the scope's
- * database holds the credential, the account check and the vault read start
- * together in it, and the placement directory is not read again.
- *
- * This function reads no placement fence. The caller must read the scope's
- * fence before it uses the credential. It reads the fence after this
- * function returns. When `slackThreadCredentialIsAtScope` holds, it can
- * start the fence read beside this function instead, so the two share one
- * wait.
- */
 export async function resolveRoutedSlackThreadCredential(input: {
   readonly scope: OrganisationExecutionScope;
   readonly env: OrganisationPlacementBindings;
@@ -160,8 +143,6 @@ export async function resolveRoutedSlackThreadCredential(input: {
       input.route,
     )
   ) {
-    // Another Organisation holds the credential. Its scope is not the
-    // caller's, so its placement is resolved and read in full.
     return resolveRegionalSlackCredential({
       env: input.env,
       keys: input.keys,
@@ -190,10 +171,6 @@ export async function resolveRoutedSlackThreadCredential(input: {
   return credential;
 }
 
-/**
- * The route of a thread's bot credential: one read of the global database.
- * It decides nothing and reads no placement fence.
- */
 export async function readSlackThreadCredentialRoute(input: {
   readonly env: OrganisationPlacementBindings;
   readonly installationIdentity: SlackInstallationIdentity;
@@ -288,11 +265,6 @@ export function resolveActiveSlackOrganisationCredential(
   return resolveSlackOrganisationCredential(input, "active");
 }
 
-/**
- * The bot token for a health check of the Organisation's Slack account. It
- * reads a degraded account too, so that a healthy check can make the account
- * usable again; nothing else may use a degraded account's token.
- */
 export function resolveSlackHealthCheckCredential(
   input: SlackOrganisationCredentialRequest,
 ): Promise<Result<VaultSecret, SlackThreadCredentialResolutionError>> {
@@ -460,10 +432,6 @@ async function resolveRegionalSlackCredential(input: {
 
 type AccountLifecycles = "active" | "active_or_degraded";
 
-/**
- * A row when the account and its Organisation are both active. A health
- * check also accepts a degraded account.
- */
 function readActiveIntegrationAccount(
   database: OrganisationDatabase,
   organisationId: OrganisationId,

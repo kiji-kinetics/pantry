@@ -1,8 +1,3 @@
-/* The 3D station of a recipe: the scene, and the camera control at the
-   bottom centre. A recipe workspace shows the progress, the readings and a
-   note in the Live tab of its Details panel; an appliance cell shows them on
-   one card at the top start. The pour-over and pastry bench stations
-   share these rules. */
 :is(.pour-over-station, .pastry-bench-station) {
   position: relative;
   height: 100%;
@@ -13,8 +8,6 @@
 }
 :is(.pour-over-camera-bar, .pastry-bench-camera-bar) {
   position: absolute;
-  /* An open drawer covers the end of the scene: the control keeps to the
-     free part, or to the whole scene when the drawer leaves no room. */
   --camera-room: max(0px, 100% - var(--details-cover, 0px));
   inset: auto auto 12px calc(var(--camera-room) / 2);
   translate: -50% 0;
@@ -22,13 +15,11 @@
   max-width: calc(var(--camera-room) - 24px);
   z-index: 3;
 }
-/* The look of the control is in camera-bar.css. */
 .station-card {
   position: absolute;
   inset: 12px auto auto 12px;
   z-index: 3;
   width: min(var(--station-card-width, 300px), calc(100% - 24px));
-  /* The camera control keeps the bottom of the scene. */
   max-height: calc(100% - 76px);
   overflow: auto;
   padding: 12px;
@@ -41,7 +32,6 @@
 .station-card > p {
   margin: 0;
 }
-/* The stages of the station: a bar above each name, as in the run bar. */
 :is(.pour-over-steps, .pastry-bench-steps) {
   display: grid;
   grid-template-columns: repeat(var(--station-steps, 4), minmax(0, 1fr));
@@ -107,7 +97,6 @@
   margin: 0 0 8px;
   font-weight: 600;
 }
-/* One line on what the scene shows, at the end of the card. */
 .station-card > :is(.pour-over-note, .pastry-bench-note) {
   margin-top: 10px;
   padding-top: 8px;
@@ -116,14 +105,10 @@
   font-size: 0.72rem;
   line-height: 1.4;
 }
-/* A card has no room for a bar under a reading. */
 .station-card .station-meter {
   display: none;
 }
 
-/* In the Details panel the same parts read as one list: the targets of the
-   stages, then each reading under its name. The Results tab shows its
-   readings the same way. A soft rule parts the rows. */
 .factory-details-readings {
   font-size: 0.8125rem;
 }
@@ -179,12 +164,10 @@
 .factory-details-body dl > dd:last-child {
   border-bottom: 0;
 }
-/* The digests of a run are a proof, not a reading. */
 .factory-details-body dd[data-mujoco-bundle] {
   color: var(--ink-2);
   font-size: 0.75rem;
 }
-/* The bar under a reading belongs to the reading: the rule moves below it. */
 .factory-details-readings dl > dd:has(+ .station-meter) {
   padding-bottom: 6px;
   border-bottom: 0;

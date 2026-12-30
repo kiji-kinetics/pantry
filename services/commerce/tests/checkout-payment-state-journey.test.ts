@@ -1,21 +1,3 @@
-// Plan 98, the payment of a checkout as the payment frame runs it, on a fake
-// KOMOJU that only records calls and answers them.
-//
-// 1. Aya starts with card fields, changes to konbini, and back to the card.
-//    KOMOJU's card session and voucher end first, and her tins stay hers.
-//    Her card is refused once, then the bank asks her for a check, and then
-//    it pays. KOMOJU's notification is late: the frame's question places the
-//    order, and the late notification changes nothing.
-// 2. Ben's PayPay payment fails in the app. The frame's question ends it, and
-//    the checkout takes another payment. It is a failed payment for staff.
-// 3. Chie's card is charged a moment before she picks konbini in another tab.
-//    KOMOJU refuses the cancel, and the order is placed.
-// 4. Dai starts a voucher, and another tab ends the payment while KOMOJU
-//    makes it. Dai gets no codes, and KOMOJU cancels the voucher.
-// 5. A buyer cannot read, ask about or end the payment of another buyer.
-//
-// Set CHECKOUT_PAYMENT_STATE_ARTIFACT_DIR to keep the evidence; it repeats
-// byte for byte.
 import { expect, it } from "vitest";
 
 import {
@@ -49,7 +31,6 @@ it(
     try {
       const stock = await available(cafe);
 
-      // 1. Aya.
       const aya = await buyerCheckout(cafe, "aya", 2, pickup());
       expect(await readPayment(cafe, aya)).toMatchObject({
         state: "open",
@@ -66,7 +47,6 @@ it(
       expect(
         (await refreshPayment(cafe, aya, first.paymentAttemptId)).answer,
       ).toBe("no_payment");
-      // A reload, or a second tab, reads the same payment.
       expect(await readPayment(cafe, aya)).toMatchObject({
         state: "paying",
         paymentAttemptId: first.paymentAttemptId,
@@ -75,7 +55,6 @@ it(
       });
       expect(await started(cafe, aya, "card")).toEqual(first);
       expect(komoju.posts("/sessions")).toBe(1);
-      // Another method cannot start over it.
       expect(await start(cafe, aya, "konbini")).toMatchObject({ ok: false });
       expect(
         (await required(end(cafe, aya, first.paymentAttemptId))).state,
@@ -85,7 +64,6 @@ it(
       expect(
         (await refreshPayment(cafe, aya, voucher.paymentAttemptId)).answer,
       ).toBe("waiting");
-      // A question about the payment that ended moves nothing.
       expect(
         await refreshPayment(cafe, aya, first.paymentAttemptId),
       ).toMatchObject({
@@ -112,7 +90,6 @@ it(
         payment: { state: "placed" },
       });
       if (placed.payment.state !== "placed") throw new Error("Not placed");
-      // The frame's page reads the order with the recovery token.
       expect(
         (
           await required(
@@ -133,7 +110,6 @@ it(
         state: placed.payment.state,
       };
 
-      // 2. Ben.
       const ben = await buyerCheckout(cafe, "ben", 1, pickup());
       const app = await started(cafe, ben, "paypay");
       expect(
@@ -155,7 +131,6 @@ it(
       await started(cafe, ben, "card");
       evidence.ben = { answer: failed.answer, failedPayments: steps.length };
 
-      // 3. Chie.
       const chie = await buyerCheckout(cafe, "chie", 1, pickup());
       const charged = await started(cafe, chie, "card");
       komoju.cardPayment(charged.reference, "captured");
@@ -165,7 +140,6 @@ it(
       expect((await readPayment(cafe, chie)).state).toBe("placed");
       evidence.chie = "placed";
 
-      // 4. Dai.
       const dai = await buyerCheckout(cafe, "dai", 1, pickup());
       let ended: Awaited<ReturnType<typeof end>> | undefined;
       komoju.duringNextPayment = async () => {
@@ -182,7 +156,6 @@ it(
       expect((await readPayment(cafe, dai)).state).toBe("open");
       evidence.dai = { vouchersThatWait: vouchers.length };
 
-      // 5. Another buyer.
       const eve = await buyerCheckout(cafe, "eve", 1, pickup());
       const own = await started(cafe, ben, "card");
       const stolen = { checkoutId: ben.checkoutId, token: eve.token };

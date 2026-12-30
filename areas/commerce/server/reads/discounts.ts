@@ -17,7 +17,6 @@ import { readShopDiscounts } from "../shop-discounts";
 const DISCOUNTS = 200;
 const PRODUCTS = 100;
 
-/** The shop's discounts, as Products › Discounts lists them. */
 export const discountsRead = defineRead({
   id: "discounts.read",
   title: { en: "Discounts", ja: "割引" },

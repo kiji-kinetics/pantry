@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { UnitTestEnv } from "./worker-fakes";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
@@ -167,13 +166,6 @@ async function supportContextGrantTest(): Promise<void> {
   });
 }
 
-/**
- * The phone-number asset is claimed globally, not per organisation: two organisations in
- * one deployment cannot both answer for the same number, and the claim is not
- * silently moved when a second organisation asks for it. Discovery is separate —
- * Embedded Signup enumerates a WABA's numbers, and enumerating one must not
- * take a claim the owner never asked for.
- */
 async function phoneNumberClaimTest(): Promise<void> {
   const world = await createWhatsAppWorld();
   const attacker = await seedSecondOrganisation(world);
@@ -192,12 +184,8 @@ async function phoneNumberClaimTest(): Promise<void> {
     verifiedName: "Attacker",
     now: NOW + 10,
   });
-  // Discovery is not a claim: the second organisation may record the same number as
-  // a candidate. Meta can move a number between WABAs, and a stale Pantry row
-  // must not make the new owner's connection impossible.
   expect(stolen.ok).toBe(true);
 
-  // Selecting it is where the claim is taken, and this one is already taken.
   const claimed = await selectWhatsAppPhoneNumberAccount({
     db: world.db,
     organisationId: attacker.organisationId,
@@ -208,7 +196,6 @@ async function phoneNumberClaimTest(): Promise<void> {
   if (!claimed.ok)
     expect(claimed.error.code).toBe("whatsapp_phone_number_claimed");
 
-  // The claim did not move, and routing still answers for the original organisation.
   const claimant = await readWhatsAppPhoneNumberClaimant({
     db: world.db,
     phoneNumberId: FIXTURE_PHONE_NUMBER_ID,
@@ -224,7 +211,6 @@ async function phoneNumberClaimTest(): Promise<void> {
   });
   expect(routed?.organisationId).toBe(world.organisationId);
 
-  // The owner may re-register its own number: reconnect keeps the claim.
   const reconnected = await registerWhatsAppPhoneNumberAccount({
     db: world.db,
     organisationId: world.organisationId,
@@ -250,7 +236,6 @@ async function phoneNumberClaimTest(): Promise<void> {
   });
   expect(accounts).toHaveLength(1);
 
-  // The unselected candidate is inert: it routes nothing.
   const stillOriginal = await routeWhatsAppWebhookAccount({
     db: world.db,
     wabaId: "102290129340399",
@@ -259,11 +244,6 @@ async function phoneNumberClaimTest(): Promise<void> {
   expect(stillOriginal).toBeNull();
 }
 
-/**
- * A second organisation in the same database, connected to a different WABA. It
- * exists so the claim test exercises the real global index rather than two
- * isolated databases that could never collide.
- */
 async function seedSecondOrganisation(world: WhatsAppTestWorld): Promise<{
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;
@@ -390,9 +370,6 @@ async function routingTest(): Promise<void> {
 }
 
 async function policyTest(): Promise<void> {
-  // Plan 32 starts every number disabled. A connected account that has never
-  // published a policy must read as disabled_by_default — not as an absence
-  // some caller might treat permissively.
   const fresh = await createWhatsAppWorld({
     openConversationWindow: false,
     publishPolicy: false,
@@ -709,11 +686,6 @@ async function liveAuthorityTest(): Promise<void> {
   ).toBe(false);
 }
 
-/**
- * Mirrors what the Connector does: it decides the conversationWindow sequence and Case
- * id, and D1 records that decision. The helper keeps its own counter per
- * customer so a test can express "the window closed, so this is conversationWindow 2".
- */
 async function openConversationWindow(
   world: WhatsAppTestWorld,
   now: number,

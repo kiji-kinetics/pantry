@@ -1,24 +1,3 @@
-//! The cobot task adapter (Plan 24 S3).
-//!
-//! Pantry sends named tasks (`cobot_task`, `cobot_inquire`) and `pause`,
-//! `resume` and `stop` for a cobot or the oven. This adapter translates them
-//! into the controller protocol: JSON lines over TCP, one connection for each
-//! device (`crates/bakery-native/controller` is the simulator). The
-//! `cobot-protocol` crate holds the types of those lines for both sides. The
-//! adapter translates the controller's events back. Pantry never talks to a
-//! controller. The controller addresses stay in this computer's `cobots.json`.
-//!
-//! `cobot_clock_read` asks the clock of each device now, before a bake run
-//! has an open task. The adapter answers at once with the last clock of each
-//! controller, as a `cobot_clock` with the same `requestId`.
-//!
-//! The journal `cobot-journal.json` records each dispatch before the
-//! `submit`. A second `cobot_task` with a known `requestId` answers from the
-//! journal with `replayed: true` and sends nothing to the controller: a
-//! duplicate delivery resolves to the first task. After a reconnect to a
-//! controller, and after a restart of the gateway, the adapter asks `status`
-//! for each open task by its identity. It never sends `submit` again.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpStream, ToSocketAddrs};
@@ -38,18 +17,13 @@ use crate::journal::{self, now_seconds};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const RECONNECT_WAIT: Duration = Duration::from_secs(1);
-/// A controller that does not answer a pause, a resume or a stop in this time
-/// gives `ack refused`.
 const CONTROL_ANSWER: Duration = Duration::from_secs(5);
-/// At most one `cobot_clock` message each second.
 const CLOCK_EVERY: Duration = Duration::from_secs(1);
-/// At start, the first hello waits this long for the controllers' devices.
 const FIRST_HELLO_WAIT: Duration = Duration::from_secs(3);
 const MOST_EARLY: usize = 256;
 const HELLO_ANSWER: Duration = Duration::from_secs(10);
 const MOST_PENDING: usize = 64;
 
-/// One device's controller on the shop LAN or on this computer.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControllerAddress {
@@ -58,7 +32,6 @@ pub struct ControllerAddress {
     pub port: u16,
 }
 
-/// `cobots.json` in the gateway's folder.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CobotsFile {
@@ -66,7 +39,6 @@ struct CobotsFile {
     controllers: Vec<ControllerAddress>,
 }
 
-/// What Pantry sends that this adapter answers.
 #[derive(Debug, Deserialize)]
 #[serde(
     tag = "type",
@@ -86,8 +58,9 @@ enum Request {
         request_id: String,
         source_key: String,
     },
-    /// The clock of each device now, for the start of a bake run.
-    CobotClockRead { request_id: String },
+    CobotClockRead {
+        request_id: String,
+    },
     Pause {
         request_id: String,
         source_key: String,
@@ -102,13 +75,10 @@ enum Request {
     },
 }
 
-/// The latest state of one task as the controller reported it.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct Report {
     state: TaskState,
-    /// The controller's sequence. 0 when the gateway decided without the
-    /// controller, for example when the controller was offline.
     sequence: u64,
     device_clock_ms: u64,
     progress: Option<f64>,
@@ -121,7 +91,6 @@ struct Report {
 }
 
 impl Report {
-    /// A report that the gateway makes with no controller answer.
     fn gateway(state: TaskState, reason: &str) -> Self {
         Self {
             state,
@@ -154,7 +123,6 @@ impl Report {
     }
 }
 
-/// One dispatch in the journal, by its `requestId`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Dispatch {
@@ -162,13 +130,11 @@ struct Dispatch {
     run_id: String,
     task_id: String,
     task: CobotTask,
-    /// None from the journal write until the controller's first answer.
     last: Option<Report>,
     at_seconds: u64,
 }
 
 impl Dispatch {
-    /// The controller has not ended it, as far as the journal knows.
     fn is_open(&self) -> bool {
         self.last.as_ref().is_none_or(|last| last.state.is_open())
     }
@@ -241,15 +207,12 @@ pub struct Cobots {
     incoming: Receiver<Incoming>,
     journal_path: PathBuf,
     journal: BTreeMap<String, Dispatch>,
-    /// Messages for Pantry, sent when the session is welcomed.
     outbox: Vec<Value>,
     devices_changed: bool,
     last_clock: Option<Instant>,
 }
 
 impl Cobots {
-    /// Reads `cobots.json` and the journal, and starts one connection for
-    /// each controller. A run with `--simulate` adds its `cobots` list.
     pub fn load(folder: &Path, simulated: Vec<ControllerAddress>) -> Result<Self, String> {
         let file: CobotsFile = journal::load(&folder.join("cobots.json"))?;
         let journal_path = folder.join("cobot-journal.json");
@@ -284,8 +247,6 @@ impl Cobots {
         })
     }
 
-    /// Waits a short time for each controller's hello, so that the first
-    /// hello to Pantry holds the devices.
     pub fn wait_for_devices(&mut self) {
         let started = Instant::now();
         while self.links.iter().any(|link| link.device.is_none())
@@ -300,7 +261,6 @@ impl Cobots {
         self.devices_changed = false;
     }
 
-    /// The devices that the controllers reported, for the gateway's hello.
     pub fn found_devices(&self) -> Vec<Value> {
         self.links
             .iter()
@@ -308,7 +268,6 @@ impl Cobots {
             .collect()
     }
 
-    /// True once after a controller reported a new or changed device.
     pub fn take_devices_changed(&mut self) -> bool {
         std::mem::take(&mut self.devices_changed)
     }
@@ -319,8 +278,6 @@ impl Cobots {
             .position(|link| link.address.source_key == source_key)
     }
 
-    /// Answers a message from Pantry, or None when it is not this adapter's.
-    /// `pause`, `resume` and `stop` are this adapter's only for its devices.
     pub fn handle(&mut self, message: &Value) -> Option<Result<Vec<Value>, String>> {
         match message.get("type").and_then(Value::as_str)? {
             "cobot_task" | "cobot_inquire" | "cobot_clock_read" => {}
@@ -360,7 +317,6 @@ impl Cobots {
                 if self.send(index, &status) {
                     return Ok(Vec::new());
                 }
-                // The controller is away: the journal answers, and nothing is sent.
                 let report = self
                     .journal
                     .get(&request_id)
@@ -371,8 +327,6 @@ impl Cobots {
                 Ok(vec![report.message(&request_id, &source_key, true)])
             }
             Request::CobotClockRead { request_id } => {
-                // The last clock of each controller answers; no controller
-                // is asked. With no clock there is nothing to send.
                 let clocks = self.clocks();
                 if clocks.is_empty() {
                     eprintln!("cobot_clock_read {request_id}: no controller has sent its clock");
@@ -412,8 +366,6 @@ impl Cobots {
             return Ok(vec![unknown.message(&request_id, &source_key, false)]);
         };
         if let Some(known) = self.journal.get(&request_id) {
-            // A duplicate delivery resolves to the first task. A dispatch with
-            // no controller answer yet gets that answer when it comes.
             return Ok(known
                 .last
                 .iter()
@@ -440,11 +392,9 @@ impl Cobots {
             .iter()
             .map(|last| last.message(&request_id, &source_key, false))
             .collect();
-        // The journal holds the dispatch before the controller sees it.
         self.journal.insert(request_id.clone(), dispatch);
         self.persist()?;
         if !offline {
-            // A write that fails leaves the task open; the reconnect asks status.
             let submit = DeviceOp::Submit {
                 task_id: request_id,
                 task,
@@ -454,8 +404,6 @@ impl Cobots {
         Ok(answer)
     }
 
-    /// A pause, a resume or a stop goes to the controller. Its `ack` waits
-    /// for the controller's answer.
     fn control(&mut self, request_id: String, source_key: &str, op: ControlOp) -> Vec<Value> {
         let Some(index) = self.link_of(source_key) else {
             return vec![ack(&request_id, ControlOutcome::Refused)];
@@ -482,8 +430,6 @@ impl Cobots {
             .collect()
     }
 
-    /// Asks each connected controller the state of each open task. After a
-    /// welcome, so that Pantry gets the state it may have missed.
     pub fn reopen(&mut self) {
         for index in 0..self.links.len() {
             self.ask_open(index);
@@ -508,8 +454,6 @@ impl Cobots {
         }
     }
 
-    /// Reads the controllers' events, ends the control requests that got no
-    /// answer in time, and adds the clock. Returns the messages for Pantry.
     pub fn tick(&mut self) -> Vec<Value> {
         while let Ok(incoming) = self.incoming.try_recv() {
             self.receive(incoming);
@@ -549,7 +493,6 @@ impl Cobots {
         }
     }
 
-    /// The last clock of each controller that sent one.
     fn clocks(&self) -> Vec<Value> {
         self.links
             .iter()
@@ -696,7 +639,6 @@ impl Cobots {
             } => {
                 let (state, reason) = match state.known() {
                     Some(state) => (state, reason),
-                    // The controller has no record. The task is never sent again.
                     None => (
                         TaskState::Indeterminate,
                         Some("controller_has_no_record".into()),
@@ -766,9 +708,6 @@ impl Cobots {
         }
     }
 
-    /// Records a controller's report in the journal and passes it to Pantry.
-    /// A report with a sequence that is not above the journal's goes to
-    /// Pantry as evidence of stale data, and the journal keeps its state.
     fn task_report(&mut self, task_id: &str, source_key: &str, report: Report) {
         if !is_dispatch_id(task_id) {
             eprintln!("{source_key}: a report for {task_id}, which Pantry did not send");
@@ -896,7 +835,6 @@ fn ack(request_id: &str, outcome: ControlOutcome) -> Value {
     json!({ "type": "ack", "requestId": request_id, "outcome": outcome })
 }
 
-/// The protocol's dispatch identity: `dsp_` and 24 lower-case hex digits.
 fn is_dispatch_id(text: &str) -> bool {
     text.strip_prefix("dsp_").is_some_and(|hex| {
         hex.len() == 24
@@ -906,13 +844,11 @@ fn is_dispatch_id(text: &str) -> bool {
     })
 }
 
-/// A controller's text, cut to the protocol's 120 characters.
 fn short_text(text: &str) -> String {
     let cut: String = text.chars().take(120).collect();
     if cut.is_empty() { "-".into() } else { cut }
 }
 
-/// A controller's reason as the protocol's reason code.
 fn reason_code(text: &str) -> String {
     let valid = !text.is_empty()
         && text.len() <= 40
@@ -926,7 +862,6 @@ fn reason_code(text: &str) -> String {
     }
 }
 
-/// A controller's fault code as the Devices page's fault code.
 fn fault_code(text: &str) -> String {
     let code: String = text
         .chars()

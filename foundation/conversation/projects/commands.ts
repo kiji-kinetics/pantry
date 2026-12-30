@@ -30,14 +30,10 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
-// True from the statement that accepts a command until the one that closes its
-// receipt, in the same batch. A replayed command finds the receipt closed.
 const RECEIPT_OPEN = `EXISTS (SELECT 1 FROM project_operation o
   WHERE o.organisation_id = ? AND o.actor_user_id = ? AND o.operation_id = ?
     AND o.command_digest = ? AND o.applied = 0) AND ${ACTIVE_PLACEMENT}`;
 
-// A Case that keeps a Project from being deleted: anything but a private chat,
-// which returns to the default Project instead.
 const BLOCKING_CASE = `SELECT 1 FROM case_project cp
   WHERE cp.organisation_id = p.organisation_id AND cp.project_id = p.project_id
     AND NOT EXISTS (SELECT 1 FROM portal_conversation c
@@ -143,8 +139,6 @@ export async function mutateProject(
         ...fence,
       ),
     ...prepared.effects({ sql: RECEIPT_OPEN, bindings: open }),
-    // Every member's sidebar reads the Projects it lists again, the actor's
-    // included even before they have arranged anything.
     db
       .prepare(
         `INSERT OR IGNORE INTO portal_chat_directory (organisation_id, user_id, revision)
@@ -186,8 +180,6 @@ type PreparedCommand =
   | Variant<ProjectCommandResult, "rejected">
   | Readonly<{
       kind: "prepared";
-      // The conditions under which the command is accepted, checked in the
-      // same statement that writes its receipt.
       admission: Guard;
       resultRevision: number;
       effects: (open: Guard) => D1PreparedStatement[];
@@ -247,7 +239,6 @@ async function prepareCommand(
         return rejected("project_unavailable");
       if (project.revision !== command.expectedProjectRevision)
         return rejected("project_conflict");
-      // Every reader of the Project must be able to read what it will reference.
       const members =
         project.access.kind === "personal"
           ? [{ userId: project.access.ownerUserId }]
@@ -357,8 +348,6 @@ async function prepareCommand(
       };
     }
     case "set_default_project": {
-      // The Organisation's administrators choose where unnamed work goes, and
-      // only into a shared Project they own.
       if (
         actor.organisationRole !== "owner" &&
         actor.organisationRole !== "admin"
@@ -408,7 +397,6 @@ async function prepareCommand(
   }
 }
 
-// Why a Project cannot be deleted now, if anything keeps it.
 async function readDeletionBlock(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -429,7 +417,6 @@ async function readDeletionBlock(
     .bind(organisationId, projectId)
     .first<{ designated: unknown; shared_chats: unknown; cases: unknown }>();
   if (row === null) return "project_unavailable";
-  // The default Project stays until another one replaces it.
   if (row.designated === 1) return "project_is_default";
   if (row.shared_chats === 1) return "project_contains_shared_chats";
   if (row.cases === 1) return "project_contains_cases";

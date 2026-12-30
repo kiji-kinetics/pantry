@@ -2,10 +2,6 @@ import { DRINK_OPTION_NAMES, ITEMS, type DemoItem } from "../catalogue";
 import { HOUR, MINUTE, startOfLocalDay } from "../clock";
 import { numbers, type Numbers } from "./random";
 
-/*
- * The orders of the demo shop. The orders of a day come from its date alone,
- * so each read of a day gives the same orders, and a past day never changes.
- */
 export type SaleLine = Readonly<{
   item: DemoItem;
   quantity: number;
@@ -22,9 +18,7 @@ export type Sale = Readonly<{
   amountMinor: number;
 }>;
 
-/** The orders of each hour from 7:00 on a weekday. */
 const WEEKDAY = [3, 8, 10, 7, 6, 11, 10, 7, 8, 6, 7, 4];
-/** A weekend starts slow and is busy at tea time. */
 const WEEKEND = [1, 4, 7, 10, 12, 13, 12, 15, 17, 14, 9, 4];
 const OPENS = 7;
 
@@ -74,14 +68,12 @@ function linesOf(random: Numbers): readonly SaleLine[] {
 
 const days = new Map<number, readonly Sale[]>();
 
-/** Every order of the local day that starts at `dayStart`, oldest first. */
 export function salesOfDay(dayStart: number): readonly Sale[] {
   const known = days.get(dayStart);
   if (known !== undefined) return known;
   const weekday = new Date(dayStart).getDay();
   const weekend = weekday === 0 || weekday === 6;
   const random = numbers("orders", Math.round(dayStart / HOUR));
-  // Some weeks sell more than others; today runs a little ahead of them.
   const today = dayStart === startOfLocalDay(Date.now());
   const pace = today ? 1.06 : 0.9 + random.next() * 0.18;
   const sales: Sale[] = [];
@@ -115,7 +107,6 @@ export function salesOfDay(dayStart: number): readonly Sale[] {
   return sorted;
 }
 
-/** The code that the counter calls, such as `C-104`. */
 export function pickupCode(index: number): string {
   const letter = CODE_LETTERS[index % CODE_LETTERS.length] ?? "A";
   return `${letter}-${String(101 + ((index * 37) % 899))}`;

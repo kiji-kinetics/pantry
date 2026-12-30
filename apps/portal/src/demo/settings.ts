@@ -14,8 +14,6 @@ import { demoText } from "./language";
 import { DEMO_BAKER, DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
-/* The Settings pages of the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -94,7 +92,6 @@ function billing(): BillingView {
   };
 }
 
-/** The included amount of the month, with a part used. */
 const AI_BALANCE: AiBalanceView = {
   balance: {
     state: "ready",
@@ -112,7 +109,6 @@ const AI_BALANCE: AiBalanceView = {
   },
 };
 
-/** A usual month: most answers in the chat, and the mail of the shop. */
 function aiUse(month: unknown): AiUseView {
   const now = new Date();
   const first = (offset: number): string =>
@@ -257,7 +253,6 @@ function terminalOperations(): object {
   };
 }
 
-/** Two outside apps that read the demo shop. */
 function connectedApps(): OutsideAppsView {
   const now = Date.now();
   const read = (en: string, ja: string, hoursAgo: number) => ({

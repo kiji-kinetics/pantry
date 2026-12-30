@@ -26,7 +26,6 @@ import {
   YEN,
 } from "./scope";
 
-/** Ten years of months, as the law keeps books. */
 const ARCHIVE_MONTHS = 120;
 const ENTRIES = 20;
 const SUPPLIERS = 60;
@@ -36,7 +35,6 @@ function isoOf(time: string): string {
   return isoTime(Date.parse(time));
 }
 
-/** The months of the archive of the books and the answer of the owner. */
 export const booksArchiveRead = defineRead({
   id: "books_archive.read",
   title: { en: "Archive of the books", ja: "帳簿のアーカイブ" },
@@ -100,7 +98,6 @@ export const booksArchiveRead = defineRead({
   },
 });
 
-/** The facts of one document of the books, without its file. */
 export const booksDocumentRead = defineRead({
   id: "books_document.read",
   title: { en: "One document of the books", ja: "帳簿の書類" },
@@ -169,7 +166,6 @@ const OPEN_BILLS = Type.Object({
   oldestOn: orNull(ISO_DAY),
 });
 
-/** The suppliers of the bills, and what the shop owes to each one. */
 export const billSuppliersRead = defineRead({
   id: "bill_suppliers.read",
   title: { en: "What we owe to suppliers", ja: "仕入先への未払い" },

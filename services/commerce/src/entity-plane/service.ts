@@ -717,8 +717,6 @@ export class EntityPlaneService {
           throw new Error(`Preset list is unavailable: ${list.listId}`);
         const stored = parseCommerceList(JSON.parse(existing.definitionJson));
         if (sameJson(stored, list)) continue;
-        // A shop that published the previous revision of the preset gets the
-        // next one, if it only adds optional attributes.
         if (!isOptionalAttributeAddition(stored, list))
           throw new Error(`Preset list mismatch: ${list.listId}`);
         const upgraded = this.#executeMutation(
@@ -793,11 +791,6 @@ function presetCommandRequest(
   };
 }
 
-/**
- * The next revision of a list keeps the identity, the membership and each
- * attribute of the stored one, and adds only optional attributes. An entry of
- * the stored revision is then also valid under the next.
- */
 function isOptionalAttributeAddition(
   stored: ReturnType<typeof parseCommerceList>,
   next: ReturnType<typeof parseCommerceList>,

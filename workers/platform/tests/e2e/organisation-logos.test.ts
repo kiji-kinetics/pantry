@@ -16,11 +16,6 @@ declare module "vitest" {
   }
 }
 
-// Portal round 9. An owner uploads a logo for the organisation and for its
-// workspace; every member's session names the logo, and a member reads the
-// image. A viewer cannot change a logo, an SVG or a large image is refused,
-// a replaced logo leaves one stored image, and a removed logo brings the
-// colour tile back.
 it(
   "keeps an owner's logos for the organisation and its workspace",
   logoJourney,
@@ -37,13 +32,11 @@ async function logoJourney(context: TestContext): Promise<void> {
   await addOrganisationMember(organisationId, viewer, "viewer");
   const base = `/v1/control/organisations/${organisationId}`;
 
-  // Before any upload, both tiles are colour tiles.
   const before = await sessionLogos(viewer.session, organisationId);
   expect(before).toEqual({ organisation: null, workspaces: [null] });
   const workspaceId = before.workspaceIds[0];
   if (workspaceId === undefined) throw new Error("The workspace is missing");
 
-  // The owner uploads the organisation's logo.
   const first = png(1);
   const firstDigest = await sha256Hex(first);
   const uploaded = await upload(
@@ -56,7 +49,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   expect(uploaded.status, uploaded.text).toBe(200);
   expect(uploaded.body).toEqual({ ok: true, logo: firstDigest });
 
-  // The same request again gives the same answer and stores nothing new.
   const repeated = await upload(
     owner.session,
     `${base}/logo`,
@@ -66,7 +58,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   );
   expect(repeated.body).toEqual(uploaded.body);
 
-  // The viewer's session names it, and the viewer reads the image.
   const afterUpload = await sessionLogos(viewer.session, organisationId);
   expect(afterUpload.organisation).toBe(firstDigest);
   const image = await read(viewer.session, `${base}/logo?v=${firstDigest}`);
@@ -76,9 +67,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   expect(image.noSniff).toBe("nosniff");
   expect(await sha256Hex(image.bytes)).toBe(firstDigest);
 
-  // Refused: only the owner changes a logo, as only the owner renames the
-  // organisation. An admin and a viewer are refused, and the logo stays.
-  // The owner check answers 404, as for a rename, and so says nothing more.
   const adminUpload = await upload(
     admin.session,
     `${base}/logo`,
@@ -105,7 +93,6 @@ async function logoJourney(context: TestContext): Promise<void> {
     firstDigest,
   );
 
-  // Refused: an SVG, which can carry script, and an image over 1 MB.
   const svg = new TextEncoder().encode(
     '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
   );
@@ -128,7 +115,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   );
   expect(largeUpload.status).toBe(422);
 
-  // The owner gives the workspace its own logo.
   const workspaceImage = png(4);
   const workspaceDigest = await sha256Hex(workspaceImage);
   const workspaceUpload = await upload(
@@ -145,8 +131,6 @@ async function logoJourney(context: TestContext): Promise<void> {
     workspaces: [workspaceDigest],
   });
 
-  // A new organisation logo replaces the first: its old address is gone,
-  // and one image stays in storage.
   const second = png(5);
   const secondDigest = await sha256Hex(second);
   const replaced = await upload(
@@ -168,8 +152,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   expect(secondImage.cacheControl).toBe("private, no-cache");
   expect(await sha256Hex(secondImage.bytes)).toBe(secondDigest);
 
-  // The owner removes the organisation logo: the colour tile comes back,
-  // and the workspace keeps its own logo.
   const removed = await remove(owner.session, `${base}/logo`, "remove");
   expect(removed.status, removed.text).toBe(200);
   expect(removed.body).toEqual({ ok: true, logo: null });
@@ -206,7 +188,6 @@ async function logoJourney(context: TestContext): Promise<void> {
   };
 }
 
-/** A small, valid PNG whose last pixel byte is `seed`. */
 function png(seed: number): Uint8Array {
   const bytes = Uint8Array.from(
     atob(
@@ -214,7 +195,6 @@ function png(seed: number): Uint8Array {
     ),
     (character) => character.charCodeAt(0),
   );
-  // The bytes after the IEND chunk change the digest and not the image.
   return Uint8Array.from([...bytes, seed]);
 }
 
@@ -290,7 +270,6 @@ async function read(
   };
 }
 
-/** The logo digests that the person's session gives for the organisation. */
 async function sessionLogos(
   session: IssuedControlSession,
   organisationId: string,
@@ -323,7 +302,6 @@ async function sessionLogos(
     ),
     workspaceIds: workspaces.map((workspace) => String(workspace.workspaceId)),
   };
-  // `toEqual` compares the logos only.
   Object.defineProperty(result, "workspaceIds", { enumerable: false });
   return result;
 }

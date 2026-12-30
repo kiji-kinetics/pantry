@@ -6,14 +6,6 @@ import {
 } from "@kiji-kinetics/control/worker/http";
 import { readShopHoursView } from "../../data/shop-hours";
 
-/**
- * The opening hours of the shop (Plan 102):
- *
- *   GET  …/shop-hours   the week and the special days (viewer)
- *
- * The operation `shop_hours.change` changes them (FND-12).
- */
-
 export type ShopHoursControlRoute = Readonly<{
   kind: "shopHours";
   organisationIdRaw: string;

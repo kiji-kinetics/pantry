@@ -45,12 +45,6 @@ export type HealthBody = {
 
 export const EVENT_QUEUE_RETRY_DELAY_SECONDS = 30;
 
-/**
- * The published instructions and skills one resolved automation runs. A
- * resolution that no longer reads back — an installation archived between
- * resolution and dispatch, or a skill revision that has gone — runs the
- * platform harness rules alone rather than a partial instruction set.
- */
 export async function pinnedAgentForAutomation(
   scope: OrganisationExecutionScope,
   requestId: RequestId,
@@ -70,8 +64,6 @@ export async function pinnedAgentForAutomation(
     scope.organisationId,
     automation.binding.installationId,
     automation.skillRefs,
-    // A new automation run adopts whatever the installation currently points
-    // at; the pin it records afterwards is what later turns hold to.
     null,
   );
   if (profile.ok) {
@@ -86,11 +78,6 @@ export async function pinnedAgentForAutomation(
   return null;
 }
 
-/**
- * Composes an operator-configured trigger instruction body onto the derived
- * event facts (plan 30). The typed facts always lead; a NULL body preserves
- * the derived objective exactly.
- */
 export function composeTriggerInstruction(
   derived: string,
   instructionBody: string | null,
@@ -151,11 +138,6 @@ export async function handleCommerceOutboxReconcileQueueMessage(
   }
 }
 
-/**
- * A day that the shop closed (Plan 110 phase 2). Books posts it, or makes a
- * row that waits; an engine that does not answer makes the queue retry it,
- * and after the last retry the message goes to the dead-letter queue.
- */
 export async function handleBooksDayCloseQueueMessage(
   message: Message<unknown>,
   env: Env,

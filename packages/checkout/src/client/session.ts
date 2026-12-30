@@ -7,19 +7,14 @@ import {
 } from "../shared/protocol.ts";
 import { openFrame } from "../shared/transport.ts";
 
-/** How long the page waits for the first message of the frame. */
 const FIRST_MESSAGE_MS = 15_000;
-/** A document of the frame that does not answer by then is not ours. */
 const AWAY_MS = 3_000;
 
-/** What the page does with the frame's messages. */
 export type SessionHandlers = Readonly<{
   onSize(height: number): void;
   onStatus(status: CheckoutStatus): void;
   onClose(): void;
-  /** The frame shows a page that is not ours, or nothing. */
   onAway?(away: boolean): void;
-  /** The messages of a headless frame. */
   onHeadless?(
     message: Extract<FrameMessage, { type: "methods" | "next_step" | "error" }>,
   ): void;
@@ -30,7 +25,6 @@ export type FrameSession = Readonly<{
   stop(): void;
 }>;
 
-/** Makes the frame element. */
 export function createFrame(address: string, title: string): HTMLIFrameElement {
   const frame = document.createElement("iframe");
   frame.title = title;
@@ -41,16 +35,11 @@ export function createFrame(address: string, title: string): HTMLIFrameElement {
   return frame;
 }
 
-/**
- * Gives the frame the checkout to show. A provider can send the buyer back in
- * the frame, and each new document of it gets the same checkout.
- */
 export function runSession(
   frame: HTMLIFrameElement,
   open: OpenMessage,
   handlers: SessionHandlers,
 ): FrameSession {
-  /** Commands that wait for a document of the frame. */
   const waiting: PageCommand[] = [];
   let ready = false;
   let stopped = false;
@@ -67,9 +56,6 @@ export function runSession(
     clearTimeout(awayTimer);
     page.close();
   };
-  // The frame never answers when its origin is out of reach, or when its
-  // policy does not name this page. A frame that answers later must not take
-  // a payment that nobody waits for.
   const firstMessage = setTimeout(() => {
     stop();
     frame.remove();

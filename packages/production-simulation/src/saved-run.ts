@@ -30,26 +30,15 @@ import type { RunState, StoredRunState } from "./state.ts";
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
-/**
- * The persistent-run format. The document carries logical state and an index;
- * recordings and checkpoints are separate immutable artifacts it references,
- * so no save embeds a trajectory prefix again.
- */
-
 export const RUN_DOCUMENT_SCHEMA_VERSION = 1;
 export const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024;
 export const MAX_ARTIFACT_BYTES = 16 * 1024 * 1024;
 export const MAX_ARTIFACTS = 512;
 export const MAX_REFERENCED_BYTES = 512 * 1024 * 1024;
 
-/** What an artifact is for. Only checkpoints can make a run resumable. */
 export type ArtifactRole =
   "recording-segment" | "cell-checkpoint" | "native-request";
 
-/**
- * A digest is an integrity check, never an access grant: reads go through a
- * referring snapshot and its contributing-source checks.
- */
 export type ArtifactEntry = Readonly<{
   role: ArtifactRole;
   digest: Sha256Hex;
@@ -58,11 +47,6 @@ export type ArtifactEntry = Readonly<{
   binding: Readonly<{ cell: CellId; attempt: AttemptId | null }> | null;
 }>;
 
-/**
- * A resumable document holds everything a compatible host needs to continue.
- * Its state keeps the stored shape: an opened document is the document that
- * was hashed, and it can be sent again. `runFromStored` gives the run.
- */
 export type RunDocument = Readonly<{
   schemaVersion: typeof RUN_DOCUMENT_SCHEMA_VERSION;
   snapshot: SnapshotId;
@@ -86,11 +70,6 @@ export type ArtifactIndexProblem =
   | Readonly<{ code: "conflicting_entry"; digest: Sha256Hex }>
   | Readonly<{ code: "missing_checkpoint"; cell: CellId; digest: Sha256Hex }>;
 
-/**
- * Checks declared sizes before any artifact is loaded, and that every cell
- * checkpoint a resumable state names is indexed. Bytes shared by several
- * entries count once. A failure leaves the previous complete save in place.
- */
 export function checkArtifactIndex(
   document: RunDocument,
 ): Result<number, readonly ArtifactIndexProblem[]> {
@@ -147,17 +126,12 @@ export function checkArtifactIndex(
 
 export type ResumableDocument = Variant<RunDocument, "resumable">;
 
-// A snapshot is named by its own content, so equal saves are one snapshot.
 async function contentIdentity(content: unknown): Promise<SnapshotId> {
   const identity = parseId("snapshot", await sha256Hex(canonicalJson(content)));
   if (!identity.ok) throw new Error("A digest names a snapshot");
   return identity.value;
 }
 
-/**
- * The document a host publishes to make a run resumable. Saving the same
- * state with the same artifacts and bundle yields the same snapshot.
- */
 export function resumableDocument(
   state: RunState,
   bundle: ExecutionBundle,
@@ -166,7 +140,6 @@ export function resumableDocument(
   return storedDocument(storedRun(state), bundle, artifacts);
 }
 
-/** The document of a run state that is already in the stored shape. */
 export async function storedDocument(
   state: StoredRunState,
   bundle: ExecutionBundle,
@@ -196,11 +169,6 @@ export type OpenProblem =
       problems: readonly ArtifactIndexProblem[];
     }>;
 
-/**
- * Admits a saved document for continuation in this host from its saved
- * checkpoints. Beyond {@link openSaved}, its bundle must be one this host has
- * approved: only the build that wrote a checkpoint restores it.
- */
 export async function openResumable(
   raw: unknown,
   backend: ExecutionBackend,
@@ -214,15 +182,6 @@ export async function openResumable(
   return document;
 }
 
-/**
- * Reads a saved document, whichever build wrote it. Its snapshot identity
- * must match its content, its artifact index must be complete, and its
- * pinned scenario must still admit to the digest it was pinned at. A host of
- * another build reads the inputs of the run from it (`replay.ts`).
- *
- * A matching digest checks integrity. Structural and relationship checks
- * establish that the document is valid input; the digest grants no authority.
- */
 export async function openSaved(
   raw: unknown,
 ): Promise<Result<ResumableDocument, OpenProblem>> {
@@ -267,7 +226,6 @@ export async function openSaved(
     const run = readState(r.state, admitted.value);
     validateState(run);
     const state = storedRun(run);
-    // Every resumable run pins its engine, including declared-only recipes.
     d.requireValue(state.identity.bundle === bundle.id);
     document = {
       schemaVersion: RUN_DOCUMENT_SCHEMA_VERSION,

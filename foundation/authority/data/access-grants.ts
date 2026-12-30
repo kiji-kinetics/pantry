@@ -734,7 +734,6 @@ export function parseAccessGrantTarget(
   return invalidTarget("target.kind");
 }
 
-/** A commerce part of a grant target, as a target error of this parser. */
 function commerceTarget<T>(
   parsed: CommerceGrantTargetParse<T>,
 ): Result<T, AccessGrantParseError> {
@@ -911,10 +910,8 @@ function storeFailure(error: unknown): Result<never, AccessGrantDataError> {
   };
 }
 
-/** A condition that a grant insert checks, and its values. */
 type GrantGuard = Readonly<{ condition: string; bindings: readonly unknown[] }>;
 
-/** The values of an active grant at its first revision, as stored JSON. */
 type FirstGrantRevision = Readonly<{
   organisationId: string;
   grantId: string;
@@ -924,7 +921,6 @@ type FirstGrantRevision = Readonly<{
   changedAt: number;
 }>;
 
-/** Adds an active grant at its first revision while the guard holds. */
 export function prepareGuardedFirstGrant(
   db: Pick<OrganisationDatabase, "prepare">,
   input: FirstGrantRevision & Readonly<{ guard: GrantGuard }>,
@@ -947,12 +943,6 @@ export function prepareGuardedFirstGrant(
     );
 }
 
-/**
- * Adds the context grant of a support binding while the placement is active
- * and `bindingIsCurrent` holds: a condition on the binding table that its
- * owner writes. A grant that exists stays. With `precedingWrite`, it also
- * needs a change by the statement before it.
- */
 export function prepareSupportBindingContextGrant(
   db: Pick<OrganisationDatabase, "prepare">,
   input: FirstGrantRevision &

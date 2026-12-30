@@ -19,7 +19,6 @@ import type {
 } from "@kiji-kinetics/authority/policy/information-flow/types";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The member that a view is for, with what is needed to judge a reader. */
 export type MemberViewer = Readonly<{
   env: Env;
   organisationId: OrganisationId;
@@ -28,16 +27,6 @@ export type MemberViewer = Readonly<{
   authority: Variant<RequestAuthority, "control">;
 }>;
 
-/**
- * Whether a member sees content under `label` in the Portal (Plan 27C). The
- * Portal shows a member every record of their Organisation except a record
- * from a private source: another person's own input, a Portal chat that they
- * cannot open, or a private Slack conversation that they are not in. A
- * policy is private only when each of its readers is private, so one reader
- * of the whole Organisation opens it. A record for some roles only, such as
- * the books, is private too: its role readers open it only for a member with
- * one of those roles. The label shows when each policy does.
- */
 export async function memberMaySee(
   viewer: MemberViewer,
   label: FlowLabel,
@@ -79,9 +68,6 @@ async function readerIsOpen(
   reader: FlowAudience,
 ): Promise<boolean> {
   switch (reader.kind) {
-    // A role, a Case, a schedule, a mailbox and a WhatsApp line belong to
-    // the whole Organisation. A Project groups work and hides none of it.
-    // `memberMaySee` judges the role of a record for some roles only.
     case "organisation_role":
     case "case":
     case "workflow":
@@ -108,11 +94,6 @@ async function readerIsOpen(
   }
 }
 
-/**
- * Whether the member may read a Slack conversation: a public channel of the
- * workspace, or a private one that their linked Slack user is in now. A
- * conversation whose members Pantry cannot read stays hidden.
- */
 async function slackConversationIsOpen(
   viewer: MemberViewer,
   reader: Variant<FlowAudience, "conversation">,

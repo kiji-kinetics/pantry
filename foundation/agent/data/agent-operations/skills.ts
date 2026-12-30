@@ -120,11 +120,6 @@ export async function publishSkillRevision(
   );
 }
 
-/**
- * Confirms every attached skill revision exists under this organisation. A definition
- * revision names exact skill revisions, so an unpublished skill or a revision
- * that was never authored must fail before the revision is written.
- */
 export async function requirePublishedSkillRefs(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

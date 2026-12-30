@@ -1,8 +1,3 @@
-// The statements that revoke a stored secret or a credential reference. The
-// Vault owns the tables `vault_secret` and `credential_ref`. Another module
-// puts one of these statements into its own batch, so that its change and the
-// revocation happen together.
-
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -10,10 +5,8 @@ import type {
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/** A condition that the statement joins with AND, and its values. */
 export type Guard = Readonly<{ sql: string; bindings: readonly unknown[] }>;
 
-/** Marks the secret of a handle as revoked. A revoked secret keeps its time. */
 export function prepareVaultSecretRevocation(
   db: Database,
   input: Readonly<{ organisationId: string; handle: string; now: number }>,
@@ -26,7 +19,6 @@ export function prepareVaultSecretRevocation(
     .bind(input.now, input.organisationId, input.handle);
 }
 
-/** Marks the secret of a handle as revoked while the guard holds. */
 export function prepareGuardedVaultSecretRevocation(
   db: Database,
   input: Readonly<{
@@ -48,10 +40,6 @@ export function prepareGuardedVaultSecretRevocation(
     );
 }
 
-/**
- * Revokes each live secret of an archived Organisation, apart from the
- * shared handles (a JSON array), while the guard holds.
- */
 export function prepareArchivedOrganisationSecretsRevocation(
   db: Database,
   input: Readonly<{
@@ -75,7 +63,6 @@ export function prepareArchivedOrganisationSecretsRevocation(
     );
 }
 
-/** Revokes the secrets of the superseded generations of a connection. */
 export function prepareSupersededGenerationSecretsRevocation(
   db: Database,
   input: Readonly<{
@@ -104,7 +91,6 @@ export function prepareSupersededGenerationSecretsRevocation(
     );
 }
 
-/** Marks the live credential reference of a handle as revoked. */
 export function prepareCredentialRefRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; handle: string }>,
@@ -117,7 +103,6 @@ export function prepareCredentialRefRevocation(
     .bind(input.now, input.organisationId, input.handle);
 }
 
-/** Marks the live credential reference of a handle as revoked while the guard holds. */
 export function prepareGuardedCredentialRefRevocation(
   db: Database,
   input: Readonly<{
@@ -139,7 +124,6 @@ export function prepareGuardedCredentialRefRevocation(
     );
 }
 
-/** Revokes each live credential reference of an archived Organisation while the guard holds. */
 export function prepareArchivedOrganisationCredentialRefsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; guard: Guard }>,
@@ -152,10 +136,6 @@ export function prepareArchivedOrganisationCredentialRefsRevocation(
     .bind(input.now, input.organisationId, ...input.guard.bindings);
 }
 
-/**
- * Revokes the token of the surface installation of an account when a repeat
- * install replaces it with another token, while the guard holds.
- */
 export function prepareReplacedSurfaceTokenRevocation(
   db: Database,
   input: Readonly<{

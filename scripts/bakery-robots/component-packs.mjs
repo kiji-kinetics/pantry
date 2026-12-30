@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-// Plan 107 Phase 5 (D18): the pinned manifest of the curated component packs.
-//
-// crates/bakery-native/component-packs.json is compiled into the engine, and
-// its SHA-256 is the engine's compile-time pin of every model input. A
-// composed workcell names its parts by pack id and pack digest, and the
-// engine accepts no other part. The list of the baked scenes (assets.json)
-// is one pack, so the model hash of each baked cell stays the same.
-//
-// This script holds the curated list: which files make a pack, and the
-// parameters that the composition reads. It writes:
-//
-// - crates/bakery-native/component-packs.json (each file with its SHA-256,
-//   each pack with its digest);
-// - packages/bakery-model/src/bakery-component-packs.ts (the pack ids and
-//   digests for the TypeScript layout contract, and the display geometry of
-//   each part in the part's own frame, read from the setup files of the
-//   baked scenes: `workcellPresentation` places a scene from it).
-//
-//   node scripts/bakery-robots/component-packs.mjs --write   write both files
-//   node scripts/bakery-robots/component-packs.mjs --check   fail on a difference
-//   ... --root <directory>                                   another checkout
-//
-// --check needs no model file to prove that the two written files agree
-// and that each pack digest is the digest of its list. When the model
-// folders are present (after `repo-binaries.mjs fetch`), it also proves
-// that each file has the recorded SHA-256.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -41,7 +15,6 @@ const SCHEMA = "component_packs.v1";
 const ROBOTS = "assets/bakery-robots";
 const MODELS = "assets/bakery-mujoco";
 const SCENES = `${MODELS}/fr10-workcell/native`;
-/** The baked scenes that give the geometry of each part, with their poses. */
 const PART_SOURCES = {
   parts: `${SCENES}/fairino-fr10/combined-nominal.json`,
   ur5eGripper: `${SCENES}/universal-robots-ur5e/combined-nominal.json`,
@@ -51,7 +24,6 @@ const PART_SOURCES = {
   doorAngle: (100 * Math.PI) / 180,
 };
 
-/** The arms: the body that carries the tool flange, and the flange offset. */
 const ROBOT_FLANGES = [
   ["fairino-fr10", "fairino-fr10__flange", [0, 0, 0]],
   ["fairino-fr5", "fairino-fr5__flange", [0, 0, 0]],
@@ -67,7 +39,6 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** JSON with sorted keys: the text that a pack digest covers. */
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value !== null && typeof value === "object")
@@ -89,7 +60,6 @@ function packDigest(pack) {
   );
 }
 
-/** The collision meshes that a robot model names, as repository paths. */
 function collisionMeshes(root, model) {
   const text = readFileSync(join(root, model), "utf8");
   const meshes = new Set();
@@ -102,7 +72,6 @@ function collisionMeshes(root, model) {
   return [...meshes];
 }
 
-/** The curated packs: id, kind, files and parameters. */
 function curated(root) {
   const packs = [
     {
@@ -188,7 +157,6 @@ function curated(root) {
   return packs;
 }
 
-/** The manifest from the model files on disk. */
 function build(root) {
   return {
     schema: SCHEMA,
@@ -207,7 +175,6 @@ function build(root) {
   };
 }
 
-/** JSON in the layout that Prettier keeps: a short list on one line. */
 function pretty(value, indent, used) {
   const pad = " ".repeat(indent);
   if (Array.isArray(value)) {
@@ -227,7 +194,6 @@ function pretty(value, indent, used) {
     return `{\n${keys
       .map((key) => {
         const head = `${pad}  ${JSON.stringify(key)}: `;
-        // One more column for the comma that follows the value.
         return `${head}${pretty(value[key], indent + 2, head.length + 1)}`;
       })
       .join(",\n")}\n${pad}}`;
@@ -239,11 +205,6 @@ function manifestText(manifest) {
   return `${pretty(manifest, 0, 0)}\n`;
 }
 
-/**
- * The display geometry of each part in the part's own frame, from the setup
- * files of the baked scenes (the engine reports the same geometry for a
- * composed workcell).
- */
 function partGeometry(root) {
   const setup = (path) =>
     JSON.parse(readFileSync(join(root, path), "utf8")).geometry;
@@ -257,7 +218,6 @@ function partGeometry(root) {
     .map(Number);
   const half = Math.SQRT1_2;
   const ovenPose = [...PART_SOURCES.oven, half, 0, 0, -half];
-  // The hinge turns about the oven's −z axis.
   const doorPose = composePose(ovenPose, [
     ...hinge,
     ...yawQuat(-PART_SOURCES.doorAngle),
@@ -303,10 +263,6 @@ function partGeometry(root) {
   return { ...parts, doorHinge: hinge, grippers };
 }
 
-/**
- * The TypeScript contract: the pack ids and digests, the display model of
- * a pack that has one, and the part geometry, in the repository's style.
- */
 async function contractText(root, manifest) {
   const signed = JSON.parse(
     readFileSync(join(root, `${SCENES}/assets.json`), "utf8"),
@@ -379,8 +335,6 @@ async function check(root) {
       if (!paths.includes(path)) problems.push(`${pack.id} lacks ${path}.`);
     for (const { path, sha256: recorded } of pack.files) {
       const file = join(root, path);
-      // The model folders are not in git; a checkout without them proves
-      // the lists only.
       if (existsSync(file) && sha256(readFileSync(file)) !== recorded)
         problems.push(`${path} changed: ${pack.id} records another SHA-256.`);
     }
@@ -390,9 +344,6 @@ async function check(root) {
   const contract = existsSync(join(root, CONTRACT))
     ? readFileSync(join(root, CONTRACT), "utf8")
     : "";
-  // The model folders give the part geometry and the display model of a
-  // pack; a checkout without them proves that the contract names the
-  // digest of each pack.
   if (existsSync(join(root, ROBOTS, "robots.json"))) {
     if (manifestText(build(root)) !== text)
       problems.push(`${MANIFEST} differs from the model files.`);

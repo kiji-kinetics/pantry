@@ -80,7 +80,6 @@ async function filesCaseInDefaultProject(): Promise<void> {
     policyVersion: 1,
     receivedAt: 1_000,
   };
-  // An Organisation with no default Project admits nothing and opens no Case.
   await expect(
     admitWhatsAppSupportCase(environment, admission),
   ).resolves.toEqual({

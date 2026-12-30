@@ -1,8 +1,3 @@
-// Discounts (Plan 76A step 7). A discount takes an amount or a percentage
-// off chosen products or off the order, by code or automatically. Checkout
-// spreads each discount over the lines in whole minor units and computes tax
-// on the discounted amounts. A code use is held by the checkout and counted
-// when the order is placed.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import type { CommerceShippingCountry } from "./international-addresses.ts";
 import { parseCreateCommerceDiscountV1 as parseCreateCommerceDiscountV1Record, parseDeactivateCommerceDiscountV1 as parseDeactivateCommerceDiscountV1Record, parseCommerceDiscountV1 as parseCommerceDiscountV1Record, parseCommerceDiscountsV1 as parseCommerceDiscountsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-discounts";
@@ -21,7 +16,6 @@ export type CommerceDiscountRuleV1 =
       value: CommerceDiscountValueV1;
       productIds: readonly string[];
     }>
-  /** The shop pays the carrier for an order that ships to these countries. */
   | Readonly<{
       kind: "free_shipping";
       countryCodes: readonly CommerceShippingCountry[];
@@ -32,11 +26,9 @@ export type CommerceDiscountMethodV1 =
   | Readonly<{ kind: "automatic" }>;
 
 export type CommerceDiscountConditionsV1 = Readonly<{
-  /** The subtotal before any discount must reach this amount. */
   minimumSubtotal: Money | null;
   startsAt: CommerceEngineTimestamp;
   endsAt: CommerceEngineTimestamp | null;
-  /** Uses across every buyer, counting checkouts that hold one. */
   usageLimit: number | null;
   oncePerCustomer: boolean;
 }>;
@@ -49,7 +41,6 @@ export type CommerceDiscountV1 = Readonly<{
   rule: CommerceDiscountRuleV1;
   conditions: CommerceDiscountConditionsV1;
   status: "active" | "inactive";
-  /** Placed orders that used the discount. */
   redeemed: number;
   occurredAt: CommerceEngineTimestamp;
 }>;
@@ -61,7 +52,6 @@ type DiscountCommandBase = Readonly<{
   discountId: string;
 }>;
 
-/** A discount is published as created; a published discount cannot change. */
 export type CreateCommerceDiscountV1 = DiscountCommandBase &
   Readonly<{
     schemaVersion: "commerce.create-discount.v1";

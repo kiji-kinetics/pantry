@@ -3,11 +3,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 
 import { defineCafeTool } from "./order-queue";
 
-/**
- * Order ahead (Plan 104): a buyer chooses a pickup time on the order page.
- * The agent reads the settings and the orders that wait. It changes them
- * with the operations `order_ahead.set` and `order_ahead.pause` (FND-12).
- */
 export const orderAheadRead = defineCafeTool({
   name: "order_ahead_read",
   description:

@@ -61,7 +61,6 @@ const EMPTY_REQUIREMENTS_DIGEST =
   "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
 
 type DurableExecution = {
-  /** `null` for a record that predates the stored deadline. */
   readonly executionDeadlineAt: number | null;
   readonly identity: {
     readonly executionId: string;
@@ -108,9 +107,6 @@ async function beginCodeModeExecution(
     reserve.executionId,
   );
   if (existing.kind === "found") {
-    // The identity of an execution outlives a runtime generation. Its lease
-    // does not: the execution runs only under the lease of this generation,
-    // and a recovery binds that lease at each owner before the task resumes.
     if (
       existing.execution.identity.leaseId !== reserve.leaseId ||
       existing.execution.executionDeadlineAt === null
@@ -122,10 +118,7 @@ async function beginCodeModeExecution(
     return {
       executionId: reserve.executionId,
       leaseId: reserve.leaseId,
-      // The deadline of the first admission, not of this call.
       executionDeadlineAt: existing.execution.executionDeadlineAt,
-      // The digest covers the program, the catalog, and the policy. A
-      // difference means that this runtime offers another tool contract.
       runnable:
         existing.execution.identity.admissionDigest === reserve.admissionDigest,
     };
@@ -228,8 +221,6 @@ async function claimCodeModeCapability(
   await requireChatHarnessAccess(authority);
   requireLiveHarnessLease(authority);
   const execution = requireAdmittedExecution(authority.storage.sql, lease);
-  // A frozen admission stops new capability dispatch. Completion and
-  // settlement of calls that are already admitted do not pass through here.
   if (!(await codeModePlatformGovernor(authority.env).isAdmissionOpen()))
     throw new CodeModeAdmissionFrozenError();
   const organisation = await requireCodeModeOrganisation(authority);
@@ -334,7 +325,6 @@ async function settleCodeModeExecution(
     authority,
     execution,
   );
-  // No Code Mode operation allocates a workspace executor since Plan 92.
   const workspaceExecutorUsage: WorkspaceExecutorUsage = { kind: "unused" };
   const aggregateOutcome = outcome;
   const actualCostMicros = CODE_MODE_ENGINE_RESERVED_COST_MICROS;
@@ -429,9 +419,6 @@ async function buildReserveInput(
       catalogDigest: authority.catalogDigest,
     }),
   );
-  // The execution is the accepted Code Mode call of a turn. A later runtime
-  // generation resumes the same execution, so the generation is not part of
-  // its identity.
   const executionMaterial = JSON.stringify({
     organisationId: authority.organisationId,
     sessionId,
@@ -469,8 +456,6 @@ async function buildReserveInput(
     policyDigest,
     catalogDigest: authority.catalogDigest,
     routerRevision: route.routerRevision,
-    // The sandbox build. An execution that another build admitted has another
-    // admission digest, and does not resume here.
     runtimeRevision: route.placement.adapterRevision,
     priceBookRevision: CODE_MODE_PRICE_BOOK_REVISION_V2,
     placement: route.placement,
@@ -480,8 +465,6 @@ async function buildReserveInput(
       WORKSPACE_EXECUTOR_RESERVED_COST_MICROS,
     customerDisposition: "included_interactive" as const,
   };
-  // The governor retains the first deadline; retry identity binds the program and authority.
-  // The digest excludes the lease, so every generation of the execution agrees on it.
   const admissionDigest = await sha256Hex(JSON.stringify(immutable));
   return {
     requestId: newRequestId(),
@@ -621,11 +604,6 @@ function currentExecutionWorkspaceReceipt(
   return execution.workspaceRevisionReceipt ?? currentWorkspaceReceipt(current);
 }
 
-/**
- * The deadline that admission set for an execution. Work that its script asks
- * for ends by it: the exchange stops the script there. A resumed execution
- * keeps the deadline of its first admission.
- */
 export function admittedExecutionDeadline(
   sql: SqlStorage,
   lease: HarnessCodeModeExecutionLease,
@@ -666,7 +644,6 @@ function readAdmittedExecution(
   }
   const projection = parseCodeModeExecutionProjection(stateProjection);
   if (projection === null) return { kind: "corrupt" };
-  // While a rebind is unadopted, neither lease may run the execution.
   if (record.authority.kind === "rebinding") return { kind: "rebinding" };
   return {
     kind: "found",

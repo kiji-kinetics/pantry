@@ -19,18 +19,10 @@ export type HumanWorkerPoseOptions = Readonly<{
   working: boolean;
   carrying: boolean;
   phase: number;
-  /** Seated posture for café benches (hips ~-1.46 rad, knees ~+1.46 rad, pelvis lowered to bench height). */
   sitting?: boolean;
-  /**
-   * Real-time step in seconds for smooth pose transitions (~180 ms settle).
-   * Pass `0` to snap immediately; omit to use wall-clock elapsed time since the previous call.
-   */
   dtSeconds?: number;
-  /** Disables pose smoothing and ambient idle motion when reduced motion is active. */
   reducedMotion?: boolean;
-  /** Local head/neck glance yaw offset in radians (clamped to ±0.45 rad). */
   lookAtYawRad?: number;
-  /** Local head/neck glance pitch offset in radians; positive tilts downward (clamped to ±0.25 rad). */
   lookAtPitchRad?: number;
 }>;
 
@@ -56,9 +48,7 @@ export type ArticulatedHumanWorker = Readonly<{
 }>;
 
 const PELVIS_REST_Y = 0.84;
-// Seated pivot targets account for the extra thigh length when the hips bend.
 const SIT_PELVIS_Y_BY_MODEL: readonly [number, number] = [0.508, 0.528];
-// The carry pivots assume shoulders at 1.275 m. Match the exported shoulder heights.
 const CARRY_BASE_Y = 0.125;
 const CARRY_BASE_Z = 0.335;
 const CARRY_OFFSET_BY_MODEL: readonly [
@@ -68,10 +58,8 @@ const CARRY_OFFSET_BY_MODEL: readonly [
   [0, CARRY_BASE_Y + 0.1116, CARRY_BASE_Z],
   [0, CARRY_BASE_Y + 0.0288, CARRY_BASE_Z],
 ];
-/** Exponential damping time constants (~180 ms to 95% settle for limbs, ~165 ms for yaw). */
 const POSE_DAMP_TAU_SECONDS = 0.06;
 const YAW_DAMP_TAU_SECONDS = 0.055;
-/** Natural anatomical bounds for local head/neck glances. */
 const MAX_LOOK_YAW_RAD = 0.45;
 const MAX_LOOK_PITCH_RAD = 0.25;
 
@@ -103,13 +91,6 @@ type BoundBone = Readonly<{
   parentWorldBindQuatInv: THREE.Quaternion;
 }>;
 
-/**
- * A figure keeps the skin of its file. The accent colours the apron or the
- * scarf. Patissiers 0 and 1 keep the shirt and the hair of the file; extra
- * staff (`workerIndex >= 2`) get a warm hair tint from `figure-palettes.ts`. A
- * visitor gets a coat, scarf, and hair colour from `figure-palettes.ts`, so it
- * looks like another person than the patissier of the same file.
- */
 type FigureAppearanceSpec = Readonly<{
   role: "patissier" | "visitor";
   model: FigureModel;
@@ -145,16 +126,13 @@ function wrapAngleDelta(rad: number): number {
   return Math.atan2(Math.sin(rad), Math.cos(rad));
 }
 
-/** Deterministic pseudo-random float in [0, 1) for staggered per-figure blink timing. */
 function blinkHash(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
   return x - Math.floor(x);
 }
 
-/** Forward pitch (Y-up X rotation) for `apron_front` from the forward-most thigh. */
 function apronFrontPitchRad(leftHipX: number, rightHipX: number): number {
   const forwardHipX = Math.min(leftHipX, rightHipX, 0);
-  // Gentle forward drape in walk (~0.90x), ramping to 1.0x for deep seated hip flexion.
   const follow =
     0.9 + 0.1 * Math.min(Math.max((-forwardHipX - 0.45) / 0.7, 0), 1);
   return forwardHipX * follow;
@@ -188,7 +166,6 @@ function createFigurePoseState(
       : typeof userData.customerIndex === "number"
         ? userData.customerIndex + 7
         : 0;
-  // Irrational golden-angle phase spacing + subtle tempo offset prevent lockstep breathing.
   const idlePhaseOffset = index * 2.39996 + (role === "visitor" ? 1.17 : 0);
   const idleTempo = 0.92 + ((index * 37) % 5) * 0.04;
   return {
@@ -408,7 +385,6 @@ function mountRiggedFigureFromTemplates(
       TMP_QUAT_A.setFromAxisAngle(X_AXIS, pitch);
       applyPoseQuatToBone(apronFrontBound, TMP_QUAT_A);
     }
-    // Distribute neckPivot rotation organically between cervical neck (40%) and skull base (60%)
     if (neckBound !== undefined) {
       TMP_QUAT_A.slerpQuaternions(
         IDENTITY_QUAT,
@@ -516,7 +492,6 @@ function buildRiggedFigure(
   root.add(buildContactShadowPad(0.46, 0.44, 0.24));
 
   const figure: ArticulatedHumanWorker = {
-    // Leave 7 cm above the hair or beret.
     standingLabelY: spec.model === 0 ? 1.82 : 1.74,
     root,
     pelvisGroup,

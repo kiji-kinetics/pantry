@@ -3,26 +3,16 @@ import { parseOrderQueueSignal } from "@kiji-kinetics/control-api";
 import { SignalSocket } from "@kiji-kinetics/collaboration/portal/signal-socket";
 import { orderQueueSocketPath } from "./requests";
 
-/** A sale sends several signals: the page reads at most once in this time. */
 const SIGNAL_GAP_MS = 1_000;
-/** A kitchen must see a lost connection soon. The runtime answers a ping at no cost. */
 const PINGS = { everyMs: 4_000, timeoutMs: 9_000 } as const;
 
 export type OrderQueueSignals = Readonly<{
-  /** The socket is up, so a change reaches the page. */
   live: boolean;
-  /** Counts up when the page must read the orders again. */
   orders: number;
-  /** Counts up when the page must read the sold-out items again. */
   soldOut: number;
-  /** When the server last sent something on the socket. */
   answeredAt: React.RefObject<number>;
 }>;
 
-/**
- * What the Organisation tells an open order queue page. A signal carries no
- * order, so the page reads through its checked routes.
- */
 export function useOrderQueueSignals(
   organisationId: string,
   listening: boolean,
@@ -34,7 +24,6 @@ export function useOrderQueueSignals(
 
   React.useEffect(() => {
     if (!listening) return undefined;
-    // A page that comes back on screen has not lost its connection.
     answeredAt.current = Date.now();
     const ordersChanged = gathered(readOrders);
     const soldOutChanged = gathered(readSoldOut);
@@ -54,7 +43,6 @@ export function useOrderQueueSignals(
         connected: missed,
         live: (up) => {
           setLive(up);
-          // A change during the loss sent its signal to no one.
           if (!up && open) missed();
         },
         answered: () => {
@@ -78,7 +66,6 @@ function countUp(count: number): number {
   return count + 1;
 }
 
-/** Runs at once, and one more time for the calls in the gap after it. */
 function gathered(
   run: () => void,
 ): Readonly<{ call: () => void; stop: () => void }> {

@@ -14,10 +14,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ShopMacDeviceView = Variant<DeviceView, "shop_mac">;
 
-/**
- * The shop's Macs that are not revoked. Only a member who may configure the
- * Organisation reads where a Mac is on the network.
- */
 export async function readShopMacDevices(
   env: Env,
   db: OrganisationDatabase,

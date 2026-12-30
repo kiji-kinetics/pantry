@@ -8,11 +8,6 @@ import {
 } from "../authorization";
 import { controlError } from "../http";
 
-/**
- * The checks of a socket that an Actor serves: a GET upgrade by a member with
- * `role`. A browser WebSocket cannot set the CSRF header, so the socket must
- * come from the exact configured Portal origin.
- */
 export async function authorizeOrganisationSocket(
   request: Request,
   env: Env,

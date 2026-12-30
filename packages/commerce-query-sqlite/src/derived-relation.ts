@@ -1,7 +1,5 @@
-/** A value of a derived relation's row. */
 export type DerivedRelationValue = string | number | null;
 
-/** The part of a SQLite store that the sync needs. */
 interface DerivedRelationDatabase {
   prepare(query: string): {
     all(
@@ -11,22 +9,17 @@ interface DerivedRelationDatabase {
   };
 }
 
-/** A table whose rows its object derives from other tables. */
 type DerivedRelation = Readonly<{
   table: string;
-  /** Every column of the table, in the order of each row's values. */
   columns: readonly string[];
-  /** The table's primary key. */
   keyColumns: readonly string[];
 }>;
 
-/** The rows of one owner, for example `merchant_id = ?`, or of all: `1 = 1`. */
 type DerivedRelationOwner = Readonly<{
   predicate: string;
   bindings: readonly DerivedRelationValue[];
 }>;
 
-/** The attribute values that a commerce query filters and orders by. */
 export const COMMERCE_ATTRIBUTE_RELATION_ROWS = {
   table: "commerce_entity_attribute_relation_index",
   columns: [
@@ -59,10 +52,6 @@ export const COMMERCE_ATTRIBUTE_RELATION_ROWS = {
   ],
 } as const satisfies DerivedRelation;
 
-/**
- * The relationships that a commerce query follows. The engine and the Platform
- * store these rows in tables with different names.
- */
 export const COMMERCE_RELATIONSHIP_RELATION_ROWS = {
   columns: [
     "merchant_id",
@@ -85,14 +74,6 @@ export const COMMERCE_RELATIONSHIP_RELATION_ROWS = {
   keyColumns: ["merchant_id", "relationship_origin", "relationship_id"],
 } as const satisfies Omit<DerivedRelation, "table">;
 
-/**
- * Makes the owner's rows equal to `desired` and writes only the rows that
- * differ. Durable Object SQLite bills every written row and index entry. A
- * merchant object refreshes its relations each time it starts and an
- * Organisation object after each applied delivery, so a refresh that finds no
- * change must write nothing, and one change must not write the whole relation.
- * Two desired rows with one key keep the later one.
- */
 export function syncDerivedRelationRows(
   database: DerivedRelationDatabase,
   relation: DerivedRelation,

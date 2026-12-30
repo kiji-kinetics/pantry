@@ -7,41 +7,24 @@ import {
 import { strFromU8, strToU8 } from "fflate";
 import type { PhysicsResult, PhysicsResultStore } from "./result-cache.ts";
 
-/**
- * The persistent level of the physics result cache: append-only packs of
- * results in a directory. The browser gives it an OPFS directory; a Node host
- * gives it a directory on disk. Each pack has an index file, written after
- * the pack, so a pack without an index is never read. Each entry is stored
- * compressed (raw deflate of the reply and its export), and it carries the
- * SHA-256 of its stored bytes; an entry that does not match is a miss. When
- * the packs pass the limit, the oldest pack goes first. The limit counts
- * stored bytes.
- */
-
-/** The files of one directory, as the store uses them. */
 export type ResultFiles = Readonly<{
   list(): Promise<readonly string[]>;
-  /** The bytes of `name` from `start` to `end`. */
   read(name: string, start: number, end: number): Promise<Uint8Array>;
   readAll(name: string): Promise<Uint8Array>;
   write(name: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
   remove(name: string): Promise<void>;
 }>;
 
-/** Version 2 stores each entry compressed. A pack of another version is removed. */
 const INDEX_SCHEMA_VERSION = 2;
 const PACK = ".pack";
 const INDEX = ".index";
-/** A pack with no index after this long belongs to no writer. */
 const ORPHAN_MS = 60 * 60 * 1000;
 
 type Located = Readonly<{
   pack: string;
   offset: number;
-  /** The compressed bytes in the pack. */
   storedLength: number;
   replyLength: number;
-  /** -1 when the result has no export. */
   exportedLength: number;
   sha256: string;
 }>;
@@ -59,7 +42,6 @@ function packTime(name: string): number {
   return Number(name.slice(0, 15));
 }
 
-/** A raw deflate stream of the platform's native codec (browser and Node). */
 type CodecStream = Readonly<{
   writable: Readonly<{
     getWriter(): Readonly<{
@@ -149,7 +131,6 @@ function readIndex(name: string, bytes: Uint8Array): Index {
   return { kind: "read", entries };
 }
 
-/** Opens the packs in `files`. Packs above `limitBytes` are removed, oldest first. */
 export async function packedResultStore(
   files: ResultFiles,
   limitBytes: number,
@@ -171,11 +152,8 @@ export async function packedResultStore(
     let index: Index = { kind: "invalid" };
     try {
       index = readIndex(name, await files.readAll(file));
-    } catch {
-      // Another writer removed it.
-    }
+    } catch {}
     if (index.kind === "other-version") {
-      // This version cannot read the pack, and it counts against the limit.
       await files.remove(file).catch(() => undefined);
       await files.remove(`${name}${PACK}`).catch(() => undefined);
       continue;
@@ -206,7 +184,6 @@ export async function packedResultStore(
       total -= oldest.bytes;
       for (const key of oldest.keys)
         if (located.get(key)?.pack === oldest.name) located.delete(key);
-      // The index goes first, so no reader finds a pack without its bytes.
       await files.remove(`${oldest.name}${INDEX}`).catch(() => undefined);
       await files.remove(`${oldest.name}${PACK}`).catch(() => undefined);
     }
@@ -331,7 +308,6 @@ export async function packedResultStore(
               : strFromU8(frame.subarray(entry.replyLength)),
         };
       } catch {
-        // Another writer removed the pack.
         located.delete(key);
         return null;
       }

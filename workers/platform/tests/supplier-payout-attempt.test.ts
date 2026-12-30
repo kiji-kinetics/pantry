@@ -18,7 +18,6 @@ import {
 } from "@kiji-kinetics/area-commerce/server/payouts/executor";
 import { d1Database } from "./sqlite-d1";
 const ORGANISATION = "organisation_1" as OrganisationId;
-/** Stands in for Lexicon; plan validation is exercised in the executor suite. */
 const VALID = () => ({
   ok: true as const,
   value: { economicsDigest: DIGEST, matchesApproval: true },
@@ -84,7 +83,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       now: "2026-09-06T12:00:00Z",
       provider: provider({
         async createTransfer() {
-          // The row must already exist by the time the provider is reached.
           seenAtCallTime = await readSupplierPayoutAttempt(
             db,
             ORGANISATION,
@@ -100,8 +98,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       payoutId: "supplier_payout_1",
       approvalDigest: DIGEST,
       requestIdentity: "payout-request-1",
-      // No transfer identity yet — that absence is the durable record of an
-      // indeterminate submission.
       providerTransferId: null,
     });
   });
@@ -138,7 +134,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       attemptId: "attempt_1",
       providerTransferId: "transfer_1",
     });
-    // A later pass must not replace the reference recovery depends on.
     await expect(
       attempts.recordProviderTransfer({
         payoutId: "supplier_payout_1",
@@ -175,7 +170,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       "supplier_payout_1",
     );
     expect(rows).toHaveLength(1);
-    // A retried dispatch must not erase what the provider already told us.
     expect(rows[0]?.providerTransferId).toBe("transfer_1");
     expect(rows[0]?.dispatchedAt).toBe(100);
   });
@@ -191,8 +185,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       });
       clock += 10;
     }
-    // Two attempts means an earlier one went unresolved — worth surfacing,
-    // not tidying away.
     expect(
       (
         await listSupplierPayoutAttempts(db, ORGANISATION, "supplier_payout_1")
@@ -231,9 +223,6 @@ describe("supplier payout attempt store", function payoutAttemptSuite() {
       attemptId: "attempt_1",
       providerTransferId: "transfer_1",
     });
-    // Recovery adopted a different transfer; funding for the old one must not
-    // land on it, or the attempt would claim to have funded a transfer it
-    // never funded.
     await expect(
       attempts.recordFundingDispatch({
         payoutId: "supplier_payout_1",

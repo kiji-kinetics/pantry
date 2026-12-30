@@ -29,10 +29,6 @@ import {
 import { PAYOUT_MESSAGES, type PayoutText } from "./payout-messages";
 import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
 
-// Money paid to suppliers over time: a bar from when each payout was proposed to
-// its last change, or to now while its outcome is still open. Payouts are few,
-// so the timeline opens on the month.
-
 function sections(messages: PayoutText): readonly TimeLanesSection[] {
   const text = messages.supplier.lanes;
   return [
@@ -212,7 +208,6 @@ function PayoutLanes(props: {
   );
 }
 
-/** The payouts of a period. It reads when it opens and on each change. */
 export function PayoutTimeline(props: {
   readonly organisationId: string;
 }): React.ReactNode {

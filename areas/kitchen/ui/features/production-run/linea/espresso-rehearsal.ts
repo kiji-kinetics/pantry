@@ -129,7 +129,6 @@ const recordingLink = download;
 let downloadUrl: string | null = null;
 let state: State = { kind: "ready", session: { kind: "fresh" } };
 const job = new EngineJobs();
-/** The one view of this page that runs jobs. */
 const page = Object.freeze({ view: "espresso rehearsal" });
 const runId = `espresso-${crypto.randomUUID()}`;
 let attempt = 0;
@@ -331,17 +330,10 @@ function beginRestore(previous: Session, file: string): void {
   beginRequest(request);
 }
 
-/**
- * Fallback for Refactor 16 when a saved espresso rehearsal predates the
- * retained runtimes: load the current machine visual, display the recorded
- * frames and restored doses read-only, and start fresh on the next command.
- */
 async function restoreReadOnlyFallback(saved: SavedEspressoRun): Promise<void> {
   try {
     await visual.load();
-  } catch {
-    // Keep the already loaded machine visual if reload fails.
-  }
+  } catch {}
   state = { kind: "ready", session: { kind: "inspected", ...saved } };
   showResult(saved.result);
   const latest = saved.telemetry.at(-1);

@@ -28,49 +28,18 @@ import { verifySlackSignature } from "../signature";
 import { isSlackStopCommand } from "../stop-command";
 import { parseSupplierPayoutQuery } from "../supplier-payout-command";
 
-/**
- * The bindings of the Slack ingress Worker. It holds no Actor class and no
- * portal. It reads the thread route, calls the Connector of the platform
- * Worker, and gives every other request to the platform Worker.
- */
 export type SlackIngressEnv = ConnectorSlackIngressBindings & {
   readonly SLACK_SIGNING_SECRET?: string;
   readonly PANTRY_DEPLOYMENT_PROFILE?: string;
   readonly SLACK_APP_ID?: string;
-  /** The platform Worker, which takes what this Worker does not complete. */
   readonly PLATFORM: Pick<Fetcher, "fetch">;
 };
 
-/**
- * Take one request for the Slack event address.
- *
- * A new isolate of the platform Worker loads the whole platform before it
- * answers its first request. This Worker loads only the path below, so a
- * Slack message reaches its Connector sooner.
- *
- * It completes one case: a signed message that routes to a Case whose
- * Connector serves the published placement, and that the Connector accepts.
- * The Connector makes that decision, as it does for the platform Worker.
- * Every other request for the Slack event address goes to the platform
- * Worker unchanged, and the platform Worker decides it as before. A request
- * for another path gets no answer from the platform.
- *
- * This Worker refuses nothing. It holds a copy of the Slack signing secret,
- * and the platform Worker holds the secret that counts. A request that the
- * copy does not verify goes to the platform Worker, which refuses a forged
- * request. A missing or outdated copy therefore only removes the gain.
- *
- * Slack also sends the clicks on Pantry's buttons to this Worker's
- * interactions address (Plan 74). They go to the platform Worker unchanged,
- * which verifies the signature and answers.
- */
 export async function handleSlackIngress(
   request: Request,
   env: SlackIngressEnv,
   ctx: Pick<ExecutionContext, "waitUntil">,
 ): Promise<Response> {
-  // This Worker serves the two Slack addresses and no other path, so it is
-  // not a second address of the platform.
   const path = new URL(request.url).pathname;
   if (path === SLACK_INTERACTIONS_PATH) return env.PLATFORM.fetch(request);
   if (path !== "/slack/events")
@@ -80,7 +49,6 @@ export async function handleSlackIngress(
   const receivedAt = Date.now();
   const rawBody = await request.text();
   const signingSecret = env.SLACK_SIGNING_SECRET?.trim() ?? "";
-  // This Worker decides nothing without its copy of the secret.
   if (signingSecret.length === 0) return passToPlatform(env, request, rawBody);
 
   const requestId = newRequestId();
@@ -113,10 +81,6 @@ export async function handleSlackIngress(
     receivedAt,
     installationIdentity.value,
   );
-  // The platform Worker shows the prompt of a refused message, retries, and
-  // activates a Connector that does not serve the placement yet. It asks the
-  // Connector again, and the Connector gives the same answer. A Connector
-  // that accepted the message before a failure answers it as a duplicate.
   if (fast === null) return passToPlatform(env, request, rawBody);
 
   ctx.waitUntil(
@@ -154,11 +118,6 @@ type FastAcceptance = {
   readonly slackCredential: PendingSlackIngressCredential;
 };
 
-/**
- * Route the message and ask its Connector to accept it. Null when the
- * Connector did not accept it, and when a read or the call failed. The
- * platform Worker then decides the message.
- */
 async function acceptAtConnector(
   env: SlackIngressEnv,
   event: SlackMessageEvent,
@@ -202,11 +161,6 @@ async function acceptAtConnector(
   }
 }
 
-/**
- * The message of a request that this Worker can complete. Null for every
- * other request: a challenge, an ignored event, a revoked installation, a
- * message that opens no Case, a stop command and a supplier payout question.
- */
 function fastPathEvent(rawBody: string): SlackMessageEvent | null {
   const parsed = parseSlackEnvelope(rawBody);
   if (!parsed.ok || parsed.value.kind !== "message") return null;
@@ -222,7 +176,6 @@ function fastPathEvent(rawBody: string): SlackMessageEvent | null {
     : null;
 }
 
-/** Give the request to the platform Worker with the body that was read. */
 function passToPlatform(
   env: SlackIngressEnv,
   request: Request,
@@ -237,11 +190,6 @@ function passToPlatform(
   );
 }
 
-/**
- * Show the thinking status in the thread of an accepted message. The
- * credential resolved beside the Connector's decision, after its placement
- * fence was read again.
- */
 async function showSlackProgress(
   event: SlackMessageEvent,
   requestId: RequestId,

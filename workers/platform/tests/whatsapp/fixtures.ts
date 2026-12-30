@@ -1,11 +1,3 @@
-/**
- * Sanitized WhatsApp webhook fixtures captured from Meta's development app
- * and rewritten with synthetic identifiers and synthetic customer text. No
- * real customer, business, WABA, or phone-number value appears here, and no
- * secret value is embedded: signatures are computed from a fixture-only app
- * secret at test time.
- */
-
 export const FIXTURE_WABA_ID = "102290129340398";
 export const FIXTURE_PHONE_NUMBER_ID = "106540352242922";
 export const FIXTURE_DISPLAY_PHONE_NUMBER = "+15550001111";
@@ -156,7 +148,6 @@ export function statusPayload(
   };
 }
 
-/** A payload whose envelope is intact but whose message shape is unusable. */
 export function malformedMessagePayload(): unknown {
   return {
     object: "whatsapp_business_account",
@@ -214,7 +205,6 @@ export async function signFixtureBody(
   return `sha256=${hex}`;
 }
 
-/** A signature that is well-formed but produced by the wrong secret. */
 export function invalidSignature(): string {
   return `sha256=${"0".repeat(64)}`;
 }

@@ -20,9 +20,4 @@ export type CaseAssignmentTerminalDisposition =
       settledAt: Timestamp;
     };
 
-/**
- * Why an assignment that nothing will finish was ended (Refactor 15,
- * refactor 9). `never_started`: no turn began under it. `session_quiescent`:
- * its Session runs no turn, and the turn under it cannot finish.
- */
 type CaseAssignmentAbandonReason = "never_started" | "session_quiescent";

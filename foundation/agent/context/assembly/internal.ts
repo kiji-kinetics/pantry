@@ -56,35 +56,20 @@ type AssemblyCandidate = {
   readonly retrievalEvidence: ContextRetrievalEvidence;
   readonly fromTail: boolean;
   readonly replayAuthority: CaseContextReplayAuthority | null;
-  /** The authority that wrote a tail entry. A projection names none. */
   readonly writtenUnder: RequestAuthority | null;
 };
 
-/**
- * The two reads of a workspace assembly, started before the permit exists.
- * `fields` names the exact fields they were started with.
- */
 export type StartedContextReads = {
   readonly fields: ContextReadFields;
   readonly projection: Promise<readonly ContextProjectionSearchResult[]>;
   readonly tail: Promise<readonly CaseContextTailCandidate[]>;
 };
 
-/**
- * Start the projection search and the tail read of a workspace assembly.
- *
- * The gate checks the turn's authority again before it gives a permit, and
- * that check waits for the database. The two reads take only the fields of
- * the read, which the check does not change, so the gate starts them first
- * and they share the wait. The gate gives their results to the assembler only
- * with a permit. A gate that gives no permit drops them.
- */
 export function startWorkspaceContextReads(
   fields: ContextReadFields,
 ): StartedContextReads {
   const projection = searchWorkspaceProjections(fields);
   const tail = readCaseTail(fields);
-  // A dropped read must not leave a rejection unhandled.
   projection.catch(ignoreDroppedRead);
   tail.catch(ignoreDroppedRead);
   return { fields, projection, tail };
@@ -129,11 +114,6 @@ function readCaseTail(
   });
 }
 
-/**
- * This module is reachable only by the authorized turn-context gate. The
- * permit contains the current authority and retrieval bounds. `started` holds
- * the reads that the gate started for this permit's own fields.
- */
 export async function assembleAuthorizedContext(
   permit: AuthorizedContextRead,
   scope: ContextAssemblyScope,
@@ -184,7 +164,6 @@ export async function assembleAuthorizedContext(
   if (tail.status === "rejected") {
     return { ok: false, error: { code: "tail_unavailable" } };
   }
-  // The canonical tail remains authoritative when the projection is unavailable.
   const projectionResults =
     projection.status === "fulfilled" ? projection.value : [];
 
@@ -194,14 +173,10 @@ export async function assembleAuthorizedContext(
     tail.value,
   );
   const ranked = [...candidates].sort(compareCandidates);
-  // Memory is selected first and keeps the hard item and token limits. Every
-  // revision those limits omit is recorded, never dropped silently.
   const memoryResult =
     memoryRead.status === "fulfilled"
       ? memoryRead.value
       : ({ kind: "unavailable", reason: "read_failed" } as const);
-  // Memory that fails verification is a fault. It is not reported as absent
-  // or as merely unavailable.
   if (memoryResult.kind === "invalid_state")
     return { ok: false, error: { code: "memory_state_invalid" } };
   const memory = await selectTurnMemory(permit, memoryResult);
@@ -229,8 +204,6 @@ async function collectCandidates(
   projections: readonly ContextProjectionSearchResult[],
   tails: readonly CaseContextTailCandidate[],
 ): Promise<readonly AssemblyCandidate[]> {
-  // Both readers apply the permit's item limit. Authorize their bounded results
-  // independently, then retain source order when resolving duplicate entries.
   const pending: Promise<AssemblyCandidate | null>[] = [];
   for (const result of projections) {
     if (result.projection.organisationId !== permit.organisationId) continue;
@@ -249,7 +222,6 @@ async function collectCandidates(
   const byKey = new Map<string, AssemblyCandidate>();
   for (const candidate of candidates) {
     if (candidate === null) continue;
-    // Canonical history retains its tail status when a projection duplicates it.
     byKey.set(candidateKey(candidate), candidate);
   }
   return [...byKey.values()];
@@ -277,7 +249,6 @@ async function projectionCandidate(
     provenance: projection.provenance,
     sourceRevision: projection.sourceRevision,
     contentDigest: projection.contentDigest,
-    // The model sees the whole message; retrieval scored the authored text.
     boundedExcerpt: projection.modelText,
     inputLabel: inputLabel.value,
     observedAt: projection.indexedAt,
@@ -331,7 +302,6 @@ async function candidateIsAdmitted(
   );
 }
 
-/** An entry of the turn's own Case: its history, which its readers share. */
 function isOwnCaseEntry(
   permit: AuthorizedContextRead,
   candidate: AssemblyCandidate,
@@ -342,11 +312,6 @@ function isOwnCaseEntry(
   );
 }
 
-/**
- * Whether each reader of the turn's destination may receive a search result
- * from another Case or from a file. The reply reaches each of them. A lookup
- * that fails leaves the result out.
- */
 async function destinationMayReceive(
   permit: AuthorizedContextRead,
   label: FlowLabel,
@@ -360,11 +325,6 @@ async function destinationMayReceive(
   }
 }
 
-/**
- * Whether this turn's own authority may be shown content under `label`.
- * `recipient` is the verified recipient the turn's output is bound to, for
- * content that may be bound to one.
- */
 async function labelIsAdmitted(
   permit: AuthorizedContextRead,
   inputLabel: FlowLabel,
@@ -416,8 +376,6 @@ async function candidateReplayAuthorityMatches(
       return (
         candidate.replayAuthority.authorityPartitionDigest ===
           permit.authorityPartitionDigest ||
-        // The tail of the turn's own Case also gives the entries of this
-        // partition at another membership revision.
         (candidate.writtenUnder !== null &&
           (await isPartitionAtOtherRevision(
             candidate.replayAuthority.authorityPartitionDigest,
@@ -443,8 +401,6 @@ function candidateIsTrusted(
         return true;
       case "organisation":
       case "integration_resource":
-      // A recipient constraint of this organisation only narrows who the
-      // content may reach. Admission still requires that exact recipient.
       case "recipient_constraint":
         return policy.owner.organisationId === candidate.organisationId;
     }
@@ -455,10 +411,6 @@ type BoundedTurnMemoryRead =
   | Exclude<TurnMemoryRead, { kind: "unavailable" }>
   | Readonly<{ kind: "unavailable"; reason: "deadline" | "read_failed" }>;
 
-/**
- * Reads Memory within its own deadline. A read that fails or runs late is
- * reported as unavailable; its eventual result is discarded.
- */
 async function readTurnMemory(
   permit: AuthorizedContextRead,
 ): Promise<BoundedTurnMemoryRead> {
@@ -489,7 +441,6 @@ async function readTurnMemory(
   }
 }
 
-/** Whether this turn's own authority may be shown Memory under `label`. */
 async function memoryLabelIsAdmitted(
   permit: AuthorizedContextRead,
   inputLabel: FlowLabel,
@@ -508,11 +459,6 @@ type SelectedTurnMemory = Readonly<{
 
 const NO_TURN_MEMORY_USAGE = { items: 0, estimatedTokens: 0 } as const;
 
-/**
- * Admits each offered revision against this turn's authority, then selects
- * within the item and token limits. A revision this turn may not be shown is
- * treated as absent. One a limit omits makes the outcome `limited`.
- */
 async function selectTurnMemory(
   permit: AuthorizedContextRead,
   read: Exclude<BoundedTurnMemoryRead, { kind: "invalid_state" }>,
@@ -521,7 +467,6 @@ async function selectTurnMemory(
     return { items: [], outcome: read, usage: NO_TURN_MEMORY_USAGE };
   const items: ContextItem[] = [];
   let estimatedTokens = 0;
-  // The reader found a further revision this turn may be shown.
   let limit: "items" | "tokens" | null = read.more ? "items" : null;
   let budgetExhausted = false;
   const seen = new Set<string>();
@@ -532,8 +477,6 @@ async function selectTurnMemory(
     )
       continue;
     const inputLabel = await FlowLabel.restore(candidate.inputLabel);
-    // The reader asked the same question before it counted this revision.
-    // The assembler asks again because it, not the reader, is the gate.
     if (
       !inputLabel.ok ||
       !(await memoryLabelIsAdmitted(permit, inputLabel.value))
@@ -563,7 +506,6 @@ async function selectTurnMemory(
       inputLabel: inputLabel.value,
       observedAt: candidate.acceptedAt,
     });
-    // A revision that cannot be recorded as an observation is not shown.
     if (!evidence.ok)
       return {
         items: [],
@@ -689,7 +631,6 @@ function selectCandidates(
       caseExcerpts.has(candidate.boundedExcerpt)
     )
       continue;
-    // Retrieval latency must not erase already-authorized canonical history.
     if (!candidate.fromTail && Date.now() - startedAt >= permit.timeLimitMs) {
       disposition = { kind: "truncated", limitingDimension: "time" };
       continue;
@@ -833,7 +774,6 @@ function candidateKey(
 }
 
 function estimateTokens(text: string): number {
-  // UTF-8 bytes retain the cost of IDs, JSON punctuation and non-Latin text.
   return Math.ceil(new TextEncoder().encode(text).byteLength / 3);
 }
 

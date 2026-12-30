@@ -2,9 +2,6 @@ async function verifySceneHost(page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await page.evaluate(async function observeSceneHost() {
-    // The Portal loads this module on demand, and the resource timing buffer
-    // keeps only the first 250 of Vite's module requests, so the journey
-    // imports it by the path that the Portal uses: the same module instance.
     const { sourceUrl } = await import("/source-url.js");
     const { PhysicsSceneHost } = await import(
       sourceUrl(
@@ -24,8 +21,6 @@ async function verifySceneHost(page) {
       started: 0,
       failNext: false,
     };
-    // The visual bytes are fetched one time and then cached, so the gate
-    // holds each scene's asset load, the step where its visuals arrive.
     const { PhysicsScene } = await import(
       sourceUrl(
         "areas/kitchen/ui/features/workflow-simulator/spatial/physics-scene.ts",
@@ -49,8 +44,6 @@ async function verifySceneHost(page) {
     };
   });
   await openRecordingViewer(page);
-  // The recording viewer: an example's first load, context loss and two
-  // overlapping replacements keep one presentation and one pane.
   await page.getByRole("button", { name: /^Table to rack/ }).click();
   await page.waitForFunction(function visualIsHeld() {
     return window.visualGate.started === 1;

@@ -84,7 +84,6 @@ export type ContextProjectionProvenance =
       readonly metadataOnlyReason: string | null;
     }>;
 
-/** Case projection messages name the canonical journal entry read from the Case actor. */
 export type ContextProjectionCommand = {
   readonly type: typeof CONTEXT_PROJECTION_COMMAND_TYPE;
   readonly organisationId: OrganisationId;
@@ -105,10 +104,8 @@ export type CaseContextSource = {
   readonly source: CaseContextSourceRef;
   readonly sourceRevision: ContextProjectionRevision;
   readonly replayAuthority: CaseContextReplayAuthority;
-  /** The digest persisted with the accepted journal entry is canonical. */
   readonly contentDigest: Sha256Digest;
   readonly content: CaseContent;
-  /** Visibility is derived from the accepted journal authority. */
   readonly visibility: ContextVisibility;
   readonly inputLabel: SerializedFlowLabel;
   readonly observedAt: Timestamp;
@@ -117,7 +114,6 @@ export type CaseContextSource = {
 export type CaseContextSourceReaderError =
   { readonly code: "source_missing" } | { readonly code: "storage_failure" };
 
-/** The projection never reads Case storage directly. */
 export interface CaseContextSourceReader {
   read(
     input: Readonly<{
@@ -137,7 +133,6 @@ type ReadyContextProjectionFields = {
   readonly inputLabel: SerializedFlowLabel;
   readonly indexedAt: Timestamp;
   readonly boundedText: string;
-  /** The model-visible rendering; bounded_text remains the retrieval index. */
   readonly modelText: string;
   readonly provenance: ContextProjectionProvenance;
 };
@@ -177,7 +172,6 @@ export type ContextProjectionSearchResult = {
   readonly retrievalEvidence: ContextRetrievalEvidence;
 };
 
-/** The assembler receives only this read-side boundary. */
 export interface ContextProjectionReader {
   readReady(
     input: Readonly<{
@@ -218,11 +212,6 @@ type ContextProjectionRow = {
   readonly updated_at: unknown;
 };
 
-/**
- * A row of a search. Many rows store the same label, so the read returns
- * each distinct label text one time: the row whose `projection_rowid` equals
- * its `flow_label_carrier` holds the text for every row with that carrier.
- */
 type ContextProjectionSearchRow = ContextProjectionRow & {
   readonly projection_rowid: unknown;
   readonly flow_label_carrier: unknown;
@@ -433,8 +422,6 @@ export async function searchContextProjections(
     if (typeof carrier === "number" && row.projection_rowid === carrier)
       labelTexts.set(carrier, row.flow_label_json);
   }
-  // Rows with one carrier store the same label text, so it restores one time.
-  // A row that names no carrier of this read has no label and is left out.
   const labels = new Map<unknown, Promise<StoredLabel>>();
   const rows: ContextProjectionSearchResult[] = [];
   for (const row of result.results) {
@@ -503,10 +490,6 @@ function projectionSearchSql(
            )
          )
        )`;
-  // The candidates of a search mostly store the same few labels, and a label
-  // is far larger than the rest of its row. The outer read keeps the label
-  // text on one row of each group of equal texts and names that row on the
-  // others.
   return `WITH candidate AS (
           SELECT projection.rowid AS projection_rowid,
                  projection.organisation_id, projection.source_kind, projection.source_key,
@@ -790,7 +773,6 @@ function isCaseParsedProjectionRow(
   return row.source.kind === "case_entry";
 }
 
-/** The label that a row stores, restored from its JSON text. */
 type StoredLabel =
   | { readonly kind: "restored"; readonly label: SerializedFlowLabel }
   | { readonly kind: "absent" | "malformed" | "refused" };
@@ -810,10 +792,6 @@ async function restoreStoredLabel(raw: unknown): Promise<StoredLabel> {
     : { kind: "refused" };
 }
 
-/**
- * Parse one stored row. A search gives the restored label of the row's
- * carrier. Every other read restores the label that the row holds.
- */
 async function parseProjectionRow(
   row: ContextProjectionRow,
   storedLabel: Promise<StoredLabel> = restoreStoredLabel(row.flow_label_json),
@@ -844,8 +822,6 @@ async function parseProjectionRow(
   ) {
     return invalidField("projection_row");
   }
-  // Rows written before the model rendering existed fall back to the retrieval
-  // text rather than losing the entry.
   const modelText = readRowString(row.model_text) ?? boundedText;
   let rawVisibility: unknown;
   let rawSource: unknown;
@@ -1023,19 +999,11 @@ function isTrustedProviderDeepLink(
   }
 }
 
-/**
- * The model-visible rendering of a Case entry.
- *
- * Retrieval indexes authored text only; the model needs the whole message, or
- * a file mentioned in an earlier turn silently disappears from history.
- */
 function modelTextForContent(content: CaseContent): string | null {
   if (content.kind !== "user_message" && content.kind !== "record_message") {
     return boundedTextForContent(content);
   }
 
-  // The same renderer that the turn prompt uses, so a replayed entry and a
-  // live one describe the message identically.
   const derived = deriveUserMessageViews(content.message);
 
   if (!derived.ok) {
@@ -1058,8 +1026,6 @@ function sourceText(content: CaseContent): string | null {
   switch (content.kind) {
     case "record_message":
     case "user_message":
-      // Authored text only. Links and attachment manifests are provenance, not
-      // prose, and indexing them would let a filename dominate retrieval.
       return userMessageAuthoredText(content.message);
     case "text":
       return content.text;
@@ -1174,13 +1140,6 @@ function visibilityKey(visibility: ContextVisibility): string {
   return encodeContextVisibility(visibility);
 }
 
-/**
- * Removes the projection of each entry of one Case, for each visibility.
- * The erase of a Portal chat runs it (Plan 112), so that the text of a
- * deleted chat leaves the search of later turns. The rows of one Case are
- * one range of the primary key. `guard` is the placement condition of the
- * caller.
- */
 export function prepareCaseProjectionErasure(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

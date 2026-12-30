@@ -36,11 +36,6 @@ import {
   pool,
 } from "./scenario-builder.ts";
 
-/**
- * The Blue Bottle combination: the Japanese guide's 27 g blend dose with the
- * US guide's four timed spiral pours to 350 g. A human prepares the filter,
- * the ground bed, the server and a hot kettle; one FR10 pours.
- */
 type PourOverRecipe = Readonly<{
   revision: number;
   kettleWaterG: number;
@@ -54,7 +49,6 @@ const POUR_OVER_SOURCES = [
   "https://bluebottlecoffee.com/us/eng/brew-guides/pour-over",
 ] as const;
 
-/** Start offset in seconds, cumulative water in grams and laps each way. */
 export const POUR_OVER_SCHEDULE = [
   { startS: 0, cumulativeG: 50, laps: 3 },
   { startS: 40, cumulativeG: 150, laps: 5 },
@@ -63,7 +57,6 @@ export const POUR_OVER_SCHEDULE = [
 ] as const;
 
 const COFFEE_MG = 27_000;
-/** Covers preparation, the 330 s drainage timeout and the kettle's return. */
 const HORIZON_S = 420;
 
 export function parsePourOverRecipe(raw: unknown): PourOverRecipe {
@@ -105,7 +98,6 @@ export function parsePourOverRecipe(raw: unknown): PourOverRecipe {
   };
 }
 
-/** One brew on a prepared station; every output is measured by the controller. */
 export async function compilePourOver(
   input: PourOverRecipe,
   cell: NativeCell,
@@ -213,7 +205,6 @@ export async function compilePourOver(
   };
 }
 
-/** The beverage stays in the server, ready for a later service action. */
 function measuredLot(
   measurement: string,
   name: string,
@@ -271,11 +262,6 @@ type PourOverShiftInput = Readonly<{
   arrivalsSeconds: readonly number[];
 }>;
 
-/**
- * Shared-clock pour-over workflow for Plan 61E morning shift composition.
- * Contends for shared workers, scale, coffee grinder, hob power, kettle,
- * pour-over station, FR10 pour-over arm, and wash sink.
- */
 export async function compilePourOverShiftWorkflow(
   input: PourOverShiftInput,
 ): Promise<CompiledScenario> {
@@ -582,7 +568,6 @@ export async function compilePourOverShiftWorkflow(
 
 const POUR_OVER_WORKFLOWS = { exact: ["pour-over-brew"] } as const;
 
-/** Declarative MuJoCo appliance task rows for pour-over workflows. */
 export const POUR_OVER_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {
     recipe: "pour-over",

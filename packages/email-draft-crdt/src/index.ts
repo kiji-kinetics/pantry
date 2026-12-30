@@ -37,7 +37,6 @@ export type EmailDraftSelection = Readonly<{
   anchor: TextPresenceSelection;
 }>;
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = [
   "invalid_document_shape",
   "field_too_long",
@@ -49,7 +48,6 @@ export type EmailDraftCrdtResult<T> = SharedDocResult<T, EmailDraftCrdtError["co
 
 const EMAIL_FIELDS: readonly EmailDraftField[] = ["subject", "preview", "body"];
 
-/** Three plain texts, each in the root of its field. */
 export const emailDraftDocument = defineSharedDoc({
   schema: EMAIL_DRAFT_SCHEMA,
   limits: {
@@ -152,7 +150,6 @@ function normalizeSnapshot(snapshot: EmailDraftSnapshot): EmailDraftSnapshot {
   };
 }
 
-/** The check of the content. The shared document checks the roots first. */
 function validateDocument(doc: Y.Doc): EmailDraftCrdtResult<null> {
   return validateSnapshot(readSnapshot(doc));
 }

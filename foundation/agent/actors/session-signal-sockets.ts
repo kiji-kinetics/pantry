@@ -28,18 +28,9 @@ type Attachment = Readonly<{
   openedAt: number;
 }>;
 
-/** An open Portal page: its socket and the person who has it open. */
 export type SignalPage = Readonly<{ socket: WebSocket; userId: UserId }>;
 
-/**
- * The signal sockets of one kind of Portal page in an Organisation Actor. A
- * socket carries only signals; the page reads the changed state through its
- * checked routes. A socket belongs to a control session, and the sweep closes
- * it when that session loses `role`. Everything that a socket needs after a
- * wake is in its attachment.
- */
 export class SessionSignalSockets {
-  /** The route kind in the attachment, and the tag of every socket. */
   readonly #kind: string;
   readonly #userTag: string;
   readonly #role: ControlRole;
@@ -51,7 +42,6 @@ export class SessionSignalSockets {
       kind: string;
       userTag: string;
       role: ControlRole;
-      /** A person has at most this many open pages with a socket. */
       perUser: number;
       refusals: Readonly<{ exhausted: string; unavailable: string }>;
     }>,
@@ -63,7 +53,6 @@ export class SessionSignalSockets {
     this.#refusals = spec.refusals;
   }
 
-  /** A page sends only pings, which the runtime answers; anything else closes it. */
   readonly handler = {
     receive(socket: WebSocket): void {
       closeSocket(socket, 1003, "unexpected_message");
@@ -71,15 +60,10 @@ export class SessionSignalSockets {
     closed(): void {},
   };
 
-  /** Whether an accepted socket is one of these. */
   owns(socket: WebSocket): boolean {
     return this.#attachment(socket) !== null;
   }
 
-  /**
-   * Accepts the socket of a page. The caller checked the request as the page's
-   * GET checks it, and also the socket's Origin.
-   */
   async open(
     ctx: DurableObjectState,
     authorized: AuthorizedOrganisationRequest,
@@ -100,7 +84,6 @@ export class SessionSignalSockets {
     );
   }
 
-  /** The open pages, without a socket whose attachment does not parse. */
   pages(ctx: DurableObjectState): readonly SignalPage[] {
     return this.#open(ctx).map(({ socket, attachment }) => ({
       socket,
@@ -108,14 +91,12 @@ export class SessionSignalSockets {
     }));
   }
 
-  /** Sends `signal` to every open page, and returns their number. */
   signalAll(ctx: DurableObjectState, signal: string): number {
     const sockets = openSockets(ctx, this.#kind);
     sendSignal(sockets, signal);
     return sockets.length;
   }
 
-  /** Sends `signal` to the open pages of one person. */
   async signalUser(
     ctx: DurableObjectState,
     userId: UserId,
@@ -124,11 +105,6 @@ export class SessionSignalSockets {
     sendSignal(openSockets(ctx, await this.#tagOf(userId)), signal);
   }
 
-  /**
-   * Closes each socket whose page stopped pinging, and each socket whose
-   * session or access ended (code 4403, which the page does not reopen). A
-   * check that could not run leaves its socket to the next sweep.
-   */
   async sweep(
     ctx: DurableObjectState,
     env: Env,
@@ -195,7 +171,6 @@ export class SessionSignalSockets {
   }
 }
 
-/** Sends `signal` to the sockets. One that closed meanwhile has no page to tell. */
 export function sendSignal(
   sockets: readonly WebSocket[],
   signal: string,
@@ -203,8 +178,6 @@ export function sendSignal(
   for (const socket of sockets) {
     try {
       socket.send(signal);
-    } catch {
-      // The socket closed; its close event ends it.
-    }
+    } catch {}
   }
 }

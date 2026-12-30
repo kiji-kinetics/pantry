@@ -184,7 +184,6 @@ type Props = Readonly<{
 
 type WorkbookProps = Props & Readonly<{ language: Language }>;
 
-/** What the Margins and the 7d views of the Menu tab show. */
 type MenuSheet = Readonly<{
   rows: readonly CalculatedProductMargin[];
   calculation: ReturnType<typeof calculateBakeryCostsAndMargins>;
@@ -209,7 +208,6 @@ type State =
       sheetView: CostsSheetView;
       focusedCell: FocusedCell | null;
       tab: CostsSheetTab;
-      /** The view of the Recipes stage: one recipe or all recipes. */
       recipesView?: RecipesView;
       sectionFilter: string;
       search: string;
@@ -238,19 +236,14 @@ const ASSUMPTION_INPUT_CELL_KEYS: ReadonlySet<string> = new Set([
   SCENARIO_INCLUDED_TAX_CELL_KEY,
 ]);
 
-/** The page in the person's language: a new language renders the sheet again. */
 export function CostsPage(props: Props): React.ReactNode {
   return <CostsWorkbook {...props} language={useLanguage()} />;
 }
 
-// A PureComponent: opening or closing the chat beside the page renders the
-// Portal again with the same props, and rendering the 36-row sheet again cost
-// about 70 ms before the chat could move.
 class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   state: State = { kind: "loading" };
   private mounted = false;
   private readonly surfaceRef = React.createRef<HTMLDivElement>();
-  /** Whom the page follows (Plan 111, phase 4). */
   private readonly follower = new SheetFollower();
   private sheetClient: CostsSheetClient | null = null;
   private initialSyncSeen = false;
@@ -259,16 +252,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   private activeFocusMergeKey: string | null = null;
   private activeFocusCommittedLive = false;
   private readonly pageView = new CostsPageViewSource(this);
-  /** The `changed` frames of the room: one read after a short wait. */
   private readonly changedFrames = new ChangedFrames(() =>
     this.readAfterChange(),
   );
-  /**
-   * A change of the saved data came while the page saved: the read that
-   * starts next covers it, and a change after that start reads again.
-   */
   private changedDuringSave = false;
-  /** The number of the newest read: only its answer sets the page's data. */
   private loadSeq = 0;
 
   private get text(): CostsText {
@@ -352,10 +339,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (shouldReloadBaseline) this.readAfterChange();
   };
 
-  /**
-   * Someone saved data that the page shows: read it again. During a save,
-   * the read waits until the save ends, so the change is not lost.
-   */
   private readAfterChange(): void {
     if (this.state.kind !== "ready") return;
     if (this.state.saving) {
@@ -366,10 +349,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     void this.load(this.state.notice, this.state.noticeIsError);
   }
 
-  /**
-   * The save ended: a change that came after the start of the last read
-   * gets its own read, after the page shows the save's end.
-   */
   private readChangeOfSave(): void {
     if (!this.changedDuringSave) return;
     this.changedDuringSave = false;
@@ -461,7 +440,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (this.state.kind !== "ready") {
       this.setState({ kind: "loading" });
     }
-    // A newer read replaces this one; this read covers each change before it.
     const seq = ++this.loadSeq;
     this.changedDuringSave = false;
     try {
@@ -469,7 +447,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       const overview = parseCostsOverview(await controlRead(path));
       if (!this.mounted || seq !== this.loadSeq) return;
       const prev = this.state.kind === "ready" ? this.state : null;
-      // A link from Stock levels or Recipes names the record of the first view.
       const linked =
         prev === null
           ? costsViewFromAddress(overview, window.location.search)
@@ -545,7 +522,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     });
   }
 
-  /** Runs an agent's view command as the person's own click does (Plan 87). */
   runViewCommand(command: CostsViewCommand): Promise<SurfaceCommandOutcome> {
     if (this.state.kind !== "ready")
       return Promise.resolve({
@@ -577,10 +553,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     this.sheetClient?.select(tab, null);
   }
 
-  /**
-   * Takes the page to a person's place, for a jump and a follow: the tab and
-   * what shows the cell there (`costsPlace`).
-   */
   private showPlace(selection: CostsSheetSelection): void {
     const state = this.state;
     if (state.kind !== "ready") return;
@@ -902,7 +874,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     );
   }
 
-  /** A recipe line quantity (Plan 109): the saved value removes the cell. */
   private updateRecipeQuantity(
     cellKey: string,
     raw: string,
@@ -1014,8 +985,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       await this.load(saved.notice, saved.isError);
     } catch (error) {
       if (!this.mounted || this.state.kind !== "ready") return;
-      // A refused save can keep the records that saved before the refusal:
-      // the page reads them again, and the next save sends only the rest.
       const saved = parseCostsSheetSaved(controlRefusal(error)?.body);
       if (saved !== null) {
         forgetControlReads();
@@ -1103,7 +1072,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     const sections = distinctProductTypes(state.overview);
     const searchLower = state.search.trim().toLowerCase();
 
-    // One recipe has no search row: the menu on its name lists each product.
     const oneRecipe =
       state.tab === "recipes" && (state.recipesView ?? "one") === "one";
     const filteredProducts = calculation.products.filter((row) => {
@@ -1272,7 +1240,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             onRedo={() => this.applyHistoryStep("redo")}
           />
         )}
-        {/* Reset and Save changes show only while the draft has a change. */}
         {canEdit &&
           !state.saving &&
           (hasAnyDraftCell ||
@@ -1301,8 +1268,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           )}
       </>
     );
-    // The view switch of a stage. It opens the search row, except in Profit,
-    // where it stands above the figures that it switches.
     const stageViews =
       stage === "recipes" ? (
         <CostsStageViews
@@ -2964,7 +2929,6 @@ function parseNonNegativeInteger(raw: string): number {
   return Math.max(0, Math.min(100_000, Math.round(num)));
 }
 
-/** The money of a sheet cell, rounded to a whole minor unit. */
 function sheetMoney(currency: string): Readonly<{
   fmtMoney: (minor: number) => string;
   fmtSignedMoney: (minor: number) => string;

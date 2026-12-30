@@ -1,10 +1,3 @@
-/**
- * The recipe quantities of a Costs & margins save (Plan 109). A person changes
- * the quantity of a recipe line in the workbook; Save changes makes a new
- * revision of that recipe through the same command as Kitchen › Recipes, with
- * the same name, output and other lines. Earlier production keeps the revision
- * that it used.
- */
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import { recipeInputCellKey } from "@kiji-kinetics/costs-sheet-crdt";
@@ -16,7 +9,6 @@ type RecipeWriteRefusal =
   | Readonly<{ code: "stale_resource_revision" | "commerce_unavailable" }>
   | Readonly<{ code: "recipe_invalid"; detail: string }>;
 
-/** The refusal of a write that the save must not start, or null. */
 export function recipeWriteProblem(
   snapshot: CommerceStockSnapshot,
   write: RecipeQuantityWrite,
@@ -47,7 +39,6 @@ export function recipeWriteProblem(
   return null;
 }
 
-/** The recipe as it is now, with the new quantities of the written lines. */
 function recipeDraftOfWrite(
   snapshot: CommerceStockSnapshot,
   write: RecipeQuantityWrite,
@@ -69,7 +60,6 @@ function recipeDraftOfWrite(
   };
 }
 
-/** Saves each recipe write in turn; the first refusal stops the rest. */
 export async function saveRecipeWrites(
   context: Parameters<typeof saveRecipeDraft>[0],
   snapshot: CommerceStockSnapshot,
@@ -103,7 +93,6 @@ export async function saveRecipeWrites(
   return { savedRecipeIds, failure: null };
 }
 
-/** The draft cells that a saved recipe write settles. */
 export function recipeWriteCellKeys(write: RecipeQuantityWrite): string[] {
   return write.inputs.map((input) =>
     recipeInputCellKey(write.recipeId, input.inventoryItemId),

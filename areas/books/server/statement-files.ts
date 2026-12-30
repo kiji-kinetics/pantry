@@ -1,11 +1,3 @@
-// The files that an admin uploads for the books (Plan 110 phase 7): a bank
-// or card statement and a payroll file, as CSV. A Japanese bank writes its
-// file in Shift_JIS or in UTF-8, with or without a byte order mark; the
-// Workers runtime decodes both (`TextDecoder` takes `shift_jis`, also under
-// its labels `sjis` and `windows-31j`, and checked with `fatal`). A file
-// may have lines before its header, such as the account's name; the header
-// is the first row with the named columns, and a row with no date (a total)
-// is no line.
 import {
   BOOKS_STATEMENT_HEADERS,
   type BooksStatementColumns,
@@ -16,13 +8,10 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/csv-cells";
 import { csvRows } from "@kiji-kinetics/std/csv";
 
-/** A statement or payroll file is at most this many bytes. */
 export const BOOKS_CSV_BYTE_LIMIT = 2 * 1024 * 1024;
 
-/** The rows before the header that a file may have. */
 const HEADER_SEARCH_ROWS = 15;
 
-/** The text of a file: UTF-8 when it is valid UTF-8, else Shift_JIS; else null. */
 export function decodeCsvFile(bytes: Uint8Array): string | null {
   for (const encoding of ["utf-8", "shift_jis"])
     try {
@@ -37,11 +26,9 @@ export function decodeCsvFile(bytes: Uint8Array): string | null {
   return null;
 }
 
-/** One line of a statement, in the order of time; the balance may come later. */
 type StatementFileLine = Readonly<{
   date: string;
   text: string;
-  /** Above 0 when the balance grows: money in for a bank, a charge for a card. */
   amount: number;
   balance: number | null;
 }>;
@@ -57,7 +44,6 @@ type StatementFileRead =
 
 const normal = (cell: string) => cell.trim().toLowerCase();
 
-/** The columns of a header by the names that Pantry knows, or null. */
 function knownColumns(header: readonly string[]): BooksStatementColumns | null {
   const find = (names: readonly string[]) =>
     header.find((cell) => names.includes(normal(cell)))?.trim() ?? null;
@@ -75,7 +61,6 @@ function knownColumns(header: readonly string[]): BooksStatementColumns | null {
   return columns.date !== "" && columns.text !== "" && money ? columns : null;
 }
 
-/** The place of the header row: the first row that holds each named column. */
 function headerAt(
   table: readonly (readonly string[])[],
   names: readonly string[],
@@ -87,13 +72,6 @@ function headerAt(
     );
 }
 
-/**
- * The lines of a statement file by its column map: the map of the account,
- * else the names that Pantry knows; with neither, the header and a few
- * rows for the person to map. A bank's file needs its balance column; a
- * card's balance is the sum of its cycle, so its file needs none. The lines
- * come oldest first, also from a file that lists the newest first.
- */
 export function readStatementFile(
   text: string,
   kind: "bank" | "card",
@@ -160,7 +138,6 @@ export function readStatementFile(
       (place.balance >= 0 && balance === null)
     )
       return { kind: "fault", code: "statement_amount_invalid" };
-    // A bank's amount grows its balance with money in; a card's with a charge.
     const amount =
       place.amount >= 0 ? signed : kind === "bank" ? into - out : out - into;
     if (amount === 0) continue;
@@ -179,11 +156,6 @@ export function readStatementFile(
   };
 }
 
-/**
- * Whether a file lists the newest line first: its first date is after its
- * last; with one date only, its balances run the other way (each line's
- * balance is the one below it and its own amount).
- */
 function newestFirst(lines: readonly StatementFileLine[]): boolean {
   const first = lines[0]!;
   const last = lines.at(-1)!;
@@ -201,7 +173,6 @@ function newestFirst(lines: readonly StatementFileLine[]): boolean {
   return lines.length > 1 && !runs(lines) && runs(lines.toReversed());
 }
 
-/** The names of a column map, for the search of its header row. */
 function mappedNames(columns: BooksStatementColumns): string[] {
   return [
     columns.date,
@@ -213,7 +184,6 @@ function mappedNames(columns: BooksStatementColumns): string[] {
   ].filter((name): name is string => name !== null);
 }
 
-/** One pay run of a payroll file: its totals, as the payroll program gives them. */
 type PayrollRun = Readonly<{
   runId: string;
   payDate: string;
@@ -224,7 +194,6 @@ type PayrollRun = Readonly<{
   net: number;
 }>;
 
-/** The names of the columns of a payroll file. */
 const PAYROLL_HEADERS = {
   payDate: ["支給日", "支払日", "給与支給日", "pay date", "date"],
   run: ["支給回", "回", "給与", "支給区分", "run"],
@@ -240,7 +209,6 @@ const PAYROLL_HEADERS = {
   net: ["差引支給額", "差引支給合計", "振込額", "手取額", "net pay", "net"],
 } as const;
 
-/** The parts of social insurance, summed when the file has no total. */
 const SOCIAL_PARTS = [
   "健康保険料",
   "介護保険料",
@@ -249,12 +217,6 @@ const SOCIAL_PARTS = [
   "雇用保険料",
 ];
 
-/**
- * The pay runs of a payroll file (the totals of each run), or the fault:
- * each run needs its date, its gross wages and its net pay, and its gross
- * equals the withheld tax, the social insurance, the resident tax and the
- * net pay together. Pantry calculates no pay.
- */
 export function readPayrollFile(
   text: string,
 ): Readonly<{ ok: true; runs: PayrollRun[] } | { ok: false; code: string }> {
@@ -317,7 +279,6 @@ export function readPayrollFile(
       run.withheldTax + run.socialInsurance + run.residentTax + run.net
     )
       return { ok: false, code: "payroll_unbalanced" };
-    // The run of the date: its name in the file, else its place on that day.
     const name = place.run < 0 ? "" : (row[place.run] ?? "").trim();
     const base = `${payDate}${name === "" ? "" : `.${name}`}`;
     const count = (seen.get(base) ?? 0) + 1;

@@ -97,8 +97,6 @@ export function createTypeSafeConnectionSchema(sql: SqlStorage): void {
     organisation_id TEXT NOT NULL, vault_handle TEXT NOT NULL,
     PRIMARY KEY (organisation_id, vault_handle)
   )`);
-  // A move of the mail switch to a new authority that failed and waits
-  // (`moveMailSwitch` in `authority.ts`).
   sql.exec(`CREATE TABLE IF NOT EXISTS jev_mail_repin (
     organisation_id TEXT PRIMARY KEY,
     from_funding TEXT NOT NULL,
@@ -169,7 +167,6 @@ export function readTypeSafeConnection(
   };
 }
 
-/** Reads the Organisation's own key from the Vault. Callers use `resolveTypeSafeCredential`. */
 export async function resolveTypeSafeConnectionKey(
   input: Readonly<{
     sql: SqlStorage;
@@ -270,7 +267,6 @@ export async function mutateTypeSafeConnection(
       value: readTypeSafeConnection(input.sql, input.scope.organisationId),
     };
   }
-  // Each organisation can make at most one synthetic connection probe per 30s.
   const probeAt = input.now();
   const previousProbe = input.sql
     .exec<{ probe_at: number }>(
@@ -345,7 +341,6 @@ export async function mutateTypeSafeConnection(
     `vault:${input.scope.organisationId.toLowerCase()}:typesafe:${crypto.randomUUID()}`,
   );
   if (!handle.ok) throw new Error("jev_handle_invalid");
-  // Retain the candidate before the Vault write so interrupted publication can revoke it.
   queueTypeSafeCredentialCleanup(
     input.sql,
     input.scope.organisationId,
@@ -474,8 +469,6 @@ async function fetchTypeSafeConnection(
 ): Promise<Response> {
   if (!(await isOrganisationExecutionActive(input.sql, input.scope)))
     throw new Error("organisation_placement_conflict");
-  // The runtime's fetch throws "Illegal invocation" when it is called as a
-  // property of another object, so the call does not go through `input`.
   const fetcher = input.fetcher;
   return fetcher(request, init);
 }

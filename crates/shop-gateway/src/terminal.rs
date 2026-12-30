@@ -1,11 +1,3 @@
-//! Simulated LAN payment terminal adapter (`gmo_stera`, Plan 90 Phase 4A).
-//!
-//! Persists every in-flight terminal attempt in a local JSON journal before
-//! answering so that a socket drop or gateway restart recovers the exact
-//! terminal result on `terminal_inquire` without ever double-charging.
-//! Physical `stera terminal` LAN POS-link (CCT) framing waits for Phase 4B
-//! after GMO Financial Gate delivers the official specification.
-
 use std::collections::BTreeMap;
 #[cfg(test)]
 use std::fs;
@@ -19,10 +11,8 @@ use crate::{journal, str_field};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SimulatedTerminalRule {
-    /// Optional payment attempt id prefix; matches any attempt when omitted.
     #[serde(default)]
     pub match_attempt_prefix: Option<String>,
-    /// Optional payment method filter ("card", "felica", "qr_code").
     #[serde(default)]
     pub payment_method: Option<String>,
     pub outcome: SimulatedOutcome,
@@ -189,10 +179,7 @@ mod outcome_fields {
 }
 
 pub enum TerminalAction {
-    /// Send this `terminal_result` message immediately over the WebSocket.
     SendResult(Value),
-    /// Simulate a mid-flight socket drop after persisting the settled outcome
-    /// to disk so the next reconnect + `terminal_inquire` recovers it.
     SimulateSocketDrop,
 }
 
@@ -227,8 +214,6 @@ impl TerminalJournal {
         let currency = str_field(message, "currency")?;
         let payment_method = str_field(message, "paymentMethod")?;
 
-        // Idempotency: if this attempt is already journaled, never re-charge;
-        // return the persisted outcome.
         if let Some(existing) = self.attempts.get(attempt_id) {
             return Ok(TerminalAction::SendResult(result_message(
                 request_id, existing,
@@ -412,7 +397,6 @@ mod tests {
 
         {
             let mut journal = TerminalJournal::load(&dir).expect("load");
-            // 1. Card capture
             let action = journal
                 .handle_collect(
                     &json!({
@@ -437,7 +421,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 2. FeliCa capture marks providerRefundable: false
             let felica = journal
                 .handle_collect(
                     &json!({
@@ -462,7 +445,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 3. Declined attempt
             let decline = journal
                 .handle_collect(
                     &json!({
@@ -486,7 +468,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 4. Mid-flight drop persists captured attempt to disk
             let drop_action = journal
                 .handle_collect(
                     &json!({
@@ -505,7 +486,6 @@ mod tests {
             assert!(matches!(drop_action, TerminalAction::SimulateSocketDrop));
         }
 
-        // Reload journal after simulated gateway restart and recover via terminal_inquire.
         let reloaded = TerminalJournal::load(&dir).expect("reload");
         let inquired = reloaded
             .handle_inquire(&json!({

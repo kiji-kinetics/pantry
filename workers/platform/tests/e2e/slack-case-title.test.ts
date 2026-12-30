@@ -37,23 +37,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A Slack Case shows in the Portal to each member when its channel is public,
- * and only to the channel's members while it is private (Plan 27C).
- *
- * Two administrators of the Organisation hold the same Case read grant. One
- * is linked to the Slack user who mentions Pantry in the channel; the other is
- * linked to no Slack user. Slack lists only the author as a member of the
- * private channel. The Case and its title show to the author, and are absent
- * for the other member, whose trace read is refused. The message's first line
- * appears nowhere in what that member gets. Then a new discovery lists the
- * channel as public, as after a workspace admin opens it. Both now read the
- * same Case, titled with the message's first line, with its trigger open. The
- * Case still shows when the registry lists it at the Case schema before the
- * current one, as a Case registered before a schema step stays: its Actor
- * moves its own schema when it wakes. Last, the author writes to Pantry in a
- * direct message. That Case shows to the author and to nobody else.
- */
 it(
   "shows a private Slack Case to its members and a public one to each member",
   slackCaseTitle,
@@ -76,7 +59,6 @@ async function slackCaseTitle({ task }: TestContext): Promise<void> {
   const reader = await admin(joining[1], "Unlinked reader");
   await linkSlackUser(author);
   await discoverSlackChannel("private_channel", Date.now() - 60_000);
-  // The Organisation is active and its policy names the new members.
   await fixtureDatabase()
     .prepare(
       "UPDATE organisation_onboarding SET lifecycle = 'active', activation_attempt_id = NULL, readiness_version = NULL, activation_receipt_id = 'receipt_slack_title', activated_at = ? WHERE organisation_id = ?",
@@ -139,7 +121,6 @@ async function slackCaseTitle({ task }: TestContext): Promise<void> {
   if (caseRow === null) throw new Error("Slack Case missing");
   const caseId = caseRow.case_id;
 
-  // The channel is private: the Case shows only to its member.
   const memberEvent = (await timelineOf(author)).find(
     (item) => item.caseId === caseId,
   );
@@ -160,7 +141,6 @@ async function slackCaseTitle({ task }: TestContext): Promise<void> {
   expect(trace.status).toBe(404);
   expect(JSON.stringify([events, trace.body])).not.toContain("croissant");
 
-  // The channel is public now: each member reads the Case and its title.
   await discoverSlackChannel("public_channel", Date.now());
   const shown = [];
   for (const person of [author, reader]) {
@@ -178,9 +158,6 @@ async function slackCaseTitle({ task }: TestContext): Promise<void> {
     shown.push(event);
   }
 
-  // No command advances the registry row of a Case, so a Case registered
-  // before a Case schema step keeps the older version. A read that creates
-  // nothing still finds it, as the next message of its thread does.
   const older = await fixtureDatabase()
     .prepare(
       "UPDATE durable_object_registry SET schema_version = ? WHERE organisation_id = ? AND object_kind = 'case' AND logical_object_id = ? AND lifecycle_status = 'active'",
@@ -195,7 +172,6 @@ async function slackCaseTitle({ task }: TestContext): Promise<void> {
     ),
   ).toHaveLength(1);
 
-  // A direct message with the agent stays with its person.
   const direct = await exports.default.fetch(
     await signedSlackRequest(
       slackEnvelopeFor({
@@ -242,10 +218,6 @@ async function joiner() {
   return { client, personId, slot: { client, laterPersonId: personId } };
 }
 
-/**
- * An administrator with the Case read grant and a seat in the default
- * Project, as an Organisation gives one to a person who reads Activity.
- */
 async function admin(
   joining: Awaited<ReturnType<typeof joiner>>,
   displayName: string,
@@ -296,7 +268,6 @@ async function admin(
   };
 }
 
-/** Links a person to the Slack user who writes the message, as verified. */
 async function linkSlackUser(person: Person): Promise<void> {
   const existing = await fixtureDatabase()
     .prepare(
@@ -323,7 +294,6 @@ async function linkSlackUser(person: Person): Promise<void> {
     .run();
 }
 
-/** The Cases of the last week on one person's Activity timeline. */
 async function timelineOf(
   person: Person,
 ): Promise<readonly CaseTimelineCase[]> {

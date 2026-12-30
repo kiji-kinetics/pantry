@@ -1,6 +1,3 @@
-// A person asks about a page while another page is on the screen, and the real
-// model answers. Each question has a chat of its own. The owner allows what the
-// agent asks for, as the Portal prompt does, and the journey notes it.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { PORTAL_OPEN_PAGES, type PortalPage } from "@kiji-kinetics/control-api";
@@ -14,15 +11,12 @@ import {
 import type { MemoryFixture } from "../memory-support";
 import { plainText, type PageQuestion, type QuestionsOfPages } from "./facts";
 
-// The words of an agent that did not get the fact: it cannot see, find, read,
-// confirm or tell it, or it calls the data unavailable, as its instructions say.
 const NOT_SEEN =
   /\b(?:do not|don['’]t|cannot|can['’]t|could not|couldn['’]t|unable to) (?:\w+ly )?(?:see|find|access|read|determine|confirm|verify|tell)\b|\bdata (?:is|was) unavailable\b|見えません|見当たりません|見つかりません|確認できません|判断できません|わかりません/iu;
 
 type Asked = Readonly<{
   id: string;
   page: PortalPage;
-  /** The page on the screen of the person. */
   from: PortalPage;
   question: PageQuestion;
 }>;
@@ -34,7 +28,6 @@ type PageAnswer = Readonly<
     from: PortalPage;
     question: string;
     answer: string;
-    /** The facts of the page that the answer does not hold. */
     missing: readonly string[];
     saysNotSeen: boolean;
     allowed: readonly string[];
@@ -47,11 +40,6 @@ export type PageAnswers = Readonly<{
   costUsd: number;
 }>;
 
-/**
- * Asks the questions, writes `output/plan-200/page-questions-<shop>.json`
- * after each answer, and gives all answers. TEST_PAGE_QUESTIONS names the
- * questions of a smaller run: `orders` or `orders.2`, with commas.
- */
 export async function askAboutPages(
   shop: string,
   fixture: MemoryFixture,
@@ -87,10 +75,6 @@ export async function askAboutPages(
   };
 }
 
-/**
- * 95 of 100 answers agree with the page, and no answer says that it does not
- * see what the page shows.
- */
 export function expectAgreement({ answers: given }: PageAnswers): void {
   const wrong = given.filter(({ missing }) => missing.length > 0);
   const told = wrong.map(
@@ -108,7 +92,6 @@ export function expectAgreement({ answers: given }: PageAnswers): void {
 function* all(questions: QuestionsOfPages): Generator<Asked> {
   for (const [at, page] of PORTAL_OPEN_PAGES.entries())
     for (const [index, question] of (questions[page] ?? []).entries()) {
-      // Another page for each question: 5, 12 or 19 further in the menu.
       const from =
         PORTAL_OPEN_PAGES[(at + 5 + index * 7) % PORTAL_OPEN_PAGES.length];
       if (from === undefined) throw new Error("No page on the screen");

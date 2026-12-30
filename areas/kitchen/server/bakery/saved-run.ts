@@ -29,22 +29,8 @@ import {
   bakeryRunStagedArtifactPrefix,
 } from "./saved-runs";
 
-/**
- * The saved Kitchen runs (Refactor 18, step 19; F31, F44). A person prepares
- * a run, stages each of its artifacts and publishes it. The two route files
- * parse a request, check authorization and call one function of this module.
- * Each function returns a `Result` and knows no HTTP.
- *
- * The state of a save is the presence of R2 keys, so it is not a machine with
- * an SQL store: `readSavedRunState` reads it, and `savedRunMove` names each
- * move. Publication copies the artifacts from the staging of the person to
- * the prefix of the run, then removes the staging (D4). A save that a person
- * abandons keeps its staging until the bucket's lifecycle rule removes it.
- */
-
 type Archive = Pick<R2Bucket, "get" | "head" | "put" | "list" | "delete">;
 
-/** A request of the same person is still allowed, or the reason it is not. */
 export type Recheck<Denial> = () => Promise<Denial | null>;
 
 export type SavedRunRefusal<Denial> =
@@ -72,20 +58,11 @@ const refused = (kind: Exclude<SavedRunRefusal<never>["kind"], "denied">) =>
 const denied = <Denial>(denial: Denial) =>
   ({ ok: false, error: { kind: "denied", denial } }) as const;
 
-/** A prepared run: the stored snapshot and the document it holds. */
 type PreparedRun = Readonly<{
   snapshot: RunSnapshot;
   document: ResumableDocument;
 }>;
 
-/**
- * The save of one run by one person:
- * - `expired`: no prepared run. The person never prepared it, or the
- *   lifecycle rule removed an abandoned staging.
- * - `prepared`: the prepared run is stored, and some artifacts are not.
- * - `staged`: the prepared run and each artifact are stored.
- * - `published`: the run is published, and the person's staging is gone.
- */
 type SavedRunState =
   | Readonly<{ kind: "expired" }>
   | Readonly<{
@@ -98,7 +75,6 @@ type SavedRunState =
 
 type SavedRunMove = "prepare" | "stage" | "publish" | "expire";
 
-/** The state after a move, or null when the state does not allow the move. */
 function savedRunMove(
   state: SavedRunState["kind"],
   move: SavedRunMove,
@@ -112,7 +88,6 @@ function savedRunMove(
       return state === "prepared" || state === "staged"
         ? preparedOrStaged
         : null;
-    // A save whose reply was lost comes again: it finds the published run.
     case "publish":
       return state === "staged" || state === "published" ? "published" : null;
     case "expire":
@@ -122,9 +97,6 @@ function savedRunMove(
   }
 }
 
-// A warm worker can serve hundreds of chunks from one immutable document.
-// Keep one small parsed document. Every request still checks current authority,
-// the referring object, its ETag, and the requested artifact's own digest.
 let lastParsedRun: Readonly<{
   key: string;
   etag: string;
@@ -133,7 +105,6 @@ let lastParsedRun: Readonly<{
 }> | null = null;
 const MAX_CACHED_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
-/** A stored run, or null. Embedded older snapshots stay readable. */
 async function preparedRun(raw: unknown): Promise<PreparedRun | null> {
   const snapshot = parseRunSnapshot(raw);
   if (snapshot === null || snapshot.kind !== "persistent-production")
@@ -146,8 +117,6 @@ async function preparedRun(raw: unknown): Promise<PreparedRun | null> {
     file.artifacts.length !== 0
   )
     return null;
-  // A saved run is its inputs. The engine of a later Portal runs them again,
-  // so the server needs no file of the build that made the save.
   const document = await openSaved(file.document);
   return document.ok ? { snapshot, document: document.value } : null;
 }
@@ -190,7 +159,6 @@ async function readPrepared(
   return object === null ? null : parseStoredRun(object, key, id);
 }
 
-/** Each stored object under a prefix, by the rest of its key. */
 async function listed(
   archive: Archive,
   prefix: string,
@@ -210,11 +178,6 @@ async function listed(
   return stored;
 }
 
-/**
- * The artifacts of a run that are not stored with their exact size and
- * digest. One listing of the folder answers for all of them, so a run of up
- * to 512 artifacts asks R2 once, not once per artifact.
- */
 async function missingArtifacts(
   archive: Archive,
   prefix: string,
@@ -234,7 +197,6 @@ async function missingArtifacts(
   return missing;
 }
 
-/** The state of one person's save of one run, read from the R2 keys. */
 async function readSavedRunState(
   archive: Archive,
   organisationId: OrganisationId,
@@ -267,7 +229,6 @@ type Person = Readonly<{
 const missingOf = (state: SavedRunState) =>
   state.kind === "prepared" ? state.missing : [];
 
-/** `prepare`: stores the prepared run once and names its missing artifacts. */
 export async function prepareSavedRun<Denial>(
   input: Person &
     Readonly<{
@@ -293,7 +254,6 @@ export async function prepareSavedRun<Denial>(
   return readPreparedRun(input);
 }
 
-/** The missing artifacts of a prepared run. */
 export async function readPreparedRun<Denial>(
   input: Person & Readonly<{ id: string; recheck: Recheck<Denial> }>,
 ): Promise<SavedRunResult<Readonly<{ missing: readonly string[] }>, Denial>> {
@@ -303,7 +263,6 @@ export async function readPreparedRun<Denial>(
     input.userId,
     input.id,
   );
-  // Only a prepared or staged run takes artifacts.
   if (savedRunMove(state.kind, "stage", missingOf(state).length) === null)
     return refused("preparation_not_found");
   const denial = await input.recheck();
@@ -311,7 +270,6 @@ export async function readPreparedRun<Denial>(
   return ok({ missing: missingOf(state) });
 }
 
-/** `stage`: stores one artifact of a prepared run, by its exact digest. */
 export async function stageRunArtifact<Denial>(
   input: Person &
     Readonly<{
@@ -366,7 +324,6 @@ function artifactEntry(run: PreparedRun, digest: string) {
   return null;
 }
 
-/** An artifact of a run, checked against its entry in the run. */
 async function readCheckedArtifact<Denial>(
   archive: Archive,
   key: string,
@@ -392,7 +349,6 @@ async function readCheckedArtifact<Denial>(
   return ok({ digest: entry.digest, content });
 }
 
-/** A staged artifact of the person's own prepared run. */
 export async function readStagedArtifact<Denial>(
   input: Person &
     Readonly<{ id: string; digest: string; recheck: Recheck<Denial> }>,
@@ -420,10 +376,6 @@ export async function readStagedArtifact<Denial>(
   );
 }
 
-/**
- * An artifact of a published run. A run published before step 19 has no
- * copy: its artifacts stay in the staging of the person who saved it.
- */
 export async function readPublishedArtifact<Denial>(
   input: Readonly<{
     archive: Archive;
@@ -466,10 +418,6 @@ export async function readPublishedArtifact<Denial>(
   );
 }
 
-/**
- * Copies each artifact of a staged run to the prefix of the run. A copy that
- * is already there stays.
- */
 async function copyArtifacts(
   archive: Archive,
   organisationId: OrganisationId,
@@ -503,7 +451,6 @@ async function copyArtifacts(
   return true;
 }
 
-/** Removes the staging of a published run: its prepared run and artifacts. */
 async function removeStaging(
   archive: Archive,
   organisationId: OrganisationId,
@@ -522,12 +469,6 @@ export type SaveRunOrigin =
   | Readonly<{ kind: "manual" }>
   | Readonly<{ kind: "agent_effect"; effectId: string }>;
 
-/**
- * `publish`: stores a run under the Organisation. A run with artifacts must
- * be staged by the same person; publication copies its artifacts to the run
- * and then removes the staging. An agent's save needs the approval of the
- * person who asked, and its receipt names the stored run.
- */
 export async function saveRun<Denial>(
   input: Person &
     Readonly<{
@@ -621,7 +562,6 @@ export async function saveRun<Denial>(
   return ok({ snapshot: saved, created: created !== null });
 }
 
-/** A published run: its stored bytes. */
 export async function readSavedRun<Denial>(
   input: Readonly<{
     archive: Archive;
@@ -646,7 +586,6 @@ export async function readSavedRun<Denial>(
   return ok(stored.body);
 }
 
-/** One page of the published runs of an Organisation. */
 export async function listSavedRuns<Denial>(
   input: Readonly<{
     archive: Archive;

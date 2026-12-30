@@ -26,15 +26,6 @@ import {
 } from "./durable-codemode-journey-support";
 import { installDiscoveryActorFixture } from "./slack-journey-support";
 
-// Plan 50A, Phase E. Each journey sends a Slack message whose turn runs a
-// Code Mode script, and injects one fault: a loss of the Session Actor
-// around the settlement, a recovery that dispatches the settlement beside
-// the turn, a lost connection to the sandbox Worker, a missing
-// sandbox binding, a script that calls Code Mode, or a restart into a build
-// or a sandbox that differs from the one that admitted the script. The
-// Session, Organisation, and governor Actors, the Pi harness, and the sandbox
-// Worker are the real ones. The model responses are controlled.
-
 const SCRIPT =
   "const first = JSON.parse(await tools.integration_list({})); const second = JSON.parse(await tools.integration_list({})); text({ reads: 2, accounts: [first.accounts.length, second.accounts.length] });";
 const SCRIPT_REPORT = /\{"reads":2,"accounts":\[([1-9]\d*),\1\]\}/;
@@ -51,8 +42,6 @@ it.for([
   "settles a finished script one time, when the Session Actor is lost $point",
   { timeout: 90_000 },
   async ({ passage, point }, test) => {
-    // The script has finished, and the Session holds its result. The
-    // settlement is in flight at the Organisation when the process is lost.
     const sandbox: Sandbox = { control: null };
     const journey = await startScriptTurn(test, {
       eventId: `EvDurableCodemodeSettlement_${passage}`,
@@ -67,9 +56,6 @@ it.for([
     ).toMatchObject([{ state: passage === "lost" ? "settled" : "reserved" }]);
     expect(journey.requests).toHaveLength(2);
 
-    // The next process settles from the saved result. No VM starts, and no
-    // read runs again. The Organisation answers a repeated settlement with
-    // the first one.
     const session = await loseSession(journey);
     await deliverAfterConnectorLease(journey, session);
     const settled = await runInDurableObject(session, readSettlement);
@@ -109,11 +95,6 @@ it.for([
 );
 
 it("settles a finished script one time, when the Session's alarm runs while the turn's settlement waits", async (test) => {
-  // The turn dispatches the settlement of its finished script, and the
-  // Organisation holds it past the Session's recovery alarm. The live turn
-  // holds its settlement, so the alarm leaves it to the turn and neither
-  // dispatches it a second time nor marks it indeterminate (Refactor 15).
-  // When the Organisation answers, the turn commits the settlement.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeSettlementAlarm",
@@ -126,8 +107,6 @@ it("settles a finished script one time, when the Session's alarm runs while the 
   await expect
     .poll(countCalls.bind(null, journey.settling), { timeout: 20_000 })
     .toBe(1);
-  // The recovery alarm is due one second after the workspace commit. Wait
-  // past it and a retry: the alarm left the held settlement alone.
   await new Promise((resolve) => setTimeout(resolve, 7_000));
   expect(journey.settling).toHaveLength(1);
   expect(
@@ -136,8 +115,6 @@ it("settles a finished script one time, when the Session's alarm runs while the 
   expect(await readLifecycleKind(journey.session)).toBe("processing");
   journey.releaseHeld();
 
-  // The model receives the report of the script, not a settlement failure.
-  // The settlement stays settled, and each owner settled it one time.
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
@@ -176,8 +153,6 @@ it("settles a finished script one time, when the Session's alarm runs while the 
 }, 90_000);
 
 it("ends a script with a sandbox failure, when the connection to the sandbox Worker is lost", async (test) => {
-  // The first read is recorded. The Tool Host runs the second read when
-  // the call to the sandbox Worker fails. The Session Actor stays alive.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeTransport",
@@ -188,8 +163,6 @@ it("ends a script with a sandbox failure, when the connection to the sandbox Wor
   sandbox.control?.loseTransport();
   journey.releaseHeld();
 
-  // The model receives the failure, and the turn completes. Both reads keep
-  // their one claim. No other VM starts.
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
@@ -229,10 +202,6 @@ it("ends a script with a sandbox failure, when the connection to the sandbox Wor
 }, 60_000);
 
 it("ends a read over the output budget, and the turn still answers, when a script reads too much", async (test) => {
-  // The first read answers more than the output budget of the script holds.
-  // The Organisation refuses its completion, so the script gets no result
-  // from it and stops. The production fault of 2026-11-06 (Plan 87 journey)
-  // ended this turn with "could not finish" and quarantined the Session.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeOutputLimit",
@@ -241,8 +210,6 @@ it("ends a read over the output budget, and the turn still answers, when a scrip
     replies: REPLIES,
   });
 
-  // The model receives the refusal and answers. The execution settles, and
-  // the Session sleeps instead of a quarantine.
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
@@ -288,9 +255,6 @@ it("ends a read over the output budget, and the turn still answers, when a scrip
 }, 60_000);
 
 it("settles a script and the turn answers, when the answer to a completion is lost on its way back", async (test) => {
-  // The Organisation completes the first read, and its answer fails on the
-  // way back. The Session never learns the output bytes that the
-  // Organisation counted, and the script gets no result from the read.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeCompletionDropped",
@@ -299,9 +263,6 @@ it("settles a script and the turn answers, when the answer to a completion is lo
     replies: REPLIES,
   });
 
-  // The model receives the failure and answers. The settlement carries the
-  // counts that the Organisation holds, and the Session sleeps instead of a
-  // quarantine.
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
@@ -359,8 +320,6 @@ it("refuses a script before admission, when the deployment holds no sandbox bind
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
 
-  // The model receives the refusal, and the turn completes. No owner holds
-  // a reservation, no call ran, and no other engine ran the script.
   const refusal = "Code Mode sandbox is unavailable";
   expect(lastToolText(journey.requests[2])).toContain(refusal);
   expect(await runInDurableObject(journey.session, readAcceptedText)).toContain(
@@ -411,7 +370,6 @@ it("gives a script no Code Mode tool, so a script cannot start a script", async 
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(1);
 
-  // One execution, one VM, one reservation, and no capability call.
   expect(lastToolText(journey.requests[2])).toContain(
     "tools.codemode does not exist",
   );
@@ -436,9 +394,6 @@ it("gives a script no Code Mode tool, so a script cannot start a script", async 
 }, 60_000);
 
 it("ends a script that another build admitted, and starts no VM for it", async (test) => {
-  // The owners hold the admission of a build whose tool contract, runtime
-  // revision, or price book differs from this build. Such a build computes
-  // another admission digest for the same script.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeOtherBuild",
@@ -448,9 +403,6 @@ it("ends a script that another build admitted, and starts no VM for it", async (
   });
   await admitAsAnotherBuild(journey);
 
-  // The reservation moves to the lease of the next generation. The script
-  // does not start again, and the read that was in flight does not run
-  // again. The model receives the reason, and the turn completes.
   const session = await loseSession(journey);
   await deliverAfterConnectorLease(journey, session);
   expect(lastToolText(journey.requests[2])).toContain(
@@ -491,8 +443,6 @@ it("ends a script that another build admitted, and starts no VM for it", async (
 }, 60_000);
 
 it("ends a script whose sandbox changed while it was stopped, and admits no new call", async (test) => {
-  // Pi records the QuickJS build that started the script. The sandbox
-  // Worker of the next process reports another build.
   const sandbox: Sandbox = { control: null };
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeSandboxChanged",
@@ -503,8 +453,6 @@ it("ends a script whose sandbox changed while it was stopped, and admits no new 
   const interrupted = journey.completed[1];
   await runInDurableObject(journey.session, recordAnotherSandboxBuild);
 
-  // Pi refuses to replay. The read that the first process admitted ends
-  // under its first call ID. The script makes no other call.
   const session = await loseSession(journey);
   await deliverAfterConnectorLease(journey, session);
   expect(lastToolText(journey.requests[2])).toContain(
@@ -540,7 +488,6 @@ it("ends a script whose sandbox changed while it was stopped, and admits no new 
   });
 }, 60_000);
 
-/** The discovery Organisation, with the journey at its sandbox binding. */
 async function installWithSandbox(
   test: TestContext,
   binding: "watched" | "missing",
@@ -555,7 +502,6 @@ async function installWithSandbox(
 
 const OTHER_BUILD_DIGEST = "b".repeat(64);
 
-/** Makes every owner hold the admission digest of another build. */
 async function admitAsAnotherBuild(journey: ScriptTurn): Promise<void> {
   await runInDurableObject(journey.session, writeSessionAdmissionDigest);
   await runInDurableObject(
@@ -599,7 +545,6 @@ function writeLedgerAdmissionDigest(
   );
 }
 
-/** Rewrites the sandbox build that Pi recorded at the start of the script. */
 async function recordAnotherSandboxBuild(
   _actor: unknown,
   state: DurableObjectState,

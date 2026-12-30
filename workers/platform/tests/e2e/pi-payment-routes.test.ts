@@ -1,12 +1,3 @@
-// Plan 98 Slice 3, item 7: the agent reads which payment account takes each
-// method of the shop's checkout, and proposes a change of the routes. The
-// change waits for an owner's step-up approval; then Pantry publishes and
-// activates a new revision of the live profile with the routes, as the
-// Checkout page does. A route to an account that does not take its method is
-// refused in words that the agent can act on. An operator's proposal is
-// refused. A viewer may not command the agent in Slack at all; the Checkout
-// page shows a viewer the routes (`checkout-payment-routes.test.ts`). No call
-// goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { HttpResponse, http, type HttpResponseResolver } from "msw";
@@ -99,8 +90,6 @@ it(
     );
     const before = await liveRoutes();
 
-    // 1. The owner asks; the agent reads the routes, is refused a route that
-    //    KOMOJU does not take, and proposes the right one.
     await sendListingMessage(
       "app_mention",
       "EvPiRoutesOwner",
@@ -112,7 +101,6 @@ it(
       .toContain("PI_ROUTES_WAITING");
     const nonce = listingNonce(requests);
 
-    // 2. The card reads the record that the approval signs.
     const card = parseCommerceActionRecordResponse(
       await (
         await exports.default.fetch(`${BASE}/commerce/actions/${nonce}`, {
@@ -131,7 +119,6 @@ it(
       { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
     ]);
 
-    // 3. Nothing changes before the approval.
     const early = await postControl(
       session,
       `/${nonce}/execute`,
@@ -141,8 +128,6 @@ it(
     expect(early.status).toBe(409);
     expect(await liveRoutes()).toEqual(before);
 
-    // 4. The owner approves with a step-up sign-in; the live checkout of the
-    //    café storefront then has the new routes, in a new profile revision.
     const result = await approveAndExecuteAsOwner(session, nonce, "pi-routes");
     expect(result).toMatchObject({
       ok: true,
@@ -164,7 +149,6 @@ it(
     expect(await replayed.json()).toEqual(result);
     expect(await liveRoutes()).toEqual(after);
 
-    // 5. An operator asks for PayPay; the proposal is refused.
     await setActorRole("operator");
     await sendListingMessage(
       "app_mention",
@@ -177,8 +161,6 @@ it(
       .poll(delivered.bind(null, slack), { timeout: 30_000 })
       .toContain("PI_ROUTES_OPERATOR_REFUSED");
 
-    // 6. A viewer's request is refused before any turn: the agent reads and
-    //    proposes nothing for a viewer.
     await setActorRole("viewer");
     const modelRequests = requests.length;
     await sendListingMessage(
@@ -218,7 +200,6 @@ it(
   },
 );
 
-/** The model of the journey: the owner's thread, then the operator's. */
 async function respond(
   requests: Record<string, unknown>[],
   { request }: Parameters<HttpResponseResolver>[0],
@@ -299,7 +280,6 @@ async function respond(
   }
 }
 
-/** The live profile of the café storefront and its routes, from the engine. */
 async function liveRoutes(): Promise<
   Readonly<{ profile: string; routes: unknown }>
 > {

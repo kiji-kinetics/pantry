@@ -14,18 +14,10 @@ import {
   readOrganisationChatRetention,
 } from "@kiji-kinetics/tenancy/chat-retention";
 
-/**
- * Settings › Billing (Plan 95 step 6): the plan with its chat history (Plan
- * 112), what the shop can buy, the payment state of Jev and its use of the
- * month. The billing account row is the record of that payment state; the Organisation Actor is the record of the use. The Portal page and
- * the agent's read tool share this view. The caller checks that the person is
- * the owner or an admin.
- */
 export async function readBillingView(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
-    /** Null: an agent reads for a person. */
     reader: SalesReader | null;
     now: number;
   }>,

@@ -8,11 +8,6 @@ import type {
 } from "@kiji-kinetics/collaboration/worker/collaboration-room-dispatch";
 import type { ProductDescriptionDraftRooms } from "./product-description-draft";
 
-/**
- * The shared document of commerce in the Organisation actor: the product
- * description draft. The route is the path match, the admission check and
- * the room.
- */
 export function commerceCollaborationRooms(
   rooms: Readonly<{ descriptionDrafts: ProductDescriptionDraftRooms }>,
 ) {

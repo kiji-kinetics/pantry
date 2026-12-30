@@ -55,9 +55,6 @@ describe("shared agent operation runner", () => {
     });
     if (!installed.ok)
       throw new Error(`install failed: ${installed.error.code}`);
-    // The draft this confirmation must settle. A manual run opens a Case
-    // rather than writing D1, so its record cannot ride in the effect's batch;
-    // it used to be dropped on the floor, leaving the draft claimed forever.
     const draft = await createOperatorConfigurationDraft({
       ...(await proposalFixtureAuthority(db, ORGANISATION)),
       draftId: "draft_run",
@@ -128,8 +125,6 @@ describe("shared agent operation runner", () => {
       .first<{ state: string; receiptCode: string | null }>();
     expect(settled).toEqual({ state: "settled", receiptCode: "accepted" });
 
-    // The Case opens under the role the confirmer holds now, not one assumed
-    // for them: an owner is not downgraded and an operator is not promoted.
     const opened = caseMocks.processDirectCaseCommand.mock.calls[0]?.[1] as
       | {
           readonly requestAuthority: {

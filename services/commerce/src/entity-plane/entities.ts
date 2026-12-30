@@ -247,7 +247,6 @@ const SYSTEM_ENTITY_DEFINITIONS: readonly CommerceEntityDefinition[] = [
     null,
     "shipment",
   ),
-  // The food-service plugin's types (Plan 77 step 6).
   ...FOOD_SERVICE_ENTITY_TYPES.map((typeId) =>
     definition(
       typeId,

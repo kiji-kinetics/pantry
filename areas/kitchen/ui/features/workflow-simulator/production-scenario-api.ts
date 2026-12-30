@@ -63,8 +63,6 @@ export async function readProductionScenario(
   if (parent.merchantRevision !== membership.merchantRevision)
     return invalid(definitionText().changed);
   if (parent.nextCursor !== null) return invalid(definitionText().incomplete);
-  // The parent read holds the scenario's links, and the membership read holds
-  // its tasks. Task dependencies are in the task_dependencies attribute.
   const graph = {
     ...parent,
     entities: [...parent.entities, ...membership.entities],

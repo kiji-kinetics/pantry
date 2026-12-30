@@ -332,8 +332,6 @@ export class CatalogCommandAuthority {
     });
   }
 
-  // A catalog edit is checked against its record's revision only, so edits of
-  // different records do not wait for each other.
   #editCatalog<
     TCommand extends
       UpdateCommerceProductV1 | UpdateCommerceVariantV1 | UpdateCommerceOfferV1,
@@ -475,8 +473,6 @@ export class CatalogCommandAuthority {
     });
   }
 
-  // A new storefront refuses a storefront id, and then a consumption plan id,
-  // that exists.
   #existingStorefrontOrPlan(
     command:
       | ConfigureCommercePickupStorefrontV1

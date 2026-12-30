@@ -11,10 +11,6 @@ import {
 } from "./connection";
 import { validJevApiKey } from "./system-one-client";
 
-/**
- * Who funds one TypeSafe call (Plan 88 section 1). An Organisation with its own
- * connected key keeps it; every other Organisation uses Pantry's key.
- */
 export type { TypeSafeAuthority };
 
 const PANTRY_TYPESAFE_AUTHORITY: TypeSafeAuthority = Object.freeze({
@@ -28,11 +24,6 @@ type TypeSafePlatformBindings = Readonly<{
   PANTRY_CLASSIFIER_BACKEND?: string;
 }>;
 
-/**
- * Selects the classifier backend funded by Kiji: `"google_vertex"` or
- * `"google_gemini"` when `PANTRY_CLASSIFIER_BACKEND` is `"gemini-decision-2"`,
- * otherwise `"typesafe"` (Jev).
- */
 function selectedPantryClassifierBackend(
   keys: TypeSafePlatformBindings,
 ): ClassifierBackend {
@@ -45,7 +36,6 @@ function selectedPantryClassifierBackend(
   return "google_gemini";
 }
 
-/** The authority that a new call or a new pin uses now. */
 export function currentTypeSafeAuthority(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -56,7 +46,6 @@ export function currentTypeSafeAuthority(
     : PANTRY_TYPESAFE_AUTHORITY;
 }
 
-/** A pinned authority stays current until the Organisation's key changes. */
 export function typeSafeAuthorityIsCurrent(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -79,7 +68,6 @@ export function sameTypeSafeAuthority(
   );
 }
 
-/** The stored revision: 0 for Pantry's key, the connection revision otherwise. */
 export function typeSafeAuthorityRevision(
   authority: TypeSafeAuthority,
 ): number {
@@ -104,11 +92,6 @@ export function typeSafeAuthorityFromStored(
   return null;
 }
 
-/**
- * Resolves the key for the current authority. Pantry's key is the Wrangler
- * secret `TYPESAFE_API_KEY`; the Organisation's key comes from the Vault and is
- * read only when the Organisation connected one.
- */
 export async function resolveTypeSafeCredential(
   input: Readonly<{
     sql: SqlStorage;
@@ -135,11 +118,6 @@ export async function resolveTypeSafeCredential(
   return { provider: "typesafe", backend, apiKey, authority };
 }
 
-/**
- * Pantry's own classifier key, or null when the selected backend has no valid
- * key (`VERTEX_API_KEY` or `GEMINI_API_KEY` for `gemini-decision-2`,
- * `TYPESAFE_API_KEY` for Jev).
- */
 export function resolvePantryTypeSafeKey(
   keys: TypeSafePlatformBindings,
 ): string | null {
@@ -153,20 +131,10 @@ export function resolvePantryTypeSafeKey(
   return apiKey !== undefined && validJevApiKey(apiKey) ? apiKey : null;
 }
 
-/**
- * Plan 88: a mailbox that is on for mail classification is pinned to the
- * TypeSafe authority that funds it. When the Organisation's key changes, each
- * such mailbox moves to the new authority, in a D1 write. A move that fails
- * waits here, with the authority that the mailboxes are still pinned to, and
- * the Organisation's alarm tries it again: a minute later, then a wait that
- * doubles to an hour, at most 24 times. After that the move waits for the
- * next change of the key, which starts from the same authority.
- */
 const REPIN_RETRY_BASE_MS = 60_000;
 const REPIN_RETRY_CEILING_MS = 3_600_000;
 const REPIN_MAX_ATTEMPTS = 24;
 
-/** The D1 write that moves the mailboxes from one authority to another. */
 export type MailRepin = (
   input: Readonly<{
     db: OrganisationDatabase;
@@ -177,10 +145,6 @@ export type MailRepin = (
   }>,
 ) => Promise<unknown>;
 
-/**
- * Moves the mailboxes to the current authority. `previous` is the authority
- * before a change of the key, or null for a retry of a waiting move.
- */
 export async function moveMailSwitch(
   input: Readonly<{
     sql: SqlStorage;
@@ -229,13 +193,11 @@ export async function moveMailSwitch(
     );
 }
 
-/** True when a waiting move is due now. */
 export function mailSwitchMoveDue(sql: SqlStorage, now: number): boolean {
   const due = nextMailSwitchMoveAt(sql);
   return due !== null && due <= now;
 }
 
-/** When the alarm must run next for a waiting move, or null. */
 export function nextMailSwitchMoveAt(sql: SqlStorage): number | null {
   const at = sql
     .exec<{ at: number | null }>(

@@ -83,15 +83,11 @@ const THREAD_ID = "t_chat_order";
 const ORDER_WORDS = `Your order ${MAIL_SOURCE_ORDER_ID} is confirmed.`;
 const UNREAD_WORDS = "We ship it on Friday.";
 const REPLY = `${ORDER_WORDS} It holds two Ginger financier boxes. ${UNREAD_WORDS}`;
-/** An order that exists nowhere and that the chat never read. */
 const UNREAD_ORDER = "order_9999";
-/** A second mail of the customer, for the chat that may not draft. */
 const REFUSED_MESSAGE_ID = "m_chat_refused";
 const REFUSED_THREAD_ID = "t_chat_refused";
-/** A third mail, for the chat filed in a Project. */
 const PROJECT_MESSAGE_ID = "m_chat_project";
 const PROJECT_THREAD_ID = "t_chat_project";
-/** A fourth mail, for the chat that is shown a Memory. */
 const MEMORY_MESSAGE_ID = "m_chat_memory";
 const MEMORY_THREAD_ID = "t_chat_memory";
 const MAILS = [
@@ -113,23 +109,6 @@ it(
   chatReplySourcesJourney,
 );
 
-/**
- * The owner asks a Portal chat on the Pi test route to check an order and
- * draft a reply to a customer's mail. The agent reads the order, then drafts
- * a reply that cites it and an order it never read. The Connector keeps the
- * order source and the count of the refused citation, and no word of the
- * reply. The owner's review shows the order behind its sentence. An
- * administrator who may read the mailbox but not orders may not review the
- * reply. With a grant to orders, the administrator sees the same source.
- * A chat filed in a Project
- * that the administrator may not read, and a chat shown a Memory that is
- * hidden from them, draft replies that only the owner may review, until the
- * owner shares the Project. Once the owner revokes the Memory, its reply
- * needs a fresh draft. Then a second chat reads the order, and the Organisation disconnects its
- * commerce system before the chat drafts. The order source is no longer
- * current, so the chat's label no longer reaches the reply sink: the Session
- * writes no Gmail draft and no proposal.
- */
 async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const {
     organisationId,
@@ -175,10 +154,7 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   const merchantId = await seedOrder(organisationId, owner.userId);
-  // The owner may read orders and draft replies in a chat. The
-  // administrator reads the mailbox through its setup, and not orders.
   await grantOwnerChatTools(organisationId, account);
-  // A member who accepts an invitation joins the Base Project (Plan 95).
   const baseProjectId = await readDefaultProjectId(
     (await requireOrganisationExecutionScope(env, organisationId)).database,
     organisationId,
@@ -194,7 +170,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     CAPABILITY_KEYS.emailReplyPropose,
   ]);
 
-  // 1. One chat turn reads the order, then drafts the reply.
   const conversationId = newConversationId();
   const started = await post(
     owner,
@@ -205,14 +180,10 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(workKind.bind(null, owner, conversationId), { timeout: 90_000 })
     .toBe("ready");
-  // Tool results reach the model as escaped JSON.
   expect(model.sourceRead).toContain(MAIL_SOURCE_ORDER_ID);
   expect(model.proposed.replaceAll("\\", "")).toContain('"kind":"proposed"');
   const proposalId = await chatProposalId(organisationId, MESSAGE_ID);
 
-  // 2. The Connector keeps the order source and one refused citation. It
-  //    keeps the chat's commerce source for the review, and no word of the
-  //    reply.
   const kept = await runInDurableObject(
     connector,
     (_actor: unknown, durable: DurableObjectState) => ({
@@ -241,13 +212,10 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     },
   ]);
   expect(kept.chatSources).toEqual([kept.sources[0]?.record.source]);
-  // A new chat joins the Base Project, and its context shows Base.
   expect(kept.chatContext).toEqual({ memory: [], projects: [baseProjectId] });
   for (const words of ["confirmed", "Friday", "financier", UNREAD_ORDER])
     expect(JSON.stringify(kept)).not.toContain(words);
 
-  // 3. The owner's review shows the order behind its sentence, and nothing
-  //    of the order that the chat never read.
   const drafted = await shownSources(owner, proposalId);
   expect(drafted.body).toBe(REPLY);
   expect(drafted.sources).toEqual([
@@ -261,9 +229,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   ]);
   expect(JSON.stringify(drafted.raw)).not.toContain(UNREAD_ORDER);
 
-  // 4. The administrator may read the mailbox, not orders. The reply's words
-  //    come from the order, so its review is refused and names nothing of
-  //    the order.
   const denied = await review(admin, proposalId);
   expect(denied.status).toBe(403);
   expect(denied.body).toEqual({
@@ -273,7 +238,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   for (const words of [MAIL_SOURCE_ORDER_ID, "Order ", "financier", "Friday"])
     expect(JSON.stringify(denied.body)).not.toContain(words);
 
-  // 5. With a grant to orders, the administrator sees the same source.
   await grantOrderRead(organisationId, merchantId, "grant_chat_admin_orders", {
     kind: "organisation_role",
     role: "admin",
@@ -281,12 +245,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const granted = await shownSources(admin, proposalId);
   expect(granted.sources).toEqual(drafted.sources);
 
-  // 6. The owner shares a Project, "Kitchen notes", with nobody else, and
-  //    files a chat in it. The chat's context shows the Project's brief, and
-  //    the chat drafts a reply to the customer's fourth mail. The Connector
-  //    keeps the Project with the reply. The administrator is not a member,
-  //    so the review is refused. Once the owner adds the administrator to
-  //    the Project, the review opens.
   const projectId = newProjectId();
   const created = await post(owner, paths.projects, {
     kind: "create_project",
@@ -367,13 +325,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   const projectByAdmin = await shownSources(admin, projectProposalId);
   expect(projectByAdmin.body).toBe(PROJECT_REPLY);
 
-  // 7. The owner states a Memory from their first, private chat and accepts
-  //    it. It applies to Portal chats, so a new chat of the owner is shown
-  //    it, and drafts a reply to the customer's fifth mail that cites it.
-  //    The administrator may not inspect the Memory: it rests on the
-  //    owner's private chat. The owner's review shows the Memory behind its
-  //    sentence. The administrator's review is refused and names nothing of
-  //    it.
   const cited = (
     await caseEntry(
       owner,
@@ -415,8 +366,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     }),
   ).toMatchObject({ status: 200 });
   model.memoryId = memoryId;
-  // A turn's Memory read can be unavailable for a moment; a new chat then
-  // asks again, as a person would.
   let memoryAttempts = 0;
   do {
     memoryAttempts += 1;
@@ -459,9 +408,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   });
   for (const words of ["Kenji", "financier", memoryId])
     expect(JSON.stringify(memoryDenied.body)).not.toContain(words);
-  // As for a mailbox reply, the owner's review lists the Memory that the
-  // chat was shown, and the reply stands only while that Memory does. Once
-  // the owner revokes it, the reply needs a fresh draft.
   expect(isRecord(memoryByOwner.raw) ? memoryByOwner.raw.memory : null).toEqual(
     [{ memory_id: memoryId, revision: 1, statement: MEMORY_STATEMENT }],
   );
@@ -481,12 +427,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     error: "email_memory_changed",
   });
 
-  // 8. A second chat of the owner reads the order. Before it drafts a reply
-  //    to the customer's second mail, the Organisation disconnects its
-  //    commerce system. The owner's grants and the policy do not change, so
-  //    the turn keeps its authority and may still call the tool. The order
-  //    source gives no current label, so the reply sink refuses the chat's
-  //    label: no Gmail draft, no proposal.
   model.reset("order", MAILS[1]);
   model.beforeDraft = disconnectCommerceSystem.bind(null, organisationId);
   const refusedConversationId = newConversationId();
@@ -535,7 +475,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
     sourceOutcomes: draftedIds,
   });
 
-  // The JSON reporter writes this record, so a run leaves its evidence.
   task.meta.chatReplySources = {
     repeat:
       "pnpm --filter @kiji-kinetics/platform exec vitest run --config vitest.e2e.config.ts tests/e2e/mail-chat-reply-sources.test.ts --reporter=json --outputFile=<file>",
@@ -584,7 +523,6 @@ async function chatReplySourcesJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** One chat message of the owner that asks for a reply to one mail. */
 function chatMessage(
   conversationId: string,
   model: string,
@@ -600,36 +538,24 @@ function chatMessage(
   };
 }
 
-/** What a chat reads before it drafts, and the tool that reads it. */
 const READERS = {
   order: "commerce_entity_context",
   project: null,
   memory: null,
 } as const;
 
-/**
- * A chat model that checks a source and drafts the reply. It finds the tools,
- * reads the order, or relies on the Project or the
- * Memory that its context shows, drafts once, and then answers with the
- * result.
- */
 class ChatReplyModel {
   account: IntegrationAccountId | null = null;
   memoryId: string | null = null;
-  /** What this chat relies on before it drafts. */
   read: keyof typeof READERS = "order";
-  /** The customer's mail that the reply answers. */
   mail: (typeof MAILS)[number] = MAILS[0];
-  /** Runs once, after the read and before the draft. */
   beforeDraft: (() => Promise<void>) | null = null;
   sourceRead = "";
-  /** The messages that the chat's last model request carried. */
   context = "";
   proposed = "";
   drafts = 0;
   searches = 0;
 
-  /** Starts a new chat that relies on `read` and answers `mail`. */
   reset(read: keyof typeof READERS, mail: (typeof MAILS)[number]): void {
     this.read = read;
     this.mail = mail;
@@ -701,7 +627,6 @@ class ChatReplyModel {
         id,
       );
     this.sourceRead = reader === null ? "" : (results.at(-1) ?? "");
-    // A chat that was not shown the Memory drafts nothing.
     if (
       this.read === "memory" &&
       (this.memoryId === null ||
@@ -729,7 +654,6 @@ class ChatReplyModel {
     );
   }
 
-  /** The body and the citations of this chat's reply. */
   private draft(): Readonly<{
     body: string;
     sources: readonly Readonly<{ source: string; text: string }>[] | null;
@@ -740,7 +664,6 @@ class ChatReplyModel {
           body: REPLY,
           sources: [
             { source: `order:${MAIL_SOURCE_ORDER_ID}`, text: ORDER_WORDS },
-            // A record that this chat never read.
             { source: `order:${UNREAD_ORDER}`, text: UNREAD_WORDS },
           ],
         };
@@ -759,7 +682,6 @@ class ChatReplyModel {
   }
 }
 
-/** Gmail for this mailbox: the customer's five mails and the drafts. */
 class CustomerMailbox {
   drafts = new Map<string, { raw: string; threadId: string }>();
   unexpected: string[] = [];
@@ -865,7 +787,6 @@ class CustomerMailbox {
   }
 }
 
-/** Every reply that a chat drafted, as the Inbox projection names it. */
 async function chatProposalIds(
   organisationId: OrganisationId,
 ): Promise<readonly string[]> {
@@ -879,7 +800,6 @@ async function chatProposalIds(
   return rows.results.map((row) => row.proposalId);
 }
 
-/** The one reply that a chat drafted to one mail. */
 async function chatProposalId(
   organisationId: OrganisationId,
   messageId: string,
@@ -907,7 +827,6 @@ async function review(
   );
 }
 
-/** One person's review: the body and the sources as the Portal reads them. */
 async function shownSources(person: Member, proposalId: string) {
   const read = await review(person, proposalId);
   expect(read.status, JSON.stringify(read.body)).toBe(200);
@@ -933,10 +852,6 @@ async function shownSources(person: Member, proposalId: string) {
   };
 }
 
-/**
- * Turns capabilities on as the owner, then publishes the policy. The Access
- * page does not list the commerce context capability.
- */
 async function enableCapabilities(
   owner: Member,
   capabilityIds: readonly ActiveCapabilityId[],
@@ -983,10 +898,6 @@ async function enableCapabilities(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/**
- * The Organisation no longer has a selected commerce system. Its grants and
- * its policy stay as they are.
- */
 async function disconnectCommerceSystem(
   organisationId: OrganisationId,
 ): Promise<void> {
@@ -999,7 +910,6 @@ async function disconnectCommerceSystem(
   expect(removed.meta.changes).toBe(1);
 }
 
-/** Lets the owner role read orders in a chat and draft replies in the mailbox. */
 async function grantOwnerChatTools(
   organisationId: OrganisationId,
   account: IntegrationAccountId,
@@ -1043,10 +953,6 @@ async function grantOwnerChatTools(
   }
 }
 
-/**
- * The Organisation's commerce data in Commerce, with one confirmed order.
- * The mailbox agent gets no commerce grant.
- */
 async function seedOrder(
   organisationId: OrganisationId,
   userId: string,

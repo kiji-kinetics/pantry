@@ -27,18 +27,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The AI budget limits the time of each request and the tokens of a whole
- * thread. In one thread, two requests whose times add up to more than the
- * limit both answer. A request whose first model call returns after the
- * limit makes no second call: it ends with a notice that says so, and the
- * next request in the same thread answers with that history. A reply that
- * the model cuts off at its length limit ends the same way. After a request
- * that the provider rejects, the next request answers too. In a second
- * thread, the requests use up the token budget: the request that crosses it,
- * and every later one, get a notice with the Portal link where an owner
- * raises the budget, and no generic failure text.
- */
 it(
   "limits the time of each request and the tokens of a whole thread, and keeps a thread going after a request that stopped early",
   timeLimitJourney,
@@ -56,7 +44,6 @@ const UNFINISHED_NOTICE =
   "Sous Chef could not finish this answer. Ask again to continue.";
 const PROVIDER_FAILURE_NOTE =
   "The model provider failed, so Sous Chef could not complete this request.";
-/** How long the model takes to answer each request, by its marker. */
 const MODEL_DELAY_MS: Readonly<Record<string, number>> = {
   "first slow step": 3_500,
   "second slow step": 3_500,
@@ -77,15 +64,12 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. Each request may run for six seconds; a thread has many tokens.
   await setBudget(owner, {
     maxTokens: 1_000_000,
     maxWallMs: TIME_LIMIT_MS,
     maxToolCalls: 20,
   });
 
-  // 2. Two slow requests in one thread answer, though together they run
-  //    longer than the limit.
   await ask("Ev_TIME_1", ROOT_TS, ROOT_TS, "first slow step");
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(1);
   await ask("Ev_TIME_2", "1787500000.000002", ROOT_TS, "second slow step");
@@ -95,8 +79,6 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
     "Answered: second slow step",
   ]);
 
-  // 3. The first model call of a request returns a tool call after the
-  //    limit. The turn makes no second call and ends with the time notice.
   await ask(
     "Ev_TIME_3",
     "1787500000.000003",
@@ -104,19 +86,14 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
     "a step that is far too slow",
   );
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
-  // A notice of a sentence or more streams: it shows its first part first.
   await expect.poll(() => textsOf(slack.messages)[2]).toBe(TIME_NOTICE);
   expect(modelCalls["a step that is far too slow"]).toBe(1);
 
-  // 4. The thread goes on: the next request answers, and the model sees the
-  //    stopped request and its notice in the history.
   await ask("Ev_TIME_4", "1787500000.000004", ROOT_TS, "a quick step");
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(4);
   expect(textsOf(slack.messages)[3]).toBe("Answered: a quick step");
   expect(historyOfQuickStep).toContain(TIME_NOTICE);
 
-  // 5. The model cuts its reply off at its length limit. The thread gets
-  //    the part it wrote and a notice, and the next request answers.
   await ask(
     "Ev_TIME_5",
     "1787500000.000005",
@@ -128,9 +105,6 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
     .poll(() => textsOf(slack.messages)[4])
     .toBe(`Half of an answer\n\n${UNFINISHED_NOTICE}`);
 
-  // 6. The provider rejects a request. The thread gets the failure text,
-  //    and the next request answers with the rejected request and a note
-  //    about the failure in its history.
   await ask(
     "Ev_TIME_6",
     "1787500000.000006",
@@ -145,14 +119,11 @@ async function timeLimitJourney({ task }: TestContext): Promise<void> {
   expect(historyOfLastStep).toContain("a step the provider rejects");
   expect(historyOfLastStep).toContain(PROVIDER_FAILURE_NOTE);
 
-  // 7. A new thread with a small token budget: each model call uses 25
-  //    tokens, so the third request crosses 60.
   await setBudget(owner, {
     maxTokens: 60,
     maxWallMs: TIME_LIMIT_MS,
     maxToolCalls: 20,
   });
-  // Each request waits for its answer, so no two requests share a turn.
   for (const [index, ts] of [
     TOKEN_THREAD_TS,
     "1787500200.000002",
@@ -201,7 +172,6 @@ async function replyToModel({
   if (marker === "one more quick step")
     historyOfLastStep = JSON.stringify(body.messages);
   await delay(MODEL_DELAY_MS[marker] ?? 0);
-  // The slow request asks for a tool, so it needs a second model call.
   if (marker === "a step that is far too slow")
     return openRouterToolCall(
       "tool_search",
@@ -240,7 +210,6 @@ async function replyToModel({
   return openRouterText(`Answered: ${marker}`, `time_${marker.length}`);
 }
 
-/** The marker of the person's current request, not of earlier context. */
 function currentRequestMarker(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const text = JSON.stringify(messages.at(-1) ?? null);

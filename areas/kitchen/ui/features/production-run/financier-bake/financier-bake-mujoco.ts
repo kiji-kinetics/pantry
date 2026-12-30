@@ -16,14 +16,12 @@ import { openExecutionWorker, type ExecutionWorker } from "../execution-client";
 
 export type FinancierBakeMuJoCoProof = Readonly<{
   executionBundleId: string;
-  /** Real MuJoCo 4.0.0 FR10 + Maruzen MBCO-4ME spanner-oven joint samples (6-DOF rad) of one tray. */
   fr10JointSamples: readonly JointVector[];
   transferDurationS: number;
   positionErrorMm: number;
   orientationErrorDeg: number;
   transferOutcome: "completed" | "failed" | "execution-error";
   transferDigest: string;
-  /** Real MuJoCo 4.0.0 Maruzen MBCO-4ME thermal curve scaled to the recipe setpoint. */
   ovenChamberSamplesC: readonly number[];
   peakChamberC: number;
   heaterInputKJ: number;
@@ -41,9 +39,7 @@ function parseOvenRecord(
   try {
     const parsed: unknown = JSON.parse(sample.telemetryText);
     if (isRecord(parsed) && isRecord(parsed.oven)) return parsed.oven;
-  } catch {
-    // Ignore malformed telemetry text.
-  }
+  } catch {}
   return null;
 }
 
@@ -184,12 +180,6 @@ async function runMaruzenOvenBake(
   };
 }
 
-/**
- * Executes real MuJoCo 4.0.0 physics in the browser WASM worker for Financier Bake:
- * 1) FAIRINO FR10 + Maruzen MBCO-4ME spanner-oven rigid-body transfer of one
- *    tray with one mould (`transfer.rs`),
- * 2) Maruzen MBCO-4ME oven thermal bake of the whole batch (`appliance_thermal.rs`).
- */
 export async function executeFinancierBakeMuJoCo(
   recipe: FinancierBakeRecipeConfig,
   signal?: AbortSignal,
@@ -254,7 +244,6 @@ function sampleBracket<T>(
   return [samples[idx]!, samples[next]!, scaled - idx];
 }
 
-/** Samples the MuJoCo-solved Maruzen MBCO-4ME chamber temperature at normalized bake fraction `u` in `[0, 1]`. */
 export function sampleMuJoCoOvenC(
   proof: FinancierBakeMuJoCoProof,
   uRaw: number,

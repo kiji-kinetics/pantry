@@ -1,6 +1,3 @@
-/* The price test of the Prices stage (Plan 109, mock D): the chart card and
-   the result beside it, then the best price of each product as a grid. */
-
 .costs-price-test {
   display: flex;
   flex-direction: column;
@@ -25,8 +22,6 @@
   gap: 14px;
 }
 
-/* The chart card has the frame of the grids of the page: one card border
-   and the small shadow. */
 .costs-price-chart-card,
 .costs-price-result {
   min-inline-size: 0;
@@ -65,8 +60,6 @@
   font-size: 12.5px;
 }
 
-/* The slider spans the plot, so its thumb sits under the test line; the
-   gutter of the chart's value labels stays free. */
 .costs-price-slider {
   inline-size: calc(100% - 64px);
   block-size: 20px;
@@ -111,7 +104,6 @@
   box-shadow: inset 0 0 0 1px var(--costs-border);
 }
 
-/* The result is a quiet panel beside the chart card. */
 .costs-price-result {
   flex: 1 1 300px;
   display: flex;
@@ -204,7 +196,6 @@
   font-weight: 500;
 }
 
-/* The row of all products at their best price. */
 .costs-price-table tfoot .crm-summary-row td {
   border-block-start-color: var(--costs-border);
   background: var(--costs-subtle);

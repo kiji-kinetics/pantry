@@ -36,28 +36,17 @@ type OfOrganisation = Readonly<{ organisationId: OrganisationId }>;
 type AiUseWindow = Parameters<typeof readAiUseSums>[1];
 type AiWalletOpening = Omit<Parameters<typeof openAiWallet>[1], "now">;
 
-/** What a payment at Stripe changes in the wallet. */
 export type AiWalletPayment =
   | Readonly<{ kind: "amount_paid"; amount: PaidAmount }>
-  /** The money of an amount went back to the shop. */
   | Readonly<{ kind: "amount_returned"; amountId: string }>
-  /** Null: the plan ended. */
   | Readonly<{ kind: "plan"; plan: PlanChange | null }>;
 
-/** The use of a window, with the wallet that pays it. */
 type AiUseOfOrganisation = Readonly<{
   sums: readonly AiUseSum[];
   wallet: AiWallet | null;
 }>;
 
-/**
- * The meter and the wallet in the Organisation Actor. The billing layer of
- * the Actor implements these methods: each one runs one function of this
- * module inside a command of the Organisation. A wallet is null while Kiji AI
- * is free for the Organisation.
- */
 export interface OrganisationBillingRpc {
-  /** Stores the use of a run and takes its charge. Gives the wallet after it. */
   storeAiUse(
     input: OfOrganisation & Readonly<{ use: PlatformModelUse }>,
   ): Answer<AiWallet | null>;
@@ -65,15 +54,12 @@ export interface OrganisationBillingRpc {
     input: OfOrganisation & Readonly<{ window: AiUseWindow }>,
   ): Answer<AiUseOfOrganisation>;
   readAiWallet(input: OfOrganisation): Answer<AiWallet | null>;
-  /** Opens the wallet one time, and gives the wallet that the shop now has. */
   openAiWallet(
     input: OfOrganisation & Readonly<{ opening: AiWalletOpening }>,
   ): Answer<AiWallet | null>;
-  /** Applies a payment. A repeat changes nothing. */
   applyAiPayment(
     input: OfOrganisation & Readonly<{ payment: AiWalletPayment }>,
   ): Answer<null>;
-  /** Keeps that the owner heard the notice `told` (`AiWallet.untold`). */
   markAiWalletTold(
     input: OfOrganisation & Readonly<{ told: string }>,
   ): Answer<null>;
@@ -93,10 +79,6 @@ export async function storeAiUseForOrganisation(
   });
 }
 
-/**
- * Each count holds the whole run, so only a count with more calls changes
- * something. The wallet pays what the run cost more than at the last count.
- */
 function countAndCharge(
   sql: SqlStorage,
   use: PlatformModelUse,
@@ -131,8 +113,6 @@ export async function readAiWalletForOrganisation(
   scope: OrganisationExecutionScope,
 ): Answer<AiWallet | null> {
   const wallet = read(storage, scope, readAiWallet);
-  // An Organisation whose Actor holds no state has no wallet: only an Actor
-  // with its record can open one.
   return !wallet.ok && wallet.error.code === "organisation_not_initialized"
     ? { ok: true, value: null }
     : wallet;
@@ -163,7 +143,6 @@ export async function applyAiPaymentForOrganisation(
   });
 }
 
-/** Gives the old currency when the first payment changed it. */
 function applyPayment(
   sql: SqlStorage,
   payment: AiWalletPayment,
@@ -205,7 +184,6 @@ function read<Value>(
     : organisation;
 }
 
-/** One change is one transaction, and only while the Actor holds the shop. */
 async function change<Value>(
   storage: DurableObjectStorage,
   scope: OrganisationExecutionScope,

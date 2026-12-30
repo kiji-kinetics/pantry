@@ -1,14 +1,7 @@
-/* The Register (Plan 90): the menu as keys for a counter tablet, and the
-   ticket with the basket, the totals and the payment. Colours are the
-   Portal tokens. */
-
-/* The Register measures its own pane, not the window: the sidebar and the
-   chat take width from the page. */
 .register-page {
   container: register / inline-size;
 }
 
-/* A narrow pane puts the keys above the ticket. */
 .register-layout {
   display: flex;
   flex-direction: column;
@@ -23,7 +16,6 @@
 }
 
 .register-ticket {
-  /* A tap on the basket bar puts the ticket a little below the top. */
   scroll-margin-top: 16px;
   padding: 18px;
   border: 1px solid var(--border);
@@ -31,9 +23,6 @@
   background: var(--paper);
 }
 
-/* Above the ticket of a narrow pane: the count and the total of the basket.
-   The bar stays at the foot of the screen while the keys scroll, clear of the
-   voice button, and rests above the ticket when the ticket is in view. */
 .register-basket-bar {
   position: sticky;
   bottom: 72px;
@@ -70,9 +59,6 @@
   }
 }
 
-/* From a tablet in portrait, the ticket stays beside the keys, so the basket
-   and its total are in view while a person taps the keys. The keys keep room
-   for two in a row. */
 @container register (min-width: 700px) {
   .register-layout {
     display: grid;
@@ -84,9 +70,6 @@
     display: none;
   }
 
-  /* The ticket is never taller than the page below the Portal's top bar: a
-     long basket scrolls in its own list, and the totals and the payment stay
-     in view. */
   .register-ticket {
     position: sticky;
     top: 16px;
@@ -104,7 +87,6 @@
     overscroll-behavior: contain;
   }
 
-  /* A basket of two lines or more keeps a line and a half in view. */
   .register-ticket > .register-basket-list:has(> li:nth-child(2)) {
     min-height: 124px;
   }
@@ -119,7 +101,6 @@
   letter-spacing: 0;
 }
 
-/* The basket with no line, and a counter with no way to take a payment. */
 .register-ticket-note {
   margin: 0;
   color: var(--ink-2);
@@ -133,7 +114,6 @@
   gap: 10px;
 }
 
-/* Cash, the terminal and the order queue, as one plain line. */
 .register-facts {
   margin: 0;
   color: var(--ink-2);
@@ -145,8 +125,6 @@
   gap: 8px;
 }
 
-/* The Portal's button ring draws the edge of each key. The clear border
-   keeps an edge in forced colours, where a ring is not drawn. */
 .register-tab,
 .register-tile-add,
 .register-quick-btn,
@@ -159,8 +137,6 @@
   cursor: pointer;
 }
 
-/* Keys for a finger: a quick second tap is a tap, not a zoom, and a tap
-   selects no text. */
 .register-tab,
 .register-tile-add,
 .register-tile-less,
@@ -195,16 +171,12 @@
   }
 }
 
-/* The menu keys: large tap targets for the counter tablet. A tap on a key
-   adds one. A key that is in the basket shows its count on a second key,
-   which takes one back. */
 .register-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: 12px;
 }
 
-/* A phone shows two keys in a row. */
 @container register (max-width: 400px) {
   .register-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -225,7 +197,6 @@
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
-  /* Room for the photo above the count key. */
   min-height: 124px;
   padding: 14px;
   text-align: left;
@@ -249,8 +220,6 @@
   cursor: not-allowed;
 }
 
-/* The count of a key in the basket, at the corner away from the name and
-   the price. Its tap area is 48px high. */
 .register-tile-less {
   position: absolute;
   inset-block-end: 8px;
@@ -300,8 +269,6 @@
   }
 }
 
-/* The name and, at the end of the row, the photo of the product. A key with
-   no photo is the name alone. */
 .register-tile-head {
   display: flex;
   align-items: flex-start;
@@ -310,7 +277,6 @@
   width: 100%;
 }
 
-/* A long name takes a second line; the key keeps its size. */
 .register-tile-title {
   display: -webkit-box;
   overflow: hidden;
@@ -338,7 +304,6 @@
   font-weight: 600;
 }
 
-/* Plan 106: a sold-out key opens the ask popover; it reads as sold out. */
 .register-tile-sold-out {
   opacity: 0.72;
 }
@@ -378,8 +343,6 @@
   gap: 10px;
 }
 
-/* A basket line: the name and what the line costs, then the price of one
-   and the count keys. */
 .register-basket-row {
   display: flex;
   flex-direction: column;
@@ -416,7 +379,6 @@
   font-size: 0.85rem;
 }
 
-/* The count keys: each is 44px, the least that a finger hits each time. */
 .register-stepper {
   display: inline-flex;
   flex: none;
@@ -441,7 +403,6 @@
   cursor: not-allowed;
 }
 
-/* The count keeps its width from 1 to 20, so the keys do not move. */
 .register-stepper-count {
   min-width: 2.5ch;
   font-size: 1.05rem;
@@ -449,8 +410,6 @@
   text-align: center;
 }
 
-/* The totals, as a checkout shows them: what the items cost, the tax, and
-   what the buyer pays. */
 .register-totals {
   display: flex;
   flex-direction: column;
@@ -507,7 +466,6 @@
   font-weight: 500;
 }
 
-/* A charge button fills the ticket's width. */
 .register-ticket button.pantry-button.register-wide,
 .side-drawer button.pantry-button.register-wide {
   width: 100%;
@@ -548,7 +506,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* In the narrow ticket, each value of a sale sits at the end of its row. */
 .register-ticket .sale-facts > div {
   display: flex;
   justify-content: space-between;
@@ -595,7 +552,6 @@
   cursor: pointer;
 }
 
-/* The mark and the name of an option sit on one line. */
 .register-modifier-option > span:first-child {
   display: flex;
   align-items: center;
@@ -608,8 +564,6 @@
   margin: 0;
 }
 
-/* The browser prints the ticket: the sale and its facts. The ticket is an
-   aside, so the rule for the Portal's own asides leaves it. */
 @media print {
   .register-catalog,
   .register-basket-bar,

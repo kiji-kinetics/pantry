@@ -97,13 +97,6 @@ import { testRootSecret } from "./whatsapp/environment";
 import { createFakeGraph } from "./whatsapp/fake-graph";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
-/**
- * The turn that turns admitted customer text into a reply proposal. It is the
- * one place agent inference touches WhatsApp content, so what it does with the
- * token window, the assignment, and the sealed proposal is the property under
- * test — not the model behind it.
- */
-
 const NOW = 1_784_016_325_277;
 const ORGANISATION = "organisation_whatsapp_turn";
 const ACCOUNT = "integration_whatsapp_turn";
@@ -454,7 +447,6 @@ async function agentSettingTest(): Promise<void> {
   );
   expect(waits).toMatchObject({ ok: true, value: { hold: true } });
 
-  // A word inside another word does not match, so the reply goes as before.
   const partHarness = await setup(proposed("A reply.", 30));
   const part = await processWhatsAppCaseTurn(
     partHarness.env,
@@ -507,7 +499,6 @@ async function irrelevantTest(): Promise<void> {
       ciphertextB64: proposal?.ciphertextB64 ?? "",
     },
   );
-  // The acknowledgement then takes the same send path as an agent reply.
   expect(opened.ok && opened.value).toBe(acknowledgement);
 }
 
@@ -546,14 +537,11 @@ async function successTest(): Promise<void> {
     },
   });
 
-  // The reservation settles to actual usage, not the allowance it held.
   expect(whatsAppTokenWindowTotals(harness.sql, utcDayKey(NOW))).toEqual({
     reserved: 0,
     consumed: 30,
   });
 
-  // The proposal is sealed, and its digest is keyed rather than a bare hash of
-  // the reply — dispatch recomputes it the same way before sending.
   const proposal = latestWhatsAppProposal(harness.sql, `proposal_${CASE_ID}_1`);
   expect(proposal?.state).toBe("awaiting_approval");
   expect(proposal?.ciphertextB64).not.toBeNull();
@@ -628,7 +616,6 @@ async function failureTest(): Promise<void> {
     error: { code: "transient_whatsapp_turn_failed" },
   });
 
-  // Missing usage retains the conservative charge for the dispatched attempt.
   expect(whatsAppTokenWindowTotals(harness.sql, utcDayKey(NOW))).toEqual({
     reserved: 0,
     consumed: 60000,
@@ -682,7 +669,6 @@ async function budgetTest(): Promise<void> {
   const harness = await setup(proposed("never reached", 30), {
     limits: limits({ dailyAgentTokenBudget: 1 }),
   });
-  // Spend the window before the turn is attempted.
   const spent = reserveWhatsAppTokens(harness.sql, {
     reservationId: "turn_prior",
     utcDay: utcDayKey(NOW),
@@ -704,14 +690,12 @@ async function budgetTest(): Promise<void> {
     outcome.ok && outcome.value.kind === "skipped" && outcome.value.reason,
   ).toBe("daily_token_budget_exhausted");
 
-  // No inference ran, and the account stopped taking agent work.
   expect(harness.session.runTransientWhatsAppTurn).not.toHaveBeenCalled();
   const runtime = readWhatsAppRuntime(harness.sql);
   expect(runtime?.processing.kind).toBe("paused");
   if (runtime?.processing.kind === "paused") {
     expect(runtime.processing.reason.kind).toBe("daily_token_budget");
   }
-  // A pause an operator must be told about carries a notice to deliver.
   expect(
     outcome.ok &&
       outcome.value.kind === "skipped" &&
@@ -721,9 +705,6 @@ async function budgetTest(): Promise<void> {
 
 async function windowTest(): Promise<void> {
   const harness = await setup(proposed("never reached", 30));
-  // Inside the window, but with less than the safety margin left: an approver
-  // could not read and approve in time, so starting the turn would only spend
-  // budget on a reply that can never be sent.
   const outcome = await processWhatsAppCaseTurn(
     harness.env,
     turnInput(harness, { serviceWindowExpiresAt: NOW + 60_000 }),
@@ -748,9 +729,6 @@ async function supersedeTest(): Promise<void> {
   const first = await processWhatsAppCaseTurn(harness.env, turnInput(harness));
   expect(first.ok && first.value.kind).toBe("proposed");
 
-  // The customer says something else. The second turn's proposal must retire
-  // the first: approving a reply to a superseded question would send the wrong
-  // answer, and the stale body would stay readable.
   await admit(
     harness.sql,
     harness.cipher,

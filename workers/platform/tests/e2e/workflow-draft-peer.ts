@@ -12,7 +12,6 @@ import {
 import { commerceHeaders } from "./commerce-support";
 import type { OrganisationClient } from "./organisation-fixture";
 
-/** One browser's replica over one socket. It uses only the room's protocol. */
 export class WorkflowDraftPeer {
   readonly events: DraftServerMessage[] = [];
   doc = WorkflowDraftDoc.createReplica();
@@ -93,7 +92,6 @@ export class WorkflowDraftPeer {
     }
   }
 
-  /** Sends an update, and waits for its receipt or the room's failure. */
   async submit(update: DraftEncoding<"update">): Promise<DraftServerMessage> {
     const updateId = `update-${crypto.randomUUID()}`;
     const from = this.events.length;
@@ -108,7 +106,6 @@ export class WorkflowDraftPeer {
     );
   }
 
-  /** What a reconnected browser sends: all that the room has not seen. */
   async submitMissing(): Promise<DraftServerMessage> {
     if (this.serverVector === null) throw new Error("Not synced");
     const update = this.doc.syncUpdate(this.serverVector);

@@ -1,10 +1,3 @@
-// Plan 108 D4 and phase 3: the live options of a shop, for the one import
-// into its menu draft and for the one-time stock fill of a draft of phase 2.
-// The menu draft room asks for them only while its draft waits for one of
-// them: when an editor's socket opens the draft, and when Sous Chef edits
-// it. The read writes nothing; a shop whose live menu pins no group gets no
-// import write. Sous Chef reads the shop's stock items with the same light
-// catalog read.
 import type { MenuOptionImport } from "@kiji-kinetics/menu-draft-crdt";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
@@ -29,12 +22,6 @@ const NO_LIVE_OPTIONS: MenuOptionImport = {
   latestStock: [],
 };
 
-/**
- * The groups that the shop's live café menu pins, with the groups of each
- * live entry, and the stock effect of each option in the latest revision of
- * each group. No groups for a shop with no merchant or no live menu;
- * `unavailable` when a read failed.
- */
 export async function readLiveMenuOptions(
   env: LiveMenuOptionsEnv,
   scope: OrganisationExecutionScope,
@@ -42,8 +29,6 @@ export async function readLiveMenuOptions(
   const merchant = await liveMerchant(env, scope);
   if (merchant === null) return NO_LIVE_OPTIONS;
   if (merchant === "unavailable") return merchant;
-  // The light reads: no order history, so the read does not grow with the
-  // shop's sales.
   const [catalog, foodService] = await Promise.all([
     merchant.client.readMerchantCatalog(merchant.merchantId),
     merchant.client.readFoodServiceSnapshot(merchant.merchantId),
@@ -56,10 +41,6 @@ export async function readLiveMenuOptions(
   return liveMenuOptionImport(source, publishedCafeMenu(source));
 }
 
-/**
- * The shop's active stock items, which an option's stock effect can name,
- * from the light catalog read. None for a shop with no merchant.
- */
 export async function readMenuStockItems(
   env: LiveMenuOptionsEnv,
   scope: OrganisationExecutionScope,
@@ -75,7 +56,6 @@ export async function readMenuStockItems(
     : "unavailable";
 }
 
-/** The shop's Commerce client and merchant, or null for a shop with none. */
 async function liveMerchant(
   env: LiveMenuOptionsEnv,
   scope: OrganisationExecutionScope,

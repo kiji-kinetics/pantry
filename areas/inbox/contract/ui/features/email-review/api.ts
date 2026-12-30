@@ -20,9 +20,7 @@ import {
 export type EmailReviewActions = Readonly<{
   loadEmailReply: (proposalId: string) => Promise<EmailReplyPreviewResult>;
   editEmailReply: (proposalId: string, edit: MailReplyEdit) => Promise<void>;
-  /** Plan 40D: saves the reply's shared draft as the next Gmail version. */
   saveEmailReplyDraft: (proposalId: string) => Promise<void>;
-  /** Plan 40D: starts the shared draft again from the current Gmail version. */
   reloadEmailReplyDraft: (proposalId: string) => Promise<void>;
   approveEmailReply: (
     proposalId: string,
@@ -62,11 +60,6 @@ export type EmailReviewActions = Readonly<{
   ) => Promise<void>;
 }>;
 
-/**
- * The review actions of one Organisation. A failure names its problem in the
- * language that `language` gives at the time of the action: the caller
- * passes `portalLanguage`, because a contract reads no Portal state.
- */
 export function createEmailReviewActions(
   organisationId: string,
   language: () => Language,
@@ -197,7 +190,6 @@ export async function reloadEmailReplyDraft(
   );
 }
 
-/** A save found a newer version in Gmail than the shared draft started from. */
 export class EmailReplyDraftStaleError extends Error {}
 
 async function rejectEmailReply(
@@ -378,7 +370,6 @@ async function emailReviewResult(
     raw = await request;
   } catch (error) {
     if (!(error instanceof ControlApiError)) throw error;
-    // An answer that is not JSON: an accepted one has no status of its own.
     if (error.details === null)
       throw new Error(text.requestFailed(error.status ?? 200));
     raw = error.details;
@@ -425,8 +416,6 @@ async function emailReviewResult(
       throw new Error(text.memoryChanged);
     if (raw.error === "email_memory_unavailable")
       throw new Error(text.memoryUnavailable);
-    // The mailbox's settings, its agent or its connection changed after the
-    // turn that wrote this draft. The platform then answers no review of it.
     if (raw.error === "source_subject_inactive")
       throw new Error(text.sourceInactive);
     throw new Error(

@@ -17,7 +17,6 @@ type ProjectRow = Readonly<{
   member_role: unknown;
 }>;
 
-// Projects the bound user may see: their personal ones and shared ones they belong to.
 export const VISIBLE_PROJECTS = `SELECT p.*, (SELECT pm.role FROM project_member pm WHERE pm.organisation_id = p.organisation_id AND pm.project_id = p.project_id AND pm.user_id = tm.user_id) AS member_role FROM project p
   JOIN organisation t ON t.organisation_id = p.organisation_id AND t.status = 'active'
   JOIN service_role_grant tm ON tm.organisation_id = p.organisation_id AND tm.user_id = ? AND tm.status = 'active'

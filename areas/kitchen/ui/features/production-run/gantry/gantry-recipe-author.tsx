@@ -88,7 +88,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Configures a live Rust/WASM MuJoCo 4.0.0 ceiling gantry baking cell. */
 export function GantryRecipeAuthor(props: Props): React.ReactNode {
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);

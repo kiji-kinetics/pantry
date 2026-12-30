@@ -19,7 +19,6 @@ export type YjsEncodingFailure = Readonly<{
     | "state_vector_too_large";
 }>;
 
-/** Each code of an encoding failure, for the failure frame of a room. */
 export const YJS_ENCODING_FAILURE_CODES = exhaustiveList<
   YjsEncodingFailure["code"]
 >()([
@@ -37,7 +36,6 @@ export type YjsEncodingResult<T> =
 
 const EMPTY_STATE_VECTOR = Y.encodeStateVector(new Map<number, number>());
 
-/** A Yjs update, state vector or document state that encodes to bytes. */
 export type EncodedValue = Readonly<{ encode(): Uint8Array }>;
 
 export class ParsedYjsEncoding<K extends YjsEncodingKind> {
@@ -70,8 +68,6 @@ export class ParsedYjsEncoding<K extends YjsEncodingKind> {
           return failure("invalid_state_vector");
         }
       } else {
-        // Yjs decoders leave unknown trailing bytes unread. diffUpdate consumes
-        // a complete V1 update while preserving map and collection delete sets.
         if (Y.diffUpdate(bytes, EMPTY_STATE_VECTOR).byteLength !== bytes.byteLength) {
           return failure(kind === "state" ? "invalid_state" : "invalid_update");
         }

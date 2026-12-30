@@ -26,19 +26,16 @@ export type MerchantControlContext = Readonly<{
   client: CommerceAdminClient;
 }>;
 
-/** The member whose merchant opens: a page and a read of an agent give it. */
 type MerchantReader = Pick<
   MemberReader,
   "organisationId" | "executionScope" | "membership"
 >;
 
-/** Why an Organisation has no merchant to reach now. */
 export type MerchantError =
   | "organisation_not_found"
   | "commerce_binding_missing"
   | "commerce_unavailable";
 
-/** The Organisation's merchant, reached as one member. */
 export async function openMemberMerchant(
   env: Env,
   reader: MerchantReader,
@@ -65,7 +62,6 @@ export async function openMemberMerchant(
       };
 }
 
-/** The lists and the graph of the merchant, reached as one member. */
 export async function openMemberEntityPlane(
   env: Env,
   reader: MerchantReader,
@@ -90,12 +86,10 @@ export async function openMemberEntityPlane(
     : { ok: true, value: { merchantId: binding.value.merchantId, plane } };
 }
 
-/** 404 when the Organisation has no environment, else 503. */
 function merchantRefusal(error: MerchantError): Response {
   return controlError(error, error === "organisation_not_found" ? 404 : 503);
 }
 
-/** The Organisation's commerce merchant, or the refusal of a route. */
 export async function resolveMerchantBinding(
   authorized: MerchantReader,
 ): Promise<CommerceMerchantBinding | Response> {
@@ -106,7 +100,6 @@ export async function resolveMerchantBinding(
   return binding.ok ? binding.value : merchantRefusal(binding.error);
 }
 
-/** The merchant of the member who asked, or the refusal of a route. */
 export async function resolveMerchantControlContext(
   env: Env,
   authorized: MerchantReader,
@@ -115,7 +108,6 @@ export async function resolveMerchantControlContext(
   return merchant.ok ? merchant.value : merchantRefusal(merchant.error);
 }
 
-/** A read of the merchant: the member's role check, then the merchant. */
 export async function authorizeMerchantRead(
   request: Request,
   env: Env,

@@ -32,11 +32,6 @@ function teardownSuite(): void {
   it("leaves non-mailbox accounts alone", nonMailboxTest);
 }
 
-/**
- * Removal revokes the organisation's Google grant, and a revoked grant cannot delete
- * anything. The teardown therefore runs first, and a draft it could not remove
- * is reported rather than stranded silently in the organisation's mailbox.
- */
 async function teardownTest(): Promise<void> {
   const fixture = await createFixture("teardown");
   const outcome = await tearDownAgentMailboxForRemoval(

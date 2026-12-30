@@ -1,5 +1,3 @@
-// This built-in plugin's routes (Plan 77 step 3). The core's route table
-// takes them from the plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -70,16 +68,11 @@ export const STORED_VALUE_ROUTES: readonly RouteDefinition<StoredValueRoute>[] =
     ),
   ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const STORED_VALUE_BUYER_ROUTE_KINDS = [
   "read_gift_card_balance",
   "place_buyer_stored_value_checkout",
 ] as const satisfies readonly StoredValueRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const STORED_VALUE_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

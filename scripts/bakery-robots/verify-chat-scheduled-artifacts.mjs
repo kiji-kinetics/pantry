@@ -7,8 +7,6 @@ import { nextProductionExecution } from "../../packages/production-simulation/sr
 import { parseRehearsalWorkcells } from "../../packages/production-simulation/src/recipes/bakery/production-workcells.ts";
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 
-// Verifies the run saved by verify-chat-scheduled-browser.js through the
-// rehearsal parser and the production scheduler.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = resolve(
   process.argv[2] ?? join(root, "output/playwright/plan42f-chat-scheduled"),
@@ -24,7 +22,6 @@ assert.deepEqual(result.reviewedChanges.ingredients, {
   lateralMm: 0,
 });
 assert.equal(result.reviewedChanges.unaffectedTrayResults, 1);
-// Each chat edit changes the plan once.
 assert.deepEqual(
   result.edits.map((edit) => [edit.edit, edit.epochs[1] - edit.epochs[0]]),
   [
@@ -62,7 +59,6 @@ assert.deepEqual(states, [
   ["batch:B:native:1:2", "continued", "completed:browser"],
   ["batch:B:native:1:3", "continued", "completed:browser"],
 ]);
-// Fault edits and the compact save/reopen boundary preserve each accepted recording.
 for (const [index, operation] of plan.operations.entries()) {
   assert.equal(
     createHash("sha256")
@@ -80,8 +76,6 @@ assert.deepEqual(layout, { kind: "rack-translation", xMm: 100, yMm: 0 });
 const run = simulateProduction(plan);
 assert.equal(run.kind, "complete");
 assert.equal(nextProductionExecution(plan, run).kind, "complete");
-// First steps adopt a browser request before their candidate (+2); a
-// continuation's request is already bound (+1).
 assert.deepEqual(
   result.steps.map((step) => step.epochs[1] - step.epochs[0]),
   [2, 2, 1, 1],

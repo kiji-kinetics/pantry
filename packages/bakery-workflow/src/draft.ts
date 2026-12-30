@@ -22,7 +22,6 @@ import {
 import { BAND_GAP, layoutGraph, NODE_ROW, placeGraph } from "./layout.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** A document's shared draft starts as this. */
 export function draftSeed(document: BakeryWorkflowDocument): DraftSnapshot {
   const nodes: DraftNode[] = [];
   const edges: DraftEdge[] = [];
@@ -49,7 +48,6 @@ export function draftSeed(document: BakeryWorkflowDocument): DraftSnapshot {
   return { nodes, edges, positions: seedPositions(document, nodes, edges) };
 }
 
-/** Each workflow reads as its own block, so a filter to one of them stays compact. */
 function seedPositions(
   document: BakeryWorkflowDocument,
   nodes: readonly DraftNode[],
@@ -89,7 +87,6 @@ function edgeLink(edge: DraftEdge): Readonly<{ from: string; to: string }> {
 }
 
 export type DraftProblem = Readonly<{
-  /** The step to mark, when the engine names one that the draft holds. */
   node: string | null;
   message: string;
 }>;
@@ -108,13 +105,11 @@ type DraftOverrides = Readonly<{
   demand?: BakeryWorkflowDocument["demand"];
 }>;
 
-/** A draft may hold anything. This decides if it can run or become a revision. */
 export async function compileDraft(
   base: BakeryWorkflowDocument,
   snapshot: DraftSnapshot,
   overrides?: DraftOverrides,
 ): Promise<DraftCompilation> {
-  // The engine's reader refuses these before admission can name the step.
   const unassigned: DraftProblem[] = [];
   for (const node of snapshot.nodes)
     if (stepWorkers(node.body)?.length === 0)
@@ -178,7 +173,6 @@ export async function compileDraft(
   };
 }
 
-/** An unedited workflow keeps its revision, so its digest stays the compiler's. */
 async function graphRevision(
   workflow: BakeryWorkflowDocument["workflows"][number],
   nodes: readonly Readonly<Record<string, unknown>>[],
@@ -258,7 +252,6 @@ export type WorkflowDiff = Readonly<{
   added: ReadonlySet<string>;
   changed: ReadonlySet<string>;
   removed: readonly Readonly<{ id: string; label: string }>[];
-  /** Keys of the form `workflow/from>to`. */
   addedEdges: ReadonlySet<string>;
   removedEdges: readonly Readonly<{
     workflow: string;
@@ -267,7 +260,6 @@ export type WorkflowDiff = Readonly<{
   }>[];
 }>;
 
-/** What a person or an agent changed. No badge comes from anywhere else. */
 export function workflowDiff(
   base: DraftSnapshot,
   current: DraftSnapshot,
@@ -325,7 +317,6 @@ type NewStep = Readonly<{
   carriers?: readonly Readonly<Record<string, unknown>>[];
 }>;
 
-/** A task key that the workflow does not hold yet, from a person's label. */
 function freshKey(
   snapshot: DraftSnapshot,
   workflow: string,
@@ -347,7 +338,6 @@ function freshKey(
   }
 }
 
-/** The first worker of the world does a new step, in that worker's place. */
 export function newStepNode(
   document: BakeryWorkflowDocument,
   snapshot: DraftSnapshot,
@@ -407,7 +397,6 @@ function isWorker(
   return resource.kind === "worker";
 }
 
-/** Seconds of a step that declares them. A native step's time is evidence. */
 export function stepSeconds(body: DraftNode["body"]): number | null {
   const executor = executorRecord(body);
   const work =
@@ -469,7 +458,6 @@ export function withStepWorkers(
     : null;
 }
 
-/** The order among waiting steps, and the earliest start in seconds. */
 export function stepOrdering(
   body: DraftNode["body"],
 ): Readonly<{ priority: number; earliestSeconds: number }> {
@@ -504,7 +492,6 @@ function attendedWork(
   return work?.kind === "attended" ? work : null;
 }
 
-/** Where a worker starts and finishes a manual step. */
 export function stepPlaces(
   body: DraftNode["body"],
 ): Readonly<{ start: string; finish: string }> | null {
@@ -531,7 +518,6 @@ export function withStepPlaces(
     : null;
 }
 
-/** Each place that a worker can be: a start, a finish or a route's end. */
 export function knownPlaces(
   document: BakeryWorkflowDocument,
   snapshot: DraftSnapshot,
@@ -554,7 +540,6 @@ export function knownPlaces(
   return [...places].sort();
 }
 
-/** The machine program of a batch step, and the programs that its machine declares. */
 export function stepProgram(
   document: BakeryWorkflowDocument,
   body: DraftNode["body"],
@@ -593,7 +578,6 @@ function nativeOperation(body: DraftNode["body"]): NativeChoice | null {
     : null;
 }
 
-/** A skill needs its own parameters, so the choices are what this recipe's cell runs. */
 export function stepSkill(
   snapshot: DraftSnapshot,
   body: DraftNode["body"],
@@ -640,7 +624,6 @@ function executorRecord(
     : null;
 }
 
-/** The outcome that an edge from an inspection to its conditional task needs. */
 export function branchOfEdge(
   from: string,
   body: StepBody | DraftNode["body"],
@@ -660,7 +643,6 @@ export function branchOfEdge(
     : null;
 }
 
-/** A step's body without the decision that the compile or an import gave it. */
 export function withoutDecision(body: DraftNode["body"]): DraftNode["body"] {
   const executor = executorRecord(body);
   if (executor?.kind === "after-inspection")
@@ -703,7 +685,6 @@ export function withDecisionRule(
   };
 }
 
-/** Lots that an earlier step measured, which a measurement rule can read. */
 export function measuredLots(
   snapshot: DraftSnapshot,
   workflow: string,
@@ -745,12 +726,6 @@ function reachable(
   return seen;
 }
 
-/**
- * The arm rule. If every path to a step passes one branch arrow of a decision, the
- * step is inside that arm. A step that both arms reach is a join, and it runs. A
- * person draws arrows only. An imported or applied recipe keeps the conditions that
- * it has, so only a branch arrow that the draft added changes a step.
- */
 function lowerDecisions(
   base: BakeryWorkflowDocument,
   snapshot: DraftSnapshot,
@@ -781,7 +756,6 @@ function lowerDecisions(
     const targets = new Set(edges.map(edgeTarget));
     const roots = keys.filter((key) => !targets.has(key));
     const all = reachable(roots, edges, new Set());
-    // A later decision is deeper, so its guard replaces an earlier one's.
     const order = ranksOf(keys, edges);
     const guards = new Map<string, Guarded>();
     const decisions = [...new Set(fresh.map(edgeSource))].sort(

@@ -31,11 +31,6 @@ const LIST_VIEW_COMMANDS: ReadonlySet<unknown> = new Set([
   "archive_saved_commerce_view",
 ]);
 
-/**
- * Rust `validate_command_request` for every command kind: the authority, the
- * command and its scope, then the authority and command pair. A pair that no
- * rule names is out of scope.
- */
 export function validateCommerceEntityPlaneCommandAuthority(
   input: unknown,
 ): ContractDecodeResult<true> {
@@ -54,7 +49,6 @@ export function validateCommerceEntityPlaneCommandAuthority(
     return validateEntityCommandAuthority(input);
   if (RELATIONSHIP_AUTHORITIES.has(authorityKind))
     return validateRelationshipCommandAuthority(input);
-  // The relationship validator reads only relationship authorities.
   const authority = parseCommerceEntityAuthority({
     authority: request.authority,
     now: request.now,

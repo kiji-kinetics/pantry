@@ -1,15 +1,3 @@
-/* One menu board at its native screen size (1600×900 or 720×1280),
-   scaled to its frame. The board keeps its own colours in both Portal
-   themes, because it shows what the shop's screen shows. `board-view.tsx`
-   sets each colour variable from the style of the board, so this file holds
-   no colour of a board. */
-
-/* The font families of a board (`fontDisplay`, `fontBody`) and the condensed
-   capitals of a price list. The first names of each are fonts that the Portal
-   ships (`board-fonts.ts`): a Latin one, then a Japanese one, which also holds
-   the signs that the Latin one lacks. So each screen and Sous Chef's picture
-   set a text in the same letters. The names after them are fonts of the
-   device: they show while a font loads, and when the Portal gave none. */
 :root {
   --board-serif:
     "Fraunces Variable", "Noto Serif JP Variable", Fraunces, Georgia,
@@ -69,8 +57,6 @@
   background: var(--board-bg);
   color: var(--board-ink);
   font-family: var(--board-font-body, var(--board-sans));
-  /* A board looks the same everywhere. A small picture of it can lie in a
-     button, which centres its text and keeps it on one line. */
   line-height: normal;
   letter-spacing: normal;
   text-align: start;
@@ -153,8 +139,6 @@
   margin-top: auto;
 }
 
-/* A list that has no room, also in its smallest text, never lies on the
-   element below it. */
 .menu-board-column {
   overflow: clip;
   overflow-clip-margin: 12px;
@@ -173,8 +157,6 @@
   outline-offset: 6px;
 }
 
-/* The order QR code; a narrow card (the square at the top of a portrait
-   board) shows the code over its title, with no detail. */
 .menu-board-element-order_qr {
   margin-top: auto;
   container: qr / inline-size;
@@ -183,8 +165,6 @@
 .menu-board-section-title {
   --section-name-scale: var(--name-scale, var(--list-scale, 1));
   margin: 0 0 8px;
-  /* The photo bands share one height for their names (`board-fit.ts`), so
-     that a name of two lines does not push its photos down. */
   min-height: var(--name-height, 0);
   align-content: end;
   font-size: max(14px, calc(var(--board-step-0, 18px) * var(--section-name-scale)));
@@ -194,8 +174,6 @@
   color: var(--board-accent);
 }
 
-/* The text rows (a name and its price, with no photo): the name of a section
-   in the display font over a thin line in the accent colour. */
 .menu-board-element-section:has(> .menu-board-items:is([data-row="line"], [data-row="leader"], [data-row="stacked"], [data-row="price_first"])) > .menu-board-section-title {
   margin-bottom: 10px;
   padding-bottom: 6px;
@@ -211,11 +189,6 @@
   list-style: none;
   margin: calc(12px * var(--list-gap, 1)) 0 0;
   padding: 0;
-  /* A long list takes two or three columns in its box (`board-fit.ts`, which
-     reads this gap). A row that is a grid keeps its own columns. A list in
-     one column has no column layout at all: Safari keeps the height of a
-     column layout when its text gets smaller, and the list then seems too
-     long for its box. */
   column-count: var(--list-columns, auto);
   column-gap: 40px;
 }
@@ -230,8 +203,6 @@
   break-inside: avoid;
 }
 
-/* `board-fit.ts` gives each box of a list its text size (--list-scale) and
-   the room between its items (--list-gap). A full list shows no notes. */
 .menu-board [data-notes="off"] .menu-board-item-description {
   display: none;
 }
@@ -252,12 +223,10 @@
   white-space: nowrap;
 }
 
-/* A text row has a dotted rule and its price in the accent colour. */
 .menu-board-item:is([data-row="line"], [data-row="stacked"], [data-row="price_first"]) {
   border-bottom-style: dotted;
 }
 
-/* `:where` keeps this rule below the grey of a price that is not verified. */
 .menu-board-item:where([data-row="line"], [data-row="leader"], [data-row="stacked"], [data-row="price_first"]) .menu-board-price {
   color: var(--board-accent);
 }
@@ -390,8 +359,6 @@
   padding: 0;
   list-style: none;
   display: grid;
-  /* The column follows the text size, so that a code stays on one line in a
-     style with a larger type scale: 3.65em is 190px at the default 52px. */
   grid-template-columns: repeat(auto-fill, minmax(3.65em, 1fr));
   gap: 16px 24px;
   white-space: nowrap;
@@ -417,8 +384,6 @@
   text-align: center;
 }
 
-/* Plan 40B phase 5: the variants of the item-row component. "line" is the
-   rule above. */
 .menu-board-item[data-row="leader"] {
   justify-content: flex-start;
   border-bottom: 0;
@@ -474,11 +439,8 @@
   background: var(--board-surface);
 }
 
-/* Plan 40B phase 5: a free canvas. Each element sits at its own rect, in
-   board units; the board has no padding and no flow. */
 .menu-board-canvas {
   position: relative;
-  /* The elements stack inside the board, below the editor's overlay. */
   isolation: isolate;
   display: block;
   padding: 0;
@@ -499,8 +461,6 @@
   z-index: 1000;
 }
 
-/* A product photo from the shop (Plan 40B): it fills the width of a card
-   or a tile, and the copy sits below it. */
 .menu-board-photo {
   display: block;
   width: 100%;
@@ -515,7 +475,6 @@
   padding: 14px 14px 22px;
 }
 
-/* In a column of a fixed layout the photo gives its room to the QR code. */
 .menu-board-column > .menu-board-element-featured:has(> .menu-board-featured[data-photo="true"]) {
   flex: 0 1 auto;
   min-height: 0;
@@ -547,8 +506,6 @@
   margin-inline: 6px;
 }
 
-/* In a product's own frame the card fills the frame, and the photo takes
-   the room that the copy leaves. */
 .menu-board-canvas-element > .menu-board-featured[data-photo="true"] {
   box-sizing: border-box;
   height: 100%;
@@ -567,10 +524,8 @@
   opacity: 0.5;
 }
 
-/* Plan 40B, the Products panel: one product as a row, a tile or a big price. */
 .menu-board-product-items {
   margin: 0;
-  /* One product: the columns of a long list beside it are not for it. */
   column-count: auto;
 }
 
@@ -598,7 +553,6 @@
   font-size: calc(var(--board-step-2, 28px) * var(--list-scale, 1));
 }
 
-/* Plan 40B, the image element: a photo from the shop's media library. */
 .menu-board-image {
   display: block;
   width: 100%;
@@ -616,11 +570,6 @@
   background: var(--board-rule);
 }
 
-/* The photo rows of the designed menus: each item's photo first. On the free
-   canvas the renderer gives each band its cells (--band-cells, --band-rows):
-   the bands of a board share one grid, so that their photos have one size
-   and line up. Each card spans two rows (subgrid): the photos of a row share
-   one height, and the labels share another. */
 .menu-board-canvas-element.menu-board-element-section:has(> .menu-board-items:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"], [data-row="round"])) {
   display: flex;
   flex-direction: column;
@@ -649,8 +598,6 @@
   display: grid;
   grid-row: span 2;
   grid-template-rows: subgrid;
-  /* One column across the card: the base item row is a flex line with
-     space between its parts, which would keep this column narrow. */
   grid-template-columns: minmax(0, 1fr);
   justify-content: stretch;
   align-items: stretch;
@@ -670,7 +617,6 @@
   display: block;
 }
 
-/* The empty cells past a band's items keep their room and show nothing. */
 .menu-board-item[data-filler] {
   visibility: hidden;
 }
@@ -692,7 +638,6 @@
   font-size: calc(var(--board-step-0, 18px) * var(--list-scale, 1));
 }
 
-/* Poster: the photo on a white card with a strip for the name and price. */
 .menu-board-item[data-row="poster"] {
   padding: 12px 12px 0;
   border-radius: 4px;
@@ -712,7 +657,6 @@
   font-weight: 600;
 }
 
-/* Catalogue: the photo, a thin rule, the number and name, and the notes. */
 .menu-board-items[data-row="catalogue"] {
   counter-reset: catalogue;
 }
@@ -721,22 +665,16 @@
   counter-increment: catalogue;
 }
 
-/* The whole photo sits on the ground, as a product shot in a catalogue:
-   a wide card does not crop it. */
 .menu-board-item[data-row="catalogue"] .menu-board-photo {
   border-radius: 0;
 }
 
 .menu-board-item[data-row="catalogue"] img.menu-board-photo {
   object-fit: contain;
-  /* The photo sits on the rule, in line with the number and the name. */
   object-position: left bottom;
   background: none;
 }
 
-/* A catalogue cell is square (smaller when the band is short), and the
-   band's photos and labels start at its top: a tall band keeps its room
-   below the labels, not between the title and the photos. */
 .menu-board-items[data-row="catalogue"] {
   grid-template-rows: repeat(var(--band-rows, 1), minmax(0, auto) auto);
   grid-auto-rows: minmax(0, auto) auto;
@@ -765,9 +703,6 @@
   line-height: 1.35;
 }
 
-/* Gallery and round photos on the ground, with the name and the notes under
-   them. A band with the whole width for itself has the section's name at the
-   left (data-names, from the renderer). */
 .menu-board-canvas-element[data-names="left"] {
   display: grid;
   grid-template-columns: min(200px, 22%) minmax(0, 1fr);
@@ -786,8 +721,6 @@
   margin: 0;
 }
 
-/* The quiet section names of the gallery, the round photos and the short
-   lists: large, light and lowercase. */
 .menu-board-element-section:has(> .menu-board-items:is([data-row="gallery"], [data-row="round"], [data-row="compact"])) > .menu-board-section-title {
   font-size: calc(var(--board-step-4, 42px) * var(--section-name-scale));
   font-weight: 300;
@@ -810,8 +743,6 @@
   color: var(--board-muted-62);
 }
 
-/* A narrow card (a menu with many sections) puts the price under the name,
-   so that the name keeps its room; every card of a board is as narrow. */
 .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label {
   container: label / inline-size;
   flex-wrap: wrap;
@@ -822,8 +753,6 @@
   flex: 1 1 0;
 }
 
-/* Every label of the photos on a board has the height of the tallest one
-   (--label-height, from `board-fit.ts`), so that the photos have one size. */
 .menu-board-item-label {
   box-sizing: border-box;
   align-content: flex-start;
@@ -834,7 +763,6 @@
   line-height: 1.25;
 }
 
-/* The mark takes the line of a price, so that it moves no photo. */
 .menu-board-item-label > .menu-board-sold-out {
   padding: 0 8px;
   line-height: calc(var(--board-step-0, 18px) * 1.25 * var(--list-scale, 1) - 2px);
@@ -844,9 +772,6 @@
   line-height: 1.25;
 }
 
-/* Round photos: each photo in a circle with a white rim, as a cup seen from
-   above; the price follows the name after a slash. The frame is the cell's
-   square, so the photo stays a circle in a wide or a tall cell. */
 .menu-board-photo-frame {
   min-height: 0;
   display: grid;
@@ -865,8 +790,6 @@
   box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--board-ink) 55%, transparent);
 }
 
-/* The name and the price share a line while they fit; a long name moves
-   the price to the next line, before the notes. */
 .menu-board-item[data-row="round"] .menu-board-item-label {
   flex-wrap: wrap;
   justify-content: flex-start;
@@ -905,8 +828,6 @@
   flex-basis: 100%;
 }
 
-/* A short list in columns: the name and the price on one line, and the
-   notes under them in small type. */
 .menu-board-items[data-row="compact"] {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
@@ -954,9 +875,6 @@
   line-height: 1.35;
 }
 
-/* A price list: condensed capitals for the heading and for each section's
-   name between two rules, then a row for each item with a small round photo
-   before its name and notes. A row with no photo keeps the names in line. */
 .menu-board[data-item-row="thumbnail"] h1,
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
   font-family: var(--board-condensed), var(--board-font-display, sans-serif);
@@ -978,7 +896,6 @@
   letter-spacing: 0.04em;
   line-height: 1;
   text-align: center;
-  /* The ink of the board, not its accent. */
   color: var(--board-ink);
 }
 
@@ -992,7 +909,6 @@
 
 .menu-board-item[data-row="thumbnail"] {
   display: grid;
-  /* The photo of a full list is smaller. */
   grid-template-columns: calc(var(--board-step-0, 16px) * (2.25 + var(--list-gap, 1)) * var(--list-scale, 1)) minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 14px;
@@ -1022,7 +938,6 @@
   font-weight: 700;
 }
 
-/* A narrow column of a price list would break the notes in many lines. */
 @container price-list (max-width: 360px) {
   .menu-board-item[data-row="thumbnail"] .menu-board-item-description {
     display: none;
@@ -1062,8 +977,6 @@
   }
 }
 
-/* Plan 103: a second language under a section title or an item name, in a
-   smaller and lighter line. The `lang` attribute picks Japanese glyphs. */
 .menu-board-second {
   display: block;
   font-size: 0.62em;

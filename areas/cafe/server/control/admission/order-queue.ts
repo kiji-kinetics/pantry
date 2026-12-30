@@ -10,7 +10,6 @@ export type OrderQueueSocketRoute = Readonly<{
   organisationId: OrganisationId;
 }>;
 
-/** The signal socket of an order queue page, which the Organisation Actor serves. */
 export function matchOrderQueueSocketRoute(
   pathname: string,
 ): OrderQueueSocketRoute | null {
@@ -29,7 +28,6 @@ export function matchOrderQueueSocketRoute(
   return organisationId.ok ? { organisationId: organisationId.value } : null;
 }
 
-/** The checks of the queue's GET, and of the socket's Origin. */
 export function authorizeOrderQueueSocketRequest(
   request: Request,
   env: Env,

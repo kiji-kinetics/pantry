@@ -881,7 +881,6 @@ async function regionalOnboardingJourney({ task }: TestContext): Promise<void> {
       now: Date.now(),
     }),
   ).toMatchObject({ ok: false });
-  // The copy fixture deliberately retained a pending budget. End that fixture before inference.
   await moved.value.database
     .prepare(
       "UPDATE workspace_ai_budget SET applied_revision = revision WHERE organisation_id = ?",
@@ -2033,7 +2032,6 @@ async function regionalRetirementRecoveryJourney({
     source.organisationId,
   );
   if (!active.ok) throw new Error(active.error.code);
-  // Configuration remains recovered in APAC; simulate loss of its Actor registry.
   await env.DB.prepare(
     "DELETE FROM state_object_relocation_item WHERE relocation_id = ?",
   )

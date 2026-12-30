@@ -1,8 +1,3 @@
-// The delivery schedule (Plan 190 phase 1): the day that a parcel ships and
-// the delivery dates that a buyer can choose. An order waits for the cut-off
-// time and the preparation days, then for a day that the shop ships. The
-// carrier needs its days after that. A chosen date goes the other way: the
-// parcel ships the carrier's days before it, or on the last ship day before.
 import {
   COMMERCE_DELIVERY_SCHEDULE_DEFAULT,
   parseCommerceStorefrontDeliveryScheduleV1,
@@ -37,36 +32,25 @@ import {
 } from "./storefront-policy.ts";
 
 const DAY = 86_400_000;
-/** How far the search for a ship day goes, past a long holiday. */
 const SHIP_DAY_SEARCH = 90;
 
-/** How a carrier service delivers, as the regional shipping plugin knows it. */
 export type CarrierDelivery = Readonly<{
-  /** The days that the carrier needs at most. */
   transitDays: number;
-  /** Absent: the service takes no delivery date. */
   dates?: Readonly<{
     slots: readonly DeliverySlot[];
-    /** The last delivery date that it takes, counted from the ship day. */
     daysAfterShipping: number;
   }>;
 }>;
 
-/** The shop that ships: its policy row, its opening hours and its clock. */
 export type DeliveryShop = Readonly<{
   database: CommerceDatabase;
   merchantId: string;
   storefrontId: string;
-  /** Undefined: the shop never set its hours, so each day is open. */
   hours: ShopHours | undefined;
   timeZone: string;
   now: string;
 }>;
 
-/**
- * The shop of a storefront. Its opening hours come from the food service
- * plugin; a shop that never set them has the clock of its carriers.
- */
 export function deliveryShop(
   input: Pick<
     DeliveryShop,
@@ -123,13 +107,11 @@ export function setDeliverySchedule(
 type OpenSchedule = Readonly<{
   policy: CommerceDeliverySchedulePolicyV1;
   today: string;
-  /** The first day that an order of now can ship, full or not. */
   firstShipDay: string | undefined;
   ships: (date: string) => boolean;
   isFull: (date: string) => boolean;
 }>;
 
-/** The schedule as it stands now, or undefined while it is off. */
 function openSchedule(shop: DeliveryShop): OpenSchedule | undefined {
   const { policy } = readDeliverySchedule(
     shop.database,
@@ -143,7 +125,6 @@ function openSchedule(shop: DeliveryShop): OpenSchedule | undefined {
   const ships = (date: string): boolean => {
     const day =
       shop.hours === undefined ? undefined : shopHoursOn(shop.hours, date);
-    // The owner's weekdays replace the weekly closing days, not a holiday.
     return policy.shipWeekdays === null
       ? day?.closed !== true
       : policy.shipWeekdays.includes(shopWeekday(date)) &&
@@ -168,7 +149,6 @@ function openSchedule(shop: DeliveryShop): OpenSchedule | undefined {
   };
 }
 
-/** The first day that fits, from `start` on (or back, with a step of -1). */
 function nextDay(
   start: string,
   step: 1 | -1,
@@ -181,7 +161,6 @@ function nextDay(
   return undefined;
 }
 
-/** The orders of each ship day from today on; a cancelled one gives its place back. */
 function shipDayOrders(
   shop: DeliveryShop,
   today: string,
@@ -202,7 +181,6 @@ function shipDayOrders(
   );
 }
 
-/** The ship day of a chosen date, or undefined when the date is not possible. */
 function shipDayFor(
   open: OpenSchedule,
   delivery: CarrierDelivery,
@@ -226,7 +204,6 @@ function shipDayFor(
     : undefined;
 }
 
-/** The first ship day with a free place. */
 function soonestShipDay(open: OpenSchedule): string | undefined {
   return open.firstShipDay === undefined
     ? undefined
@@ -244,7 +221,6 @@ function offeredSlots(
   return open.policy.timeSlots ? (delivery.dates?.slots ?? []) : [];
 }
 
-/** The delivery dates that the checkout page offers now for a service. */
 export function readDeliveryDates(
   shop: DeliveryShop,
   delivery: CarrierDelivery,
@@ -279,10 +255,6 @@ export function readDeliveryDates(
 type DeliveryRefusal =
   "checkout.deliveryDate" | "checkout.deliverySlot" | "checkout.deliveryFull";
 
-/**
- * The ship day of a checkout, and its delivery estimate from that day. No
- * plan: the schedule is off, and the estimate of the carrier stands.
- */
 export function planDelivery(
   shop: DeliveryShop,
   delivery: CarrierDelivery,
@@ -328,7 +300,6 @@ export function planDelivery(
     estimatedDelivery: {
       kind: "window",
       earliest: instantOf(localMidnight(date, shop.timeZone)),
-      // The last second of the chosen day.
       latest: instantOf(
         localMidnight(addShopDays(date, 1), shop.timeZone) - 1_000,
       ),
@@ -340,7 +311,6 @@ function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / DAY;
 }
 
-/** The carrier counts its days from the quote; the parcel leaves later. */
 function movedEstimate(
   estimate: EstimatedDeliverySnapshot,
   days: number,

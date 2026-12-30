@@ -3,21 +3,8 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { SupplierPayoutStateKind } from "@kiji-kinetics/control-api";
 import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
-/**
- * The canonical supplier payout.
- *
- * The lifecycle itself is not modelled here — its thirteen states and their
- * legal transitions are proven in the contract, and this store's job is only to
- * persist the current one without letting two writers disagree about it.
- *
- * Every write is a compare-and-set on the revision. A payout is the record of
- * money leaving the merchant, so the failure mode this prevents is not a lost
- * update but a lost *transition*: two concurrent writers each reading
- * `submitting` and each advancing it would settle a payout twice.
- */
 export type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
-/** States whose outcome is not yet known, and which therefore need an operator. */
 const UNRESOLVED_STATES: readonly SupplierPayoutStateKind[] = [
   "submitting",
   "provider_action_required",
@@ -34,14 +21,6 @@ type SupplierPayoutWriteResult =
       error: "revision_conflict" | "idempotency_conflict";
     }>;
 
-/**
- * Create a payout at revision one.
- *
- * The idempotency key is unique per organisation, so a retried proposal cannot become
- * a second payout against the same payable. A conflict is reported rather than
- * silently adopted: the caller has to look at what already exists before
- * deciding that its own proposal is the same one.
- */
 export async function createSupplierPayout(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -86,10 +65,6 @@ export async function createSupplierPayout(
       ? { ok: true, revision: 1 }
       : { ok: false, error: "idempotency_conflict" };
   } catch (cause) {
-    // Only the idempotency constraint is an expected outcome here. Every other
-    // constraint on this table — a negative amount, an unknown rail, a payout
-    // past approval with no digest — is a caller defect, and reporting it as a
-    // benign retry would file bad data under "already done".
     const existing = await readSupplierPayoutByIdempotencyKey(
       input.db,
       input.organisationId,
@@ -100,12 +75,6 @@ export async function createSupplierPayout(
   }
 }
 
-/**
- * Advance a payout from an exact revision.
- *
- * The expected revision is the caller's evidence that it acted on the state it
- * read. Two writers racing to advance the same payout cannot both win.
- */
 export async function advanceSupplierPayout(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -154,12 +123,6 @@ export async function readSupplierPayout(
   return row ?? undefined;
 }
 
-/**
- * The payout a request identity already produced, if any.
- *
- * Read before proposing, so a retry finds its own earlier payout rather than
- * creating a second one against the same payable.
- */
 export async function readSupplierPayoutByIdempotencyKey(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -174,13 +137,6 @@ export async function readSupplierPayoutByIdempotencyKey(
   return row ?? undefined;
 }
 
-/**
- * Every payout whose outcome is not yet known.
- *
- * This is the operator's work queue and the recovery driver's input. Ordered
- * oldest first, because the payout that has been unresolved longest is the one
- * a supplier is most likely already asking about.
- */
 export async function listUnresolvedSupplierPayouts(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -216,7 +172,6 @@ export async function listPendingSupplierPayouts(
   return result.results;
 }
 
-/** Every payout for one supplier, newest activity first. */
 export async function listSupplierPayoutsForSupplier(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -233,17 +188,11 @@ export async function listSupplierPayoutsForSupplier(
   return result.results ?? [];
 }
 
-/** The payouts that one timeline read returns. */
 const MAX_DATED_PAYOUTS = 200;
 
 type DatedSupplierPayout = SupplierPayoutRow &
   Readonly<{ createdAt: number; updatedAt: number }>;
 
-/**
- * The payouts that were moving at any time in a window, newest first: each one
- * from when it was proposed to its last change. One row more than the limit
- * says that the window held more.
- */
 export async function listSupplierPayoutsInWindow(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

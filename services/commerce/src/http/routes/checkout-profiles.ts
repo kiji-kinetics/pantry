@@ -18,12 +18,6 @@ import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 
-/**
- * The policy a counter sells under.
- *
- * Reads are by Pantry location rather than by configuration id: an operator
- * standing at a till knows where they are, not which revision is in force.
- */
 export async function handlePointOfSaleConfiguration(
   ctx: HttpRouteContext,
   request: Request,

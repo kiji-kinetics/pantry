@@ -43,19 +43,16 @@ const EMPTY: Fields = {
   oncePerCustomer: false,
 };
 
-/** A whole number, or null for an empty field. A wrong one gives NaN. */
 function whole(value: string): number | null {
   return value.trim() === "" ? null : Number(value);
 }
 
-/** The first instant after the chosen day, on the person's clock. */
 function endOf(lastDay: string): string | null {
   if (lastDay === "") return null;
   const [year = 0, month = 1, day = 1] = lastDay.split("-").map(Number);
   return new Date(year, month - 1, day + 1).toISOString();
 }
 
-/** The discount that the fields make, or null when a field has a wrong value. */
 function draftOf(fields: Fields): ShopDiscountDraft | null {
   const value = whole(fields.value);
   return parseShopDiscountDraft({
@@ -80,11 +77,8 @@ export function DiscountDrawer(
   props: Readonly<{
     open: boolean;
     busy: boolean;
-    /** Why the last save was refused, or null. */
     failure: string | null;
-    /** The shops whose checkout page has no field for a code yet. */
     shopsWithoutCodeField: readonly string[];
-    /** The Checkout tab, where the owner turns that field on. */
     checkoutHref: string;
     save: (draft: ShopDiscountDraft) => void;
     close: () => void;
@@ -258,7 +252,6 @@ export function DiscountDrawer(
   );
 }
 
-/** On a phone the refusal is below the edge of the form. */
 function showWhole(node: HTMLElement | null): void {
   node?.scrollIntoView({ block: "nearest" });
 }

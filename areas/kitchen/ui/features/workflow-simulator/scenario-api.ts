@@ -60,7 +60,6 @@ export type ScenarioPage = Readonly<{
   nextCursor: CommerceCursor | null;
 }>;
 
-/** A saved record type that a picker lists by name. */
 export type SavedEntityKind = Readonly<{
   typeId: "bakery_scenario" | "bakery_procedure" | "bakery_production_scenario";
   typeRevisions: readonly number[];

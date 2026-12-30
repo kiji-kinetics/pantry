@@ -5,7 +5,6 @@ import {
 import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { CanvasMove } from "./index.ts";
 
-/** A trusted Session turn, parsed once when it crosses the owning Actor boundary. */
 export class CanvasAgentRequest {
   readonly #identity: Readonly<{ sessionId: string; turnId: string }>;
 
@@ -33,7 +32,6 @@ export type CanvasMoveOrigin =
   | Readonly<{ kind: "human"; request?: never }>
   | Readonly<{ kind: "agent"; request: CanvasAgentRequest }>;
 
-/** One logical move. Retries retain all fields, including the operation ID. */
 export class CanvasMoveRequest {
   readonly #destination: CanvasMove;
   readonly documentId: string;

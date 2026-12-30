@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Settings › Billing, not the words of the read. */
 export const BILLING_QUESTIONS = {
   "ai_use.read": {
     en: [

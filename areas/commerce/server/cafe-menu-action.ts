@@ -1,7 +1,3 @@
-// The governed action that publishes the café menu (Plan 81 slice 4). The
-// action path carries the exact Commerce menu and the names on the approval
-// card, so an approval signs what goes live. Draft edits after the proposal
-// stay in the draft for a later publication.
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseCreateModifierGroupRevisionCommand,
@@ -32,7 +28,6 @@ function isTextList(value: unknown): value is readonly string[] {
   );
 }
 
-/** The Commerce parser is the one rule for the shape of a menu. */
 function parseMenu(value: unknown): CafeMenuDefinition | null {
   if (!isRecord(value) || value.menuId !== CAFE_MENU_ID) return null;
   try {
@@ -52,7 +47,6 @@ function parseMenu(value: unknown): CafeMenuDefinition | null {
 type GroupWrite = PublishCafeMenuAction["groupWrites"][number];
 type PriceChange = PublishCafeMenuAction["priceChanges"][number];
 
-/** The Commerce parser is the one rule for the shape of a group too. */
 function parseGroupWrite(value: unknown): GroupWrite | null {
   if (!isRecord(value)) return null;
   const expectedRevision =
@@ -94,7 +88,6 @@ function parsePriceChange(value: unknown): PriceChange | null {
     : { group: value.group, option: value.option, before, after };
 }
 
-/** A list of `parse`; an absent list is empty, as in an action of before Plan 108. */
 function parseList<T>(value: unknown, parse: (item: unknown) => T | null): readonly T[] | null {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
@@ -178,7 +171,6 @@ export function cafeMenuActionPath(action: PublishCafeMenuAction): string {
   return `/menus/${encodeURIComponent(action.menu.menuId)}/publication?${params.toString()}`;
 }
 
-/** Null when the path names no menu publication. */
 export function parseCafeMenuActionPath(
   verb: string,
   url: URL,

@@ -8,11 +8,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { BakeProposal } from "./records";
 import type { BakeRunRunRecord } from "./run";
 
-/**
- * The Devices records and the Work facts that a bake reads and changes
- * (`store.ts`, `views.ts` and `work.ts` of the devices area). A device
- * command goes through `deviceCommands` of the Devices contract.
- */
 type BakeDevices = Readonly<{
   listGateways(
     db: OrganisationDatabase,
@@ -37,7 +32,6 @@ type BakeDevices = Readonly<{
       capabilities: readonly Readonly<{ id: string }>[];
     }>[]
   >;
-  /** The live readiness of each device. */
   readKitchenDeviceViews(
     env: Env,
     scope: OrganisationExecutionScope,
@@ -50,7 +44,6 @@ type BakeDevices = Readonly<{
       }>[];
     }>
   >;
-  /** The active enrolled device with the capability at the location. */
   findActiveDeviceWithCapability(
     db: OrganisationDatabase,
     organisationId: OrganisationId,
@@ -79,7 +72,6 @@ type BakeDevices = Readonly<{
   ): Promise<boolean>;
 }>;
 
-/** The Slack cards of a proposal and of its run, in the proposal's thread. */
 type BakeNotices = Readonly<{
   announceProposal(
     env: Env,
@@ -103,11 +95,6 @@ type BakeNotices = Readonly<{
   ): Promise<void>;
 }>;
 
-/**
- * What a bake (Plan 24) needs from the owners that Kitchen does not import:
- * the Devices records and the Slack cards. The Worker registers the
- * implementations (`worker-ports.ts`).
- */
 export type BakeParts = Readonly<{
   devices: BakeDevices;
   notices: BakeNotices;

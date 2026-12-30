@@ -10,36 +10,20 @@ import {
   nextLocalMidnight,
 } from "@kiji-kinetics/contract-schema/time-zone";
 
-/**
- * Order ahead (Plan 104): the rule of the café for a pickup time that the
- * buyer chooses. The Menu items sheet and the Portal chat agent run these
- * commands, so the two cannot differ. Commerce owns the rule and refuses a
- * policy that makes no sense; this module reads it, changes a part of it and
- * counts the orders that wait for a chosen time.
- */
 type OrderAheadContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
 }>;
 
-/** The settings as the Menu items sheet shows them. */
 type OrderAheadSettings = Readonly<{
-  /** 0: the shop never set a policy. */
   revision: number;
   policy: CommercePickupAheadPolicyV1;
-  /**
-   * The time zone of the menu's serving hours. Null: the menu has no hours,
-   * so the order page offers no later time.
-   */
   timeZone: string | null;
 }>;
 
-/** The orders of one day that wait for a time that the buyer chose. */
 type OrderAheadDay = Readonly<{
-  /** The date on the shop's clock, `2026-12-05`. */
   date: string;
   orders: number;
-  /** The total of each product, for the bake plan. */
   items: readonly Readonly<{ title: string; quantity: number }>[];
   times: readonly Readonly<{ at: string; orders: number }>[];
 }>;
@@ -47,16 +31,12 @@ type OrderAheadDay = Readonly<{
 export type OrderAheadToolRead = OrderAheadSettings &
   Readonly<{ days: readonly OrderAheadDay[] }>;
 
-/** The parts of the policy that a change names; the others stay. */
 export type OrderAheadPatch = Readonly<{
   state?: CommercePickupAheadPolicyV1["state"];
   daysAhead?: number;
   slotMinutes?: number;
-  /** Null: no limit. */
   slotCapacity?: number | null;
-  /** Null: the orders for the next day stay open. */
   cutoff?: string | null;
-  /** `today`: no order ahead until the shop's next midnight. */
   pause?: "today" | "none";
 }>;
 
@@ -64,7 +44,6 @@ export type OrderAheadChangeResult =
   | Readonly<{
       ok: true;
       settings: OrderAheadSettings;
-      /** The policy before the change. It is the same policy when nothing changed. */
       before: CommercePickupAheadPolicyV1;
       changed: boolean;
     }>
@@ -72,15 +51,12 @@ export type OrderAheadChangeResult =
       ok: false;
       code:
         | "commerce_unavailable"
-        /** Another person changed the policy since this one read it. */
         | "order_ahead_changed"
         | "order_ahead_invalid"
-        /** A pause for today needs the time zone of the serving hours. */
         | "order_ahead_no_hours"
         | "order_ahead_busy";
     }>;
 
-/** One try, and a repeat for each change of another person. */
 const CHANGE_ATTEMPT_LIMIT = 3;
 
 export async function readOrderAhead(
@@ -107,7 +83,6 @@ export async function readOrderAhead(
   };
 }
 
-/** The settings, and the open orders for a chosen time by day. */
 export async function readOrderAheadWithOrders(
   context: OrderAheadContext,
 ): Promise<
@@ -166,11 +141,6 @@ function chosenOrderDays(
     }));
 }
 
-/**
- * Changes the named parts of the policy. `expectedRevision` is the revision
- * that a page showed: a later one refuses the change. Without it the change
- * applies to the policy as it is now, which is right for one named part.
- */
 export async function changeOrderAhead(
   context: OrderAheadContext,
   patch: OrderAheadPatch,
@@ -192,7 +162,6 @@ export async function changeOrderAhead(
       timeZone: current.timeZone,
     });
     const before = current.policy;
-    // A change that changes nothing writes nothing.
     if (samePolicy(policy, before))
       return {
         ok: true,
@@ -251,7 +220,6 @@ function patchedPolicy(
   };
 }
 
-/** A pause that ended is no pause, so an old one never stays in the policy. */
 function pauseThatStands(pausedUntil: string | null, now: number) {
   return pausedUntil !== null && Date.parse(pausedUntil) > now
     ? pausedUntil
@@ -278,7 +246,6 @@ function samePolicy(
   );
 }
 
-/** True while the shop takes no order for a chosen time. */
 export function orderAheadIsPaused(
   policy: CommercePickupAheadPolicyV1,
   now: number,

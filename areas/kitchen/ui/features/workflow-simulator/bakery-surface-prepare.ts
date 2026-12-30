@@ -964,7 +964,6 @@ async function prepareRehearsalCommand(
   return { kind: "rehearsal_edit", command, edit: prepared.edit };
 }
 
-// The chat edit as the operator would make it in Edit trays.
 async function rehearsalEdit(
   plan: ProductionWorkcells,
   edit: Exclude<
@@ -1109,8 +1108,6 @@ async function prepareProductionCommand(
       const preview = applicablePreview(state);
       if (preview?.plan.fingerprint === command.planFingerprint)
         return { kind: "production_apply", command, material, preview };
-      // As the Apply button does: accepted results need the operator's
-      // replacement review.
       if (
         reviewablePreview(state)?.plan.fingerprint !== command.planFingerprint
       )
@@ -1138,7 +1135,6 @@ async function prepareProductionCommand(
   }
 }
 
-// The draft an edit changes, apart from its preview and copy identity.
 function draftContent(session: ProductionSession): string {
   return JSON.stringify([
     session.draft,
@@ -1147,7 +1143,6 @@ function draftContent(session: ProductionSession): string {
   ]);
 }
 
-// The chat edit as the operator would make it in Edit production.
 function productionDraftEdit(
   edit: Exclude<BakeryProductionEdit, { kind: "prepare_replacement" }>,
 ): ProductionDraftEdit {
@@ -1191,8 +1186,6 @@ function productionDraftEdit(
   }
 }
 
-// The checks of Rotate 90°: equipment the floor plan can turn, still at the
-// rotation the agent saw.
 export function equipmentRotationRejected(
   command: Variant<BakerySurfaceCommandV1, "rotate_equipment">,
   layout: BakerySurfaceShiftLayout | null,
@@ -1418,8 +1411,6 @@ function sameDraftReference(
   return left.revision === right.revision && left.digest === right.digest;
 }
 
-// The checks of Apply changes: the exact draft, inputs the operator may
-// change, and valid values. The operator's unapplied changes stay theirs.
 async function prepareShiftRun(
   state: SimulatorState,
   command: Variant<BakerySurfaceCommandV1, "run_shift">,

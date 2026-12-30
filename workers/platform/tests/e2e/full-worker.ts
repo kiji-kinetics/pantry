@@ -534,8 +534,6 @@ async function measure(
   ingressColo: unknown,
 ) {
   const env = fixtureEnvironment(rawEnv);
-  // Each sample owns its corpus. Queue materialization from earlier samples
-  // must not change the context or payload of this measurement.
   const organisationSetupStartedAt = Date.now();
   const { scope, session } = await seed(
     rawEnv,

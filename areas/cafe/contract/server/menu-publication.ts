@@ -1,6 +1,3 @@
-// What a café menu publication sends to Commerce. A person's publication
-// and an agent's approved one read the shared menu draft through this code,
-// so both check the same items against the same stock facts.
 import type {
   PublishMenuCommand,
   CommerceMediaLibraryV1,
@@ -32,7 +29,6 @@ type PublishedMenu =
   CommerceStockSnapshot["foodService"]["resources"]["menus"][number];
 type Cafe = Readonly<{ salesChannelId: string; locationId: string }>;
 
-/** The café storefront that every Pantry shop is provisioned with. */
 export const CAFE_STOREFRONT_ID = "storefront_cafe";
 export const CAFE_MENU_ID = "menu_cafe_main";
 
@@ -42,28 +38,15 @@ type CafeMenuPlan =
       menu: CafeMenuDefinition;
       expectedMenuRevision: number | undefined;
       merchantRevision: number;
-      /** The titles of the published entries that this menu no longer has. */
       removedNames: readonly string[];
-      /** The entries that the published menu does not have yet. */
       addedEntryIds: readonly string[];
-      /**
-       * Plan 103: for each translation language, how many texts a buyer
-       * reads in the source language, because a translation is missing or
-       * outdated. The publication does not stop for them.
-       */
       sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
-      /**
-       * Plan 108: the group revisions to write before the menu, in order,
-       * and each changed or new option price of a written group. Both are
-       * empty for a draft without options.
-       */
       groupWrites: readonly CafeModifierGroupWrite[];
       priceChanges: readonly CafeOptionPriceChange[];
     }>
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "not_sellable"; items: readonly string[] }>;
 
-/** The published café menu, when the shop has one. */
 export function publishedCafeMenu(
   stock: Readonly<{
     foodService: Pick<CommerceStockSnapshot["foodService"], "resources">;
@@ -74,10 +57,6 @@ export function publishedCafeMenu(
   );
 }
 
-/**
- * The Commerce menu of one draft: each item's listed offer in the café's
- * sales channel, with its plan, in sections that hold an item.
- */
 export function planCafeMenu(
   draft: MenuDraftSnapshot,
   stock: CommerceStockSnapshot,
@@ -86,7 +65,6 @@ export function planCafeMenu(
   if (draft.items.length === 0) return { kind: "empty" };
   const published = publishedCafeMenu(stock);
   const languages = menuLanguages(draft);
-  // A draft with options is their source; without them, the live ones stay.
   const withOptions = draft.optionGroups !== undefined;
   const sold: { entry: MenuEntryInput; item: MenuDraftSnapshot["items"][number] }[] = [];
   const unsellable: string[] = [];
@@ -122,7 +100,6 @@ export function planCafeMenu(
       name: menuName(draft),
       salesChannelId: cafe.salesChannelId,
       scope: { kind: "location", locationId: cafe.locationId },
-      // A publication keeps the serving hours; only a person sets new ones.
       validity: published?.validity ?? { kind: "always" },
       sections,
       entries,
@@ -150,7 +127,6 @@ export function planCafeMenu(
   };
 }
 
-/** The groups that an item links, at the revisions that the plan pins. */
 function withOptionPins(
   entry: MenuEntryInput,
   item: MenuDraftSnapshot["items"][number],
@@ -165,13 +141,11 @@ function withOptionPins(
   };
 }
 
-/** The currency of the shop's offers: an option's price change uses it. */
 function offerCurrency(stock: CommerceStockSnapshot, offerId: string | undefined): string {
   const offers = stock.commerce.resources.offers;
   return (offers.find((offer) => offer.id === offerId) ?? offers[0])?.price.currency ?? "JPY";
 }
 
-/** The translation languages of a draft that names its source language. */
 function menuLanguages(draft: MenuDraftSnapshot): readonly MenuLanguage[] {
   return draft.sourceLanguage === null || draft.sourceLanguage === undefined
     ? []
@@ -191,12 +165,6 @@ function nameTranslations(
   return names.length === 0 ? {} : { translations: names };
 }
 
-/**
- * The menu's own name and description of an item, with their current
- * translations (Plan 103 D4). The order page shows them, as the boards do;
- * an empty name leaves the product title, and an empty description the
- * product description.
- */
 function withItemText(
   entry: MenuEntryInput,
   item: MenuDraftSnapshot["items"][number],
@@ -249,14 +217,6 @@ function offerTitle(stock: CommerceStockSnapshot, offerId: string): string {
   return product?.title ?? offerId;
 }
 
-/**
- * The café entry of a draft item: the product's listed offer in the café
- * sales channel and the variant's active consumption plan at the café. With
- * `published`, an entry that the published menu already sells keeps its
- * modifier groups, at their latest revisions: a publication is the step that
- * shows a guest a changed group (Plan 108). A draft with options passes no
- * menu, and the plan pins the draft's groups.
- */
 export function cafeMenuEntry(
   stock: CommerceStockSnapshot,
   cafe: Cafe,
@@ -315,11 +275,6 @@ function latestModifierGroupReference(
   return { modifierGroupId: reference.modifierGroupId, revision };
 }
 
-/**
- * Each product's first photo in the café's shop, by product (Plan 40B,
- * product photos), at the address that the café storefront serves it; the
- * board editor's Products panel shows it.
- */
 export function cafeProductPhotos(
   library: CommerceMediaLibraryV1,
   commerceBase: string,
@@ -338,16 +293,11 @@ export function cafeProductPhotos(
   return first;
 }
 
-/** The first photo of a product, by one of its variants. */
 export type CafeVariantPhotos = ReadonlyMap<
   string,
   Readonly<{ url: string; altText: string }>
 >;
 
-/**
- * Each variant's product photo, for a line that names only its variant: an
- * order line, a sold-out mark. The photo is the one that Products shows.
- */
 export function cafeVariantPhotos(
   catalog: Readonly<{
     resources: Pick<CommerceMerchantCatalogV1["resources"], "variants">;
@@ -368,10 +318,6 @@ export function cafeVariantPhotos(
   return byVariant;
 }
 
-/**
- * Reads the photos for the lines of a list. A failed read leaves the list
- * without photos; it does not fail the list.
- */
 export async function readCafeVariantPhotos(
   client: Pick<CommerceAdminClient, "readMerchantCatalog" | "listMedia">,
   merchantId: string,
@@ -387,10 +333,6 @@ export async function readCafeVariantPhotos(
     : new Map();
 }
 
-/**
- * A buyer sees a menu entry only when its plan tracks stock, and a direct
- * plan takes stock when the order is fulfilled.
- */
 function planSellsAtCafe(
   plan: CommerceStockSnapshot["consumptionPlans"][number],
 ): boolean {

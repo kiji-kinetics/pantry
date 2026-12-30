@@ -1,6 +1,3 @@
-// Plan 78 step 2: the customer records that packages/commerce-client
-// reads in src/customers.ts. Each schema follows its hand-written reader:
-// exact keys, bounded text, unique tags, and a buyer email in lower case.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -22,7 +19,6 @@ import {
 const text = normalizedTextSchema;
 const exactKeys = { unevaluatedProperties: false } as const;
 
-/** `normalizeCustomerEmail`: trimmed, in lower case, at most 254 characters. */
 const customerEmailSchema = Type.Codec(
   Type.Refine(Type.String(), isCustomerEmail, customerEmailError),
 )
@@ -46,7 +42,6 @@ function sameText(value: string): string {
   return value;
 }
 
-/** `parseTags`: text of at most 64 characters, each tag once. */
 const tagsSchema = Type.Refine(
   ImmutableArray(boundedTextSchema(64)),
   hasUniqueTags,
@@ -95,7 +90,6 @@ export type CommerceMarketingConsentState = Static<
   typeof commerceMarketingConsentStateSchema
 >;
 
-/** Only the named fields change; at least one is named. */
 const customerChangesSchema = Type.Refine(
   ReadonlyStrictObject({
     name: Type.Optional(Nullable(boundedTextSchema(200))),
@@ -313,7 +307,6 @@ export type CommerceNotificationV1 = Static<
   typeof commerceNotificationV1Schema
 >;
 
-/** `parseNotifications`: the list of a merchant's buyer messages. */
 const commerceNotificationsV1Schema = Type.Codec(
   ReadonlyStrictObject({
     schemaVersion: Type.Literal("commerce.notifications.v1"),
@@ -340,7 +333,6 @@ function notificationsList(
   return { schemaVersion: "commerce.notifications.v1", notifications };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceCustomerV1 = wireRecordParser(
   createCommerceCustomerV1Schema,
 );

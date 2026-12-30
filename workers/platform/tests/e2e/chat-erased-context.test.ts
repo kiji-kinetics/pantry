@@ -48,7 +48,6 @@ import {
   startTurn,
 } from "./chat-page-support";
 
-/** What the author tells the agent in a private chat (`instruct`). */
 const PRIVATE_FACT = "closes next-day orders at noon";
 const QUESTION = "When must the supplier order go out?";
 const ANSWER = "Send the supplier order before its cutoff.";
@@ -75,13 +74,9 @@ async function erasedChatContextJourney(): Promise<void> {
       },
     ),
   );
-  // The author may read the history of a chat, so a turn searches their
-  // earlier chats.
   await grantChatHistoryRead(organisationId, [author]);
   await publishOrganisationPolicy(organisationId);
 
-  // 1. In private chat A, the author tells the agent when the supplier closes
-  //    its orders. The search holds the message.
   const told = await chatWithTurn(fixture, "erased_fact");
   const toldCase = await caseIdOf(fixture, told);
   await expect
@@ -90,7 +85,6 @@ async function erasedChatContextJourney(): Promise<void> {
     })
     .toBeGreaterThan(0);
 
-  // 2. In private chat B, the same question is offered what A said.
   const asked = await newChat(fixture);
   const offered = await ask(fixture, asked, prompts);
   expect(offered).toContain(PRIVATE_FACT);
@@ -101,7 +95,6 @@ async function erasedChatContextJourney(): Promise<void> {
     })
     .toBeGreaterThan(0);
 
-  // 3. The author archives and deletes chat A. Its search rows go with it.
   const toldRows = await projectedRows(fixture, toldCase);
   const stored = await storedConversation(author, told);
   if (stored === null) throw new Error("chat A missing");
@@ -122,8 +115,6 @@ async function erasedChatContextJourney(): Promise<void> {
   expect(await chatIds(organisationId)).not.toContain(told);
   expect(await projectedRows(fixture, toldCase)).toBe(0);
 
-  // 4. In private chat C, the same question is not offered the fact. The
-  //    search still offers chat B, which stays.
   const later = await newChat(fixture);
   const afterDelete = await ask(fixture, later, prompts);
   expect(afterDelete).toContain(QUESTION);
@@ -131,9 +122,6 @@ async function erasedChatContextJourney(): Promise<void> {
   expect(afterDelete).not.toContain(PRIVATE_FACT);
   expect(await projectedRows(fixture, toldCase)).toBe(0);
 
-  // 5. A Memory: its first revision cites chat D, and the author replaces it
-  //    with a revision that cites chat E and accepts that one. An Eval that
-  //    Pantry opens cites chat F. The author reads both.
   const cited = await chatWithTurn(fixture, "erased_memory_old");
   const current = await chatWithTurn(fixture, "erased_memory_new");
   const evaluated = await chatWithTurn(fixture, "erased_eval");
@@ -147,8 +135,6 @@ async function erasedChatContextJourney(): Promise<void> {
   ]);
   expect(await evalIds(author)).toEqual([evalId]);
 
-  // 6. Kiji staff set a rule. Chats D and F are past their date and the daily
-  //    expiry deletes them; the other chats stay.
   await grantSupportAdmin(author);
   const changedAt = await setRule(author, { listDays: 30, oldDays: 30 });
   await backdate(organisationId, [cited, evaluated], 61 * DAY);
@@ -165,7 +151,6 @@ async function erasedChatContextJourney(): Promise<void> {
   expect(remaining).not.toContain(evaluated);
   expect(remaining).toEqual(expect.arrayContaining([asked, later, current]));
 
-  // 7. The author still reads the Memory with each revision, and the Eval.
   const memoriesAfter = await list(author);
   expect(ids(memoriesAfter)).toEqual([memoryId]);
   expect(memoriesAfter[0]?.revisions.map((one) => one.kind)).toEqual([
@@ -207,7 +192,6 @@ async function newChat(fixture: MemoryFixture): Promise<ConversationId> {
   return id;
 }
 
-/** The author asks the question in one chat. Returns what the model was sent. */
 async function ask(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -235,7 +219,6 @@ async function caseIdOf(
   return row.case_id;
 }
 
-/** The search rows of the entries of one Case, with `text` when given. */
 async function projectedRows(
   fixture: MemoryFixture,
   caseId: string,
@@ -276,10 +259,6 @@ function memoryContent(statement: string, evidence: Evidence): MemoryContent {
   };
 }
 
-/**
- * A Memory whose first revision cites `older` and whose accepted revision
- * cites only `newer`.
- */
 async function citingMemory(
   author: Member,
   older: ConversationId,
@@ -325,10 +304,6 @@ async function citingMemory(
   return memoryId;
 }
 
-/**
- * An Eval that Pantry's agent opens from one chat. A person has no command
- * that opens an Eval, so the agent's call goes to the Organisation Actor.
- */
 async function citingEval(
   fixture: MemoryFixture,
   chat: ConversationId,
@@ -382,7 +357,6 @@ async function citingEval(
   return opened.value.evalId;
 }
 
-/** The Evals that one member reads in the Brain. */
 async function evalIds(member: Member): Promise<readonly string[]> {
   const response = await post(
     member,

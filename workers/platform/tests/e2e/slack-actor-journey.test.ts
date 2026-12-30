@@ -62,9 +62,6 @@ async function acceptsSlackActorJourney(context: TestContext): Promise<void> {
     durableMode: "case_accepted",
   });
 
-  // A reply from the requester while the turn runs joins that turn (Plan
-  // 71). This journey composes two turns, so the follow-up comes after the
-  // root work settles.
   model.releaseRoot.resolve(undefined);
   await expect
     .poll(rootWorkSettled.bind(null, fixture.connectorId), { timeout: 15_000 })
@@ -164,7 +161,6 @@ async function acceptsSlackActorJourney(context: TestContext): Promise<void> {
       ],
     },
   });
-  // Admission filed the thread's one Case in the Organisation's default Project.
   await expect(
     fixtureDatabase()
       .prepare(
@@ -323,8 +319,6 @@ async function acceptsSlackActorJourney(context: TestContext): Promise<void> {
   const preparationTimings = recordedPreparationTimings(logs.mock.calls);
   const rootTurnId = "turn_ingress_slack_Ev0E2EROOT";
   const followUpTurnId = "turn_ingress_slack_Ev0E2EFOLLOWUP";
-  // The Session's start call prepares the flow binding and decides the
-  // stream sink. The Connector makes no call before it for a first attempt.
   for (const turnId of [rootTurnId, followUpTurnId]) {
     expect(
       countPreparationPhase(

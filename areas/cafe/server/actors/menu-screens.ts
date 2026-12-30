@@ -17,21 +17,9 @@ import {
   socketLastSeenAt,
 } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 
-/**
- * The paired screens of an Organisation (Plan 40B phase 1). A screen holds a
- * token; this Actor keeps only its SHA-256. A screen reads its feed over
- * HTTP and keeps one socket open, which carries only `MENU_SCREEN_SIGNAL`:
- * the screen then reads its feed again. A removed screen's token stops at
- * once, and its socket closes with 4403, which the player takes as the end
- * of its pairing.
- */
-
-/** The tag of every screen socket, and the route kind of its attachment. */
 const MENU_SCREENS = "menu_screens";
 const SCREEN_REMOVED_CODE = 4403;
-/** An Organisation pairs at most this many screens. */
 const SCREEN_LIMIT = 40;
-/** A screen keeps at most this many sockets open, for a page opened twice. */
 const SOCKETS_PER_SCREEN = 3;
 
 type MenuScreenRow = Readonly<{
@@ -47,18 +35,12 @@ type ScreenAttachment = Readonly<{
   openedAt: number;
 }>;
 
-/**
- * An open socket shows a screen's last ping, so its stored time only has to
- * be within this of the socket's. A socket that ends with no close event,
- * as at a deploy, then leaves the time at most this early.
- */
 const SEEN_STORED_WITHIN_MS = 60 * 60_000;
 
 export function isMenuScreenSocket(socket: WebSocket): boolean {
   return screenAttachment(socket) !== null;
 }
 
-/** A screen's token: the Organisation, the screen, and its secret. */
 export function menuScreenToken(
   organisationId: string,
   screenId: string,
@@ -87,12 +69,10 @@ export function parseMenuScreenToken(
       };
 }
 
-/** Whether a request is a screen's signal socket, which the Actor serves. */
 export function isMenuScreenSocketPath(pathname: string): boolean {
   return pathname === "/v1/screens/socket";
 }
 
-/** The token that a screen's socket request carries in its subprotocols. */
 export function menuScreenSocketToken(request: Request): string | null {
   const protocols = (request.headers.get("Sec-WebSocket-Protocol") ?? "")
     .split(",")
@@ -153,10 +133,6 @@ export class MenuScreens {
       });
   }
 
-  /**
-   * Sets a screen's one or two languages (Plan 103 D8); an empty list shows
-   * the menu's source language. The screen reads its feed again.
-   */
   setLanguages(screenId: string, languages: readonly MenuLanguage[]): boolean {
     const changed = this.#sql.exec(
       `UPDATE menu_screen SET languages = ?
@@ -177,7 +153,6 @@ export class MenuScreens {
       .one().count > 0;
   }
 
-  /** The number of screens that play each board. */
   countByBoard(): Map<string, number> {
     const counts = new Map<string, number>();
     for (const row of this.#sql
@@ -190,7 +165,6 @@ export class MenuScreens {
     return counts;
   }
 
-  /** Keeps a newly paired screen. The caller checked that its board exists. */
   async pair(
     input: Readonly<{
       screenId: string;
@@ -221,7 +195,6 @@ export class MenuScreens {
     return "paired";
   }
 
-  /** Points a screen at another board. */
   assign(screenId: string, boardId: string): boolean {
     const changed = this.#sql.exec(
       `UPDATE menu_screen SET board_id = ?
@@ -233,7 +206,6 @@ export class MenuScreens {
     return changed > 0;
   }
 
-  /** Ends a screen's pairing: its token stops, and its sockets close. */
   remove(screenId: string, now: number): boolean {
     const changed = this.#sql.exec(
       `UPDATE menu_screen SET removed_at = ?
@@ -246,7 +218,6 @@ export class MenuScreens {
     return changed > 0;
   }
 
-  /** The screen that a token's secret proves, or null. */
   async verify(
     screenId: string,
     secret: string,
@@ -279,16 +250,11 @@ export class MenuScreens {
     };
   }
 
-  /**
-   * Keeps the time of a feed read. A screen with an open socket shows the
-   * socket's time instead, so its reads write nothing.
-   */
   seen(screenId: string, now: number): void {
     if (this.#screenSockets(screenId).length > 0) return;
     this.#keepSeen(screenId, now, now);
   }
 
-  /** A screen's socket sends only pings, which the runtime answers. */
   readonly socketHandler = {
     receive(socket: WebSocket): void {
       closeSocket(socket, 1003, "unexpected_message");
@@ -301,7 +267,6 @@ export class MenuScreens {
     },
   };
 
-  /** Stores `seen` when the stored time is older than `staleBefore`. */
   #keepSeen(screenId: string, seen: number, staleBefore: number): void {
     this.#sql.exec(
       `UPDATE menu_screen SET last_seen_at = ?
@@ -313,7 +278,6 @@ export class MenuScreens {
     );
   }
 
-  /** Accepts the signal socket of a verified screen. */
   openSocket(screen: MenuScreenRow, now: number): Response {
     if (this.#screenSockets(screen.screenId).length >= SOCKETS_PER_SCREEN)
       return controlError("menu_screen_sockets_exhausted", 429);
@@ -333,10 +297,6 @@ export class MenuScreens {
     return accepted;
   }
 
-  /**
-   * Tells the screens that `target` names to read their feed again. A lost
-   * signal costs a later read: the player also reads on a timer.
-   */
   signal(
     target:
       | Readonly<{ kind: "all" }>
@@ -372,17 +332,11 @@ export class MenuScreens {
       try {
         socket.send(SIGNAL);
       } catch {
-        // A socket that closed meanwhile has no page to tell.
       }
     }
     return sockets.length;
   }
 
-  /**
-   * Closes each screen socket that stopped pinging, with the time of its
-   * last ping, and each socket of a removed screen. An open screen's stored
-   * time moves only when it is more than an hour behind its socket.
-   */
   sweep(now: number): void {
     for (const socket of openSockets(this.#ctx, MENU_SCREENS)) {
       const attachment = screenAttachment(socket);
@@ -453,8 +407,6 @@ function createMenuScreenSchema(sql: SqlStorage): void {
     removed_at INTEGER,
     languages TEXT NOT NULL DEFAULT '[]'
   )`);
-  // Plan 103: a table from before the screen languages gets the column once.
-  // The check reads the schema; a current table writes nothing.
   const columns = sql
     .exec<{ name: string }>("SELECT name FROM pragma_table_info('menu_screen')")
     .toArray();
@@ -464,7 +416,6 @@ function createMenuScreenSchema(sql: SqlStorage): void {
     );
 }
 
-/** A stored language list; a damaged value reads as the source language. */
 function storedLanguages(value: string): readonly MenuLanguage[] {
   try {
     return parseScreenLanguages(JSON.parse(value)) ?? [];

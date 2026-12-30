@@ -56,13 +56,6 @@ import {
   type StockPlaceName,
 } from "./stock-parts";
 
-/**
- * The stock of the shop (the Stock page), as operations (FND-12): a delivery,
- * a count, and waste, damage or a correction. A caller names the item, the
- * location and the lot as a person does. The step reads the position, the lot
- * and each revision from the stock of now.
- */
-
 const UNITS = ["each", "gram", "kilogram", "milliliter", "liter"] as const;
 
 type ReceiveInput = StockReceiveInput;
@@ -90,12 +83,10 @@ const outcome = Type.Object(
   {
     inventoryItemId: Type.String({ pattern: RECORD_ID }),
     locationId: Type.Union([Type.String({ pattern: RECORD_ID }), Type.Null()]),
-    /** The stock position that changed: the record of the engine's receipt. */
     inventoryPositionId: Type.Union([
       Type.String({ pattern: RECORD_ID }),
       Type.Null(),
     ]),
-    /** What the shop has of the item at the location after the change. */
     onHand: Type.Union([
       Type.Object(
         {
@@ -240,8 +231,6 @@ const AUTHORITY = {
   readRole: "viewer",
 } as const;
 
-// The engine signs its receipt for the stock position, so the line names the
-// position too: the activity then tells the change one time.
 const subject = (_: Place, outcome: StockOutcome | null) => ({
   type: "inventory_position",
   id: outcome?.inventoryPositionId ?? null,
@@ -257,7 +246,6 @@ const HOW_TO_NAME =
   "Give inventoryItemId and locationId from inventory_read. locationId can be null when the shop keeps the item at one location. " +
   'quantity is a decimal number as text, in the unit of the item in inventory_read: 10 kg of an item with the unit gram is "10000". ';
 
-/** How a caller knows that an item has lots. */
 const WITH_LOTS =
   "an item whose lotTracking in inventory_read is lots or lots_with_expiry";
 
@@ -300,7 +288,6 @@ export const stockReceive = defineOperation({
   subject,
   authority: AUTHORITY,
   content: STOCK_CONTENT,
-  // A delivery changes what the shop can sell and what the books count.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -423,21 +410,16 @@ type Position = Resources["inventoryPositions"][number];
 
 type Shop = OperationShop;
 
-/** The step as the stock of now allows it: the change and its card. */
 type Planned = Readonly<{
   kind: "planned";
   operation: StockReceiveOperation | StockCountOperation;
-  /** The text that the engine keeps with a count or an adjustment. */
   reason: string;
-  /** What the shop has at the position after the change. */
   onHand: Quantity | null;
   facts: readonly OperationFact[];
 }>;
 
-/** Null: the shop did not answer, and nothing changed. */
 type Plan = Planned | Refused | null;
 
-/** `left` plus or minus `right`, in the finer scale of the two. */
 function combine(left: Quantity, right: Quantity, sign: 1 | -1): Quantity {
   const scale = Math.max(left.scale, right.scale);
   const scaled = ({ amount, scale: own }: Quantity) =>
@@ -476,10 +458,6 @@ const NAMED_BY_PANTRY: Words = {
   ja: "Pantryが付けます",
 };
 
-/**
- * A delivery. `nonce` names the delivery when its slip has no number. The
- * card has no nonce: its lot then has the words "Pantry names it".
- */
 async function planReceive(
   context: OperationCardContext<Env>,
   shop: Shop,
@@ -526,7 +504,6 @@ async function planReceive(
     )
       return refused("stock_purchase_not_found");
   }
-  // The number of the slip names the delivery, and its lot when no code came.
   const number =
     input.deliveryNumber ?? `D-${(nonce ?? "").slice(0, 10).toUpperCase()}`;
   const lotCode = input.lotCode ?? number;
@@ -550,7 +527,6 @@ async function planReceive(
       receivedAt,
       delivery: {
         receiptId: number,
-        // One slip can bring many items, and two lots of one item.
         receiptLineId:
           input.lotCode === null ? position.id : `${position.id}:${lotCode}`,
       },
@@ -593,7 +569,6 @@ async function planReceive(
   };
 }
 
-/** A count, or with `adjust` a change by a quantity. */
 function planReconcile(
   shop: Shop,
   input: CountInput | AdjustInput,
@@ -657,7 +632,6 @@ function planReconcile(
             },
     },
     reason: input.note ?? "Stock count",
-    // The other lots of the position keep their quantity.
     onHand: combine(combine(onHand, before, -1), after, 1),
     facts: [
       written(LABELS.item, item.name),
@@ -694,12 +668,6 @@ async function cardOf(
     : { kind: "card", facts: planned.facts };
 }
 
-/**
- * Runs one planned change through the commands of the Stock page. The engine
- * keeps the key of the call. A second run of the call (the first answer was
- * lost) can meet a stock that the first run changed: then the engine or the
- * plan refuses it, and the receipt of the key says that the change is made.
- */
 async function runStock(
   context: OperationContext<Env>,
   place: Place,
@@ -731,7 +699,6 @@ async function runStock(
         onHand,
       },
     }) as const;
-  /** The stock of now holds the change of the first run already. */
   const madeBefore = async () => {
     const first = await readStockMutation(call);
     if (first.kind === "indeterminate")
@@ -757,7 +724,6 @@ async function runStock(
   });
   switch (executed.kind) {
     case "settled":
-      // The open Stock pages and the projections follow at once.
       await queueCommerceFeed(env, {
         organisationId: scope.organisationId,
         integrationAccountId: merchant.integrationAccountId,
@@ -776,7 +742,6 @@ async function runStock(
   }
 }
 
-/** The refusal of the engine in the words of the operation. */
 function refusalOf(refusal: CommerceMutationErrorV1 | undefined): Refused {
   switch (refusal?.code) {
     case "stale_merchant_revision":

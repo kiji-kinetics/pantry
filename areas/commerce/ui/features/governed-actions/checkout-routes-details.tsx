@@ -6,10 +6,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { paymentMethodName } from "../payment-accounts/method-names";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
-/**
- * The payment account of each method before and after the change, as the
- * approval signs them (Plan 98).
- */
 export function CheckoutRoutesDetails(input: {
   readonly details: Variant<
     CommerceActionDetails,

@@ -286,16 +286,6 @@ async function handleMerchantSupport(
     : controlError(diagnostics.error.code, 404);
 }
 
-/**
- * Consumption of the Google project's test-user allowance.
- *
- * This is deployment-wide, not organisation-scoped, so it stays behind the support
- * role: telling one organisation how many Google accounts every other organisation has
- * connected would disclose Pantry's customer count to its customers. Operators
- * need it because the allowance is a lifetime budget — capacity spent is not
- * returned when a mailbox is revoked — and verification has to be started
- * before the budget runs out, not after.
- */
 async function handleOperatorGmailPilotBudget(
   request: Request,
   env: Env,
@@ -334,12 +324,6 @@ async function handleOperatorGmailPilotBudget(
   });
 }
 
-/**
- * The chat periods of each plan (Plan 112): how long a Portal chat with no
- * message stays in the list, and how long it then stays as an old chat
- * before the delete. Each support role reads them; only `support_admin`
- * changes them. `periods: null` keeps each chat of the plan.
- */
 async function handleOperatorChatRetention(
   request: Request,
   env: Env,
@@ -372,11 +356,6 @@ async function handleOperatorChatRetention(
   return controlJson({ kind: "success", plan: chatRetentionWire(changed) });
 }
 
-/**
- * The move of an Organisation to another plan of the catalog (Plan 112
- * phase 4). Only `support_admin` moves a plan. The chat rule of the new
- * plan gives each chat its whole old period as notice from the move.
- */
 async function handleOperatorPlan(
   request: Request,
   env: Env,

@@ -1,7 +1,3 @@
-// Named seed scenarios of the fixture Worker. A client suite posts
-// { kind, ...input } to /v1/admin/merchants/:merchantId/test-fixture. Each
-// scenario writes Commerce state that no public route creates, or acts as
-// an outside party (the carrier), so client suites need no Commerce source.
 import {
   CommerceAdminClient,
   parseFulfillment,
@@ -63,15 +59,10 @@ export type FixtureScenarioContext = Readonly<{
   merchantId: string;
   now: () => string;
   env: Env;
-  /** The production merchant routes of the same Durable Object. */
   api: (request: Request) => Promise<Response>;
-  /** The identity of this start of the Durable Object. */
   instance: string;
-  /** Stops the Durable Object after this answer, as an idle period does. */
   stopAfterAnswer: () => void;
-  /** Runs the object's alarm handler, as the runtime does when it is due. */
   alarm: () => Promise<void>;
-  /** Pins the clock of this merchant's object to an instant, or frees it (null). */
   pinClock: (at: string | null) => void;
 }>;
 
@@ -81,11 +72,6 @@ type Scenario = (
 ) => unknown | Promise<unknown>;
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
-  /**
-   * { at: ISO instant | null }: the clock of this merchant's object stops at
-   * `at` until a call with null, so a journey can close a shop day of an
-   * ended month through the production routes (Plan 110 phase 7).
-   */
   pin_clock: ({ pinClock }, input) => {
     const at = input.at;
     if (at !== null && (typeof at !== "string" || Number.isNaN(Date.parse(at))))
@@ -93,7 +79,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     pinClock(at);
     return { ok: true, at };
   },
-  /** Moves the merchant watermark, as an outside write would. */
   advance_merchant_revision: ({ database, merchantId, now }) => {
     database
       .prepare(
@@ -102,7 +87,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
       .run(now(), merchantId);
     return readMerchantRevision(database, merchantId);
   },
-  /** What the dispatch writes when an endpoint failed for 48 hours. */
   fail_webhook_subscription: ({ database, merchantId, now }, input) => {
     const subscriptionId = requireText(input.subscriptionId, "subscriptionId");
     database.transaction(() => {
@@ -122,18 +106,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     });
     return { failing: subscriptionId };
   },
-  /** The real-store corpus of Platform's entity-plane parity test. */
   entity_plane_parity_corpus: ({ database, merchantId, now }, input) =>
     seedEntityPlaneParityCorpus(database, {
       organisationId: requireText(input.organisationId, "organisationId"),
       merchantId,
       now,
     }),
-  /**
-   * Imported records, as a provider import writes them without commands:
-   * { records: [{ kind: "order", record }, …], advanceRevision?: true }.
-   * Each record is parsed by the client contract first.
-   */
   write_commerce_records: ({ database, merchantId }, input) => {
     if (!Array.isArray(input.records))
       throw new Error("Fixture input records must be a list");
@@ -150,19 +128,16 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     });
     return readMerchantRevision(database, merchantId);
   },
-  /** The Plan 22 phase 3 café: the cafe_patisserie demo, ready to publish its menu. */
   plan22_phase3_cafe: (context, input) =>
     rebuildPhase3Cafe(selfClient(context), {
       organisationId: requireText(input.organisationId, "organisationId"),
       merchantId: context.merchantId,
     }),
-  /** Plan 22 phase 4 shipping on top of the phase 3 café. */
   plan22_phase4_shipping: (context, input) =>
     configurePhase4Shipping(selfClient(context), {
       organisationId: requireText(input.organisationId, "organisationId"),
       merchantId: context.merchantId,
     }),
-  // Seeds of Pantry Platform's E2E journeys (formerly an in-process fixture).
   order_capacity: ({ database, merchantId }) =>
     seedOrderCapacity(database, merchantId),
   order_attention: ({ database, merchantId }) =>
@@ -179,10 +154,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   mail_supplier_ambiguous: ({ database, merchantId }) =>
     makeMailSupplierAmbiguous(database, merchantId),
   mail_order: ({ database, merchantId }) => seedMailOrder(database, merchantId),
-  /**
-   * { orderId, count }: copies of one sale, one minute apart before now, as
-   * the merchant's past sales.
-   */
   past_sales: ({ database, merchantId, now }, input) => {
     const count = input.count;
     if (typeof count !== "number" || !Number.isInteger(count) || count < 1)
@@ -198,10 +169,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     );
     return { pastSales: count };
   },
-  /**
-   * { orderId, times }: copies of one sale at the given past ISO times, as the
-   * merchant's past sales (Plan 106: the sales of past same weekdays).
-   */
   past_sales_at: ({ database, merchantId, now }, input) => {
     const times = pastInstants(input.times, now());
     database.transaction(() => {
@@ -215,16 +182,10 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     });
     return { pastSales: times.length };
   },
-  /**
-   * { movements: [{ inventoryItemId, kind: "bake" | "waste", pieces, at }] }:
-   * a person's stock changes of past days on the item's counted position.
-   */
   past_stock_movements: ({ database, merchantId }, input) =>
     writePastStockMovements(database, merchantId, input.movements),
-  /** { asks: [{ askId, locationId, variantId, at }] }: asks of past days. */
   past_sell_out_asks: ({ database, merchantId }, input) =>
     writePastSellOutAsks(database, merchantId, input.asks),
-  /** An inventory position that reports only its available quantity. */
   inventory_available_only: ({ database, merchantId }, input) => {
     database
       .prepare(
@@ -243,11 +204,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
         "SELECT status, rejected_reason AS reason, COUNT(*) AS count FROM observation_outbox WHERE merchant_id = ? GROUP BY status, rejected_reason",
       )
       .all(merchantId),
-  /**
-   * The rows that this object changed since it started, with the identity of
-   * that start. A client suite reads it before and after a run to count the
-   * rows that the run wrote; Cloudflare bills each written row.
-   */
   storage_row_changes: ({ database, instance }) => ({
     instance,
     changes:
@@ -255,12 +211,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
         .prepare("SELECT total_changes() AS changes")
         .get<{ changes: number }>()?.changes ?? 0,
   }),
-  /** Stops the object, so that the next request starts it again. */
   stop_object: ({ stopAfterAnswer }) => stopAfterAnswer(),
-  /**
-   * Runs the object's alarm now, and answers the alarm time before and after
-   * it (null when none is set).
-   */
   run_alarm: async ({ alarm, storage }) => {
     const alarmBefore = await storage.getAlarm();
     await alarm();
@@ -268,11 +219,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   },
   outbox_signing_migration: ({ database, merchantId, env }) =>
     verifyInventoryOutboxMigration(database, merchantId, fixtureSigner(env)),
-  /**
-   * Arms a lost response: the first publish-catalog-listing that commits
-   * answers 503 e2e_committed_response_lost. Counters never reset, so a
-   * second arming keeps them.
-   */
   lose_first_committed_publish: async ({ storage }) => {
     const current = await storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY);
     if (current === undefined)
@@ -282,11 +228,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
       EMPTY_EFFECT_EVIDENCE
     );
   },
-  /**
-   * Every row of the named tables for this merchant, in a fixed order:
-   * { tables: ["merchant", "product", …] }. Evaluation harnesses compare
-   * Commerce's records before and after a fault with these reads.
-   */
   merchant_records: ({ database, merchantId }, input) => {
     if (!Array.isArray(input.tables))
       throw new Error("Fixture input tables must be a list");
@@ -304,7 +245,6 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     }
     return records;
   },
-  /** The carrier's signature on a tracking event for the shipment's route. */
   sign_tracking_event: ({ env }, input) => ({
     signature: createJapanShippingGateway(
       env.JAPAN_CARRIER_SIGNING_KEY,
@@ -359,8 +299,6 @@ function readMerchantRevision(
   return { merchantRevision: row.revision };
 }
 
-// The seed scripts talk to Commerce through its admin client; here that
-// client calls the production routes of the same Durable Object.
 function selfClient(context: FixtureScenarioContext): CommerceAdminClient {
   return new CommerceAdminClient({
     baseUrl: "https://commerce.fixture",
@@ -423,7 +361,6 @@ const EMPTY_EFFECT_EVIDENCE: EffectEvidence = {
   committed: null,
 };
 
-// The Worker's own signing key, for seeds that sign as Commerce does.
 function fixtureSigner(env: Env): CommerceSigner {
   const privateKey = createPrivateKey({
     key: Buffer.from(env.COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64, "base64url"),

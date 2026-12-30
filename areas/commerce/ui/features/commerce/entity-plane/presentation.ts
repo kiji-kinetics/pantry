@@ -1,13 +1,3 @@
-/**
- * Merchant-facing presentation of commerce entity-plane values.
- *
- * The graph API speaks wire format: decimals arrive as `{ unscaled, scale }`,
- * money as minor units, statuses and choices as option IDs, operators as
- * principal references. A café operator reads "460 cups", not "460000000e6".
- *
- * Nothing here decides what a value means — only how a person reads it. No JSX,
- * so wording can be tested without a component tree.
- */
 import type {
   AttributeDefinitionKind,
   AttributeOption,
@@ -31,23 +21,15 @@ type TypeLabel = Readonly<{ one: string; many: string }>;
 type PresentationText = Readonly<{
   yes: string;
   no: string;
-  /** English reads the published labels; it names only what has none. */
   attributes: Labels;
   statuses: Labels;
   units: Labels;
   quantity: (amount: string, unit: string) => string;
   types: Readonly<Record<string, TypeLabel>>;
   relationships: Labels;
-  /** The published lists and views, by their ID. */
   collections: Labels;
 }>;
 
-/*
- * The words of the values of the known commerce schemas (Plan 101): the
- * record types, the attributes, the status options, the quantity units and
- * the links between records. A value that a catalogue lacks keeps its
- * published label, else a label from its identifier.
- */
 const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
   en: {
     yes: "Yes",
@@ -100,7 +82,6 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
       supplier_inventory_item: "Supplied item",
       shipment_export_document: "Export document",
     },
-    // The preset publishes these in Title Case; the Portal uses its own words.
     collections: {
       supplier_directory: "Suppliers",
       suppliers: "Suppliers",
@@ -218,19 +199,12 @@ function presentationMessages() {
   return PRESENTATION_MESSAGES[portalLanguage()];
 }
 
-/** The word of a known value in a catalogue, or undefined. */
 function knownLabel(labels: Labels, value: string): string | undefined {
   return Object.hasOwn(labels, value) ? labels[value] : undefined;
 }
 
-/** Rendered when an attribute carries no value for this record. */
 export const COMMERCE_VALUE_ABSENT = "—";
 
-/**
- * The label of an attribute: the Portal's word for an attribute of a known
- * schema, else the published label, else a humanized identifier (a saved view
- * may list an attribute whose definition this page did not load).
- */
 export function commerceAttributeLabel(
   attributeId: string,
   definition: ListEntryAttributeDefinition | undefined,
@@ -242,28 +216,16 @@ export function commerceAttributeLabel(
   );
 }
 
-/**
- * The name of a published list or view: the Portal's name for a known one
- * (the Supplier Directory, the Replenishment Queue), else its published name.
- */
 export function commerceCollectionName(id: string, published: string): string {
   return knownLabel(presentationMessages().collections, id) ?? published;
 }
 
-/**
- * The text of a value as a list shows it. A quantity unit of a known schema
- * reads as the Portal names it; any other text stays as it is.
- */
 export function commerceValueText(attributeId: string, text: string): string {
   return attributeId === "quantity_unit"
     ? (knownLabel(presentationMessages().units, text) ?? text)
     : text;
 }
 
-/**
- * An amount with its unit, such as "12 gram" or "12g". The Portal names a
- * known unit (`each`, `gram`); a unit that a person typed stays as it is.
- */
 export function commerceQuantityText(amount: string, unit: string): string {
   const messages = presentationMessages();
   const known = knownLabel(messages.units, unit);
@@ -272,19 +234,11 @@ export function commerceQuantityText(amount: string, unit: string): string {
     : messages.quantity(amount, known);
 }
 
-/**
- * Console labels are sentence case, so a derived label capitalises only its
- * first word: `expected_by` reads as "Expected by", not "Expected By".
- */
 function sentenceCaseIdentifier(value: string): string {
   const humanized = humanizeIdentifier(value);
   return `${humanized.slice(0, 1)}${humanized.slice(1).toLocaleLowerCase()}`;
 }
 
-/**
- * Values a reader compares down a column — quantities, money, counts — are
- * aligned to the end of the cell and set in tabular figures.
- */
 export function isNumericCommerceValue(value: AttributeValue): boolean {
   switch (value.kind) {
     case "integer":
@@ -306,10 +260,6 @@ export function isNumericCommerceValue(value: AttributeValue): boolean {
   }
 }
 
-/**
- * Human-readable text for one typed attribute value. The definition supplies
- * status and choice labels; without it the option ID is humanized.
- */
 export function formatCommerceAttributeValue(
   value: AttributeValue,
   definition: AttributeDefinitionKind | undefined,
@@ -355,11 +305,6 @@ export function formatCommerceAttributeValue(
   }
 }
 
-/**
- * A record whose name is its long hash identifier reads as "Order D2AF70", or
- * "注文 D2AF70" in Japanese. A name that a person can read stays as it is. The
- * full identifier stays on the record's page.
- */
 export function commerceRecordLabel(displayName: string): string {
   const match = /^([a-z]+)_([0-9a-f]{16,})$/u.exec(displayName);
   if (match === null) return displayName;
@@ -368,10 +313,6 @@ export function commerceRecordLabel(displayName: string): string {
   return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${hash.slice(0, 6).toLocaleUpperCase()}`;
 }
 
-/**
- * A status value rendered as a chip rather than as text. Returns null for every
- * other value kind so callers can fall through to text.
- */
 export function commerceStatusChip(
   value: AttributeValue,
   definition: AttributeDefinitionKind | undefined,
@@ -384,13 +325,6 @@ export function commerceStatusChip(
   };
 }
 
-/**
- * Tone for the published status vocabularies in use today (export coordination
- * stages, replenishment lifecycle, priority, order lifecycle). An order in
- * work is "info", a part-done order is "warning", a done order is "success",
- * and a cancelled order stays neutral. An unrecognised merchant-defined
- * option stays neutral rather than guessing a severity.
- */
 function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
   switch (optionId) {
     case "delivered":
@@ -420,10 +354,6 @@ function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
   }
 }
 
-/**
- * The Portal's word for an option of a known schema, else the label published
- * for the option ID, else a humanized fallback.
- */
 function optionLabel(
   optionId: string,
   definition: AttributeDefinitionKind | undefined,
@@ -436,7 +366,6 @@ function optionLabel(
   return sentenceCaseIdentifier(optionId);
 }
 
-/** The word of one published status or choice option, as a list offers it. */
 export function commerceOptionLabel(
   option: Readonly<{ id: string; label: string }>,
 ): string {
@@ -446,7 +375,6 @@ export function commerceOptionLabel(
   );
 }
 
-/** The selectable options of a status or choice definition. */
 function definitionOptions(
   definition: AttributeDefinitionKind | undefined,
 ): readonly AttributeOption[] {
@@ -456,11 +384,6 @@ function definitionOptions(
     : [];
 }
 
-/**
- * Merchant-facing names for the entity types this console shows. `TradePartner`
- * is the entity-plane identity behind the merchant-facing "Supplier" (Plan
- * 31-B): the internal name never reaches the page.
- */
 export function commerceEntityTypeLabel(
   typeId: string,
   plural: boolean,
@@ -476,13 +399,6 @@ function knownType(typeId: string): TypeLabel | undefined {
   return Object.hasOwn(types, typeId) ? types[typeId] : undefined;
 }
 
-/**
- * How one record relates to another, read from the relationship's own
- * identifier: `supplier_inventory_item` between a supplier and an item reads as
- * "Supplied item". The published definition carries source and inverse labels,
- * but a graph result returns only definition references, so the identifier is
- * the best source available on this page.
- */
 export function commerceRelationshipLabel(definitionId: string): string {
   return (
     knownLabel(presentationMessages().relationships, definitionId) ??
@@ -490,7 +406,6 @@ export function commerceRelationshipLabel(definitionId: string): string {
   );
 }
 
-/** Where a projected record's facts came from, in words rather than an enum. */
 export function commerceSourceLabel(source: string): string {
   switch (source) {
     case "commerce":
@@ -502,11 +417,6 @@ export function commerceSourceLabel(source: string): string {
   }
 }
 
-/**
- * Dates arrive as calendar days (`2026-09-01`). Constructing them through the
- * Date parser would read them as UTC midnight and shift the day backwards for
- * any viewer west of Greenwich, so the parts are placed in local time.
- */
 export function formatCommerceDate(value: string): string {
   const parts = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
   if (parts === null) return value;
@@ -518,18 +428,11 @@ export function formatCommerceDate(value: string): string {
   return local.toLocaleDateString(portalLocale(), { dateStyle: "medium" });
 }
 
-/** Instants keep their time; the console shows them in the viewer's zone. */
 export function formatCommerceTimestamp(value: string): string {
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? value : formatAbsoluteTime(parsed);
 }
 
-/**
- * `{ unscaled: 460000000, scale: 6 }` is 460. The digits are placed by string
- * so a large unscaled value cannot lose precision on the way through a float,
- * and trailing zeros of the fixed scale are dropped: quantities read as "460",
- * not "460.000000".
- */
 function formatDecimal(unscaled: number, scale: number): string {
   const exact = exactDecimalText(unscaled, scale);
   const separator = exact.indexOf(".");
@@ -556,7 +459,6 @@ function exactDecimalText(unscaled: number, scale: number): string {
   return negative ? `-${text}` : text;
 }
 
-/** Counts arrive as bigint; Intl formats them without a lossy Number cast. */
 function formatInteger(value: bigint): string {
   return new Intl.NumberFormat(portalLocale()).format(value);
 }

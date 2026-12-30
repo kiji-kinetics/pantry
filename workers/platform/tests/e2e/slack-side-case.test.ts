@@ -37,34 +37,12 @@ import {
 import { runInDurableObject } from "cloudflare:test";
 import { SIDE_CASE_START_LEASE_MS } from "@kiji-kinetics/conversation/chat/side-case-transition";
 
-/**
- * Journey 7 of Plan 74: a side Case in a Slack channel.
- *
- * A person asks Pantry about tomorrow's order. The agent finds a fault that
- * nobody asked about and proposes it as a side Case: one message in the
- * thread with a Start button. Another member clicks Start twice, as a double
- * click does. Pantry posts one new thread in the same channel that links to
- * the first thread, links the new thread in the first thread, and runs the
- * brief there as the first message of the member who clicked. The new turn
- * reads the brief and none of the first thread. A reply in the new thread
- * runs in the new Case, not in the first one. A click by the first person
- * after the start is refused to that person alone.
- */
 it(
   "starts a Slack side Case as a new thread in the same channel",
   slackSideCaseJourney,
   120_000,
 );
 
-/**
- * Refactor 15: a start that stops does not hold its proposal for good.
- *
- * A member clicks Start, and Slack refuses the new thread's root, so the
- * start stops after its claim. That member does not click again. While the
- * start's lease holds, another click is refused. When the lease ends, the
- * first person clicks Start, and the side Case starts for that person in a
- * new thread, with one run of the brief.
- */
 it(
   "lets another member start a side Case whose first start stopped",
   lapsedStartJourney,
@@ -76,8 +54,6 @@ const TITLE = "Check the oven 2 temperature probe";
 const BRIEF =
   "Oven 2 baked 40 degrees below its set point in three bakes today. Compare the probe reading with the bake log and tell the bakers if the probe must be replaced.";
 const REPLY = "The bakers changed the probe battery at noon.";
-// The first thread and the brief share no word, so the organisational
-// context of the new turn does not tie the side Case to the first thread.
 const ANSWERS = {
   parent:
     "Tomorrow's order holds 120 croissants. I also suggested a separate task.",
@@ -99,7 +75,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
     ...slack.handlers,
   );
 
-  // The agent answers the person and proposes the fault it found.
   const asked = await exports.default.fetch(
     await signedSlackRequest(
       slackEnvelope({
@@ -127,8 +102,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
   expect(shownText(proposal)).toContain(BRIEF);
   expect(recorded.requests).toHaveLength(2);
 
-  // Another member clicks Start twice. Slack sends the clicks to the ingress
-  // Worker, which gives them to the platform Worker.
   const ingress = slackIngressWorker();
   const click = {
     proposalId,
@@ -137,7 +110,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
     threadTs: ROOT_TS,
     proposalTs: proposal.ts,
   };
-  // A click whose signature does not verify is refused and starts nothing.
   const forged = await signedStartClick(click);
   forged.headers.set("x-slack-signature", `v0=${"0".repeat(64)}`);
   expect((await ingress.fetch(forged)).status).toBe(401);
@@ -162,7 +134,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
   expect(shownText(root)).toContain(slackPermalink(CHANNEL_ID, ROOT_TS));
   expect(shownText(root)).toContain(`<@${PEER_SLACK_USER_ID}>`);
 
-  // The brief runs in the new thread for the member who clicked.
   await expect
     .poll(() => answerIn(slack.posts(), root.ts, ANSWERS.sideCase), {
       timeout: 30_000,
@@ -170,9 +141,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
     .toBe(true);
   const firstTurn = recorded.requests[2];
   if (firstTurn === undefined) throw new Error("No side Case turn");
-  // The side Case holds no turn of the first thread: one system message and
-  // the person's request, which is the brief. Organisational context that
-  // any new Case reads may still name the first thread's messages.
   expect(messageRoles(firstTurn)).toEqual(["system", "user"]);
   expect(currentRequest(firstTurn)).toContain(BRIEF);
   expect(currentRequest(firstTurn)).not.toContain("croissant");
@@ -180,8 +148,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
     "This thread started from a side Case proposal",
   );
 
-  // The first thread gets one line with a link to the new thread, and the
-  // proposal loses its button.
   const link = slack
     .posts()
     .filter(
@@ -199,7 +165,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
   expect(changed.length).toBeGreaterThan(0);
   expect(changed.map(startButtonValue)).not.toContain(proposalId);
 
-  // A reply in the new thread runs in the new Case.
   const replied = await exports.default.fetch(
     await signedSlackRequest(
       slackEnvelope({
@@ -219,8 +184,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
     .toBe(true);
   const replyTurn = recorded.requests[3];
   if (replyTurn === undefined) throw new Error("No reply turn");
-  // The reply turn holds the side Case's own turn and none of the first
-  // thread's.
   expect(messageRoles(replyTurn)).toEqual([
     "system",
     "user",
@@ -232,7 +195,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
   expect(assistantTexts(replyTurn)).toEqual([JSON.stringify(ANSWERS.sideCase)]);
   expect(answersIn(slack.posts(), ROOT_TS)).toEqual([ANSWERS.parent]);
 
-  // The first person clicks after the start: only that person is told.
   const postsBefore = slack.posts().length;
   const late = await ingress.fetch(
     await signedStartClick({ ...click, user: USER_ID }),
@@ -244,7 +206,6 @@ async function slackSideCaseJourney(test: TestContext): Promise<void> {
   expect(slack.posts()).toHaveLength(postsBefore);
   expect(recorded.requests).toHaveLength(4);
 
-  // The first work of the side Case ran for the member who clicked.
   const connector = await connectorOf(fixture.connectorId);
   const sideCaseWork = await runInDurableObject(connector, readSideCaseWork);
   expect(sideCaseWork).toEqual([
@@ -296,7 +257,6 @@ async function replyToModel(
   }
 }
 
-/** The new top-level messages: the roots of side Case threads. */
 function newThreadRoots(posts: readonly SlackCall[]): SlackCall[] {
   return posts.filter((post) => post.threadTs === null);
 }
@@ -315,7 +275,6 @@ function answerIn(
   return answersIn(posts, threadTs).includes(answer);
 }
 
-/** How the side Case's first work settled, and for whom it ran. */
 function readSideCaseWork(
   _actor: unknown,
   ctx: DurableObjectState,
@@ -338,7 +297,6 @@ async function lapsedStartJourney(test: TestContext): Promise<void> {
   await installSlackSideCaseFixture();
   const recorded: Recorded = { requests: [] };
   const slack = sideCaseSlack();
-  // Slack refuses the first root of a new thread, one time.
   let refuseRoot = true;
   network.use(
     http.post(
@@ -388,7 +346,6 @@ async function lapsedStartJourney(test: TestContext): Promise<void> {
     proposalTs: proposal.ts,
   };
 
-  // The member's start stops: Slack refused the new thread.
   expect((await ingress.fetch(await signedStartClick(click))).status).toBe(200);
   await expect
     .poll(() => slack.ephemeral, { timeout: 15_000 })
@@ -397,7 +354,6 @@ async function lapsedStartJourney(test: TestContext): Promise<void> {
     ]);
   expect(newThreadRoots(slack.posts())).toEqual([]);
 
-  // While the start's lease holds, the first person cannot take it over.
   const first = { ...click, user: USER_ID };
   expect((await ingress.fetch(await signedStartClick(first))).status).toBe(200);
   await expect.poll(() => slack.ephemeral.length, { timeout: 15_000 }).toBe(2);
@@ -405,7 +361,6 @@ async function lapsedStartJourney(test: TestContext): Promise<void> {
     "Another person already started this side Case.",
   );
 
-  // The lease ends: the claim is older than the lease.
   const moved = await fixtureDatabase()
     .prepare(
       "UPDATE side_case_proposal SET decided_at = decided_at - ? WHERE organisation_id = ? AND proposal_id = ? AND status = 'starting'",
@@ -414,7 +369,6 @@ async function lapsedStartJourney(test: TestContext): Promise<void> {
     .run();
   expect(moved.meta.changes).toBe(1);
 
-  // The first person starts the side Case now, in one new thread.
   expect((await ingress.fetch(await signedStartClick(first))).status).toBe(200);
   await expect
     .poll(() => newThreadRoots(slack.posts()).length, { timeout: 30_000 })

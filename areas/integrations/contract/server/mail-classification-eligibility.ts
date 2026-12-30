@@ -6,11 +6,6 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The erase of the Mail classification switch of one removed mailbox, while
- * the placement of the scope is still active. The Inbox runs it in the batch
- * that erases the mailbox's classification records.
- */
 export function prepareMailClassificationEligibilityErase(
   scope: OrganisationExecutionScope,
   integrationAccountId: IntegrationAccountId,
@@ -32,12 +27,6 @@ export function prepareMailClassificationEligibilityErase(
     );
 }
 
-/**
- * Whether the Mail classification switch covers one mailbox source now: a
- * current, unrevoked review for the funding route and its connection
- * revision. The switch of Integrations writes the record
- * (`jev-features/mail-switch.ts`).
- */
 export async function mailClassificationEligible(
   input: Readonly<{
     db: OrganisationDatabase;

@@ -1,7 +1,3 @@
-// The café of the KOMOJU Orders journeys (Plan 98 Slice 3): the Slack
-// fixture's organisation with Commerce's demo café, its own KOMOJU account
-// for konbini and its card binding for cards. Buyers pay vouchers through
-// Commerce's buyer API, and KOMOJU is the fake of `network.ts`.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -40,11 +36,6 @@ export type KomojuShop = Readonly<{
   viewer: IssuedControlSession;
 }>;
 
-/**
- * The café of the Slack fixture with its own KOMOJU account: cards go to the
- * café's test binding and konbini to KOMOJU. An operator and a viewer work
- * there too.
- */
 export async function openKomojuShop(): Promise<KomojuShop> {
   const komoju = new FakeKomoju();
   const fixture = await installSlackActorFixture();
@@ -78,7 +69,6 @@ export async function openKomojuShop(): Promise<KomojuShop> {
   return { komoju, owner, operator, viewer };
 }
 
-/** The storefront's checkout: cards as before, konbini to KOMOJU. */
 async function routeKonbiniToKomoju(): Promise<void> {
   const active = await engine(
     "GET",
@@ -148,7 +138,6 @@ export type Voucher = Readonly<{
   komojuPaymentId: string;
 }>;
 
-/** A buyer quotes a cookie for pickup in three days and gets a voucher. */
 async function konbiniVoucher(
   komoju: FakeKomoju,
   name: string,
@@ -219,10 +208,6 @@ async function konbiniVoucher(
   };
 }
 
-/**
- * A paid konbini order: the buyer pays at the store, and KOMOJU says so.
- * The answer names the order and the voucher that paid it.
- */
 export async function payKonbini(
   komoju: FakeKomoju,
   name: string,
@@ -243,10 +228,6 @@ export async function payKonbini(
   return { orderId: order.id, voucher };
 }
 
-/**
- * The buyer changes the method of a voucher, KOMOJU finds no payment to
- * cancel, and the buyer pays the voucher later: the money has no order.
- */
 export async function latePaidVoucher(
   komoju: FakeKomoju,
   name: string,
@@ -274,7 +255,6 @@ export async function latePaidVoucher(
   return voucher;
 }
 
-/** KOMOJU's signed webhook of a captured payment, to the café's binding. */
 async function notify(komoju: FakeKomoju, paymentId: string): Promise<unknown> {
   const event = await komoju.webhook(
     "payment.captured",
@@ -292,7 +272,6 @@ async function notify(komoju: FakeKomoju, paymentId: string): Promise<unknown> {
   return response.json();
 }
 
-/** Noon in Japan three days from now: a pickup that a voucher can wait for. */
 function pickupInThreeDays(): string {
   const day = new Date(Date.now() + 3 * 86_400_000);
   return `${day.toISOString().slice(0, 10)}T03:00:00.000Z`;
@@ -319,7 +298,6 @@ export async function paymentOf(orderId: string): Promise<CommercePaymentV1> {
   return payment;
 }
 
-/** A person of the café's organisation with one role, signed in. */
 async function member(
   role: "operator" | "viewer",
 ): Promise<IssuedControlSession> {

@@ -12,11 +12,6 @@ import type { InductionHob } from "./shared/induction-hob";
 
 type Pose7 = readonly [number, number, number, number, number, number, number];
 
-/**
- * Applies a MuJoCo Z-up `[x, y, z, qw, qx, qy, qz]` world pose to a named
- * Three.js Y-up GLB node (`[x, z, -y]`, `[qx, qz, -qy, qw]`), accounting for
- * any parent transform in the loaded GLB hierarchy.
- */
 export function applyRecordedAppliancePose(
   sample: ApplianceSample,
   object: THREE.Object3D,
@@ -61,10 +56,6 @@ function interpolateFlexMeshes(
   });
 }
 
-/**
- * Smoothly interpolates rigid body poses and MuJoCo 4.0.0 deformable
- * `flexcomp` mesh vertices between two recorded appliance samples.
- */
 export function interpolateApplianceSample(
   first: ApplianceSample,
   next: ApplianceSample,
@@ -132,7 +123,6 @@ export function lerpScale<
   };
 }
 
-/** The renderer, the look and the camera of the Financier bake and batter stations. */
 export function financierStationHost(
   view: HTMLElement,
 ): Omit<SceneHostOptions, "step"> {
@@ -146,7 +136,6 @@ export function financierStationHost(
   };
 }
 
-/** The orbit limits of the Financier bake and batter stations. */
 export const FINANCIER_ORBIT = {
   minDistance: 0.25,
   maxDistance: 4.5,
@@ -160,19 +149,13 @@ type StudioLightOptions = Readonly<{
   key?: number;
   keyIntensity: number;
   keyAt: Vec3;
-  /** The near and far planes of the key light's shadow camera. */
   shadow: readonly [near: number, far: number];
-  /** The half width and half height of the key light's shadow camera. */
   shadowExtent: readonly [x: number, y: number];
   rim?: number;
   rimIntensity: number;
   rimAt: Vec3;
 }>;
 
-/**
- * The lights of a recipe scene: a sky light, a key light that casts the
- * shadows, and a cool rim light. The caller adds them to its scene.
- */
 export function studioLights(
   options: StudioLightOptions,
 ): readonly [
@@ -207,7 +190,6 @@ export function studioLights(
   return [hemi, key, rim];
 }
 
-/** The floor and its grid under a light Z-up recipe scene. */
 export function studioFloor(
   size: number,
   grid: readonly [size: number, divisions: number],
@@ -232,22 +214,15 @@ export function studioFloor(
 type PatisserieBenchOptions = Readonly<{
   floor: number;
   grid: readonly [size: number, divisions: number];
-  /** The centre of the top and the shelf, in Z-up metres. */
   centre: readonly [x: number, y: number];
   top: readonly [width: number, depth: number];
   shelf: readonly [width: number, depth: number];
   legRadius: number;
   legs: readonly (readonly [x: number, y: number])[];
-  /** The robot base: the pedestal stands under it. */
   robotBase: Vec3;
-  /** More parts of the bench; they can share the leg material. */
   extras?: (legMat: THREE.MeshStandardMaterial) => readonly THREE.Object3D[];
 }>;
 
-/**
- * The stainless patisserie worktable of a Z-up recipe scene: the floor, the
- * top, the under shelf, the legs and the cobot pedestal, added to `root`.
- */
 export function addPatisserieBench(
   root: THREE.Object3D,
   options: PatisserieBenchOptions,
@@ -319,10 +294,6 @@ export function addPatisserieBench(
   );
 }
 
-/**
- * The walnut barista counter of the espresso and latte scenes: its top and
- * its steel front trim. The four legs go into `root`.
- */
 export function baristaCounter(
   root: THREE.Object3D,
 ): readonly [THREE.Mesh, THREE.Mesh] {
@@ -371,7 +342,6 @@ export function baristaCounter(
   return [counterTop, frontTrim];
 }
 
-/** The GLB of an induction hob model. */
 export function inductionHobUrl(hob: InductionHob): string {
   return hob === "maruzen"
     ? maruzenHobUrl
@@ -382,7 +352,6 @@ export function inductionHobUrl(hob: InductionHob): string {
         : panasonicHobUrl;
 }
 
-/** The weighing pan of the Ohaus Ranger 3000 visual: it sinks under its load. */
 export class ScalePan {
   private node: THREE.Object3D | null = null;
   private baseY = 0;

@@ -43,29 +43,16 @@ const ENCODER = new TextEncoder();
 const CAPABILITY_FAILURE_TEXT =
   "The capability could not complete this request. Authoritative data is unavailable; retry once without inferring a broader outage.";
 
-/**
- * The failure text of a step that can change something, when the step fails
- * with no words for the agent. The change possibly happened, and a second call
- * is a new operation: it can make a second discount or a second message. So
- * the agent reads before it calls again.
- */
 const UNCONFIRMED_CHANGE_TEXT =
   "This step did not complete, and Kiji Pantry cannot confirm if the change happened. Do not call this tool again yet. First read the record that the step changes, and call the tool again only if the change is not there. If you cannot read the record, tell the person that the outcome is not known.";
 
-/** How far one call got. Only the change step of a tool can change something. */
 type CallProgress = { changeStep: boolean };
 
-/** A call that the run's tool-call budget refused: retrying cannot help. */
 class CapabilityBudgetError extends ToolRequestError {}
 
 const CAPABILITY_BUDGET_TEXT =
   "This conversation used its budget of tool calls, so this call did not run. Do not retry it or guess its result. Tell the person that the conversation reached its tool-call budget, and that an owner or admin can raise the budget under Access in the Portal.";
 
-/**
- * How a tool call reached the catalog: from the model, or from a Code Mode
- * script under the lease of its execution. An edit of a script ends by the
- * deadline that admission set for that execution.
- */
 export type CatalogExecutionContext =
   | { readonly kind: "direct"; readonly executionLease?: never }
   | {
@@ -73,48 +60,20 @@ export type CatalogExecutionContext =
       readonly executionLease: HarnessCodeModeExecutionLease;
     };
 
-/**
- * What a host with its own result format gives to the executor: the mailbox
- * agent and the WhatsApp agent (Refactor 17, step A1.5). Their results are
- * plain text, and their refusals have their own words.
- *
- * With a profile the executor gives a tool the input text as it is, because
- * these tools parse it themselves and refuse it in their own words. It asks
- * for no call id. An error that is not a `ToolRequestError` leaves the
- * executor as it is thrown.
- */
 type ToolHostProfile = Readonly<{
-  /** The result of every tool of the host, also of a refused call. */
   envelope: ToolResultEnvelope;
-  /** The refusal of a name that this turn's catalog does not hold. */
   outsideCatalog: (name: string) => string;
 }>;
 
-/** What a catalog tool call can use: the dependencies of one turn. */
 export type CatalogToolAuthority = {
   readonly registry: ToolRegistry;
-  /** The definitions that this turn's catalog selected. */
   readonly definitions: readonly HarnessToolDefinition[];
-  /** The services of each tool family, by family name. */
   readonly services: ToolServiceSet;
   readonly requestPermission?: HarnessPermissionRequestTool;
   readonly claimCapability: HarnessCapabilityClaim;
-  /**
-   * Runs the exit checks of an effect tool, then its effect. Absent in a host
-   * with no Session: an effect with a check is then refused.
-   */
   readonly settleEffect?: EffectSettle;
-  /**
-   * Writes the action record (FND-09): the start of each call that is not a
-   * read, then its outcome. Absent in a host that keeps no record.
-   */
   readonly recordAction?: AgentActionRecorder;
-  /**
-   * Receives the outcome of each call whose handler ran, in the words of the
-   * action record. The host of a script lists the calls of the script from it.
-   */
   readonly observeCall?: (callId: string, call: ToolCallSummary) => void;
-  /** For a host with its own result format. Absent in the Session's host. */
   readonly profile?: ToolHostProfile;
 };
 
@@ -142,9 +101,6 @@ export async function executeCatalogTool(
   callId: string,
 ): Promise<AuthorizedHarnessToolResult> {
   const tool = authority.registry.find(name);
-  // A tool with its own envelope keeps it for each result, also for a call
-  // that this turn's catalog did not select. The tool that runs gives the
-  // envelope and the effect.
   const { profile } = authority;
   const envelope = profile?.envelope ?? tool?.result;
   const failed = (detail: string): Promise<AuthorizedHarnessToolResult> =>
@@ -190,8 +146,6 @@ export async function executeCatalogTool(
       return failed(error.message);
     }
     logCapabilityFailure(name, callId, error);
-    // A read changed nothing, and so did a call that failed before its
-    // change step: the missing handler, the arguments, the claim, the checks.
     let failure =
       progress.changeStep && tool !== undefined && tool.effect !== "read"
         ? UNCONFIRMED_CHANGE_TEXT
@@ -225,8 +179,6 @@ export async function executeCatalogTool(
       tool.succeeded?.(codeModeValue) === true ? "succeeded" : "failed",
     );
   }
-  // An operation that waits, or whose end nobody knows, is no change yet: only
-  // its activity line names it.
   if (
     tool?.effect === "receipt" ||
     (tool?.effect === "operation" &&
@@ -237,12 +189,6 @@ export async function executeCatalogTool(
   return authorizedRead(output);
 }
 
-/**
- * One call of a selected tool. A missing handler fails first, then the
- * arguments, then the capability claim, so a refused call claims nothing.
- * `progress` records the start of the change step: the handler of a tool with
- * no `prepare`, or the settlement of a prepared effect.
- */
 async function executeSelectedTool(
   authority: CatalogToolAuthority,
   tool: AnyRegisteredTool | undefined,
@@ -256,7 +202,6 @@ async function executeSelectedTool(
     if (name !== PERMISSION_REQUEST_TOOL_NAME) {
       throw new Error("Tool request exceeded its accepted boundary");
     }
-    // A request belongs to the turn's thread, so only the model calls it.
     if (execution.kind !== "direct") {
       throw new TypeError("request_permission requires a direct call");
     }
@@ -268,9 +213,6 @@ async function executeSelectedTool(
   if (tool.directOnly && execution.kind !== "direct") {
     throw new TypeError(`${tool.name} requires a direct call`);
   }
-  // An effect tool has two parts. `prepare` does the live checks and the
-  // reads. The host then reads the label, runs the exit checks and calls
-  // `run`: one place for the exit check of every effect tool.
   const prepare = toolPrepare(tool, authority.services);
   const handler =
     tool.prepare === undefined
@@ -293,8 +235,6 @@ async function executeSelectedTool(
     execution,
     operationId: logicalToolOperationId(execution, callId),
   };
-  // The arguments and the claim passed, so the handler runs now. The record
-  // gets the start first: a call that never returns then has a line.
   const settleAction = await beginActionRecord(authority, tool, call);
   let value: unknown;
   try {
@@ -304,8 +244,6 @@ async function executeSelectedTool(
       progress.changeStep = true;
       value = await settle(prepared);
     } else if (handler !== undefined) {
-      // The gate of an operation answers `unknown` itself, so an error that
-      // leaves it came before the change.
       progress.changeStep = tool.effect !== "operation";
       value = await handler(request, call);
     } else {
@@ -321,11 +259,6 @@ async function executeSelectedTool(
 
 type ActionSettle = (outcome: ActivityOutcome) => Promise<void>;
 
-/**
- * Starts the action record of one call and returns the function that
- * records its outcome. The record never stops a call: a store that fails
- * leaves a line with no outcome, or no line, and the call goes on.
- */
 async function beginActionRecord(
   authority: CatalogToolAuthority,
   tool: AnyRegisteredTool,
@@ -354,7 +287,6 @@ async function beginActionRecord(
   return async (outcome) => {
     authority.observeCall?.(
       call.callId,
-      // A read changes nothing and names no record of its own.
       tool.effect === "read"
         ? {
             tool: tool.name,
@@ -372,10 +304,6 @@ async function beginActionRecord(
   };
 }
 
-/**
- * Claims the capability of one call from the run budget. The claim id names
- * the boundary: a call of the model or a call inside a Code Mode script.
- */
 async function claimToolCapability(
   claimCapability: HarnessCapabilityClaim,
   callId: string,
@@ -391,7 +319,6 @@ async function claimToolCapability(
   return null;
 }
 
-/** The value is in the answer one time: the model pays for each copy. */
 function succeededToolOutput(value: unknown): string {
   return JSON.stringify({ success: true, code_mode_value: value ?? null });
 }

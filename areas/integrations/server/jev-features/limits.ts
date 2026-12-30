@@ -7,10 +7,6 @@ import {
 } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import { readMonthlyPantryTypeSafeCost } from "@kiji-kinetics/agent/typesafe/usage-store";
 
-/**
- * Daily limits of Related Cases when the Jev switch turns it on. They stay
- * under the monthly allowance of Plan 88 section 3: at most $0.15 a day.
- */
 export const JEV_RELATED_CASES_LIMITS: TypeSafeUsageLimits = Object.freeze({
   maxEvaluations: 200,
   maxConcurrentEvaluations: 2,
@@ -22,10 +18,8 @@ export const JEV_RELATED_CASES_LIMITS: TypeSafeUsageLimits = Object.freeze({
   requestTimeoutMs: 10_000,
 });
 
-/** The smallest reservation of a Jev feature: the mail classification call. */
 const SMALLEST_RESERVATION_MICROUSD = 3_000;
 
-/** The free use of the month on Pantry's key, for the Jev page and the agent. */
 export function jevAllowanceView(
   sql: SqlStorage,
   organisationId: OrganisationId,

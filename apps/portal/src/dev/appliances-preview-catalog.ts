@@ -1,6 +1,3 @@
-// Complete catalog of all 22 commercial Kitchen appliances
-// with verified GLB URLs, Cycles studio renders, joint axes, and specs.
-
 import mbco4Glb from "../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
 import mbco4Closed from "../../../../assets/bakery-mujoco/maruzen-mbco-4me/studio-closed.png?url";
 import mbco4Open from "../../../../assets/bakery-mujoco/maruzen-mbco-4me/studio-open.png?url";

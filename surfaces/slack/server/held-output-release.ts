@@ -28,13 +28,6 @@ import {
   heldOutputEndNoticeText,
 } from "./held-output-notice";
 
-/**
- * Carry out the end of a held output. Allow sends that one output. Deny and
- * expiry drop it, and the thread and the agent learn that it was not sent.
- *
- * It returns false when the work could not finish now. The decision stays
- * stored, and the scheduled reconciliation tries again.
- */
 export async function releaseHeldOutputDecision(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -50,7 +43,6 @@ export async function releaseHeldOutputDecision(
   return finished;
 }
 
-/** Expire the requests whose time ended, and finish decisions that waited. */
 export async function reconcileHeldOutputRequests(
   input: Readonly<{
     env: Env;
@@ -80,12 +72,6 @@ export async function reconcileHeldOutputRequests(
   }
 }
 
-/**
- * The end of a held tool effect. A Portal chat has nothing parked: the person
- * asks again, and an allowed pass waits. A Slack thread continues in a new
- * turn after an allow. After a deny or expiry, the thread and the agent's next
- * turn learn that the step did not happen.
- */
 async function finishHeldEffect(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -114,7 +100,6 @@ async function finishHeldEffect(
       asked.kind !== "shared_conversation"
     )
       return false;
-    // Null while the Slack account is not active, or the requester left.
     requestAuthority = await refreshSlackRequestAuthority(
       scope.database,
       asked,
@@ -194,9 +179,6 @@ async function finishHeldOutput(
     (candidate) => candidate.output.outputId === outputId,
   );
   if (lifecycle === undefined) return false;
-  // A held output waits for this decision. A pending one was held before the
-  // held state existed, or between the request and the Case mark. Any other
-  // output has ended, and this decision has nothing left to do.
   if (lifecycle.kind !== "held" && lifecycle.kind !== "pending") return true;
   const identity = {
     organisationId: scope.organisationId,
@@ -218,8 +200,6 @@ async function finishHeldOutput(
         request_id: stored.requestId,
         reason: delivered.value.reason,
       });
-      // The refusal is final: the output ends, so the decision is done and
-      // the reconciliation stops asking (Refactor 15).
       const rejected = await caseActor.value.rejectOutput({
         outputId,
         reason: delivered.value.reason,
@@ -234,7 +214,6 @@ async function finishHeldOutput(
       },
     });
     if (!settled.ok) return false;
-    // The answer is out. A card that keeps its old text harms nothing more.
     await connector.value
       .deliver(
         heldOutputEndDelivery(
@@ -268,7 +247,6 @@ async function finishHeldOutput(
   return notice.ok && notice.value.kind !== "retry";
 }
 
-/** The delivery that updates a held answer's card with the decision. */
 function heldOutputEndDelivery<Identity, Delivery>(
   identity: Identity,
   delivery: Delivery,

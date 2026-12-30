@@ -2,7 +2,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationMetaRow, OrganisationStateError } from "./types";
 
-/** The Organisation record of this actor, or undefined before it is set. */
 export function readOrganisationMetaRow(
   sql: SqlStorage,
 ): OrganisationMetaRow | undefined {
@@ -17,7 +16,6 @@ export function readOrganisationMetaRow(
   return rows[0];
 }
 
-/** Checks that this actor holds the record of the Organisation of a request. */
 export function validateActionOrganisation(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -35,7 +33,6 @@ export function validateActionOrganisation(
   return { ok: true, value: null };
 }
 
-/** The answer of a command whose Organisation is not placed here now. */
 export function organisationPlacementConflict(): Result<
   never,
   { readonly code: "organisation_placement_conflict" }

@@ -15,8 +15,6 @@
 .connector-directory .button-link:hover {
   background: var(--pantry-primary-hover);
 }
-/* A connection opens as a sheet like the consent sheet: compact, as tall as
-   its content, with the provider centred above the controls. */
 .connection-dialog {
   width: min(560px, calc(100vw - 32px));
   height: fit-content;
@@ -37,11 +35,6 @@
 .connection-dialog::backdrop {
   background: rgb(0 0 0 / 35%);
 }
-/* Sheet motion. A sheet enters and leaves like every modal (dialog.css in
-   the shared UI). ConnectionDialog keeps a new sheet unseen while its size
-   still changes (data-phase="settling"), so the sheet and its backdrop enter
-   once, at the sheet's size. After that, the sheet follows its content
-   height (data-resizing). */
 .connection-dialog[data-phase="settling"],
 .connection-dialog[data-phase="settling"]::backdrop {
   opacity: 0;
@@ -53,11 +46,6 @@
     filter: blur(4px);
   }
 }
-/* A sheet that opens inside another sheet takes its place (data-handoff):
-   the outer sheet and its backdrop hide, and the inner sheet shows on the
-   same backdrop with no entrance, growing from the outer sheet's height.
-   When the inner sheet closes, the outer one grows back from its height.
-   With reduced motion the two sheets cross-fade. */
 .connection-dialog[open]:has(
     .connection-dialog[open][data-phase="shown"]:not([data-closing])
   ),
@@ -90,18 +78,12 @@
       opacity var(--sheet-fade),
       visibility var(--sheet-fade);
   }
-  /* The Portal stops every transition under reduced motion. The content of
-     a sheet keeps its opacity fade, as the sheet does (dialog.css). */
   .connection-dialog-body,
   .connection-dialog-body > :not(dialog),
   .connection-dialog .integration-detail > :not(dialog) {
     transition-duration: var(--sheet-fade-duration) !important;
   }
 }
-/* New content fades in where it replaces old content, such as the panel
-   that replaces the loading bars, while the sheet resizes around it. When
-   an inner sheet closes, the outer sheet's content fades back in
-   (data-returning). */
 .connection-dialog-body > :not(dialog),
 .connection-dialog .integration-detail > :not(dialog),
 .connection-dialog-body {
@@ -127,7 +109,6 @@
 body:has(.connection-dialog[open]) {
   overflow: hidden;
 }
-/* The close button stays in the corner while the content scrolls. */
 .connection-dialog-close {
   position: absolute;
   top: 12px;
@@ -141,9 +122,6 @@ body:has(.connection-dialog[open]) {
   overscroll-behavior: var(--portal-contained-overscroll);
   padding: 32px 24px 24px;
 }
-/* Content that goes on past an edge of the sheet fades at that edge, so a
-   title under the close button or a cut line reads as "scroll". A browser
-   without scroll timelines shows the plain edge. */
 @property --sheet-fade-top {
   syntax: "<length>";
   inherits: false;
@@ -188,11 +166,9 @@ body:has(.connection-dialog[open]) {
     --sheet-fade-bottom: 0px;
   }
 }
-/* The content at its own height, which the sheet follows. */
 .connection-dialog-body {
   display: flow-root;
 }
-/* No scroll bar flashes while the sheet grows to its new content. */
 .connection-dialog[data-resizing] .connection-dialog-content {
   overflow: hidden;
 }
@@ -213,7 +189,6 @@ body:has(.connection-dialog[open]) {
   width: 32px;
   height: 32px;
 }
-/* The page's own heading rules also reach a sheet inside a page panel. */
 .connection-dialog .connection-dialog-head h2 {
   margin: 0;
   font-family: var(--display);
@@ -226,9 +201,6 @@ body:has(.connection-dialog[open]) {
   margin: 0;
   color: var(--ink-2);
 }
-/* One healthy account sits under the title as a line: its name, its state
-   and "…" for the rare commands. The panel gap would set it apart from the
-   title it belongs to, so it moves up. */
 .account-line {
   display: grid;
   justify-items: center;
@@ -255,8 +227,6 @@ body:has(.connection-dialog[open]) {
 .account-line > .pantry-confirm {
   justify-self: stretch;
 }
-/* As on the consent sheet, the one filled action spans the sheet, and the
-   actions beside it stack under it at the same width. */
 .connection-dialog
   :is(.connection-actions, .setup-form-actions):has(
     > :is(.connection-primary-action, .pantry-button[data-variant="primary"])
@@ -273,16 +243,10 @@ body:has(.connection-dialog[open]) {
   width: 100%;
   justify-content: center;
 }
-/* The sign-in screen stands in for the sheet that opened it rather than
-   stacking on it (data-stands-in). The sheet stays open, unseen, on its own
-   backdrop, and shows again when the screen starts to close. With motion the
-   screen grows from the sheet and the sheet grows back; with reduced motion
-   the two cross-fade. */
 body:has(.permission-request-dialog[data-stands-in][open]:not([data-closing]))
   .connection-dialog[open] {
   visibility: hidden;
 }
-/* A backdrop inherits its dialog's visibility; the sheet's dim stays. */
 body:has(.permission-request-dialog[data-stands-in][open]:not([data-closing]))
   .connection-dialog[open]:not(:has(.connection-dialog[open]))::backdrop {
   visibility: visible;
@@ -330,8 +294,6 @@ body:has(.permission-request-dialog[data-stands-in][open]:not([data-closing]))
 .connect-consent-caution svg {
   color: var(--pantry-warning-text);
 }
-/* A provider card built like the consent sheet: its points, then one action,
-   then the small print. */
 .provider-consent {
   display: grid;
   gap: 16px;
@@ -339,8 +301,6 @@ body:has(.permission-request-dialog[data-stands-in][open]:not([data-closing]))
 .provider-consent .connect-consent-points {
   margin: 0;
 }
-/* The checkbox above Turn on: the acceptance of the AI model's data terms.
-   Its sentence wraps, so the box sits on the first line. */
 label.mailbox-model-consent {
   align-items: start;
   max-width: 60ch;
@@ -350,8 +310,6 @@ label.mailbox-model-consent input[type="checkbox"] {
   flex: none;
   margin-block-start: 2px;
 }
-/* What happens to the data, for the person who wants to read it. It stays on
-   the sheet, quiet, so nothing has to be opened to see it. */
 .connection-fine-print {
   display: grid;
   gap: 8px;
@@ -370,8 +328,6 @@ label.mailbox-model-consent input[type="checkbox"] {
   margin: 0;
   padding-inline-start: 18px;
 }
-/* Everything in a sheet sits on the sheet: no panel inside a panel. A step is
-   set apart by space, and a live account by one hairline box. */
 .connection-dialog .integration-setup,
 .connection-dialog .slack-setup {
   padding: 0;
@@ -392,13 +348,11 @@ label.mailbox-model-consent input[type="checkbox"] {
   padding: 14px 16px;
   background: none;
 }
-/* The plan and the last check are plain facts of the card, not a box in it. */
 .connection-dialog .codex-connection-details {
   padding: 0;
   border-radius: 0;
   background: none;
 }
-/* A link in an action row is as high as the Button beside it. */
 .connection-dialog .connection-actions .button-link {
   min-height: 40px;
   padding: 0 16px;
@@ -417,9 +371,6 @@ label.mailbox-model-consent input[type="checkbox"] {
 .connection-dialog .setup-form label {
   align-self: start;
 }
-/* A mailbox's own view is one short column. The mailbox heading, with the
-   Gmail tile, takes the place of the sheet's heading, which stays for screen
-   readers. */
 .connection-dialog:has(.mailbox-detail) .connection-dialog-head {
   position: absolute;
   width: 1px;

@@ -72,7 +72,6 @@ async function lifecycleJourney({ task }: import("vitest").TestContext) {
     organisationId: ORGANISATION_ID,
     now: Date.now(),
   });
-  // The other bakery onboards in the Portal, then installs Slack.
   const { organisationId: otherOrganisationId } =
     await onboardFixtureOrganisation("Independent bakery");
   await createOrganisationInstall(organisationDatabase(otherOrganisationId), env.DB, {

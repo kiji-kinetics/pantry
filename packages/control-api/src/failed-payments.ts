@@ -4,30 +4,20 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * The failed payments of a day, with the retries that followed them. A decline
- * places no order, so each step shows what the buyer tried to buy and not who
- * they are.
- */
-
 export type FailedPaymentStep = Readonly<{
   paymentAttemptId: string;
-  /** The declined attempt that this one tried again; null for the first. */
   follows: string | null;
   channel: "online" | "counter";
   amount: Readonly<{ amountMinor: number; currency: string }>;
   at: string;
   state: "declined" | "paid";
-  /** The online method (Plan 98): `card`, `konbini`, …; none at the counter. */
   method?: string;
   reasonCode: string | null;
-  /** The pickup code of the order that a paid attempt placed. */
   orderCode: string | null;
   lines: readonly Readonly<{ title: string | null; quantity: number }>[];
 }>;
 
 export type FailedPaymentsDay = Readonly<{
-  /** True when the day held more failed payments than this list shows. */
   truncated: boolean;
   steps: readonly FailedPaymentStep[];
 }>;

@@ -41,7 +41,6 @@ type OpeningVisual =
 
 const openingObjects = new WeakMap<THREE.Object3D, FloorPlanOpening>();
 
-/** Guides and hidden objects do not obstruct the first visible physical surface. */
 export function pickFloorPlanOpening(
   ray: THREE.Raycaster,
   roots: THREE.Object3D[],
@@ -88,7 +87,6 @@ export function bindIceBin(
 ) {
   openingObjects.set(pivot, iceBin);
   bindings.push({ kind: "ice-bin", opening: iceBin, pivot });
-  // The model can finish loading after a restored opening was applied.
   pivot.rotation.x = iceBinAngle(workspace.progress(iceBin));
 }
 
@@ -124,7 +122,6 @@ export function buildFloorPlanOpenings(
     const isFujiiCornerPicture =
       spec.id === "mukojima-fujii-102" && win.storefront === true;
     if (isFujiiCornerPicture) {
-      // Render BOTH corner picture windows once as ONE continuous mitered L-shaped sill/head/glass assembly
       if (win.id !== "window-south-storefront") continue;
       const cornerLine: readonly (readonly [number, number])[] = [
         [win.x0, win.z0],
@@ -223,7 +220,6 @@ export function buildFloorPlanOpenings(
     const sashH = Math.max(0.18, lowerTopY - lowerBotY);
     const sashCenterY = (lowerTopY + lowerBotY) * 0.5;
 
-    // Top & bottom outer frame rails
     for (const yOff of [-gh * 0.5, gh * 0.5]) {
       const rail = new THREE.Mesh(
         new THREE.BoxGeometry(span + 0.03, 0.032, 0.056),
@@ -233,7 +229,6 @@ export function buildFloorPlanOpenings(
       group.add(rail);
     }
 
-    // Outer left & right jamb posts
     for (const xOff of [-span * 0.5, span * 0.5]) {
       const post = new THREE.Mesh(
         new THREE.BoxGeometry(0.032, gh + 0.032, 0.056),
@@ -243,7 +238,6 @@ export function buildFloorPlanOpenings(
       group.add(post);
     }
 
-    // Fixed upper transom bar & transom glass when tall
     if (hasTransom) {
       const transom = new THREE.Mesh(
         new THREE.BoxGeometry(span + 0.02, 0.024, 0.05),
@@ -259,7 +253,6 @@ export function buildFloorPlanOpenings(
       group.add(transom, transomPane);
     }
 
-    // Operable French casement window sashes for each bay
     const panels = win.panels;
     for (let i = 0; i < panels; i += 1) {
       const geometry = windowSashGeometry(win, i);
@@ -271,7 +264,6 @@ export function buildFloorPlanOpenings(
       sashPivot.position.set(geometry.hingeOffset - span * 0.5, sashCenterY, 0);
       bindings.push({ kind: "window", opening, panel: i, pivot: sashPivot });
 
-      // Sash glass pane
       const sashPane = new THREE.Mesh(
         new THREE.BoxGeometry(sashW - 0.036, sashH - 0.036, 0.016),
         glassMat,
@@ -281,7 +273,6 @@ export function buildFloorPlanOpenings(
       if (timberShopfront)
         addGlazingBars(sashPivot, frameMat, sashW, sashH, localCenterX, 0);
 
-      // Sash perimeter frame rails & stiles
       for (const sy of [-sashH * 0.5 + 0.012, sashH * 0.5 - 0.012]) {
         const sRail = new THREE.Mesh(
           new THREE.BoxGeometry(sashW, 0.024, 0.036),
@@ -302,7 +293,6 @@ export function buildFloorPlanOpenings(
         sashPivot.add(sStile);
       }
 
-      // Brass casement latch handle on the meeting stile
       const handleX = hingeLeft
         ? localCenterX + sashW * 0.5 - 0.028
         : localCenterX - sashW * 0.5 + 0.028;
@@ -319,7 +309,6 @@ export function buildFloorPlanOpenings(
     root.add(group);
   }
 
-  // 6. Framed glass storefront & interior doors (clear glass vision panel + hinged leaf)
   const doorMat = new THREE.MeshStandardMaterial({
     color: doorLeafColor,
     roughness: 0.5,
@@ -349,7 +338,6 @@ export function buildFloorPlanOpenings(
     doorContainer.name = openingKey;
     openingObjects.set(doorContainer, opening);
 
-    // Fixed doorway jamb posts & header bar in the wall opening
     const frameGroup = new THREE.Group();
     frameGroup.position.set(
       door.hingeX + Math.cos(closedAngle) * len * 0.5,
@@ -378,7 +366,6 @@ export function buildFloorPlanOpenings(
     frameGroup.add(header, threshold);
     doorContainer.add(frameGroup);
 
-    // Pivoting door leaf hinged at (door.hingeX, dh * 0.5, door.hingeZ)
     const doorPivot = new THREE.Group();
     doorPivot.name = `door-leaf-pivot:${door.id}`;
     bindings.push({ kind: "door", opening, pivot: doorPivot });
@@ -401,7 +388,6 @@ export function buildFloorPlanOpenings(
       );
       leafGroup.add(leaf);
     } else {
-      // Framed glass café entrance door: stiles, rails, bottom kickplate, and clear glass pane
       const isFujiiEntry =
         spec.id === "mukojima-fujii-102" && door.id === "door-front-entry";
       const leafTrimMat = isFujiiEntry ? entryOak : frameMat;
@@ -459,7 +445,6 @@ export function buildFloorPlanOpenings(
       }
     }
 
-    // Vertical brass pull handles on both faces
     for (const zSide of [-0.032, 0.032]) {
       const handle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.009, 0.009, 0.28, 12),
@@ -474,7 +459,6 @@ export function buildFloorPlanOpenings(
 
     root.add(doorContainer);
 
-    // Swing arc on floor
     const pts: THREE.Vector3[] = [
       new THREE.Vector3(door.hingeX, 0.012, door.hingeZ),
     ];

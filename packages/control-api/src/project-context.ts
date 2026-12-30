@@ -36,8 +36,6 @@ export type ProjectReferenceObservation = Readonly<{
         admission?: never;
       }>
   );
-// Every layer names the Project the Case sits in. A withheld layer carries none
-// of its content: the acting principal reads nothing from that Project.
 export type ProjectLayer =
   | Readonly<{
       kind: "withheld";

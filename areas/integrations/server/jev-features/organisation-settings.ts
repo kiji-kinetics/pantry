@@ -51,23 +51,12 @@ type JevCommandInput = Readonly<{
   body: unknown;
 }>;
 
-/**
- * The RPC methods of the Jev settings on the Organisation actor (Plan 88).
- * The class of the Worker implements them: each method calls one function of
- * this module inside a command of the Organisation.
- */
 export interface OrganisationJevRpc {
-  /** Settings › AI features › Jev (Plan 88 section 2). */
   readJevFeatures(
     input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<unknown>;
-  /** Paid use above the free use (Plan 88 section 4). The route admits only the owner. */
   manageJevPaidUse(input: JevCommandInput): Promise<unknown>;
   manageJevFeature(input: JevCommandInput): Promise<unknown>;
-  /**
-   * Stores the payment state of the billing account, for the admission of
-   * paid use (Plan 95 step 6). The billing webhook calls it on a change.
-   */
   syncJevPaymentAccount(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -76,15 +65,12 @@ export interface OrganisationJevRpc {
   ): Promise<Result<Readonly<{ changed: boolean }>, { code: string }>>;
 }
 
-/** What the Organisation actor gives to the Jev settings. */
 export type OrganisationJevHost = Readonly<{
   env: Env;
   storage: DurableObjectStorage;
-  /** Checks the Organisation record of this actor. */
   validateOrganisation(
     organisationId: OrganisationId,
   ): Result<unknown, { code: string }>;
-  /** Publishes a Case context discovery policy, as the policy command does. */
   publishCaseContextDiscoveryConfiguration(
     input: JevCommandInput,
     scope: OrganisationExecutionScope,
@@ -158,7 +144,6 @@ export async function readJevFeaturesForOrganisation(
           paidUse.enabled &&
           jevSpendingLimitReached(spentMinor, paidUse.spendingLimitMinor),
         highestSpendingLimitMinor: readJevPlan(sql).highestSpendingLimitMinor,
-        // Paid use is open when this deployment bills through Stripe.
         priced: jevStripeConfig(host.env) !== null,
       },
     },
@@ -180,9 +165,6 @@ export async function manageJevPaidUseForOrganisation(
   const sql = host.storage.sql;
   if (command.spendingLimitMinor > readJevPlan(sql).highestSpendingLimitMinor)
     return { ok: false, error: { code: "jev_paid_use_invalid" } };
-  // To turn paid use on, this deployment must bill through Stripe, and the
-  // owner must have set up payment. To turn it off or to change the limit,
-  // neither is necessary.
   if (command.enabled && !readJevPaidUse(sql, scope.organisationId).enabled) {
     if (jevStripeConfig(host.env) === null)
       return { ok: false, error: { code: "jev_paid_use_closed" } };
@@ -205,7 +187,6 @@ export async function manageJevPaidUseForOrganisation(
   return readJevFeaturesForOrganisation(host, scope);
 }
 
-/** Writes only on a change, so a repeated webhook writes nothing. */
 export async function syncJevPaymentAccountForOrganisation(
   host: OrganisationJevHost,
   input: Readonly<{
@@ -347,10 +328,6 @@ export async function manageJevFeatureForOrganisation(
   return readJevFeaturesForOrganisation(host, scope);
 }
 
-/**
- * The Jev part that a policy command of the Organisation calls: the repin of
- * mail classification after a change of the TypeSafe authority.
- */
 export const JEV_FOR_POLICY: PolicyJevPort = {
   repinMailClassification: repinJevMailClassification,
 };

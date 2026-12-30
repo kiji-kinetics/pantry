@@ -1,8 +1,3 @@
-// Square for a Pantry commerce merchant runs in Commerce (Plan 80 step 4).
-// Commerce exchanges the authorization code, keeps and refreshes the
-// tokens, revokes them, reads locations and devices and pairs Terminals.
-// Pantry keeps only a delegation record in its vault: the Commerce merchant
-// that holds the connection, never a Square token.
 import type {
   CommerceAdminClient,
   CommerceClientError,
@@ -18,7 +13,6 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { createCommerceClient } from "./client";
 
-/** The organisation's Commerce merchant, reached with Pantry's app token. */
 export type CommerceMerchant = Readonly<{
   merchantId: string;
   client: CommerceAdminClient;
@@ -31,7 +25,6 @@ export type SquareDelegation = Readonly<{
 
 const SQUARE_DELEGATION_FORMAT = "commerce_square_connection_v1";
 
-/** Square runs only for an organisation whose commerce system is Pantry's. */
 export async function resolveCommerceMerchant(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -51,7 +44,6 @@ export async function resolveCommerceMerchant(
     : { merchantId: String(system.value.merchantId), client };
 }
 
-/** The vault record of a connection that Commerce holds. */
 export function squareDelegationSecret(
   delegation: SquareDelegation,
 ): VaultSecret {
@@ -90,10 +82,6 @@ type SquareLinkOutcome =
   | Readonly<{ kind: "linked"; locations: number }>
   | Readonly<{ kind: "skipped"; reason: string }>;
 
-/**
- * Lets each location of the connected account that takes card payments take
- * Pantry's Square payments. Never fails: the next provider check tries again.
- */
 export async function linkSquarePaymentLocations(
   square: CommerceMerchant,
   organisationId: OrganisationId,
@@ -123,7 +111,6 @@ export async function linkSquarePaymentLocations(
   }
 }
 
-/** The connection, or why Commerce cannot show it. */
 export async function readCommerceSquareConnection(
   square: CommerceMerchant,
 ): Promise<
@@ -138,7 +125,6 @@ export async function readCommerceSquareConnection(
     : { kind: "connected", connection: read.value };
 }
 
-/** The payment binding id of a Square location in Commerce. */
 function squareBindingId(locationId: string): string {
   return `square_${locationId.replace(/[^A-Za-z0-9_-]/gu, "_")}`.slice(0, 128);
 }

@@ -1,46 +1,3 @@
-// The yearly return of depreciable assets (償却資産申告書) of Plan 113 phase
-// 6: the assets that a shop in the 23 wards of Tokyo holds on 1 January, by
-// kind, with the value and the fixed asset tax that the city calculates
-// from them. A company and a sole proprietor both file it, with the Tokyo
-// tax office of the ward where the assets are. It is a calculation on read.
-//
-// Sources, read on 14 December 2026:
-// - 地方税法 at e-Gov (https://laws.e-gov.go.jp/law/325AC0000000226):
-//   第341条第4号 (what a depreciable asset is: no car that pays the car tax,
-//   no intangible asset), 第383条 (the return of the assets on 1 January, by
-//   31 January), 第359条 (1 January is the day of the tax), 第350条 (1.4%),
-//   第351条 (the exempt base; 1,800,000 yen from the tax of 令和9年度 by
-//   令和8年法律第2号 附則第14条第2項), 第343条第10項 (the fit-out that a
-//   tenant installed is the tenant's asset) and 第20条の4の2 (the base drops
-//   the yen under 1,000, the tax the yen under 100).
-// - 地方税法施行令 第49条 at e-Gov (https://laws.e-gov.go.jp/law/
-//   325CO0000000245): an asset that the shop expensed under 法人税法施行令
-//   第133条 or 所得税法施行令 第138条 (under 100,000 yen), or wrote off in
-//   three equal years under 第133条の2 or 第139条 (under 200,000 yen), is not
-//   in the return.
-// - The guide of the Tokyo tax office for 令和9年度 (https://www.tax.metro.
-//   tokyo.lg.jp/documents/d/tax/R9_shinkokutebiki_mihiraki): page 3, the
-//   kinds of assets, and the fit-out of a tenant (内装・内部造作) under 構築物;
-//   page 7, an asset of the small-company rule (租税特別措置法 第28条の2,
-//   第67条の5) IS in the return, and a deferred asset and an intangible
-//   asset are not; page 10, the value of each asset (the 減価残存率 table
-//   below), at least 5% of its cost; page 11, the tax; page 14, the columns
-//   of 種類別明細書 and the life of the order on useful lives, also for an
-//   asset of the small-company rule; page 18, the computer method
-//   (電算処理方式): each asset that the shop holds, with its value.
-// - The forms 第二十六号様式 and 第二十六号様式別表一 of the Tokyo tax
-//   office (https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/
-//   shomei/z10).
-//
-// The return of this view is the one of the computer method: each asset
-// held on 1 January with its value, every year, so it needs no record of an
-// earlier return. A shop that files by the general method (一般方式) hands
-// in the rows of the assets of the last year and leaves (ホ) to (ト) empty.
-//
-// An asset whose life has no rate in the table of the guide (no life, or a
-// life over 52 years) stays in the return with its cost; the person enters
-// its value by hand (the Tokyo office calculates it in the general method),
-// and the totals of the values say that they leave it out.
 import type {
   LedgerBooksForm,
   LedgerFixedAsset,
@@ -64,7 +21,6 @@ import {
   type BooksReturnView,
 } from "./tax-return.ts";
 
-/** What the return reads of a fixed asset of the books. */
 export type AssetReturnAsset = Readonly<
   Pick<
     LedgerFixedAsset,
@@ -81,12 +37,6 @@ export type AssetReturnAsset = Readonly<
   }
 >;
 
-/**
- * The kinds of the form, with the asset account of the `jp` chart that each
- * one takes. 建物附属設備 is the fit-out that the shop installed as a tenant
- * (構築物 in the guide). A vehicle on 車両運搬具 pays the car tax, so it is
- * not in the return; a large special vehicle is the rare exception.
- */
 const KINDS = [
   { number: 1, nameJa: "構築物", accountCode: "facilities" },
   { number: 2, nameJa: "機械及び装置", accountCode: "machinery" },
@@ -97,15 +47,8 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number];
 
-/** The write-off rules whose assets are not in the return (地方税法施行令 第49条). */
 const NOT_IN_RETURN = new Set(["expense", "three_year", "deferred"]);
 
-/**
- * The 減価残存率 table of the guide (page 10, from 別表第15 of
- * 固定資産評価基準): for each useful life, the rate r, then A = 1 − r/2 for
- * an asset of the last year (a half year, whatever its month) and B = 1 − r
- * for each year after, each in thousandths as the guide prints them.
- */
 const RESIDUAL_ROWS: readonly (readonly [number, number, number, number])[] = [
   [2, 684, 658, 316],
   [3, 536, 732, 464],
@@ -160,9 +103,7 @@ const RESIDUAL_ROWS: readonly (readonly [number, number, number, number])[] = [
   [52, 43, 978, 957],
 ];
 
-/** The rows of one page of 種類別明細書. */
 const ROWS_PER_PAGE = 20;
-/** The longest name that the form takes (the guide, page 14). */
 const NAME_LENGTH = 20;
 
 const FORM_CODES: Readonly<Record<LedgerBooksForm, string>> = {
@@ -173,36 +114,27 @@ const DETAIL_CODE = "depreciable_assets_detail";
 const TAX_CODE = "fixed_asset_tax";
 
 type AssetReturnInputs = Readonly<{
-  /** The business year: its first month on the calendar of the business year. */
   year: string;
   form: LedgerBooksForm;
   assets: readonly AssetReturnAsset[];
 }>;
 
-/** The value of an asset on 1 January, with the figures behind it. */
 type Value = Readonly<{
   amount: number;
-  /** The 減価残存率 of the last step, in thousandths. */
   rate: number;
-  /** 前年度評価額: the value of the 1 January before, after the floor. */
   previous: number | null;
   floored: boolean;
   formula: string;
 }>;
 
-/** One asset of the return. */
 type Row = Readonly<{
   asset: AssetReturnAsset;
   kind: Kind;
-  /** The life of the asset or of its class; null when neither names one. */
   life: number | null;
-  /** The day of the purchase as the guide counts it: a purchase on 1 January counts on 31 December before. */
   boughtOn: string;
-  /** The value, or null when the table has no rate for the life: the person enters it by hand. */
   value: Value | null;
 }>;
 
-/** What a cell of the return shows when the person enters it by hand. */
 const HAND = "（手で記入）";
 
 type Rules = Readonly<{
@@ -214,12 +146,6 @@ type Rules = Readonly<{
   taxUnit: number;
 }>;
 
-/**
- * The calendar year of the return of a business year: the first 1 January
- * after the first day of the year. It is inside the year, or the day after
- * the end of a year from January, so each year has one return and the first
- * year of a new shop has its first one.
- */
 function calendarYearOf(year: string): number {
   return Number(year.slice(0, 4)) + 1;
 }
@@ -244,14 +170,12 @@ function rulesOn(form: LedgerBooksForm, date: string): Rules | undefined {
     : (values as Rules);
 }
 
-/** The kind of an asset in the return, or undefined when it is not in the return. */
 function kindOf(asset: AssetReturnAsset): Kind | undefined {
   if (asset.ruleCode !== null && NOT_IN_RETURN.has(asset.ruleCode))
     return undefined;
   return KINDS.find((kind) => kind.accountCode === asset.asset.accountCode);
 }
 
-/** Whether the shop held an asset on 1 January of a year. */
 function heldOn(asset: AssetReturnAsset, year: number): boolean {
   const day = `${year}-01-01`;
   return (
@@ -260,13 +184,6 @@ function heldOn(asset: AssetReturnAsset, year: number): boolean {
   );
 }
 
-/**
- * The value of an asset on 1 January of `year`: the cost × A for the first
- * 1 January, then the value of the year before × B for each next one, each
- * time to the yen under it (the worked example of the guide, page 11), and
- * each time at least the floor part of the cost (page 10), so 前年度評価額
- * is the value after the floor. The value is null when the life has no row.
- */
 function rowOf(
   asset: AssetReturnAsset,
   kind: Kind,
@@ -315,12 +232,10 @@ function rowOf(
   };
 }
 
-/** The value of a row in a total: 0 for a row whose value the person enters. */
 function valueOf(row: Row): number {
   return row.value?.amount ?? 0;
 }
 
-/** The formula of a total of values, with the note when it leaves out a row. */
 function valueTotal(rows: readonly Row[], formula: string): string {
   if (!rows.some((row) => row.value === null)) return formula;
   const note = "評価額を手で記入する資産を含まない";
@@ -348,7 +263,6 @@ function emptyView(
   };
 }
 
-/** The decimal form of a rate in thousandths: 929 is 0.929. */
 function thousandths(rate: number): string {
   return (rate / 1000).toFixed(3);
 }
@@ -394,7 +308,6 @@ function detailRowBoxes(row: Row, line: string): BooksReturnBox[] {
   ];
 }
 
-/** 種類別明細書（増加資産・全資産用）: one form for each page of 20 rows. */
 function detailForms(rows: readonly Row[], era: string): BooksReturnForm[] {
   const pages = Math.ceil(rows.length / ROWS_PER_PAGE);
   return Array.from({ length: pages }, (_, index) => {
@@ -435,11 +348,6 @@ type KindColumns = Readonly<{
   rows: readonly Row[];
 }>;
 
-/**
- * The row of one kind on 第二十六号様式, or of 7 合計. `base` is the tax
- * base of 7 合計, which drops the yen under the unit; a kind has the sum of
- * its rows.
- */
 function kindBoxes(
   columns: KindColumns,
   base: Readonly<{ amount: number; unit: number }> | null,
@@ -519,12 +427,6 @@ function kindBoxes(
   ];
 }
 
-/**
- * The return of depreciable assets of the calendar year that a business
- * year gives: the assets held on 1 January, with the totals by kind, the
- * value of each asset and the fixed asset tax that the city calculates. A
- * shop with no asset of the return needs none.
- */
 export function assetReturn(inputs: AssetReturnInputs): BooksReturnView {
   const calendarYear = calendarYearOf(inputs.year);
   const rules = rulesOn(inputs.form, `${calendarYear}-01-01`);

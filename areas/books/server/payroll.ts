@@ -1,14 +1,3 @@
-// The wages of the shop in the books (Plan 110 phase 7, part 2). A payroll
-// program gives the totals of each pay run as a CSV file; Pantry calculates
-// no pay. The file is a document (`payroll_file`), and each run posts one
-// entry with the run as its source, so the same file again posts nothing:
-//   給料手当                 the gross wages (debit)
-//   預り金 · 源泉所得税       the income tax that the shop withheld (credit)
-//   預り金 · 社会保険料       the employees' social insurance (credit)
-//   預り金 · 住民税           the resident tax that the shop withheld (credit)
-//   普通預金 or 未払金        the net pay: paid from a bank account, or owed (credit)
-// The Japan chart has each account; the three sub-accounts of 預り金 come
-// with the first run.
 import type { LedgerLineInput } from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksPayrollRequest,
@@ -25,12 +14,10 @@ import {
 import { bindSetUpBooks, type BooksReceiptFile } from "./receipts";
 import { decodeCsvFile, readPayrollFile } from "./statement-files";
 
-/** The source kind of the entry of a pay run; its id is the run. */
 const PAYROLL_SOURCE = "payroll";
 
 const WITHHELD = "deposits_received";
 
-/** The sub-accounts of 預り金 that a run credits. */
 const WITHHELD_SUBS = {
   withheldTax: {
     code: "withholding_tax",
@@ -49,10 +36,6 @@ const WITHHELD_SUBS = {
   },
 } as const;
 
-/**
- * Posts each pay run of a payroll file, for the admin who uploads it. A run
- * that is in the books already posts nothing.
- */
 export async function postPayroll(
   scope: BooksScope,
   input: Readonly<{

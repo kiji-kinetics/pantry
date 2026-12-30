@@ -29,7 +29,6 @@ import {
   seconds,
 } from "./scenario-builder.ts";
 
-/** The three seasonal orchard fruit puff pastries on the pâtisserie menu. */
 export const FRUIT_PASTRY_TYPES = ["apple", "pear", "nectarine"] as const;
 export type FruitPastryType = (typeof FRUIT_PASTRY_TYPES)[number];
 
@@ -50,12 +49,6 @@ type FruitPastrySpec = Readonly<{
   unitPriceJpy: number;
 }>;
 
-/**
- * Per-tray (12-piece) baseline from the pâtisserie menu (`PATISSERIE_ITEMS`):
- * - Apple pastry: puff pastry with apple and vanilla (honey-maple glaze).
- * - Pear pastry: puff pastry with pear and almond cream.
- * - Nectarine pastry: puff pastry with nectarine, almond cream and apricot glaze.
- */
 export const FRUIT_PASTRY_SPECS: Readonly<
   Record<FruitPastryType, FruitPastrySpec>
 > = {
@@ -163,11 +156,6 @@ function parseInput(raw: unknown): FruitPastryInput {
   return { revision, fruit, trays, bakeSeconds, coolSeconds };
 }
 
-/**
- * Compiles one to four trays (12–48 pieces) of a seasonal fruit puff pastry
- * (Apple, Pear or Nectarine) from dough lamination and fruit preparation
- * through MBCO-4ME oven bake, cooling, glazing, boxing and tray wash.
- */
 export async function compileFruitPastryRecipe(
   raw: unknown,
 ): Promise<Result<CompiledScenario, FruitPastryProblem>> {

@@ -1,12 +1,3 @@
-// Plan 70 J1 in a browser: the Portal starts the worker of its execution
-// bundle and drives the single-cell journey through the host protocol. The
-// run is paused and saved four times; each time its worker is destroyed and
-// a fresh worker continues it from the checkpoints of the save. The result
-// must equal the same journey run without interruption. The last save then
-// runs again from its inputs (Refactor 16, step 8), and that run must equal
-// the saved recording and the uninterrupted journey.
-// Run with: pnpm bakery:browser --journey <this file>
-//   --url http://<portal>/production-run-preview.html --output <directory>
 const journeyEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan-70-j1-browser";
 
@@ -33,7 +24,6 @@ function journeyPhase(page, phase) {
   );
 }
 
-// What a run did, apart from which execution did it and when it was paused.
 function journeyHistory(events) {
   const history = [];
   for (const { sequence: _sequence, execution: _execution, ...event } of events)
@@ -63,7 +53,6 @@ function journeySortedFields(_key, value) {
 async function verifyEngineCellJourneyBrowser(page) {
   await page.waitForFunction(() => "productionRunPreview" in window);
 
-  // The uninterrupted journey, in its own worker.
   const reference = await page.evaluate(async () => {
     const api = window.productionRunPreview;
     const opening = performance.now();
@@ -121,13 +110,11 @@ async function verifyEngineCellJourneyBrowser(page) {
     `The reference run is ${reference.view.status.kind}`,
   );
 
-  // The operator's path: the same world, interrupted at four named points.
   await page.evaluate((definition) => {
     window.productionRunPreview.session.definition = definition;
   }, reference.definition);
   const legs = [];
   for (const [index, stop] of JOURNEY_STOPS.entries()) {
-    // The stop choice is in the collapsed "Simulation details" section.
     await openDisclosure(
       page.locator("details.production-run-diagnostics"),
       "Simulation details",
@@ -149,7 +136,6 @@ async function verifyEngineCellJourneyBrowser(page) {
       Number(saved.execution) === index + 1,
       `${stop}: expected execution ${index + 1}`,
     );
-    // The empty cell has rested for its second and holds without stepping.
     if (stop === "empty-cell-at-rest")
       journeyCheck(
         saved.carrier === "" &&
@@ -214,7 +200,6 @@ async function verifyEngineCellJourneyBrowser(page) {
     journeyWorld(interrupted.run) === journeyWorld(reference.run),
     "The interrupted run ends in another production state",
   );
-  // Accepted events never step back in time, pauses and holds included.
   for (const [index, event] of interrupted.events.entries())
     journeyCheck(
       index === 0 || event.time >= interrupted.events[index - 1].time,
@@ -236,7 +221,6 @@ async function verifyEngineCellJourneyBrowser(page) {
     "The only additional events are the admitted pauses",
   );
 
-  // What a worker refuses, in this browser.
   const rejections = await page.evaluate(async () => {
     const api = window.productionRunPreview;
     const { saved } = api.session;
@@ -285,7 +269,6 @@ async function verifyEngineCellJourneyBrowser(page) {
       edited,
       saved.checkpoints,
     );
-    // A save is its inputs. An edited input is not that save.
     found.replayOfAnEditedSave = await refusedBegin(
       edited,
       saved.checkpoints,
@@ -295,7 +278,6 @@ async function verifyEngineCellJourneyBrowser(page) {
     const malformed = structuredClone(saved.document);
     malformed.state.carriers[1].custody = { kind: "stored", storage: "rack" };
     const { snapshot: _snapshot, ...content } = malformed;
-    // A sorted replacer reproduces canonical JSON for these plain records.
     const keys = new Set();
     const pendingRecords = [content];
     while (pendingRecords.length > 0) {
@@ -368,9 +350,6 @@ async function verifyEngineCellJourneyBrowser(page) {
       `${name}: expected ${reason}, received ${rejections[name]}`,
     );
 
-  // The last save runs again from its inputs. Each of its four pauses is one
-  // input; a later worker continued from the first three, so the replay
-  // releases them, and it stops at the fourth, where the save stopped.
   const replayed = await page.evaluate(replaySavedJourney);
   journeyCheck(
     replayed.commandWhileReplaying === "replaying",

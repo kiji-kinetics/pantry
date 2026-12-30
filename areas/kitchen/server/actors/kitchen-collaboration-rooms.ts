@@ -21,11 +21,6 @@ import type { ProductionPlanRooms } from "./production-plan";
 import type { WorkflowCanvasRooms } from "./workflow-canvas-rooms";
 import type { WorkflowDraftRooms } from "./workflow-draft";
 
-/**
- * The shared documents of Kitchen in the Organisation actor: the costs sheet,
- * the recipe workflow draft, the production plan and the workflow canvas.
- * Each route is the path match, the admission check and the room.
- */
 export function kitchenCollaborationRooms(
   rooms: Readonly<{
     costsSheets: CostsSheetRooms;
@@ -73,7 +68,6 @@ export function kitchenCollaborationRooms(
     const route = matchBakeryWorkflowRoute(pathname);
     if (route === null) return null;
     return {
-      // This room opens with the placement check only.
       checksOrganisationRecord: false,
       async authorize(request, env) {
         const authorized = await authorizeBakeryWorkflowSocket(

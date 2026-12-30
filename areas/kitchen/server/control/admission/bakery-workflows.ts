@@ -7,10 +7,6 @@ import {
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
-/**
- * Plan 84: one recipe's applied workflow and the socket of its shared draft. A
- * viewer reads both. An owner or administrator applies a revision.
- */
 export type BakeryWorkflowRoute = Readonly<{
   kind: "bakeryWorkflow";
   organisationId: OrganisationId;
@@ -64,7 +60,6 @@ export function matchBakeryWorkflowRoute(
   }
 }
 
-/** The socket's check. The Actor runs it again when the request reaches it. */
 export async function authorizeBakeryWorkflowSocket(
   request: Request,
   env: Env,

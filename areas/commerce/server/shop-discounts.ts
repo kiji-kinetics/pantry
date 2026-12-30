@@ -10,11 +10,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * The shop's discounts (Plan 190 phase 3). The Discounts page and the Portal
- * chat agent run these commands, so the two cannot differ. Commerce owns the
- * rule, the uses and the refusals.
- */
 type ShopDiscountContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
@@ -24,18 +19,11 @@ export type ShopDiscountChange<Refusal extends string> =
   | Readonly<{ ok: true; discountId: string }>
   | Readonly<{
       ok: false;
-      code:
-        | Refusal
-        /** Commerce did not answer a read: nothing changed. */
-        | "commerce_unavailable"
-        /** Commerce did not answer the write: it possibly happened. */
-        | "commerce_unconfirmed";
+      code: Refusal | "commerce_unavailable" | "commerce_unconfirmed";
     }>;
 
-/** Built-in commerce sells in yen; a fixed amount is in that currency. */
 const CURRENCY = "JPY";
 
-/** The newest first. Null: Commerce gave no answer. */
 export async function readShopDiscounts(
   context: ShopDiscountContext,
   now: number,
@@ -57,9 +45,6 @@ export async function createShopDiscount(
   idempotencyKey: string,
   now: number,
 ): Promise<ShopDiscountChange<"discount_code_taken" | "discount_invalid">> {
-  // The key names the discount, so a repeated request makes no second one. A
-  // discount "from now" has a new start in each request, so the engine can
-  // call the repeat a conflict: the stored discount then says what it is.
   const discountId = `discount_${(await sha256Hex(idempotencyKey)).slice(0, 32)}`;
   const created = await context.client.createDiscount({
     merchantId: context.merchantId,
@@ -107,7 +92,6 @@ export async function createShopDiscount(
   };
 }
 
-/** Whether a discount of the shop is what the draft asks for. */
 function holds(stored: ShopDiscount, draft: ShopDiscountDraft): boolean {
   const { discountId, revision, state, redeemed, startsAt, ...fields } = stored;
   return (
@@ -118,7 +102,6 @@ function holds(stored: ShopDiscount, draft: ShopDiscountDraft): boolean {
   );
 }
 
-/** A discount that is off already stays off, so a repeat is no failure. */
 export async function turnOffShopDiscount(
   context: ShopDiscountContext,
   discountId: string,

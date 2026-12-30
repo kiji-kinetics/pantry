@@ -1,8 +1,3 @@
-// A supplier's qualified-invoice registration number (the "T-number", Plan
-// 110 phase 3). The Supplier Directory of the commerce engine stores it on
-// the supplier's entry. The operation `supplier.invoice_registration_set`
-// sets it for the Suppliers page and for the agent (FND-12), and the Books
-// read it for a supplier bill.
 import type { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import {
   SUPPLIER_DIRECTORY_LIST_ID,
@@ -28,20 +23,17 @@ import {
   type PurchasingListEntry,
 } from "./purchasing-lists";
 
-/** A supplier as a bill names it: its id, its name and its T-number. */
 export type SupplierInvoiceIdentity = Readonly<{
   supplierId: string;
   displayName: string;
   invoiceRegistrationNumber: string | null;
 }>;
 
-/** The bindings that a read of the Supplier Directory needs. */
 type SupplierDirectoryEnv = Pick<
   Env,
   "COMMERCE" | "COMMERCE_BASE_URL" | "COMMERCE_SERVICE_TOKEN"
 >;
 
-/** Why a client could not read the directory. */
 type DirectoryReadError = "commerce_unavailable" | "purchasing_inactive";
 
 export type SupplierDirectoryReadError =
@@ -52,10 +44,6 @@ type SupplierDirectoryClient = Pick<
   "publishedResourceMetadata" | "publishPurchasingPreset" | "query"
 >;
 
-/**
- * Each supplier of the shop's directory with its T-number, for a supplier
- * picker. The caller checks that the person may read the suppliers.
- */
 export async function readSupplierInvoiceIdentities(
   input: Readonly<{
     env: SupplierDirectoryEnv;
@@ -82,10 +70,6 @@ export async function readSupplierInvoiceIdentities(
   );
 }
 
-/**
- * Each supplier of the directory as this client reads it. It writes nothing:
- * the card of a supplier change shows the values of today from it.
- */
 export async function readDirectorySuppliers(
   client: SupplierDirectoryClient,
   organisationId: string,
@@ -105,7 +89,6 @@ export async function readDirectorySuppliers(
   };
 }
 
-/** One supplier of the shop's directory with its T-number. */
 export async function readSupplierInvoiceIdentity(
   input: Readonly<{
     env: SupplierDirectoryEnv;
@@ -134,9 +117,7 @@ export type SupplierInvoiceRegistrationError =
       code:
         | "supplier_not_found"
         | "purchasing_inactive"
-        /** A read failed before the change: nothing changed. */
         | "commerce_unavailable"
-        /** The engine did not answer the change: nobody knows if it applied. */
         | "commerce_unconfirmed";
       detail?: never;
     }>
@@ -145,25 +126,15 @@ export type SupplierInvoiceRegistrationError =
 export type SupplierInvoiceRegistration = Readonly<{
   supplierId: string;
   invoiceRegistrationNumber: string | null;
-  /** The number that the directory held before. */
   replaced: string | null;
-  /** False when the directory already held this number. */
   changed: boolean;
 }>;
 
 const SAVE_ATTEMPT_LIMIT = 3;
 
-/** The words of a refused T-number, for a person and for the agent. */
 export const INVOICE_REGISTRATION_NUMBER_DETAIL =
   "An invoice registration number is T and 13 digits, such as T1234567890123";
 
-/**
- * Sets or clears a supplier's T-number. `invoiceRegistrationNumber` is the
- * plain form of `normalizeInvoiceRegistrationNumber`, or null. A shop with the
- * first Supplier Directory gets the current one first. The same number again
- * writes nothing. The caller asks for the read of the engine's feed after a
- * change.
- */
 export async function setSupplierInvoiceRegistration(
   input: Readonly<{
     client: SupplierDirectoryClient &
@@ -242,8 +213,6 @@ export async function setSupplierInvoiceRegistration(
     }
     if (!response.ok) return failure("commerce_unconfirmed");
     if (response.value.status === "rejected") {
-      // A sale or another edit moved the shop between the read and the
-      // patch: read again.
       if (response.value.error.code === "revision_conflict") continue;
       return {
         ok: false,
@@ -255,7 +224,6 @@ export async function setSupplierInvoiceRegistration(
   return failure("commerce_unavailable");
 }
 
-/** The supplier ids and names of the directory, and their T-numbers. */
 async function readSupplierDirectory(
   client: SupplierDirectoryClient,
   organisationId: string,
@@ -266,7 +234,6 @@ async function readSupplierDirectory(
     organisationId,
     merchantId,
     listId: SUPPLIER_DIRECTORY_LIST_ID,
-    // A read of the first directory finds no T-number, and writes nothing.
     minimumRevision: 1,
     missing: "refuse",
   });
@@ -300,10 +267,6 @@ function supplierInvoiceIdentity(
   };
 }
 
-/**
- * The T-number of a directory entry. The plain form is the only stored form;
- * a value that another path wrote in another form reads as no number.
- */
 function storedNumber(entry: PurchasingListEntry): string | null {
   const stored = normalizeInvoiceRegistrationNumber(
     listEntryText(
@@ -325,7 +288,6 @@ function isSupplierEntry(
   );
 }
 
-/** The attribute value of a T-number, or none for no number. */
 export function invoiceRegistrationValue(
   invoiceRegistrationNumber: string | null,
 ): readonly ListEntryAttributeValue[] {

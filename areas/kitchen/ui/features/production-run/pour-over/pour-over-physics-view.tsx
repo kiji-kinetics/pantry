@@ -173,7 +173,6 @@ function cameras(
   ];
 }
 
-/** Accepted station samples only: it has no reference to the execution worker. */
 export function PourOverPhysicsView(props: Props): React.ReactNode {
   const { sample, setup } = props;
   const m = useMessages(MESSAGES);

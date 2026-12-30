@@ -1,11 +1,3 @@
-/**
- * Plan 84 Journey J2, recipes in the engine workspace: a recipe with no fixed
- * animation is also editable. Pour-over runs its draft on a real cell, and the
- * bakery shift opens one workflow at a time because it has many steps.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-workflow-engine-edit-browser.js \
- *   --url http://127.0.0.1:3184/factory-acceptance.html --output <directory> --timeout 600000
- */
 async function verifyWorkflowEngineEditBrowser(page) {
   const fixture = new URL(page.url()).href;
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -33,7 +25,6 @@ async function verifyWorkflowEngineEditBrowser(page) {
       .waitFor({ timeout: 120000 });
   }
 
-  // Pour-over: edit, run on the real cell, and compare.
   await page.goto(fixture);
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await page
@@ -63,7 +54,6 @@ async function verifyWorkflowEngineEditBrowser(page) {
   await drawer().getByRole("button", { name: "Close step details" }).click();
   if ((await step("new-wait").getAttribute("data-change")) !== "Added")
     fail("no Added badge", "new-wait");
-  // The first step's next step now waits for the new one, so the end moves.
   const next = keys[1];
   if (next !== undefined) {
     await step(next).click();
@@ -98,7 +88,6 @@ async function verifyWorkflowEngineEditBrowser(page) {
     fail("the draft ran no more steps", report.pourOver);
   await page.screenshot({ path: "workflow-engine-pour-over.png" });
 
-  // The shift: many steps, so it opens on one workflow, and any can show.
   await page.goto(fixture);
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await page
@@ -119,7 +108,6 @@ async function verifyWorkflowEngineEditBrowser(page) {
   );
   const options = (await selectItems(page, filter)).map((item) => item.value);
   if (options.length < 3) fail("too few workflows", options);
-  // A large recipe opens with one node for each workflow, and a click opens one.
   const overview = page.locator("[data-graph-workflow]");
   const opening = await overview.count();
   if (opening !== options.length - 2)

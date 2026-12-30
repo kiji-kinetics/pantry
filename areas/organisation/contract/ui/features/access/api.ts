@@ -27,17 +27,11 @@ import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { parseCaseContextCollectionMetadataResponse } from "@kiji-kinetics/control-api";
 
-/**
- * The fixed messages of the Access transport. The transport has no language,
- * so it writes the English message; `accessTransportText` gives a page the
- * message in its own language.
- */
 export const ACCESS_TRANSPORT_MESSAGES = defineMessages({
   en: {
     requestFailed: "Access control request failed. Try again.",
     unexpected:
       "Access control request failed unexpectedly. Refresh the page and try again.",
-    /** The answer of a page with no Access backend (`UNAVAILABLE_ACCESS`). */
     preview: "Access is not available in this preview.",
   },
   ja: {
@@ -49,10 +43,6 @@ export const ACCESS_TRANSPORT_MESSAGES = defineMessages({
   },
 });
 
-/**
- * A network or internal message of the transport in `language`. Any other
- * message, such as the server's own words, stays as it is.
- */
 export function accessTransportText(
   message: string,
   language: Language,
@@ -129,10 +119,6 @@ async function readCaseScreenObservations(
   );
 }
 
-/**
- * The decision on one related Case: the operation `related_case.review`
- * (FND-12). The transport keeps one key for one press, as for each change.
- */
 async function reviewCaseContextCollection(
   mutate: ControlMutation,
   organisationId: string,

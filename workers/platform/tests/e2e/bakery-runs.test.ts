@@ -130,8 +130,6 @@ async function sharedRuns(): Promise<void> {
         Date.now(),
       ),
   ]);
-  // The foreign Organisation stays native: it only answers cross-Organisation
-  // reads, which are refused either way.
   const path = `/v1/control/organisations/${organisation}/bakery/runs`;
   const body = {
     name: "冷たいトレー",
@@ -143,7 +141,6 @@ async function sharedRuns(): Promise<void> {
       presentation: { workcell: { x: 134, y: 284 } },
     },
   };
-  // Storage owns file integrity; semantic validation still occurs on portal open.
   const saved = await send(path, owner.session, body);
   expect(saved.status).toBe(201);
   const result = await saved.json<{ snapshot: unknown }>();
@@ -407,7 +404,6 @@ async function sharedPersistentRun(
     outcome: "reject",
     note: "Synthetic inspection after shared reopen.",
   });
-  // Continuing creates another execution. The shared immutable copy remains held.
   const unchanged = await openInlinePersistentRun(
     organisationId,
     prepared.id,
@@ -482,8 +478,6 @@ function hexByte(byte: number): string {
   return byte.toString(16).padStart(2, "0");
 }
 
-// A one-tray rehearsal of the cold oven cycle with its recorded result, and
-// the same tray with its results cleared.
 async function ovenCycleRehearsals(): Promise<
   Readonly<{ recorded: ProductionWorkcells; pending: ProductionWorkcells }>
 > {
@@ -734,8 +728,6 @@ async function chatRehearsalSave(): Promise<void> {
     )
     .bind(organisation, otherAdmin.identity.userId)
     .run();
-  // Deliver first, then revoke: a cached browser effect must not settle or
-  // grant a save after its creator loses workspace access.
   await fixtureDatabase()
     .prepare(
       "UPDATE bakery_surface_effect_delivery SET state_kind = 'dispatching', receipt_json = NULL WHERE effect_id = ?",
@@ -886,7 +878,6 @@ async function chatRehearsalSave(): Promise<void> {
   );
   expect(reopened.plan.fingerprint).toBe(rehearsals.pending.fingerprint);
 
-  // A previous conversation's unreadable receipt must not block this save's timeline.
   const historicalEffectId = `historical_${effectId}`;
   await fixtureDatabase()
     .prepare(
@@ -954,10 +945,6 @@ async function chatRehearsalSave(): Promise<void> {
     }),
   ).rejects.toThrow("surface_effect_timeline_invalid");
 
-  // A month later, the daily pass of the Organisation deletes the page
-  // effects that no save names, with their timeline events. The saved run
-  // keeps its effect, the chat still shows its tool call, and a newer effect
-  // stays.
   const month = 31 * 24 * 60 * 60 * 1_000;
   await fixtureDatabase().batch([
     fixtureDatabase()
@@ -1206,7 +1193,6 @@ async function scenarioApprovalJourney(): Promise<void> {
     try {
       journey.loseSaveResponse = true;
       expect((await journey.save(payload)).kind).toBe("outcome-unknown");
-      // Model interruption after Commerce commits and before the Actor's result settles.
       await fixtureDatabase()
         .prepare(
           "UPDATE bakery_agent_scenario_save SET state_kind = 'approved', result_json = NULL WHERE effect_id = ?",
@@ -1452,12 +1438,6 @@ it(
   sixTrayOvenJourney,
 );
 
-/**
- * The settings take an oven of up to six trays. A shop records its oven as six
- * trays on the sample procedure's equipment, through the commerce engine as
- * any record edit goes. The Kitchen then reads the procedure with six oven
- * trays, and the owner saves a shift scenario at that capacity.
- */
 async function sixTrayOvenJourney(): Promise<void> {
   const owner = await client("bakery-six-tray-oven");
   const organisation = await workspace(owner, "Six tray oven");
@@ -1526,7 +1506,6 @@ async function sixTrayOvenJourney(): Promise<void> {
   );
   expect(patched.ok && patched.value.status).toBe("accepted");
 
-  // The Kitchen reads the procedure with the six-tray oven.
   const source = await readBakeryProcedure(
     readBakeryGraph.bind(null, entityPlane, merchantId),
     customEntityRef("bakery_procedure", FINANCIER_SAMPLE_ID),
@@ -1535,7 +1514,6 @@ async function sixTrayOvenJourney(): Promise<void> {
   if (source.kind !== "ready") throw new Error(source.message);
   expect(source.procedure.settings.ovenTrays).toBe(6);
 
-  // The owner saves a shift scenario at that capacity.
   const scenario = parseScenarioCopy({
     id: "scenario-six-tray-oven",
     name: "Six tray oven",

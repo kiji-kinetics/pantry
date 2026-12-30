@@ -4,11 +4,9 @@ import { DAY, iso } from "./clock";
 import { localText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
-/* The checkout profile of the demo shop. The commerce preview shows it too. */
 export const CHECKOUT_DIGEST =
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-/** A checkout for pickup and delivery in Japan, with cards and konbini. */
 export function checkoutConfiguration(
   shop: Readonly<{ name: string; support: string; cardBinding: string }>,
 ): CheckoutProfileConfiguration {
@@ -62,7 +60,6 @@ export function checkoutConfiguration(
   };
 }
 
-/** The one published checkout of the demo shop's storefront. */
 export function checkoutProfiles(): object {
   const published = { by: DEMO_PERSON.userId, at: iso(Date.now() - 40 * DAY) };
   return {

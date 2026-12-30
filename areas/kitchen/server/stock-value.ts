@@ -1,11 +1,3 @@
-// The stock of a month end for the books (Plan 110 phase 3, "Stock"). The
-// quantity of each item at the instant comes from the stock movements,
-// replayed back from the stock now: the stock on hand less each movement
-// after the instant. The unit cost is the last purchase cost (最終仕入原価法):
-// the newest invoiced lot of the item that arrived before the instant, else
-// the standing pack price; a finished good takes its recipe cost. The rates
-// are those of the waste list (`stock-costs.ts`). The Worker wires this read
-// to the Books port. It writes nothing.
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -20,24 +12,17 @@ import {
   type StockRates,
 } from "./stock-costs";
 
-/** The account group of an item: 原材料, 製品, or 貯蔵品 for supplies. */
 type StockKind = "ingredient" | "finished" | "supplies";
 
-/** One item of the stock at a month end: a row of the stock list. */
 type KitchenStockRow = Readonly<{
   itemId: string;
   itemName: string;
   kind: StockKind;
-  /** The quantity at the instant, in the base unit of the item. */
   quantity: number;
-  /** The base unit code of the item ("gram", "milliliter", "each"). */
   unit: string;
-  /** The cost of one base unit in minor units, or null when unknown. */
   unitCostMinor: number | null;
-  /** The quantity at the unit cost, in whole minor units; 0 with no cost. */
   valueMinor: number;
   costBasis: StockCostBasis | null;
-  /** The last stock count of the item before the instant, ISO 8601, or null. */
   lastCountedAt: string | null;
 }>;
 
@@ -51,7 +36,6 @@ const KINDS: Readonly<Record<SupplyCostItem["category"], StockKind>> = {
   operating_supply: "supplies",
 };
 
-/** The precision of a quantity and of a unit cost in the list. */
 const DECIMALS = 10_000;
 
 export async function readKitchenStockValue(
@@ -59,7 +43,6 @@ export async function readKitchenStockValue(
     env: Env;
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    /** The month end: an ISO 8601 instant in UTC. */
     at: string;
   }>,
 ): Promise<Result<readonly KitchenStockRow[], "commerce_unavailable">> {
@@ -71,7 +54,6 @@ export async function readKitchenStockValue(
   if (!read.ok) {
     return read;
   }
-  // A shop with no merchant has no stock.
   if (read.value === null) {
     return { ok: true, value: [] };
   }
@@ -90,8 +72,6 @@ export async function readKitchenStockValue(
       add(item.id, inBaseUnit(onHand(position), item));
     }
   }
-  // One pass over the movements: each one after the instant goes back out of
-  // the stock now; a count before it is the item's last count.
   for (const movement of snapshot.movements) {
     const item = items.get(movement.inventoryItemId);
     const ms = Date.parse(movement.occurredAt);
@@ -123,8 +103,6 @@ export async function readKitchenStockValue(
     if (item === undefined || quantity <= 0) {
       continue;
     }
-    // The last purchase cost: the newest invoiced lot that arrived before
-    // the instant, else the standing or the recipe rate.
     const rate = purchased.get(itemId) ?? rates.items.get(itemId) ?? null;
     const unitCostMinor =
       rate === null
@@ -157,14 +135,12 @@ export async function readKitchenStockValue(
   };
 }
 
-/** The stock on hand of a position; a position with no count gives its available. */
 function onHand(position: Position) {
   return position.balance.kind === "accounted"
     ? position.balance.onHand
     : position.balance.available;
 }
 
-/** The newest invoiced lot of each item that arrived before the instant. */
 function newestLots(
   rates: StockRates,
   atMs: number,

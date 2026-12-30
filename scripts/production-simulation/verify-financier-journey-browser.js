@@ -1,5 +1,3 @@
-// The browser compiles the existing recipe and executes it through the Portal's
-// retained worker. No main-simulator host conversion is implied by this journey.
 async function verifyFinancierJourneyBrowser(page) {
   await page.waitForFunction(financierPreviewReady);
   const bundle = await page.evaluate(financierEvidenceBundle);
@@ -81,8 +79,6 @@ async function financierPreparationBrowserCase({
   const saves = [];
   let saved = null;
   let bundle = initialBundle;
-  // These boundaries fall inside browning, mixing, cleaning and return handling.
-  // Each leg gets a new worker, including the final blocked/completed reopen.
   for (const [leg, stop] of [61, 431, 581, 671, 3600, 3600].entries()) {
     const opened =
       await window.productionRunPreview.openExecutionWorker(bundle);

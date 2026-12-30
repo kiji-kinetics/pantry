@@ -158,7 +158,6 @@ function renderCaretMark(colors: Colors, mark: CaretMark): React.ReactNode {
   );
 }
 
-/** The module's one colour rule: two people in a room differ (Plan 111). */
 function colorStyle(
   colors: Colors,
   participant: DraftPresenceView,
@@ -351,5 +350,4 @@ function refreshClock(setNow: React.Dispatch<React.SetStateAction<number>>): voi
 }
 
 function noCleanup(): void {
-  // The textarea may not be mounted when the effect first runs.
 }

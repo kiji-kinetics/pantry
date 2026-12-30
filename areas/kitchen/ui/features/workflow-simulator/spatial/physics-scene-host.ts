@@ -58,7 +58,6 @@ export type PhysicsSceneLife = StrictUnion<
     }>
 >;
 
-/** Owns one presentation generation and a persistent floor plan for one mounted view. */
 export class PhysicsSceneHost {
   private controls: HTMLDivElement | null = null;
   get layoutControls(): HTMLDivElement {
@@ -228,7 +227,6 @@ export class PhysicsSceneHost {
     }
   }
 
-  /** Frames equipment in the floor plan; see FloorPlan.frame. */
   framePlan(ids: readonly string[]): void {
     this.plan?.frame(ids);
   }

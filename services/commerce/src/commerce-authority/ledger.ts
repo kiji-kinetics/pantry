@@ -1,7 +1,3 @@
-// The commit port of the commerce core. A command plans its change against
-// one merchant revision; the ledger signs the delivery and the receipt,
-// writes the change, moves the merchant revision and records both in one
-// transaction. Every core aggregate and every extension commits through it.
 import { type CheckoutCommand } from "./checkout-commands.ts";
 import { type PlaceCommerceStoredValueCheckoutV1 } from "./checkout-payment-planning.ts";
 import { type OpenCommerceOrderBalanceInternalV1 } from "./order-edits.ts";
@@ -74,7 +70,6 @@ export type MerchantRow = Readonly<{
   revision: number;
 }>;
 
-/** Every command that the core commits. */
 type MutationCommand =
   | BuiltInPluginCommand
   | AdjustCommerceOfferPriceV1
@@ -120,33 +115,20 @@ type MutationCommand =
   | RecordCommerceCounterManualCashRefundV1
   | RecordCommerceProviderRefundV1;
 
-/** A command that carries its own idempotency key. */
 type CommittedCommand = MutationCommand & Readonly<{ idempotencyKey: string }>;
 
-/** One planned change of one merchant, as the ledger commits it. */
 export type CommerceMutation = Readonly<
   {
     merchant: MerchantRow;
     committedAt: string;
     commandKind: CommerceMutationReceiptV1["commandKind"];
-    /** The effect name of the receipt's effect id, when it is not the command kind. */
     effectName?: string;
     resource: CommerceMutationReceiptV1["resource"];
     observations: readonly CommerceAggregateObservationV1[];
-    /**
-     * False while a refund stays processing or indeterminate: the command may
-     * be retried, so no receipt answers it yet.
-     */
     recordReceipt?: boolean;
-    /**
-     * The aggregate rows, written inside the commit transaction. A refusal
-     * found under the transaction's read ends the commit with no change.
-     */
     write: (database: CommerceDatabase) => CommerceMutationErrorV1 | void;
   } & (
     | Readonly<{ command: CommittedCommand; providerDeliveryId?: undefined }>
-    // A provider event has no action nonce: its delivery id keys the
-    // receipt and the effect.
     | Readonly<{
         command: ObserveCommercePaymentDisputeV1;
         providerDeliveryId: string;
@@ -154,10 +136,6 @@ export type CommerceMutation = Readonly<
   )
 >;
 
-/**
- * A change that holds a merchant revision and a delivery before an outside
- * effect, with no receipt yet: the receipt comes with the resolution.
- */
 export type CommerceReservation = Readonly<{
   command: CommittedCommand;
   merchant: MerchantRow;
@@ -175,7 +153,6 @@ type StoredCommandRow = Readonly<{
 export class CommerceLedger {
   readonly #database: CommerceDatabase;
   readonly #signer: CommerceSigner;
-  /** What every command authority takes from the ledger. */
   readonly commandPorts: MerchantCommandPorts<MutationCommand>;
 
   constructor(database: CommerceDatabase, signer: CommerceSigner) {
@@ -194,7 +171,6 @@ export class CommerceLedger {
     const { command, merchant, committedAt } = mutation;
     const key = receiptKey(mutation);
     const merchantRevision = merchant.revision + 1;
-    // The request that committed it, when one did (Plan 80 step 3).
     const actor = commandActor.getStore();
     const delivery = signDelivery(
       buildDeliveryBase({
@@ -226,8 +202,6 @@ export class CommerceLedger {
     try {
       return this.#database.transaction(() => {
         const refused = mutation.write(this.#database);
-        // Throwing rolls back every row that the write wrote before it
-        // refused.
         if (refused !== undefined) throw new RefusedWrite(refused);
         this.commitMerchantRevision(
           command.merchantId,
@@ -306,10 +280,6 @@ export class CommerceLedger {
     };
   }
 
-  /**
-   * The result stored under a key, whatever the command: a retry keeps its
-   * key while the record it read moved on.
-   */
   readReceiptOfKey(
     merchantId: string,
     idempotencyKey: string,
@@ -325,7 +295,6 @@ export class CommerceLedger {
       : { outcome: "replayed", receipt: parseStoredReceipt(row.receiptJson) };
   }
 
-  /** Moves the merchant revision; the caller holds the transaction. */
   commitMerchantRevision(
     merchantId: string,
     merchant: MerchantRow,
@@ -408,7 +377,6 @@ function buildDeliveryBase(
   };
 }
 
-/** What the ledger signs now (Plan 80 step 2); stored version 1 stays. */
 type DeliveryV2 = Extract<
   CommerceDeliveryV1,
   { schemaVersion: "commerce.commerce-delivery.v2" }
@@ -459,7 +427,6 @@ export function rejected(
   return { outcome: "rejected", error };
 }
 
-/** Carries a write's refusal out of the commit transaction, which rolls back. */
 class RefusedWrite extends Error {
   readonly refusal: CommerceMutationErrorV1;
 
@@ -520,8 +487,6 @@ export function commandDigest(command: MutationCommand): string {
         ...(command.pickupAt === undefined
           ? {}
           : { pickupAt: command.pickupAt }),
-        // Only a command with a gift names it, so that the digest of every
-        // other command stays as it was.
         ...(command.orderDetails === undefined
           ? {}
           : { orderDetails: command.orderDetails }),
@@ -551,8 +516,6 @@ export function commandDigest(command: MutationCommand): string {
         ...(command.marketId === undefined
           ? {}
           : { marketId: command.marketId }),
-        // Only a command with a delivery date or a gift names it, so that the
-        // digest of every other command stays as it was.
         ...(command.delivery === undefined
           ? {}
           : { delivery: command.delivery }),
@@ -565,12 +528,6 @@ export function commandDigest(command: MutationCommand): string {
   return digestOfCommand(command);
 }
 
-/**
- * The digest that tells a replay from a new command under the same
- * idempotency key: the command without the time of the request, which the
- * server's clock gives (Plan 80 step 1), in canonical JSON, so that the
- * order of the fields does not matter.
- */
 export function digestOfCommand(command: Readonly<object>): string {
   const fields: Record<string, unknown> = { ...command };
   delete fields.requestedAt;

@@ -19,7 +19,6 @@ type ScreenCommand = Readonly<{
   browserContext?: BakeryBrowserContext;
 }>;
 
-/** Sends a chat command with the page on the screen, when the chip says so. */
 export async function sendChat(
   organisationId: string,
   command: ChatCommand,
@@ -32,17 +31,6 @@ export async function sendChat(
   );
 }
 
-/**
- * A message carries the mark of the page on the screen: where the person is,
- * and no content (Plan 200). The composer chip decides. On Kitchen the mark
- * also carries the Kitchen's `state`, which the server checks for the Kitchen
- * commands and which no prompt holds, unless a Kitchen page with its own
- * commands, the Pie Pastry Bench, covers the workspace: the server makes the
- * commands of a state from the workspace, so the message carries that page as
- * it is, and its commands go to that page. With the chip off on the Kitchen,
- * the message also keeps the Kitchen's browser tools out, as the Kitchen
- * switch did before.
- */
 async function withScreenObservation<T extends ScreenCommand>(
   organisationId: string,
   command: T,
@@ -53,9 +41,7 @@ async function withScreenObservation<T extends ScreenCommand>(
     command.kind !== "next"
   )
     return command;
-  // A send ends the person's choice.
   const decision = takeScreenChipDecision();
-  // A Jev hint or question that the person saw records what they did.
   if (command.conversationId !== undefined)
     settleScreenSuggestion(command.conversationId, decision.attached);
   if (!decision.attached)
@@ -95,7 +81,6 @@ async function withKitchenState(
   browser: BakeryBrowserContext | undefined,
 ): Promise<SurfaceObservationV2> {
   const surface = bakerySurfaceForOrganisation(organisationId);
-  // The Kitchen is still loading: the message carries the page alone.
   if (surface === null) return observation;
   let context;
   try {

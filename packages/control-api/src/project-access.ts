@@ -88,7 +88,6 @@ export function parseProjectAccess(raw: unknown): ProjectAccess | null {
   return null;
 }
 
-// This role check follows authenticated organisation and project membership resolution.
 export function projectRoleAllows(
   role: ProjectRole,
   permission: ProjectPermission,

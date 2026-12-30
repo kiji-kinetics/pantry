@@ -71,7 +71,6 @@ type CommerceListsOptions = Readonly<{
   database: CommerceDatabase;
   now: () => string;
   settlement: EntityPlaneSettlement;
-  /** The purchasing plugin's check of a purchase request patch. */
   checkPurchaseRequestPatch?: PurchaseRequestPatchCheck;
 }>;
 
@@ -371,7 +370,6 @@ export class CommerceLists {
       );
       if (invalid !== undefined) return rejected(invalid);
     }
-    // A purchase request's status moves only through its machine.
     if (
       entry.listId === "replenishment_queue" &&
       this.#checkPurchaseRequestPatch !== undefined
@@ -401,8 +399,6 @@ export class CommerceLists {
         nextMerchantRevision(previousRevision),
       ),
       () => {
-        // The patch replaces each value and checks it against the list's
-        // current revision, so the entry moves to that revision.
         const result = this.#database
           .prepare(
             `UPDATE commerce_list_entry SET revision = ?, list_revision = ?, updated_at = ?, updated_at_ms = ?
@@ -507,8 +503,6 @@ export class CommerceLists {
     return { ...row, entityTypeId: parseStoredEntityTypeId(row.entityTypeId) };
   }
 
-  // The active entry that a patch or a removal names, at the revision that
-  // the command names twice.
   #targetEntry(
     merchantId: string,
     target:

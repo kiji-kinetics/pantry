@@ -19,24 +19,12 @@ import {
 } from "./index.ts";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 
-/**
- * The elements of a new board (Plan 40B): a heading, one section list for
- * each menu section, a featured item and the order QR code, placed in a
- * fixed layout's frames or on the free canvas of its screen shape. A pickup
- * layout gets the two lists of order codes instead of a menu.
- *
- * A section takes room by its number of items. The renderer then sets the
- * lists in the largest text that fits their boxes (`board-fit.ts`).
- */
 export function templateElements(
   title: string,
   layout: MenuBoardLayout,
   menu: MenuDraftSnapshot,
   start: MenuBoardStart = "template",
 ): MenuBoardElement[] {
-  // The start screen (Plan 40B): a blank canvas has no element, a designed
-  // menu shows a band of photos for each section, and a designed pickup
-  // board shows the order codes on the canvas.
   if (start === "blank") return [];
   if (start !== "template")
     return designElements(title, layout, menu, start)
@@ -69,10 +57,6 @@ function designElements(
   }
 }
 
-/**
- * A section in the item row of the board keeps no row of its own, so that a
- * change of the board's row reaches it.
- */
 function withBoardRow(boardRow: MenuBoardItemRow, element: MenuBoardElement): MenuBoardElement {
   if (element.kind !== "section" || element.row !== boardRow) return element;
   const { row: _row, ...section } = element;
@@ -92,7 +76,6 @@ function frameElements(
   const last: MenuBoardFramePlacement["frameId"] = portrait
     ? "footer"
     : (columns.at(-1) ?? "column_1");
-  // The last column of a TV holds the featured item, until the menu needs it.
   const side = columns.length > 1 && !fillsColumns(menu, columns.length - 1);
   const lists = side ? columns.slice(0, -1) : columns;
   const foot = side || portrait ? 0 : QR_HEIGHT + GAP;
@@ -113,28 +96,19 @@ function frameElements(
   return elements;
 }
 
-/** About the height of a column in a fixed layout, to weigh the QR code. */
 const FRAME_LIST_HEIGHT = 640;
-/** A longer list in one column of a TV has a text that is small from afar. */
 const COLUMN_ITEMS = 14;
 
-/** Whether the menu is too long for `count` columns, so that it needs the side column too. */
 function fillsColumns(menu: MenuDraftSnapshot, count: number): boolean {
   return menu.items.length > COLUMN_ITEMS * count;
 }
 
 type SectionRows = Readonly<{ id: string; rows: number }>;
 
-/** The height of a section's name, as a number of items of its list. */
 function nameRows(row: MenuBoardItemRow | undefined): number {
   return row === "compact" ? 2.3 : row === "thumbnail" ? 1.2 : 1;
 }
 
-/**
- * The menu's sections in up to `count` columns, in their order, so that the
- * columns take about the same number of rows. `foot` is the height that the
- * last column keeps free at its end.
- */
 function sectionColumns(
   menu: MenuDraftSnapshot,
   count: number,
@@ -150,7 +124,6 @@ function sectionColumns(
   const total = columnRows(rows);
   const used = Math.max(1, Math.min(count, foot > 0 ? rows.length + 1 : rows.length));
   const free = Math.max(1, used * height - foot);
-  // The foot counts as one more section at the end, which is then left out.
   const end = foot > 0 ? [{ id: "", rows: (total * foot) / free }] : [];
   return splitInOrder([...rows, ...end], used).map((column) => column.filter((section) => section.id !== ""));
 }
@@ -163,18 +136,9 @@ function itemCount(menu: MenuDraftSnapshot, sectionId: string): number {
   return menu.items.filter((item) => item.placement.sectionId === sectionId).length;
 }
 
-/** An item of a list needs about this height in a text that reads well from afar. */
 const ITEM_HEIGHT = 40;
-/** A narrower column breaks the names of the items. */
 const COLUMN_WIDTH = 290;
 
-/**
- * The sections in columns inside `box`, each with a height that follows its
- * number of items, so that a long section gets more room. A long menu takes
- * more than `count` columns, while each stays wide enough for a name. If it
- * is still too long for photos, its price list has none. `foot` is the box
- * that stays free under the last column.
- */
 function columnElements(
   menu: MenuDraftSnapshot,
   box: MenuBox,
@@ -218,18 +182,9 @@ function tooLong(columns: readonly (readonly SectionRows[])[], height: number): 
 
 const MARGIN = 48;
 const GAP = 32;
-/** A portrait board sets the heading's detail under its title. */
 const HEADING_HEIGHT = { landscape: 120, tablet: 120, portrait: 160 } as const;
 const QR_HEIGHT = 200;
 
-/**
- * The same elements on a free canvas: the heading across the top, the
- * sections in columns, and a side column with the featured item and the QR
- * code. A long menu takes the side column too, and keeps the QR code at its
- * foot. A portrait board has the QR code at the foot, and sets a long menu
- * in two columns. The constraints keep the heading across the top and the
- * QR code in its corner when the board plays on another screen shape.
- */
 function canvasElements(
   title: string,
   layout: MenuBoardLayout,
@@ -302,20 +257,11 @@ function canvasElements(
   return elements;
 }
 
-/** The height of the QR code's card. */
 const PHOTO_HEADER_HEIGHT = 170;
 const PHOTO_QR_WIDTH = 420;
 
-/** A box on the canvas that a designed menu fills with its sections. */
 type MenuBox = Readonly<{ x: number; y: number; width: number; height: number }>;
 
-/**
- * The frame of a designed menu: a quiet heading with the order QR code
- * beside it, at the top right. A portrait board has a square QR code there,
- * so that the menu keeps the whole height below the heading. It gives the
- * box that the menu's sections fill. The QR code is placed last, after the
- * sections.
- */
 function designFrame(
   title: string,
   layout: MenuBoardLayout,
@@ -348,20 +294,10 @@ function designFrame(
   };
 }
 
-/** A smaller photo does not show the product: a long menu becomes a list. */
 const PHOTO_LEAST = { width: 96, height: 72 } as const;
-/** The gap between two shelves of photos. */
 const SHELF_GAP = 24;
-/** The most cells of photos across a board. */
 const SHELF_CELLS = 14;
 
-/**
- * A designed menu in photos: one band for each menu section, where each item
- * shows its photo (the item row of the design). The bands stand on shelves,
- * in menu order. Short sections share a shelf, and a long section takes more
- * than one row of photos. A menu with too many items for photos becomes a
- * price list in the colours of the design.
- */
 function photoCanvasElements(
   title: string,
   layout: MenuBoardLayout,
@@ -378,7 +314,6 @@ function photoCanvasElements(
   ];
 }
 
-/** The sections as bands of photos in `box`, or null when the photos get too small. */
 function bandElements(
   menu: MenuDraftSnapshot,
   sections: MenuDraftSnapshot["sections"],
@@ -392,7 +327,6 @@ function bandElements(
     for (const shelves of [counts.map((_count, index) => [index]), shelvesOf(counts, cells)]) {
       const rects = shelfRects(box, counts, shelves, cells);
       const grid = menuBoardBandGrid(row, rects.map((rect, index) => ({ ...rect, items: counts[index] ?? 1 })));
-      // A shelf for each section reads best, so sharing must be clearly better.
       const score = grid.score * (shelves.length === counts.length ? 1.2 : 1);
       if (best === null || score > best.score) best = { rects, score, photo: grid.photo };
     }
@@ -406,7 +340,6 @@ function bandElements(
     ));
 }
 
-/** The rows of photos that the sections of one shelf need, side by side in `cells` cells. */
 function shelfRows(counts: readonly number[], cells: number): number {
   let rows = 1;
   while (rows < Math.max(...counts) && shelfCells(counts, rows) > cells) rows++;
@@ -417,10 +350,6 @@ function shelfCells(counts: readonly number[], rows: number): number {
   return counts.reduce((sum, count) => sum + Math.ceil(count / rows), 0);
 }
 
-/**
- * The sections on shelves of `cells` cells, in their order, with the fewest
- * rows of photos. Each shelf also costs the height of the sections' names.
- */
 function shelvesOf(counts: readonly number[], cells: number): number[][] {
   const nameRows = 0.4;
   const best: Readonly<{ rows: number; shelves: number[][] }>[] = [{ rows: 0, shelves: [] }];
@@ -436,7 +365,6 @@ function shelvesOf(counts: readonly number[], cells: number): number[][] {
   return best[counts.length]?.shelves ?? [];
 }
 
-/** The box of each section: whole cells of one grid across the board. */
 function shelfRects(
   box: MenuBox,
   counts: readonly number[],
@@ -460,7 +388,6 @@ function shelfRects(
     shelf.forEach((index, place) => {
       const own = Math.ceil((counts[index] ?? 1) / shelfRowCount);
       const x = box.x + Math.round(used * (cell + cellGap));
-      // The last section of a shelf takes the cells that stay free.
       const right = place === shelf.length - 1
         ? box.x + box.width
         : box.x + Math.round((used + own) * (cell + cellGap) - cellGap);
@@ -472,13 +399,8 @@ function shelfRects(
   return rects;
 }
 
-/** The number of columns of a price list on each screen shape. */
 const PRICE_LIST_COLUMNS = { landscape: 3, tablet: 2, portrait: 2 } as const;
 
-/**
- * A price list: the sections in columns, as a printed café menu sets them.
- * The sections keep their menu order down each column and then across.
- */
 function priceListElements(
   title: string,
   layout: MenuBoardLayout,
@@ -493,18 +415,12 @@ function priceListElements(
   ];
 }
 
-/**
- * Up to `count` runs of `values` in their order, so that the largest sum of
- * rows in one run is as small as the order allows (a linear partition).
- */
 function splitInOrder<T extends Readonly<{ rows: number }>>(values: readonly T[], count: number): T[][] {
   const runs = Math.min(count, values.length);
   if (runs <= 1) return values.length === 0 ? [] : [[...values]];
   const prefix = [0];
   for (const value of values) prefix.push((prefix.at(-1) ?? 0) + value.rows);
   const sum = (from: number, to: number): number => (prefix[to] ?? 0) - (prefix[from] ?? 0);
-  // largest[j][i]: the smallest largest run when the first i values fill j runs;
-  // start[j][i]: where the last of those runs starts.
   const largest = Array.from({ length: runs + 1 }, () => new Array<number>(values.length + 1).fill(Infinity));
   const start = Array.from({ length: runs + 1 }, () => new Array<number>(values.length + 1).fill(0));
   const row0 = largest[0];
@@ -530,15 +446,6 @@ function splitInOrder<T extends Readonly<{ rows: number }>>(values: readonly T[]
   return result;
 }
 
-/**
- * A leaflet: the first half of the sections in bands of round photos, and
- * the other sections as short lists, as a printed coffee leaflet sets them.
- * On a portrait board the lists sit side by side at the foot, as on the
- * printed page; on a landscape board or a tablet they stack in a column at
- * the right, so that the bands keep the board's whole height. A list section
- * has its own item row ("compact"); a person can change either. A menu with
- * too many items for photos has short lists only.
- */
 function leafletElements(
   title: string,
   layout: MenuBoardLayout,
@@ -551,7 +458,6 @@ function leafletElements(
   const photos = menu.sections.slice(0, photoCount);
   const lists = menu.sections.slice(photoCount);
   const portrait = shape === "portrait";
-  // The lists take a third of the board: at the foot, or at the right.
   const listWidth = portrait ? box.width : Math.floor((box.width - 2 * GAP) / 3);
   const listHeight = portrait ? Math.floor(box.height / 3) : box.height;
   const photoBox: MenuBox = lists.length === 0
@@ -575,10 +481,6 @@ function leafletElements(
   ];
 }
 
-/**
- * The heading of a start: the title of the board, with no small line above
- * it. A person or Sous Chef can write one in the editor.
- */
 function heading(
   title: string,
   placement: MenuBoardElement["placement"],
@@ -607,7 +509,6 @@ function sectionElement(
 
 type Placer = (rect: MenuBoardRect, constraints?: MenuBoardConstraints) => MenuBoardCanvasPlacement;
 
-/** Places elements on the free canvas, each in front of the one before. */
 function placer(): Placer {
   let order = 0;
   return (rect, constraints = MENU_BOARD_DEFAULT_CONSTRAINTS) => ({ frameId: "canvas", order: order++, rect, constraints });
@@ -623,11 +524,6 @@ function orderQr(placement: MenuBoardElement["placement"]): MenuBoardElement {
   };
 }
 
-/**
- * The order codes on a free canvas: the heading across the top, the
- * preparing and ready lists side by side (one above the other on a
- * portrait board), and the order QR code, for the Night market design.
- */
 function canvasPickupElements(title: string, layout: MenuBoardLayout): MenuBoardElement[] {
   const shape = MENU_BOARD_LAYOUTS[layout].shape;
   const size = MENU_BOARD_SCREEN_SIZES[shape];
@@ -668,7 +564,6 @@ function canvasPickupElements(title: string, layout: MenuBoardLayout): MenuBoard
   return elements;
 }
 
-/** The order codes in two columns; a pickup board shows no menu. */
 function pickupElements(title: string): MenuBoardElement[] {
   return [
     {

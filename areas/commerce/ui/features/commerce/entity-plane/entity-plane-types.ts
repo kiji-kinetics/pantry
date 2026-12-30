@@ -31,17 +31,11 @@ export type CommerceEntityPlaneRouteProps = Readonly<{
   organisationId: string;
   page: CommerceGraphPage;
   resourceId: string | null;
-  /** The page of a record, or a second page of it, such as a packing slip. */
   resourceHref: (
     resourceId: string,
     kind: "product" | "order" | "supplier",
     view?: ResourceView,
   ) => string;
-  /**
-   * Opens the page's collection again. `search` is the query without its "?"
-   * that opens the tab where the record is listed, such as
-   * "tab=supplier_directory", or "".
-   */
   onBack: (search: string) => void;
   fetcher?: CommerceGraphFetch;
   mutate?: CommerceMutationTransport;
@@ -52,18 +46,7 @@ export type CommerceEntityPlaneRouteProps = Readonly<{
   actionBusy?: boolean;
   canOperate?: boolean;
   canManage?: boolean;
-  /**
-   * How the price-allowance section reads and writes.
-   *
-   * Absent when the surface has no way to write one, which keeps the section
-   * out of a page that could only show it broken.
-   */
   priceAllowances?: OfferPriceAllowanceInteraction;
-  /**
-   * The supplier payouts, as a tab beside the views of the Purchasing page.
-   * The panel reports whether this person may read them, and how many wait on
-   * someone, for the tab and its mark.
-   */
   payouts?: (
     report: (status: CommercePayoutsTabStatus) => void,
   ) => React.ReactNode;
@@ -180,7 +163,6 @@ export type CommerceBoardMoveIntent =
       desiredStatusLabel: string;
       label: string;
       message: string;
-      /** The permission that the refusal named; the prompt offers it. */
       permission?: PermissionRequired | null;
     }>;
 
@@ -191,9 +173,7 @@ export type CommerceBoardInteraction = Readonly<{
   mutate: CommerceMutationTransport | undefined;
   presence: CommercePresenceTransport | undefined;
   fetcher: CommerceGraphFetch | undefined;
-  /** False behind the Payouts tab, which keeps the board mounted. */
   shown: boolean;
-  /** Display names for identifiers a list entry stores as plain text. */
   names: ReadonlyMap<string, string>;
   intent: CommerceBoardMoveIntent;
   setIntent: React.Dispatch<React.SetStateAction<CommerceBoardMoveIntent>>;
@@ -215,7 +195,6 @@ export type CommerceSavedViewEditIntent =
       Readonly<{
         kind: "failed";
         message: string;
-        /** The permission that the refusal named; the prompt offers it. */
         permission?: PermissionRequired | null;
       }>);
 
@@ -231,7 +210,6 @@ export type OrderCancellationControlState =
   | Readonly<{
       kind: "failed";
       message: string;
-      /** The permission that the refusal named, and the form to send again. */
       permission: Readonly<{
         required: PermissionRequired;
         formData: FormData;

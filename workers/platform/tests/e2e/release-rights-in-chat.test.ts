@@ -1,9 +1,3 @@
-// A release changes the rights of a shop with an SQL patch, as each D1 patch
-// of a new default does. Nobody opens the Access page. The next scheduled run
-// brings the change into the chats: a right that the patch takes away ends,
-// and a right that it gives works, with no request to the owner. A run that
-// finds the same rights publishes nothing, and rows of a release that this
-// Worker does not know yet leave the shop as it is.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
@@ -36,15 +30,12 @@ it(
     agent.listen();
     const atStart = await publishedCopies(organisationId);
 
-    // 1. A patch takes the reads of the pages away from the agents.
     await patchPageReads(organisationId, "disabled");
     await scheduledRun();
     const closed = await agent.ask(fixture, author, HOURS);
     expect(closed.found).not.toContain(HOURS.tool);
     expect(await publishedCopies(organisationId)).toBe(atStart + 1);
 
-    // 2. The next patch gives them. The owner asks, and the agent answers with
-    //    the hours: it asks nobody for a permission.
     await patchPageReads(organisationId, "enabled");
     await scheduledRun();
     const open = await agent.ask(fixture, author, HOURS);
@@ -52,9 +43,6 @@ it(
     expect(open.answer).toMatchObject({ days: expect.any(Array) });
     expect(await publishedCopies(organisationId)).toBe(atStart + 2);
 
-    // 3. Nothing changed since, so a run publishes nothing. The patch of a
-    //    later release adds a right that this Worker does not know: the run
-    //    ends well, and the chats keep the rights that they have.
     await scheduledRun();
     await organisationDatabase(organisationId)
       .prepare(
@@ -91,7 +79,6 @@ it(
   },
 );
 
-/** The part of a release patch that changes the mode of one capability. */
 async function patchPageReads(
   organisationId: OrganisationId,
   mode: "enabled" | "disabled",
@@ -111,7 +98,6 @@ function scheduledRun(): Promise<void> {
   return runScheduledOnboardingReconciliation(env, Date.now());
 }
 
-/** How many copies of the rights Pantry published for this shop. */
 async function publishedCopies(
   organisationId: OrganisationId,
 ): Promise<number> {

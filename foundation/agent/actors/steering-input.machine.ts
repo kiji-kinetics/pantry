@@ -1,13 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One steering input of a Session's turn (Plan 71; Refactor 15, refactor 3).
- * An input that is not placed ends as `withdrawn` when its turn ends, by any
- * path: the live runtime's close, or the Session's read for a surface once
- * the turn holds no harness lease (`settledSteeringInput`). The Connector
- * reads each parked reply when its running Case work ends, within one lease
- * of the Case work.
- */
 export const STEERING_INPUT_MACHINE = {
   name: "steering_input",
   owner: "foundation/agent/actors/harness-steering.ts",

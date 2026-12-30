@@ -8,19 +8,7 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { VaultHandle } from "./domain";
 
-/**
- * The records of the Integrations area that the Vault reads before it gives
- * a secret or raises an alert (Refactor 17): the provider cleanup of a
- * removed account and the credential rotations.
- * Each member is one D1 read. Integrations owns the tables, and the Worker
- * registers its reads (`worker-ports.ts`).
- */
 export type IntegrationCredentialReads = Readonly<{
-  /**
-   * Whether the provider cleanup of a removed account is still open for
-   * exactly this account, provider connection and environment, and holds the
-   * handle.
-   */
   accountRemovalCleanupHoldsHandle(
     db: OrganisationDatabase,
     cleanup: Readonly<{

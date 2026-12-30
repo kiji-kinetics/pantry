@@ -50,17 +50,11 @@ export type CanonicalTextTurnStartRequest = {
   readonly origin: CanonicalTextTurnOrigin;
 };
 
-/**
- * A start request that names no runtime generation. The Session takes the
- * next generation from its own resume point, so its caller does not read the
- * Session first.
- */
 export type CanonicalCaseTurnStartRequest = Omit<
   CanonicalTextTurnStartRequest,
   "runtimeLease" | "turnLeaseGeneration"
 >;
 
-/** Give a start request the next runtime generation of a sleeping Session. */
 export function withNextRuntimeGeneration(
   current: Variant<AgentSessionLifecycle, "sleeping">,
   request: CanonicalCaseTurnStartRequest,
@@ -92,7 +86,6 @@ export type CanonicalTextTurnStartError = {
 export function buildCanonicalTextTurnStart(input: {
   readonly current: Variant<AgentSessionLifecycle, "sleeping">;
   readonly request: CanonicalTextTurnStartRequest;
-  /** A new route for the Session, from this turn on. */
   readonly modelRoute?: ModelRoute;
 }): Result<CanonicalTextTurnStart, CanonicalTextTurnStartError> {
   if (!validStartRequest(input.request)) return startError("invalid_request");

@@ -22,7 +22,6 @@ import { readCaseScreenObservations } from "../chat/case-screen-observations";
 const PAGES = 40;
 const GROUPS = 20;
 
-/** What the agent of one Case had beside the messages: pages and other Cases. */
 export const caseContextRead = defineRead({
   id: "case_context.read",
   title: { en: "Context of a Case", ja: "作業の文脈" },
@@ -58,7 +57,6 @@ export const caseContextRead = defineRead({
         ...boundedList(
           "cases",
           Type.Object({
-            /** The id that related_case_review takes. */
             relationId: RECORD_ID,
             caseId: RECORD_ID,
             state: oneOf(["suggested", "attached", "rejected", "detached"]),

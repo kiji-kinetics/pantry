@@ -230,10 +230,6 @@ type ActiveGoogleDriveAccountSummary = Readonly<{
   displayName: string;
 }>;
 
-/**
- * The Organisation's active Google Drive account: the preferred one when it
- * is still active, else the one that changed last. Null when none is active.
- */
 export async function readActiveGoogleDriveAccount(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -294,7 +290,6 @@ export async function readActiveGoogleDriveAccount(
   return valid[0] ?? null;
 }
 
-/** A fresh access token of the Organisation's active Google Drive account. */
 export async function resolveOrganisationGoogleDriveAccess(
   input: Readonly<{
     env: Env;

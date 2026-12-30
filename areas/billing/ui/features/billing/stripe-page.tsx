@@ -42,7 +42,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Opens a Stripe page in this tab. Stripe returns the person to this page. */
 export function useStripePage(organisationId: string) {
   const language = useLanguage();
   const [busy, setBusy] = React.useState(false);
@@ -76,14 +75,12 @@ export function useStripePage(organisationId: string) {
   };
 }
 
-/** A short sentence for a refused read or a payment page that did not open. */
 export function billingErrorMessage(
   language: keyof typeof MESSAGES,
   error: unknown,
 ): string {
   const messages = MESSAGES[language];
   if (error instanceof BillingUnavailableError) return messages.unavailable;
-  // The control role check hides a route from a member who may not use it.
   if (error instanceof ControlApiError && error.status === 404)
     return messages.ownerOnly;
   const code =

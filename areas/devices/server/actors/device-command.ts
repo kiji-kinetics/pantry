@@ -4,12 +4,6 @@ import { DEVICE_COMMAND_MACHINE } from "./device-command.machine";
 import { writeActorTransition } from "@kiji-kinetics/actor-runtime/actors/lifecycle/state-transition";
 import type { DeviceCommandKind } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
-/**
- * The pauses and resumes that a DeviceFleetActor sends to its gateways
- * (Refactor 15, refactor 6). This module is the one writer of
- * `device_command`. Each move goes through `DEVICE_COMMAND_MACHINE`.
- */
-
 type DeviceCommandState = keyof typeof DEVICE_COMMAND_MACHINE.states;
 
 type DeviceCommandRow = Readonly<{
@@ -21,7 +15,6 @@ type DeviceCommandRow = Readonly<{
   state: DeviceCommandState;
 }>;
 
-/** A settled command stays this long, so a late answer still finds it. */
 const SETTLED_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const COLUMNS = "command_id, gateway_id, device_id, source_key, kind, state";
 
@@ -45,10 +38,6 @@ export function deviceCommandSchemaStatements(): readonly string[] {
   ];
 }
 
-/**
- * Stores a new command as queued. An open command of the same device ends as
- * superseded, because only the newest pause or resume holds.
- */
 export function queueDeviceCommand(
   sql: SqlStorage,
   input: Readonly<{
@@ -97,7 +86,6 @@ export function queueDeviceCommand(
   );
 }
 
-/** The commands of a gateway that still wait for its answer, oldest first. */
 export function openDeviceCommands(
   sql: SqlStorage,
   gatewayId: string,
@@ -112,7 +100,6 @@ export function openDeviceCommands(
     .toArray();
 }
 
-/** Records that a socket carried the command. */
 export function markDeviceCommandSent(
   sql: SqlStorage,
   command: DeviceCommandRow,
@@ -140,11 +127,6 @@ type DeviceCommandAnswer =
       to: "done" | "refused";
     }>;
 
-/**
- * Applies a gateway's answer to the command that has its id. An answer from
- * another gateway, or to a command that is settled or superseded, moves
- * nothing. `unknown`: no command has this id, for example a snapshot.
- */
 export function answerDeviceCommand(
   sql: SqlStorage,
   input: Readonly<{

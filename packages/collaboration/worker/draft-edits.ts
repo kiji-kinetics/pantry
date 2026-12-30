@@ -1,24 +1,10 @@
 import { oldestAnsweringReceiptAt } from "./agent-edit-receipts";
 import type { CollaborationRoomKind } from "./room-sockets";
 
-/**
- * The records of the changes that an operation made in a shared draft (FND-10,
- * FND-12). A record holds what the undo of its change needs: the document
- * before the change and the update of the change. An undo is a change with a
- * record of its own, so the undo of an undo is the change again.
- *
- * Only a change writes a row, and that write deletes the records that no undo
- * may use any more. No alarm runs, so a draft that nobody changes writes
- * nothing.
- */
-
-/** A document keeps this many records, for as long as a receipt answers. */
 const KEPT_DRAFT_EDITS = 20;
 
-/** The document of a room: its kind and its key in that kind. */
 type DraftDocument = Readonly<{ kind: CollaborationRoomKind; key: string }>;
 
-/** The id of a record, from the digest of the key of its call. */
 export function draftEditId(keyDigest: string): string {
   return `edit_${keyDigest.slice(0, 32)}`;
 }
@@ -42,7 +28,6 @@ export function createDraftEditSchema(sql: SqlStorage): void {
 type DraftEditRecord = Readonly<{
   document: DraftDocument;
   editId: string;
-  /** The digest of what the caller asked for: the same ask has the same one. */
   inputDigest: string;
   before: Uint8Array;
   update: Uint8Array;
@@ -51,7 +36,6 @@ type DraftEditRecord = Readonly<{
   now: number;
 }>;
 
-/** Stores the record of a change and deletes the records that are too old. */
 export function recordDraftEdit(
   sql: SqlStorage,
   record: DraftEditRecord,
@@ -89,11 +73,6 @@ export function recordDraftEdit(
   );
 }
 
-/**
- * What the undo of a change reads, or null when the draft has no such record.
- * `undoneBy` names the record of the undo that took the change back: a change
- * is taken back one time.
- */
 function readDraftEdit(
   sql: SqlStorage,
   input: Readonly<{ document: DraftDocument; editId: string; now: number }>,
@@ -123,7 +102,6 @@ function readDraftEdit(
     : null;
 }
 
-/** Names the record of the undo on the record of the change that it took back. */
 function markDraftEditUndone(
   sql: SqlStorage,
   input: Readonly<{
@@ -146,29 +124,15 @@ type Checked<Value, Failure> =
   | Readonly<{ ok: true; value: Value }>
   | Readonly<{ ok: false; error: Failure }>;
 
-/**
- * What the undo of a record did. `unchanged`: nothing was written, and the
- * answer names this record. `undone`: the update that takes the change back,
- * which the room stores and sends.
- */
 type DraftEditUndone<Update> =
   | Readonly<{ kind: "unchanged"; editId: string }>
   | Readonly<{ kind: "undone"; update: Update }>;
 
-/**
- * Takes the change of a record back on the document of today, for each kind
- * of draft. A change is taken back one time: its record then names the
- * record of the undo, and a second undo has the first answer. An undo that
- * finds each value changed by a person writes nothing. `edit_missing`: the
- * draft has no such record, or the record is too old.
- */
 export function undoDraftEdit<State, Update, Failure>(
   sql: SqlStorage,
   input: Readonly<{
     document: DraftDocument;
-    /** The record of the change that the undo takes. */
     editId: string;
-    /** The record that the undo itself gets. */
     undoneBy: string;
     now: number;
     parseState: (bytes: Uint8Array) => Checked<State, unknown>;
@@ -195,13 +159,6 @@ export function undoDraftEdit<State, Update, Failure>(
   return { ok: true, value: { kind: "undone", update: undone.value } };
 }
 
-/**
- * The revision that the call of this record left, when the record is of the
- * same ask. The gate runs a step again with the key of its first run when
- * that run had no certain end (FND-12). The first run wrote this record, so
- * the second run writes nothing and has the answer of the first, also after a
- * person changed the draft in between.
- */
 export function ranDraftEdit(
   sql: SqlStorage,
   input: Readonly<{
@@ -223,24 +180,14 @@ export function ranDraftEdit(
   return typeof row?.revision_after === "number" ? row.revision_after : null;
 }
 
-/** A document state or an update, as a room stores it. */
 type Encoded = Readonly<{ encode(): Uint8Array }>;
 
-/** `editId` names the record that the undo takes. */
 export type DraftChanged = Readonly<{
   editId: string;
   changed: boolean;
   revision: number;
 }>;
 
-/**
- * One change of an operation, inside the room of a draft: the edit of a call
- * as one update, or the undo of the change that a record names. The room
- * gives the document of now, how the edit changes it, and how the new state
- * is stored. A change that writes gets its record. An edit that finds its
- * values in the draft writes nothing: the answer names the record of the call
- * that wrote them, or of this call when no call of the same input wrote.
- */
 export function applyDraftChange<
   State extends Encoded,
   Update extends Encoded,
@@ -253,12 +200,10 @@ export function applyDraftChange<
       state(): Checked<State, Failure>;
       undo(before: State, edit: Update): Checked<Update | null, Failure>;
     }>;
-    /** The revision of the stored document before the change. */
     revision: number;
     change:
       | Readonly<{
           kind: "edit";
-          /** Null: the draft has each value already. */
           apply: () => Checked<Update | null, Failure>;
         }>
       | Readonly<{ kind: "undo"; editId: string }>;
@@ -267,7 +212,6 @@ export function applyDraftChange<
     userId: string;
     parseState: (bytes: Uint8Array) => Checked<State, unknown>;
     parseUpdate: (bytes: Uint8Array) => Checked<Update, unknown>;
-    /** Stores the state after the change, with the next revision. */
     persist: (state: State) => void;
   }>,
 ): Checked<
@@ -341,10 +285,6 @@ export function applyDraftChange<
   };
 }
 
-/**
- * Deletes each record of a document. A room calls it when it writes the
- * document again with no history: an undo needs the history of its change.
- */
 export function forgetDraftEdits(
   sql: SqlStorage,
   document: DraftDocument,
@@ -356,10 +296,6 @@ export function forgetDraftEdits(
   );
 }
 
-/**
- * The record of the same ask, when the draft did not change after it: a
- * repeated call then has the answer of the first one.
- */
 export function repeatedDraftEdit(
   sql: SqlStorage,
   input: Readonly<{

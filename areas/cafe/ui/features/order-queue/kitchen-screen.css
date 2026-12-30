@@ -1,5 +1,3 @@
-/* The kitchen screen (Plan 97): tickets for a tablet that staff read from a
-   step away. Text is 19 px or larger. Colours are the Portal tokens. */
 .kitchen-dialog {
   inline-size: 100vw;
   block-size: 100dvh;
@@ -111,8 +109,6 @@
   font-size: 32px;
 }
 
-/* Four tickets in a row and two rows on an 11-inch tablet; a taller screen,
-   such as the same tablet upright, has more rows. */
 .kitchen-tickets {
   --kitchen-rows: 2;
   display: grid;
@@ -131,7 +127,6 @@
   overflow-y: auto;
 }
 
-/* The sizes of a ticket that staff read from a step away. */
 .kitchen-screen .order-ticket {
   --ticket-pad: 16px;
   --ticket-radius: 18px;
@@ -143,8 +138,6 @@
   --ticket-modifier: 20px;
 }
 
-/* A ticket of the full screen shows two lines of a gift's card message; the
-   order queue page and the packing slip show all of it. */
 .kitchen-screen .order-ticket-gift p {
   --ticket-gift-lines: 2;
 }
@@ -238,7 +231,6 @@
   }
 }
 
-/* The late choice stays in the header: one tap, and no panel over the orders. */
 .kitchen-late {
   display: flex;
   flex: none;

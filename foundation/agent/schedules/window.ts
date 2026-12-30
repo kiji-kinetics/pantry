@@ -1,14 +1,3 @@
-/**
- * Pure schedule-window arithmetic for agent schedule bindings (plan 30 R2/R3).
- *
- * A window is the most recent due instant at or before a given time. The cron
- * dispatcher fires a binding when its stored last-dispatched window differs
- * from the current window key, so a binding fires at the first tick at or
- * after its due instant, exactly once per window, and missed windows are never
- * backfilled. Local-calendar arithmetic goes through Intl so daylight-saving
- * transitions cannot shift the computed local date.
- */
-
 import { assertNever, exhaustiveList } from "@kiji-kinetics/std";
 import type { ScheduleSpec, ScheduleWeekday } from "@kiji-kinetics/control-api";
 
@@ -34,15 +23,8 @@ export function isTimeOfDay(value: unknown): value is string {
   return typeof value === "string" && TIME_OF_DAY_PATTERN.test(value);
 }
 
-/** One check of a time zone name for every caller (contract-schema). */
 export { isTimeZoneName as isValidTimeZone } from "@kiji-kinetics/contract-schema/time-zone";
 
-/**
- * Stable identity of a schedule's configured time, independent of any
- * concrete occurrence. Persisted as schedule_binding.schedule_time_key and
- * part of the binding uniqueness, so one installation may hold two
- * differently-timed schedules of the same cadence.
- */
 export function scheduleTimeKey(spec: ScheduleSpec): string {
   switch (spec.cadence) {
     case "hourly":
@@ -56,11 +38,6 @@ export function scheduleTimeKey(spec: ScheduleSpec): string {
   }
 }
 
-/**
- * The key of the current window: the most recent due instant at or before
- * nowMs. Keys embed the occurrence date (or UTC hour) plus the configured
- * time, so consecutive windows always produce distinct keys.
- */
 export function computeScheduleWindowKey(
   spec: ScheduleSpec,
   nowMs: number,

@@ -172,8 +172,6 @@ describe("actor registry", function actorRegistrySuite() {
       placement: fixture.reservation.admission.placement,
       schemaVersion: fixture.reservation.schemaVersion,
     });
-    // A Worker one schema step ahead reads the older row: the Actor upgrades
-    // its own tables when it wakes. A Worker one step behind does not.
     const olderRow = await readExactActiveActorRegistryEntry({
       db: fixture.db,
       identity: fixture.reservation.identity,

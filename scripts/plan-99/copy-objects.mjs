@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Plan 99, step 3: copies the content-addressed objects (`sha256/<hash>`) of
-// one R2 bucket into a bucket of another Cloudflare account.
-//
-//   node scripts/plan-99/copy-objects.mjs list --from <sign-in> --bucket <name>
-//   node scripts/plan-99/copy-objects.mjs copy --from <sign-in> --bucket <name> --to <sign-in> --target <name>
-//
-// A sign-in is `env:<file>` (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID) or
-// `profile:<folder>` (a Wrangler profile that sees one account). The copy reads
-// an object from ~/.cache/repo-binaries when it is there, checks its SHA-256,
-// skips a key that the target holds, and deletes nothing. It never prints a
-// secret.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -30,7 +19,6 @@ const { positionals, values: o } = parseArgs({
 });
 const API = "https://api.cloudflare.com/client/v4";
 const CACHE = resolve(os.homedir(), ".cache/repo-binaries");
-/** The R2 API allows 1,200 requests in 5 minutes for each account. */
 const INTERVAL_MS = 270;
 
 const source = await signIn(o.from);
@@ -57,8 +45,6 @@ async function copy() {
   let cached = 0;
   let slot = Date.now();
   const queue = missing.values();
-  // Four uploads share one rate: a small object waits longer on the network
-  // than the API limit asks.
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       for (const key of queue) {
@@ -137,7 +123,6 @@ async function write({ id, token }, bucket, key, body) {
   if (!response.ok) throw new Error(`put ${key}: ${response.status}`);
 }
 
-/** Runs a request again after a pause, and after a new sign-in on a 401. */
 async function withRetry(account, action) {
   for (let attempt = 1; ; attempt += 1) {
     try {

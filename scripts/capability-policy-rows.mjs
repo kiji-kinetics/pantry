@@ -1,12 +1,7 @@
-// Shared by the policy-row check and the backfill SQL. `deploy` and
-// `pnpm backend` fail when an Organisation lacks the policy row of any
-// capability of the catalogue, because the Access read then answers
-// `access_control_read_unavailable`.
 import { CAPABILITY_CATALOGUE } from "../foundation/authority/authorization/capability-catalogue.ts";
 
 export const POLICY_TABLE = "organisation_capability_policy";
 
-/** SQL list of `(capability_id, capability_version)` for the catalogue. */
 export function catalogueValues() {
   return CAPABILITY_CATALOGUE.map(
     ({ capabilityId, capabilityVersion }) =>
@@ -14,7 +9,6 @@ export function catalogueValues() {
   ).join(",\n");
 }
 
-/** One row for each Organisation and capability that has no policy row. */
 export const MISSING_POLICY_QUERY = `
 SELECT o.organisation_id AS organisation_id, c.capability_id AS capability_id
 FROM organisation o

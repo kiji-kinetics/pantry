@@ -126,7 +126,6 @@ type DirectCaseCommand = {
     { readonly kind: "connector" }
   >;
   readonly content: CaseContent;
-  /** What the trigger is about, shown under the trigger's label. */
   readonly title?: string;
   readonly purpose: string;
   readonly principal: EventPrincipal;
@@ -140,24 +139,9 @@ type DirectCaseCommand = {
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;
   readonly browserContext: PageBrowserContext;
   readonly surfaceContext: TurnPageState;
-  /**
-   * The public pages that a Portal chat read and that its objective carries.
-   * The turn records each one before inference, with the writer `outside`.
-   */
   readonly documents?: readonly ChatDocumentRead[];
-  /** The installed agent this run was resolved for, when an automation owns it. */
   readonly pinnedAgent?: PinnedAgentProfile | null;
-  /**
-   * The Memory reader of this turn, from the surface that knows its subject
-   * and its destination audience. A Portal conversation passes one. A turn
-   * with no verified subject passes none and reads no Memory.
-   */
   readonly memoryReader?: TurnMemoryReader;
-  /**
-   * Whether each reader of this turn's destination may receive content under
-   * a label. A Portal conversation passes one: a search result from another
-   * Case or from a file is offered only when this allows it.
-   */
   readonly destinationMayReceive?: TurnDestination;
 };
 
@@ -181,17 +165,9 @@ type TwoSessionDirectCaseCommand = Omit<
 > & {
   readonly coordinatorObjective: string;
   readonly specialistObjective: string;
-  /**
-   * When present, a third assignment starts after both participants ended.
-   * It is given what both proposed and makes one proposal from them.
-   */
   readonly combinedObjective?: string;
 };
 
-/**
- * Caps the pinned session policy budget with a merchant-configured
- * per-installation ceiling. Governance can only tighten the policy budget.
- */
 function capDirectCasePolicyBudget(
   policy: PinnedSessionPolicy,
   maxSessionBudgetTokens: number | null,
@@ -292,9 +268,6 @@ export async function processDirectCaseCommand(
   });
   if (!published.ok) return failure(published.error.code);
   if (!resources.ok) return resources;
-  // A delivery that comes back to its own work finds its turn first
-  // (Refactor 15, refactor 9): a finished turn gives its answer, and an
-  // assignment that nothing will finish ends.
   const recovered = await recoverDirectCaseTurn(
     resources.value.scope,
     env,
@@ -388,14 +361,6 @@ export async function processConversationCaseCommand(
   );
 }
 
-/**
- * Reads the Session's turn of a command that was delivered before. A chat's
- * turn that runs answers that it runs, and a completed turn finishes the command
- * with its answer. A turn that failed, or a turn that never started under an
- * assignment that nothing moves, ends the assignment as abandoned, on the
- * Session's proof that it runs no turn; the command then fails. Null: no
- * earlier delivery left a turn, and the command runs.
- */
 async function recoverDirectCaseTurn(
   scope: OrganisationExecutionScope,
   env: Env,
@@ -417,18 +382,12 @@ async function recoverDirectCaseTurn(
     turnId,
   });
   if (!state.ok) return failure(state.error.code);
-  // A chat waits for its running turn. A command's delivery drives a turn
-  // that its stopped process left (`runDirectCasePath`).
   if (state.value.kind === "present" && state.value.state === "running")
     return surface === "conversation"
       ? failure("conversation_turn_running")
       : null;
-  // The Case's duplicate trigger ends an assignment whose turn never
-  // started (`runDirectCasePath`).
   if (state.value.kind === "missing") return null;
   if (state.value.state === "failed") {
-    // The turn has ended, so its assignment ends now. Each later delivery
-    // gets the same answer: the turn failed.
     await abandonOwnAssignment(scope, env, caseActor, turn.assignmentId);
     return failure(
       surface === "conversation"
@@ -436,8 +395,6 @@ async function recoverDirectCaseTurn(
         : "case_turn_failed",
     );
   }
-  // A completed turn's answer reaches a connector only through its own
-  // delivery, so such a command waits for the Case's alarm.
   if (command.delivery.kind !== "none") return null;
   const completion = await session.readCompletedTurn({
     organisationId: command.organisationId,
@@ -504,7 +461,6 @@ function assignmentMatches(
   return lifecycle.assignment.assignmentId === assignmentId;
 }
 
-/** Ends the command's own assignment, whose turn failed. */
 async function abandonOwnAssignment(
   scope: OrganisationExecutionScope,
   env: Env,
@@ -577,7 +533,6 @@ async function prepareConversationCaseContext(
     caseActor,
     resources.value,
   );
-  // Saved-turn recovery uses its own authority check and can ignore a context error.
   return { ok: true, value: { resources: resources.value, prepared } };
 }
 
@@ -620,13 +575,10 @@ async function prepareDirectCaseContext(
       query: command.purpose,
       now: command.receivedAt,
       tailReader: caseActor,
-      // With no reader from its surface, the turn has no verified subject,
-      // so no Memory scope can match.
       memoryReader: command.memoryReader ?? turnMemoryReaderWithoutSubjects(),
       ...(command.destinationMayReceive === undefined
         ? {}
         : { destinationMayReceive: command.destinationMayReceive }),
-      // A step of the requester's own private chat reads its own Case.
       ...(command.requestAuthority.kind === "control"
         ? {
             ownChatCase: isOwnPrivateChatTurn.bind(
@@ -879,7 +831,6 @@ export async function processTwoSessionDirectCaseCommand(
       query: command.purpose,
       now,
       tailReader: caseActor.value,
-      // No verified subject is in scope, so no Memory scope can match.
       memoryReader: turnMemoryReaderWithoutSubjects(),
     });
   const [coordinatorContext, specialistContext] = await Promise.all([
@@ -974,8 +925,6 @@ export async function processTwoSessionDirectCaseCommand(
                 value: [first.value.context, second.value.context] as const,
               };
             },
-            // The context is read after both participants ended, so that it
-            // holds what each of them proposed.
             prepareContext: async () => {
               const prepared = await participantContext(
                 combined.value,
@@ -1093,13 +1042,6 @@ async function loadDirectCasePolicy(
   };
 }
 
-/**
- * The Case, session, and assignment one stable identity always resolves to.
- *
- * Deterministic so a caller that must name the Case before creating it — an
- * automation admitting merchant memory, for one — names the same Case the
- * command will open.
- */
 export async function deriveDirectCaseIdentities(
   stableIdentity: string,
 ): Promise<

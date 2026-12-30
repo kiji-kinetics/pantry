@@ -81,8 +81,6 @@ export async function handleRemoveAccount(
   });
   if (admitted instanceof Response) return admitted;
   const now = Date.now();
-  // Stand a Gmail mailbox down before the connection goes: removal revokes the
-  // Google grant, and a revoked grant cannot delete the drafts Pantry created.
   const mailboxTeardown = await connectionParts
     .use()
     .mailbox.tearDownAgentMailboxForRemoval(
@@ -121,9 +119,6 @@ export async function handleRemoveAccount(
         receipt_id: removed.value.receiptId,
         organisation_id: authorized.organisationId,
       },
-      // A draft Pantry could not delete stays in the organisation's mailbox
-      // after the grant is revoked, so it is reported rather than dropped
-      // silently.
       ...(mailboxTeardown.kind === "torn_down"
         ? {
             mailbox_teardown: {

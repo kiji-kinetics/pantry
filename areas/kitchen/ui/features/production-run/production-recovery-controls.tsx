@@ -12,7 +12,6 @@ import { ReviewedControl } from "./reviewed-control";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The words of physical recovery. Ids of tasks, resources and stores stay. */
 const MESSAGES = defineMessages({
   en: {
     chooseStorage: "Choose a declared carrier storage location.",
@@ -99,7 +98,6 @@ export type ReviewedRecovery = Variant<
   "recover" | "recover-with-worker"
 > &
   Readonly<{ expectedControlRevision: number }>;
-/** A failure that a person can recover: a new one, or a failed recovery. */
 type RequiredRecovery = Variant<
   RecoveryView,
   "recovery-required" | "recovery-failed"

@@ -1,7 +1,3 @@
-// The Safari half of the voice journey (Plan 82). The iPhone simulator's Safari has no
-// automation API here, so this Vite plugin adds one script to the page. The script runs what
-// run-safari-journey.py sends, and plays speech as the page's microphone stream. A real tap on
-// the simulator stays the only source of a user gesture.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
@@ -169,7 +165,6 @@ export function safariProbe({ macPort }) {
             cookies = JSON.parse(await readBody(request));
             response.end("{}");
             return;
-          // The page under test gets the member's session, as a sign-in does.
           case "/__probe/open":
             response.setHeader(
               "set-cookie",

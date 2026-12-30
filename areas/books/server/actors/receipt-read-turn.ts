@@ -1,7 +1,3 @@
-// The Session part of the one-time read of a receipt (Plan 110, phase 5):
-// one read-only transient turn that sees the photo of the receipt, and its
-// answer as a read. The Session sets the instructions itself, and each model
-// call checks again that the member and the model route did not change.
 import type {
   EmbeddedHarnessModelUsage,
   RequestAuthority,
@@ -28,7 +24,6 @@ import {
 
 type ReadError = Readonly<{ code: string }>;
 
-/** The read of one receipt photo, as the Organisation actor asks for it. */
 export type TransientReceiptReadRequest = Omit<
   TransientHarnessTurnInput,
   "harnessInstructions" | "recordImages"
@@ -43,7 +38,6 @@ export type TransientReceiptReadReply = Readonly<{
   modelUsage: EmbeddedHarnessModelUsage;
 }>;
 
-/** The RPC of the Session for the Books; the class of the Worker gives it. */
 export interface SessionBooksTurnsRpc {
   runTransientReceiptRead(
     input: TransientReceiptReadRequest,
@@ -74,11 +68,6 @@ export async function prepareTransientReceiptRead(
     : { ok: true, value: { read, modelUsage: result.value.modelUsage } };
 }
 
-/**
- * The member (or the mailbox agent of a bill from the Inbox), the
- * Organisation and its model route are as they were. The mailbox agent's
- * own record was checked when its read took the assignment.
- */
 async function reauthorizeReceiptRead(
   env: Env,
   input: Readonly<{

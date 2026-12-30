@@ -217,9 +217,6 @@ type CommerceGraphJson = Extract<
 type CommerceContextWire = Static<typeof commerceContextOutputSchema>;
 export type CommerceContextValue = StrictUnion<CommerceContextWire>;
 
-/** Live structured projection of the exact bytes covered by the read authority.
- * Accepted history still owns the text projection. No extra persisted protocol is needed.
- */
 export class CommerceContextToolResult extends StructuredToolResult {
   readonly kind = "read";
   readonly status: "succeeded" | "failed";
@@ -284,8 +281,6 @@ export class CommerceContextToolResult extends StructuredToolResult {
   }
 }
 
-// The commerce reader already validated these domain values. Convert only bigint
-// fields so the sandbox receives exact decimal strings, including large integers.
 function graphJson(graph: CommerceGraphQueryResult): CommerceGraphJson {
   return {
     merchantRevision: graph.merchantRevision,

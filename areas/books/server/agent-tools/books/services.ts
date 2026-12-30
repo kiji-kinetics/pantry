@@ -4,7 +4,6 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { BooksMessageDraft } from "../../receipts";
 import type { LedgerDocumentQuery } from "@kiji-kinetics/ledger-contracts";
 
-/** What the agent asks of the books (Plan 110). */
 export type LedgerReadRequest =
   | Readonly<{ view: "overview" }>
   | Readonly<{ view: "trial_balance"; month: string }>
@@ -25,25 +24,12 @@ export type LedgerReadRequest =
   | Readonly<{ view: "statement_accounts" }>
   | Readonly<{ view: "open_lines" }>;
 
-/** An expense that the agent stages as a row that waits (Plan 110, phase 5). */
 export type LedgerDraftProposeRequest = BooksMessageDraft &
   Readonly<{
-    /**
-     * The place of the receipt among the files of the person's message, 1
-     * for the first; null when no file of the message is the receipt.
-     */
     receiptFile: number | null;
-    /**
-     * The bank or card line that the expense pays (ledger_read view
-     * open_lines): its row gets the expense; null for a new row.
-     */
     statementLineId: string | null;
   }>;
 
-/**
- * What the agent asks of the year end of the books (Plan 113). A business
- * year is its first month on the calendar of the business year (`2026-04`).
- */
 export type BooksYearReadRequest =
   | Readonly<{ view: "years" }>
   | Readonly<{ view: "year"; year: string }>
@@ -51,7 +37,6 @@ export type BooksYearReadRequest =
   | Readonly<{ view: "dates" }>
   | Readonly<{ view: BooksReturnReadView; year: string }>;
 
-/** The returns that the agent reads, as the Returns sheet shows them. */
 export const BOOKS_RETURN_READ_VIEWS = [
   "return_consumption",
   "return_corporate",
@@ -61,10 +46,8 @@ export const BOOKS_RETURN_READ_VIEWS = [
 ] as const;
 export type BooksReturnReadView = (typeof BOOKS_RETURN_READ_VIEWS)[number];
 
-/** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}
 
-/** What a turn gives to the Books tools. */
 export type BooksToolServices = {
   readonly readLedger: (request: LedgerReadRequest) => Promise<unknown>;
   readonly proposeDraft: (

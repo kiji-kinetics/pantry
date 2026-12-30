@@ -13,11 +13,6 @@ import {
   type VitrineRushPresetId,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 
-/*
- * The text that the Details panel of the shift shares with its Inputs tab
- * and the order drawer (Plan 101): the tabs, the order controls and the
- * names of the fixed values of the vitrine model.
- */
 export const DETAILS_MESSAGES = defineMessages({
   en: {
     category: "Details category",
@@ -59,7 +54,6 @@ export const DETAILS_MESSAGES = defineMessages({
   },
 });
 
-/** The Japanese names of the model's fixed values; English keeps the model's. */
 const JAPANESE = {
   channel: {
     counter: "店頭レジ",
@@ -92,21 +86,18 @@ function japanese(): boolean {
   return portalLanguage() === "ja";
 }
 
-/** The name of an order channel, such as "Counter POS". */
 export function channelName(
   channel: Readonly<{ id: VitrineOrderChannel; label: string }>,
 ): string {
   return japanese() ? JAPANESE.channel[channel.id] : channel.label;
 }
 
-/** The short name of a café drink, such as "Double Espresso (61E)". */
 function beverageName(
   beverage: Readonly<{ recipe: CafeBeverageRecipeId; shortName: string }>,
 ): string {
   return japanese() ? JAPANESE.beverage[beverage.recipe] : beverage.shortName;
 }
 
-/** The order channels of a Select, in the page's language. */
 export function channelItems(): readonly Readonly<{
   value: VitrineOrderChannel;
   label: string;
@@ -117,7 +108,6 @@ export function channelItems(): readonly Readonly<{
   }));
 }
 
-/** The café drinks of a Select, in the page's language. */
 export function beverageItems(): readonly Readonly<{
   value: CafeBeverageRecipeId;
   label: string;
@@ -128,7 +118,6 @@ export function beverageItems(): readonly Readonly<{
   }));
 }
 
-/** The drinks of an order: the model's label, or the drink and its cups. */
 export function orderBeverage(
   order: Readonly<{
     beverageRecipe: CafeBeverageRecipeId;
@@ -141,14 +130,12 @@ export function orderBeverage(
     : order.beverageLabel;
 }
 
-/** The short name of a demand preset, such as "Normal morning". */
 export function presetName(
   preset: Readonly<{ id: VitrineRushPresetId; shortLabel: string }>,
 ): string {
   return japanese() ? JAPANESE.preset[preset.id] : preset.shortLabel;
 }
 
-/** What a demand preset holds and what it scales to. */
 export function presetDescription(
   preset: Readonly<{ id: VitrineRushPresetId; description: string }>,
 ): string {
@@ -159,7 +146,6 @@ export function presetDescription(
 
 type Wave = NonNullable<VitrineStockSnapshot["activeWave"]>;
 
-/** The vitrine's state in Japanese, as the model words it in English. */
 function vitrineStatusJapanese(vitrine: VitrineStockSnapshot): string {
   const target = vitrine.activeWave ?? vitrine.nextWave;
   const wave = (w: Wave): string =>
@@ -182,7 +168,6 @@ function vitrineStatusJapanese(vitrine: VitrineStockSnapshot): string {
   }
 }
 
-/** The staff and oven line of the vitrine in Japanese. */
 function vitrineCapacityJapanese(
   vitrine: VitrineStockSnapshot,
   runEndSeconds: number,
@@ -195,7 +180,6 @@ function vitrineCapacityJapanese(
   return `${counts} (${vitrine.scheduledBatchCount}回の補充がすべてシフト内に終わります)`;
 }
 
-/** The café bar line of the vitrine in Japanese. */
 function vitrineBarJapanese(vitrine: VitrineStockSnapshot): string {
   const brewing = vitrine.brewingOrder;
   return brewing === null
@@ -203,7 +187,6 @@ function vitrineBarJapanese(vitrine: VitrineStockSnapshot): string {
     : `${orderBeverage(brewing)}を用意中 (${brewing.id} · ${brewing.beverageEquipment})`;
 }
 
-/** The arrivals line of the vitrine in Japanese. */
 function vitrineArrivalsJapanese(vitrine: VitrineStockSnapshot): string {
   const orders = vitrine.orders;
   const span = `注文${orders.length}件 · ${clock(orders[0]?.orderedAt ?? 0)}–${clock(orders.at(-1)?.orderedAt ?? 0)}`;
@@ -212,7 +195,6 @@ function vitrineArrivalsJapanese(vitrine: VitrineStockSnapshot): string {
     : `プリセットの予定 (${span})`;
 }
 
-/** A demand preset with its orders and pieces, as the model's label. */
 function presetJapanese(id: VitrineRushPresetId): string {
   const preset = VITRINE_RUSH_PRESETS.find((p) => p.id === id);
   return preset === undefined
@@ -220,10 +202,6 @@ function presetJapanese(id: VitrineRushPresetId): string {
     : `${JAPANESE.preset[id]} (注文${preset.orderCount}件 · ${preset.totalRequestedPieces}個)`;
 }
 
-/**
- * The lines that the vitrine model words in English: its demand, staff and
- * oven, state, café bar and arrivals. English gives the model's own words.
- */
 export function vitrineText(
   vitrine: VitrineStockSnapshot,
   runEndSeconds: number,

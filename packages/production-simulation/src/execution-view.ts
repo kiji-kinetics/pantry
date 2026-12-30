@@ -28,7 +28,6 @@ import {
   type ResourceHistoryView,
 } from "./resource-history-view.ts";
 
-/** A protocol projection. Callers never need the retained engine's task types. */
 export type RecoveryView = Readonly<{ task: string; failedAt: number }> &
   StrictUnion<
     | Readonly<{ kind: "recovery-required"; contents: RecoveryContents }>
@@ -41,7 +40,6 @@ export type RecoveryView = Readonly<{ task: string; failedAt: number }> &
       }> &
         StrictUnion<
           | Readonly<{ kind: "recovering" }>
-          /** `contents` is available when a person can start it again. */
           | Readonly<{ kind: "recovery-failed"; contents: RecoveryContents }>
         >)
   >;
@@ -58,7 +56,6 @@ type RecoveryContents = StrictUnion<
     }>
 >;
 
-/** The carrier in the cell that holds the failed attempt, and its contents. */
 function recoveryContents(
   run: RunState,
   attempt: AttemptId | null,
@@ -356,13 +353,11 @@ function readRecovery(raw: unknown): RecoveryView {
     resource: d.text(r.resource),
     storage: d.text(r.storage),
   };
-  // A bundle before Refactor 18 step 4 sends no contents: no retry.
   return kind === "recovering"
     ? { kind, ...recovery }
     : { kind, ...recovery, contents: readRecoveryContents(r.contents) };
 }
 
-/** Decode once at the worker boundary; tolerate additive protocol fields. */
 export function parseHostView(raw: unknown) {
   try {
     const r = object(raw);
@@ -393,8 +388,6 @@ export function parseHostView(raw: unknown) {
         need: d.nullable(status.need, d.text),
       },
       cells: d.array(r.cells, readCell),
-      // Earlier retained protocol-1 bundles predate recovery. They expose no
-      // recovery controls, but their saved nominal runs can still continue.
       recoveries:
         r.recoveries === undefined ? [] : d.array(r.recoveries, readRecovery),
       logistics: readLogisticsView(r.logistics),

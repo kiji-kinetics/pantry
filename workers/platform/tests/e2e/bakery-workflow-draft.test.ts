@@ -1,5 +1,3 @@
-// Plan 84 Journey J3: people edit one recipe's draft at one time over the real
-// room, and apply it. The engine's admission judges each apply.
 import { fixtureDatabase } from "./organisation-database";
 import {
   importScenario,
@@ -113,7 +111,6 @@ async function journey(): Promise<void> {
     { title: "Latte", recipe: "latte" },
   );
 
-  // A draft starts from an applied revision, so nothing opens before the first.
   const headers = new Headers(commerceHeaders(owner.session));
   headers.set("Upgrade", "websocket");
   const early = await exports.default.fetch(
@@ -122,7 +119,6 @@ async function journey(): Promise<void> {
   );
   expect(early.status).toBe(404);
 
-  // A viewer cannot apply. The owner applies, and a repeat returns one receipt.
   expect(
     (await apply(viewer.session, organisation, document, null)).status,
   ).toBeGreaterThanOrEqual(400);
@@ -137,7 +133,6 @@ async function journey(): Promise<void> {
     firstReceipt,
   );
 
-  // Two people on one draft: each edit reaches the other, and they merge.
   const a = new WorkflowDraftPeer(owner.session, organisation, WORKFLOW);
   const b = new WorkflowDraftPeer(operator.session, organisation, WORKFLOW);
   const reader = new WorkflowDraftPeer(viewer.session, organisation, WORKFLOW);
@@ -166,7 +161,6 @@ async function journey(): Promise<void> {
       branch: null,
     }),
   );
-  // Both edits leave before either page saw the other's.
   const [addReceipt, edgeReceipt] = await Promise.all([
     a.submit(addUpdate),
     b.submit(edgeUpdate),
@@ -180,7 +174,6 @@ async function journey(): Promise<void> {
   expect(keys(b.snapshot())).toContain("warm-the-cup");
   expect(edges(a.snapshot())).toContain("espresso-shot>grasp-pitcher");
 
-  // A page that loses its connection keeps editing, and its edits arrive.
   b.disconnect();
   const offlineNode = newStepNode(document, b.snapshot(), {
     workflow: "latte-order",
@@ -208,13 +201,11 @@ async function journey(): Promise<void> {
   );
   expect(keys(a.snapshot())).toEqual(keys(b.snapshot()));
 
-  // A viewer's update does not reach the draft.
   const viewerUpdate = value(
     reader.doc.movePosition("latte-order/place-cup", { x: 900, y: 900 }),
   );
   expect((await reader.submit(viewerUpdate)).kind).toBe("failure");
 
-  // A shape that is not a draft is refused, and the draft stays.
   const raw = new Y.Doc();
   raw.getMap("nodes").set("broken", { nonsense: true });
   const rawUpdate = value(
@@ -224,7 +215,6 @@ async function journey(): Promise<void> {
   expect(refused).toMatchObject({ kind: "failure", code: "invalid_draft" });
   await a.connect();
 
-  // A person who loses access stops editing.
   await fixtureDatabase()
     .prepare(
       `UPDATE service_role_grant SET status = 'revoked', revoked_at = ?
@@ -240,7 +230,6 @@ async function journey(): Promise<void> {
     code: "access_revoked",
   });
 
-  // A reopened page reads the same draft from the Actor's storage.
   a.disconnect();
   reader.disconnect();
   const reopened = new WorkflowDraftPeer(owner.session, organisation, WORKFLOW);
@@ -249,7 +238,6 @@ async function journey(): Promise<void> {
   expect(keys(reopened.snapshot())).toContain("wipe-the-wand");
   expect(edges(reopened.snapshot())).toContain("espresso-shot>grasp-pitcher");
 
-  // A cycle cannot become a revision.
   const cycleDoc = {
     ...document,
     workflows: document.workflows.map((graph) => ({
@@ -272,7 +260,6 @@ async function journey(): Promise<void> {
     problems: [{ code: "cyclic_tasks" }],
   });
 
-  // The merged draft becomes revision 2, with one receipt and one R2 object.
   const compiled = await compileDraft(document, reopened.snapshot());
   if (compiled.kind !== "ready")
     throw new Error(JSON.stringify(compiled.problems));
@@ -302,7 +289,6 @@ async function journey(): Promise<void> {
   });
   await watcher.until((event) => event.kind === "revision_changed");
 
-  // An apply from the old base cannot overwrite it.
   const stale = await apply(
     owner.session,
     organisation,
@@ -315,7 +301,6 @@ async function journey(): Promise<void> {
     currentDigest: receipt.digest,
   });
 
-  // The read route returns what was applied, and R2 holds it under its digest.
   const current = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${organisation}/bakery/workflows/${WORKFLOW}`,
     { headers: commerceHeaders(viewer.session) },

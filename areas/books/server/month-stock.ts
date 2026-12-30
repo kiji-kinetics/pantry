@@ -1,24 +1,3 @@
-// The stock of a month end in the books (Plan 110 phase 3, "Stock"). Kitchen
-// knows the stock: the Worker wires its read to the port `booksStockValue`,
-// so Books imports no Kitchen file. Books keeps the list as a document of
-// the books (kind `stock_list`, a CSV file) and posts the stock:
-//
-// - in the first month of the business year, and in the first month of the
-//   books (which can start in the middle of a year), the opening stock goes
-//   to the cost of sales (期首棚卸高 / 原材料, 製品), once a year;
-// - in each other month, the stock of the month before comes out
-//   (期末棚卸高 / 原材料, 製品);
-// - each month, the new closing stock goes in (原材料, 製品 / 期末棚卸高).
-//
-// Supplies (packaging, operating supplies) are 貯蔵品, and their other side
-// is 消耗品費. The amount that comes out is the balance of each stock account
-// at the start of the month, with the opening entry of the books in their
-// first month: the closing stock of the month before when it was posted. The
-// source of each entry is the month and its step, and a step that has its
-// live entry posts nothing again. A step whose entry a person reversed posts
-// again as the replacement of that entry, and only live entries count: a
-// reversed later month blocks no earlier month. A later read of the month
-// reads the kept list and calculates nothing again.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -48,24 +27,17 @@ import {
 import { PACK_LABELS, packLanguage, type BooksCostBasis } from "./pack-labels";
 import { setUpState, type SetUpState } from "./receipts";
 
-/** The account group of an item: 原材料, 製品, or 貯蔵品 for supplies. */
 type BooksStockKind = "ingredient" | "finished" | "supplies";
 
-/** One item of the stock at a month end, as Kitchen knows it. */
 type BooksStockRow = Readonly<{
   itemId: string;
   itemName: string;
   kind: BooksStockKind;
-  /** The quantity at the month end, in the base unit of the item. */
   quantity: number;
-  /** The base unit code of the item ("gram", "milliliter", "each"). */
   unit: string;
-  /** The cost of one base unit in minor units, or null when unknown. */
   unitCostMinor: number | null;
-  /** The value in whole minor units; 0 for an item with no cost. */
   valueMinor: number;
   costBasis: BooksCostBasis | null;
-  /** The last stock count before the month end, ISO 8601 in UTC, or null. */
   lastCountedAt: string | null;
 }>;
 
@@ -74,7 +46,6 @@ export type BooksStockValuePort = (
     env: Env;
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    /** The month end: midnight of the next month on the books' clock. */
     at: string;
   }>,
 ) => Promise<Result<readonly BooksStockRow[], "commerce_unavailable">>;
@@ -82,12 +53,10 @@ export type BooksStockValuePort = (
 export const booksStockValue =
   definePort<BooksStockValuePort>("books_stock_value");
 
-/** The source kind of the stock entries; the id is `<month>/<step>`. */
 export const STOCK_SOURCE = "pantry.stock";
 
 type StockStep = "opening" | "take_out" | "closing";
 
-/** The asset account of each kind, and its other side in the cost of sales. */
 const ACCOUNTS: Readonly<
   Record<
     BooksStockKind,
@@ -134,10 +103,6 @@ const STOCK_UNAVAILABLE: BooksFailure = {
   status: 503,
 };
 
-/**
- * Posts the stock of a month that has ended: the kept list and its entries.
- * A second run writes nothing and answers the same entries.
- */
 export async function postMonthStock(
   scope: BooksScope,
   input: Readonly<{ month: string; env: Env; actor: LedgerActor; now: number }>,
@@ -157,7 +122,6 @@ export async function postMonthStock(
     return { ok: false, error: ACCOUNT_MISSING };
   const listed = await stockEntries(ledger, booksId);
   if (!listed.ok) return listed;
-  // A later month's live stock took out this month's balance already.
   if (
     listed.value.some(
       (entry) =>
@@ -167,7 +131,6 @@ export async function postMonthStock(
     return { ok: false, error: LATER_POSTED };
   const posted = liveSteps(listed.value, month);
   const step = (name: StockStep) => posted.get(`${month}/${name}`);
-  // The entry of a step that a person reversed: a new post replaces it.
   const reversed = (name: StockStep) =>
     listed.value.find(
       (entry) =>
@@ -178,9 +141,6 @@ export async function postMonthStock(
     month === books.firstMonth ||
     Number(month.slice(5)) === books.businessYearStartMonth;
 
-  // The kept list, or a new one from Kitchen. Its closing entry posts
-  // first, so a month with entries and no closing entry has no stock. A
-  // reversed closing entry reads the stock again.
   const keptId =
     reversed("closing") === undefined
       ? [...posted.values()].find((entry) => entry.documentIds.length > 0)
@@ -236,8 +196,6 @@ export async function postMonthStock(
     stockLines(start.value, outStep, "out"),
   );
   if (!out.ok) return out;
-  // A list with no entry changes no balance, but the Documents sheet shows
-  // it: tell the open pages. Each posted entry told them already.
   if (entries.length === 0) await scope.changed?.(month);
   return {
     ok: true,
@@ -252,10 +210,6 @@ export async function postMonthStock(
   };
 }
 
-/**
- * The stock of a month as the books keep it: its entries and the text of
- * the kept list, or null when the month has no stock entry.
- */
 export async function readMonthStock(
   scope: BooksScope,
   month: string,
@@ -295,16 +249,10 @@ export async function readMonthStock(
   };
 }
 
-/** The month of a stock entry: its source names it, also for a reversal. */
 function stockMonth(entry: LedgerEntry): string {
   return entry.source.id.slice(0, 7);
 }
 
-/**
- * The live stock entries of a month by their source, one for each step. A
- * reversal keeps the source of its entry and can be in a later month; a
- * correction or a new post replaces the reversed entry.
- */
 function liveSteps(
   entries: readonly LedgerEntry[],
   month: string,
@@ -319,7 +267,6 @@ function liveSteps(
   );
 }
 
-/** The stock entries of a month and the id of the list that they keep. */
 export async function keptStockList(
   ledger: LedgerClient,
   booksId: string,
@@ -344,7 +291,6 @@ export async function keptStockList(
   };
 }
 
-/** Each stock entry of the books, page after page: at most three a month. */
 async function stockEntries(
   ledger: LedgerClient,
   booksId: string,
@@ -367,7 +313,6 @@ type Totals = Readonly<Record<BooksStockKind, number>>;
 
 const NO_STOCK: Totals = { ingredient: 0, finished: 0, supplies: 0 };
 
-/** The stock of each kind in a closing entry: its debit on each asset. */
 function closingTotals(entry: LedgerEntry | undefined): Totals {
   if (entry === undefined) return NO_STOCK;
   const sum = (kind: BooksStockKind) =>
@@ -384,10 +329,6 @@ function closingTotals(entry: LedgerEntry | undefined): Totals {
   };
 }
 
-/**
- * The lines of a stock step: `in` debits each asset, `out` credits it. A
- * balance below zero swaps the sides; a zero gives no line.
- */
 function stockLines(
   totals: Totals,
   step: StockStep,
@@ -411,21 +352,14 @@ function stockLines(
       accountCode,
       side: debit > 0 ? "debit" : "credit",
       amount: Math.abs(debit),
-      // A stock move is outside the consumption tax, also on 消耗品費.
       taxCategory: "outside_scope",
     }));
-  // The debits first, as a person writes an entry.
   return lines.toSorted(
     (left, right) =>
       Number(left.side === "credit") - Number(right.side === "credit"),
   );
 }
 
-/**
- * The balance of each stock account at the start of a month, on its debit
- * side. In the first month of the books, the opening entry of the setup is
- * in the month, so its stock counts too.
- */
 async function startBalances(
   ledger: LedgerClient,
   booksId: string,
@@ -461,10 +395,6 @@ async function startBalances(
   };
 }
 
-/**
- * Reads the stock at the month end from Kitchen and keeps it as a document
- * of the books: a CSV file in the language of the pack.
- */
 async function keepStockList(
   scope: BooksScope,
   ledger: LedgerClient,
@@ -529,10 +459,6 @@ const STOCK_HEADERS = {
 
 const TOTAL = { ja: "合計", en: "Total" } as const;
 
-/**
- * `stock-value.csv`: each item with its quantity, unit cost and value, and
- * the total. The kind is the name of its account in the chart.
- */
 function stockCsv(state: SetUpState, rows: readonly BooksStockRow[]): string {
   const language = packLanguage(state.books.pack);
   const labels = PACK_LABELS[language];

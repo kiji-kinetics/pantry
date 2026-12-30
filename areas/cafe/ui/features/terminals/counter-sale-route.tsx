@@ -47,7 +47,6 @@ const MESSAGES = defineMessages({
     order: "Order",
     pickup: "Pickup",
     refund: "Refund",
-    /** A pickup state of Commerce, such as "ready for pickup". */
     pickupState: (state: string) => state.replaceAll("_", " "),
     refundState: {
       none: "none",
@@ -156,7 +155,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The pickup states of Commerce that the Japanese page names. */
 const PICKUP_STATES_JA: Readonly<Record<string, string>> = {
   requested: "準備中",
   ready_for_pickup: "お渡し待ち",
@@ -166,7 +164,6 @@ const PICKUP_STATES_JA: Readonly<Record<string, string>> = {
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component: the toasts of the actions. */
 function routeMessages(): Messages {
   return MESSAGES[portalLanguage()];
 }
@@ -185,20 +182,10 @@ type CounterSaleRouteProps = Readonly<{
     | Readonly<{
         kind: "enabled";
         mutate: CounterSaleMutationTransport;
-        /** The stand-in of a preview for the steps that are operations. */
         operate?: CounterSaleOperationTransport;
       }>;
 }>;
 
-/**
- * One counter sale: its receipt, and what the till may do next.
- *
- * The panel never decides for itself whether a payment may be taken. It shows
- * the platform's `collectable` and its own guidance line, so the answer an
- * operator sees is the same answer the collection endpoint would give. A
- * disabled button that disagreed with the server would teach operators to
- * retry until something worked.
- */
 export function CounterSaleRoute(
   props: CounterSaleRouteProps,
 ): React.ReactNode {
@@ -393,7 +380,6 @@ function CounterRefundReview(
   const dialog = React.useRef<HTMLDialogElement>(null);
   const cancel = React.useRef<HTMLButtonElement>(null);
   React.useLayoutEffect(openRefundReview.bind(null, dialog, cancel), []);
-  // The caller removes the dialog when it closes: play the exit first.
   const close = closeDialogThen(dialog, props.close);
   const messages = useMessages(MESSAGES);
   const cafe = useMessages(CAFE_MESSAGES);

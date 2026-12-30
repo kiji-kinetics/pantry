@@ -1,6 +1,3 @@
-// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
-// How an operator gets in and moves between pages: sign-in, page search,
-// Back, reload, a slow page, the workspace switch and the sidebar.
 async function portalNavigationJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -29,8 +26,6 @@ async function portalNavigationJourney(page) {
   const orderRow = page.getByText("Order #1041 · Aiko Sato").first();
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // A person who is signed out and opens a saved link signs in and comes back
-  // to that link.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`${origin}/portal/a-saved-link`);
   await title("Sign in to Kiji Pantry");
@@ -55,7 +50,6 @@ async function portalNavigationJourney(page) {
   await page.goto(`${origin}${workspace}`);
   await title("Today");
 
-  // The page search, by keyboard. The page stays one document all the way.
   await page.evaluate(() => {
     globalThis.__navigationJourney = true;
   });
@@ -82,8 +76,6 @@ async function portalNavigationJourney(page) {
   await title("Orders");
   const forwardPath = await path();
 
-  // The read of Products is slow and the operator goes on to Orders. The late
-  // answer must not bring Products back.
   let release = () => {};
   const held = new Promise((resolve) => {
     release = resolve;
@@ -122,7 +114,6 @@ async function portalNavigationJourney(page) {
   await orderRow.waitFor();
   const reloadPath = await path();
 
-  // An order to pack on Today opens that order.
   await page.goto(`${origin}${workspace}`);
   await title("Today");
   const order = page.locator(`main a[href="${workspace}/orders/order_1041"]`);
@@ -132,8 +123,6 @@ async function portalNavigationJourney(page) {
   await page.goBack();
   await title("Today");
 
-  // The workspace switch, by keyboard, to a workspace of another organisation.
-  // Each organisation name is a plain heading, with its workspaces clickable under it.
   const switcher = page.getByRole("button", { name: /^Switch workspace/u });
   await switcher.focus();
   await page.keyboard.press("Enter");
@@ -166,7 +155,6 @@ async function portalNavigationJourney(page) {
   await page.goto(`${origin}${workspace}`);
   await title("Today");
 
-  // The account menu. Escape closes it and gives the focus back.
   const account = page.locator("summary[aria-label^='Account:']").last();
   const signOut = page.getByRole("button", { name: "Sign out", exact: true });
   await account.focus();
@@ -176,9 +164,6 @@ async function portalNavigationJourney(page) {
   await signOut.waitFor({ state: "hidden" });
   const accountFocusReturned = await focused(account);
 
-  // The browser keeps the collapsed rail, and each entry keeps its name. A
-  // phone has its own drawer, so it does not change this choice. A person who
-  // asks for less motion sees the rail change at once.
   const sidebar = page.getByRole("navigation", {
     name: "Workspace pages",
     exact: true,
@@ -201,7 +186,6 @@ async function portalNavigationJourney(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await sidebar.waitFor();
   const railStaysCollapsed = await expand.isVisible();
-  // The change of the width moves the rail too; that motion ends first.
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -222,8 +206,6 @@ async function portalNavigationJourney(page) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("button", { name: "Collapse sidebar" }).waitFor();
 
-  // Slack lost its access. The operator reads why in plain words, and one
-  // sign-in repairs it.
   await page.goto(`${origin}${workspace}/integrations`);
   const main = page.locator("main");
   await main.getByRole("link", { name: /^Reconnect Slack/u }).click();

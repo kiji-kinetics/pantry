@@ -585,8 +585,6 @@ async function readRotationBatch(
   for (const database of databases) {
     const remaining = limit - batch.length;
     if (remaining === 0) break;
-    // Rewrapped rows leave this selection. Retrying starts at the first remaining
-    // source row, including retained copies and rows moved between cells.
     const rows = await database
       .prepare(
         `SELECT organisation_id AS organisationId, vault_handle AS vaultHandle,

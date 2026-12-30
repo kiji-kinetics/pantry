@@ -117,11 +117,6 @@ import {
   proposeEngineAction,
 } from "./engine-proposals";
 
-/**
- * The refusals that the propose prompt can resolve: a missing grant, or the
- * capability switched off for the organisation, which the policy reports as a
- * capability outside its allowed tools.
- */
 function proposePermissionMayBeOffered(
   error: Readonly<{ code: string; detail?: string }>,
   required: ProviderCapabilityDefinition,
@@ -133,13 +128,6 @@ function proposePermissionMayBeOffered(
   );
 }
 
-/**
- * What this person needs to propose this action: the propose capability
- * switched on, and the grant on the published commerce target of the same
- * resource. An order, offer or fulfillment has no published target, so its
- * prompt can only switch the capability on. Null when nothing that a prompt
- * can change would admit the proposal.
- */
 async function commerceActionPermission(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -182,11 +170,6 @@ async function commerceActionPermission(
   );
 }
 
-/**
- * The Orders page reads a Commerce order from Commerce, so it names the
- * order by Commerce's own id. The local projection and the provider call
- * name it by its canonical id.
- */
 async function withCanonicalOrderId(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -216,13 +199,6 @@ async function withCanonicalOrderId(
     : body;
 }
 
-/**
- * The answer to a person who may not propose this change. A person who only
- * lacks the propose permission can be given it here, for this resource,
- * through the same Access mutations as the Access page. While the
- * organisation keeps the capability switched off, the policy admits no tool
- * for it, and the prompt offers to switch it on as well.
- */
 async function proposeRefusal(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
@@ -354,11 +330,6 @@ export async function handleCommerceActions(
   return proposeGovernedAction(admission, parsed.value);
 }
 
-/**
- * A person's proposal of a governed action. The route reads the records from
- * the commerce engine now, so that the approval signs the revisions that the
- * engine checks at commit.
- */
 async function proposeGovernedAction(
   admission: MerchantProposalAdmission,
   request: GovernedActionRequest,
@@ -424,7 +395,6 @@ async function proposeGovernedAction(
         case "commerce_unavailable":
           return controlError("commerce_unavailable", 503);
         case "commerce_cancellation_refused":
-          // A state of the order that the person can act on. Nothing changed.
           return controlError(
             commerceCancellationRefusalCode(authority.error.reason),
             409,
@@ -555,10 +525,6 @@ function payoutProposeRefusal(): Promise<Response> {
   return Promise.resolve(controlError("commerce_action_forbidden", 403));
 }
 
-/**
- * The start of each decision route of one action: a POST of an owner or an
- * admin, for an id that has the form of an action nonce.
- */
 async function authorizeCommerceActionDecision(
   request: Request,
   env: Env,
@@ -579,10 +545,6 @@ async function authorizeCommerceActionDecision(
   return authorized;
 }
 
-/**
- * Records the answer of a person to one commerce action of the ledger, for
- * the one decide call.
- */
 export function decideCommerceAction(
   env: Env,
   { request, organisationIdRaw }: PendingDecisionProof,
@@ -926,11 +888,6 @@ async function handleCommerceActionRejection(
   return controlJson(responseBody);
 }
 
-/**
- * Reads one commerce action of the ledger for a commerce route. The ledger
- * also holds the writes of the custom connectors from before Refactor 19, so
- * another kind of entry answers 404 before any write.
- */
 async function readCommerceLedgerAction(
   organisation: OrganisationActorStub,
   input: Parameters<OrganisationActorStub["getAction"]>[0],
@@ -1022,10 +979,6 @@ export async function handleCommerceActionExecution(
           "cache-control": "no-store",
         },
       });
-    // Money leaving the merchant is not a change to a commerce record, so
-    // none of the record-shaped preflight applies. The payout's own store
-    // is the authority: the revision the approval bound, the digest it was
-    // approved against, and whether the rail is certified for this amount.
     const begun = await organisation.beginActionExecution({
       organisationId: authorized.organisationId,
       nonce: actionNonceRaw,
@@ -1082,7 +1035,6 @@ export async function handleCommerceActionExecution(
   return controlJson(executed.value.body);
 }
 
-/** The HTTP answer for a commerce action that did not finish. */
 function commerceActionFailureResponse(
   failure: CommerceActionFailure,
 ): Response {

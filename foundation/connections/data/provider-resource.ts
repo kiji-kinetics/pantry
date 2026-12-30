@@ -352,10 +352,6 @@ export async function listProviderResourcePage(input: {
   };
 }
 
-/**
- * The first page of the resources of a connected account, for a read that
- * keeps no cursor. A narrower query finds a resource that the page leaves out.
- */
 export async function readFirstProviderResources(
   input: Readonly<{
     db: OrganisationQuerySource;
@@ -384,7 +380,6 @@ export async function readFirstProviderResources(
     : position;
 }
 
-/** The names of some resources of an account, by the id of the provider. */
 export async function readProviderResourceNames(
   input: Readonly<{
     db: OrganisationQuerySource;
@@ -654,10 +649,6 @@ function randomCursor(): string {
     .replace(/=+$/gu, "");
 }
 
-/**
- * Deletes the resource records of a removed account: its cursor, the
- * resources of its snapshots and the snapshots, in that order.
- */
 export function prepareRemovedAccountResourcesErasure(
   db: Pick<OrganisationDatabase, "prepare">,
   integrationAccountId: string,

@@ -16,7 +16,6 @@ type StepKind = "work" | "wait" | "inspect";
 type StepSemanticRole =
   "prep" | "bake" | "cool" | "pack" | "serve" | "clean" | "inspect";
 
-/** Plain-language 3-choice step type shown in Layer 3 ("More options"). */
 export type StepTypePreset = "hands_on" | "timer" | "check";
 
 export type DraftStaffRow = Readonly<{
@@ -36,9 +35,7 @@ export type DraftStepRow = Readonly<{
   semanticRole: StepSemanticRole;
   minutes: number;
   stationId: string;
-  /** Empty means any available worker on shift. Ignored for `wait` / `inspect`. */
   workerIds: readonly string[];
-  /** Prerequisite `stepKey`s within the same workflow. */
   prerequisites: readonly string[];
 }>;
 
@@ -300,11 +297,6 @@ function resolveCanvasNodeStationId(
   return roles.prepId;
 }
 
-/**
- * Converts an applied Plan 84 Workflow Canvas document (`BakeryWorkflowDocument`)
- * into cycle-free `DraftStepRow[]` mapped onto the scenario's active floor layout.
- * Skips reject-rework branches so the imported DAG models the primary production path.
- */
 export function stepsFromBakeryWorkflowDocument(
   document: BakeryWorkflowDocument,
   layout: FloorLayoutDocument,
@@ -412,7 +404,6 @@ export function stepsFromBakeryWorkflowDocument(
     };
   });
 
-  // Wire directed DAG edges while guarding against self-loops or cycles.
   for (const edge of graph.edges) {
     if (edge.branch === "reject") continue;
     const fromKey = keyByNodeId.get(String(edge.from));
@@ -512,10 +503,6 @@ export function computeWorkflowDagMetrics(
   };
 }
 
-/**
- * Returns true if adding `candidateParentKey` as a prerequisite of `stepKey`
- * would introduce a cycle (including self-dependency).
- */
 export function wouldStepPrerequisiteCycle(
   steps: readonly DraftStepRow[],
   stepKey: string,
@@ -540,10 +527,6 @@ export function wouldStepPrerequisiteCycle(
   return false;
 }
 
-/**
- * Resolves each draft staff row's stable `workerId` deterministically so the
- * UI (`Assigned to`) and document builder agree before and after save.
- */
 export function resolveDraftStaffWorkerIds(
   staff: readonly DraftStaffRow[],
 ): ReadonlyMap<string, string> {
@@ -864,10 +847,6 @@ export function buildCustomerScenarioDocument(
         60,
         Math.min(86_400, Math.round(step.minutes * 60)),
       );
-      // Compiler invariants:
-      // - `inspect` holds zero equipment claims and no worker assignments.
-      // - `wait` claims its station equipment with zero worker assignments.
-      // - `work` claims its station equipment and optional pinned workers.
       const equipmentIds = step.kind === "inspect" ? [] : [step.stationId];
       const workerIds =
         step.kind === "work"

@@ -1,14 +1,3 @@
-// Stand-ins for the two kinds of client of the shop gateway's sensor broker
-// (crates/iot-sensors), for the LoRaWAN demo and the sensor journeys.
-//
-// The network server of the shop's LoRaWAN gateway (ChirpStack on a SenseCAP
-// M2, for example) connects to the broker and publishes one ChirpStack v4
-// uplink event for each radio message of a sensor. `connectNetworkServer`
-// does the same over MQTT 3.1.1, with the payload bytes that each sensor
-// model sends (`payloads`). A Wi-Fi sensor with ESPHome firmware connects
-// with a will (`<node>/status` `offline`), says `online`, and publishes each
-// sensor's state as text; `connectEsphomeNode` does the same. Neither sends
-// anything by radio, and neither is for use in a shop.
 import { randomUUID } from "node:crypto";
 import { connect, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
@@ -33,21 +22,12 @@ type UplinkEvent = Readonly<{
 }>;
 
 export type EsphomeNode = Readonly<{
-  /**
-   * Publishes `<node>/sensor/<measure>/state`, as ESPHome does, at QoS 1: the
-   * value with one decimal, or `nan` (NaN) for a sensor that cannot read.
-   */
   publishState: (measure: string, value: number) => Promise<void>;
-  /**
-   * Goes away without DISCONNECT, as a node that loses its power or its
-   * Wi-Fi: the broker delivers the node's will.
-   */
   drop: () => void;
   close: () => void;
 }>;
 
 export type NetworkServer = Readonly<{
-  /** Sends one uplink event at QoS 1; resolves when the broker has it. */
   publishUplink: (uplink: {
     devEui: string;
     deviceName: string;
@@ -62,7 +42,6 @@ type BrokerAddress = Readonly<{
   port?: number;
   username?: string | null;
   password?: string | null;
-  /** How long to try again while the gateway starts. */
   waitMs?: number;
 }>;
 
@@ -96,7 +75,6 @@ type Client = Readonly<{
 
 function connectPacket({ clientId, username, password, will }: Client) {
   let flags = 0b0000_0010;
-  // A retained will at QoS 0, as ESPHome sets it.
   if (will) flags |= 0b0010_0100;
   if (username) flags |= 0b1000_0000;
   if (password) flags |= 0b0100_0000;
@@ -113,7 +91,6 @@ function connectPacket({ clientId, username, password, will }: Client) {
   );
 }
 
-/** Reads whole packets from a socket, one at a time. */
 function packetReader(socket: Socket): () => Promise<Packet> {
   let buffer = Buffer.alloc(0);
   const waiting: ((packet: Packet) => void)[] = [];
@@ -154,7 +131,6 @@ function packetReader(socket: Socket): () => Promise<Packet> {
   };
 }
 
-/** The broker refused a client: its user name or password is wrong. */
 export class BrokerRefused extends Error {}
 
 async function connectOnce(host: string, port: number, client: Client) {
@@ -175,11 +151,6 @@ async function connectOnce(host: string, port: number, client: Client) {
   return { socket, next };
 }
 
-/**
- * One MQTT client of the gateway's broker, which tries again for `waitMs`
- * while the gateway starts. `publish` sends at QoS 1 and resolves when the
- * broker has the message.
- */
 async function connectClient(
   {
     host = "127.0.0.1",
@@ -231,10 +202,6 @@ async function connectClient(
   };
 }
 
-/**
- * Connects to the gateway's broker as an ESPHome node does: with the will
- * `<node>/status` `offline`, then `online` on the same topic.
- */
 export async function connectEsphomeNode({
   node,
   ...address
@@ -256,10 +223,6 @@ export async function connectEsphomeNode({
   };
 }
 
-/**
- * Connects to the gateway's broker as the network server does, and tries
- * again for `waitMs` while the gateway starts.
- */
 export async function connectNetworkServer(
   address: BrokerAddress = {},
 ): Promise<NetworkServer> {
@@ -307,9 +270,7 @@ function crc16Kermit(bytes: Uint8Array): number {
   return crc;
 }
 
-/** The payload bytes of each sensor model that the library decodes. */
 export const payloads = {
-  /** SenseCAP S2107: up to three probes (null: a closed channel). */
   s2107(
     temperatures: readonly (number | null)[],
     battery: number | null = null,
@@ -325,7 +286,6 @@ export const payloads = {
     const status = Buffer.from([0x49, battery, 1, 0, 1, 0, 0, 10]);
     return Buffer.concat([status, reading]);
   },
-  /** SenseCAP S2101: temperature and humidity, as S210x frames and a CRC. */
   s2101(
     temperature: number,
     humidity: number,
@@ -347,7 +307,6 @@ export const payloads = {
     crc.writeUInt16LE(crc16Kermit(body));
     return Buffer.concat([body, crc]);
   },
-  /** Milesight EM300-TH, or EM300-MCS with `doorOpen`. */
   em300(reading: {
     temperature: number;
     humidity: number;

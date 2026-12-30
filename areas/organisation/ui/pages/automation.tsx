@@ -104,8 +104,6 @@ const MESSAGES = defineMessages({
       create_skill: "Skill created.",
       publish_skill_revision: "Skill updated.",
       create_agent_definition: "Agent created.",
-      // Publication records a version; it does not change what a running
-      // agent uses, so the receipt must not claim otherwise.
       publish_agent_definition_revision:
         "Version published. Activate it to put it into use.",
       install_agent: "Agent assigned.",
@@ -157,7 +155,6 @@ const MESSAGES = defineMessages({
     creatingApprovals: "Creating approvals…",
     createApprovals: (count: number) =>
       `Create ${countLabel(count, "approval")}`,
-    /** The permission prompt's words for a refused batch of approvals. */
     createApprovalsAction: "Create approvals",
     forTheseShipments: "for these shipments only",
     readyToAttach: (tracking: string) =>
@@ -286,17 +283,11 @@ const MESSAGES = defineMessages({
 
 type AutomationMessages = (typeof MESSAGES)["en"];
 
-/** The messages for text that code outside a component writes, such as a read's failure. */
 function currentMessages(): AutomationMessages {
   return MESSAGES[portalLanguage()];
 }
 
-type AgentOperationsPage =
-  | "operations"
-  | "agents"
-  | "skills"
-  /** The operational areas section of Workspace settings. */
-  | "areas";
+type AgentOperationsPage = "operations" | "agents" | "skills" | "areas";
 
 export type AgentOperationsPageContent = PageContent<AgentOperationsSnapshot>;
 
@@ -317,9 +308,7 @@ type AgentOperationsRouteProps = {
   readonly loadAction: (actionNonce: string) => Promise<void>;
   readonly transport: AgentOperationsTransport;
   readonly commerceOperations: CommerceOperationsTransport;
-  /** The Activity tab, which the Agents page links to. */
   readonly activityHref?: string;
-  /** The tabs of the Agents page. */
   readonly tabs?: React.ReactNode;
 };
 
@@ -408,25 +397,17 @@ export function AgentOperationsRoute(
   );
 }
 
-/**
- * The Agents page. Its tabs are the agents, the Activity of their work and
- * the runs of their schedules. The address names the tab: "?view=activity"
- * opens Activity and "?view=schedules" opens Schedules.
- */
 export function AgentsRoute(
   props: Omit<AgentOperationsRouteProps, "page" | "tabs"> & {
     readonly agentsHref: string;
     readonly activityHref: string;
     readonly schedulesHref: string;
-    /** The Activity view. It reads its own records. */
     readonly activity: React.ReactNode;
-    /** The reads of the schedule runs and their Cases. */
     readonly runs: BrainTransport;
   },
 ): React.ReactNode {
   const location = useLocation();
   const navigate = useNavigate();
-  // With the chat open, the address of the page beside it names the tab.
   const view = new URLSearchParams(pageAddress(location).search).get("view");
   const active =
     view === "activity"
@@ -867,11 +848,6 @@ function agentOperationIntent(command: AgentOperationCommand): string {
   return `agent-operation:${command.kind}:${JSON.stringify(command)}`;
 }
 
-/**
- * A link with the hash of this heading, such as Home's "Review change", moves
- * the heading into view and focus. The section reads its data first, so this
- * also runs when the address with the hash opens the page.
- */
 function useHashTarget(id: string): React.RefObject<HTMLHeadingElement | null> {
   const heading = React.useRef<HTMLHeadingElement>(null);
   const location = useLocation();
@@ -893,12 +869,6 @@ type OperationsPageProps = {
   readonly refresh: () => void;
 };
 
-/**
- * The approvals and the activity below Today. Work shows first: the shipments
- * to fix and the approvals to decide, when there are some. What happened
- * recently is a list of quiet lines. With no work and no activity, the
- * section is not on the page.
- */
 function OperationsPage(props: OperationsPageProps): React.ReactNode {
   const heading = useHashTarget(OPERATIONS_SECTION_ID);
   const messages = useMessages(MESSAGES);
@@ -952,7 +922,6 @@ type TrackingResolverState =
       preview: TrackingBatchPreview;
       proposed: number;
       failed: readonly string[];
-      /** The permission that refused the batch; the prompt offers it. */
       permission: PermissionRequired | null;
     }>
   | Readonly<{ kind: "failed"; selected: readonly string[]; message: string }>;
@@ -1120,7 +1089,6 @@ function renderTrackingExceptionChoice(
   item: MissingTrackingException,
 ): React.ReactNode {
   const checked = selected.includes(item.exceptionId);
-  // The server words the reason and the action (`ORDER_TEXTS`).
   const language = portalLanguage();
   return (
     <li key={item.exceptionId} className="commerce-exception-item">
@@ -1169,11 +1137,6 @@ function renderTrackingExceptionChoice(
   );
 }
 
-/**
- * Every missing-tracking exception recommends the same action, so the action
- * cannot name the row. The order and shipment can: they are the two things a
- * merchant already recognises, and they differ per row.
- */
 function trackingTargetTitle(
   messages: AutomationMessages,
   target: TrackingActionTarget,
@@ -1184,17 +1147,12 @@ function trackingTargetTitle(
   );
 }
 
-/**
- * Canonical identifiers repeat their own type (`order_1042`), which reads as
- * "Order order_1042" once the noun is already in the title.
- */
 function withoutIdentifierPrefix(identifier: string, prefix: string): string {
   return identifier.startsWith(`${prefix}_`)
     ? identifier.slice(prefix.length + 1)
     : identifier;
 }
 
-/** An English count: "1 shipment", "2 shipments". */
 function countLabel(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
@@ -1261,11 +1219,6 @@ function setTrackingBatchPreview(
   setState({ kind: "preview", preview });
 }
 
-/**
- * A preview failure is a parser or transport fault, and its text names wire
- * fields no merchant can act on. The console keeps the raw fault for a bug
- * report; the page states what failed and the one step that recovers it.
- */
 function setTrackingBatchFailure(
   selected: readonly string[],
   setState: React.Dispatch<React.SetStateAction<TrackingResolverState>>,
@@ -1415,11 +1368,6 @@ function renderTrackingPreviewItem(
   );
 }
 
-/**
- * The frozen batch and the inbox can disagree once a shipment closes mid-review,
- * so the row falls back through the action's own target before it resorts to
- * saying the shipment can no longer be named.
- */
 function trackingPreviewTitle(
   messages: AutomationMessages,
   exception: MissingTrackingException | undefined,
@@ -1464,8 +1412,6 @@ async function submitTrackingBatch(
   setState({ kind: "submitting", preview });
   let proposed = 0;
   const failed: string[] = [];
-  // One missing permission refuses every shipment, so the batch stops at the
-  // first such refusal and offers the permission.
   let permission: PermissionRequired | null = null;
   for (const item of preview.items) {
     if (item.validation.kind !== "valid" || item.action === null) continue;
@@ -1487,13 +1433,10 @@ async function submitTrackingBatch(
     }
   }
   setState({ kind: "complete", preview, proposed, failed, permission });
-  // The outcome stays on the page, where a merchant can read what was left out.
-  // The toast only carries the glance, so a partial batch never announces twice.
   if (proposed > 0) toast.success(currentMessages().approvalsCreated(proposed));
   refresh();
 }
 
-/** The shipments of a finished batch that were not proposed. */
 function failedTrackingBatch(
   state: Variant<TrackingResolverState, "complete">,
 ): TrackingBatchPreview {

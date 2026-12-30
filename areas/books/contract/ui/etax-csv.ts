@@ -1,40 +1,3 @@
-// The files of the e-Tax route (Plan 113, design 5, route 2; phase 7): the
-// financial statements and the account details (勘定科目内訳明細書) of a
-// company as the CSV files of the tax office, which the free e-Taxソフト
-// loads. The server reads the books and gives them here; these functions
-// write nothing and read no clock.
-//
-// The return of a company takes the 貸借対照表, the 損益計算書 and the
-// 株主資本等変動計算書 (法人税法施行規則 第35条 第1号 and 第2号, read at
-// e-Gov on 14 December 2026); 会社計算規則 第76条 (純資産の部) and 第96条
-// (株主資本等変動計算書) give their items.
-//
-// The formats, read at the tax office on 14 December 2026:
-// - 財務諸表 HOT010 Ver.3.0 (令和2年4月1日以後提出分):
-//   https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho4.htm, its record
-//   layout https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho4_5_1.pdf (of
-//   28 February 2024) and the account codes of 一般商工業 (業種番号 10) in
-//   the code lists of 2019 (2019年版): csv_jyoho3/1/BScode10_2019.xlsx (the
-//   balance sheet) and csv_jyoho3/2/PLcode10_2019.xlsx (the profit and loss
-//   statement) of https://www.e-tax.nta.go.jp/hojin/gimuka/. The
-//   株主資本等変動計算書 (SS): csv_jyoho3/3/SScode_2019.xlsx (its codes),
-//   csv_jyoho3/3/HOT010_3.0_SS.xlsx (the standard form) and
-//   csv_jyoho4_5_5.pdf. One file may hold two or more statements, each from
-//   its record A; a file of SS holds one SS (csv_jyoho4_5_1.pdf, page 2).
-//   When e-Tax gets two or more files of statements, each file holds one
-//   statement (csv_jyoho4.htm), so Books writes one file.
-// - 勘定科目内訳明細書 (令和6年3月1日以後終了事業年度分):
-//   https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho2_meisai_20240325a.htm,
-//   the record layouts csv_jyoho1/10/HOI010.pdf, HOI090.pdf, HOI141.pdf,
-//   HOI150.pdf and all2.pdf (HOI030), and csv_jyoho2/make_csv.pdf for the
-//   file itself.
-//
-// Each file is Shift_JIS (the tax office: 文字コードを「SHIFT-JIS」) with
-// CRLF line ends and no header row, as Excel writes "CSV (カンマ区切り)"
-// (make_csv.pdf). A field holds no half-width comma, no quote and no line
-// end, so no field needs quotes. A text field is in full-width characters of
-// JIS X 0208 (JIS 第1水準 and 第2水準), the characters that e-Tax takes; an
-// amount is half-width digits, with "-" before an amount below zero.
 import { Type, type Static } from "typebox";
 
 import {
@@ -54,7 +17,6 @@ import {
   type LedgerStatements,
 } from "@kiji-kinetics/ledger-contracts";
 
-/** The files that Books writes, by the key of their route. */
 export const BOOKS_ETAX_FILE_KEYS = [
   "statements",
   "deposits",
@@ -65,7 +27,6 @@ export const BOOKS_ETAX_FILE_KEYS = [
 ] as const;
 export type BooksEtaxFileKey = (typeof BOOKS_ETAX_FILE_KEYS)[number];
 
-/** The form id (様式ID) and the version of each file, with its title. */
 const ETAX_FORMS: Readonly<
   Record<
     BooksEtaxFileKey,
@@ -96,63 +57,31 @@ const ETAX_FORMS: Readonly<
   },
 };
 
-/** One file of the e-Tax route, as text: the server encodes it. */
 export type BooksEtaxFile = Readonly<{
   key: BooksEtaxFileKey;
   formId: string;
   version: string;
   title: string;
-  /** `<様式ID>_<バージョン>.csv`, the name that e-Tax needs. */
   fileName: string;
   text: string;
-  /** The count of the records (lines) of the file. */
   records: number;
-  /** The columns that the books do not hold: the person types them in e-Taxソフト. */
   complete: readonly string[];
 }>;
 
-/** A sheet or a statement that the books hold amounts for and do not write. */
 type BooksEtaxSheet = Readonly<{ formId: string; title: string }>;
 
-/** What the files read from the books, besides the statements. */
 type BooksEtaxBooks = Readonly<{
-  /** The chart: each account with its sub-accounts. */
   accounts: readonly LedgerAccount[];
-  /**
-   * Each posted entry from the first month of the books to the last month
-   * of the year: the entries before the year, then the entries of the year.
-   * An entry and its reversal are left out when both are in the year, or
-   * both before it; a reversal in the year of an earlier entry stays, as in
-   * the trial balance of the year. Their sum is the balance of the books at
-   * the year end.
-   */
   entries: readonly LedgerEntry[];
-  /** The first year of the books: the company can start later in its first month. */
   firstYear: boolean;
 }>;
 
-// The account codes of the tax office (勘定科目コード): 業種番号 10, a group
-// of the statement (A10 流動資産, E20 販売費及び一般管理費 and the like) and
-// a number. Each name is the e-Tax name of the code list. The file names each
-// record with the name of the books; the code says what it is.
-
-/** A code of the tax office with its name in the code list. */
 type EtaxCode = Readonly<{ code: string; name: string }>;
 
 function etax(code: string, name: string): EtaxCode {
   return { code, name };
 }
 
-/**
- * The code of a line, and the records that the file adds around it:
- * - `then`: a title after the line, so that the lines after it go one
- *   level deeper;
- * - `under`: titles before the line, each one level deeper, with the line
- *   under the last one, and `total`: the total of the first title after the
- *   line, with the amount of the line;
- * - `lead`: a total before the line, two levels deeper, with the amount of
- *   the line.
- */
 type LineCode = EtaxCode &
   Readonly<{
     then?: EtaxCode;
@@ -161,19 +90,6 @@ type LineCode = EtaxCode &
     lead?: EtaxCode;
   }>;
 
-/**
- * The code of each line of the layout of the `jp` pack for a company
- * (`jp-statements.ts`): a heading is a title (タイトル項目), a line and a
- * total have an amount. Each account of the chart of the balance sheet is
- * in one line, so the balance sheet maps by line. An account of the
- * balance sheet that a person added counts in the `その他` line of its
- * kind; the net assets have no `その他` code, so that line takes a branch
- * (枝番) of 株主資本, which the record layout allows for an account that
- * the code list does not have. The net assets have the items of 会社計算規則
- * 第76条: 株主資本 with 資本金 and 利益剰余金, whose その他利益剰余金 holds
- * 繰越利益剰余金 (第5項, 第6項), and 株主資本合計. Each account of the net
- * assets of the `jp` layout is 株主資本, so 株主資本合計 is 純資産合計.
- */
 const LINE_CODES: Readonly<Record<string, LineCode>> = {
   assets: etax("10A000010", "資産の部"),
   current_assets_head: etax("10A100010", "流動資産"),
@@ -191,7 +107,6 @@ const LINE_CODES: Readonly<Record<string, LineCode>> = {
   machinery: etax("10A210240", "機械及び装置"),
   vehicles: etax("10A210360", "車両運搬具"),
   tools_and_fixtures: etax("10A210410", "工具、器具及び備品"),
-  // 一括償却資産 has no code: the その他 of 有形固定資産 (OtherPPE).
   lump_sum_assets: etax("10A210870", "その他"),
   accumulated_depreciation: etax("10A210920", "減価償却累計額"),
   software: etax("10A220110", "ソフトウエア"),
@@ -252,13 +167,6 @@ const LINE_CODES: Readonly<Record<string, LineCode>> = {
   net_income: etax("10F000160", "当期純利益"),
 };
 
-/**
- * The lines of the profit and loss statement that the file shows by
- * account, as the statements of the tax office do: a title, a record for
- * each account, and the total. An account with no code in `ACCOUNT_CODES`
- * goes to the `その他` code of its group; two or more of them are one
- * record.
- */
 const GROUP_LINES: Readonly<
   Record<
     string,
@@ -287,11 +195,6 @@ const GROUP_LINES: Readonly<
   },
 };
 
-/**
- * The code of each account of the chart in a group line. 廃棄損 has no
- * code of its own in the list of 販売費及び一般管理費: it is the その他 of
- * its group (OtherSGA), with its name from the books.
- */
 const ACCOUNT_CODES: Readonly<Record<string, EtaxCode>> = {
   officer_pay: etax("10E200090", "役員報酬"),
   salaries: etax("10E200370", "給料及び手当"),
@@ -319,8 +222,6 @@ const ACCOUNT_CODES: Readonly<Record<string, EtaxCode>> = {
   asset_retirement_loss: etax("10E400110", "固定資産除却損"),
 };
 
-// The accounts of the account details and of the 株主資本等変動計算書, in
-// the `jp` chart.
 const CAPITAL_STOCK = "capital_stock";
 const RETAINED_EARNINGS = "retained_earnings";
 const DEPOSITS = "ordinary_deposits";
@@ -329,7 +230,6 @@ const OFFICER_PAY = "officer_pay";
 const SALARIES = "salaries";
 const SELLING_AND_ADMINISTRATIVE = "selling_and_administrative";
 
-/** Text in full-width characters: the record layouts take no half-width text. */
 function fullWidth(text: string): string {
   return text
     .normalize("NFKC")
@@ -343,7 +243,6 @@ function fullWidth(text: string): string {
     .replace(/ /gu, "　");
 }
 
-/** The text of a CSV file of e-Tax: no quotes are needed (see the top). */
 function csvText(records: readonly (readonly string[])[]): string {
   return records.map((fields) => `${fields.join(",")}\r\n`).join("");
 }
@@ -366,7 +265,6 @@ function file(
   };
 }
 
-/** One record of a statement: name, amount, 行区分, 階層番号, code. */
 type StatementRecord = readonly [string, string, string, number, string];
 
 function titleRecord(name: string, depth: number, code: string) {
@@ -382,7 +280,6 @@ function amountRecord(
   return [fullWidth(name), String(amount), "1", depth, code] as const;
 }
 
-/** The records of one group line: its title, each account and its total. */
 function groupRecords(
   line: LedgerStatementLine,
   depth: number,
@@ -392,7 +289,6 @@ function groupRecords(
   const records: StatementRecord[] = [
     titleRecord(group.title.name, depth, group.title.code),
   ];
-  // A person names an added account: only the table's own keys count.
   const codeOf = (account: string) =>
     Object.hasOwn(ACCOUNT_CODES, account) ? ACCOUNT_CODES[account] : undefined;
   const others = line.accounts.filter(
@@ -432,15 +328,6 @@ function groupRecords(
   return records;
 }
 
-/**
- * The records of a statement as the file writes them. A title (タイトル項目)
- * with no amount but 0 under it is an empty section: it goes, with each
- * record under it and the total of 0 that closes it at its depth, as the
- * tax office deletes the unused rows of its standard forms
- * (csv_jyoho4_5_4_1.pdf, 手順7). 階層番号 starts at 2 (1 is the name of the
- * statement) and is at most one more than the record before it
- * (csv_jyoho4_5_1.pdf, page 4).
- */
 function filedRecords(records: readonly StatementRecord[]): StatementRecord[] {
   const dropped = new Set<number>();
   records.forEach((record, index) => {
@@ -463,11 +350,6 @@ function filedRecords(records: readonly StatementRecord[]): StatementRecord[] {
     });
 }
 
-/**
- * The records of one statement in the order of its lines. A line of no
- * amount has no record; a total has one. A line of `LINE_CODES` adds the
- * titles and totals of its code (`LineCode`).
- */
 function statementRecords(
   lines: readonly LedgerStatementLine[],
   names: ReadonlyMap<string, string>,
@@ -509,7 +391,6 @@ function statementRecords(
   return filedRecords(records);
 }
 
-/** The balance of an equity account at the start and the end of the year, with its changes. */
 type EquityColumn = Readonly<{
   opening: number;
   change: number;
@@ -517,18 +398,11 @@ type EquityColumn = Readonly<{
   closing: number;
 }>;
 
-/** A cause of a change (変動事由): the last two digits of its code and its name. */
 type ChangeCause = Readonly<{ code: string; name: string }>;
 
 const NEW_SHARES: ChangeCause = { code: "03", name: "新株の発行" };
 const NET_INCOME: ChangeCause = { code: "06", name: "当期純利益" };
 
-/**
- * The records of one column of the 株主資本等変動計算書, by the codes of
- * the code list: `SS<block>00` is the title of the column, then 01 当期首残高,
- * 02 当期変動額 (a title) with each cause of a change and 98 当期変動額合計,
- * and 99 当期末残高. A column with no change has no records of 当期変動額.
- */
 function changesColumn(
   column: Readonly<{
     block: string;
@@ -563,19 +437,6 @@ function changesColumn(
   ];
 }
 
-/**
- * The 株主資本等変動計算書 of a company's year (会社計算規則 第96条): for
- * 資本金, 繰越利益剰余金 (in 利益剰余金 and その他利益剰余金, 第96条 第4項),
- * 利益剰余金合計, 株主資本合計 and 純資産合計, the balance at the start
- * (当期首残高), each change with its cause (第7項) and the balance at the end.
- * The books know two causes: new shares for a rise of 資本金, and the profit
- * of the year in 繰越利益剰余金. In the first year of the books the opening
- * entry is in the year; its amounts are the balance at the start
- * (`opening`). `null` when the books cannot name a cause: an equity
- * account that a person added, a fall of 資本金, or a change of
- * 繰越利益剰余金 other than the profit (a dividend, a reserve). Then the
- * person types the statement.
- */
 function statementOfChanges(
   statements: LedgerStatements,
   books: BooksEtaxBooks,
@@ -673,19 +534,6 @@ function statementOfChanges(
       };
 }
 
-/**
- * The financial statements of a company's business year: the 貸借対照表,
- * the 損益計算書 and the 株主資本等変動計算書 in one file of HOT010
- * (`HOT010_3.0.csv`, the name for two or more statements in one file). Each
- * record of an amount is a line of the statements of the engine, an account
- * of a group line or a change of an equity account, so the totals of the
- * file are the totals of the statements. The books hold no name of the
- * company (法人名), so the record B is empty. When the books cannot name a
- * change of the net assets, the file has no 株主資本等変動計算書 and the
- * person types it (`booksTypedSheets`). In the first year of the books, the
- * opening balances are 当期首残高; a company that starts in the year shows
- * its first capital as new shares (新株の発行), which the person types.
- */
 export function booksStatementsCsv(
   statements: LedgerStatements,
   books: BooksEtaxBooks,
@@ -704,8 +552,6 @@ export function booksStatementsCsv(
   const records = [
     ["A", "BS", "", "", ""],
     ["B", "", "", "", ""],
-    // The period of the statements is the business year, also when the
-    // books start inside it.
     ["C1", `${ledgerBusinessStart(statements.year)}-01`, "", "", ""],
     ["C2", ledgerLastDay(statements.year.lastMonth), "", "", ""],
     ["貸借対照表", "", "", "", ""],
@@ -737,7 +583,6 @@ export function booksStatementsCsv(
   );
 }
 
-/** The balance of one sub-account (or of the lines with none) at the year end. */
 type Party = Readonly<{
   code: string | null;
   name: string;
@@ -746,13 +591,6 @@ type Party = Readonly<{
   amount: number;
 }>;
 
-/**
- * The balance of each sub-account of an account at the year end, signed on
- * the normal side of the account, in the order of the chart; the lines with
- * no sub-account are one party with no name, last. A party at 0 is left
- * out. The T-number is the one of the last entry of a supplier: an entry of
- * another sub-account names the shop of a receipt, not the party.
- */
 function partyBalances(books: BooksEtaxBooks, account: LedgerAccount): Party[] {
   const sums = new Map<string, number>();
   const numbers = new Map<string, string>();
@@ -786,14 +624,8 @@ function partyBalances(books: BooksEtaxBooks, account: LedgerAccount): Party[] {
   return parties.filter((party) => party.amount !== 0);
 }
 
-/** A detail row of a sheet with its amount, before the total rows. */
 type DetailRow = Readonly<{ fields: readonly string[]; amount: number }>;
 
-/**
- * The rows of a sheet with a total row (行区分 1) after each page: e-Taxソフト
- * starts a new page at a total row, and a page holds at most `pageRows`
- * detail rows (the record layout of each sheet).
- */
 function withPageTotals(
   rows: readonly DetailRow[],
   pageRows: number,
@@ -811,13 +643,6 @@ function withPageTotals(
 const BANK_KIND = /^(普通|当座|定期|通知|貯蓄|別段|積立)(預金|貯金)?$/u;
 const BANK_NUMBER = /^[0-9]{1,13}(-[0-9]{1,12})?$/u;
 
-/**
- * The bank, the branch, the kind and the number of a bank account from the
- * name of its sub-account: words with a space (or "/") between them, the
- * bank first and then the branch, such as 「三井住友銀行 渋谷支店 普通
- * 1234567」. A word such as 普通 or 当座預金 is the kind, and a number of at
- * most 13 digits is the account number.
- */
 function bankAccount(name: string) {
   const words = name
     .normalize("NFKC")
@@ -836,7 +661,6 @@ function bankAccount(name: string) {
   };
 }
 
-/** Each column of `columns` that a detail row leaves empty, by its name. */
 function emptyColumns(
   rows: readonly DetailRow[],
   columns: Readonly<Record<number, string>>,
@@ -846,11 +670,6 @@ function emptyColumns(
     .map(([, name]) => name);
 }
 
-/**
- * 預貯金等の内訳書 (HOI010): each bank account, a sub-account of 普通預金,
- * with its balance at the year end; the balance on no sub-account is one
- * row with no bank. A page holds 23 rows.
- */
 function depositsFile(books: BooksEtaxBooks): BooksEtaxFile | null {
   const account = books.accounts.find((each) => each.code === DEPOSITS);
   if (account === undefined) return null;
@@ -887,25 +706,14 @@ function depositsFile(books: BooksEtaxBooks): BooksEtaxFile | null {
   );
 }
 
-/** An account of a sheet of counterparties, with the text of 摘要 for a role. */
 type CounterpartyAccount = Readonly<{
   code: string;
-  /** 摘要 of a party of the role, for an account whose rows need it. */
   note?: Readonly<Partial<Record<string, string>>>;
 }>;
 
-// (注2) of HOI030 and HOI090: each party of ¥500,000 or more at the year end
-// has its row, or the 5 largest when fewer than 5 have; the others are one
-// row. A page holds 26 rows (HOI030) or 23 rows (HOI090).
 const ITEMIZED_FROM = 500_000;
 const ITEMIZED_AT_LEAST = 5;
 
-/**
- * 売掛金（未収入金）の内訳書 (HOI030) and 買掛金（未払金・未払費用）の内訳書
- * (HOI090, フォーマット区分 9-1): the parties of each account at the year
- * end, the largest first. A party is a sub-account: a supplier (with its
- * T-number as 登録番号), a payment provider, a card or a person.
- */
 function counterpartyFile(
   books: BooksEtaxBooks,
   sheet: Readonly<{
@@ -991,7 +799,6 @@ function counterpartyFile(
   );
 }
 
-/** The era (元号) of a date as the record layouts write it: 4 平成, 5 令和. */
 function eraDate(date: string): [string, string, string, string] {
   const [year, month, day] = date.split("-") as [string, string, string];
   return date >= "2019-05-01"
@@ -999,13 +806,6 @@ function eraDate(date: string): [string, string, string, string] {
     : ["4", String(Number(year) - 1988), month, day];
 }
 
-/**
- * 地代家賃等の内訳書 (HOI150, フォーマット区分 15-1): the rent of the year
- * (地代家賃) by the counterparty of its entries, with the T-number of the
- * last one and the months of the entries as the period. The books do not
- * hold the kind (地代 or 家賃), the use and the place of the property. A
- * page holds 8 rows; this sheet has no total row.
- */
 function rentFile(
   statements: LedgerStatements,
   books: BooksEtaxBooks,
@@ -1070,7 +870,6 @@ function rentFile(
   );
 }
 
-/** The amount of an account in the statements: its part of the line that holds it. */
 function accountAmount(statements: LedgerStatements, accountCode: string) {
   return [...statements.balanceSheet, ...statements.incomeStatement]
     .flatMap((line) => line.accounts)
@@ -1078,13 +877,6 @@ function accountAmount(statements: LedgerStatements, accountCode: string) {
     .reduce((sum, part) => sum + part.amount, 0);
 }
 
-/**
- * 役員給与等の内訳書, the part 人件費の内訳 (HOI141, フォーマット区分
- * 14-3): the director pay (役員報酬) and the salaries (給料手当) of the
- * year, from the 販売費及び一般管理費 of the statements. The books have no
- * wages in the cost of sales (従業員賃金手当), and do not know the part of
- * the representative and the family.
- */
 function personnelFile(statements: LedgerStatements): BooksEtaxFile | null {
   const line = statements.incomeStatement.find(
     (each) => each.code === SELLING_AND_ADMINISTRATIVE,
@@ -1114,12 +906,6 @@ function personnelFile(statements: LedgerStatements): BooksEtaxFile | null {
   );
 }
 
-/**
- * The sheets of the account details that the books can fill, each only
- * when it has a row: the bank accounts, the receivables, the payables, the
- * rent and the pay. A column that the books do not hold stays empty and is
- * in `complete`.
- */
 export function booksAccountDetailsCsv(
   statements: LedgerStatements,
   books: BooksEtaxBooks,
@@ -1132,7 +918,6 @@ export function booksAccountDetailsCsv(
       pageRows: 26,
       accounts: [
         { code: "accounts_receivable" },
-        // 未収入金 needs the kind of each one in 摘要.
         { code: "other_receivables", note: {} },
       ],
     }),
@@ -1142,8 +927,6 @@ export function booksAccountDetailsCsv(
       pageRows: 23,
       accounts: [
         { code: "accounts_payable" },
-        // 未払金 needs its kind in 摘要: a card's charges, or the money of
-        // a member that the shop pays back.
         {
           code: "other_payables",
           note: { card: "カード利用代金", person: "立替経費" },
@@ -1156,11 +939,6 @@ export function booksAccountDetailsCsv(
   ].filter((each): each is BooksEtaxFile => each !== null);
 }
 
-/**
- * The sheets of the account details that the person types in e-Taxソフト:
- * each sheet whose accounts have an amount in the statements and that
- * Books does not write, or writes in part.
- */
 const TYPED_SHEETS: readonly (BooksEtaxSheet &
   Readonly<{ accounts: readonly string[] }>)[] = [
   {
@@ -1195,11 +973,6 @@ const TYPED_SHEETS: readonly (BooksEtaxSheet &
   },
 ];
 
-/**
- * The sheets that the person types, for the statements of a year: first
- * the 株主資本等変動計算書 when the books cannot name a change of the net
- * assets (`statementOfChanges`).
- */
 export function booksTypedSheets(
   statements: LedgerStatements,
   books: BooksEtaxBooks,
@@ -1214,18 +987,11 @@ export function booksTypedSheets(
   ];
 }
 
-// Shift_JIS. TextEncoder writes UTF-8 only, so the table of JIS X 0208 comes
-// from TextDecoder("shift_jis") (WHATWG; the Workers runtime has it): each
-// double-byte code of the rows of JIS X 0208 decodes to its character. The
-// rows are lead bytes 0x81–0x84 (symbols, kana, Greek, Cyrillic), 0x88–0x9F
-// and 0xE0–0xEA (kanji of 第1水準 and 第2水準). 0x87 (NEC) and 0xED–0xFC
-// (IBM) are outside JIS X 0208, and e-Tax does not take them.
 const JIS_LEAD_BYTES = [
   [0x81, 0x84],
   [0x88, 0x9f],
   [0xe0, 0xea],
 ] as const;
-/** Characters that a Mac or a phone types for a code that the decoder gives as another one. */
 const JIS_ALIASES: readonly (readonly [string, number])[] = [
   ["〜", 0x8160],
   ["‖", 0x8161],
@@ -1235,7 +1001,6 @@ const JIS_ALIASES: readonly (readonly [string, number])[] = [
   ["£", 0x8192],
   ["¬", 0x81ca],
 ];
-/** 「？」, for a character that JIS X 0208 does not have. */
 const JIS_REPLACEMENT = 0x8148;
 
 let jisTable: ReadonlyMap<string, number> | undefined;
@@ -1258,11 +1023,6 @@ function jisCodes(): ReadonlyMap<string, number> {
   return table;
 }
 
-/**
- * The bytes of a file in Shift_JIS. A character that JIS X 0208 does not
- * have becomes 「？」, as the tax office says for SHIFT-JIS; `replaced`
- * names each such character, so the person can correct it in e-Taxソフト.
- */
 export function booksEtaxShiftJis(
   text: string,
 ): Readonly<{ bytes: Uint8Array; replaced: string[] }> {
@@ -1291,15 +1051,9 @@ const booksEtaxFileViewSchema = StrictObject({
   fileName: Type.String(),
   records: NonNegativeInteger,
   complete: Type.Array(Type.String()),
-  /** Each character that Shift_JIS of e-Tax cannot hold, written as 「？」. */
   replaced: Type.Array(Type.String()),
 });
 
-/**
- * The e-Tax files of a business year (`GET …/books/years/<year>/files`):
- * each file that the books can write, and the sheets that the person types.
- * A sole proprietor files no corporate return, so the list is empty.
- */
 const booksYearFilesViewSchema = StrictObject({
   year: ledgerMonthSchema,
   form: ledgerBooksFormSchema,

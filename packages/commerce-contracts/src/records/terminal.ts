@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
 import {
@@ -15,10 +13,6 @@ import {
 import { moneySchema } from "./money.ts";
 import { commerceTimestampSchema } from "./provenance.ts";
 
-/**
- * What a terminal assignment actually points at. A Sandbox simulation target
- * is never recorded as a paired physical device.
- */
 const terminalTargetSchema = Type.Union([
   OpenObject({
     kind: Type.Literal("sandbox_simulated"),
@@ -33,16 +27,12 @@ const terminalTargetSchema = Type.Union([
     gatewayId: resourceIdSchema,
     deviceSourceKey: resourceIdSchema,
   }),
-  // The Square Point of Sale app on the counter iPad (Plan 90 Phase 3B).
   OpenObject({
     kind: Type.Literal("square_pos_app"),
   }),
 ]);
 export type TerminalTarget = Static<typeof terminalTargetSchema>;
 
-/**
- * Why an assignment stopped being payment authority.
- */
 const terminalRetirementReasonSchema = Type.Union([
   Type.Literal("replaced"),
   Type.Literal("revoked"),
@@ -52,10 +42,6 @@ export type TerminalRetirementReason = Static<
   typeof terminalRetirementReasonSchema
 >;
 
-/**
- * An assignment is active or retired. Retirement is an operator or credential
- * decision, never a health observation.
- */
 const terminalAssignmentStateSchema = Type.Union([
   OpenObject({ kind: Type.Literal("active") }),
   OpenObject({
@@ -68,9 +54,6 @@ export type TerminalAssignmentState = Static<
   typeof terminalAssignmentStateSchema
 >;
 
-/**
- * One Pantry location bound to one terminal target at one provider location.
- */
 const terminalAssignmentSchema = OpenObject({
   assignmentId: resourceIdSchema,
   organisationId: organisationIdSchema,
@@ -86,10 +69,6 @@ const terminalAssignmentSchema = OpenObject({
 });
 export type TerminalAssignment = Static<typeof terminalAssignmentSchema>;
 
-/**
- * Observed device health. Diagnostic evidence about a target, never part of an
- * assignment, so it cannot change payment authority.
- */
 const terminalDeviceHealthSchema = Type.Union([
   Type.Literal("unknown"),
   Type.Literal("available"),
@@ -97,21 +76,12 @@ const terminalDeviceHealthSchema = Type.Union([
 ]);
 export type TerminalDeviceHealth = Static<typeof terminalDeviceHealthSchema>;
 
-/**
- * Where a health reading came from. A simulated target has no provider device
- * resource behind it, so its readings are labelled as such and never read as
- * evidence about physical hardware.
- */
 const terminalHealthSourceSchema = Type.Union([
   Type.Literal("provider_readback"),
   Type.Literal("simulated_target"),
 ]);
 export type TerminalHealthSource = Static<typeof terminalHealthSourceSchema>;
 
-/**
- * A pairing ceremony. A production device code is short-lived: it either
- * completes or ends, and only a completed attempt yields a physical target.
- */
 const terminalPairingAttemptStateSchema = Type.Union([
   OpenObject({
     kind: Type.Literal("open"),
@@ -136,9 +106,6 @@ export type TerminalPairingAttemptState = Static<
   typeof terminalPairingAttemptStateSchema
 >;
 
-/**
- * One pairing attempt against one exact provider location.
- */
 const terminalPairingAttemptSchema = OpenObject({
   attemptId: resourceIdSchema,
   organisationId: organisationIdSchema,
@@ -152,11 +119,6 @@ export type TerminalPairingAttempt = Static<
   typeof terminalPairingAttemptSchema
 >;
 
-/**
- * The normalized card-present payment lifecycle. Only a completed payment
- * owns a provider payment identity, and a completed Terminal checkout is
- * still only evidence until Pantry reads back the provider Payment.
- */
 const terminalPaymentLifecycleSchema = Type.Union([
   OpenObject({ kind: Type.Literal("pending") }),
   OpenObject({ kind: Type.Literal("in_progress") }),
@@ -168,11 +130,6 @@ export type TerminalPaymentLifecycle = Static<
   typeof terminalPaymentLifecycleSchema
 >;
 
-/**
- * One verified terminal payment observation. Catalog, order, inventory,
- * customer, and fulfillment fields in a provider payload have no home here
- * and are dropped at the boundary parser.
- */
 const terminalPaymentObservationSchema = OpenObject({
   providerDeliveryId: providerDeliveryIdSchema,
   providerAccountId: Type.String(),

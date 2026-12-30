@@ -25,18 +25,6 @@ import {
   replyingModel,
 } from "./slack-journey-support";
 
-/**
- * The Slack ingress Worker is a second, small Worker in front of the
- * platform Worker. This journey gives it only the bindings of its own
- * profile, and the platform Worker as its service binding.
- *
- * It must complete a message that the Connector accepts, without the
- * platform Worker. It must give every other request to the platform Worker,
- * which decides it as before: also a request that its copy of the signing
- * secret does not verify, so a missing or outdated copy stops no message. A
- * message whose acceptance the ingress Worker did not see must still run one
- * time.
- */
 it(
   "accepts Slack work at the Connector from the ingress Worker and gives every other request to the platform Worker",
   ingressWorkerJourney,
@@ -71,7 +59,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   test.onTestFinished(warnings.mockRestore);
   const ingress = ingressWorker(env.CONNECTOR);
 
-  // A wrong signature is not decided here. The platform Worker refuses it.
   const forged = await signedSlackRequest(
     slackEnvelope({
       eventType: "app_mention",
@@ -86,8 +73,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   expect(refused.status).toBe(401);
   expect(ingress.forwarded).toEqual(["POST /slack/events"]);
 
-  // First use: no Connector serves the placement. The platform Worker
-  // decides the message and activates one.
   const root = await ingress.send({
     eventType: "app_mention",
     eventId: "Ev55E_IN_ROOT",
@@ -98,8 +83,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   expect(root).toEqual(accepted("platform"));
   await expect.poll(slack.messageCount, { timeout: 30_000 }).toBe(1);
 
-  // A reply: the ingress Worker asks the Connector and answers Slack. It
-  // shows the thinking status with the bot credential that it resolved.
   const reply: Envelope = {
     eventType: "message",
     eventId: "Ev55E_IN_REPLY",
@@ -117,10 +100,8 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   });
   expect(model.sessionIds[1]).toBe(model.sessionIds[0]);
 
-  // Slack sends the same event again. The Connector knows it.
   expect(await ingress.send(reply)).toEqual(accepted("ingress"));
 
-  // A new thread opens its Case through the same decision.
   const secondRoot = await ingress.send({
     eventType: "app_mention",
     eventId: "Ev55E_IN_SECOND",
@@ -132,7 +113,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   await expect.poll(slack.messageCount, { timeout: 30_000 }).toBe(3);
   expect(model.sessionIds[2]).not.toBe(model.sessionIds[0]);
 
-  // A refusal belongs to the platform Worker, which answers the member.
   await fixtureDatabase()
     .prepare(
       `UPDATE service_role_grant SET status = 'revoked', revoked_at = ?
@@ -160,9 +140,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
     .bind(ORGANISATION_ID)
     .run();
 
-  // The Connector accepts a message, and the answer to the ingress Worker is
-  // lost. The platform Worker asks again and finds the accepted work. The
-  // message runs one time.
   const lossy = ingressWorker(withLostAnswers(env.CONNECTOR));
   const lost = await lossy.send({
     eventType: "message",
@@ -174,7 +151,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   expect(lost).toEqual(accepted("platform"));
   await expect.poll(slack.messageCount, { timeout: 30_000 }).toBe(4);
 
-  // Requests that the ingress Worker never decides.
   const stop = await ingress.send({
     eventType: "message",
     eventId: "Ev55E_IN_STOP",
@@ -202,11 +178,8 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
     await signedSlackRequest({ type: "url_verification", challenge: "c-55e" }),
   );
   expect(await challenge.json()).toEqual({ challenge: "c-55e" });
-  // Another path of the platform is not served through this Worker.
   const health = await ingress.fetch(new Request("http://pantry.test/health"));
   expect(health.status).toBe(404);
-  // The forged request, the root, the refusal, the stop command, the
-  // unknown workspace and the challenge.
   expect(ingress.forwarded).toEqual([
     "POST /slack/events",
     "POST /slack/events",
@@ -217,9 +190,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   ]);
   expect(lossy.forwarded).toEqual(["POST /slack/events"]);
 
-  // An ingress Worker with no copy of the signing secret, and one with an
-  // outdated copy, complete nothing. The platform Worker accepts both
-  // replies with the secret that counts.
   const withoutSecret = ingressWorker(env.CONNECTOR, "");
   expect(
     await withoutSecret.send({
@@ -242,9 +212,6 @@ async function ingressWorkerJourney(test: TestContext): Promise<void> {
   ).toEqual(accepted("platform"));
   await expect.poll(slack.messageCount, { timeout: 30_000 }).toBe(6);
 
-  // Six accepted messages ran one time each: the root, the reply, the
-  // second thread, the message with the lost answer and the two replies
-  // that the platform Worker verified.
   await ingress.settled();
   await lossy.settled();
   await expect.poll(slack.messageCount, { timeout: 30_000 }).toBe(6);
@@ -297,10 +264,6 @@ function acceptance(
   return { eventId, disposition, acceptedThrough, admittedBy };
 }
 
-/**
- * One ingress Worker. Its bindings are the ones of its Wrangler profile, and
- * no other binding of the platform Worker.
- */
 function ingressWorker(
   connector: DurableObjectNamespace<ConnectorDO>,
   signingSecret: string | undefined = env.SLACK_SIGNING_SECRET,
@@ -363,10 +326,6 @@ function ingressWorker(
   }
 }
 
-/**
- * A Connector namespace whose Slack admission reaches the Connector and then
- * loses its answer.
- */
 function withLostAnswers(
   namespace: DurableObjectNamespace<ConnectorDO>,
 ): DurableObjectNamespace<ConnectorDO> {
@@ -471,7 +430,6 @@ async function respondToSlack(
   },
   { params, request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
-  // Every Slack call must carry this organisation's bot credential.
   if (request.headers.get("authorization") !== `Bearer ${SLACK_BOT_TOKEN}`)
     return HttpResponse.json({ ok: false, error: "invalid_auth" });
   const body: unknown = slackPostFields(await request.json());

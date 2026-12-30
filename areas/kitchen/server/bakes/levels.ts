@@ -21,16 +21,6 @@ import {
   type BakeStockLevelWrite,
 } from "./records";
 
-/**
- * The stock level of one fresh product (Plan 24 S1, decision D2): one level
- * for the whole day, and the level of a weekday from the bake plan (Plan 106).
- * The operation `bake_level.set` (FND-12) is the one caller for the Bakes page
- * and the agent, and it checks that the person is an admin or the owner. The
- * recipe workflow of a robot level needs an applied revision, so that every
- * proposal names one. A hand level names no workflow and no kitchen.
- */
-
-/** Why a level stays as it is. Each code has its words in the operation. */
 export type BakeLevelRefusal = Readonly<{
   code:
     | "bake_level_parts_missing"
@@ -41,24 +31,19 @@ export type BakeLevelRefusal = Readonly<{
     | "bake_level_missing"
     | "bake_level_day_invalid"
     | "bake_level_day_stale";
-  /** What the caller needs to correct it. */
   detail?: Readonly<Record<string, string | number | readonly string[]>>;
 }>;
 
-/** A change of a level with each part named, as the records of now give it. */
 export type BakeLevelPlan = Readonly<{
-  /** The level of now. Null: the product has none. */
   current: BakeStockLevel | null;
   change:
     | Readonly<{ kind: "level"; write: BakeStockLevelWrite }>
     | Readonly<{
         kind: "day";
         day: NonNullable<BakeLevelChange["day"]>;
-        /** The level of that weekday on its first date, as it is now. */
         nowPieces: number;
         toPieces: number;
       }>;
-  /** True: the records hold these values already, and nothing is written. */
   unchanged: boolean;
 }>;
 
@@ -67,13 +52,8 @@ export type BakeStockLevelError = Readonly<{
   message: string;
 }>;
 
-// Each refusal of a level has its Japanese in `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
-/**
- * What a change does to the level of now, or why the level refuses it. A part
- * that the change leaves out keeps its value. It writes nothing.
- */
 export async function planBakeLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -172,7 +152,6 @@ export async function planBakeLevel(
     value: { current, change: { kind: "level" as const, write }, unchanged },
   };
   if (unchanged) return planned;
-  // Revision 0 names a product with no level, as a page reads it.
   const expected = change.expectedRevision;
   if (expected !== null && expected !== (current?.revision ?? 0))
     return refused("bake_level_stale", { revision: current?.revision ?? 0 });
@@ -191,10 +170,6 @@ export async function planBakeLevel(
   return planned;
 }
 
-/**
- * Writes a planned change. `stepId` names the step of a weekday level: the
- * same id again writes nothing, so a repeated call makes one step.
- */
 export async function writeBakeLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -253,12 +228,6 @@ export async function writeBakeLevel(
     : { ok: true, value: written.level };
 }
 
-/**
- * Plan 106 phase 2: the level of one weekday from a first date, as a person
- * accepts it on the Bakes page or confirms the agent's proposal. The product
- * needs its one level first. The step keeps the receipt that the paid-off
- * line reads.
- */
 export async function setWeekdayLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -268,7 +237,6 @@ export async function setWeekdayLevel(
     weekday: number;
     firstDate: string;
     timeZone: string;
-    /** The level of that day that the person saw. */
     fromPieces: number;
     toPieces: number;
     reasonText: string;

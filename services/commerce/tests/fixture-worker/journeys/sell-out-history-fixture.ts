@@ -1,10 +1,3 @@
-// The history of past days for the sell-out journeys (Plan 106): the stock
-// changes and the asks of days before the journey starts. A Platform journey
-// posts the fixture Worker's `past_stock_movements` and `past_sell_out_asks`
-// scenarios; with `past_sales_at` (copies of one real sale at given times)
-// they give the engine's sell-out report the days that a bake plan reads.
-// Each row is what the engine's own command writes at that time, through the
-// same writer; only the time is in the past.
 import { parseInventoryMovement } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -13,7 +6,6 @@ import type { CommerceDatabase } from "../../../src/database.ts";
 import { insertReconciliationMovement } from "../../../src/inventory-persistence.ts";
 import { writeSellOutAsk } from "../../../src/plugins/food-service/index.ts";
 
-/** A person's stock change on a past day: a bake by hand, or a discard at close. */
 type PastStockMovement = Readonly<{
   inventoryItemId: string;
   kind: "bake" | "waste";
@@ -21,13 +13,6 @@ type PastStockMovement = Readonly<{
   at: string;
 }>;
 
-/**
- * Stock changes of past days on each item's one counted position, as an
- * adjustment writes them: a bake by hand is a `correction` increase (as the
- * Bakes page records one), and the pieces discarded at close are a `waste`
- * decrease (as Close the day records them). The position's count does not
- * change: the journey gives each past day as many pieces out as in.
- */
 export function writePastStockMovements(
   database: CommerceDatabase,
   merchantId: string,
@@ -93,13 +78,6 @@ export function writePastStockMovements(
   return { movements: movements.length };
 }
 
-/**
- * The engine writes each order and stock movement when it occurs, so its
- * reads of a window scan them newest first by insertion and stop at the
- * first one older than the window (`scanNewestFirst`). Rows of past days
- * that the fixture writes now must sit before the rows of today: this puts
- * the merchant's rows of the table in the order of their times again.
- */
 export function keepTimeOrder(
   database: CommerceDatabase,
   merchantId: string,
@@ -119,11 +97,9 @@ export function keepTimeOrder(
   const move = database.prepare(
     `UPDATE ${table} SET rowid = ? WHERE rowid = ?`,
   );
-  // The new rowids are above every row of the table, so no two meet.
   rows.forEach((row, index) => move.run(top + 1 + index, row.id));
 }
 
-/** Customers who asked for a product off sale on past days, as the ask command writes them. */
 export function writePastSellOutAsks(
   database: CommerceDatabase,
   merchantId: string,
@@ -154,7 +130,6 @@ export function writePastSellOutAsks(
   return { asks: raw.length };
 }
 
-/** ISO instants, each in the past, for `past_sales_at`. */
 export function pastInstants(raw: unknown, now: string): readonly string[] {
   if (!Array.isArray(raw) || raw.length === 0 || !raw.every(isInstant))
     throw new Error("Fixture input times must be a list of ISO instants");

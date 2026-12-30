@@ -21,13 +21,6 @@ const REPLY_EVENT = "Ev_STEER_FAILED_REPLY";
 const REPLY_TEXT = "Only the flour supplier, please.";
 const ANSWER = "The flour supplier delivers on Friday.";
 
-/**
- * A reply that joined the turn is not lost when the model fails.
- *
- * The reply joins the turn while the model writes the answer to the first
- * message. The model's request for the reply then fails. The thread keeps the
- * answer, and it says that the reply got none, so the person can ask again.
- */
 it(
   "tells the thread when the model fails on a reply that joined the turn",
   failedReplyJourney,
@@ -83,7 +76,6 @@ async function failedReplyJourney(): Promise<void> {
     .toEqual([{ thread: ROOT_TS, text: `${ANSWER}\n\n${UNANSWERED_NOTICE}` }]);
   expect(requests).toHaveLength(2);
 
-  // The thread goes on, and the next turn reads the reply in its history.
   await sendSlack(
     "Ev_STEER_FAILED_FOLLOW",
     "1787500000.000003",

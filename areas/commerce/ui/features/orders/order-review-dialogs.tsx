@@ -29,16 +29,11 @@ import {
   type ProviderRefundRecordRequest,
 } from "./requests";
 
-// The two Orders proposals of Plan 98. Each one asks an owner or admin to
-// approve it with a step-up sign-in; nothing changes before that.
-
 const RESOLUTIONS = ["refunded", "placed_by_hand"] as const;
 
-/** What staff did for a payment with no order, or a refund with no answer. */
 export function CaptureResolutionDialog(
   props: Readonly<{
     organisationId: string;
-    /** The payment to resolve; null keeps the dialog closed. */
     capture: ReviewCapture | null;
     onClose: () => void;
     onProposed: (action: CommerceActionRecord) => void;
@@ -55,7 +50,6 @@ export function CaptureResolutionDialog(
       proposeCaptureResolution(organisationId, request, idempotencyKey),
   );
   const capture = props.capture;
-  // The payment stays in view while the dialog fades out.
   const shown = useHeldWhileClosed(capture, open);
   const state = send.state("resolution");
   const isRefund = shown?.reason === "refund_unanswered";
@@ -137,14 +131,12 @@ export function CaptureResolutionDialog(
   );
 }
 
-/** The record of a refund that staff made in KOMOJU's dashboard. */
 export function ProviderRefundDialog(
   props: Readonly<{
     organisationId: string;
     open: boolean;
     orderId: string;
     orderRevision: number;
-    /** The money that the payment still holds, in minor units. */
     refundableMinor: number;
     currency: string;
     onClose: () => void;
@@ -154,8 +146,6 @@ export function ProviderRefundDialog(
   const text = useMessages(ORDERS_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
-  // The caller removes this dialog when it closes, so a close by the person
-  // plays the fade-out first.
   const close = closeDialogThen(dialog, props.onClose);
   const { organisationId } = props;
   const send = useMutation(
@@ -235,7 +225,6 @@ export function ProviderRefundDialog(
   );
 }
 
-/** The refusal of the last send, if any, and the two buttons of a dialog. */
 function ProposalFooter(
   props: Readonly<{
     state: ReturnType<ReturnType<typeof useMutation>["state"]>;
@@ -267,10 +256,6 @@ function ProposalFooter(
   );
 }
 
-/**
- * The words of a refused proposal: the Platform's own sentence, if it gave
- * one, in the person's language (`ORDER_TEXTS`).
- */
 function proposalFailure(
   text: OrdersText,
   language: Language,

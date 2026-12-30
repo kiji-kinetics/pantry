@@ -31,12 +31,10 @@ type GantryScheduledBakeRecipe = Readonly<{
   revision: number;
   mount: GantryStation["mount"];
   trayCount: GantryStation["trayCount"];
-  /** Assumed bake duration in seconds (separated from 500 Hz robot motion). */
   bakeDurationS?: number;
 }>;
 
 const HORIZON_S = 300;
-/** Default Maruzen MBCO-4ME convection bake duration (15 min) for discrete-event scheduling. */
 const DEFAULT_OVEN_BAKE_DURATION_S = 900;
 
 type ScheduledInput = GantryScheduledBakeRecipe & {
@@ -160,17 +158,6 @@ function modeMaterialSpec(mode: GantryStation["mode"]): ModeMaterialSpec {
   }
 }
 
-/**
- * One overhead ceiling gantry operation (1–4 trays) on a prepared FR10 cell.
- *
- * Each mode declares its own physical material inputs, initial stock, and
- * outputs (`load-oven` lands `loaded-oven-tray` in `mbco4-oven-chamber`;
- * `unload-to-rack` draws `baked-oven-tray` from `mbco4-oven-chamber` to
- * `cooling-rack`; `full-bake-cycle` runs a single time-compressed 500 Hz
- * mechanical continuity check with a 2.5 s convection dwell).
- * For production schedules that separate real oven bake time from robot motion
- * and free the cobot during baking, use `compileGantryScheduledBake`.
- */
 export async function compileGantryBake(
   input: GantryBakeRecipe,
   cell: NativeCell,
@@ -280,12 +267,6 @@ function scheduledCell(cell: NativeCell) {
   return { ...stationCellDefinition(cell), holdModel: GANTRY_STAGED_HOLD };
 }
 
-/**
- * Composed production gantry bake workflow separating 500 Hz robot handling
- * (`load-oven`, `unload-to-rack`) from the assumed oven duration
- * (`oven-bake`, default 15 min), releasing `gantry-cobot` while `mbco4-oven`
- * bakes.
- */
 export async function compileGantryScheduledBake(
   input: GantryScheduledBakeRecipe,
   loadCell: NativeCell,
@@ -418,7 +399,6 @@ export async function compileGantryScheduledBake(
             priority: 0,
             releaseAfter: ZERO_DURATION,
             prerequisites: [loadKey],
-            // Only the oven is held during baking; the gantry cobot is free.
             claims: ["mbco4-oven"].map(claim),
             executor: {
               kind: "declared",

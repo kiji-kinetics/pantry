@@ -3,7 +3,6 @@ import { gripInterface } from "../../../../../scripts/bakery-robots/gantry/trans
 import { cell as stationCell } from "../../../../../scripts/fujii/layout-d/cell.mjs";
 import fr10StudyUrl from "../../../../../assets/bakery-robots/fairino-fr10/robot.glb?url";
 
-// Options A and C support tray transfer replays.
 async function gantryStudy(room, loader) {
   const choice = contour.layoutA
     ? "stack"
@@ -107,8 +106,6 @@ async function gantryStudy(room, loader) {
   studyTray(load, 0, 0, 0, steel, pastry);
   load.userData.pastry = pastry;
 
-  // The A–F arm travels along the aisle, outside the edge of the oven hood.
-  // Heights here are above the kitchen floor, including the drop into the pit.
   const originalMount = contour.layoutA ? 2.38 + room.userData.drop : 2.38;
   const mountHeight = contour.stations
     ? stationCell.rail.height
@@ -197,7 +194,6 @@ async function gantryStudy(room, loader) {
   carriage.add(arm);
   arm.rotation.x = Math.PI;
   carriage.userData.fold = [Math.PI - 0.1, -1.25, 2.6, -1.35, -1.57, 0];
-  // Turn the parked fingertips away from the extraction hood.
   carriage.userData.park = [
     0,
     -0.09,
@@ -207,7 +203,6 @@ async function gantryStudy(room, loader) {
     contour.stations ? Math.PI / 2 : 0,
   ];
   if (contour.stations) {
-    // X follows the room length. The opening is 90 mm off the oven centre.
     carriage.userData.targets = stationCell.targets;
     carriage.userData.stops = { Park: parkX - beam.position.x };
     for (const [name, [x]] of Object.entries(carriage.userData.targets)) {
@@ -267,8 +262,6 @@ function studyTray(parent, x, y, z, metal, pastry) {
     }
 }
 
-// The oven swivel and the tray use the same socket for a flat 19 × 28 mm pad.
-// Alternative contacts are available only in the isolated MuJoCo comparison.
 const gripQuery = new URL(location.href).searchParams;
 export const compareLift =
   contour.inlinePrep && gripQuery.get("physics") === "lift";

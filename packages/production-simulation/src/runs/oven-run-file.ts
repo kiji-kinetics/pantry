@@ -94,7 +94,6 @@ export type OvenRunSource = StrictUnion<
     }>
 >;
 
-/** JSON is assembled from file slices, without one archive-sized string. */
 export function exportOvenSave(save: OvenSave): Blob {
   const parts: (Blob | string)[] = [
     '{"kind":"saved","document":',
@@ -109,7 +108,6 @@ export function exportOvenSave(save: OvenSave): Blob {
   return new Blob(parts, { type: "application/json" });
 }
 
-/** Only native checkpoints cross back into a fresh worker. */
 export async function ovenCheckpointContents(
   save: OvenSave,
 ): Promise<readonly Readonly<{ digest: string; content: string }>[]> {
@@ -134,7 +132,6 @@ export async function prepareOvenDefinition(
   return ok({ kind: "definition", definition, scenario: compiled.value });
 }
 
-/** Check all referenced bytes, including recordings from earlier workers. */
 export async function readOvenSave(
   raw: unknown,
   retained: ReadonlyMap<string, ArtifactContent>,

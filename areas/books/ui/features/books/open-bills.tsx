@@ -33,16 +33,6 @@ import { accountName } from "./entry-draft";
 import { payBills, readOpenBills } from "./requests";
 import { SectionBody } from "./section-body";
 
-/*
- * The bills to pay (Plan 110 phase 3), under the trial balance of the
- * Accounts sheet: the open amount of 買掛金 of each supplier, from the open
- * items of the books, and each open bill with its date and amount. **Pay**
- * on a bill, or **Pay all** on a supplier, opens a dialog with the date,
- * where the money came from and a transfer fee from a bank; it posts one
- * entry that clears each bill. The demo shows the lists with no control
- * that writes.
- */
-
 const PAY = "pay";
 const SOURCES = ["drawer", "safe", "bank"] as const;
 type Source = (typeof SOURCES)[number];
@@ -54,16 +44,10 @@ type Supplier = Readonly<{
   open: number;
 }>;
 
-/**
- * The keys of the cells for the other people (Plan 111): a supplier by its
- * sub-account of 買掛金, a bill by its entry and line. A key carries no
- * name, memo or amount.
- */
 const supplierKey = (row: Supplier) => `bill-supplier:${row.subAccountCode}`;
 const billKey = (row: Readonly<{ bill: LedgerOpenItem }>) =>
   `bill:${row.bill.entryId}:${row.bill.lineNo}`;
 
-/** A cell whose key names its row and its column. */
 type KeyedCell<Row> = (
   row: Row,
   index: number,
@@ -101,7 +85,6 @@ type Form = Readonly<{
 
 const WHOLE = /^[0-9]{1,5}$/u;
 
-/** The open bills of each supplier, the oldest first; a supplier by name. */
 function suppliersOf(
   view: SetUpBooks,
   items: readonly LedgerOpenItem[],
@@ -125,7 +108,6 @@ function suppliersOf(
     .sort((first, second) => first.name.localeCompare(second.name));
 }
 
-/** The request of the form, or null while a field is missing or wrong. */
 function requestOf(
   paying: Paying,
   form: Form,
@@ -158,9 +140,7 @@ export function OpenBills(
   props: Readonly<{
     organisationId: string;
     view: SetUpBooks;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** A count that grows with each change of the books: read again. */
     changes: number;
   }>,
 ): React.ReactNode {
@@ -225,8 +205,6 @@ export function OpenBills(
       {label}
     </Button>
   );
-  // The column of Pay shows only with the controls that write (not in the
-  // demo), so a page with no control has no empty column.
   const payColumn = <Row,>(
     cell: KeyedCell<Row>,
     width: number,
@@ -286,8 +264,6 @@ export function OpenBills(
           "end",
         ),
     },
-    // One payment pays at most BOOKS_BILL_PAY_LIMIT bills, the oldest; the
-    // dialog counts and sums only those.
     ...payColumn<Supplier>(supplierCell, 130, text.payAll, (row) =>
       payButton(text.payAll, text.payOf(row.name), {
         supplier: row,

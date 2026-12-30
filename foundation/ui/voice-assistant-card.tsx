@@ -29,7 +29,6 @@ const MESSAGES = defineMessages({
 export type VoiceAssistantInput =
   | {
       readonly kind: "level";
-      /** 0–1, or a getter sampled by the glow without React renders. */
       readonly level: VoiceBeamLevel;
       readonly stream?: never;
     }
@@ -57,7 +56,6 @@ type VoiceAssistantCardProps = {
   readonly style?: React.CSSProperties;
 };
 
-/** Controlled presentation. The caller owns audio, transcripts, and work. */
 export function VoiceAssistantCard(
   props: VoiceAssistantCardProps,
 ): React.ReactNode {
@@ -134,7 +132,6 @@ export function VoiceAssistantCard(
   );
 }
 
-// Adapt the strict state to the dependency's permissive input API once.
 function beamDrive(state: VoiceAssistantState): {
   level: VoiceBeamLevel;
   stream: MediaStream | null;

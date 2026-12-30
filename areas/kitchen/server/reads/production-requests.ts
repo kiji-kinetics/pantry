@@ -21,7 +21,6 @@ const LIST = "production_requests";
 const REQUESTS = 60;
 const STATUSES = ["requested", "accepted", "scheduled"] as const;
 
-/** The production requests of the shop, as the Production requests page lists them. */
 export const productionRequestsRead = defineRead({
   id: "production_requests.read",
   title: { en: "Production requests", ja: "製造依頼" },
@@ -39,7 +38,6 @@ export const productionRequestsRead = defineRead({
   ),
   subject: () => ({ type: "production_requests", id: null }),
   view: Type.Object({
-    /** False: nobody turned production requests on. */
     production: Type.Boolean(),
     ...boundedList(
       "requests",

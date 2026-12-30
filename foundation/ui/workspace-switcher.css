@@ -21,8 +21,6 @@
   z-index: 100;
 }
 
-/* The menu is a little wider than the sidebar, so it reads as a layer. Its
-   rows are as high as the sidebar rows. */
 .workspace-switcher-popup {
   box-sizing: border-box;
   width: max(288px, var(--anchor-width));

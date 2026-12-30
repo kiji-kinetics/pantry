@@ -1,14 +1,3 @@
-// The stored run of a server MuJoCo job as a local HTTP fixture, for the
-// browser journey server-mujoco-job-browser (Plan 107, Phase 4).
-//
-//   node serve-simulation-recording.mjs RECORDING_DIRECTORY PORT [COMPOSED_DIRECTORY]
-//
-// RECORDING_DIRECTORY is the recording/ folder that the journey
-// server-mujoco-job writes: document.json, scenes.json, artifacts/<digest>.
-// COMPOSED_DIRECTORY is the portal/ folder of the journey
-// runtime-mjspec-workcell (Plan 107, Phase 5): the fixture serves its
-// custom-cell.json under /composed/.
-// The page of another origin reads the files, so each answer allows it.
 import { createReadStream, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";

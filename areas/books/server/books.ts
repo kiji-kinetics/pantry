@@ -1,8 +1,3 @@
-// The Books adapter (Plan 110): the books of an Organisation in the ledger
-// engine. One Organisation has one set of books with the Japan pack. An admin
-// sets them up with the business year and the opening entry, posts a manual
-// entry and reverses or corrects an entry. Each entry names the member as its
-// actor. The receipts and the rows that wait are in `receipts.ts`.
 import type {
   LedgerAccountLedger,
   LedgerEntry,
@@ -45,7 +40,6 @@ import { nameSetupBanks, setupBanks } from "./statements";
 
 export type { BooksFailure } from "./ledger-scope";
 
-/** The state of the books, the chart and the months. */
 export async function readBooksView(
   scope: BooksScope,
 ): Promise<BooksResult<BooksView>> {
@@ -72,10 +66,6 @@ export async function readBooksView(
   };
 }
 
-/**
- * Sets the limit of D4: a receipt that a member adds posts by itself under
- * it. The same limit again writes nothing and tells no open page.
- */
 export async function setReceiptPostLimit(
   scope: BooksScope,
   limit: number,
@@ -86,7 +76,6 @@ export async function setReceiptPostLimit(
     limit,
   );
   if (written === null) return { ok: false, error: NOT_SET_UP };
-  // The other open pages read the books again: their band shows the limit.
   if (written.changed) await scope.changed?.(null);
   return {
     ok: true,
@@ -94,12 +83,6 @@ export async function setReceiptPostLimit(
   };
 }
 
-/**
- * Whether the engine never made the books of a binding: a setup that stopped
- * after the binding and before the engine. The app token of such books opens
- * nothing, so the operator asks. The setup form then comes back, and the
- * next setup goes on with the same id.
- */
 async function neverMade(scope: BooksScope, booksId: string): Promise<boolean> {
   const operator = ledgerOperator(scope.env);
   if (operator === null) return false;
@@ -107,12 +90,6 @@ async function neverMade(scope: BooksScope, booksId: string): Promise<boolean> {
   return !books.ok && books.code === "books_not_found";
 }
 
-/**
- * Sets up the books one time: the binding, the books in the engine, and the
- * chart, the banks and the opening entry in one engine call; then each bank
- * becomes a bank account with statements. A second setup is refused, and a
- * setup that stopped half way goes on from where it stopped.
- */
 export async function setUpBooks(
   scope: BooksScope,
   input: Readonly<{ userId: string; request: BooksSetupRequest; now: number }>,
@@ -161,7 +138,6 @@ export async function setUpBooks(
   return readBooksView(scope);
 }
 
-/** The trial balance and the entries of one month. */
 export async function readBooksMonth(
   scope: BooksScope,
   month: string,
@@ -189,7 +165,6 @@ export async function readBooksMonth(
   };
 }
 
-/** The most pages of a month that the Books page reads: 5,000 entries. */
 const MONTH_PAGE_LIMIT = 10;
 
 export async function readAccountLedger(
@@ -242,16 +217,6 @@ export async function readTrialBalance(scope: BooksScope, month: string) {
   );
 }
 
-/**
- * Posts a manual entry (振替伝票). The key of the request is the source id: the
- * engine answers a repeat of the same request with the first entry, and
- * refuses a different request under the key (`source_conflict`). An entry
- * that clears lines (`clears`, a payment of bills) is checked before it
- * posts: each cleared line exists, the entry has the line that pairs with it
- * (its account and sub-account, on the other side), and each is open for its
- * amount today. A refused check posts nothing. A repeat links what the first
- * call could not.
- */
 export async function postManualEntry(
   scope: BooksScope,
   input: Readonly<{
@@ -287,8 +252,6 @@ export async function postManualEntry(
     }),
   );
   if (!posted.ok || cleared === null) return posted;
-  // Each cleared line pairs with the line of the payment on its account and
-  // sub-account, on the other side. A repeat posts and links nothing new.
   const links = [];
   for (const { clear, line } of cleared.value) {
     const clearing = posted.value.lines[pairOf(posted.value.lines, line)];
@@ -307,17 +270,14 @@ export async function postManualEntry(
   return linked.ok ? posted : fromLedger(linked);
 }
 
-/** A line to clear that the entry has no line to pair with. */
 const LINE_MISSING = { code: "books_clearing_line_missing", status: 422 };
 
-/** A line to clear that is not open, or not for so much. */
 export const BILL_NOT_OPEN = { code: "books_bill_not_open", status: 409 };
 
 type Clear = NonNullable<BooksManualEntryRequest["clears"]>[number];
 type SidedLine = Pick<LedgerLine, "accountCode" | "side"> &
   Readonly<{ subAccountCode?: string | null }>;
 
-/** The index of the line of `lines` that clears `cleared`, or -1. */
 function pairOf(lines: readonly SidedLine[], cleared: SidedLine): number {
   return lines.findIndex(
     (line) =>
@@ -327,11 +287,6 @@ function pairOf(lines: readonly SidedLine[], cleared: SidedLine): number {
   );
 }
 
-/**
- * The line of each clear, with the checks of a first post: the entry has
- * the line that pairs with it, and the line is open for the amount of its
- * clears today. A repeat of a posted request checks only the pairs.
- */
 async function clearedLines(
   ledger: LedgerClient,
   booksId: string,
@@ -360,7 +315,6 @@ async function clearedLines(
   });
   if (!earlier.ok) return fromLedger(earlier);
   if (earlier.value.entries.length > 0) return { ok: true, value: found };
-  // A first post: each line is open today for what its clears take.
   const taken = new Map<string, number>();
   for (const { clear } of found) {
     const key = `${clear.entryId}:${clear.lineNo}`;
@@ -391,17 +345,6 @@ async function clearedLines(
     : { ok: false, error: BILL_NOT_OPEN };
 }
 
-/**
- * Corrects an entry for a member: the reversal of the entry and the corrected
- * entry that replaces it, in one engine transaction. The replacement keeps
- * the source, the counterparty and the documents of the first, and its
- * T-number unless the person corrects it or clears a misread one (null);
- * each purchase line gets its invoice state again by that T-number
- * (`purchaseLines`). A refused replacement leaves the entry as it was. The
- * form's key makes a repeat answer the same replacement. The replacement of
- * a payout clears the days that it pays again, as the links of the first
- * entry stop counting.
- */
 export async function correctLedgerEntry(
   scope: BooksScope,
   input: Readonly<{
@@ -451,11 +394,6 @@ export async function correctLedgerEntry(
   return cleared.ok ? corrected : cleared;
 }
 
-/**
- * Reverses one entry for a member. The key is the form's request or the
- * card: a repeat with it answers the reversal that it posted, and the engine
- * refuses a reversal under another key (`entry_already_reversed`).
- */
 export async function reverseLedgerEntry(
   scope: BooksScope,
   input: Readonly<{

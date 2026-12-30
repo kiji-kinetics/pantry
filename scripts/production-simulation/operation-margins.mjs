@@ -1,7 +1,3 @@
-// Refactor 16 step 7: what a journey asserts about the margins of a robot
-// operation against the robot's rated limits. The engine measures them and
-// reports them in each terminal outcome after the first step; the TypeBox
-// contract of the Portal checks their shape here too.
 import assert from "node:assert/strict";
 import {
   parseOperationMargins,
@@ -15,7 +11,6 @@ const TERMINAL = new Set([
   "execution-error",
 ]);
 
-/** Every terminal outcome in an engine output, in document order. */
 export function outcomesIn(value, found = []) {
   if (Array.isArray(value)) for (const item of value) outcomesIn(item, found);
   else if (value !== null && typeof value === "object") {
@@ -34,12 +29,6 @@ export function outcomesIn(value, found = []) {
   return found;
 }
 
-/**
- * The margins of an operation that moved: each rated joint stayed below its
- * rated speed (a margin above zero), no joint passed it, and the warnings
- * are exactly `warnings` (kinds, in any order). Returns the summary numbers
- * for the journey's report.
- */
 export function assertMargins(outcome, warnings = [], label = "operation") {
   assert.notEqual(
     outcome.kind,
@@ -81,7 +70,6 @@ export function assertMargins(outcome, warnings = [], label = "operation") {
   };
 }
 
-/** An accepted operation: completed (or recovered), with its margins. */
 export function assertAcceptedMargins(
   outcome,
   warnings = [],
@@ -94,7 +82,6 @@ export function assertAcceptedMargins(
   return assertMargins(outcome, warnings, label);
 }
 
-/** A plan that failed before its first step measured nothing. */
 export function assertNotMeasured(outcome, label = "operation") {
   assert.equal(outcome.step, 0, `${label}: failed before its first step`);
   assert.equal(

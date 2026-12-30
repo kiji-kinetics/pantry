@@ -104,7 +104,6 @@ export async function validateBuyerShippingAddressRoute(
     : jsonResponse(200, result.value);
 }
 
-/** Whether the checkout profile of a session stops an address problem. */
 export function blocksAddressProblem(
   ctx: HttpRouteContext,
   claims: BuyerSessionClaims,
@@ -124,7 +123,6 @@ export async function resolveShippingDestination(
   addressValidations: ShippingAddressValidationService | undefined,
   claims: BuyerSessionClaims,
   destination: CommerceBuyerShippingDestinationV1,
-  /** The shop stops an order with an address problem (`checkoutDesign`). */
   blocksAddressProblem: boolean,
 ): Promise<BuyerShippingDestinationAuthority | undefined> {
   switch (destination.kind) {

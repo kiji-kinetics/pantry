@@ -52,11 +52,6 @@ import type {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * The access checks of a native chat source: a Project that the person may
- * read, or a conversation that the person sees. The conversation module owns
- * them, and its callers give them with the source.
- */
 export type NativeChatSourceAccess = Readonly<{
   authorizeProject(
     db: OrganisationDatabase,
@@ -78,69 +73,52 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The shop's gateways and devices, which every member may read. */
       kind: "device_fleet";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** A recipe's applied workflow and its findings, which every member may read. */
       kind: "recipe_workflow";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The Bakes page: stock levels and bake proposals, which every member may read. */
       kind: "bake_board";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** Kitchen customer scenarios and product-workflow links, which every member may read. */
       kind: "kitchen_scenario";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** Kitchen tenant floor layouts, which every member may read. */
       kind: "kitchen_floor_layout";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The Jev settings of Settings › Jev, which every member may read. */
       kind: "jev_settings";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The books of the Books page (Plan 110), which the owner and an admin may read. */
       kind: "books_ledger";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /**
-       * A record that only the person who asked may read, such as the card
-       * lines that Sous Chef asked them about (Plan 110). That person is its
-       * one reader, also in a shared conversation, so the exit holds it there.
-       */
       kind: "asker_private";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /**
-       * A record that a page shows to this role and to each higher role
-       * (FND-12). These roles are its readers.
-       */
       kind: "page_record";
       lowestRole: ControlRole;
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The billing state of Settings › Billing, which the owner and an admin may read. */
       kind: "billing_account";
       db: OrganisationDatabase;
       authority: RequestAuthority;
@@ -173,7 +151,6 @@ type CurrentSourceFlowLabelInput =
       readonly grantIds: readonly string[];
     }>
   | Readonly<{
-      /** What the merchant pays its suppliers, Pantry's own records. */
       readonly kind: "supplier_payouts";
       readonly db: OrganisationDatabase;
       readonly organisationId: OrganisationId;
@@ -237,12 +214,6 @@ export async function createCurrentSourceFlowLabel(
   }
 }
 
-/**
- * The current label of a source that a turn read, derived from the active
- * grants that read it. `grants` limits the derivation to the grants that
- * one person's own authority selects; without it every active grant of the
- * organisation counts.
- */
 export async function createCurrentObservedSourceFlowLabel(
   db: OrganisationDatabase,
   source: IntegrationResourceFlowSource,
@@ -274,7 +245,6 @@ export async function createCurrentObservedSourceFlowLabel(
     )
       matching.push(grant);
   }
-  // A resource that one grant reads as outside-written text stays so.
   const first =
     matching.find((grant) =>
       OUTSIDE_WRITTEN_READ_CAPABILITIES.has(grant.target.capabilityId),
@@ -296,11 +266,6 @@ function sourceGrantId(grant: AccessGrant): string {
   return grant.grantId;
 }
 
-/**
- * The label of an organisation's own records that one platform capability
- * reads: its grants' subjects are the readers, and the capability must be
- * enabled.
- */
 async function createCurrentPlatformCapabilityFlowLabel(
   input: Variant<
     CurrentSourceFlowLabelInput,
@@ -384,8 +349,6 @@ async function createCurrentIngressFlowLabel(
       : sourcePolicyUnavailable(currentAuthority.error.detail);
   }
   const reader = sourceReaderForAuthority(input.authority);
-  // What people say in a public channel of the workspace is internal. Any
-  // other Slack conversation stays private to the people in it (Plan 27C).
   const publicChannel =
     reader.kind === "conversation" &&
     (await slackChannelIsPublic(input.db, organisationId.value, reader));
@@ -398,10 +361,6 @@ async function createCurrentIngressFlowLabel(
   ]);
 }
 
-/**
- * Whether the newest discovery of this Slack account lists the conversation
- * as a public channel. A conversation that Pantry never listed is not public.
- */
 export async function slackChannelIsPublic(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -663,7 +622,6 @@ async function grantSubjectIsCurrent(
       case "organisation_role":
         if (!parseControlRole(subject.role).ok)
           return { ok: true, value: false };
-        // A role is an audience even when empty. Disclosure still checks each member.
         return present(
           await db
             .prepare(
@@ -783,16 +741,6 @@ function createFlowLabel(
   return FlowLabel.create(policies, writer);
 }
 
-/**
- * The read capabilities whose result holds free text that a person outside
- * the Organisation wrote: an email, a customer's WhatsApp message (Plan 89).
- * The label of such a source states the writer `outside`. A typed fact of
- * Pantry's own records is not such a text. When a new read of a connected
- * resource returns outside text, add its capability here in the same change.
- * A read whose label does not come from a resource grant calls
- * `outsideWrittenFlowLabel` itself: the link read of a public page
- * (`recordMessageLinkObservation`) does so.
- */
 const OUTSIDE_WRITTEN_READ_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.emailMailboxRead,
   CAPABILITY_KEYS.whatsappSupportRead,
@@ -956,14 +904,12 @@ type OrganisationRecordInput = Variant<
   | "asker_private"
 >;
 
-/** Saved bakery runs are readable by every active member of their organisation. */
 function createSavedBakeryRunLabel(
   input: OrganisationRecordInput,
 ): Promise<Result<FlowLabel, CurrentSourceFlowLabelError>> {
   return createOrganisationRecordLabel(input, organisationWorkspacePolicy);
 }
 
-/** The label of an Organisation record, with the readers that `policyOf` gives. */
 async function createOrganisationRecordLabel(
   input: OrganisationRecordInput,
   policyOf: (policy: FlowPolicyInput) => FlowPolicyInput,
@@ -990,12 +936,6 @@ const EVERY_READER_ROLE = [
   "viewer",
 ] as const satisfies readonly OrganisationReaderRole[];
 
-/**
- * The policy of an Organisation record that the members of these roles read.
- * A list that leaves a role out states `private`: the record is for its roles
- * only, so the exit holds it and the Portal hides it from each other role. A
- * list of every role states no level, and the record is internal.
- */
 function organisationRolePolicy(
   roles: readonly OrganisationReaderRole[],
 ): (policy: FlowPolicyInput) => FlowPolicyInput {
@@ -1006,16 +946,9 @@ function organisationRolePolicy(
     ...(everyRole ? {} : { level: "private" as const }),
   });
 }
-/** A record of each member, such as a workspace record. */
 const organisationWorkspacePolicy = organisationRolePolicy(EVERY_READER_ROLE);
-/** A record of the owner and the admins, such as the billing state. */
 const organisationAdminPolicy = organisationRolePolicy(["owner", "admin"]);
 
-/**
- * The policy of a record of the person who asked only. The reader of the
- * ingress label is the conversation in a shared conversation, so the policy
- * names the person instead: their answer stays out of that conversation.
- */
 function askerOnlyPolicy(
   authority: RequestAuthority,
 ): (policy: FlowPolicyInput) => FlowPolicyInput {

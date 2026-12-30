@@ -62,8 +62,6 @@ describe("the price allowance boundary", () => {
       },
       1_000,
     );
-    // The preview named revision 4's price; the Offer is at 5 now. Writing
-    // anyway would measure the band from a price nobody approved.
     expect(result).toEqual({
       ok: false,
       error: { code: "offer_price_allowance_price_moved" },
@@ -72,10 +70,6 @@ describe("the price allowance boundary", () => {
   });
 
   it("knows its own earlier write from the revision and value it left behind", async () => {
-    // A confirmation interrupted after the write but before its record must
-    // not re-drive. The policy carries revision and value, so the question
-    // "did mine land" has an exact answer: the revision after the one I named,
-    // holding the value I asked for.
     commerceEngine({
       currentOfferRevision: 4,
       policy: { kind: "enabled", revision: 3, maxMovementBps: 500 },

@@ -39,8 +39,6 @@ import {
 import { placePickupOrder } from "./cafe-order-support";
 import { operate } from "./operation-support";
 
-// About 80 s on a laptop. A CI runner drains one queue message a second and
-// passed 180 s (2026-11-21), so the limit leaves about five times the local time.
 it(
   "reconciles supplier deliveries, counts, linked production and fulfilled or cancelled orders",
   { timeout: 420_000 },
@@ -103,8 +101,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     throw new Error("Production fixture recipe missing");
   const flour = recipe.inputs[0];
   if (flour === undefined) throw new Error("Recipe inputs missing");
-  // The café starts this journey with no usable flour, so one request covers
-  // each purchasing cycle.
   for (const lot of (await journey.context(flour.inventoryItemId)).lots) {
     if (lot.quantity.amount === 0) continue;
     await journey.adjustLot(
@@ -151,7 +147,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     }),
   );
   await journey.ran("purchasing.activate", {});
-  // A supplier is an operation (FND-12): its name gives its id.
   const supplier = await operate(journey, journey, "supplier.create", {
     invoiceRegistrationNumber: null,
     displayName: "Acceptance mill",
@@ -177,7 +172,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     );
   const purchase = purchasing.purchases.entries[0];
   if (purchase === undefined) throw new Error("Purchase request missing");
-  // The purchase holds the supplier's id. The read gives its directory name.
   expect(purchase.supplier).toBe("Acceptance mill");
   await verifyPurchasePagination(journey, flour.inventoryItemId);
   purchasing = await journey.context(flour.inventoryItemId);
@@ -195,7 +189,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(await journey.change("stock.receive", first, "flour-partial")).toEqual(
     firstResult,
   );
-  // The same delivery slip in a new request: the shop has it already.
   expect(await journey.refusal("stock.receive", first)).toMatchObject({
     error: "stock_delivery_recorded",
   });
@@ -253,7 +246,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(await journey.change("stock.count", count, "count-agrees")).toEqual(
     countResult,
   );
-  // The same count in a new request names the stock of before the first one.
   expect(await journey.refusal("stock.count", count)).toMatchObject({
     error: "stock_changed",
   });
@@ -425,7 +417,6 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     available: `${batch.actualYield.amount} each`,
     recipeCount: 1,
   });
-  // Stock outbox acceptance precedes checkout receipts that require a Slack installation.
   const pagination = await verifyProductionPagination(
     journey,
     recipe.output.inventoryItemId,
@@ -678,13 +669,11 @@ class InventoryJourney {
     const result: unknown = await response.json();
     return result;
   }
-  /** One operation of the Stock pages that the shop takes. */
   async ran(operation: string, input: unknown): Promise<unknown> {
     const answer = await operate(this, this, operation, input);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return answer.body;
   }
-  /** One stock operation, as the Stock page sends it. */
   operate(
     operation: StockOperationId,
     input: unknown,
@@ -698,7 +687,6 @@ class InventoryJourney {
       { method: "POST", headers, body: JSON.stringify({ input }) },
     );
   }
-  /** A stock operation that the shop takes. */
   async change(operation: StockOperationId, input: unknown, key?: string) {
     const response = await this.operate(operation, input, this.session, key);
     expect(response.status, await response.clone().text()).toBe(200);
@@ -726,7 +714,6 @@ class InventoryJourney {
     }
     return result;
   }
-  /** A stock operation that the shop refuses. */
   async refusal(operation: StockOperationId, input: unknown) {
     const response = await this.operate(operation, input);
     expect(response.status).toBeGreaterThanOrEqual(400);
@@ -739,7 +726,6 @@ class InventoryJourney {
       await this.read(`/inventory/receipts?position=${position.id}`),
     );
   }
-  /** A delivery as the receive dialog sends it. `key` names the lot. */
   receipt(
     context: InventoryReceiptContext,
     quantity: Quantity,
@@ -903,7 +889,6 @@ function positionItem(
 }
 type StockOperationId = "stock.receive" | "stock.count" | "stock.adjust";
 
-/** A quantity as the stock dialogs send it: a decimal number as text. */
 function decimalText({ amount, scale }: Quantity): string {
   return (amount / 10 ** scale).toFixed(scale);
 }
@@ -1007,9 +992,6 @@ async function verifyAdjustmentQueueFailure(
     expect.objectContaining({ kind: "drained", rejected: 0 }),
   ]);
   expect(await unread()).toHaveLength(0);
-  // Lose the receipt of the gate after the engine made the change, then send
-  // the same request again. It names the stock of before the change, and it
-  // still gets the answer of the first run: the engine knows the key.
   const lost = await fixtureDatabase()
     .prepare(
       "DELETE FROM control_mutation_receipt WHERE organisation_scope = ? AND operation = 'stock.adjust' AND idempotency_key LIKE ?",
@@ -1060,7 +1042,6 @@ async function verifySecondPurchasingCycle(
       "waste",
       lot.quantity.amount / 10 ** lot.quantity.scale,
     );
-    // Settle purchasing updates before taking the next merchant revision.
     expect(
       await runScheduledCommerceOutboxReconciliation(env, Date.now()),
     ).toEqual([expect.objectContaining({ kind: "drained", rejected: 0 })]);

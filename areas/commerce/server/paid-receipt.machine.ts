@@ -1,13 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * The Slack receipt of one paid online order (Refactor 15). The shop's feed
- * records the receipt as `pending` and goes on to the next event, so a Slack
- * connection that is missing, disabled or refused never holds the order
- * queue or the stock. The feed tries the receipt once at once; the
- * `paid_receipts` pass of the every-minute schedule tries each due receipt
- * again. The Connector delivery keeps one Slack message for each receipt.
- */
 export const PAID_RECEIPT_MACHINE = {
   name: "paid_receipt",
   owner: "areas/commerce/server/paid-receipt.ts",

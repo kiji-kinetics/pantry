@@ -20,7 +20,6 @@ const compiled: unique symbol = Symbol("compiled cold-tray input");
 
 const MAX_WORKCELL_DISPATCH_SECONDS = 720 * 60;
 
-// Requests bind the cell's explicit instances; see workcell-instances.ts.
 const resources = RESOURCE_INSTANCES;
 
 export type WorkcellResource = ResourceInstance;
@@ -28,10 +27,6 @@ export type WorkcellResourceId = ResourceInstanceId;
 
 export const rackBindings = COLD_CELL.skills["table-to-rack"];
 
-// Every request dispatches as one robot task at its requested time; the
-// scheduler orders tasks, bakers and the cell around it. Saved runs and their
-// fingerprints serialize this chain and dispatch with each input, so both keep
-// the shape the retired chain scheduler gave them.
 const ROBOT_TASK = Object.freeze({
   id: "workcell",
   name: "Robot transfer",
@@ -138,7 +133,6 @@ export function compileWorkcellInput(
       message: `Enter a whole dispatch time from 0 to ${MAX_WORKCELL_DISPATCH_SECONDS} seconds.`,
     };
   }
-  // The supported native skill fixes material, tooling, poses and resource bindings.
   const dispatch: NativeDispatch = Object.freeze({
     kind: "scheduled",
     time: dispatchTime,

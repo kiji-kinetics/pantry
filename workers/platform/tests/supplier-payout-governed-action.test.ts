@@ -8,9 +8,6 @@ import { DatabaseSync } from "node:sqlite";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The receipt writer uses a batched session the SQLite fixture cannot bind.
-// Mocked here for the same reason every other control-route test mocks it: the
-// subject under test is the payout gating, not the receipt ledger.
 vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt: vi.fn(async () => ({ ok: true, value: null })),
 }));
@@ -31,15 +28,6 @@ import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { payoutPlan } from "./supplier-payout-fixtures";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
-
-/**
- * The governed action path for a supplier payout, exercised through the
- * executor the control route actually calls.
- *
- * The provider rail behind it is the unavailable one, so a submission that
- * reaches a provider fails for the one true reason — no certified adapter —
- * rather than because a code path is missing.
- */
 
 const ORGANISATION = "organisation_governed" as OrganisationId;
 const PLAN = payoutPlan(ORGANISATION);
@@ -266,9 +254,6 @@ describe("supplier payout as a governed action", function governedSuite() {
 
   it("keeps an uncertified rail disabled even on the governed path", async function uncertifiedRail() {
     seed();
-    // No certification packet. An approval is a person agreeing; it is not
-    // evidence the rail works, and the governed path must not be the door
-    // that skips the check.
     const response = await executeApprovedSupplierPayout(executionInput());
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
@@ -290,9 +275,6 @@ describe("supplier payout as a governed action", function governedSuite() {
       ORGANISATION,
       "supplier_payout_1",
     );
-    // Every governed check passed — revision, digest, approval state, and
-    // certification — so the request reached the rail. What it must never do
-    // is settle: no adapter exists behind that rail.
     expect(response.status).toBe(200);
     expect(payout?.stateKind).toBe("indeterminate");
     expect(body).toMatchObject({ ok: true });

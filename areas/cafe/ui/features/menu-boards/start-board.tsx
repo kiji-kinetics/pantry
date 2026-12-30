@@ -20,23 +20,6 @@ import { SHOP_PLACE_MESSAGES, ShopFloor, ShopPlaceStage, type ShopPlace } from "
 import { StylePicture } from "./style-picture";
 import "./start-board.css";
 
-/**
- * The start of Menu Designer (Plan 40B): "How do customers order in your
- * shop?". The shop floor shows the four places where a customer meets the
- * menu, each drawn with the shop's own menu. The person picks a place, reads
- * what it does and opens it. Each step shows the device of its place:
- *
- * - The menu screen picks a style and names a new board. The device and each
- *   style row draw the board that the choice makes, from the shop's own menu
- *   and live prices: they and the server use the same template, so the
- *   agent's menu_board_create makes the same board. The pickup board is a
- *   style of the menu screen, and a blank canvas stays as one quiet choice.
- * - The order kiosk and the table tablet are shop tablets that open the
- *   order page in its kiosk mode; the QR order page is the same page on the
- *   customer's phone. They make no board: they show the address to open.
- */
-
-/** A style of the menu screen: a design of the board's own, or the plain pickup board. */
 type Option = Readonly<{
   layout: MenuBoardLayout;
   start: MenuBoardStart;
@@ -61,7 +44,6 @@ const MESSAGES = defineMessages({
       noAddress: "No order page yet",
       ready: "Opens the order page",
     },
-    /** A design's line under its name; the name is the design's own. */
     designDetail: (design: MenuBoardDesign) =>
       MENU_BOARD_DESIGNS[design].detail,
     pickup: "Pickup codes",
@@ -111,7 +93,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The lines under the designs in Japanese; the package holds the English. */
 const DESIGN_DETAILS_JA: Readonly<Record<MenuBoardDesign, string>> = {
   poster: "カードごとに写真1枚",
   catalogue: "番号と説明つきの写真",
@@ -125,7 +106,6 @@ const DESIGNS = Object.keys(MENU_BOARD_DESIGNS) as MenuBoardDesign[];
 const isPickup = (design: MenuBoardDesign): boolean => MENU_BOARD_DESIGNS[design].arrangement === "pickup";
 const designOption = (design: MenuBoardDesign): Option => ({ layout: CANVAS, start: design });
 
-/** The styles of the menu screen: the designed menus, then the pickup codes. */
 const STYLES: readonly Option[] = [
   ...DESIGNS.filter((design) => !isPickup(design)).map(designOption),
   ...DESIGNS.filter(isPickup).map(designOption),
@@ -134,7 +114,6 @@ const STYLES: readonly Option[] = [
 
 const BLANK: Option = { layout: CANVAS, start: "blank" };
 
-/** The name and the line of a style: a design keeps its own name. */
 function optionText(option: Option, messages: Messages): Readonly<{ name: string; detail: string }> {
   if (option.start === "template") return { name: messages.pickup, detail: messages.pickupDetail };
   if (option.start === "blank") return { name: messages.startBlank, detail: "" };
@@ -143,7 +122,6 @@ function optionText(option: Option, messages: Messages): Readonly<{ name: string
 
 const keyOf = (option: Option): string => `${option.layout}:${option.start}`;
 
-/** What a place's chip says: whether customers meet the menu there now. */
 function placeStatus(
   place: ShopPlace,
   facts: MenuScreenFacts | null,
@@ -163,21 +141,14 @@ function placeStatus(
 
 export function StartBoard(props: Readonly<{
   organisationId: string;
-  /** The place whose step opens at once, from a place of the home; null opens the shop floor. */
   initialPlace?: ShopPlace | null;
-  /** The buttons that open the Menu Designer sheets: the layer covers the board list. */
   menuLinks?: React.ReactNode;
-  /** Opens the Menu items sheet. */
   onMenuItems?: () => void;
-  /** Null when the shop has no board yet. */
   onCancel: (() => void) | null;
   onCreated: (boardId: string) => Promise<void>;
-  /** The shop's menu and its live prices, for the pictures. */
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
-  /** The paired screens that play a board of the shop. */
   screens: number;
-  /** The deleted boards, when the shop has no other board: the way to the gallery. */
   deleted?: Readonly<{ count: number; open: () => void }> | null;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -261,7 +232,6 @@ export function StartBoard(props: Readonly<{
   </div>;
 }
 
-/** The menu screen: pick a style, name the board, and make it. */
 function MenuScreenStart(props: Readonly<{
   organisationId: string;
   menu: MenuDraftSnapshot;

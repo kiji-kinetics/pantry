@@ -41,11 +41,9 @@ import "./costs-recipes.css";
 
 type RecipesText = (typeof COSTS_RECIPES_MESSAGES)["en"];
 
-/** The props of a panel of one product of the stage. */
 type ProductPanelProps = RecipesStageProps &
   Readonly<{ product: CalculatedProductMargin; text: RecipesText }>;
 
-/** Money in whole minor units of one currency. */
 function moneyOf(currency: string): (minor: number) => string {
   return (minor) => formatMoneyMinor(Math.round(minor), currency);
 }
@@ -55,9 +53,7 @@ type FocusedCell = Readonly<{ cellKey: string; raw: string }> | null;
 export type RecipesStageProps = Readonly<{
   view: "one" | "all";
   calculation: BakeryCostCalculation;
-  /** The overview with the draft pack prices and recipe quantities. */
   overview: CostsOverview;
-  /** The saved overview, to tell a draft quantity from a saved one. */
   savedOverview: CostsOverview;
   products: readonly CalculatedProductMargin[];
   selectedProduct: CalculatedProductMargin | null;
@@ -65,7 +61,6 @@ export type RecipesStageProps = Readonly<{
   focusedCell: FocusedCell;
   presence: CostsPresenceIndex;
   dirtyRecipeKeys: ReadonlySet<string>;
-  /** The plan with these draft cells on top, against the plan as it is. */
   whatIf: (
     changes: readonly CostsSheetCellChange[],
     productId: string,
@@ -87,7 +82,6 @@ export type RecipesStageProps = Readonly<{
   onApplyChanges: (changes: readonly CostsSheetCellChange[]) => void;
 }>;
 
-/** The Recipes stage (Plan 109): one recipe, or all recipes as a grid. */
 export function CostsRecipesStage(props: RecipesStageProps): React.ReactNode {
   const text = useMessages(COSTS_RECIPES_MESSAGES);
   if (props.products.length === 0)
@@ -114,7 +108,6 @@ export function CostsRecipesStage(props: RecipesStageProps): React.ReactNode {
   );
 }
 
-/** The select of the product that the stage shows or follows. */
 function ProductSelect(
   props: RecipesStageProps &
     Readonly<{ text: RecipesText; className: string; size?: "sm" }>,
@@ -189,8 +182,6 @@ function OneRecipe(props: ProductPanelProps): React.ReactNode {
   const { product, text } = props;
   return (
     <>
-      {/* One card for the answer: the recipe and its margin, where the price
-          goes, and what moves the margin. The lines are the detail below. */}
       <div className="costs-recipe-summary">
         <RecipePicker {...props} />
         <PriceSplit product={product} text={text} />
@@ -210,13 +201,11 @@ function OneRecipe(props: ProductPanelProps): React.ReactNode {
   );
 }
 
-/** The margin of one piece as a share of its price, such as "39.4". */
 function marginPercent(product: CalculatedProductMargin): string {
   const price = Math.max(1, product.grossPriceMinor);
   return ((product.netContributionUnitMinor / price) * 100).toFixed(1);
 }
 
-/** The key figure of a recipe: its margin, beside its name. */
 function RecipeMargin(
   props: Readonly<{ product: CalculatedProductMargin; text: RecipesText }>,
 ): React.ReactNode {
@@ -230,7 +219,6 @@ function RecipeMargin(
   );
 }
 
-/** One bar: the price of one piece split into its costs and the margin. */
 function PriceSplit(
   props: Readonly<{ product: CalculatedProductMargin; text: RecipesText }>,
 ): React.ReactNode {
@@ -238,7 +226,6 @@ function PriceSplit(
   const currency = product.currency;
   const money = moneyOf(currency);
   const bom = product.ingredientUnitCostMinor + product.packagingUnitCostMinor;
-  // A typed COGS replaces the recipe cost: split it as the recipe splits.
   const cogsScale = bom > 0 ? product.effectiveCogsUnitMinor / bom : 1;
   const price = Math.max(1, product.grossPriceMinor);
   const parts = [
@@ -310,10 +297,8 @@ function PriceSplit(
   );
 }
 
-/** A recipe line that a person can type in: its draft cell and its values. */
 type EditableLine = Readonly<{
   cellKey: string;
-  /** The quantity as the draft has it, and as the recipe saved it. */
   shown: string;
   savedText: string;
   unit: CostUnit;
@@ -371,7 +356,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
         unit: input.quantity.unit,
       });
     }
-  /** The value of a cell: what the person types, or the draft quantity. */
   const cellValue = (cell: EditableLine): string =>
     props.focusedCell?.cellKey === cell.cellKey
       ? props.focusedCell.raw
@@ -454,7 +438,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       width: 168,
       minWidth: 140,
       value: (line) => line.effectiveRatePerBaseUnitMinor,
-      // The source of the price stands before it in a word; the hover has it in full.
       render: (line, rowIndex) =>
         readonlySheetCell(
           rowIndex,
@@ -493,7 +476,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
           "cost_batch",
           text.costBatchCell(line.name),
           <CrmBar fraction={largest > 0 ? line.costPerBatchMinor / largest : 0}>
-            {/* The bar shows the share of the batch; the hover gives it. */}
             <span
               title={
                 batchTotal > 0
@@ -511,7 +493,6 @@ function RecipeLinesGrid(props: ProductPanelProps): React.ReactNode {
       label: text.column.perPiece,
       kind: "number",
       align: "end",
-      // Room for the name and its sort mark: a narrower column scrolls the grid.
       width: 104,
       minWidth: 104,
       value: (line) => Math.round(line.costPerUnitMinor),
@@ -562,19 +543,15 @@ type Lever = Readonly<{
   label: string;
   note: string;
   changes: readonly CostsSheetCellChange[];
-  /** The daily gain of this product. */
   gainMinor: number;
 }>;
 
 type LeverCandidate = Omit<Lever, "gainMinor"> &
   Readonly<{
-    /** Keeps the lever only when the plan with it passes. */
     holds?: (product: CalculatedProductMargin) => boolean;
-    /** The note of a lever that also moves other products. */
     shopNote?: (shopGain: string) => string;
   }>;
 
-/** The levers of one product's margin, ranked by the daily profit they add. */
 function Levers(props: ProductPanelProps): React.ReactNode {
   const { product, text } = props;
   const costsText = useMessages(COSTS_MESSAGES);
@@ -582,11 +559,8 @@ function Levers(props: ProductPanelProps): React.ReactNode {
   const money = moneyOf(currency);
   const levers = React.useMemo(
     () => leversOf(props, costsText.unitShort),
-    // The levers follow the numbers of this product and the draft.
     [props.calculation, props.overview, product.productId],
   );
-  // One button a lever: what changes and the daily gain. A click tries it.
-  // The note of a lever and what the click does are in the hover.
   return (
     <section className="costs-levers" aria-label={text.levers}>
       <h3 className="costs-levers-title">{text.levers}</h3>
@@ -627,7 +601,6 @@ function leversOf(
   const money = moneyOf(currency);
   const candidates: LeverCandidate[] = [];
 
-  // One batch fewer: the largest loss of unsold pieces that still needs it.
   const fewer = Math.round(product.batchesPerDay) - 1;
   const fewerPieces = fewer * product.batchYield;
   const rejectFactor = Math.max(
@@ -789,7 +762,6 @@ function leversOf(
   return levers.sort((a, b) => b.gainMinor - a.gainMinor);
 }
 
-/** Ingredients as rows, products as columns: the cost of each in one piece. */
 function AllRecipesGrid(
   props: RecipesStageProps & Readonly<{ text: RecipesText }>,
 ): React.ReactNode {
@@ -837,7 +809,6 @@ function AllRecipesGrid(
   const rows = [...rowsById.values()]
     .map((entry) => entry.row)
     .sort((a, b) => b.spendMinor - a.spendMinor);
-  // A column is one recipe: its darkest cell is its costliest ingredient.
   const largestOf = new Map<string, number>();
   for (const row of rows)
     for (const [productId, value] of row.perPiece)
@@ -1006,7 +977,6 @@ function AllRecipesGrid(
   );
 }
 
-/** The price of a line, in a unit that a chef reads: per kg, per L or each. */
 function rateText(
   line: CalculatedProductBomLine,
   currency: string,

@@ -6,22 +6,11 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { portalPageViewSectionSchema } from "./portal-page-view.ts";
 
-/**
- * The page on a person's screen. With a chat message it is a mark: the page,
- * the open record and the place, with no `view`. The answer to a page command
- * also holds the `view`: the browser builds it from the page's own state, so
- * it can hold values that the person has not saved. The model reads it as an
- * observation of the screen: it grants no authority and proves no saved
- * record. The server computes its digest when it admits it to a turn, so the
- * browser sends none.
- */
 export const SURFACE_OBSERVATION_MAX_BYTES = 24 * 1024;
 
-/** The Kitchen page: the one surface whose state carries commands. */
 export const KITCHEN_SURFACE = "workflow-simulator";
 
 const label = textLimit(Type.String({ minLength: 1, maxLength: 120 }));
-/** The name of a page or of a tab, such as `order-queue`. */
 export const surfaceName = textLimit(
   Type.String({
     minLength: 1,
@@ -38,7 +27,6 @@ const kindName = textLimit(
 );
 const identifier = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 
-/** The navigation group of a Portal page. `kitchen` shows as Kitchen. */
 export const surfaceAreaSchema = Type.Union([
   Type.Literal("Workspace"),
   Type.Literal("commerce"),
@@ -48,83 +36,53 @@ export const surfaceAreaSchema = Type.Union([
   Type.Literal("Settings"),
 ]);
 
-/** The record that the page has open, such as one order. */
 const surfaceRecordSchema = Type.Object({
   kind: kindName,
   id: identifier,
   label,
 });
 
-/** A record on screen, for the audience check of the turn. */
 export const surfaceSourceSchema = Type.Object({
   kind: kindName,
   id: identifier,
-  /** The saved revision on screen; null when the person edits it unsaved. */
   revision: Type.Union([
     textLimit(Type.String({ minLength: 1, maxLength: 120 })),
     Type.Null(),
   ]),
 });
 
-/**
- * Where the person is on the page: names and ids, and no content of a record.
- * With the page and the open record it points at what the person sees. The
- * server reads the content itself, with the rights of the person.
- */
 const surfacePlaceSchema = Type.Object({
-  /** The open tab, by its name in `PORTAL_PAGE_TABS`. */
   tab: Type.Union([surfaceName, Type.Null()]),
-  /** The words in the search field of the page, or the name of its filter. */
   filter: Type.Union([label, Type.Null()]),
-  /** The rows that the person selected, by id. */
   selected: Type.Array(identifier, { maxItems: 50 }),
-  /** Whether the page holds changes that the person did not save. */
   unsaved: Type.Boolean(),
 });
 
-/** One mount of a page in one browser tab. A command names it (phase 3). */
 const surfaceInstanceSchema = Type.Object({
   browserInstanceId: identifier,
   surfaceSessionId: identifier,
   epoch: NonNegativeInteger,
 });
 
-/**
- * The typed state of a page with commands. Its `kind` names the state type,
- * and the package that owns the surface parses the rest: the Kitchen
- * state is a `BakerySurfaceContextV1` (`@kiji-kinetics/bakery-model`). A record
- * schema keeps every field, so the owner's parser sees the whole state.
- */
 const surfaceStateSchema = Type.Record(Type.String(), Type.Unknown());
 
 export const surfaceObservationSchema = Type.Object({
   kind: Type.Literal("surface-observation"),
   schemaVersion: Type.Literal(2),
-  /** A stable page name, such as `costs` or `orders`. */
   surface: surfaceName,
   area: surfaceAreaSchema,
-  /** Null for a page view that a message stored before Plan 87. */
   instance: Type.Union([surfaceInstanceSchema, Type.Null()]),
   title: label,
   path: textLimit(Type.String({ minLength: 1, maxLength: 400, pattern: "^/" })),
   record: Type.Union([surfaceRecordSchema, Type.Null()]),
-  /** Absent in a message that was stored before Plan 200. */
   place: Type.Optional(surfacePlaceSchema),
   capturedAt: NonNegativeInteger,
-  /** What the page shows. Empty in a message, and for a page with no capture. */
   view: Type.Array(portalPageViewSectionSchema, { maxItems: 12 }),
-  /**
-   * Typed page state for commands; null for a page with none. The Pantry
-   * Kitchen sends its current state here, for its commands and not for the
-   * prompt, and the server makes `commands` from it.
-   */
   state: Type.Union([surfaceStateSchema, Type.Null()]),
-  /** The commands that the agent may run on the page now. */
   commands: Type.Array(kindName, { maxItems: 40 }),
   sources: Type.Array(surfaceSourceSchema, { maxItems: 200 }),
 });
 
-/** Where a chat started. It never changes, and a fork keeps it. */
 const chatOriginSchema = Type.Object({
   area: surfaceAreaSchema,
   page: surfaceName,
@@ -135,10 +93,6 @@ const chatOriginSchema = Type.Object({
 
 export type SurfaceArea = Static<typeof surfaceAreaSchema>;
 
-/**
- * The names that people and the model see for each area. A wire value is a
- * code name, such as `cafe`, so a label never comes from the value.
- */
 const SURFACE_AREA_TITLES: Readonly<Record<SurfaceArea, string>> = {
   Workspace: "Workspace",
   commerce: "Commerce",
@@ -161,7 +115,6 @@ const decodeSurfaceObservation = recordParser(surfaceObservationSchema);
 const decodeChatOrigin = recordParser(chatOriginSchema);
 const ENCODER = new TextEncoder();
 
-/** The observation, or null when it is malformed or too large. */
 export function parseSurfaceObservation(
   raw: unknown,
 ): SurfaceObservationV2 | null {
@@ -200,7 +153,6 @@ export function parseChatOrigin(raw: unknown): ChatOrigin | null {
   return decoded.ok ? decoded.value : null;
 }
 
-/** The origin that the first message of a chat sets. */
 export function chatOriginFromObservation(
   observation: SurfaceObservationV2,
   startedAt: number,
@@ -214,19 +166,7 @@ export function chatOriginFromObservation(
   };
 }
 
-/**
- * The pages whose observation may go to a shared chat (Plan 87): pages that
- * every member of the Organisation may open, so every reader of the chat may
- * read them. Any other page goes only to a private chat. A page joins this
- * list when its control route has been checked; a page that needs more than
- * the viewer role must first add a check of each reader.
- */
-const SHARED_CHAT_PAGES: ReadonlySet<string> = new Set([
-  // control/routes/costs.ts reads with the viewer role.
-  "costs",
-  // control/routes/menu-boards.ts and the menu draft admission read with viewer.
-  "menus",
-]);
+const SHARED_CHAT_PAGES: ReadonlySet<string> = new Set(["costs", "menus"]);
 
 export function sharedChatMayCarry(surface: string): boolean {
   return SHARED_CHAT_PAGES.has(surface);

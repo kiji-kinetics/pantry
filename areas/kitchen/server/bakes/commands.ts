@@ -37,20 +37,10 @@ import {
   type RobotStockLevel,
 } from "./records";
 
-/**
- * The bakes of Plan 24. Every change of a proposal or of a hand bake goes
- * through `runBakeCommand`: the Organisation Actor runs it for a commerce
- * delivery, for the Portal, for Slack and for the agent, so the role check of
- * a decision or of a record is the same everywhere. The ports give what
- * Kitchen does not own: the oven (Plan 85), the counter stock (Commerce) and
- * the Case with its Slack card.
- */
-
 type BakeOven = Readonly<{ deviceId: string; name: string }>;
 
 type CounterStock = Readonly<{ locationId: string; pieces: number }>;
 
-/** One applied change of a product's counter stock, in pieces. */
 export type CounterStockChange = Readonly<{
   inventoryItemId: string;
   locationId: string;
@@ -59,18 +49,10 @@ export type CounterStockChange = Readonly<{
 }>;
 
 export type BakeKitchenPorts = Readonly<{
-  /** The active enrolled device with the `bake` capability at the location. */
   findOven(kitchenLocation: string): Promise<BakeOven | null>;
   counterStock(inventoryItemId: string): Promise<CounterStock | null>;
-  /**
-   * Opens the proposal's Case and posts its Slack card, or updates the card
-   * after a decision or an end. It never fails its caller: a proposal stays
-   * on the Bakes page when Slack is not there.
-   */
   announce(proposal: BakeProposal): Promise<void>;
-  /** The devices and the run's Durable Object, for an approved run. */
   launchRun: BakeRunLaunchPorts;
-  /** A pause, resume, stop or settle of a started run's Durable Object. */
   controlRun(
     runId: string,
     action: BakeRunAction,
@@ -81,24 +63,16 @@ export type BakeKitchenPorts = Readonly<{
   ): Promise<Result<Readonly<{ receiptId: string }>, BakeCommandError>>;
 }>;
 
-/**
- * One change of the counter stock of a product through the commerce
- * authority, up or down, once for each key. `bake_stock_refused` means that
- * Commerce refused it and nothing changed. `bake_stock_unavailable` means that
- * nobody knows: the same key again finishes it, and it counts one time.
- */
 export type CounterStockWrite = Readonly<{
   product: Readonly<{
     inventoryItemId: string;
     productName: string;
     stockLocationId: string | null;
   }>;
-  /** More than zero raises the stock, less than zero lowers it. */
   pieces: number;
   key: string;
   reason: string;
   changedBy: string;
-  /** The stock movement's reason: a correction, or waste at close (Plan 106). */
   movement?: "correction" | "waste";
 }>;
 
@@ -107,7 +81,6 @@ export type BakeRunAction =
   | Readonly<{
       kind: "settle";
       decision: "continue" | "stop";
-      /** Where the person saw the mould group of the held task. */
       seen: BakeRunSeen | null;
     }>;
 
@@ -123,7 +96,6 @@ export type BakeCommand =
       changes: readonly CounterStockChange[];
     }>
   | Readonly<{
-      /** The Portal chat agent proposes a bake for the person who asked. */
       kind: "propose";
       inventoryItemId: string;
       pieces: number | null;
@@ -132,29 +104,24 @@ export type BakeCommand =
   | Readonly<{
       kind: "decide";
       proposalId: string;
-      /** The Case of the card's thread, for a decision from a Slack card. */
       caseId?: string;
       decision: "approve" | "reject";
       reason: string | null;
       decider: BakeDecider;
     }>
   | Readonly<{
-      /** The bake run of an approved proposal ended (Plan 24 S4). */
       kind: "end";
       proposalId: string;
       reason: string;
     }>
   | Readonly<{
-      /** Starts the run of an approved proposal again, with its approval. */
       kind: "start_run";
       proposalId: string;
       requester: BakePerson;
     }>
   | Readonly<{
-      /** A pause from a person or from the agent for the person who asked. */
       kind: "run_action";
       proposalId: string;
-      /** The Case of the run card's thread, for a pause from Slack. */
       caseId?: string;
       action: BakeRunAction;
       requester: Readonly<{
@@ -164,7 +131,6 @@ export type BakeCommand =
       }>;
     }>
   | Readonly<{
-      /** The check of the released pieces, which raises the counter stock. */
       kind: "check_run";
       proposalId: string;
       goodPieces: number;
@@ -172,17 +138,11 @@ export type BakeCommand =
     }>
   | HandBakeCommand;
 
-/** What a person does with one bake that they made by hand. */
 export type HandBakeCommand =
   | Readonly<{
       kind: "hand_record";
-      /** Made by the caller, so that a repeat names the same bake. */
       recordId: string;
       inventoryItemId: string;
-      /**
-       * The product that a chat card named, or null on the Bakes page, which
-       * shows the level itself. A card records no other product.
-       */
       productName: string | null;
       plannedPieces: number;
       goodPieces: number;
@@ -191,7 +151,6 @@ export type HandBakeCommand =
   | Readonly<{
       kind: "hand_correct";
       recordId: string;
-      /** The revision that the person saw. */
       revision: number;
       goodPieces: number;
       person: BakePerson;
@@ -211,11 +170,6 @@ export type BakeCommandOutcome =
       proposal: BakeProposal;
       opened: BakeProposal | null;
     }>
-  /**
-   * A run action or a start was accepted; read the run for its state. After
-   * an action, `pause` counts the cobots that hold the run's pause; a start
-   * has none.
-   */
   | Readonly<{
       kind: "run";
       proposal: BakeProposal;
@@ -227,11 +181,9 @@ export type BakeCommandOutcome =
       receiptId: string;
       goodPieces: number;
     }>
-  /** The proposal was decided or ended before: nothing changed. */
   | Readonly<{ kind: "unchanged"; proposal: BakeProposal }>
   | HandBakeOutcome;
 
-/** A hand bake as it is now. `changed` is false for a repeat. */
 export type HandBakeOutcome = Readonly<{
   kind: "hand_bake";
   record: BakeHandRecord;
@@ -240,8 +192,6 @@ export type HandBakeOutcome = Readonly<{
 
 const REASON_LIMIT = 500;
 
-// Each refusal that a person reads on the Bakes page has its Japanese in
-// `BAKE_TEXTS` (Plan 101); the agent and Slack keep the English.
 const bakeText = BAKE_TEXTS.text;
 
 function randomProposalId(): string {
@@ -298,12 +248,6 @@ export async function runBakeCommand(
   }
 }
 
-/**
- * The first fall of a product's counter stock below its level opens one
- * proposal. Later sales below the level cross nothing, so they open none. A
- * fall while the product has an active proposal makes one that waits. A hand
- * level opens none: a person reads the number on the Bakes page.
- */
 async function checkCounterStock(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -328,8 +272,6 @@ async function checkCounterStock(
         change.afterPieces < level.levelPieces,
     );
     if (crossing === undefined) continue;
-    // A waiting proposal whose predecessor ended without opening it (a lost
-    // reply) answers this fall.
     const reopened = await openWaiting(
       db,
       organisationId,
@@ -348,8 +290,6 @@ async function checkCounterStock(
       proposedBy: "platform",
       now,
     });
-    // A level whose recipe has no applied revision proposes nothing; the
-    // Bakes page shows the level's missing recipe.
     if (!draft.ok) continue;
     const proposal = await insertBakeProposal(db, organisationId, draft.value);
     if (proposal?.state !== "open") continue;
@@ -476,11 +416,6 @@ async function proposeBake(
   return { ok: true, value: { kind: "proposed", proposal } };
 }
 
-/**
- * The one decision of a bake proposal, for the Portal and for Slack. The
- * decider needs the operator role or a higher one. An approval needs an oven,
- * and a rejection keeps its reason. A second decision changes nothing.
- */
 async function decideBakeProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -577,8 +512,6 @@ async function decideBakeProposal(
   if (!written)
     return { ok: true, value: { kind: "unchanged", proposal: decided } };
   await ports.announce(decided);
-  // The approval starts the run (D1). A run that cannot start keeps its
-  // reason for the Bakes page; the approval stands.
   if (decided.state === "approved")
     await startProposalRun(db, organisationId, decided, ports.launchRun, now);
   const opened =
@@ -594,10 +527,6 @@ async function decideBakeProposal(
   return { ok: true, value: { kind: "decided", proposal: decided, opened } };
 }
 
-/**
- * Ends an approved proposal when its bake run ends (Plan 24 S4 calls it
- * through the Organisation Actor), and opens the product's waiting proposal.
- */
 async function endBakeProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -670,7 +599,6 @@ async function openWaiting(
   return opened;
 }
 
-/** The approved proposal that a bake run starts from (Plan 24 S4). */
 export async function readApprovedBakeProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -699,7 +627,6 @@ async function approvedProposal(
   return { ok: true, value: proposal };
 }
 
-/** A person starts a run that did not start, with the proposal's approval. */
 async function restartBakeRun(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -732,10 +659,6 @@ async function restartBakeRun(
   };
 }
 
-/**
- * A pause, a resume, a stop or a settle of a run. Each needs the operator
- * role or a higher one now; the agent only pauses, for the person who asked.
- */
 async function controlBakeRun(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -795,11 +718,6 @@ async function controlBakeRun(
   };
 }
 
-/**
- * The check of the released pieces (D4). Only this check raises the counter
- * stock, through the commerce authority, with its receipt. Then the proposal
- * ends. A second check changes nothing.
- */
 async function checkBakeRun(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

@@ -96,8 +96,6 @@ async function traceJourney(page) {
     animations: "disabled",
   });
 
-  // Seek the reference presentation, pause output halfway through its reveal,
-  // resize the paused scene, then resume into the final interactive grid.
   const referenceFrame = page.getByRole("slider", { name: "Reference frame" });
   await referenceFrame.fill("0");
   await page
@@ -149,7 +147,6 @@ async function traceJourney(page) {
     );
   await page.setViewportSize({ width: 1512, height: 1250 });
 
-  // Reverse a collapse before it ends, then check both levels of retained state.
   const subagent = page.getByRole("region", { name: "Subagent", exact: true });
   const parent = subagent.getByRole("button", {
     name: "Ran the research agent",
@@ -184,7 +181,6 @@ async function traceJourney(page) {
     value: "normal",
   });
 
-  // The reader closes streamed reasoning. New text and completion must respect it.
   const live = page.getByRole("region", { name: "Live turn", exact: true });
   await live.getByRole("button", { name: "Thinking", exact: true }).click();
   const next = live.getByRole("button", { name: "Next event" });
@@ -202,8 +198,6 @@ async function traceJourney(page) {
     value: "slow",
   });
   await next.click();
-  // Inspect the new tool halfway through its entrance. The previous reasoning
-  // row must remain fully visible while this row fades and moves into place.
   await page.evaluate(
     'window.traceEntranceAnimations = document.querySelector(".trace-preview-turn .pantry-trace-collapsible:nth-child(2) .pantry-trace-line").getAnimations()',
   );
@@ -275,7 +269,6 @@ async function traceJourney(page) {
     throw new Error("Source lost its destination or new-tab protection.");
   await live.screenshot({ path: "output/playwright/trace/complete-turn.png" });
 
-  // Automatic playback can stop and restart, with no duplicate event timers.
   await live.getByRole("button", { name: "Replay", exact: true }).click();
   await live.getByRole("button", { name: "Pause", exact: true }).click();
   if (!(await next.isEnabled()))
@@ -327,7 +320,6 @@ async function traceJourney(page) {
   await page.getByRole("button", { name: "Use light theme" }).click();
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // Exercise the same component through Portal's accepted-step adapter.
   await page.goto(`${origin}/agent-components-preview.html`);
   const summary = page.getByRole("button", {
     name: /Preparing the production sheet.*3 steps/,
@@ -371,10 +363,6 @@ async function traceJourney(page) {
     portalReceipt: "passed",
   };
 
-  // The Portal Select (foundation/ui/select.tsx) is a button with role
-  // combobox that opens a listbox popup. Choose by { value }, { label } or
-  // { index }. { values } sets the items of a multiple Select, then Escape
-  // closes its popup.
   async function chooseOption(page, trigger, choice) {
     await trigger.click();
     const popup = page.locator('.pantry-select-popup[data-open]');

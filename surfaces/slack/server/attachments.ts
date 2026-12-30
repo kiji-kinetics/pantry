@@ -13,11 +13,6 @@ import { traceLog } from "@kiji-kinetics/kernel/observability";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackHostedFileMetadata, SlackMessageEvent } from "./events";
 import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
-/**
- * A permanent refusal. Every variant names the rule that was applied and the
- * value that broke it, so the Connector's user-visible notice can say exactly
- * what happened without re-deriving it.
- */
 export type AttachmentRejection =
   | {
       readonly code: "file_count_exceeded";
@@ -49,15 +44,10 @@ export type AttachmentRejection =
     }
   | { readonly code: "download_rejected"; readonly fileId: string };
 
-/** A transient failure. The Connector retries the exact batch. */
 type AttachmentFailure =
   | { readonly code: "provider_unavailable"; readonly fileId: string | null }
   | { readonly code: "storage_unavailable"; readonly fileId: string | null };
 
-/**
- * One message's attachments are atomic for agent admission: either every file
- * is committed, or the agent sees none of them.
- */
 type SlackAttachmentBatch =
   | {
       readonly state: "committed";
@@ -96,16 +86,8 @@ const SLACK_FILE_INFO_URL = "https://slack.com/api/files.info";
 const SLACK_CONVERSATIONS_REPLIES_URL =
   "https://slack.com/api/conversations.replies";
 const SLACK_FILE_HOST = "files.slack.com";
-/** The declared bytes that one group of files may hold in memory together. */
 const CONCURRENT_ACQUISITION_BYTES = 16 * 1024 * 1024;
 
-/**
- * Acquires every hosted file on a message under the batch protocol.
- *
- * Published content objects are content-addressed and may already be
- * referenced by another message, so a failed batch leaves them to reachability
- * cleanup rather than deleting bytes something else owns.
- */
 export async function acquireSlackAttachmentBatch(
   input: SlackAttachmentBatchInput,
 ): Promise<SlackAttachmentBatch> {
@@ -123,10 +105,6 @@ export async function acquireSlackAttachmentBatch(
 
   const attachments: StoredMessageAttachment[] = [];
 
-  // The files of a group are acquired together. The first file, in the order
-  // of the message, that is not committed ends the batch, as it did when the
-  // files were acquired one after another. Files after it in its group were
-  // acquired too: a retry of the batch reuses them.
   for (const group of acquisitionGroups(files.value)) {
     const settled = await Promise.allSettled(
       group.map(acquireSlackAttachment.bind(null, input)),
@@ -148,11 +126,6 @@ export async function acquireSlackAttachmentBatch(
   return { state: "committed", attachments };
 }
 
-/**
- * The files of a message in groups that are acquired together. A group holds
- * the bytes of all its files in memory at the same time, so its declared
- * bytes are bounded. A larger file is a group of its own.
- */
 function acquisitionGroups(
   files: readonly SlackHostedFileMetadata[],
 ): SlackHostedFileMetadata[][] {
@@ -181,15 +154,6 @@ function acquisitionGroups(
   return groups;
 }
 
-/**
- * Reduces the delivered file candidates to the hosted files this adapter can
- * admit.
- *
- * A `needs_info` placeholder — a Slack Connect delivery, or metadata too
- * incomplete to trust — is completed from the exact addressed message rather
- * than dropped. A `remote_link` is not Slack-hosted, so it never becomes
- * admitted bytes; it survives as a link part on the canonical message.
- */
 async function resolveSlackHostedFiles(
   input: SlackAttachmentBatchInput,
 ): Promise<Result<readonly SlackHostedFileMetadata[], AttachmentFailure>> {
@@ -216,7 +180,6 @@ async function resolveSlackHostedFiles(
   }
 
   if (!placeholders && input.event.files.length > 0) {
-    // Every candidate was a remote link: nothing to admit as bytes.
     return { ok: true, value: [] };
   }
 
@@ -333,13 +296,7 @@ async function acquireSlackAttachment(
   }
 
   try {
-    // The two writes run together. A pointer whose content is missing is not
-    // reused: `reuseCommittedRevision` reads the content and acquires the file
-    // again when it is absent.
     await Promise.all([
-      // Content-addressed: an identical object published by another message
-      // is already correct, so publishing is idempotent rather than
-      // conditional.
       input.bucket.put(contentKey, downloaded.value.bytes, {
         httpMetadata: {
           contentType: attachment.value.descriptor.media.mediaType,
@@ -381,13 +338,6 @@ async function acquireSlackAttachment(
   return { state: "committed", attachment: attachment.value };
 }
 
-/**
- * Returns the already committed attachment for this exact source revision.
- *
- * Bytes are not re-transferred, but the object is re-read and re-classified
- * from its own leading bytes, so a reused acquisition is verified rather than
- * trusted from metadata.
- */
 async function reuseCommittedRevision(
   input: SlackAttachmentBatchInput,
   file: SlackHostedFileMetadata,
@@ -451,8 +401,6 @@ async function reuseCommittedRevision(
 
   const declaredMediaType = metadata.declaredMediaType;
   const attachment = buildStoredMessageAttachment({
-    // Content-addressed, so the same bytes carry the same identity whether they
-    // were just transferred or reused from a previous acquisition.
     attachmentId: attachmentIdFromDigest(sha256),
     displayName:
       typeof metadata.displayName === "string"
@@ -763,7 +711,6 @@ async function readSlackFileInfo(
     value: {
       url: downloadUrl,
       displayName,
-      // Slack's claim is retained and passed on as a claim. The bytes decide.
       declaredMediaType:
         typeof raw.file.mimetype === "string" ? raw.file.mimetype : null,
       byteLength: Number(byteLength),
@@ -788,7 +735,6 @@ async function downloadSlackFile(
   info: SlackFileDownload,
   file: SlackHostedFileMetadata,
 ): Promise<Result<DownloadedObject, SlackFileInfoError>> {
-  // One deadline covers the redirects and the body, and ends with them.
   const deadline = new RequestDeadline(
     MESSAGE_ATTACHMENT_POLICY.downloadTimeoutMs,
   );
@@ -942,7 +888,6 @@ async function fetchSlackFile(
   );
 }
 
-/** The bearer token reaches Slack API and Slack file hosts, and nowhere else. */
 function parseSlackFileUrl(raw: string): URL | null {
   let url: URL;
 

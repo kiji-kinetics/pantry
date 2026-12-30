@@ -1,11 +1,3 @@
-// The office rule of the books (事務処理規程 of the scanner rule, Plan 110):
-// the rule that a shop adopts so that a receipt photo has the business cycle
-// (at most about 2 months) and then about 7 business days, not 7 business
-// days alone (電子帳簿保存法 施行規則 2(6)(i)(ロ)). The rule names the steps
-// from the receipt of the paper to its input, and who does each one (NTA
-// Q&A, Q53). Its text follows the sample rule of the National Tax Agency,
-// cut to the steps of a shop with Pantry. The Portal shows the same text
-// that the server keeps as a document of the books.
 import { Type, type Static } from "typebox";
 
 import {
@@ -14,7 +6,6 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 
-/** One line of words with at least one letter: no control character. */
 const nameSchema = textLimit(
   Type.String({
     minLength: 1,
@@ -24,11 +15,6 @@ const nameSchema = textLimit(
   }),
 );
 
-/**
- * The names in the rule: the business, the person in charge (管理責任者),
- * who checks each photo, and the person who takes the photos (作業担当者).
- * In a shop of one person, both are the owner.
- */
 const booksOfficeRuleRequestSchema = StrictObject({
   business: nameSchema,
   manager: nameSchema,
@@ -42,7 +28,6 @@ export const parseBooksOfficeRuleRequest = recordParser(
   "books.office_rule",
 );
 
-/** The office rule of the books, or null; the engine's own record. */
 const booksOfficeRuleViewSchema = StrictObject({
   officeRule: Type.Union([
     StrictObject({ fromDate: Type.String(), documentId: Type.String() }),
@@ -51,7 +36,6 @@ const booksOfficeRuleViewSchema = StrictObject({
 });
 export type BooksOfficeRuleView = Static<typeof booksOfficeRuleViewSchema>;
 
-/** 2026-12-13 as 2026年12月13日. */
 function japaneseDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number) as [
     number,
@@ -61,15 +45,10 @@ function japaneseDate(date: string): string {
   return `${year}年${month}月${day}日`;
 }
 
-/** The name of the file of a version of the rule. */
 export function booksOfficeRuleFileName(date: string): string {
   return `office-rule-${date}.txt`;
 }
 
-/**
- * The text of the rule. `fromDate` is the first day of the first version;
- * `revisedOn` is the day of a later version, or null for the first one.
- */
 export function booksOfficeRuleText(
   request: BooksOfficeRuleRequest,
   dates: Readonly<{ fromDate: string; revisedOn: string | null }>,

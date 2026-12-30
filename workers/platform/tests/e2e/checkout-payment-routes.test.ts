@@ -1,10 +1,3 @@
-// Plan 98 Slice 3, item 3: the Checkout page sends each payment method to
-// a payment account that takes it. An admin routes a card and konbini to the
-// shop's KOMOJU account, publishes and activates the profile, and the buyer's
-// checkout then offers the two methods. A route to an account that does not
-// take its method is refused with words that name the method and the
-// account; a new draft of the old one-account kind is refused; an operator
-// cannot publish; a viewer reads the routes. No call goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -73,7 +66,6 @@ it(
       }),
     );
     await publishCafeMenu(merchantId);
-    // The shop's KOMOJU account takes cards, konbini and PayPay.
     const komoju = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/payment-accounts/komoju`,
@@ -88,8 +80,6 @@ it(
     );
     expect(komoju.status, JSON.stringify(komoju.body)).toBe(200);
 
-    // 1. A viewer reads the profiles and the bindings that a route can name,
-    //    with the methods of each.
     const read = await profiles(organisationId, viewer.session);
     expect(read.status).toBe(200);
     const bindings = list(record(read.body).paymentBindings);
@@ -108,7 +98,6 @@ it(
     const live = activeProfile(read.body, CAFE_STOREFRONT_ID);
     const base = record(live.configuration);
 
-    // 2. A new draft of the old one-account kind is refused.
     const oldKind = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
@@ -127,9 +116,6 @@ it(
     );
     expect(oldKind.status).toBe(422);
 
-    // 3. A draft that sends a bank transfer to KOMOJU saves, and its
-    //    publication is refused with words that name the method and the
-    //    account.
     const created = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
@@ -166,8 +152,6 @@ it(
       detail: `Bank transfer goes to ${KOMOJU_BINDING}, but that payment account does not take Bank transfer.`,
     });
 
-    // 4. The admin routes konbini in place of the bank transfer. An operator
-    //    cannot publish it.
     const replaced = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/draft`,
@@ -199,7 +183,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 5. The admin publishes and activates it on the café's storefront.
     const published = await mutate(
       admin.session,
       `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/publication`,
@@ -220,8 +203,6 @@ it(
     );
     expect(record(after).checkoutProfileId).toBe("checkout_routes_cafe");
 
-    // 6. A buyer's checkout for a pickup in three days offers a card and
-    //    konbini: a voucher can be due before that pickup.
     const offered = await buyerMethods(merchantId);
     expect(offered).toEqual(["card", "konbini"]);
 
@@ -245,7 +226,6 @@ it(
   },
 );
 
-/** The methods that a guest buyer's new pickup checkout offers. */
 async function buyerMethods(merchantId: string): Promise<unknown> {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
@@ -296,7 +276,6 @@ async function buyerMethods(merchantId: string): Promise<unknown> {
   return recovered.paymentMethods;
 }
 
-/** Eleven in the morning in Japan, three days from now. */
 function inThreeDays(): string {
   const day = new Date(Date.now() + 3 * 86_400_000);
   day.setUTCHours(2, 0, 0, 0);
@@ -333,7 +312,6 @@ async function mutate(
   return { status: response.status, body: await response.json() };
 }
 
-/** The profile that a storefront's activation names, from the list read. */
 function activeProfile(
   body: unknown,
   storefrontId: string,

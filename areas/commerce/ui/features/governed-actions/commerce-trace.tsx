@@ -30,7 +30,6 @@ type Props = Readonly<{
   controls: React.ReactNode;
 }>;
 
-/** Reuses the governed action's exact state and the owner's existing decision controls. */
 export function CommerceActionTrace({
   action,
   change,

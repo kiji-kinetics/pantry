@@ -159,7 +159,6 @@ function failureLabel(
     : `${failure}; recovery released the cell`;
 }
 
-// Names the skill a native task runs; continuations resume the tray in the cell.
 function nativeDescription(operation: ProductionWorkcell): string {
   const input = operation.attempt.input;
   const tray = `tray ${operation.tray}`;

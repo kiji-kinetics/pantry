@@ -74,7 +74,6 @@ export function ExplanationPanel(
   );
 }
 
-/** The server words a reason and a next step (`ACCESS_TEXTS`). */
 function explanationPresentation(
   words: Words,
   language: Language,
@@ -123,7 +122,6 @@ type DecisionStep = Readonly<{
   status: "passed" | "decision" | "not_reached";
 }>;
 
-/** The stages of a decision, in the order that the server checks them. */
 const DECISION_STAGES = [
   "membership",
   "grant_selection",

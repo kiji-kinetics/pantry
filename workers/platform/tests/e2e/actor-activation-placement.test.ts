@@ -499,7 +499,6 @@ async function activationPlacementJourney({
     now: Date.now(),
   });
   if (!manifest.ok) throw new Error(manifest.error.code);
-  // Restore requires a clean registry after the account's configuration is recovered.
   await env.DB.prepare(
     "DELETE FROM state_object_relocation_item WHERE relocation_id = ?",
   )

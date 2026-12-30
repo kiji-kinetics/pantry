@@ -1,20 +1,9 @@
 import React from "react";
 import { playChime } from "@kiji-kinetics/ui/chime";
 
-/**
- * What the kitchen screen needs from its tablet: the full screen, a screen that
- * does not sleep, and a sound. A browser gives the full screen and the sound
- * only after a touch. `start` runs when the screen opens, which a tap does. A
- * screen that opened from its address gets them at its first touch.
- */
 type KitchenDevice = Readonly<{
   start: (screen: HTMLElement | null) => void;
-  /** One sound for the new orders of one read: the chime of the Portal. */
   chime: () => void;
-  /**
-   * A touch lets a sound play again after the tablet slept, and it gives the
-   * full screen if the browser refused it before.
-   */
   touched: () => void;
 }>;
 
@@ -22,14 +11,11 @@ export function useKitchenDevice(): KitchenDevice {
   const audio = React.useRef<AudioContext | null>(null);
   const lock = React.useRef<WakeLockSentinel | null>(null);
   const started = React.useRef(false);
-  // The element that still waits for the full screen. After one success it
-  // waits no more: a person who leaves the full screen stays out of it.
   const waits = React.useRef<HTMLElement | null>(null);
 
   const fill = React.useCallback((): void => {
     const screen = waits.current;
     if (screen === null || document.fullscreenElement !== null) return;
-    // An iPhone has no full screen for a page.
     if (screen.requestFullscreen === undefined) {
       waits.current = null;
       return;
@@ -48,11 +34,8 @@ export function useKitchenDevice(): KitchenDevice {
     if (lock.current !== null && !lock.current.released) return;
     try {
       lock.current = await navigator.wakeLock.request("screen");
-      // The screen closed while the browser answered.
       if (!started.current) void lock.current.release();
-    } catch {
-      // The tablet is low on power, or it refuses. The screen still works.
-    }
+    } catch {}
   }, []);
 
   React.useEffect(() => {

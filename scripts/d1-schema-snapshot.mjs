@@ -1,11 +1,5 @@
-// Shared by check-d1-schema.mjs and check-d1-patch.mjs. A snapshot lists
-// every table (with its columns, their defaults and its CHECK constraints),
-// index and trigger of a SQLite database, so that a baseline file and a live
-// D1 database can be compared object by object.
 import { DatabaseSync } from "node:sqlite";
 
-// Written for sqlite_master, so that the same statement runs in node:sqlite
-// and in D1. Names that SQLite or D1 own are left out.
 export const SNAPSHOT_QUERY = `
 SELECT m.type AS type, m.name AS name, m.tbl_name AS owner, m.sql AS sql,
   p.name AS column_name, p.type AS column_type, p."notnull" AS not_null, p.pk AS pk,
@@ -19,7 +13,6 @@ WHERE m.type IN ('table', 'index', 'trigger')
 ORDER BY m.name, p.cid
 `;
 
-/** The snapshot of a baseline file, made in memory. */
 export function snapshotOfBaseline(sql) {
   const database = new DatabaseSync(":memory:");
   try {
@@ -30,7 +23,6 @@ export function snapshotOfBaseline(sql) {
   }
 }
 
-/** Rows of SNAPSHOT_QUERY become a Map of object name to its description. */
 export function snapshotOfRows(rows) {
   const objects = new Map();
   for (const row of rows) {
@@ -55,7 +47,6 @@ export function snapshotOfRows(rows) {
   return objects;
 }
 
-/** The statement without comments and with one space between words. */
 export function normalSql(sql) {
   if (typeof sql !== "string") return "";
   return sql
@@ -65,7 +56,6 @@ export function normalSql(sql) {
     .trim();
 }
 
-/** Every CHECK (...) expression of a CREATE TABLE statement, without spaces. */
 export function checkConstraints(sql) {
   const checks = new Set();
   if (typeof sql !== "string") return checks;
@@ -94,12 +84,6 @@ function compact(text) {
   return text.replace(/\s+/gu, "");
 }
 
-/**
- * What the expected snapshot has and the actual one lacks or has different:
- * a missing table, index or trigger, a missing column, a column of another
- * type or default, or a missing CHECK constraint. The actual snapshot may have
- * more; a retired object is not an error.
- */
 export function missingFrom(expected, actual) {
   const problems = [];
   for (const [name, object] of expected) {

@@ -26,13 +26,6 @@ import {
   written,
 } from "./stock-parts";
 
-/**
- * The set-up steps of the Stock pages, as operations (FND-12): production
- * requests on, purchasing on, the purchase list made again from the stock,
- * and a recipe for a product that the kitchen makes. The engine keeps each
- * list (COM-05); a step here publishes it or brings it up to date.
- */
-
 const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
@@ -47,7 +40,6 @@ const LABELS = {
   recipe: { en: "Recipe", ja: "レシピ" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-/** The lists of the shop reach each member, and a step here holds no text. */
 const CONTENT = {
   scope: "kitchen:stock",
   reaches: "organisation",
@@ -56,7 +48,6 @@ const CONTENT = {
 
 type Plane = NonNullable<Awaited<ReturnType<typeof operationEntityPlane>>>;
 
-/** True: the shop published the list. Null: Commerce gave no answer. */
 async function listIsOn(
   context: OperationCardContext<Env>,
   plane: Plane,
@@ -71,7 +62,6 @@ async function listIsOn(
   return metadata.value.lists.some((list) => list.listId === listId);
 }
 
-/** The card of a step that turns a list on: its state of now, then on. */
 async function turnOnCard(
   context: OperationCardContext<Env>,
   listId: string,
@@ -86,7 +76,6 @@ async function turnOnCard(
   };
 }
 
-/** What each request of a step to the engine names. */
 function shopOf(context: OperationContext<Env>, plane: Plane) {
   return {
     organisationId: context.scope.organisationId,
@@ -94,7 +83,6 @@ function shopOf(context: OperationContext<Env>, plane: Plane) {
   };
 }
 
-/** An answer for another shop is a fault: the end is then not known. */
 function sameShop(
   context: OperationContext<Env>,
   plane: Plane,
@@ -107,7 +95,6 @@ function sameShop(
     throw new Error("Commerce answered for another shop");
 }
 
-/** The open pages and the projections follow at once. */
 function follow(context: OperationContext<Env>, plane: Plane): Promise<void> {
   return queueCommerceFeed(context.env, {
     organisationId: context.scope.organisationId,
@@ -117,7 +104,6 @@ function follow(context: OperationContext<Env>, plane: Plane): Promise<void> {
 
 const turnedOn = Type.Object(
   {
-    /** False: the list was on already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -135,12 +121,10 @@ export const productionSetUp = defineOperation({
   subject: () => ({ type: "commerce_list", id: PRODUCTION_LIST }),
   authority: {
     capability: CAPABILITY_KEYS.commerceStockRequestChange,
-    // The page shows this step to an owner or an admin only.
     role: "admin",
     readRole: "viewer",
   },
   content: CONTENT,
-  // No step turns the list off again, and the Stock pages change with it.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -166,7 +150,6 @@ export const productionSetUp = defineOperation({
     const published = await plane.client.publishProductionDemandPreset(
       shopOf(context, plane),
     );
-    // The engine publishes the same list again with no change.
     if (!published.ok)
       throw new Error("Commerce did not confirm the production requests");
     sameShop(context, plane, published.value);
@@ -176,9 +159,7 @@ export const productionSetUp = defineOperation({
 });
 
 const reconciled = {
-  /** `inactive`: purchasing is not on, and nothing was made. */
   state: Type.Union([Type.Literal("reconciled"), Type.Literal("inactive")]),
-  /** The purchase requests that the step opened, changed and closed. */
   opened: Type.Integer({ minimum: 0 }),
   updated: Type.Integer({ minimum: 0 }),
   received: Type.Integer({ minimum: 0 }),
@@ -191,13 +172,11 @@ type Reconciled = Readonly<{
   received: number;
 }>;
 
-/** Makes the purchase list again from the stock of now. */
 async function reconcile(
   context: OperationContext<Env>,
   plane: Plane,
 ): Promise<Reconciled> {
   const answer = await plane.client.reconcilePurchasing(shopOf(context, plane));
-  // A second run finds the list as the first one left it.
   if (!answer.ok) throw new Error("Commerce did not confirm the purchase list");
   sameShop(context, plane, answer.value);
   await follow(context, plane);
@@ -243,7 +222,6 @@ export const purchasingActivate = defineOperation({
     readRole: "viewer",
   },
   content: CONTENT,
-  // No step turns purchasing off again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -273,7 +251,6 @@ export const purchasingActivate = defineOperation({
       shopOf(context, plane),
     );
     if (!published.ok) {
-      // A shop that had no list has none now, or has it: nobody knows.
       if (on) return { kind: "unavailable" };
       throw new Error("Commerce did not confirm the purchasing lists");
     }
@@ -301,7 +278,6 @@ export const purchasingReconcile = defineOperation({
     readRole: "viewer",
   },
   content: CONTENT,
-  // It opens and closes purchase requests, and no step takes that back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -329,7 +305,6 @@ export const purchasingReconcile = defineOperation({
   ): Promise<OperationRun<Reconciled, never>> => {
     const plane = await operationEntityPlane(context);
     if (plane === null) return { kind: "unavailable" };
-    // A list that no request reaches before the change did not change.
     if ((await listIsOn(context, plane, PURCHASE_LIST)) === null)
       return { kind: "unavailable" };
     return { kind: "done", outcome: await reconcile(context, plane) };
@@ -383,7 +358,6 @@ type LinkInput = Readonly<{
   recipeId: string;
 }>;
 
-/** The item, the recipe to copy and the name of the copy, from the records of now. */
 async function planLink(context: OperationCardContext<Env>, input: LinkInput) {
   const shop = await operationShop(context);
   if (shop === null) return null;
@@ -456,9 +430,7 @@ export const productionRecipeLink = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // Three ids: the name of the new recipe comes from the records of the shop.
   content: CONTENT,
-  // A recipe has no delete.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -513,7 +485,6 @@ export const productionRecipeLink = defineOperation({
         },
       },
     });
-    // The same call again finds the recipe of the first run by its key.
     if (!saved.ok) throw new Error("Commerce did not confirm the recipe");
     if (saved.value.outcome === "rejected")
       return saved.value.error.code === "stale_merchant_revision"

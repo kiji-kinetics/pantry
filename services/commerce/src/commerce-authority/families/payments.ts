@@ -42,9 +42,6 @@ import {
 } from "../payment-disputes.ts";
 import { CheckoutFamily } from "./checkout.ts";
 
-/**
- * Counter sale payments and refunds, and payment disputes.
- */
 export abstract class PaymentFamily extends CheckoutFamily {
   async collectInPersonCheckoutPayment(
     rawCommand: unknown,
@@ -83,10 +80,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
         field: "inPersonCheckoutPayment.paymentAttempt",
       });
     }
-    // The receipt's merchant name comes from whatever priced the sale. A
-    // counter sale is priced by its own published configuration, so requiring a
-    // storefront profile here would make an in-person collection depend on an
-    // online one that need not exist.
     const onlineProfile = checkoutProfileOf(checkout);
     const posSource = checkoutPointOfSaleSource(checkout);
     const merchantDisplayName =
@@ -179,11 +172,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
     };
   }
 
-  /**
-   * Keeps the Square Point of Sale app's answer for the sale's open payment
-   * attempt, then reads the payment from Square (Plan 90 Phase 3B). The
-   * answer arrives through the browser, so it settles nothing by itself.
-   */
   async recordCounterSaleHandoffResult(
     merchantId: string,
     checkoutId: string,
@@ -286,8 +274,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
       ) {
         throw new Error("Counter sale disappeared during reconciliation");
       }
-      // A Terminal that still waits for the card changes nothing; the alarm
-      // reads it again without a new event each time.
       if (
         provider.kind === "processing" &&
         sale.paymentAttempt.lifecycle.state === "processing"
@@ -422,11 +408,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
     return requireCounterSale(this.readCounterSale(merchantId, checkoutId));
   }
 
-  /**
-   * Records a KOMOJU dispute (Plan 98). The webhook checked the signature
-   * and read the payment from KOMOJU, whose `external_order_num` names the
-   * attempt; KOMOJU's event id keys the receipt, so a repeat changes nothing.
-   */
   observeKomojuDispute(
     merchantId: string,
     dispute: KomojuDisputeOfAttempt,
@@ -440,7 +421,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
     });
   }
 
-  // The dispute command of a provider's event, on the attempt's checkout.
   #observeProviderDispute(
     organisationId: string,
     merchantId: string,
@@ -485,7 +465,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
     });
   }
 
-  /** The merchant's disputes for staff: the open ones first (Plan 98). */
   listPaymentDisputes(
     merchantId: string,
   ): CommercePaymentDisputesV1 | undefined {
@@ -552,12 +531,6 @@ export abstract class PaymentFamily extends CheckoutFamily {
     );
   }
 
-  /**
-   * Reads again the Square Terminal checkouts of counter sales that wait for
-   * their payment (Plan 80 step 4): every few seconds while the checkout is
-   * new, then once a minute. A checkout older than an hour is left to staff.
-   * Returns when the next read is due.
-   */
   async reconcilePendingTerminalSales(): Promise<string | null> {
     const now = this.now();
     const rows = this.database

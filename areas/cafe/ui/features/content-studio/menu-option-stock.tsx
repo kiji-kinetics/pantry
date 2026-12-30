@@ -1,8 +1,3 @@
-// The stock effect of an option in the Items sheet (Plan 108 phase 3), flat
-// as D5 asks: under each option row, one row for each stock change, with the
-// kind, the stock item, the quantity in the item's unit and Remove, then
-// "Add stock change". An option that has no stock effect in the draft yet
-// keeps the live one, and says so.
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -21,7 +16,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { MenuDraftClient } from "./menu-client";
 
-/** A stock item that a stock change can name, in its base unit. */
 export type MenuStockItem = Readonly<{
   id: string;
   name: string;
@@ -73,7 +67,6 @@ const MESSAGES = defineMessages({
 
 type Client = React.RefObject<MenuDraftClient | null>;
 
-/** The stock items of the menu publication read; a broken record is left out. */
 export function parseMenuStockItems(value: unknown): readonly MenuStockItem[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) =>
@@ -86,7 +79,6 @@ export function parseMenuStockItems(value: unknown): readonly MenuStockItem[] {
   );
 }
 
-/** The stock rows of one option, then its add row. */
 export function MenuOptionStockRows(
   props: Readonly<{
     group: MenuOptionGroup;
@@ -144,12 +136,6 @@ export function MenuOptionStockRows(
   );
 }
 
-/**
- * The first new stock change that the draft accepts: the first stock item
- * that the option does not use more of yet, else the first that it does not
- * use less of. The draft refuses two changes of the same kind and item.
- * Null when every pair is taken or the shop has no stock item.
- */
 function nextStockChange(
   stock: readonly MenuOptionStockChange[],
   stockItems: readonly MenuStockItem[],
@@ -186,7 +172,6 @@ function MenuOptionStockRow(
     { value: "add", label: messages.usesMore },
     { value: "reduce", label: messages.usesLess },
   ];
-  // An item that the shop no longer has stays visible by its id.
   const known = props.stockItems.find(
     (item) => item.id === change.inventoryItemId,
   );
@@ -224,7 +209,6 @@ function MenuOptionStockRow(
           const item = props.stockItems.find(
             (candidate) => candidate.id === id,
           );
-          // The quantity keeps its number and takes the new item's unit.
           if (item !== undefined)
             props.onChange({
               ...change,
@@ -259,10 +243,6 @@ function MenuOptionStockRow(
   );
 }
 
-/**
- * A decimal quantity in the item's unit, such as "210" or "0.5". The field
- * holds what the person types; a valid quantity goes to the draft at once.
- */
 function StockQuantity(
   props: Readonly<{
     change: MenuOptionStockChange;

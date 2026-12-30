@@ -1,5 +1,3 @@
-// The browser half of run-portal-journey.py (Plan 82 Phase 2). It acts as a manager and a baker in
-// real Chrome, whose microphone input plays the journey's speech file. It checks what a person sees.
 const { execSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -12,13 +10,10 @@ const {
 } = require("./fake-microphone.cjs");
 const { sleep } = require("../../packages/std/src/index.ts");
 const { chooseOption } = require("../lib/browser-journey.mjs");
-/** The wake phrase that the Portal shows, its model file, and how a macOS voice says it. */
 const wakePhrase = require("./wake-phrase.json");
 
 const input = JSON.parse(process.argv[2]);
 const results = { steps: [] };
-// The Mac's speech engine for the scenes (Plan 82C Phase 2). A manager chooses it in the dialog after
-// the install. The labels are the catalogue's (packages/control-api/src/voice-engines.ts).
 const WHISPER = "whisper-large-v3-turbo";
 const ENGINE_LABELS = {
   [WHISPER]: "Whisper large-v3-turbo",
@@ -44,10 +39,6 @@ async function waitFor(what, check, ms, every = 250) {
   }
 }
 
-/**
- * How to give a command, as the microphone button says it while voice listens. A listening
- * session shows no status line: the composer's edge and the button show the state (VOX-01).
- */
 async function voiceHint(page) {
   const hint = await page
     .locator('button.voice-toggle[data-state="listening"]')
@@ -65,12 +56,6 @@ function macPid() {
   return out === "" ? null : Number(out.split("\n")[0]);
 }
 
-/**
- * The card's phrase is random, so this journey cannot use a fixed microphone file. The page's
- * microphone stream here plays the speech that the journey makes after it reads the phrase.
- * The worklet, the wake phrase model, the Mac, Whisper and the Platform are the same.
- */
-/** The Mac's voice plays at the device's own rate. The capture and `__play` run at 16 kHz. */
 function recordMacVoice() {
   window.__macVoice = [];
   let text = "";
@@ -89,7 +74,6 @@ function recordMacVoice() {
   };
 }
 
-/** Café talk: several voices at once and reversed, so that it holds no words. A WAV file in base64. */
 function babble() {
   const lines = [
     [
@@ -172,7 +156,6 @@ async function speakingPage(browser, input) {
   );
   await context.addInitScript(() => {
     window.__spoken = [];
-    // The first tap's silent utterance only unlocks speech.
     speechSynthesis.speak = (utterance) => {
       if (utterance.text.trim() !== "") window.__spoken.push(utterance.text);
     };
@@ -204,7 +187,6 @@ async function speakingPage(browser, input) {
       30_000,
     );
   };
-  /** The real key press, and the words as the microphone hears them. No wake phrase. */
   const holdAndSay = async (words, voice = "Samantha") => {
     await page.keyboard.down("AltRight");
     await page.evaluate(window_play, speech(voice, words));
@@ -223,10 +205,6 @@ async function speakingPage(browser, input) {
   return { context, page, spoken, say, sayAndHear, holdAndSay, holdSayAndHear };
 }
 
-/**
- * Hold-to-talk with the real key path: Chrome's input events, the session, the worker's speech
- * detection, the Mac and Whisper. The microphone stream plays macOS speech, as in the scenes above.
- */
 async function holdToTalk(browser, input, chatUrl) {
   const { context, page, holdAndSay } = await speakingPage(browser, input);
   const audio = [];
@@ -329,7 +307,6 @@ async function holdToTalk(browser, input, chatUrl) {
     require_(audio.length === 1, "A silent hold sent audio.");
     step("a hold with no speech gives two low tones and sends no audio");
 
-    // Words that a person says for a shortcut or for a character such as é stay here.
     await clearTones();
     await page.keyboard.down("AltRight");
     await sleep(400);
@@ -363,7 +340,6 @@ async function holdToTalk(browser, input, chatUrl) {
     await ready();
     step("a hold ends with nothing sent when the page loses focus");
 
-    // Past the limit, the command goes while the key is still down, and it goes once.
     const long = page.evaluate(
       window_play,
       speech(
@@ -410,7 +386,6 @@ async function holdToTalk(browser, input, chatUrl) {
       "a browser that reports Fn gets the same hold (a page event, not a real key)",
     );
 
-    // Café talk on a held key: the Mac's own values stop it, and it never reaches the agent.
     await ready();
     const audioBeforeTalk = audio.length;
     const messagesBeforeTalk = await messages.count();
@@ -432,7 +407,6 @@ async function holdToTalk(browser, input, chatUrl) {
     );
     step("café talk on a held key reaches the Mac and becomes no command");
 
-    // The model sends one sentence and then works on. The person hears it during that wait.
     await ready();
     const heard = () => page.evaluate(() => window.__spoken);
     const sentence = "The flour count is twelve bags.";
@@ -464,7 +438,6 @@ async function holdToTalk(browser, input, chatUrl) {
     );
     const whole = (await heard()).slice(heardBefore).join(" ");
     require_(
-      // The answer to the command before this one can still play just before it.
       whole.endsWith(`${sentence} The sugar is low. More on screen.`) &&
         whole.split(sentence).length === 2,
       `The answer as heard: ${whole}`,
@@ -477,7 +450,6 @@ async function holdToTalk(browser, input, chatUrl) {
       },
     );
 
-    // "Cancel" during the wait: the rest of this answer is not spoken.
     await ready();
     const heardAtCancel = (await heard()).length;
     await holdAndSay("Count the flour.");
@@ -488,7 +460,6 @@ async function holdToTalk(browser, input, chatUrl) {
       10_000,
       100,
     );
-    // An engine can write this voice's "Cancel" as another word, such as Whisper's "pencil".
     const messagesBeforeCancel = await messages.count();
     const heardAsCancel = [];
     page.on("response", async (response) => {
@@ -509,8 +480,6 @@ async function holdToTalk(browser, input, chatUrl) {
       macWrote: heardAsCancel,
     });
 
-    // On noise, an engine reads the shop's names back as a list. The Mac's engine writes this
-    // list as it hears it, and the Portal's text check drops it on the Mac's path too (Plan 82C D1).
     await ready();
     const readCounts = () =>
       page.evaluate(
@@ -527,7 +496,6 @@ async function holdToTalk(browser, input, chatUrl) {
         heardAsList.push((await response.json()).text);
     });
     await holdAndSay("Kouign-amann, financier, canelé.");
-    // The device counts what each host and engine heard (Plan 82C Phase 3).
     const onMac = (counts) =>
       counts?.heardBy?.[`shop_mac:${ENGINE}`] ?? { commands: 0, noise: 0 };
     await waitFor(
@@ -552,13 +520,8 @@ async function holdToTalk(browser, input, chatUrl) {
       },
     );
 
-    // A sound close to the wake phrase, as often as needed for one near wake.
     await ready();
     const beforeNear = await readCounts();
-    // The model's score moves with the audio's position in a chunk, so one phrase can be a
-    // wake at one position and a near wake at another. The near phrase of each wake model is in
-    // wake-phrase.json. On "Hey Sous Chef", "hey, you, chef" gave 1 near wake and 6 wakes in 8
-    // tries in this browser, so the wait allows about 40 tries.
     await waitFor(
       "a near wake",
       async () => {
@@ -646,7 +609,6 @@ async function spokenApproval(browser, input, chatUrl) {
     await page
       .getByRole("button", { name: "Voice control", exact: true })
       .click();
-    // The owner lets the agent stage a change, as the Access page does.
     const enabled = await page.evaluate(
       async ({ organisationId, csrf }) => {
         const base = `/v1/control/organisations/${organisationId}/access-control`;
@@ -808,11 +770,6 @@ async function spokenApproval(browser, input, chatUrl) {
   }
 }
 
-/**
- * The Slack and email cards. A Slack workspace and a mailbox need their own providers, so this
- * page's draft routes are stand-ins that record each call and answer. The real chat, cards,
- * wake phrase model, Mac, Whisper and the Platform's phrase check run.
- */
 async function spokenDrafts(browser, input, chatUrl) {
   const { context, page, spoken, say, sayAndHear, holdSayAndHear } =
     await speakingPage(browser, input);
@@ -877,7 +834,6 @@ async function spokenDrafts(browser, input, chatUrl) {
         },
       });
     slackSends.push(request.postDataJSON());
-    // The first send fails, as Slack can.
     if (slackSends.length === 1)
       return route.fulfill({ status: 502, json: { ok: false } });
     slack.lifecycle = "sent";
@@ -1011,7 +967,6 @@ async function spokenDrafts(browser, input, chatUrl) {
       channelId: slackSends[1].channelId,
     });
 
-    // A phrase on a held key has the same effect as a phrase after the wake phrase.
     await holdSayAndHear(firstEmail, "Done.");
     require_(
       emailSends.length === 1 &&
@@ -1071,10 +1026,6 @@ async function spokenDrafts(browser, input, chatUrl) {
   }
 }
 
-/**
- * Voice stays on while the chat is closed (voice/host.ts). A command spoken on another page
- * opens the chat beside that page and is sent there, and the next command continues that chat.
- */
 async function closedChat(browser, input, chatUrl) {
   const { context, page, say } = await speakingPage(browser, input);
   const commands = [];
@@ -1124,8 +1075,6 @@ async function closedChat(browser, input, chatUrl) {
     if (await closeDialog.isVisible()) await closeDialog.click();
 
     await closeChat();
-    // The person moves to another page with the chat closed. A command then
-    // opens the chat beside that page and carries it (Plan 87).
     await page.getByRole("link", { name: "Devices", exact: true }).click();
     await page.waitForURL(/\/devices/u, { timeout: 20_000 });
     await mark.waitFor({ timeout: 20_000 });
@@ -1196,11 +1145,6 @@ async function closedChat(browser, input, chatUrl) {
   }
 }
 
-/**
- * A person chooses the cloud for this device (VOX-01). Each command then goes to Workers AI, the
- * device sends nothing to the Mac, and the choice survives a reload. When the person chooses the
- * shop Mac again, the next command goes to the Mac.
- */
 async function transcriptionChoice(browser, input, chatUrl) {
   const { context, page, say } = await speakingPage(browser, input);
   const toMac = [];
@@ -1216,7 +1160,6 @@ async function transcriptionChoice(browser, input, chatUrl) {
       toCloud.push(url.pathname);
   });
   const cloudMark = page.locator(".voice-cloud");
-  // The button's name tells how to give a command while voice listens.
   const openDialog = () => page.locator("button.voice-toggle").click();
   const closeDialog = () =>
     page.getByRole("button", { name: "Close voice control" }).click();
@@ -1236,7 +1179,6 @@ async function transcriptionChoice(browser, input, chatUrl) {
     await page.goto(chatUrl);
     await page.waitForSelector("#chat-message", { timeout: 60_000 });
     await openDialog();
-    // The note names the engine when the dialog has read the Macs.
     const shopNote = await waitFor(
       "the note with the shop Mac's engine",
       async () => {
@@ -1319,7 +1261,6 @@ async function transcriptionChoice(browser, input, chatUrl) {
         (await cloudMark.count()) === 1,
       30_000,
     );
-    // A Mac check would come at the start, so a short wait shows that none comes.
     await sleep(4000);
     require_(
       toMac.length === macBefore,
@@ -1391,10 +1332,8 @@ async function main() {
       };
     }),
   );
-  // The device's speech synthesis is recorded here. Headless Chrome has no voices.
   await context.addInitScript(() => {
     window.__spoken = [];
-    // The first tap's silent utterance only unlocks speech.
     speechSynthesis.speak = (utterance) => {
       if (utterance.text.trim() !== "") window.__spoken.push(utterance.text);
     };
@@ -1438,7 +1377,6 @@ async function main() {
   const shot = (name) =>
     page.screenshot({ path: path.join(input.artifacts, `portal-${name}.png`) });
   try {
-    // The production build's worker starts from the Worker's assets and loads its files.
     await page.goto(input.worker);
     const built = await page.evaluate(
       (url) =>
@@ -1507,7 +1445,6 @@ async function main() {
         },
       );
 
-    // A manager adds the Mac from the dialog, and the Mac runs the command that it shows.
     await page
       .getByRole("button", { name: "Voice control", exact: true })
       .click();
@@ -1535,7 +1472,6 @@ async function main() {
       300_000,
       2000,
     );
-    // The dialog shows the enrollment by itself, and the spent command goes.
     await page
       .locator(".voice-mac-row", { hasText: macs[0].hostname })
       .getByText(/Ready|Installed|Does not answer/u)
@@ -1549,7 +1485,6 @@ async function main() {
       hostname: macs[0].hostname,
     });
     if (ENGINE !== WHISPER) {
-      // The manager chooses the engine. The Mac keeps Whisper until it has the new files.
       const engineSelect = page
         .locator(".voice-mac-row")
         .getByRole("combobox", { name: "Speech engine" });
@@ -1578,7 +1513,6 @@ async function main() {
     }
     await page.getByRole("button", { name: "Back to voice control" }).click();
 
-    // The model loads on a member's check. It takes 16 s the first time, so load it before the scenes.
     const grant = await api("POST", "voice/grants", {
       deviceId: "journeyprewarm0000",
     });
@@ -1621,7 +1555,6 @@ async function main() {
         name: "Close voice control",
       });
       if (await closeDialog.isVisible()) await closeDialog.click();
-      // SHOP_VOICE_SCENE runs one scene: closed_chat or transcription_choice.
       const scene = process.env.SHOP_VOICE_SCENE;
       if (scene === undefined) {
         await spokenApproval(browser, input, chatUrl);
@@ -1636,7 +1569,6 @@ async function main() {
       return;
     }
 
-    // The Organisation's off switch raises the access prompt in place. Allow turns voice on.
     const access = (await api("GET", "access-control")).body.accessControl;
     const capability = access.capabilities.find(
       (candidate) =>
@@ -1657,7 +1589,6 @@ async function main() {
     await page
       .getByRole("button", { name: "Allow" })
       .click({ timeout: 20_000 });
-    // The microphone stream starts just after this, so these times run a little early.
     streamStart = Date.now();
     const statusText = () =>
       page
@@ -1708,9 +1639,7 @@ async function main() {
       requests.filter((request) =>
         request.url.endsWith("/voice/transcriptions"),
       );
-    // The mark names the host and the engine that heard the command (Plan 82C): ON_MAC.
 
-    // Scene 1: a command with the shop vocabulary, on the Mac.
     const first = message("second oven");
     await first.waitFor({ timeout: 40_000 });
     const firstText = await first.locator("p").first().textContent();
@@ -1725,7 +1654,6 @@ async function main() {
       atMs: elapsed(),
     });
 
-    // Scene 2: the next command waits behind the running turn, and the answer is spoken once.
     await waitFor(
       "the queued command",
       () => chatCommands().some((body) => body.kind === "next"),
@@ -1757,7 +1685,6 @@ async function main() {
       { spoken: spoken.join(" "), seconds: macSeconds },
     );
 
-    // Scene 3: "change" steers the running turn.
     await message("financiers").waitFor({ timeout: 40_000 });
     await waitFor(
       "the steer",
@@ -1770,7 +1697,6 @@ async function main() {
       text: steer.text,
     });
 
-    // Scene 4: "cancel" stops the turn and sends no message.
     await message("croissants").waitFor({ timeout: 40_000 });
     await waitFor(
       "the stop",
@@ -1788,7 +1714,6 @@ async function main() {
     );
     step("the word cancel stops the turn and sends no message");
 
-    // Scene 5 and other talk: no speech after the wake phrase, and talk with no wake phrase.
     const audioBefore = macAudio().length + platformAudio().length;
     await waitFor(
       "the end of the other talk",
@@ -1812,7 +1737,6 @@ async function main() {
       { audioRequests: audioBefore },
     );
 
-    // Scene 6: the Mac stops answering. The command takes the fallback and gives one message.
     const pid = macPid();
     const voicesBefore = await page.evaluate(() => ({
       spoken: window.__spoken.length,
@@ -1875,7 +1799,6 @@ async function main() {
     watching = false;
     await watcher;
 
-    // A reload keeps the setting. Off closes the microphone and deletes the voice files.
     await page.goto(chatUrl);
     await page.waitForSelector("#chat-message", { timeout: 60_000 });
     await waitFor(
@@ -1907,10 +1830,8 @@ async function main() {
     await closedChat(browser, input, chatUrl);
     await transcriptionChoice(browser, input, chatUrl);
 
-    // The manager revokes the Mac in the dialog, and the Mac stops.
     await shopMac();
     if (ENGINE !== WHISPER) {
-      // A change back needs no download: Whisper's file stays the same file.
       const home = path.join(process.env.PANTRY_VOICE_HOME, "model");
       const weights = path.join(home, WHISPER, "weights.safetensors");
       const before = fs.statSync(weights).ino;

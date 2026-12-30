@@ -7,9 +7,6 @@ import {
   nextEvalWorkAt,
 } from "@kiji-kinetics/area-brain/server/actors/connector-eval";
 
-// The eval tables of the Connector, as the Worker registers them
-// (worker-ports.ts). The Slack mocks of this file leave out parts that the
-// other ports read.
 connectorEvalStore.register({
   createSchema: (sql) => createConnectorEvalSchema(sql),
   nextWorkAt: (sql) => nextEvalWorkAt(sql),

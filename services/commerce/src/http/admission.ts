@@ -17,7 +17,6 @@ import {
 } from "./request-body.ts";
 import { actorRefused, jsonResponse } from "./responses.ts";
 
-/** The commands of the food service plugin (src/plugins/food-service/). */
 export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> = new Set([
   "create_preparation_station",
   "create_modifier_group_revision",
@@ -31,12 +30,6 @@ export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> = new Set([
   "complete_production_batch",
 ]);
 
-/**
- * A write body carries only its command's own fields (Plan 80 step 1).
- * The path names the merchant and the other resources, the
- * `Idempotency-Key` header names the attempt, and this merchant's clock
- * gives the time. The handlers then read the whole command.
- */
 export async function commandRequest(
   ctx: HttpRouteContext,
   request: Request,
@@ -85,7 +78,6 @@ export async function commandRequest(
   });
 }
 
-// A paused plugin's routes answer 404, as if the feature were not there.
 export function pausedPlugin(
   ctx: HttpRouteContext,
   route: CommerceRoute,
@@ -103,10 +95,6 @@ export function pausedPlugin(
       });
 }
 
-// Plan 76 phase 2: the operator token opens every admin route; an app
-// installation opens the routes of its scopes on this merchant.
-// Plan 80 step 3: the answer is the actor that receipts name; only an app
-// may name the person it acts for, in `Commerce-Actor`.
 export function admitAdminRequest(
   ctx: HttpRouteContext,
   request: Request,
@@ -128,8 +116,6 @@ export function admitAdminRequest(
     route.merchantId,
     adminRouteAccess(route.kind),
   );
-  // A merchant whose Organisation ended takes no new credential,
-  // subscription or provider link (Refactor 15, refactor 11).
   if (
     decision.kind === "allowed" &&
     CLOSED_MERCHANT_REFUSED_ROUTES.has(route.kind) &&
@@ -162,7 +148,6 @@ export function admitAdminRequest(
   });
 }
 
-/** The writes of a webhook subscription. */
 export type WebhookSubscriptionWrite = Variant<
   Exclude<CommerceRoute, BuyerRoute>,
   | "create_webhook_subscription"
@@ -171,7 +156,6 @@ export type WebhookSubscriptionWrite = Variant<
   | "delete_webhook_subscription"
 >;
 
-/** The writes that can be Pantry's own. */
 type PantryWrite =
   | WebhookSubscriptionWrite
   | Variant<
@@ -179,10 +163,6 @@ type PantryWrite =
       "advance_feed_consumer" | "acknowledge_delivery"
     >;
 
-/**
- * Refuses a write that is Pantry's own, whatever scopes the credential holds,
- * unless it comes from Pantry's installation or the operator (spec section 18).
- */
 export function refusePantryWrite(
   ctx: HttpRouteContext,
   request: Request,
@@ -204,7 +184,6 @@ export function refusePantryWrite(
 
 function isPantryWrite(route: PantryWrite, body: unknown): boolean {
   switch (route.kind) {
-    // An add names its subscription in the body.
     case "create_webhook_subscription":
       return isRecord(body) && isPantryWebhookSubscription(body.subscriptionId);
     case "restart_webhook_subscription":
@@ -213,7 +192,6 @@ function isPantryWrite(route: PantryWrite, body: unknown): boolean {
       return isPantryWebhookSubscription(route.subscriptionId);
     case "advance_feed_consumer":
       return route.consumerId === PANTRY_FEED_CONSUMER_ID;
-    // A delivery is settled once for every reader, and Pantry settles it.
     case "acknowledge_delivery":
       return true;
   }

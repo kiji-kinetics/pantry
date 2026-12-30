@@ -1,8 +1,3 @@
-/* GrainFieldSelect: the Portal Select with a swatch trigger and a dark glass
-   popup. It sits on a coloured ground, so the trigger is glass too, and its
-   keyboard focus shows as darker glass, with no ring. select.css owns the
-   caret; the swatch variant has none. */
-
 .pantry-select-trigger.pantry-grain-select-trigger {
   background-color: rgba(10, 10, 10, 0.26);
 }
@@ -34,8 +29,6 @@
   scale: 1.12;
 }
 
-/* Wide enough for the longest name with a tag: the Portal item keeps 32px at
-   its end for the check. */
 .pantry-select-popup.pantry-grain-select-popup {
   width: 288px;
   min-width: 0;

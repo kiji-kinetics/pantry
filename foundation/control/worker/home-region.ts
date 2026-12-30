@@ -21,7 +21,6 @@ type OfferedCells = {
   readonly cells: readonly OrganisationPlacementCell[];
 };
 
-/** The cells a new organisation can live in, and the one nearest the request. */
 export function readOrganisationHomeRegions(
   env: OrganisationPlacementBindings,
   request: Request,
@@ -37,11 +36,6 @@ export function readOrganisationHomeRegions(
   };
 }
 
-/**
- * The placement of a new organisation: the deployed cell nearest to the
- * person whose browser sent the request. The Portal sign-up and the Slack
- * install both use it.
- */
 export function selectOrganisationHomePlacement(
   env: OrganisationPlacementBindings,
   request: Request,
@@ -65,8 +59,6 @@ function offeredCells(
       error: { code: "organisation_placement_configuration_invalid" },
     };
   }
-  // A cell with no database in this deployment is not offered. When none has
-  // one, creation keeps the onboarding default and reports that cell.
   const deployed = configured.value.filter(hasDatabase.bind(null, env));
   const [first, ...others] = deployed;
   if (first === undefined)
@@ -109,10 +101,6 @@ const CONTINENTS: Readonly<Record<Continent, true>> = {
   SA: true,
 };
 
-/**
- * Cloudflare describes the client of a request in `request.cf`. A request
- * from a test, a service binding or an anonymising network can lack it.
- */
 function readRequestLocation(request: Request): RequestLocation {
   const cf: unknown = request.cf;
   if (!isRecord(cf)) return { kind: "unknown" };

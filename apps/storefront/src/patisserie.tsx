@@ -1,7 +1,3 @@
-// The pâtisserie menu of shop.kiji.sh: a flavour chart of financiers, the
-// hotcake financier, savoury pies with their cross-section, fruit pastries
-// and a board of drinks. Commerce owns the items, prices and stock; this module owns
-// how they look. Items are drawn in CSS until the shop has photographs.
 import React from "react";
 import {
   SectionBar,
@@ -211,7 +207,6 @@ const NO_ALLERGENS: LocalText = { en: "none", ja: "なし" };
 const DAIRY: LocalText = { en: "dairy", ja: "乳" };
 const BEEF: LocalText = { en: "beef", ja: "牛肉" };
 const CHICKEN: LocalText = { en: "chicken", ja: "鶏肉" };
-// The Taiwanese braised beef uses soy sauce and doubanjiang.
 const BEEF_AND_SOY: LocalText = { en: "beef, soy", ja: "牛肉・大豆" };
 
 export const PATISSERIE_PRODUCTS: readonly PatisserieProduct[] = [
@@ -555,7 +550,6 @@ export type PatisserieMenuItem = Readonly<{
   quantity: number;
 }>;
 
-/** The cart and the order status, which the section bar also holds. */
 type PatisserieShopNav = Readonly<{
   cartLabel: string;
   cartCount: number;
@@ -639,7 +633,6 @@ export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
       onDecrease={props.onDecrease}
     />
   );
-  // The footer says that each item lists its allergens, so each one does.
   const allergens = (entry: Entry): React.ReactNode => (
     <p className="patisserie-allergens">
       {`${copy.allergens}: ${entry.product.copy[props.language].allergens}`}
@@ -882,9 +875,6 @@ export function PatisserieMenu(props: PatisserieMenuProps): React.ReactNode {
             </div>
             <span className="patisserie-section-sub">{copy.madeToOrder}</span>
           </div>
-          {/* A café board: the coffees and the milk drinks side by side,
-              each a ruled list of photograph, name, description and
-              price. */}
           <div className="patisserie-drink-board">
             {drinkGroups.map((group) => (
               <div key={group.group} className="patisserie-drink-group">
@@ -982,10 +972,6 @@ function PatisserieAddControl(
   );
 }
 
-/**
- * A minimalist architectural ink diagram of the pie's layers (puff lid,
- * filling, shortcrust base) paired with the three named layer callouts.
- */
 function PieCrossSection(
   props: Readonly<{
     slug: PatisserieSlug;
@@ -1027,7 +1013,6 @@ function PieCrossSection(
   );
 }
 
-/** A photograph of the item, sized for where it shows. */
 function PatisseriePhoto(
   props: Readonly<{
     product: PatisserieProduct;
@@ -1053,15 +1038,10 @@ function PatisseriePhoto(
 
 const PHOTO_ROOT = "/products/patisserie";
 
-/**
- * The small photograph of an item for the cart, the checkout review and the
- * receipt, which show an image beside each line.
- */
 export function patisserieThumbnail(slug: PatisserieSlug): string {
   return `${PHOTO_ROOT}/${slug}-320.webp`;
 }
 
-/** Bakes are made ahead; drinks are made when the order comes in. */
 export function patisserieIsMadeToOrder(slug: PatisserieSlug): boolean {
   return slug.startsWith("drink_");
 }

@@ -4,10 +4,6 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * The reads that a permission request can include: every record of a system
- * type, or every entry of one commerce list.
- */
 const AGENT_PERMISSION_ENTITY_TYPE_READS = [
   "product",
   "offer",
@@ -22,7 +18,6 @@ const AGENT_PERMISSION_ENTITY_TYPE_READS = [
   "supplier_directory",
 ] as const;
 
-/** The commerce lists among those reads. */
 const AGENT_PERMISSION_LIST_READS = [
   "production_requests",
   "replenishment_queue",
@@ -39,19 +34,12 @@ type CapabilityRef = Readonly<{
   capabilityVersion: number;
 }>;
 
-/**
- * The grant that gives one item to the requester's role: the capability
- * itself, the read of every record of one type, or the proposals for every
- * record of the Organisation's shop.
- */
 export type AgentPermissionGrantTarget =
   | Readonly<{ kind: "platform"; capabilityRef: CapabilityRef }>
   | Readonly<{
       kind: "provider_resource";
       capabilityRef: CapabilityRef;
-      /** `integration:` and the shop's integration account. */
       integrationRef: string;
-      /** `provider_resource:*`: every record of the shop. */
       resourceRef: string;
     }>
   | Readonly<{
@@ -68,22 +56,14 @@ export type AgentPermissionGrantTarget =
       listId: AgentPermissionListRead;
     }>;
 
-/**
- * A capability, or the read of one record type, that a Slack agent turn
- * asked an owner or admin to allow. The view holds catalogue labels, ids and
- * the Slack thread link; it holds no agent text.
- */
 export type AgentPermissionRequestItem = Readonly<{
-  /** Unique within the request. */
   itemId: string;
   capabilityId: string;
   capabilityVersion: number;
   label: string;
   description: string;
   mode: "enabled" | "approval_required" | "disabled";
-  /** Whether the requester's grants and the policy give it now. */
   granted: boolean;
-  /** The grant that gives it to the requester's role in a Slack thread. */
   grant: Readonly<{
     subjectRef: Readonly<{ subjectRefId: string; revision: number }>;
     subjectLabel: string;
@@ -94,84 +74,43 @@ export type AgentPermissionRequestItem = Readonly<{
 export type AgentPermissionRequestView = Readonly<{
   requestId: string;
   status: "pending" | "allowed" | "denied";
-  /** A pending request older than seven days can no longer be decided. */
   expired: boolean;
   createdAt: number;
   decidedAt: number | null;
   requesterRole: "owner" | "admin" | "operator" | "viewer";
-  /** Where the agent asked: a Slack thread or a Portal chat. */
   origin: "slack_thread" | "portal_chat";
-  /** The Slack thread of a Slack request; null for a Portal chat. */
   threadUrl: string | null;
-  /**
-   * A decided Slack request that has not reached its thread, because Slack
-   * was unavailable. It continues there once Slack works again.
-   */
   waitingForSlack: boolean;
-  /** Whether the reader may allow or deny it. */
   mayDecide: boolean;
   items: readonly AgentPermissionRequestItem[];
 }>;
 
-/**
- * One request that waits for an owner or admin, as the pending list shows it:
- * who asked, where, for what, and until when. It holds no source content and
- * no agent text.
- */
 export type AgentPermissionRequestSummary = Readonly<{
   requestId: string;
   origin: "slack_thread" | "portal_chat";
   requesterName: string | null;
   requesterRole: "owner" | "admin" | "operator" | "viewer";
-  /** The catalogue labels of the requested items. */
   itemLabels: readonly string[];
   createdAt: number;
   expiresAt: number;
 }>;
 
-/**
- * The requests that wait. An owner or admin reads every request of the
- * Organisation; another member reads their own.
- */
 export type AgentPermissionRequestList = Readonly<{
   requests: readonly AgentPermissionRequestSummary[];
-  /** Whether the reader may allow or deny them. */
   mayDecide: boolean;
-  /** The held answers that this reader may decide. */
   heldOutputs: readonly HeldOutputSummary[];
 }>;
 
-/**
- * An answer that the exit check stopped, as the pending list shows it (Plan
- * 27C). It holds no agent text.
- */
 export type HeldOutputSummary = Readonly<{
   requestId: string;
-  /**
-   * `outside_written`: the conversation read text of a person outside the
-   * Organisation, so the person who asked confirms the step (Plan 89).
-   */
   reason: "private_source" | "outside_organisation" | "outside_written";
-  /**
-   * The channel's label as its provider writes it, such as `#kitchen`, when
-   * Pantry knows it. A page shows it as it is.
-   */
   destination: string | null;
-  /** What a held tool effect would do. Null for an answer. */
   effect: string | null;
-  /**
-   * The Portal chat whose step waits, so that the chat opens the prompt.
-   * Null for a Slack answer or step.
-   */
   conversationId: string | null;
   createdAt: number;
   expiresAt: number;
 }>;
 
-/**
- * The exact action of a held step, as Pantry wrote it from the tool's typed
- * arguments (Plan 89). No model text describes it.
- */
 export type HeldEffectAction = Readonly<{
   operation: string;
   details: readonly Readonly<{ name: string; value: string }>[];
@@ -199,13 +138,8 @@ export function parseHeldEffectAction(raw: unknown): HeldEffectAction | null {
   return { operation: raw.operation, details };
 }
 
-/** One held answer, for a person who may decide it. */
 export type HeldOutputView = HeldOutputSummary &
   Readonly<{
-    /**
-     * The exact action that one Allow covers, for an `outside_written` step.
-     * Null for an answer and for a step that waits for another reason.
-     */
     action: HeldEffectAction | null;
     status: "pending" | "allowed" | "denied" | "expired";
     source:
@@ -214,12 +148,7 @@ export type HeldOutputView = HeldOutputSummary &
       | "private_slack"
       | "role_record"
       | "internal";
-    /**
-     * What one Allow covers: one answer or one step, or every such step of
-     * one request of the person (a menu board edit).
-     */
     covers: "step" | "request";
-    /** The answer's text. Null for a tool effect. */
     answer: string | null;
   }>;
 

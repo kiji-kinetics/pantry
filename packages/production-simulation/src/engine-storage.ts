@@ -3,7 +3,6 @@ import { emit, held, type Draft } from "./engine-draft.ts";
 import type { StorageState } from "./state.ts";
 import type { LogicalTime } from "./time.ts";
 
-/** Commit storage and its history together, including recovery reservations. */
 export function setStorage(
   draft: Draft,
   time: LogicalTime,

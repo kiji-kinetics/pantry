@@ -10,13 +10,6 @@ import { Button } from "@kiji-kinetics/ui/index";
 import type { DeviceTools } from "./drawer";
 import { readingText, reportsOnly, sampleName } from "./status";
 
-/**
- * The limits of a device that only reports, such as a sensor (Plan 150): a
- * reading past a limit for its minutes is a fault. A person with the admin
- * role changes them here, in place, and the device's gateway judges them.
- */
-
-/** A measure that a limit can name. The unit `open` marks a door. */
 export type LimitMeasure = Readonly<{ name: string; unit: string }>;
 
 const DOOR_UNIT = "open";
@@ -25,7 +18,6 @@ const NO_LIMITS: SensorLimits = { limits: [], doorOpenMinutes: null };
 type Words = DeviceTools["words"]["limits"];
 type Side = SensorLimit["side"];
 
-/** A confirmed device that only reports can have limits. */
 export function takesLimits(device: KitchenDeviceView): boolean {
   return (
     reportsOnly(device) &&
@@ -37,7 +29,6 @@ export function LimitsSection(
   props: Readonly<{
     tools: DeviceTools;
     device: KitchenDeviceView;
-    /** The measures of the device's readings, the most important first. */
     measures: readonly LimitMeasure[];
   }>,
 ): React.ReactNode {
@@ -45,7 +36,6 @@ export function LimitsSection(
   const words = tools.words.limits;
   const [editing, setEditing] = React.useState(false);
   const limits = device.limits ?? NO_LIMITS;
-  // A limit can name a measure that sent no reading yet.
   const measures = [
     ...props.measures,
     ...limits.limits
@@ -95,7 +85,6 @@ export function LimitsSection(
   );
 }
 
-/** Each limit as one line: "Fridge: above 10 °C for 15 min". */
 function limitLines(
   limits: SensorLimits,
   measures: readonly LimitMeasure[],
@@ -121,7 +110,6 @@ function valueText(value: number, unit: string): string {
   return unit === "" ? String(value) : readingText(value, unit);
 }
 
-/** What a person typed for one side of one measure. Empty: no limit. */
 type Entry = Readonly<{ value: string; minutes: string }>;
 
 function entryKey(measure: string, side: Side): string {
@@ -247,7 +235,6 @@ function LimitsForm(
   );
 }
 
-/** A typed number, or null when the text is not one. Empty text is null too. */
 function numberOf(text: string): number | null {
   const trimmed = text.trim().replace(",", ".");
   if (trimmed === "") return null;
@@ -255,11 +242,6 @@ function numberOf(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/**
- * The limits of the form, or null when a filled field is not a number. A
- * side with no value has no limit; a limit with no minutes judges each
- * reading.
- */
 function limitsOf(
   measures: readonly LimitMeasure[],
   entryOf: (key: string) => Entry,

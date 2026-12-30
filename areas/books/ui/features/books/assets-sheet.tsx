@@ -43,29 +43,16 @@ import {
 } from "./requests";
 import { amountColumn, sheetColumn } from "./sheet-columns";
 
-/*
- * The Assets sheet of the Books workbook (Plan 113 phase 2): the fixed
- * assets of the business year of the month, each with its write-off in that
- * year; the purchases on an asset account that no asset names yet; and the
- * form of a new asset. The form lists each write-off rule that the law
- * allows for the asset, the largest write-off of the first year first, from
- * the function that the server checks the request with. The demo shows the
- * rules with no control that writes.
- */
-
 const ADD = "add";
 const RETIRE = "retire";
 const WRITE_OFF = "writeOff";
 
-/** The width of an amount of the assets grid, which has nine columns. */
 const AMOUNT_WIDTH = 116;
 
 type Purchase = BooksAssetsView["purchases"][number];
 
-/** The classes of the life table, and founding and opening costs. */
 const CLASSES = [...JP_ASSET_CLASSES, ...BOOKS_DEFERRED_CLASSES];
 
-/** The write-off rules with their names, from the choice of the rule table. */
 const RULE_NAMES =
   JP_TAX_CHOICES_2026.find((each) => each.key === "assets.write_off")
     ?.options ?? [];
@@ -79,12 +66,9 @@ type AssetForm = Readonly<{
   name: string;
   classCode: string;
   acquiredOn: string;
-  /** Null while the first day of use is the day that the shop got the asset. */
   inUseOn: string | null;
   cost: string;
-  /** Null while the first rule of the list is the choice. */
   rule: BooksAssetRule | null;
-  /** The purchase that the form came from, or null. */
   purchase: Purchase | null;
 }>;
 
@@ -100,10 +84,6 @@ function emptyForm(today: string): AssetForm {
   };
 }
 
-/**
- * The rules of the asset in the form, the largest write-off of the first
- * year first, or null while a field that they need is missing or wrong.
- */
 function optionsOf(
   form: AssetForm,
   view: SetUpBooks,
@@ -127,7 +107,6 @@ function optionsOf(
   return {
     cost,
     inUseOn,
-    // A first use before the first year of the books has no year to count.
     list:
       year.months < 1
         ? []
@@ -154,11 +133,8 @@ export function AssetsSheet(
     organisationId: string;
     view: SetUpBooks;
     month: string;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** Counts the changes of the books, from the room and from this page. */
     changes: number;
-    /** The books changed: the workbook reads them again. */
     onChanged: () => void;
   }>,
 ): React.ReactNode {
@@ -178,7 +154,6 @@ export function AssetsSheet(
     date: string;
   }> | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
-  /** The words of the notice of a change that the books accepted. */
   const write = useMutation(
     async (change: AssetChange, key: string): Promise<string> => {
       switch (change.kind) {
@@ -233,12 +208,10 @@ export function AssetsSheet(
     if (named !== undefined) return accountName(named);
     return rule === "deferred" ? text.deferredRule : (rule ?? "");
   };
-  /** What the year takes of an asset: the posted amount, else the limit. */
   const writeOffOf = (row: BooksAssetRow): number =>
     row.writeOff === null ? 0 : (row.writeOff.posted ?? row.writeOff.limit);
   const sum = (amount: (row: BooksAssetRow) => number): string =>
     yen(assets.assets.reduce((total, row) => total + amount(row), 0));
-  // The key of a row's cells for the other people (Plan 111): its id.
   const keyOf = (row: BooksAssetRow) => `asset:${row.assetId}`;
   const columns = [
     sheetColumn<BooksAssetRow>("name", text.columns.name, (row) => row.name, {
@@ -496,7 +469,6 @@ export function AssetsSheet(
   );
 }
 
-/** The purchases on an asset account that no asset names yet. */
 function PurchasesGrid(
   props: Readonly<{
     view: SetUpBooks;
@@ -572,11 +544,6 @@ function PurchasesGrid(
   );
 }
 
-/**
- * The form of a new asset: its name, its class, the two days and the cost,
- * then the rules that the law allows for it. The first rule is the choice
- * until the person takes another one.
- */
 function AssetFormBand(
   props: Readonly<{
     view: SetUpBooks;

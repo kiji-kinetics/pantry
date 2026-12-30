@@ -1,10 +1,6 @@
 import type { PieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie-products";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/**
- * The choices of the pastry bench form and its scenario tab, and the names
- * of the run's stages (Plan 101).
- */
 export const PASTRY_BENCH_WORDS = defineMessages({
   en: {
     pieType: "Savoury pie variety",
@@ -60,7 +56,6 @@ function items(labels: Readonly<Record<string, string>>): readonly Item[] {
   return Object.entries(labels).map(([value, label]) => ({ value, label }));
 }
 
-/** The four choices of a pastry bench recipe, in the Portal's language. */
 export function pastryBenchItems(words: PastryBenchWords): Readonly<{
   pieTypes: readonly Item[];
   thicknesses: readonly Item[];

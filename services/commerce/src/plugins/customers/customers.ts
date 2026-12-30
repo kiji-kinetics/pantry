@@ -40,7 +40,6 @@ export type CustomerCommitRequest = Readonly<{
   merchant: MerchantRow;
   customerId: string;
   revision: number;
-  /** The table writes, run inside the commit's transaction. */
   write: () => void;
 }>;
 
@@ -48,7 +47,6 @@ type CustomerAuthorityOptions =
   MerchantCommandPorts<CommerceCustomerCommandV1> &
     Readonly<{
       database: CommerceDatabase;
-      /** Absent when the Worker has no customer data secret: no accounts. */
       vault: CustomerVault | undefined;
       now: () => string;
       commit: (request: CustomerCommitRequest) => CommerceMutationResultV1;
@@ -254,11 +252,6 @@ export class CustomerAuthority {
     };
   }
 
-  /**
-   * Links a checkout to its buyer's customer. A guest email finds the
-   * merchant's customer for that email, or makes one, so a buyer who signs
-   * in later sees the orders they placed as a guest.
-   */
   recordCheckoutBuyer(
     merchantId: string,
     checkoutId: string,
@@ -281,10 +274,6 @@ export class CustomerAuthority {
       .run(merchantId, checkoutId, customerId, at);
   }
 
-  /**
-   * Inside the placement transaction: links the order to the checkout's
-   * customer and queues the confirmation email.
-   */
   linkPlacedOrder(
     merchantId: string,
     order: CommerceOrderV1,
@@ -314,7 +303,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** The customer of an email, without making one. */
   findCustomerId(merchantId: string, email: string): string | null {
     const vault = this.#options.vault;
     if (vault === undefined) return null;
@@ -324,7 +312,6 @@ export class CustomerAuthority {
     );
   }
 
-  /** The customer a placed order or a checkout belongs to. */
   customerIdFor(
     merchantId: string,
     subjectKind: "checkout" | "order",
@@ -335,7 +322,6 @@ export class CustomerAuthority {
     );
   }
 
-  /** Inside a fulfilment transaction: tells the buyer the order is ready. */
   notifyOrderReady(merchantId: string, orderId: string, at: string): void {
     const link = this.#linkFor(merchantId, "order", orderId);
     if (link === undefined) return;
@@ -346,7 +332,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** Inside a shipping transaction: tells the buyer the order left. */
   notifyOrderShipped(merchantId: string, orderId: string, at: string): void {
     const link = this.#linkFor(merchantId, "order", orderId);
     if (link === undefined) return;
@@ -357,7 +342,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** Inside a refund transaction: tells the buyer what came back. */
   notifyRefundIssued(
     merchantId: string,
     orderId: string,
@@ -374,7 +358,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** Sends a six-digit code to the email address; codes last ten minutes. */
   requestSignIn(
     merchantId: string,
     storefrontId: string,
@@ -384,7 +367,6 @@ export class CustomerAuthority {
     if (vault === undefined) return undefined;
     const at = this.#options.now();
     const lookup = vault.lookup(merchantId, "email", email);
-    // Erasure deletes challenges, so the never-shrinking outbox numbers them.
     const count = this.#count("notification_outbox", merchantId);
     const challengeId = `sign_in_${sha256(`${merchantId}:${lookup}:${count}`).slice(0, 32)}`;
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -492,7 +474,6 @@ export class CustomerAuthority {
     });
   }
 
-  /** The signed-in buyer's email, or undefined once erased. */
   identifyCustomer(
     merchantId: string,
     customerId: string,
@@ -502,7 +483,6 @@ export class CustomerAuthority {
     return { email: this.#open(merchantId, row).profile.email };
   }
 
-  /** One of the customer's saved addresses, or undefined once erased. */
   savedAddress(
     merchantId: string,
     customerId: string,
@@ -588,10 +568,6 @@ export class CustomerAuthority {
       .all<CommerceNotificationV1>(merchantId);
   }
 
-  /**
-   * Sends waiting notifications. The recipient is read at send time, so an
-   * erased customer's waiting email is dropped, not sent.
-   */
   async deliverNotifications(gateway: NotificationGateway): Promise<number> {
     const { database } = this.#options;
     const pending = database
@@ -785,7 +761,6 @@ export class CustomerAuthority {
       at: string;
     }>,
   ): void {
-    // One message of each kind per order, but one per refund.
     const subject =
       input.challengeId ?? input.refundAttemptId ?? input.orderId ?? "";
     this.#options.database
@@ -923,9 +898,6 @@ export class CustomerAuthority {
       );
   }
 
-  // Erasure removes the key, the lookup value and the sealed profile. Links
-  // keep only identifiers; a waiting email to the customer is dropped, and
-  // other plugins drop what they keep about the customer.
   #erase(merchantId: string, current: OpenCustomer, at: string): void {
     const { database } = this.#options;
     const { customerId } = current.row;
@@ -1112,7 +1084,6 @@ function trackingNumberOf(shipment: CommerceShipmentV1): string | null {
     : null;
 }
 
-/** Whether the merchant has this customer, not erased. */
 export function customerIsActive(
   database: CommerceDatabase,
   merchantId: string,

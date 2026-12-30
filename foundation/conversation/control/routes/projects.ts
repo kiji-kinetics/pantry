@@ -26,8 +26,6 @@ import {
   readBoundedJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-// Projects and the Cases filed in them, for every surface. A member's sidebar
-// ordering is the chat directory's.
 export type ProjectsRoute = Readonly<{
   kind: "projects";
   organisationIdRaw: string;
@@ -146,7 +144,6 @@ export async function handleProjectsRoute(
       command,
       Date.now(),
     );
-    // A Case's Project decides who sees its conversation.
     if (moved.kind === "accepted")
       signalChat(execution.value, { kind: "organisation" });
     return controlJson(
@@ -172,7 +169,6 @@ export async function handleProjectsRoute(
   );
   if (!execution.ok) return controlError(execution.error.code, 409);
   if (command.kind === "create_project" || command.kind === "edit_project") {
-    // The author must be able to read every reference they add.
     const prior =
       command.kind === "edit_project"
         ? await readProject(
@@ -207,7 +203,6 @@ export async function handleProjectsRoute(
     command,
     Date.now(),
   );
-  // A Project's deletion returns its private chats to the default Project.
   if (result.kind === "accepted")
     signalChat(execution.value, { kind: "organisation" });
   return controlJson(result, result.kind === "accepted" ? 200 : 409);

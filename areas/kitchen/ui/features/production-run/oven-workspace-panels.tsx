@@ -705,7 +705,6 @@ export function OvenWorkspaceFooter(
           }
         >
           {text.review(
-            // A fault of the run comes first, then the replay.
             replay !== "none" && session.kind !== "failed"
               ? replayText(source, replayReport)
               : notice,

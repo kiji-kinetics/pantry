@@ -15,10 +15,6 @@ import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui
 import { createAccessRouteTransport } from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
 import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
 
-// The Menu Designer page with the chat beside it, as the Portal shows them, for one
-// Organisation of the Worker behind this server (`?organisation=<id>`) under
-// the browser's own session. An agent's edit reaches the page through the
-// room that people edit. A browser journey drives it.
 registerPortalBoardChat();
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
@@ -29,8 +25,6 @@ if (organisationId === null)
   throw new Error("Open the preview with ?organisation=<id>.");
 const userId = search.get("preferenceUser");
 const descriptor = workspacePageDescriptor("menus");
-// `?access=live` lets an owner allow a permission prompt through the Worker's
-// Access routes; otherwise the prompts explain who must allow them.
 const access =
   search.get("access") === "live"
     ? createAccessRouteTransport(controlRead, controlMutation, () =>
@@ -113,7 +107,6 @@ function MenuChatPreview(props: {
 }
 
 const content = <MenuChatPreview organisationId={organisationId} />;
-// The Menu Designer page blocks a leave with unsynced edits, so it needs a data router.
 const router = createMemoryRouter(
   [
     {
@@ -127,7 +120,6 @@ const router = createMemoryRouter(
       ),
     },
   ],
-  // `?tab=items` or `?tab=screens` opens that sheet over the canvas.
   { initialEntries: [search.get("tab") === null ? "/portal/kitchen/cafe/menus" : `/portal/kitchen/cafe/menus?tab=${encodeURIComponent(search.get("tab") ?? "")}`] },
 );
 createRoot(root).render(<RouterProvider router={router} />);

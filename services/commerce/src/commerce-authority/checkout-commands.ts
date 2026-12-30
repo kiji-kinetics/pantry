@@ -143,7 +143,6 @@ export type CheckoutCommitRequest =
 type CheckoutCommandAuthorityOptions = MerchantCommandPorts<CheckoutCommand> &
   Readonly<{
     database: CommerceDatabase;
-    /** The merchant's regional shipping, or undefined when it has none. */
     shipping: (merchantId: string) => RegionalShipping | undefined;
     foodService: FoodServiceExtension | undefined;
     now: () => string;
@@ -226,13 +225,6 @@ export class CheckoutCommandAuthority {
     });
   }
 
-  /**
-   * Ring up a Checkout at a terminal.
-   *
-   * The storefront is resolved from the Pantry location rather than supplied by
-   * the operator: a counter belongs to a location, and that location's
-   * storefront carries the tax and lead-time policy the sale is priced under.
-   */
   createInPersonCheckout(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginMerchantCommand(
       this.#options,
@@ -254,8 +246,6 @@ export class CheckoutCommandAuthority {
     const existingCheckout = this.#existingCheckout(command);
     if (existingCheckout !== undefined)
       return this.#options.rejected(existingCheckout);
-    // The counter sells under its own published policy. No online storefront,
-    // payment binding, contact, or buyer session is a prerequisite.
     const configuration = readPublishedPointOfSaleConfiguration(
       this.#options.database,
       command.merchantId,
@@ -578,10 +568,6 @@ export class CheckoutCommandAuthority {
     });
   }
 
-  /**
-   * Places a checkout that gift cards and store credit pay in full. The
-   * buyer's route builds the command from a verified session.
-   */
   placeStoredValueCheckout(
     command: PlaceCommerceStoredValueCheckoutV1,
   ): CommerceMutationResultV1 {
@@ -648,12 +634,6 @@ export class CheckoutCommandAuthority {
     });
   }
 
-  /**
-   * Expires each online checkout whose quote lapsed while it still holds
-   * stock, through the same command that staff send; a checkout with a
-   * payment under way is not touched. Returns when the next quote lapses, or
-   * null when no checkout holds stock.
-   */
   expireLapsedCheckouts(): string | null {
     const now = this.#options.now();
     for (const lapsed of this.#heldCheckouts(20)) {
@@ -675,7 +655,6 @@ export class CheckoutCommandAuthority {
     return this.#heldCheckouts(1)[0]?.expiresAt ?? null;
   }
 
-  // Online checkouts that hold stock and await payment, earliest lapse first.
   #heldCheckouts(limit: number): readonly Readonly<{
     merchantId: string;
     checkoutId: string;
@@ -758,8 +737,6 @@ export class CheckoutCommandAuthority {
         };
   }
 
-  // The storefront that a new checkout names: at the command's revision,
-  // active, and with the fulfillment of the checkout.
   #checkoutStorefront(
     command: Readonly<{
       merchantId: string;

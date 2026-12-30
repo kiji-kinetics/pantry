@@ -72,7 +72,6 @@ const TERMINAL_HEAD = {
   segments: Type.Array(NaturalSchema),
 };
 
-// Documents saved before measured outputs omit `measurements`; normalize to [].
 const CompletedTerminalSchema = Type.Codec(
   strictObject({
     ...TERMINAL_HEAD,

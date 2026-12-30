@@ -43,13 +43,7 @@ if (!docker) {
     "Docker is unavailable; local container work is disabled. OAuth and commerce remain available.",
   );
 }
-// Stop the Workers of an earlier run first: the repair below changes the
-// databases that they serve.
 clearLocalPorts(ports);
-// A local database keeps the schema of the day it was made: the baselines are
-// edited in place and Wrangler never applies them again. On drift, apply the
-// patch scripts that remove it. If drift stays, stop here and name the missing
-// table, instead of serving 503 from routes that read it.
 if (runScript("check-d1-schema.mjs", "platform", "local") !== 0) {
   console.log("Applying the D1 patch scripts to the local databases.");
   runScript("repair-local-d1.mjs", "platform");

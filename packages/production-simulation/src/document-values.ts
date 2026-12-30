@@ -8,7 +8,6 @@ import {
 import { logicalTime, stepCount, tickDuration } from "./time.ts";
 import type { Result } from "./result.ts";
 
-/** Internal decoding failure. Public boundaries translate it to a Result. */
 export class InvalidDocument extends Error {}
 
 export function requireValue(condition: boolean): asserts condition {

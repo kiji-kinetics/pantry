@@ -42,7 +42,6 @@ function payoutViews(text: PayoutText["supplier"]) {
 type PayoutsState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed"; message: string }>
-  /** No payout read grant admits this person, so the figures stay hidden. */
   | Readonly<{ kind: "not_permitted" }>
   | Readonly<{
       kind: "ready";
@@ -50,28 +49,13 @@ type PayoutsState =
       exceptions: readonly PayoutAuditEvent[];
     }>;
 
-/**
- * Money on its way out of the merchant.
- *
- * The default view is the work queue, not a ledger: everything whose outcome
- * Pantry does not yet know. A settled payout needs nobody's attention, and
- * putting it in the same list as an unresolved one buries the thing that does.
- *
- * No approval or send control lives here. Approving is a separate act by a
- * separate person and belongs on its own surface with the full economics in
- * front of the approver; a one-click approve in a list is how someone
- * authorizes a number they did not read.
- */
 export function SupplierPayoutsPanel(props: {
   readonly organisationId: string;
   readonly workspaceName: string;
-  /** The role whose payout reads this person may allow, or null. */
   readonly accessRole: PayoutReadRole | null;
   readonly access: PayoutReadAccess;
   readonly mutate: PayoutMutationTransport;
-  /** In a tab that names it: the heading is for screen readers only. */
   readonly inTab?: boolean;
-  /** Whether this person may read payouts, and how many wait on someone. */
   readonly onStatus?: (
     status: Readonly<{ readable: boolean; attention: number }>,
   ) => void;
@@ -117,8 +101,6 @@ export function SupplierPayoutsPanel(props: {
     );
   }
   if (state.kind === "not_permitted") {
-    // Most people on the Suppliers page never need payouts; only the people
-    // who manage access are told why the panel is missing, and may allow it.
     if (props.accessRole === null) return null;
     return (
       <section className="payout-panel payout-panel-quiet payout-panel-hidden">
@@ -164,7 +146,6 @@ export function SupplierPayoutsPanel(props: {
   }
 
   const waiting = state.payouts.filter(needsOperator);
-  // These stay in both views: a person on the timeline still needs to know.
   const heading = (
     <header className="payout-panel-heading">
       <h2 className={props.inTab === true ? "visually-hidden" : undefined}>
@@ -212,7 +193,6 @@ export function SupplierPayoutsPanel(props: {
               <span className={`payout-badge payout-badge-${toneFor(payout)}`}>
                 {text.states[payout.state]}
               </span>
-              {/* "Needs approval" already says that it is not approved. */}
               {payout.approved || payout.state === "approval_pending" ? null : (
                 <span className="payout-badge payout-badge-quiet">
                   {text.notApproved}
@@ -286,7 +266,6 @@ function renderPayoutException(
   );
 }
 
-/** What the bank reports, in the words of the payout states. */
 function observationText(text: PayoutText["supplier"], kind: string): string {
   const states: Readonly<Record<string, string>> = text.states;
   return states[kind] ?? humanizeIdentifier(kind);
@@ -360,11 +339,6 @@ function loadPayoutsEffect(
   };
 }
 
-/**
- * A person who may not read payouts and cannot allow the reads has nothing
- * to see in the Payouts tab. A payout waits on someone when it needs an
- * operator, and an evidence conflict always does.
- */
 function payoutPanelStatus(
   state: PayoutsState,
   canAllowReads: boolean,

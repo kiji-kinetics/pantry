@@ -20,10 +20,8 @@ import { commerceApprovalCardTexts } from "../contract/approval-card-texts";
 
 type ActionActor = PlacedActorRpc & Pick<OrganisationCommerceRpc, "peekAction">;
 
-/** The states in which no more change comes by itself or by an approval. */
 const SETTLED = new Set(["confirmed", "failed", "rejected", "expired"]);
 
-/** What became of one proposed commerce change, as its approval page shows. */
 export const commerceActionRead = defineRead({
   id: "commerce_action.read",
   title: { en: "One commerce change", ja: "販売の変更の状況" },
@@ -39,7 +37,6 @@ export const commerceActionRead = defineRead({
   subject: ({ actionId }) => ({ type: "commerce_action", id: actionId }),
   view: Type.Object({
     actionId: RECORD_ID,
-    /** What it changes, as the approval card says it. */
     summary: writtenText("member", 400),
     operation: CODE_WORD,
     state: oneOf([
@@ -58,9 +55,7 @@ export const commerceActionRead = defineRead({
     ),
     caseId: RECORD_ID,
     proposedAt: ISO_TIME,
-    /** The last change of its state. */
     updatedAt: ISO_TIME,
-    /** Null after an approval or an end. */
     expiresAt: orNull(ISO_TIME),
     settled: Type.Boolean(),
   }),
@@ -70,7 +65,6 @@ export const commerceActionRead = defineRead({
       scope,
       namespace: env.ORGANISATION,
     });
-    // No Organisation Actor: no action was ever proposed here.
     if (organisation === null) return { kind: "missing" };
     const read = await organisation.peekAction({
       organisationId: scope.organisationId,
@@ -116,7 +110,6 @@ export const commerceActionRead = defineRead({
   },
 });
 
-/** The ledger holds an amount in the main unit of its currency. */
 function minorOf({
   value,
   currency,

@@ -1,16 +1,3 @@
-// What an agent reads of the café (FND-12). Two days of a café:
-//
-// 1. The counter. The shop opens a counter, connects Square and puts a test
-//    terminal and a receipt printer on it. A cash sale is complete, and its
-//    receipt meets a printer with no paper. The administrator asks in a chat
-//    if guests can pay by card, if the receipt printed and which orders wait,
-//    and gets the figures of the Register.
-// 2. The menu. A person changes the menu draft: a new tea goes on, an old one
-//    goes off. The administrator asks what a publication would do, the owner
-//    publishes, and the administrator asks which screen shows the board.
-//
-// Only the model answers from a script. The artifacts are
-// `output/plan-200/reads-cafe-counter.json` and `reads-cafe-menu.json`.
 import { expect, it } from "vitest";
 import { parseCounterSaleReceipt } from "@kiji-kinetics/control-api";
 import { parseOperationsEnvelope } from "@kiji-kinetics/control-api/portal/terminals";
@@ -72,8 +59,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. The counter has a policy and no terminal, and the shop has no Square
-    //    account: the answer says what is missing.
     const { locationId } = await openRegisterCounter(
       "reads_cafe",
       organisationId,
@@ -92,10 +77,6 @@ it(
       },
     });
 
-    // 2. The owner puts a Square test terminal on the counter. Commerce does
-    //    not hold this Square account, so the page says "Not linked for
-    //    payments", and the answer says why the counter takes no card.
-    //    (`square-in-commerce` has the counter that takes cards.)
     const square = await connectSquareSandbox(organisationId, owner.userId);
     const assigned = await send(
       `${base}/commerce/terminal-operations`,
@@ -146,8 +127,6 @@ it(
       },
     });
 
-    // 3. The counter gets a receipt printer, and the shop its number for the
-    //    invoice. Staff sell a cookie and a drink for cash.
     await shopGatewayAdapter("reset", PRINTER_HOME);
     const { relay } = await openCounterPrinter(
       { organisationId, locationId, owner: owner.session },
@@ -167,8 +146,6 @@ it(
     if (sale.orderId === null || sale.quote === null)
       throw new Error("The sale has no order");
 
-    // 4. The printer has no paper. The answer says that nothing printed, with
-    //    the figures of the receipt on the page.
     relay.status = "paper_out";
     const receiptPath = `${base}/commerce/counter-sales/${sale.checkoutId}/receipt`;
     const printed = await counterStep(
@@ -208,7 +185,6 @@ it(
       expect.objectContaining({ task: "receipt_print", state: "paper_out" }),
     );
 
-    // 5. The order waits at the counter, with the code that the guest has.
     const register = await agent.ask(fixture, admin, {
       question: "Which orders wait at the counter for pickup?",
       tool: "counter_register_read",
@@ -217,8 +193,6 @@ it(
     expect(register.found.slice(0, 3)).toContain("counter_register_read");
     const { openOrders, terminal } = await registerOnPage(staff);
     expect(openOrders.map(({ orderId }) => orderId)).toContain(sale.orderId);
-    // Commerce has not linked the Square location of this counter: the
-    // Register and the agent give the reason that the terminals read gave.
     const notLinked = { ready: false, blockedReason: "payments_not_linked" };
     expect(terminal).toMatchObject({ assigned: true, ...notLinked });
     expect(register.answer).toMatchObject({ terminal: notLinked });
@@ -238,8 +212,6 @@ it(
     });
     expect(register.text).toContain("Taro Cookie");
 
-    // 6. A viewer reads the terminals and neither a sale nor the Register. A
-    //    sale and a counter that the shop does not have are missing.
     const refused = [];
     for (const [id, input, unknown] of [
       [
@@ -282,8 +254,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. The café sells two items, and nobody opened the menu draft. The read
-    //    does not start one.
     const shop = await openReadShop(owner);
     for (let asked = 0; asked < 2; asked += 1)
       expect(
@@ -299,8 +269,6 @@ it(
         },
       });
 
-    // The agent that looks for a draft hears that there is none, and which
-    // tool gives the menu that guests see.
     await grantToRoles(
       owner,
       [CAPABILITY_KEYS.commerceMenuDraftRead],
@@ -313,9 +281,6 @@ it(
     expect(noDraft.text).toContain("There is no menu draft");
     expect(noDraft.text).toContain("menu_publication_read");
 
-    // 2. In the draft, the cookie stays, a ginger tea is new, and the taro tea
-    //    is gone. The answer says what a publication changes, and guests
-    //    still see the old menu.
     const products = new Map(
       (await shop.stock()).commerce.resources.products.map(({ id, title }) => [
         title,
@@ -357,8 +322,6 @@ it(
       },
     });
 
-    // 3. The owner publishes it. The answer has the new menu and the products
-    //    of the page that are not on it.
     const published = await send(
       `${base}/operations/cafe_menu.publish`,
       owner.session,
@@ -402,8 +365,6 @@ it(
       },
     });
 
-    // 4. Two screens: the TV shows a published board and is on, and the tablet
-    //    has a board that nobody published yet.
     const boards = new Map<string, string>();
     for (const title of ["Drinks", "Cakes"]) {
       const created = await createBoard(base, owner.session, {
@@ -462,12 +423,9 @@ it(
         newerDraft: true,
       }),
     );
-    // The key of a screen stays with the screen.
     expect(shown.text).not.toContain(token);
     await closeSocket(socket);
 
-    // 5. A shop that never paired a screen has none, and the question starts
-    //    nothing for it.
     const neighbour = await commerceClient("reads-cafe-neighbour");
     const quiet = await commerceWorkspace(neighbour, "Quiet café");
     const none = await readOnPage(
@@ -491,7 +449,6 @@ it(
   },
 );
 
-/** The Register of the main counter, as its page reads it. */
 async function registerOnPage(person: Member) {
   const page = await send(
     `${controlBase(person.organisationId)}/commerce/counter-register`,

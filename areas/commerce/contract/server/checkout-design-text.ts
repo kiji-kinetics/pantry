@@ -15,7 +15,6 @@ const FIELDS: Readonly<Record<keyof CheckoutDesign, string>> = {
   gift: "Gift options",
 };
 
-/** A design change in words, such as "Corners: soft → round". */
 export function checkoutDesignChangeText(
   before: CheckoutDesign,
   after: CheckoutDesign,

@@ -48,13 +48,10 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The link of a production workspace to the floor that opened it. */
 export type FloorRecipes = Readonly<{
-  /** The results that a person keeps to compare, across recipe views. */
   comparisons: readonly FactoryResult[];
   captureComparison(result: FactoryResult): void;
   clearComparisons(): void;
-  /** A row of the workspace's Recipes list that the floor opens. */
   open(
     id: "financier-morning" | "rehearsal-production" | "active-production",
   ): void;
@@ -63,7 +60,6 @@ export type FloorRecipes = Readonly<{
 type SetupProps = Readonly<{
   section: CatalogSection;
   connection: SimulatorConnection;
-  /** The floor's settings and procedure, for the oven and cobot rehearsal. */
   settings: Settings;
   procedure: CompiledProcedure | null;
   persistentSaveStatus: WorkspaceRunSaveStatus;
@@ -73,11 +69,6 @@ type SetupProps = Readonly<{
   previewEquipment?: (preview: StationEquipmentPreview) => void;
 }>;
 
-/**
- * The setup of one catalog entry: its forms, its links or its saved runs. The
- * Recipes panel of the floor and the Workflow panel of a production show the
- * same setup. A production itself has no setup here.
- */
 export function RecipeSetup(props: SetupProps): React.ReactNode {
   return (
     <RecipeSetupForms>
@@ -225,7 +216,6 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
   }
 }
 
-/** The file field of the catalog: a recipe, an oven route or a saved run. */
 export function RecipeFilePicker(
   props: Readonly<{
     disabled: boolean;

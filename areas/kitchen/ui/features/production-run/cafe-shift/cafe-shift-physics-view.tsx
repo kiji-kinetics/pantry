@@ -49,7 +49,6 @@ import {
   type RecipeWorkspaceView,
 } from "../shared/recipe-workspace";
 import "../oven-workspace.css";
-// The station readout uses the pour-over styles, so this view loads them itself.
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -367,7 +366,6 @@ type ViewProps = Readonly<{
   mujoco: RecipeMuJoCoState;
 }>;
 
-/** The Japanese names of the run's stages; the model names them in English. */
 function stageNames(cavities: number): StageNames {
   return {
     "batter-and-order-1":
@@ -389,7 +387,6 @@ const SHIFT_STEP_IDS = [
   "crumb-check-and-pack",
 ] as const;
 
-/** The step pills of the station, in the Portal's language. */
 function shiftSteps(messages: (typeof MESSAGES)["en"]): readonly RecipeStep[] {
   return SHIFT_STEP_IDS.map((id, index) => ({
     id,
@@ -411,7 +408,6 @@ const PHASE_INDEX: Readonly<Record<CafeShiftPhase, number>> = {
 function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
   const { frames, mujoco } = props;
   const messages = useMessages(MESSAGES);
-  // The appliance belongs to the scenario: it changes with a new run.
   const sample = frames.get().sample;
   const machineLabel =
     sample.appliance === "linea"
@@ -525,7 +521,6 @@ type WorkspaceProps = Readonly<{
 
 type CompletedShift = Variant<CafeShiftOutcome, "completed">;
 
-/** The completed runs with this outcome, once for each scenario. */
 function withCompletedRun(
   runs: readonly CompletedShift[],
   outcome: CafeShiftOutcome | null,
@@ -578,11 +573,9 @@ export class CafeShiftWorkspace extends React.Component<
 > {
   private engine: CafeShiftSimulationEngine;
   private animation: AnimationPlan = ORIGINAL_ANIMATION;
-  /** The run's clock while the animation follows a draft. */
   private runS = 0;
   private timer: number | null = null;
   private mujocoAbort: AbortController | null = null;
-  /** The frames of the run. They live outside React state. */
   private readonly frames: LiveValue<RecipeFrames<CafeShiftSample>>;
 
   constructor(props: WorkspaceProps) {
@@ -668,7 +661,6 @@ export class CafeShiftWorkspace extends React.Component<
     }));
   }
 
-  /** Run again: a new run of the shift, from its prepared state. */
   private restart(): void {
     this.stopTimer();
     this.frames.set(recipeFrames(this.resetRun()));
@@ -716,7 +708,6 @@ export class CafeShiftWorkspace extends React.Component<
     const outcome = this.engine.outcome;
     this.frames.set(recipeFrames(latest));
     this.setState((prev) => {
-      // A complete run is a new run that plays to its end at once.
       const fresh = stepRecipeRun(prev.status, { kind: "reset" });
       return {
         status:
@@ -757,7 +748,6 @@ export class CafeShiftWorkspace extends React.Component<
     };
   }
 
-  /** A draft ran: the next start plays it, as far as this animation can. */
   private planned(build: AnimationPlanBuilder): void {
     this.stopTimer();
     this.animation = build(cafeShiftTimelineStages(this.engine.config));
@@ -794,7 +784,6 @@ export class CafeShiftWorkspace extends React.Component<
     this.animation = ORIGINAL_ANIMATION;
     this.engine = new CafeShiftSimulationEngine(next);
     this.frames.set(recipeFrames(this.resetRun()));
-    // A new recipe always starts a new run.
     this.setState((prev) => ({
       config: this.engine.config,
       status: stepRecipeRun(prev.status, { kind: "reset" }),

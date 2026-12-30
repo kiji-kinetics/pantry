@@ -1,14 +1,3 @@
-/*
- * The Counters & payments page of the Café preview. One in-memory store
- * answers the page's reads and changes, so the "Add a counter" drawer, a
- * pairing and "Stop taking payments" work without a Worker. Choices:
- *   &scenario=empty     no counter yet
- *   &scenario=sandbox   development: Square Sandbox test devices
- *   &scenario=blocked   no Kiji Checkout
- *   &scenario=locations two Square locations, so the drawer asks for one
- *   &pairing=expired    a pairing code runs out at its first check
- */
-
 type TargetKind = "paired_physical" | "square_pos_app" | "sandbox_simulated";
 
 type PreviewCounter = {
@@ -69,7 +58,6 @@ const SQUARE_LOCATIONS = [
     : []),
 ];
 
-/** The open pairing code, and when Square names its device. */
 let pairing: { deviceCodeId: string; pairedAt: number } | null = null;
 
 export function terminalPreviewRead(path: string): unknown {
@@ -138,7 +126,6 @@ function assign(pantryLocationId: string, targetKind: TargetKind): void {
   counter.retired = false;
 }
 
-/** A read by the page's check; a new code is always open. */
 function pairingEnvelope(deviceCodeId: string, read: boolean): unknown {
   const status =
     pairing === null || pairing.deviceCodeId !== deviceCodeId

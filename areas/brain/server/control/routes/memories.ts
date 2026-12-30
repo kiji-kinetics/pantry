@@ -56,8 +56,6 @@ export async function handleMemoryRoute(
       case "list": {
         if (request.method !== "GET")
           return controlError("method_not_allowed", 405);
-        // Reading needs no management role: the live capability, each
-        // revision's label and every cited record decide what is returned.
         const authorized = await authorizeOrganisationRequest(
           request,
           env,
@@ -99,7 +97,6 @@ export async function handleMemoryRoute(
           ),
           body,
         );
-        // The command was accepted, so its kind is one of the known kinds.
         noteChange(request, { name: `memory.${String(body.kind)}` });
         return receipt.ok
           ? controlJson({ ok: true, receipt: receipt.value })

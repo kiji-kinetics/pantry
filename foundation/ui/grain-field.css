@@ -1,5 +1,3 @@
-/* Fills its positioned parent behind the parent's content. The parent sets
-   `isolation: isolate`, so the negative z-index stays inside it. */
 .pantry-grain-field {
   position: absolute;
   inset: 0;

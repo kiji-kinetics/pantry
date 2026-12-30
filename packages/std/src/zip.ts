@@ -1,18 +1,6 @@
-// A ZIP file as a stream, one file at a time: the memory holds one file, not
-// the archive. Each file is stored with no compression (a photo or a PDF is
-// compressed already), and its CRC-32 and sizes are in its local header, so
-// each reader opens it, also one that reads the local headers only. Names are
-// UTF-8 (flag bit 11). The same files at the same times give the same bytes.
-//
-// The archive stays inside the limits of the classic format: at most 65,535
-// files and 4 GiB. A file that would pass a limit stops the stream with an
-// error, so a reader never gets a broken archive that looks whole.
-
 export type ZipFile = Readonly<{
-  /** A relative path with `/` between folders, such as `documents/a.jpg`. */
   path: string;
   bytes: Uint8Array;
-  /** The local time of the file, `YYYY-MM-DDTHH:MM:SS`, from 1980 to 2107. */
   modified: string;
 }>;
 
@@ -113,7 +101,6 @@ function centralDirectory(records: readonly CentralRecord[], start: number) {
     view.setUint32(at + 20, record.size, true);
     view.setUint32(at + 24, record.size, true);
     view.setUint16(at + 28, record.name.length, true);
-    // Extra field, comment, disk, internal and external attributes: none.
     view.setUint32(at + 42, record.offset, true);
     bytes.set(record.name, at + 46);
     at += 46 + record.name.length;
@@ -126,10 +113,6 @@ function centralDirectory(records: readonly CentralRecord[], start: number) {
   return bytes;
 }
 
-/**
- * The ZIP archive of the files, in their order. Each pull reads one file of
- * `files` and gives its header and bytes; the last pull gives the directory.
- */
 export function zipStream(
   files: AsyncIterable<ZipFile>,
 ): ReadableStream<Uint8Array> {

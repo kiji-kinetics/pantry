@@ -1,30 +1,3 @@
-// The return of a sole proprietor with a blue return (Plan 113 phase 9): the
-// blue return statements (所得税青色申告決算書（一般用）, 令和5年分以降用) and
-// the business part of the income tax return. The income tax itself needs
-// the personal deductions of the owner, which the books do not hold: the
-// person enters the values of this view on the free return page of the tax
-// office (確定申告書等作成コーナー), and that page calculates the tax. The
-// view also gives the business tax of the owner, which Tokyo calculates
-// from the income return; it needs no return of its own.
-//
-// Sources, read on 14 December 2026:
-// - The form and its guide: https://www.nta.go.jp/taxes/shiraberu/shinkoku/
-//   yoshiki/01/shinkokusho/pdf/r07/10.pdf and https://www.nta.go.jp/taxes/
-//   shiraberu/shinkoku/tebiki/2025/pdf/037.pdf (令和7年分 青色申告決算書
-//   （一般用）の書き方).
-// - The guide shows each asset on the balance sheet at its 未償却残高 of
-//   page 3 (the example of page 4 of the form) and prints a date in its era
-//   (H19·1 in the example of page 3).
-// - Goods that the owner takes for the household are revenue (所得税法
-//   第39条; 青色申告の決算の手引き（一般用）, page 2: at the cost when the
-//   cost is about 70% of the price or more), shown in 家事消費等.
-// - The write-off of an asset in use for part of a year is the yearly
-//   amount × the months / 12 (所得税法施行令 第132条): ハ is the rate of a
-//   whole year.
-// - The blue deduction: the rows `income.blue_deduction.*` of the rule table.
-// - The business tax: 地方税法 第72条の49の14 (the owner deduction) and
-//   第72条の49の17 (5 % for a shop, a maker or a café); the tax base is the
-//   income before the blue deduction.
 import { ledgerLastDay } from "@kiji-kinetics/ledger-contracts";
 
 import type { ReturnAssetRow } from "./company-return.ts";
@@ -47,25 +20,15 @@ import {
   type BooksReturnView,
 } from "./tax-return.ts";
 
-/** How the income return goes in: it fixes the blue deduction. */
 export type SoleFilingRoute = "e_filing" | "e_filing_digital_books" | "paper";
 
-/**
- * A fixed asset of the year with what the blue return statements read
- * beyond the common row: its accounts, its retirement, the rate of its life
- * in the table and its months of use in the year.
- */
 export type SoleAssetRow = ReturnAssetRow &
   Readonly<{
-    /** The asset account; the credit account of the write-off is another one (減価償却累計額) or the same. */
     accountCode: string;
     creditAccountCode: string;
     retiredOn: string | null;
-    /** The rate of the life over 1,000 (定額法 or 定率法), before the months of the year. */
     tableRatePerMille: number | null;
-    /** 改定償却率 of the life over 1,000, before the months of the year. */
     revisedRatePerMille: number | null;
-    /** The months of the year from the first use on. */
     useMonths: number;
   }>;
 
@@ -75,22 +38,16 @@ type SoleAccount = Readonly<{
   kind: "asset" | "liability" | "equity" | "revenue" | "expense";
 }>;
 
-/** The books of one year of a sole proprietor; each amount is debit positive. */
 export type SoleYearInputs = Readonly<{
   year: string;
   firstMonth: string;
   lastMonth: string;
   months: number;
   accounts: readonly SoleAccount[];
-  /** Each balance-sheet account at the start of the year, with the opening entry of the books. */
   opening: Readonly<Record<string, number>>;
-  /** Each balance-sheet account at the end of the year. */
   closing: Readonly<Record<string, number>>;
-  /** The change of each income-statement account in the year. */
   flows: Readonly<Record<string, number>>;
-  /** 家事消費等: the part of 他勘定振替高 that went to 事業主貸 (所得税法 第39条). */
   householdUse: number;
-  /** Sales and purchases of each month (1 to 12), with tax, and their parts at the reduced rate. */
   monthly: readonly Readonly<{
     month: number;
     sales: number;
@@ -102,7 +59,6 @@ export type SoleYearInputs = Readonly<{
   route: SoleFilingRoute;
 }>;
 
-/** The account codes of the chart that the form prints on a line of its own. */
 const EXPENSE_LINES: readonly Readonly<[number, string, string | null]>[] = [
   [8, "租税公課", "taxes_and_dues"],
   [9, "荷造運賃", "packing"],
@@ -122,18 +78,15 @@ const EXPENSE_LINES: readonly Readonly<[number, string, string | null]>[] = [
   [23, "地代家賃", "rent"],
   [24, "貸倒金", null],
 ];
-/** The six free lines of the expenses, ㉕ to ㉚, then 雑費 ㉛. */
 const FREE_EXPENSE_LINES = [25, 26, 27, 28, 29, 30];
 const MISCELLANEOUS_LINE = 31;
 const TRANSFERS = "transfers_to_other_accounts";
-/** The accounts of ② to ⑥; 他勘定振替高 goes into ③ or into ① as 家事消費等. */
 const COST_OF_SALES = new Set([
   "purchases",
   "opening_inventory",
   "closing_inventory",
   TRANSFERS,
 ]);
-/** Revenue that is not business income: bank interest is 利子所得, taxed at the bank. */
 const NOT_BUSINESS_REVENUE = new Set(["interest_income"]);
 
 const ASSET_LINES: readonly Readonly<[string, readonly string[]]>[] = [
@@ -162,7 +115,6 @@ const LIABILITY_LINES: readonly Readonly<[string, readonly string[]]>[] = [
   ["前受金", ["advances_received"]],
   ["預り金", ["deposits_received"]],
 ];
-/** The free lines of the balance sheet: 7 for assets; 7 + 7 for debts, around 貸倒引当金. */
 const FREE_ASSET_LINES = 7;
 const FREE_DEBT_LINES = 14;
 const OWNER_DRAWINGS = "owner_drawings";
@@ -177,10 +129,7 @@ type Rules = Readonly<{
   dueDay: number;
 }>;
 
-/** The rule rows of the blue deduction of each route, the first that exists first. */
 const DEDUCTION_KEYS: Readonly<Record<SoleFilingRoute, readonly string[]>> = {
-  // 75万円 needs the approved digital books from 2027; before that, the
-  // same books give the 65万円 of e-Tax.
   e_filing_digital_books: [
     "income.blue_deduction.e_filing_digital_books",
     "income.blue_deduction.e_filing",
@@ -189,7 +138,6 @@ const DEDUCTION_KEYS: Readonly<Record<SoleFilingRoute, readonly string[]>> = {
   paper: ["income.blue_deduction.paper"],
 };
 
-/** The blue deduction of a route for the year that ends with `lastMonth`, with its rule row. */
 export function soleBlueDeduction(
   route: SoleFilingRoute,
   lastMonth: string,
@@ -222,7 +170,6 @@ function rulesOf(inputs: SoleYearInputs): Rules | undefined {
   return { ...v, deduction: deduction.amount, deductionKey: deduction.key };
 }
 
-/** The total of the accounts of some codes, as a positive amount on their side. */
 function sum(
   amounts: Readonly<Record<string, number>>,
   codes: readonly string[],
@@ -244,9 +191,6 @@ function profitAndLoss(inputs: SoleYearInputs) {
   );
   const notBusiness = -sum(flows, [...NOT_BUSINESS_REVENUE]);
   const opening = flows["opening_inventory"] ?? 0;
-  // Goods that left the cost of sales: those that the owner took are
-  // revenue at the amount of their transfer (家事消費等), the rest leave
-  // 仕入金額.
   const household = inputs.householdUse;
   const transferred = -(flows[TRANSFERS] ?? 0) - household;
   const bought = flows["purchases"] ?? 0;
@@ -366,7 +310,6 @@ function statementBoxes(inputs: SoleYearInputs, rules: Rules) {
   );
   const net = gross - expenses;
   boxes.push(box(circled(33), "差引金額", net, "⑦－㉜"));
-  // No allowance and no family employee: the books hold none.
   for (const line of [34, 35, 36])
     boxes.push(box(circled(line), "繰戻額等", 0));
   boxes.push(box(circled(37), "繰戻額等の計", 0, "㉞～㊱の計"));
@@ -446,7 +389,6 @@ function deductionBoxes(
   deduction: number,
   rules: Rules,
 ) {
-  // The form has one set of lines for 65万円 or 55万円 and one for 10万円.
   const small = rules.deduction <= 100_000;
   const suffix = small ? "（10万円）" : "";
   return [
@@ -468,17 +410,8 @@ function deductionBoxes(
   ];
 }
 
-/** What the form prints in a cell that does not apply to an asset (the guide, page 4). */
 const DASH = "－";
 
-/**
- * The columns of an asset on page 3 that depend on how it is written off,
- * by the guide of the form (page 4): ロ is the cost for 定額法 and for an
- * asset in three equal years, and the book value at the end of the last
- * year for 定率法 (the revised cost after the switch); ハ is the rate of the
- * life for a whole year, and ニ the months of use, so that ホ = ロ × ハ × ニ /
- * 12 (所得税法施行令 第132条). An asset of 措法28の2 shows only リ.
- */
 function writeOffColumns(asset: SoleAssetRow, retired: boolean) {
   const months = retired ? "0" : `${asset.useMonths}`;
   const life = asset.lifeYears === null ? DASH : `${asset.lifeYears}`;
@@ -514,11 +447,9 @@ function writeOffColumns(asset: SoleAssetRow, retired: boolean) {
       base: asset.cost,
       rate: asset.lifeYears === null ? DASH : `1/${asset.lifeYears}`,
     };
-  // A deferred asset (開業費) that the owner writes off at will.
   return { ...none, method: "任意償却", base: asset.openingBookValue };
 }
 
-/** The 摘要 of an asset on page 3 (the guide, page 4), or an empty text. */
 function remarkOf(asset: SoleAssetRow, retired: boolean): string {
   if (asset.rule === "small_company") return "措法28の2";
   if (retired && asset.retiredOn !== null)
@@ -526,10 +457,8 @@ function remarkOf(asset: SoleAssetRow, retired: boolean): string {
   return asset.revisedBase === null ? "" : "改定償却";
 }
 
-/** The rows of page 3 of one form of the return: within its 400 boxes. */
 const ASSETS_PER_SHEET = 20;
 
-/** The boxes of one asset on page 3, the `row`th of the year. */
 function assetRowBoxes(
   asset: SoleAssetRow,
   row: number,
@@ -570,13 +499,6 @@ function assetRowBoxes(
   ];
 }
 
-/**
- * 減価償却費の計算 (page 3), as forms of 20 assets: each asset with a
- * write-off in the year or a value at its start, and not retired before
- * it. The month of purchase prints in its era (平成 and 昭和 too). The last
- * form has the totals; ホ, ト and ヌ leave out an asset of 措法28の2, as the
- * example of the guide does.
- */
 function assetForms(inputs: SoleYearInputs): BooksReturnForm[] {
   const firstDay = `${inputs.firstMonth}-01`;
   const lastDay = ledgerLastDay(inputs.lastMonth);
@@ -634,14 +556,6 @@ function assetForms(inputs: SoleYearInputs): BooksReturnForm[] {
   }));
 }
 
-/**
- * The balance-sheet accounts with each fixed asset at its book value, as
- * the form shows them: in the example of the guide (page 6), 建物 holds the
- * 未償却残高 of page 3. The write-off that the credit account of an asset
- * holds (減価償却累計額) moves to the asset account, at the start and at the
- * end of the year; the rest of that account, which no asset explains, stays
- * on a line of its own.
- */
 function atBookValue(inputs: SoleYearInputs) {
   const start: Record<string, number> = { ...inputs.opening };
   const end: Record<string, number> = { ...inputs.closing };
@@ -667,7 +581,6 @@ function atBookValue(inputs: SoleYearInputs) {
   return { start, end };
 }
 
-/** The lines of one side of the balance sheet: the named ones, then the free ones. */
 function sideBoxes(
   inputs: SoleYearInputs,
   side: Readonly<{
@@ -702,7 +615,6 @@ function sideBoxes(
       ((side.start[each.code] ?? 0) !== 0 || (side.end[each.code] ?? 0) !== 0),
   );
   for (let number = 1; number <= side.free; number += 1) {
-    // The last free line takes each account that does not fit.
     const these =
       number < side.free
         ? free.slice(number - 1, number)
@@ -722,13 +634,6 @@ function sideBoxes(
   return { boxes, open, close };
 }
 
-/**
- * 貸借対照表 (page 4). 元入金 is the assets less the debts at the start (the
- * note of the form), so the opening entry of books that start inside a
- * year counts in it with each of its lines. 事業主貸 and 事業主借 are the
- * owner's money of the year after the opening entry; 事業主借 also takes a
- * change of 元入金 in the year and the revenue that is not business income.
- */
 function balanceSheetBoxes(
   inputs: SoleYearInputs,
   beforeDeduction: number,
@@ -804,7 +709,6 @@ function balanceSheetBoxes(
   ];
 }
 
-/** The return of one calendar year of a sole proprietor; it writes nothing. */
 export function soleReturn(inputs: SoleYearInputs): BooksReturnView {
   const rules = rulesOf(inputs);
   if (rules === undefined)

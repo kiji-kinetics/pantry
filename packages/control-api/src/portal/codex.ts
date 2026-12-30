@@ -135,10 +135,6 @@ function parseConnectedCodexFields(
   return allowance === null ? null : { planType: raw.planType, allowance };
 }
 
-/**
- * A served or stored ChatGPT allowance, or null when it is not one. An
- * allowance stored before the window lengths has none: they read as null.
- */
 export function parseCodexAllowance(raw: unknown): CodexAllowance | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === "not_reported") return { kind: "not_reported" };

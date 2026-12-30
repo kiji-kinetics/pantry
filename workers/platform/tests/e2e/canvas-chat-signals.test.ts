@@ -33,7 +33,6 @@ import { network } from "./network";
 import { openRouterText, requiredPlacement } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
-// A frame that has not come within this time does not come.
 const QUIET_MS = 750;
 const REQUEST_TEXT = "Arrange the proofing steps before the bake.";
 const REPLY_TEXT = "The proofing steps now come before the bake.";
@@ -74,7 +73,6 @@ async function canvasChatSignalJourney({ task }: TestContext): Promise<void> {
       throw new Error("the canvas chat did not open");
     let read: ReadyCanvasChat = opened;
 
-    // The leaver's role ends while the leaver's canvas page stays open.
     await fixtureDatabase()
       .prepare(
         `UPDATE service_role_grant SET status = 'revoked', revoked_at = ?
@@ -83,12 +81,9 @@ async function canvasChatSignalJourney({ task }: TestContext): Promise<void> {
       .bind(Date.now(), organisationId, leaver.identity.userId)
       .run();
 
-    // The Organisation leaves memory and the canvas pages stay connected.
     await evictDurableObject(scenario.organisation);
     await expectPong(ownerPage.socket);
 
-    // The teammate asks the canvas agent. The owner's page reads on each
-    // frame, as the canvas chat does, until it shows the settled answer.
     const turnFrom = ownerPage.chatFrames();
     const sent = await control(
       organisationId,
@@ -122,8 +117,6 @@ async function canvasChatSignalJourney({ task }: TestContext): Promise<void> {
     expect(read.text).toContain(REQUEST_TEXT);
     const turnFrames = ownerPage.chatFrames() - turnFrom;
 
-    // The Organisation leaves memory again. The teammate starts the next
-    // conversation, and the owner's open page reads it as the current one.
     await evictDurableObject(scenario.organisation);
     await expectPong(ownerPage.socket);
     const continueFrom = ownerPage.chatFrames();
@@ -150,8 +143,6 @@ async function canvasChatSignalJourney({ task }: TestContext): Promise<void> {
       currentConversationId: next.conversationId,
     });
 
-    // No frame reached the other canvas, the leaver's open page or the chat
-    // page. The leaver's read through the checked route is refused.
     await quiet();
     expect(otherCanvasPage.chatFrames()).toBe(0);
     expect(leaverPage.chatFrames()).toBe(0);
@@ -304,7 +295,6 @@ function memberRows(
   ];
 }
 
-/** Saves an appliance run, whose canvas is `run:<snapshot>`. */
 async function archiveCanvas(
   organisationId: OrganisationId,
   name: string,
@@ -346,7 +336,6 @@ async function openCanvasChat(
   return body.conversationId;
 }
 
-/** A canvas page's room socket, as the canvas page opens it. */
 async function openCanvasPage(
   organisationId: OrganisationId,
   client: ControlClient,
@@ -358,7 +347,6 @@ async function openCanvasPage(
       client.session,
     ),
   );
-  // A refused socket closes after its failure frame; an accepted one answers.
   await expectPong(page.socket);
   return page;
 }
@@ -415,10 +403,6 @@ async function readCanvasChat(
   };
 }
 
-/**
- * The frames that a page's socket received: canvas `chat_changed` frames on
- * a canvas room socket, chat signals on a chat page's socket.
- */
 type FrameWaiter = Readonly<{
   seen: number;
   resolve: (count: number) => void;
@@ -442,7 +426,6 @@ class FrameLog {
     return this.#chatSignals;
   }
 
-  /** Waits until the socket has more than `seen` chat frames. */
   nextChatFrame(seen: number): Promise<number> {
     if (this.#chatFrames > seen) return Promise.resolve(this.#chatFrames);
     return new Promise((resolve, reject) => {

@@ -113,7 +113,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The change of a finish, from the model's words or the catalogue's. */
 function finishChange(
   messages: Messages,
   baseline: number | null,
@@ -126,7 +125,6 @@ function finishChange(
 }
 
 type ComparisonProps = {
-  /** A new language renders the comparison again. */
   readonly language: Language;
   readonly run: Run;
   readonly baseline: Run;

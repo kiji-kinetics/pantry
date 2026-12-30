@@ -1,11 +1,3 @@
-// Two-way Google Sheets sync on Kitchen Costs & margins (KIT-04): a person
-// creates a live 7-tab accounting formula Sheet with the Organisation's Google
-// Drive connection, pulls edited Sheet cells into the shared draft (forecast
-// and bulk-tier cells too, and only valid cell entries), and Save changes
-// pushes the saved model back. A viewer is refused. Each step of the Sheet is
-// an operation (FND-12): the chat agent pulls and pushes the linked Sheet on
-// one card of the owner, and is refused when no Sheet is linked. The fake Google answers only; product code makes
-// each outcome.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -158,7 +150,6 @@ it(
       },
     });
 
-    // Initially Drive is not connected
     const initialRes = await fetchCosts(fixture.author, orgPath, "GET");
     expect(initialRes.status).toBe(200);
     const initialOverview = parseCostsOverview(await initialRes.json());
@@ -167,7 +158,6 @@ it(
       link: null,
     });
 
-    // Connect an active Google Drive account with Vault OAuth tokens
     const scope = await requireOrganisationExecutionScope(
       env,
       fixture.organisationId,
@@ -218,7 +208,6 @@ it(
       now,
     });
 
-    // Track in-memory Google Sheet state across API v4 calls
     const writtenTabs: Record<string, unknown[][]> = {};
     let createCalls = 0;
     let writeCalls = 0;
@@ -302,8 +291,6 @@ it(
       ),
     );
 
-    // 1. A viewer may not link, push or pull a Sheet: each one is an
-    //    operation of an operator (FND-12).
     const shop = { organisationId: fixture.organisationId };
     const NEW_SHEET = {
       spreadsheet: null,
@@ -319,7 +306,6 @@ it(
       expect(refused.status, operation).toBe(404);
     }
     expect(createCalls).toBe(0);
-    // With no Sheet, a push and a pull say so, and Google gets no call.
     for (const operation of [
       "costs_google_sheet.push",
       "costs_google_sheet.pull",
@@ -330,8 +316,6 @@ it(
     }
     expect(writeCalls).toBe(0);
 
-    // 2. The owner makes a live 7-tab accounting Google Sheet from Pantry.
-    //    The answer names the Sheet by its id, and holds no token and no text.
     const created = await operate(
       shop,
       fixture.author,
@@ -363,8 +347,6 @@ it(
     expect(incomeLabels).toContain("Operating Income (EBIT / EBITDA)");
     expect(incomeLabels).toContain("GROSS PROFIT BY CATEGORY (DAILY)");
     expect(incomeLabels).toContain("12-WEEK CASH FLOW SUMMARY BRIDGE");
-    // The shop has one Sheet: a second new Sheet is refused, and Google gets
-    // no call. The same Sheet again changes nothing.
     const second = await operate(
       shop,
       fixture.author,
@@ -389,7 +371,6 @@ it(
     expect(createCalls).toBe(1);
     expect(writeCalls).toBe(1);
 
-    // Verify GET /commerce/costs surfaces connected & linked status
     const linkedOverviewRes = await fetchCosts(fixture.author, orgPath, "GET");
     const linkedOverview = parseCostsOverview(await linkedOverviewRes.json());
     expect(linkedOverview.googleSheet).toMatchObject({
@@ -402,35 +383,28 @@ it(
       },
     });
 
-    // 3. People edit the Sheet: daily labor, the first product's price and
-    //    Monday units, the opening cash and the demand curve of the forecast,
-    //    and the 7-day bulk minimum of the first supply. One row names a
-    //    product that Pantry does not have, and the supplier terms cell holds
-    //    a value that the draft refuses: the pull skips both.
     const assumptionsRows = structuredClone(writtenTabs.Assumptions!);
-    assumptionsRows[5]![1] = 45_000; // B6 = Daily Labor
-    assumptionsRows[15]![1] = 7_000_000; // B16 = Opening Bank Cash
-    assumptionsRows[16]![1] = "growth_ramp"; // B17 = Demand curve
-    assumptionsRows[17]![1] = "net_45"; // B18 = Supplier terms, not valid
+    assumptionsRows[5]![1] = 45_000;
+    assumptionsRows[15]![1] = 7_000_000;
+    assumptionsRows[16]![1] = "growth_ramp";
+    assumptionsRows[17]![1] = "net_45";
     writtenTabs.Assumptions = assumptionsRows;
 
     const firstProd = linkedOverview.products[0]!;
     const menuRows = structuredClone(writtenTabs.Menu!);
-    menuRows[4]![8] = firstProd.priceMinor + 50; // I5 = Gross Price
+    menuRows[4]![8] = firstProd.priceMinor + 50;
     menuRows.splice(5, 0, ["product_not_in_pantry", "Unknown"]);
     writtenTabs.Menu = menuRows;
 
     const weeklyRows = structuredClone(writtenTabs.Weekly!);
-    weeklyRows[4]![2] = 35; // C5 = Mon units
+    weeklyRows[4]![2] = 35;
     writtenTabs.Weekly = weeklyRows;
 
     const suppliesRows = structuredClone(writtenTabs.Supplies!);
     const firstSupplyId = String(suppliesRows[4]![0]);
-    suppliesRows[4]![10] = 12.5; // K5 = 7-day bulk minimum
+    suppliesRows[4]![10] = 12.5;
     writtenTabs.Supplies = suppliesRows;
 
-    // 4. The owner pulls the edits into the shared draft. The answer has
-    //    counts and the id of the change, and no cell.
     const pull = await operate(
       shop,
       fixture.author,
@@ -461,8 +435,6 @@ it(
     expect(await readDraftCells(fixture.author, orgPath)).toMatchObject(
       pulledCells,
     );
-    // The undo of the draft takes the whole pull back, and a second pull
-    // brings the same cells again.
     const undone = await operate(
       shop,
       fixture.author,
@@ -486,7 +458,6 @@ it(
       pulledCells,
     );
 
-    // 5. Save changes commits labor and rent, then pushes the saved model.
     const writeCallsBeforeSave = writeCalls;
     const saveRes = await fetchCosts(fixture.author, orgPath, "POST", {
       kind: "save_sheet",
@@ -506,15 +477,9 @@ it(
     expect(saveParsed.googleSheetPushed).toBe(true);
     expect(writeCalls).toBe(writeCallsBeforeSave + 1);
     expect(clearCalls).toBeGreaterThanOrEqual(1);
-    // Confirm the freshly pushed Sheet reflects the saved daily labor (45000) & rent (20000)
     expect(writtenTabs.Assumptions?.[5]?.[1]).toBe(45_000);
     expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);
 
-    // 6. The chat agent pulls a later edit of the Sheet into the draft. The
-    //    owner allows the capability once. The cells go into a draft that
-    //    each member reads, and the chat of the owner read the costs before,
-    //    so the pull waits on one card. The owner allows it, and the server
-    //    makes the pull: nobody asks a second time.
     const journey: AgentJourney = { outputs: {}, offered: new Set() };
     network.use(
       http.post(
@@ -522,10 +487,9 @@ it(
         replyToModel.bind(null, journey, agentScripts),
       ),
     );
-    // The read needs no prompt: the role of the owner opens the page.
     await chatDirect(fixture, fixture.author, "READCOSTS");
     const agentRows = structuredClone(writtenTabs.Assumptions!);
-    agentRows[6]![1] = 21_000; // B7 = Daily Rent
+    agentRows[6]![1] = 21_000;
     writtenTabs.Assumptions = agentRows;
     const pullChat = await chatThrough(fixture, fixture.author, "PULLSHEET");
     const agentPull = toolValue(lastOutput(journey, "PULLSHEET"));
@@ -536,7 +500,6 @@ it(
       const [card, ...others] = await waitingOperations(shop, fixture.author);
       expect(others).toEqual([]);
       expect(card).toMatchObject({ operation: "costs_google_sheet.pull" });
-      // The card names the Sheet in a value, and no cell of it.
       expect(JSON.stringify(card?.facts)).not.toContain("21000");
       const allowed = await allowWaitingOperation(
         shop,
@@ -552,8 +515,6 @@ it(
     }
     expect(await rentCell()).toBe("21000");
 
-    // 7. The chat agent pushes the saved model. A push replaces what the
-    //    tabs of the Sheet hold, so it waits for the owner on a card.
     const writesBeforeAgentPush = writeCalls;
     const pushChat = await chatDirect(fixture, fixture.author, "PUSHSHEET");
     expect(toolValue(lastOutput(journey, "PUSHSHEET"))).toMatchObject({
@@ -572,11 +533,8 @@ it(
     );
     expect(agentPush.status, JSON.stringify(agentPush.body)).toBe(200);
     expect(writeCalls).toBe(writesBeforeAgentPush + 1);
-    // The push sends the saved model, not the pulled draft cell.
     expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);
 
-    // 8. With the automatic push off, a later save sends nothing to Google.
-    //    The answer has the setting of before, which the undo gives back.
     const toggled = await operate(
       shop,
       fixture.author,
@@ -605,8 +563,6 @@ it(
     expect(saveParsed2.googleSheetPushed).toBeUndefined();
     expect(writeCalls).toBe(writesAfterDisable);
 
-    // 9. The owner unlinks the Sheet: the page has no link, and a second
-    //    unlink changes nothing.
     const unlinked = await operate(
       shop,
       fixture.author,
@@ -624,8 +580,6 @@ it(
         .body,
     ).toMatchObject({ outcome: { changed: false } });
 
-    // 10. With no linked Sheet, the agent's push gets no card: it sends
-    //     nothing and says why.
     const writesAfterUnlink = writeCalls;
     await chatDirect(fixture, fixture.author, "PUSHSHEET");
     expect(lastOutput(journey, "PUSHSHEET")).toContain(

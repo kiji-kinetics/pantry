@@ -410,8 +410,6 @@ function parsePaymentPolicy(
       ) {
         return invalidProfile("configuration.paymentPolicy");
       }
-      // Each method has at most one route, so a buyer's method names one
-      // binding.
       const routes: CheckoutPaymentMethodRoute[] = [];
       for (const [index, raw] of policy.value.routes.entries()) {
         const field = `configuration.paymentPolicy.routes.${index}`;
@@ -443,11 +441,6 @@ function parsePaymentPolicy(
   }
 }
 
-/**
- * The binding that takes a buyer's method, or null when the profile offers
- * no such method. `external_provider` sends every method to its one binding;
- * the binding itself then says which methods it takes.
- */
 export function paymentPolicyBindingId(
   policy: CheckoutPaymentPolicy,
   method: CommercePaymentMethodV1,
@@ -460,7 +453,6 @@ export function paymentPolicyBindingId(
   );
 }
 
-/** Every binding that a profile names, once each, in the order of its routes. */
 export function paymentPolicyBindingIds(
   policy: CheckoutPaymentPolicy,
 ): readonly string[] {
@@ -512,7 +504,6 @@ function parseCheckoutAfterSalePolicy(
     : refundGovernance;
 }
 
-/** Every refund waits for a merchant approval. */
 function parseRefundGovernancePolicy(
   raw: unknown,
 ): CheckoutProfileParseResult<CheckoutRefundGovernancePolicy> {

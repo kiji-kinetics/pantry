@@ -1,9 +1,3 @@
-// Shop names (Plan 40B phase 2). One `CommerceShopNameDO` holds each name
-// and the storefront that owns it, so two merchants cannot take one name.
-// The merchant's object keeps each storefront's current and earlier names
-// and claims a name before it records it. A name never leaves its
-// storefront: an earlier name keeps opening the same shop and points to the
-// current one.
 import {
   COMMERCE_SHOP_NAME_LIMIT,
   commerceShopNameProblem,
@@ -13,7 +7,6 @@ import {
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
 import { isRecord } from "@kiji-kinetics/std";
 
-/** What one name object keeps. */
 export type ShopNameOwner = Readonly<{
   merchantId: string;
   storefrontId: string;
@@ -40,7 +33,6 @@ type ShopNameNamespace = Readonly<{
   }>;
 }>;
 
-/** The public answer for a name, or undefined when no shop holds it. */
 export async function lookUpShopName(
   names: ShopNameNamespace,
   name: string,
@@ -58,7 +50,6 @@ export async function lookUpShopName(
   };
 }
 
-/** A merchant object's shop names, which the HTTP API reads and sets. */
 export type ShopNameRegistry = Readonly<{
   read(
     merchantId: string,
@@ -81,11 +72,6 @@ type StoredNames = Readonly<{
   previousNames: readonly string[];
 }>;
 
-/**
- * The registry of one merchant object. It keeps the names in the object's
- * key-value storage and runs one change at a time, so two changes for one
- * storefront cannot both count against the limit.
- */
 export function merchantShopNameRegistry(
   storage: KeyValueStorage,
   names: ShopNameNamespace,
@@ -132,8 +118,6 @@ export function merchantShopNameRegistry(
       ...(stored.name === null ? [] : [stored.name]),
     ];
     await storage.put(key, { name, previousNames });
-    // An earlier name that still points to an older one opens the same shop,
-    // so a failure here costs one more redirect, never another shop.
     for (const previous of previousNames) {
       try {
         await names.getByName(previous).claim(owner);

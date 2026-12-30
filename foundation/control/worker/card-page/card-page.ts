@@ -1,31 +1,19 @@
 import type { Language } from "@kiji-kinetics/std/language";
 import { KIJI_ICON } from "./kiji-icon";
 
-/**
- * A page that the Worker serves itself, outside the Portal: one card with the
- * brand, a mark, a title, a detail, an action and a footnote. A provider
- * sign-in ends on it, and an outside AI app asks for its connection on it.
- */
-
-/** `ok` is a finished connection, `warn` one that stopped, `neutral` neither. */
 type CardTone = "ok" | "warn" | "neutral";
 
-/** Every text is HTML: the caller escapes each value (`escapeHtml`). */
 export type CardPage = Readonly<{
   language: Language;
-  /** The first part of the title of the browser tab. */
   tab: string;
   tone: CardTone;
   title: string;
   detail: string;
   action: string;
   footnote: string;
-  /** The inline script of the page. A page with none can run none. */
   script?: string;
-  /** The origins that a form of the page can reach, also after a redirect. */
   formTargets?: readonly string[];
   status?: number;
-  /** More headers, for example the cookie of a form. */
   headers?: Headers;
 }>;
 
@@ -33,7 +21,6 @@ export function cardPage(page: CardPage): Response {
   const headers = new Headers(page.headers);
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", "no-store");
-  // A form of the page sends its origin, and no other site gets the address.
   headers.set("referrer-policy", "same-origin");
   headers.set("x-content-type-options", "nosniff");
   headers.set(
@@ -85,17 +72,6 @@ const CARD_TONE_ICONS: Readonly<Record<CardTone, string>> = {
   warn: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.6v5"/><path d="M12 16.3h.01"/></svg>`,
   neutral: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 14.4 14.4 9.6"/><path d="M11.2 6.6 13 4.8a4.4 4.4 0 0 1 6.2 6.2l-1.8 1.8"/><path d="M12.8 17.4 11 19.2A4.4 4.4 0 0 1 4.8 13l1.8-1.8"/></svg>`,
 };
-
-/* The page looks like the result card of the Portal's authorization screen
-   (foundation/ui/permission-request.css, the compact layout) on the
-   default Portal theme (packages/frontend-themes/paper.css). The Worker
-   imports no Portal code, so the values are a copy: the white, beige and black
-   steps of that theme, in light and dark. The brand row is the one of the
-   Portal header.
-
-   Motion: the card is the one entrance, so its content moves with it. The
-   status mark lands just after the card starts, with the glide spring of the
-   Portal; reduced motion keeps only a short fade of the card. */
 
 const CARD_PAGE_STYLES = `
   :root {

@@ -1,16 +1,3 @@
-// The Square Point of Sale app takes a counter payment on the Register's iPad
-// with a Square Reader (Plan 90 Phase 3B). The Register opens the app with a
-// `square-commerce-v1://payment/create` link, and the app returns to the
-// Register's callback page with a `data` JSON object.
-// https://developer.squareup.com/docs/pos-api/web-technical-reference
-//
-// That answer comes through the browser, so it is a hint only. Commerce keeps
-// the first answer for the attempt, then reads the order and the payment from
-// Square: the order is the app's `transaction_id`, its one tender is the
-// payment. The capture is recorded only for a completed payment of that order
-// at the binding's location, for the exact amount, with no tip, made after the
-// handoff started, with no reference id (an API payment, such as a Terminal
-// checkout, carries one), and taken by no other handoff.
 import { createHash } from "node:crypto";
 
 import type {
@@ -30,12 +17,10 @@ import type {
 import type { SquareApi, SquareEnvironment } from "./square-api.ts";
 import { squareTenderEvidence } from "./square-tender-evidence.ts";
 
-/** Square's clock and Commerce's clock may differ by this much. */
 const CLOCK_SKEW_MS = 120_000;
 const ERROR_CODE_PATTERN = /^[a-z_]{1,64}$/u;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 
-/** The tender types that the app may offer: e-money is a card tender in Japan. */
 type TenderFamily = "card" | "qr_code";
 
 type HandoffAnswer =
@@ -79,10 +64,6 @@ export type SquarePosCredentials = Readonly<{
   >;
 }>;
 
-/**
- * Opens the handoff for a payment attempt, or reads the one that an earlier
- * try opened: the first try fixes the reference and the tender family.
- */
 export function startSquarePosHandoff(
   database: CommerceDatabase,
   request: MerchantInPersonCollectionCommand,
@@ -136,10 +117,6 @@ export function startSquarePosHandoff(
   };
 }
 
-/**
- * Keeps the app's answer for the attempt. The first answer stays: the same
- * answer again is a retry, and another answer is refused.
- */
 export function recordSquarePosHandoffResult(
   database: CommerceDatabase,
   merchantId: string,
@@ -187,10 +164,6 @@ export function recordSquarePosHandoffResult(
   return "recorded";
 }
 
-/**
- * Reads the handoff's payment from Square. Undefined when the attempt has no
- * handoff here.
- */
 export async function reconcileSquarePosHandoff(
   database: CommerceDatabase,
   accounts: SquarePosCredentials,
@@ -204,9 +177,6 @@ export async function reconcileSquarePosHandoff(
     request.paymentAttemptId,
   );
   if (row === undefined) return undefined;
-  // No alarm reads a handoff: the callback page and staff ask again, so the
-  // next read may come at once. A later reconcile time would refuse the
-  // capture of an answer that arrives within it.
   const later = now;
   const { answer } = row;
   switch (answer.status) {
@@ -237,8 +207,6 @@ export async function reconcileSquarePosHandoff(
     reason,
     reconcileAfter: later,
   });
-  // In Offline Mode the app answers with no transaction id. The payment
-  // reaches Square later, and staff check it in the Square Dashboard.
   const { transactionId } = answer;
   if (transactionId === null)
     return indeterminate("square_pos_offline_payment");
@@ -328,7 +296,6 @@ export async function reconcileSquarePosHandoff(
   };
 }
 
-/** The handoff's `state`: 40 hex characters, fixed for the attempt. */
 function handoffReference(
   merchantId: string,
   paymentAttemptId: string,
@@ -373,7 +340,6 @@ function sameAnswer(first: HandoffAnswer, next: HandoffAnswer): boolean {
     : next.status === "error" && first.errorCode === next.errorCode;
 }
 
-/** The one payment of a Point of Sale order at the location. */
 function orderPaymentId(
   order: unknown,
   transactionId: string,

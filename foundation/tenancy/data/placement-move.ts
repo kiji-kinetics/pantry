@@ -1,16 +1,3 @@
-/**
- * The one writer of a placement move's state (Refactor 15, refactor 5): the
- * `status` of `state_object_relocation` and of `state_object_restore`. Each
- * move of `PLACEMENT_MOVE_MACHINE` is one statement here; its `from` states
- * come from the machine, so a statement cannot move a journal row in a way
- * that the machine does not allow. The flows in `actors/actor-relocation.ts`
- * and `actors/actor-restore.ts` decide when to move; they write no status.
- *
- * An Organisation has one open move. A journal row is open while it holds the
- * source or the target of its move: from `reserved` to `published`, and in
- * `quarantined`. A start of either kind refuses while a move of the other
- * kind is open, in the same statement that inserts the row.
- */
 import type { MachineEvent } from "@kiji-kinetics/std/state-machine";
 
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
@@ -34,7 +21,6 @@ export type PlacementMoveOpenError = Readonly<{
   operationId: string;
 }>;
 
-/** The states in which a journal row holds its source or its target. */
 const OPEN_STATES = sqlList([
   "reserved",
   "frozen",
@@ -44,14 +30,12 @@ const OPEN_STATES = sqlList([
   "quarantined",
 ]);
 
-/** The restore states after which no import reads an export again. */
 const ENDED_RESTORE_STATES = sqlList(["complete", "quarantined", "abandoned"]);
 
 function sqlList(states: readonly string[]): string {
   return states.map((state) => `'${state}'`).join(", ");
 }
 
-/** The SQL of one move: its target state and the states it may leave. */
 function move(event: PlacementMoveEvent): Readonly<{
   to: string;
   from: string;
@@ -70,7 +54,6 @@ function openMoveOf(kind: PlacementMoveKind, organisation: string): string {
         WHERE open_move.organisation_id = ${organisation} AND open_move.status IN (${OPEN_STATES}))`;
 }
 
-/** The open move of the Organisation, of either kind, or null. */
 async function readOpenPlacementMove(
   directory: GlobalQuerySource,
   organisationId: OrganisationId,
@@ -89,7 +72,6 @@ async function readOpenPlacementMove(
   return row === null ? null : { kind: row.kind, operationId: row.operationId };
 }
 
-/** The refusal of a start while a move of the other kind is open. */
 export async function placementMoveOpenOfOtherKind(
   directory: GlobalQuerySource,
   organisationId: OrganisationId,
@@ -104,8 +86,6 @@ export async function placementMoveOpenOfOtherKind(
         operationId: open.operationId,
       };
 }
-
-// --- Relocation journal -----------------------------------------------------
 
 export function prepareRelocationStart(
   directory: GlobalQuerySource,
@@ -161,10 +141,6 @@ export async function markRelocationFrozen(
     .run();
 }
 
-/**
- * A rejected regional freeze gives the relocation back its reservation, in
- * the batch that gives the source its admission back.
- */
 export function prepareRelocationFreezeRelease(
   directory: GlobalQuerySource,
   relocationId: string,
@@ -212,11 +188,6 @@ export async function markRelocationRetained(
     .run();
 }
 
-/**
- * The cleanup starts when the retention ended or was waived, when the copy
- * was verified, and when no restore of the Organisation can still read an
- * export. A restore that completed, quarantined or was abandoned reads none.
- */
 export async function markRelocationCleaning(
   directory: GlobalDatabase,
   relocationId: string,
@@ -268,11 +239,6 @@ export async function markRelocationQuarantined(
     .run();
 }
 
-/**
- * The abandon of a relocation that has not published, while its target is
- * still reserved. The same batch freezes the source, releases the target and
- * reserves the recovery epoch (`placement-row.ts`).
- */
 export function prepareRelocationAbandon(
   directory: GlobalQuerySource,
   input: Readonly<{ relocationId: string; recoveryId: string; now: number }>,
@@ -296,11 +262,6 @@ export function prepareRelocationAbandon(
     .bind(input.now, input.recoveryId, input.now, input.relocationId);
 }
 
-/**
- * The recovery relocation of an abandoned move: from the frozen source to the
- * recovery epoch that the same batch reserved in the source's cell. It starts
- * `frozen`, so its resume quiesces the source and publishes the new epoch.
- */
 export function prepareRecoveryRelocationStart(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -347,7 +308,6 @@ export function prepareRecoveryRelocationStart(
     );
 }
 
-/** True when an abandoned move of either kind names this recovery. */
 export function abandonedMoveRecoversSql(operation: string): string {
   return `(EXISTS (SELECT 1 FROM state_object_relocation abandoned
       WHERE abandoned.status = 'abandoned' AND abandoned.recovery_relocation_id = ${operation})
@@ -355,12 +315,6 @@ export function abandonedMoveRecoversSql(operation: string): string {
       WHERE abandoned.status = 'abandoned' AND abandoned.recovery_relocation_id = ${operation}))`;
 }
 
-// --- Restore journal --------------------------------------------------------
-
-/**
- * A restore starts only when no relocation of the Organisation is open, and
- * when no relocation that holds one of its exports is cleaning or complete.
- */
 export function prepareRestoreStart(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -471,7 +425,6 @@ export async function markRestoreQuarantined(
     .run();
 }
 
-/** The abandon of a restore that has not published, as for a relocation. */
 export function prepareRestoreAbandon(
   directory: GlobalQuerySource,
   input: Readonly<{ restoreId: string; recoveryId: string; now: number }>,
@@ -495,13 +448,6 @@ export function prepareRestoreAbandon(
     .bind(input.now, input.recoveryId, input.now, input.restoreId);
 }
 
-// --- Publication ------------------------------------------------------------
-
-/**
- * The journal's publication, as the third statement of the publication batch
- * in `placement-row.ts`: it applies only when the two placement writes before
- * it did.
- */
 export function preparePlacementMovePublication(
   directory: GlobalQuerySource,
   input: Readonly<{
@@ -520,7 +466,6 @@ export function preparePlacementMovePublication(
   return directory.prepare(sql).bind(input.now, input.operationId);
 }
 
-/** Waives the retention of a retained or cleaning relocation. A waiver keeps its time. */
 export function prepareRelocationRetentionWaiver(
   globalDatabase: GlobalDatabase,
   input: Readonly<{ now: number; relocationId: string }>,
@@ -534,7 +479,6 @@ export function prepareRelocationRetentionWaiver(
     .bind(input.now, input.relocationId);
 }
 
-/** Records that the source of a frozen or copying relocation stopped work. */
 export function prepareRelocationSourceQuiesced(
   globalDatabase: GlobalDatabase,
   input: Readonly<{ now: number; relocationId: string }>,
@@ -546,7 +490,6 @@ export function prepareRelocationSourceQuiesced(
     .bind(input.now, input.relocationId);
 }
 
-/** Records the verified copy of the data of a copying relocation. */
 export function prepareRelocationDataVerified(
   globalDatabase: GlobalDatabase,
   input: Readonly<{ now: number; tableCount: number; relocationId: string }>,

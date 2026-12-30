@@ -1,7 +1,3 @@
-// How a route is defined (Plan 77 step 3). The core and each built-in plugin
-// list their routes with `routeFor<TheirRoutes>()`; the core's route table
-// joins them. A route's fields are exactly its path parameters, which the
-// type checks.
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export type RouteMethod = "DELETE" | "GET" | "POST" | "PUT";
@@ -12,14 +8,7 @@ export type RouteDefinition<Route extends AnyRoute = AnyRoute> = Readonly<{
   method: RouteMethod;
   kind: Route["kind"];
   pattern: RegExp;
-  /** Builds the route from the captured path segments, still percent-encoded. */
   route: (segments: readonly string[]) => Route | undefined;
-  /**
-   * The command a write body becomes (Plan 80 step 1). The body carries only
-   * the command's own fields; the server adds the merchant and the other
-   * path parameters, the `Idempotency-Key` header, its clock and this
-   * version.
-   */
   command?: `commerce.${string}.v${number}`;
 }>;
 
@@ -36,7 +25,6 @@ type SameShape<A, B> = [A] extends [B]
     : false
   : false;
 
-/** The path, or never when its parameters are not exactly the route's fields. */
 type CheckedPath<
   Route extends AnyRoute,
   Kind extends Route["kind"],
@@ -49,10 +37,6 @@ type CheckedPath<
     ? Path
     : never;
 
-/**
- * The `route` helper of one route union: a route whose fields are its
- * percent-decoded path parameters.
- */
 export function routeFor<Route extends AnyRoute>() {
   return function route<
     const Kind extends Route["kind"],
@@ -79,14 +63,12 @@ export function routeFor<Route extends AnyRoute>() {
             decodePathSegment(segments[index]),
           ]),
         );
-        // CheckedPath makes the parameter names exactly this route's fields.
         return { ...fields, kind } as Variant<Route, Kind>;
       },
     };
   };
 }
 
-/** Matches a path template, capturing each `:name` segment. */
 export function pathPattern(path: string): RegExp {
   const source = path
     .split("/")

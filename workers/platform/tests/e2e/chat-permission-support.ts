@@ -13,10 +13,6 @@ import {
 } from "./memory-support";
 import { calledToolNames } from "./model-request-support";
 
-/**
- * Sends a message in the Portal chat, and expects the chat to take it. With
- * an observation, the message carries that page of the person's browser.
- */
 export async function ask(
   ...message: Parameters<typeof sendMessage>
 ): Promise<void> {
@@ -24,7 +20,6 @@ export async function ask(
   expect(started.status, await started.clone().text()).toBe(200);
 }
 
-/** Sends a message in the Portal chat. Gives the answer of the chat. */
 export function sendMessage(
   person: Member,
   chatPath: string,
@@ -55,7 +50,6 @@ export function sendMessage(
   });
 }
 
-/** The assistant answers that the chat shows, in order. */
 export async function answers(
   person: Member,
   conversationId: ConversationId,
@@ -66,7 +60,6 @@ export async function answers(
   );
 }
 
-/** The tool of the latest call, when the latest message is its output. */
 export function lastCalledTool(body: Record<string, unknown>): string | null {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const last: unknown = messages.at(-1);
@@ -74,10 +67,6 @@ export function lastCalledTool(body: Record<string, unknown>): string | null {
   return calledToolNames(body).at(-1) ?? null;
 }
 
-/**
- * The person's request of this turn, as Pantry quotes it in the latest user
- * message, without the organisational context that follows it.
- */
 export function currentRequest(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -93,7 +82,6 @@ export function currentRequest(body: Record<string, unknown>): string {
   return "";
 }
 
-/** The proposal id of the side Case card with this title. */
 export function cardId(
   cards: readonly Record<string, unknown>[],
   title: string,
@@ -104,10 +92,6 @@ export function cardId(
   return card.proposalId;
 }
 
-/**
- * Waits for the chat to pause on a request other than `previous`, as the
- * Portal reads it. Returns the request and its id.
- */
 export async function pausedRequest(
   person: Member,
   chatPath: string,
@@ -161,7 +145,6 @@ async function stateWork(
   return isRecord(state.body) ? state.body.work : null;
 }
 
-/** Resumes the paused chat on the permission request. */
 export function resumeChat(
   person: Member,
   chatPath: string,

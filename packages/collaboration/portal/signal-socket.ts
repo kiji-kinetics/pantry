@@ -2,26 +2,15 @@ import { SocketLiveness, type SocketPings } from "./socket-liveness";
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_LIMIT_MS = 30_000;
-/** The server closed the socket because the page's access ended. */
 const ACCESS_REVOKED_CODE = 4403;
 
 type SignalSocketEvents = Readonly<{
-  /** A frame that is not a pong. */
   signal: (data: unknown) => void;
-  /** The socket opened: the page reads once what it missed. */
   connected: () => void;
-  /** The socket is up, or it is down and the page polls instead. */
   live: (live: boolean) => void;
-  /** The server sent something, a pong included. */
   answered?: () => void;
 }>;
 
-/**
- * A page's signal socket. The server sends a signal after a write that changes
- * what the page shows; a signal carries no content, so the page reads through
- * its checked routes. The socket opens again after a loss, with growing
- * delays, and it stays closed when the page's access ended.
- */
 export class SignalSocket {
   readonly #url: string;
   readonly #events: SignalSocketEvents;
@@ -87,7 +76,6 @@ export class SignalSocket {
   }
 
   #closed(socket: WebSocket, event: CloseEvent): void {
-    // Without access the page polls, and its reads show the refusal.
     if (this.#socket === socket && event.code === ACCESS_REVOKED_CODE)
       this.#disposed = true;
     this.#lost(socket);
@@ -109,7 +97,6 @@ export class SignalSocket {
     );
   }
 
-  /** Forgets the socket, which then changes nothing more. */
   #drop(): WebSocket | null {
     const socket = this.#socket;
     this.#socket = null;

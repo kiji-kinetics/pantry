@@ -24,18 +24,6 @@ import {
 } from "./kitchen-preview-data";
 import { bakePreviewAnswer, installBakePreview } from "./kitchen-preview-bakes";
 
-/*
- * The Kitchen pages with example data, inside the Portal frame:
- *   ?page=recipes | costs | inventory | production-requests | bakes
- * `?theme=dark` sets the dark appearance. The preview answers each read of
- * the page by patching `window.fetch`; a write answers "not in preview",
- * but a recipe save changes the recipes of the preview.
- * `?page=bakes&scenario=hand` is a shop with no robots, whose hand bakes the
- * preview answers (`kitchen-preview-bakes.ts`).
- * `?organisation=<id>` names an Organisation of the Worker behind this
- * origin: the shared room of a sheet is then the real one, for a journey
- * with more than one person (Plan 111).
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Kitchen preview is development-only.");
@@ -97,7 +85,6 @@ function notInPreview(): Promise<unknown> {
   return Promise.reject(new Error("Changes are not saved in the preview."));
 }
 
-/** A recipe save changes the recipes of the preview, for this page visit. */
 async function saveRecipe(
   _organisationId: string,
   write: RecipeWrite,

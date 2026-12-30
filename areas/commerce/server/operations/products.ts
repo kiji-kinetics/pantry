@@ -46,8 +46,6 @@ import {
   type ProductSale,
 } from "../product-price";
 
-/** The products of the shop (Products page), as operations (FND-12). */
-
 const priceInput = Type.Object(
   {
     productId: RECORD_ID,
@@ -65,7 +63,6 @@ const priceOutcome = Type.Object(
     offerId: RECORD_ID,
     amountMinor: Type.Integer({ minimum: 0 }),
     currency: CODE_WORD,
-    // False: the product had this price already, and nothing was written.
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -124,22 +121,17 @@ export const productPriceChange = defineOperation({
       agent: "Tell the person the reason of the detail.",
     },
   },
-  // The engine signs its receipt for the offer, so the line names the offer
-  // too: the activity then tells the change one time.
   subject: (_, outcome) => ({ type: "offer", id: outcome?.offerId ?? null }),
   authority: {
     capability: CAPABILITY_KEYS.commerceProductPriceChange,
-    // The page lets an owner or an admin change what buyers see.
     role: "admin",
     readRole: "viewer",
   },
-  // The input is ids and one number: it holds no text of its own.
   content: {
     scope: "shop:products",
     reaches: "organisation",
     readers: "asker",
   },
-  // Money changes hands at this price, so an owner or an admin confirms it.
   level: 3,
   repeat: "value",
   undo: { kind: "final" },
@@ -197,10 +189,6 @@ export const productPriceChange = defineOperation({
   },
 });
 
-/**
- * The open Products and Costs pages show the products. A notice that fails
- * loses nothing: the pages read again when a person opens them.
- */
 export async function productPagesChanged(
   { env, scope }: OperationContext<Env>,
   { merchant }: OperationShop,
@@ -219,7 +207,6 @@ export async function productPagesChanged(
   });
 }
 
-/** The product of the input in the records of now, or its refusal. */
 function saleOfToday(
   { snapshot }: OperationShop,
   input: Static<typeof priceInput>,
@@ -246,7 +233,6 @@ function saleOfToday(
   }
 }
 
-/** The price of today and the new price. */
 async function priceCard(
   context: OperationCardContext<Env>,
   input: Static<typeof priceInput>,
@@ -270,8 +256,6 @@ async function priceCard(
     ],
   };
 }
-
-/** The products of the Products page: name, description, status and delete. */
 
 const PRODUCT_NAME_MAX = 255;
 const PRODUCT_DESCRIPTION_MAX = 10_000;
@@ -323,7 +307,6 @@ const PRODUCT_LABEL: Words = { en: "Product", ja: "商品" };
 const ON_SALE: Words = { en: "on sale", ja: "販売中" };
 const ARCHIVED: Words = { en: "archived", ja: "アーカイブ済み" };
 
-/** Each product operation acts for an owner or an admin, as the page does. */
 const PRODUCT_AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceProductChange,
   role: "admin",
@@ -339,7 +322,6 @@ const editInput = Type.Object(
     description: orNull(
       textLimit(Type.String({ maxLength: PRODUCT_DESCRIPTION_MAX })),
     ),
-    // The revision that a page read. Null: the product of now.
     expectedProductRevision: orNull(Type.Integer({ minimum: 1 })),
   },
   { additionalProperties: false },
@@ -348,7 +330,6 @@ const editInput = Type.Object(
 const productOutcome = Type.Object(
   {
     productId: RECORD_ID,
-    // False: the product had these values already, and nothing was written.
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -381,15 +362,11 @@ export const productEdit = defineOperation({
   },
   subject: ({ productId }) => ({ type: "product", id: productId }),
   authority: PRODUCT_AUTHORITY,
-  // The name and the description are text that each member and each buyer
-  // reads.
   content: {
     scope: "shop:products",
     reaches: "organisation",
     readers: "every_member",
   },
-  // Buyers read the new text at once. The text before cannot be in the
-  // answer, so no undo gives it back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -448,7 +425,6 @@ export const productStatusSet = defineOperation({
     {
       productId: RECORD_ID,
       status: oneOf(["active", "archived"]),
-      /** The status before the change. */
       replaced: oneOf(["active", "archived"]),
       changed: Type.Boolean(),
     },
@@ -457,14 +433,11 @@ export const productStatusSet = defineOperation({
   refusals: PRODUCT_REFUSALS,
   subject: ({ productId }) => ({ type: "product", id: productId }),
   authority: PRODUCT_AUTHORITY,
-  // An id and a state: the input holds no text.
   content: {
     scope: "shop:products",
     reaches: "organisation",
     readers: "asker",
   },
-  // Buyers can no longer buy the product, or can buy it again: an owner or
-  // an admin confirms it.
   level: 3,
   repeat: "value",
   undo: {
@@ -517,7 +490,6 @@ export const productStatusSet = defineOperation({
     let replaced = input.status;
     const end = await changeProduct(context, input, (shop, current, key) => {
       const { status } = current.product;
-      // The Products page has no draft, so no undo could give one back.
       if (status === "draft")
         return Promise.resolve({
           ok: false,
@@ -558,9 +530,7 @@ export const productDelete = defineOperation({
     reaches: "organisation",
     readers: "asker",
   },
-  // Nothing gives the product back: an owner or an admin confirms it.
   level: 3,
-  // Commerce knows the key of the delete: a second run deletes nothing more.
   repeat: "key",
   undo: { kind: "final" },
   readBack: "inventory_read",
@@ -598,7 +568,6 @@ export const productDelete = defineOperation({
     changeProduct(context, input, deleteProduct),
 });
 
-/** The product of the input in the records of now, or its refusal. */
 function productOfToday(
   { snapshot }: OperationShop,
   input: Readonly<{
@@ -619,7 +588,6 @@ function productOfToday(
     : refused(read.code);
 }
 
-/** One change of one product, and the notice to the pages that show it. */
 async function changeProduct(
   context: OperationContext<Env>,
   input: Readonly<{
@@ -657,7 +625,6 @@ async function changeProduct(
   };
 }
 
-/** The product of a card, by its name: text that a person wrote. */
 function productFact(title: string): OperationFact {
   return { label: PRODUCT_LABEL, before: title, after: title, written: true };
 }

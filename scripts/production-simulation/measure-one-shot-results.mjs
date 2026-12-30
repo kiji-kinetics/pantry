@@ -1,21 +1,3 @@
-// Refactor 16 step 5: the results of the one-shot transfers (path A) for
-// each robot, through one native runner. Two runs with two runners show how
-// a change of the world moves each result.
-//
-//   node scripts/production-simulation/measure-one-shot-results.mjs NEW_OUTPUT.json
-//     [--binary PATH] [--compare EARLIER_OUTPUT.json]
-//
-// Each row is one `prepare` and one `run` (or `load` and `unload` for the
-// oven cycle): the outcome, its step, the final position and orientation
-// errors, and a SHA-256 of every sample. `--compare` prints, for each row,
-// the change of the outcome step and of the errors, and whether the samples
-// are equal.
-//
-// Refactor 16 step 7: each row also asserts the margins against the robot's
-// rated limits. A completed transfer keeps every joint below its rated speed
-// with no warning; a plan that fails before its first step measured nothing.
-// A binary before step 7 reports no margins: name it with --binary and add
-// --no-margins.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -103,7 +85,6 @@ for (const robot of ROBOT_IDS)
         ...summary(recording, `${robot} ${task} ${scenario}`),
       });
     }
-// The oven cycle: loading, then retrieval to the table.
 const loading = execute(["prepare", "--task", "table-to-oven"]);
 const handoff = execute(["load", loading]);
 const sequenceFile = JSON.parse(

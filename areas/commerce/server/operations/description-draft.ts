@@ -38,24 +38,14 @@ import {
   type DescriptionPassage,
 } from "../description-draft-passages";
 
-/**
- * The shared description draft of a product (COM-05), as operations
- * (FND-12): the changes of one request, and the undo of one such call. Both
- * run in the room that people edit (FND-10), and each change that writes has
- * a record that its undo reads. Nothing here changes the product: a person
- * approves the action that publishes a draft.
- */
-
 const PRODUCT_ID = Type.String({ pattern: "^[A-Za-z0-9_:-]{1,256}$" });
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceProductDescriptionDraftEdit,
-  // A viewer reads the draft. A member with a higher role writes it.
   role: "operator",
   readRole: "viewer",
 } as const;
 
-// The passages go into a draft that each member reads.
 const CONTENT = {
   scope: "product-description-draft",
   reaches: "organisation",
@@ -155,7 +145,6 @@ async function changeDraft(
   });
 }
 
-/** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
 ):
@@ -166,16 +155,13 @@ function notChanged(
       return refused("description_product_missing");
     case "access_revoked":
       return refused("description_access_ended");
-    // The change is in the draft, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The description draft did not confirm the change");
-    // The room refused before a write, or the shop did not answer.
     default:
       return { kind: "unavailable" };
   }
 }
 
-/** The refusal of a list that the draft does not take, or null. */
 function editRefusal(
   error: Readonly<{ code: string; index?: number }>,
 ): OperationRefused<EditRefusal> | null {
@@ -190,13 +176,11 @@ function editRefusal(
   });
 }
 
-/** A change that names its own passage as the new text changes nothing. */
 function sameText(input: EditInput): OperationRefused<EditRefusal> | null {
   const index = unchangedPassage(input.edits);
   return index < 0 ? null : refused("description_edit_invalid", { index });
 }
 
-// The name of a product is text of a person, so it is the value of the line.
 function productFact(title: string): OperationFact {
   return { label: LABELS.product, before: title, after: title, written: true };
 }
@@ -247,7 +231,6 @@ export const productDescriptionDraftEdit = defineOperation({
   subject: ({ productId }) => ({ type: "product", id: productId }),
   authority: AUTHORITY,
   content: CONTENT,
-  // A draft: buyers read nothing of it, and the undo gives each passage back.
   level: 1,
   repeat: "value",
   undo: {
@@ -273,7 +256,6 @@ export const productDescriptionDraftEdit = defineOperation({
       throw new Error("The description draft could not be read");
     }
     const { product, draft } = read.value;
-    // The list on a copy of the draft of now: the refusal that it gets today.
     const copy = ProductDescriptionDoc.create(
       draft.kind === "active" ? draft.description : product.description,
     );
@@ -364,11 +346,9 @@ export const productDescriptionDraftEditUndo = defineOperation({
   },
   subject: ({ productId }) => ({ type: "product", id: productId }),
   authority: AUTHORITY,
-  // The input is two ids. The undo writes only what the draft held before.
   content: { ...CONTENT, readers: "asker" },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first change again.
   undo: {
     kind: "operation",
     id: "product_description_draft.edit_undo",
@@ -411,7 +391,6 @@ export const productDescriptionDraftEditUndo = defineOperation({
     switch (changed.error.code) {
       case "edit_missing":
         return refused("description_edit_missing");
-      // The draft of today with the change taken back breaks a rule.
       case "invalid_document_shape":
       case "description_too_long":
       case "state_too_large":

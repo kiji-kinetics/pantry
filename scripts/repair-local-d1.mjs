@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// Brings each local D1 database of a Worker profile up to its baseline with
-// the patch scripts that deployed databases take
-// (workers/platform/scripts/*d1*.sql), then adds the missing capability
-// policy rows. `pnpm backend` runs it when check-d1-schema.mjs finds drift.
-//
-//   node scripts/repair-local-d1.mjs <platform|commerce> [--persist-to <dir>]
-//
-// A local database keeps the schema of the day that it was made: the
-// baselines are edited in place and Wrangler never applies them again. Patch
-// files carry no ledger, and some of them may run only once, so this script
-// does not run them blindly. It tries each patch, in the order in which git
-// added them, on an in-memory copy of the live schema. It keeps a patch only
-// when the patch runs and leaves less drift with no new difference; then it
-// runs that patch on the local database. It repeats until no patch helps.
-//
-// A local database that was once one combined database can keep old triggers
-// that the baseline does not have. When such a trigger makes a patch fail,
-// the script drops the extra triggers in the copy, and on the database when
-// the patch then helps. It changes local databases only.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,7 +54,7 @@ for (const database of config.d1_databases ?? []) {
 
 function repairSchema(binding, expected) {
   const schema = d1Rows(target, binding, SCHEMA_QUERY);
-  if (schema.length === 0) return; // An empty database needs d1:migrate:local.
+  if (schema.length === 0) return;
   const extraTriggers = schema
     .filter((row) => row.type === "trigger" && !expected.has(row.name))
     .map((row) => row.name);
@@ -120,10 +101,6 @@ function repairSchema(binding, expected) {
   }
 }
 
-/**
- * The patch as a step when it runs on the simulated schema and leaves less
- * drift and no new difference; null otherwise.
- */
 function helpfulStep(schema, steps, expected, problems, patch, options) {
   const alreadyDropped = new Set(steps.flatMap((step) => step.dropTriggers));
   const oldTriggers = options.extraTriggers.filter(
@@ -142,12 +119,9 @@ function helpfulStep(schema, steps, expected, problems, patch, options) {
   return null;
 }
 
-/** The live schema in memory, with the steps applied, compared to the baseline. */
 function simulate(schema, steps, expected) {
   const database = new DatabaseSync(":memory:");
   try {
-    // Virtual tables first: they make their own shadow tables, whose rows
-    // then fail to create and are skipped.
     const order = { table: 1, index: 2, trigger: 3 };
     const statements = [...schema].sort(
       (left, right) =>
@@ -158,9 +132,7 @@ function simulate(schema, steps, expected) {
     for (const row of statements) {
       try {
         database.exec(row.sql);
-      } catch {
-        // A shadow table of a virtual table already exists.
-      }
+      } catch {}
     }
     for (const step of steps) {
       for (const name of step.dropTriggers)
@@ -186,7 +158,7 @@ function repairPolicyRows(binding) {
   try {
     missing = d1Rows(target, binding, MISSING_POLICY_QUERY);
   } catch {
-    return; // The schema still drifts; the check names it.
+    return;
   }
   if (missing.length === 0) return;
   const sql = spawnSync(
@@ -211,7 +183,6 @@ function refused(binding, what, result) {
   );
 }
 
-/** Every patch script, oldest first: by the commit that added it, then by name. */
 function patchScripts() {
   const directory = resolve(root, PATCH_DIRECTORY);
   const added = new Map();
@@ -231,7 +202,6 @@ function patchScripts() {
     const [time, ...files] = entry.trim().split("\n");
     for (const file of files) {
       const name = file.trim().split("/").pop();
-      // git log lists the newest commit first; keep the oldest addition.
       if (name) added.set(name, Number(time));
     }
   }

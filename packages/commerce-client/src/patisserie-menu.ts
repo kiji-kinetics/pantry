@@ -1,6 +1,3 @@
-// The pâtisserie menu, recipes and supplier pack cost baseline of the demo shop
-// at shop.kiji.sh: 8 financiers, 1 hotcake financier, 5 savoury pies, 3
-// fruit pastries and 7 made-to-order drinks.
 import {
   CommerceAdminClient,
   type CreateCommerceInventoryItemV1,
@@ -1031,7 +1028,6 @@ export const PATISSERIE_SUPPLIES: readonly PatisserieSupplyItem[] = [
 
 const patisserieVariantId = (item: PatisserieItem): string =>
   `variant_patisserie_${item.slug}`;
-/** The product of one menu item; its photo file has the item's slug. */
 export const patisserieProductId = (item: PatisserieItem): string =>
   `product_patisserie_${item.slug}`;
 const productId = patisserieProductId;
@@ -1062,7 +1058,6 @@ type Snapshot = Readonly<{
 }>;
 
 type CafeMenu = Readonly<{
-  /** Undefined until the shop publishes its first café menu. */
   revision: number | undefined;
   salesChannelId: string;
   locationId: string;
@@ -1377,10 +1372,6 @@ async function seedPatisserieSupplyCosts(
   return { merchantRevision, seeded };
 }
 
-/**
- * Makes the café storefront's listed prices include its tax. Admin reads do
- * not show a storefront, so its revision comes from a new buyer session.
- */
 export async function includeStorefrontTax(
   client: CommerceAdminClient,
   buyer: CommerceStorefrontClient,
@@ -1702,11 +1693,6 @@ async function readCafeMenu(
   };
 }
 
-/**
- * A shop that Pantry provisions has no café menu until its first publication.
- * The new menu sells in the sales channel of the café storefront, at its
- * pickup location, at all hours, as the Portal's first publication does.
- */
 async function firstCafeMenu(
   client: CommerceAdminClient,
   merchantId: string,
@@ -1949,7 +1935,6 @@ function patisserieMenu(
     merchantId,
     expectedMerchantRevision,
     idempotencyKey: `${run}:menu:${cafe.revision ?? "first"}`,
-    // A first publication names no revision.
     ...(cafe.revision === undefined
       ? {}
       : { expectedMenuRevision: cafe.revision }),

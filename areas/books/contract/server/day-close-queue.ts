@@ -1,9 +1,3 @@
-// The queue message of Books (Plan 110 phase 2): a day that the shop closed.
-// The commerce feed drain puts the close id on the event queue and moves its
-// cursor on; it does not wait for the ledger engine. The queue consumer of
-// the webhook surface gives the message to Books through the intake port,
-// which the Worker registers (`worker-ports.ts`). This file holds the type,
-// its constructor, its parser and the port.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type { OrganisationId, RequestId } from "@kiji-kinetics/kernel/ids";
@@ -22,7 +16,6 @@ export type BooksDayCloseQueueMessage = Readonly<{
   requestId: RequestId;
   receivedAt: number;
   organisationId: OrganisationId;
-  /** The close of the commerce engine. */
   closeId: string;
 }>;
 
@@ -49,10 +42,6 @@ export function parseBooksDayCloseQueuePayload(
   };
 }
 
-/**
- * The intake of a closed day. `done` when the day is in the books, waits for
- * a person, or has nothing to post; `retry` when an engine did not answer.
- */
 export type BooksDayCloseIntake = Readonly<{
   postClosedDay(
     input: Readonly<{ env: Env; message: BooksDayCloseQueueMessage }>,

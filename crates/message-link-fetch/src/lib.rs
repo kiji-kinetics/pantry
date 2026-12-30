@@ -13,8 +13,6 @@ use reqwest::{
 use serde::{Deserialize, Serialize};
 use url::Host;
 
-/// The HTTP request envelope is deliberately tiny. It contains no headers,
-/// cookies, credentials, or provider context.
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024;
 pub const MAX_RESPONSE_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_DEADLINE: Duration = Duration::from_secs(10);
@@ -29,9 +27,6 @@ struct FetchRequestWire {
     max_bytes: u64,
 }
 
-/// A request that has passed every boundary check. The original URL remains
-/// intact so reqwest uses its hostname for Host, TLS SNI, and certificate
-/// verification while the resolver override pins the connection address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FetchRequest {
     url: Url,
@@ -54,8 +49,6 @@ pub enum FetchError {
     RequestFailed,
 }
 
-/// The successful fetch response. Header values are intentionally reduced to
-/// the two fields the caller needs; no upstream header map crosses this seam.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct FetchResponse {
@@ -65,7 +58,6 @@ pub struct FetchResponse {
     pub body_base64: String,
 }
 
-/// Parse and validate the concrete JSON protocol at the service boundary.
 pub fn parse_request(body: &[u8], now: SystemTime) -> Result<FetchRequest, FetchError> {
     let wire: FetchRequestWire =
         serde_json::from_slice(body).map_err(|_| FetchError::InvalidRequest)?;
@@ -106,7 +98,6 @@ pub fn parse_request(body: &[u8], now: SystemTime) -> Result<FetchRequest, Fetch
     })
 }
 
-/// Fetch one validated target under its absolute deadline.
 pub async fn execute_fetch(request: FetchRequest) -> Result<FetchResponse, FetchError> {
     let remaining = remaining_until(request.deadline)?;
     tokio::time::timeout(remaining, perform_fetch(request))
@@ -134,8 +125,6 @@ async fn perform_fetch(request: FetchRequest) -> Result<FetchResponse, FetchErro
     let content_type = optional_header(response.headers(), HeaderName::from_static("content-type"));
     let location = optional_header(response.headers(), HeaderName::from_static("location"));
 
-    // Preserve upstream status and redirect metadata for the trusted Worker,
-    // while keeping error bodies out of the protocol.
     if status >= 300 {
         return Ok(FetchResponse {
             status,
@@ -159,9 +148,6 @@ async fn perform_fetch(request: FetchRequest) -> Result<FetchResponse, FetchErro
     })
 }
 
-/// Build a client with no ambient network behavior. The URL passed to the
-/// request is never replaced with an address literal: `resolve` only changes
-/// where the socket connects, preserving Host/SNI/certificate checks.
 fn build_pinned_client(
     url: &Url,
     address: IpAddr,
@@ -180,8 +166,6 @@ fn build_pinned_client(
         .no_deflate()
         .connect_timeout(timeout)
         .timeout(timeout)
-        // A zero port tells reqwest to use the URL's conventional or explicit
-        // port. The request protocol is the sole source of port authority.
         .resolve(host, SocketAddr::new(address, 0))
         .build()
         .map_err(|_| FetchError::RequestFailed)
@@ -321,10 +305,6 @@ fn is_blocked_hostname(host: &str) -> bool {
         || host.ends_with(".example")
 }
 
-/// Return whether an address is safe to use as a public Internet destination.
-/// This intentionally rejects special-use prefixes even when an operating
-/// system might route them, including transition forms that can hide an IPv4
-/// private address inside IPv6.
 pub fn is_globally_public(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(address) => is_public_ipv4(address),
@@ -369,18 +349,14 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
 fn is_public_ipv6(address: Ipv6Addr) -> bool {
     let [s0, s1, s2, _, _, _, _, _] = address.segments();
 
-    // Only 2000::/3 is globally allocated unicast IPv6 space. Failing closed
-    // here prevents future special-use ranges from becoming fetch targets.
     if s0 & 0xe000 != 0x2000 {
         return false;
     }
 
-    // Exclude 6to4 and Teredo from the global-unicast range.
     if s0 == 0x2002 || (s0 == 0x2001 && s1 == 0) {
         return false;
     }
 
-    // Benchmarking, ORCHID/ORCHIDv2, documentation, and 6bone prefixes.
     if (s0 == 0x2001 && s1 == 2 && s2 == 0)
         || (s0 == 0x2001 && (s1 & 0xfff0) == 0x0010)
         || (s0 == 0x2001 && (s1 & 0xfff0) == 0x0020)
@@ -535,8 +511,6 @@ mod tests {
 
     #[tokio::test]
     async fn pins_an_unresolvable_host_to_the_supplied_socket_address() {
-        // This isolates the transport proof. The production parser rejects
-        // loopback addresses before this client builder can be reached.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .await
             .expect("local fixture binds");

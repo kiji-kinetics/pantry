@@ -3,9 +3,6 @@ import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
 import { HOUR, iso, startOfLocalDay } from "./clock";
 import { salesOfDay, type Sale } from "./generate/orders";
 
-/* The reads of the orders that `generate/orders.ts` makes. */
-
-/** The orders of a window, oldest first, with none after now. */
 export function salesBetween(
   from: number,
   to: number,
@@ -24,11 +21,6 @@ export function salesBetween(
     .sort((left, right) => left.at - right.at);
 }
 
-/**
- * What the orders took for each half hour, as the Platform reports it. The
- * demo has no marketplace and no agent order. Its sales follow the browser's
- * day, so the answer names the browser's zone as the shop's.
- */
 export function salesTimeline(
   sales: readonly Pick<Sale, "at" | "online" | "amountMinor">[],
 ): SalesTimeline {

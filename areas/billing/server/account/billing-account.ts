@@ -19,18 +19,10 @@ export type BillingPayment =
       stripeSubscriptionId: string;
     }>;
 
-/**
- * The organisation_billing_account row (Plan 95, "Billing"): the Stripe
- * customer and subscription of one Organisation in Pantry's own Stripe
- * account, and the payment state. Pantry makes the row only when the owner
- * starts payment setup. An Organisation with no paid use has no row. Pantry
- * keeps no card data: Stripe holds each card.
- */
 export type BillingAccount = BillingPayment &
   Readonly<{
     organisationId: OrganisationId;
     stripeCustomerId: string;
-    /** The `created` time, in seconds, of the last Stripe event that changed the row. */
     lastStripeEventCreated: number;
   }>;
 
@@ -58,7 +50,6 @@ export async function readBillingAccount(
   return row === null ? null : billingAccountFromRow(row);
 }
 
-/** The billing account of a Stripe customer in one regional database, or null. */
 export async function readBillingAccountOfStripeCustomer(
   db: OrganisationQuerySource,
   stripeCustomerId: string,
@@ -72,10 +63,6 @@ export async function readBillingAccountOfStripeCustomer(
   return row === null ? null : billingAccountFromRow(row);
 }
 
-/**
- * Makes the row when the owner starts payment setup, with the payment state
- * `none`. A second start keeps the first row and its customer.
- */
 export async function createBillingAccount(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -94,10 +81,6 @@ export async function createBillingAccount(
     .run();
 }
 
-/**
- * Stores what a Stripe event changed. The statement changes no row when a
- * newer event came first; the answer is then false.
- */
 export async function updateBillingAccountFromStripeEvent(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -158,11 +141,6 @@ function paymentFromRow({
   throw new Error("organisation_billing_account_invalid");
 }
 
-/**
- * The name and the plan of an Organisation: the name of its Stripe customer,
- * and the catalog entry of its plan. Null when the Organisation is gone or
- * its plan is not in the catalog.
- */
 export async function readOrganisationBillingProfile(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,

@@ -1,20 +1,5 @@
-//! Deterministic technical metadata for audio and video containers.
-//!
-//! Every fact here comes from parsing container headers. Nothing is decoded,
-//! nothing is transcribed, and no claim is made about what a file depicts or
-//! says. Audio in particular yields container, codec, channel, and duration
-//! facts and nothing more — speech transcription and semantic speech claims are
-//! outside this crate and outside the plan.
-//!
-//! Parsing is bounded and header-only, so the caller reads a small prefix of the
-//! object rather than moving the whole file. A fact that is not present in that
-//! prefix is reported absent rather than guessed: an MP4 whose `moov` box sits
-//! after the media data yields its container and nothing else, which is the
-//! honest answer for the bytes that were read.
-
 use serde::Serialize;
 
-/// Bytes a caller should read for header inspection to be worthwhile.
 pub const MEDIA_METADATA_HEADER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,8 +30,6 @@ pub struct AudioTrackMetadata {
     pub sample_rate_hz: Option<u32>,
 }
 
-/// What the container header said, with every uncertain field absent rather
-/// than defaulted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaMetadata {
@@ -54,8 +37,6 @@ pub struct MediaMetadata {
     pub duration_ms: Option<u64>,
     pub video: Option<VideoTrackMetadata>,
     pub audio: Option<AudioTrackMetadata>,
-    /// True when the header prefix did not contain the metadata box, so the
-    /// absent fields mean "not in the bytes read", not "not in the file".
     pub header_incomplete: bool,
 }
 
@@ -71,16 +52,12 @@ impl MediaMetadata {
     }
 }
 
-/// Inspects a bounded header prefix.
 pub fn inspect_media_metadata(header: &[u8]) -> MediaMetadata {
     if header.len() >= 12 && &header[4..8] == b"ftyp" {
         return inspect_iso_base_media(header);
     }
 
     if header.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) {
-        // Matroska is EBML-encoded; its container is identifiable from the magic
-        // alone, and the track facts need a full EBML walk this parser does not
-        // attempt. Reporting the container honestly beats guessing.
         return MediaMetadata::container_only(MediaContainer::Matroska, true);
     }
 
@@ -103,13 +80,8 @@ pub fn inspect_media_metadata(header: &[u8]) -> MediaMetadata {
     MediaMetadata::container_only(MediaContainer::Unknown, false)
 }
 
-// ---------------------------------------------------------------------------
-// ISO base media (MP4, M4A, MOV)
-// ---------------------------------------------------------------------------
-
 fn inspect_iso_base_media(header: &[u8]) -> MediaMetadata {
     let Some(moov) = find_box(header, b"moov") else {
-        // `moov` commonly trails the media data in a non-faststart file.
         return MediaMetadata::container_only(MediaContainer::IsoBaseMedia, true);
     };
 
@@ -150,14 +122,12 @@ fn inspect_iso_base_media(header: &[u8]) -> MediaMetadata {
     }
 }
 
-/// Finds the first box with `name` anywhere in the tree rooted at `data`.
 fn find_box<'a>(data: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
     for (box_name, body) in top_level_boxes(data) {
         if &box_name == name {
             return Some(body);
         }
 
-        // Container boxes nest; recurse only into the ones that can.
         if is_container_box(&box_name) {
             if let Some(found) = find_box(body, name) {
                 return Some(found);
@@ -196,7 +166,6 @@ fn top_level_boxes(data: &[u8]) -> Vec<([u8; 4], &[u8])> {
         let mut name = [0u8; 4];
         name.copy_from_slice(&data[offset + 4..offset + 8]);
 
-        // Size 0 means "to end of file"; size 1 means a 64-bit size follows.
         let body_start = if size == 1 { offset + 16 } else { offset + 8 };
         let body_end = if size == 0 || size == 1 {
             data.len()
@@ -244,7 +213,6 @@ fn read_mvhd_duration_ms(body: &[u8]) -> Option<u64> {
 fn read_tkhd_dimensions(body: &[u8]) -> Option<(u32, u32)> {
     let version = *body.first()?;
     let offset = if version == 1 { 88 } else { 76 };
-    // Width and height are 16.16 fixed point.
     let width = u32::from_be_bytes(body.get(offset..offset + 4)?.try_into().ok()?) >> 16;
     let height = u32::from_be_bytes(body.get(offset + 4..offset + 8)?.try_into().ok()?) >> 16;
 
@@ -264,14 +232,11 @@ struct SampleEntry {
 }
 
 fn read_stsd_entry(body: &[u8]) -> Option<SampleEntry> {
-    // version(1) flags(3) entry_count(4), then the first entry.
     let entry = body.get(8..)?;
     let format = std::str::from_utf8(entry.get(4..8)?)
         .ok()?
         .trim()
         .to_string();
-    // Audio sample entries carry channel count and sample rate after the
-    // 8-byte header plus a 20-byte reserved region.
     let channels = entry
         .get(24..26)
         .and_then(|slice| slice.try_into().ok())
@@ -287,10 +252,6 @@ fn read_stsd_entry(body: &[u8]) -> Option<SampleEntry> {
         sample_rate_hz: sample_rate_hz.filter(|value| *value >= 8_000),
     })
 }
-
-// ---------------------------------------------------------------------------
-// RIFF / WAVE
-// ---------------------------------------------------------------------------
 
 fn inspect_wave(header: &[u8]) -> MediaMetadata {
     let mut offset = 12usize;
@@ -331,7 +292,6 @@ fn inspect_wave(header: &[u8]) -> MediaMetadata {
             break;
         }
 
-        // Chunks are word-aligned.
         offset += 8 + size + (size % 2);
     }
 
@@ -353,12 +313,7 @@ fn inspect_wave(header: &[u8]) -> MediaMetadata {
     }
 }
 
-// ---------------------------------------------------------------------------
-// FLAC
-// ---------------------------------------------------------------------------
-
 fn inspect_flac(header: &[u8]) -> MediaMetadata {
-    // STREAMINFO is always the first metadata block, at a fixed offset.
     let Some(info) = header.get(8..26) else {
         return MediaMetadata::container_only(MediaContainer::Flac, true);
     };
@@ -386,10 +341,6 @@ fn inspect_flac(header: &[u8]) -> MediaMetadata {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Ogg
-// ---------------------------------------------------------------------------
-
 fn inspect_ogg(header: &[u8]) -> MediaMetadata {
     let codec = if contains(header, b"OpusHead") {
         Some("opus")
@@ -401,7 +352,6 @@ fn inspect_ogg(header: &[u8]) -> MediaMetadata {
         None
     };
 
-    // Opus states its channel count and input sample rate in OpusHead.
     let audio = match find_offset(header, b"OpusHead") {
         Some(offset) => AudioTrackMetadata {
             codec: codec.map(str::to_string),
@@ -420,18 +370,12 @@ fn inspect_ogg(header: &[u8]) -> MediaMetadata {
 
     MediaMetadata {
         container: MediaContainer::Ogg,
-        // Ogg duration needs the final page's granule position, which is at the
-        // end of the file rather than in a header prefix.
         duration_ms: None,
         video: None,
         audio: Some(audio),
         header_incomplete: true,
     }
 }
-
-// ---------------------------------------------------------------------------
-// MPEG audio
-// ---------------------------------------------------------------------------
 
 const MPEG1_LAYER3_BITRATES: [u32; 16] = [
     0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0,
@@ -440,7 +384,6 @@ const MPEG1_SAMPLE_RATES: [u32; 4] = [44_100, 48_000, 32_000, 0];
 
 fn inspect_mpeg_audio(header: &[u8]) -> MediaMetadata {
     let start = if header.starts_with(b"ID3") {
-        // ID3v2 stores its size as four sync-safe bytes.
         match header.get(6..10) {
             Some(size) => {
                 10 + (((u32::from(size[0]) & 0x7f) << 21)
@@ -469,8 +412,6 @@ fn inspect_mpeg_audio(header: &[u8]) -> MediaMetadata {
 
     MediaMetadata {
         container: MediaContainer::Mpeg,
-        // A constant-bitrate duration needs the total byte length, which the
-        // caller has but this parser is not given.
         duration_ms: None,
         video: None,
         audio: Some(AudioTrackMetadata {
@@ -520,7 +461,6 @@ mod tests {
 
     #[test]
     fn an_mp4_header_yields_duration_and_dimensions() {
-        // mvhd v0: version+flags, ctime, mtime, timescale, duration.
         let mut mvhd = vec![0u8; 20];
         mvhd[12..16].copy_from_slice(&1_000u32.to_be_bytes());
         mvhd[16..20].copy_from_slice(&5_500u32.to_be_bytes());
@@ -607,7 +547,6 @@ mod tests {
         file.extend_from_slice(&[0x00, 0x00, 0x00, 0x22]);
 
         let mut info = vec![0u8; 18];
-        // 44100 Hz across 20 bits, 2 channels, 88200 total samples.
         info[10] = 0x0a;
         info[11] = 0xc4;
         info[12] = 0x42;
@@ -644,13 +583,11 @@ mod tests {
         assert_eq!(audio.codec.as_deref(), Some("opus"));
         assert_eq!(audio.channels, Some(2));
         assert_eq!(audio.sample_rate_hz, Some(48_000));
-        // Ogg duration lives in the final page, not the header.
         assert!(metadata.header_incomplete);
     }
 
     #[test]
     fn an_mp3_frame_yields_rate_and_channel_mode() {
-        // MPEG1 Layer3, 128 kbps, 44.1 kHz, joint stereo.
         let file = [0xff, 0xfb, 0x90, 0x44, 0x00, 0x00];
         let metadata = inspect_media_metadata(&file);
         let audio = metadata.audio.expect("audio track");
@@ -687,13 +624,11 @@ mod tests {
             let _ = inspect_media_metadata(&truncated);
         }
 
-        // A box claiming a huge size must not read past the buffer.
         let mut hostile = u32::MAX.to_be_bytes().to_vec();
         hostile.extend_from_slice(b"ftyp");
         hostile.extend_from_slice(&[0u8; 8]);
         let _ = inspect_media_metadata(&hostile);
 
-        // A zero-size box must terminate rather than loop.
         let mut zero = 0u32.to_be_bytes().to_vec();
         zero.extend_from_slice(b"ftypqt  ");
         let _ = inspect_media_metadata(&zero);

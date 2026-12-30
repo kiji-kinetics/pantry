@@ -13,17 +13,11 @@ import {
 } from "@kiji-kinetics/costs-sheet-crdt/protocol";
 import { closeSocket } from "./hibernatable-socket-support";
 
-/**
- * One member's hibernatable WebSocket replica on an Organisation's shared
- * Costs & margins workbook (`@kiji-kinetics/costs-sheet-crdt`).
- */
 export class CostsSheetRoomClient {
   readonly doc = CostsSheetDoc.create();
   readonly failures: string[] = [];
   participants: readonly CostsSheetParticipant[] = [];
-  /** The `changed` frames: Kitchen saved a cost outside the sheet. */
   changes = 0;
-  /** The kind of each frame that came, also of a frame that does not parse. */
   readonly kinds: string[] = [];
   sessionId: string | null = null;
   private readonly receive = this.onMessage.bind(this);
@@ -113,7 +107,6 @@ export class CostsSheetRoomClient {
     );
   }
 
-  /** A pointer, with the key of the cell under it when the page names one. */
   sendPointer(
     position: CollaborationPointerPosition | null,
     anchor?: string,

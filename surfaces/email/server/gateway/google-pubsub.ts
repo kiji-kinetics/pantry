@@ -2,15 +2,6 @@ import { paddedStandardBase64 } from "@kiji-kinetics/kernel/lenient-base64";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { decodeBase64, isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
-/**
- * Google Cloud Pub/Sub push authentication. Push requests carry a
- * Google-signed OIDC token; unlike the server-side token-endpoint exchange,
- * this JWT arrives over an untrusted channel, so the gateway verifies the
- * RS256 signature against Google's JWKS and requires the configured audience
- * and the expected push service-account identity. Audience and identity are
- * deployment configuration, never Vault secrets.
- */
-
 const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const GOOGLE_ISSUERS = new Set([
   "https://accounts.google.com",
@@ -179,7 +170,6 @@ function normalizeHistoryId(value: string | number): string {
   return typeof value === "number" ? String(value) : value;
 }
 
-/** Pub/Sub message data is padded standard base64; token segments are not. */
 function decodeJson(segment: string): unknown {
   const bytes = decodeBase64(paddedStandardBase64(segment));
   return bytes === null

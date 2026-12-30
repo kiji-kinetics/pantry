@@ -1,12 +1,3 @@
-// A new café's storefront sells on the checkout profile that the storefront
-// template installed. The café has no payment account yet, so the template's
-// binding charges nothing: Aki's payment session is refused, as on
-// shop.purin.io on 25 November 2026. The café connects Square and links its
-// front location. The storefront then sells on the Square location, with no
-// staff step, and Ben's payment session opens Square's card form. Aki's
-// checkout keeps the profile that it was quoted under, so it stays refused.
-// Square is a fake that only answers. Set TEMPLATE_PAYMENT_ARTIFACT_DIR to
-// keep the evidence; it repeats byte for byte.
 import { expect, it } from "vitest";
 import {
   paymentPolicyBindingId,
@@ -44,7 +35,6 @@ it(
     });
     const evidence: Evidence = { merchantId };
     try {
-      // 1. Before any account: the template's binding cannot charge.
       await new StaffDesk(backend.admin, "template").createTea();
       const before = await activeProfile(backend);
       expect(before.publishedBy).toBe("system_storefront_template");
@@ -58,10 +48,8 @@ it(
       });
       evidence.beforeAccount = { profile: before, akiPayment: refused };
 
-      // 2. The café connects Square and links the front location.
       await linkSquare(backend);
 
-      // 3. The storefront now sells on the Square location; Ben pays there.
       const after = await activeProfile(backend);
       expect(after).toMatchObject({
         publishedBy: "system_storefront_template",
@@ -81,11 +69,9 @@ it(
         },
       });
 
-      // 4. Aki's checkout was quoted under the old profile: still refused.
       const akiAgain = await paymentSession(backend, aki, akiQuote, "aki");
       expect(akiAgain).toEqual(refused);
 
-      // 5. A second link of the same location moves nothing.
       await call(backend, "PUT", "payment-accounts/square", {
         paymentProviderBindingId: SQUARE_BINDING,
         locationId: LOCATION,
@@ -139,7 +125,6 @@ async function activeProfile(backend: Backend) {
   };
   return {
     checkoutProfileId: body.profile.checkoutProfileId,
-    // The binding that takes a card.
     paymentProviderBindingId: paymentPolicyBindingId(
       body.profile.configuration.paymentPolicy,
       "card",
@@ -207,7 +192,6 @@ async function call(
   return { status: response.status, body: await response.json() };
 }
 
-/** Square's OAuth, token status, seller and one location that takes cards. */
 const squareFetch: typeof fetch = async (input) => {
   const path = new URL(input instanceof Request ? input.url : String(input))
     .pathname;

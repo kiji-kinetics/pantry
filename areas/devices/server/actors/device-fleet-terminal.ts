@@ -171,10 +171,6 @@ export function recordTerminalResult(
   return readTerminalCollection(sql, gatewayId, message.sourceKey);
 }
 
-/**
- * Locks any in-flight collection on a disconnected gateway into
- * `result_unknown` so no new sale can re-charge the terminal before inquiry.
- */
 export function markGatewayCollectionsUnknown(
   sql: SqlStorage,
   gatewayId: string,

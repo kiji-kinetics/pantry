@@ -24,13 +24,11 @@ import { readStaffRosterWeek } from "../data/staff-roster";
 const PEOPLE = 200;
 const SHIFTS_OF_DAY = 200;
 
-/** `HH:MM` on the shop's clock. */
 const SPAN = {
   starts: writtenText("pantry", 5),
   ends: writtenText("pantry", 5),
 };
 
-/** Who works in one week, as the Hours & roster page shows it (Plan 102). */
 export const rosterRead = defineRead({
   id: "roster.read",
   title: { en: "Staff roster", ja: "シフト表" },
@@ -55,7 +53,6 @@ export const rosterRead = defineRead({
   ),
   subject: () => ({ type: "staff_roster", id: null }),
   view: Type.Object({
-    /** False until a person saves the shop hours: then no date has a gap. */
     hoursSet: Type.Boolean(),
     timeZone: orNull(writtenText("pantry", 64)),
     weekStart: ISO_DAY,
@@ -66,7 +63,6 @@ export const rosterRead = defineRead({
         name: writtenText("member", 60),
         role: writtenText("member", 60),
         archived: Type.Boolean(),
-        /** The hours of the person's shifts in the week. */
         hours: Type.Number(),
       }),
       PEOPLE,
@@ -85,7 +81,6 @@ export const rosterRead = defineRead({
           }),
           SHIFTS_OF_DAY,
         ),
-        /** The times when the shop is open and nobody works. */
         gaps: Type.Array(Type.Object(SPAN), { maxItems: SHIFTS_OF_DAY }),
       }),
       { maxItems: 7 },
@@ -115,7 +110,6 @@ export const rosterRead = defineRead({
         hoursSet: hours !== null,
         timeZone: hours?.timeZone ?? null,
         weekStart: view.weekStart,
-        // An archived person shows only with a shift in the week, as on the page.
         people: view.people
           .filter(
             ({ archived, personId }) =>

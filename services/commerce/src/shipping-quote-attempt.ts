@@ -462,13 +462,11 @@ function shippingQuoteInputDigest(request: ShippingQuoteRequest): string {
     JSON.stringify({
       shippingQuoteId: request.shippingQuoteId,
       packageId: request.packageId,
-      // The route kind, as the field was named before regional extensions.
       route: request.routeBinding.kind,
       routeBinding: request.routeBinding,
       serviceCode: request.serviceCode,
       taxCalculation: request.taxCalculation,
       lines: request.lines,
-      // Absent without free shipping, so an earlier digest stays the same.
       waiveShipping: request.waiveShipping,
       addressAuthority: {
         kind: request.addressAuthority.kind,

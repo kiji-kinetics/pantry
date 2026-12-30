@@ -6,10 +6,6 @@ import {
 } from "./handlers";
 import type { DeviceToolServices } from "./services";
 
-/**
- * What Devices gives to one turn: the services of the two device reads. Each
- * change of a device is an operation (`../../operations/`).
- */
 export function deviceToolServices(turn: ToolTurnContext): DeviceToolServices {
   const tool = withToolContext(turn);
   return {

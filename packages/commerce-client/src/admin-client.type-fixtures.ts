@@ -1,6 +1,3 @@
-// Plan 78 step 2: each wire schema type equals the client type that its
-// hand-written reader returns, for the types that commerce-resources.ts and
-// mutations.ts still declare.
 import type * as Admin from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import type * as Resources from "@kiji-kinetics/commerce-contracts/records/api-common";
 import type * as ClientResources from "./commerce-resources.ts";

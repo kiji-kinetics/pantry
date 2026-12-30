@@ -12,15 +12,9 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ChatRefusal =
   | Readonly<{ kind: "not_found" }>
-  /** A source of the history is closed to this person, or cannot be read. */
   | Variant<Awaited<ReturnType<typeof checkConversationDisclosure>>, "rejected">
-  /** The chat inherits a history that this person may not read now. */
   | Readonly<{ kind: "inherited_history" }>;
 
-/**
- * Why this person may not open a chat now. Null: they may open it. The page,
- * the live stream and the read of an agent ask the same question.
- */
 export async function chatRefusal(
   env: Env,
   reader: Pick<MemberReader, "executionScope" | "membership">,

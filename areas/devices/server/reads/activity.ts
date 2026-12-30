@@ -23,10 +23,8 @@ import { DEVICE_ID } from "./alarms";
 
 const EVENTS = 40;
 const MEASURES = 8;
-/** The window is cut into this many equal parts for the measures. */
 const PARTS = 12;
 
-/** What one gateway or device did in a window, as its page shows it to staff. */
 export const deviceActivityRead = defineRead({
   id: "device_activity.read",
   title: { en: "Activity of one device", ja: "機器の動き" },
@@ -47,7 +45,6 @@ export const deviceActivityRead = defineRead({
     window: COVERED_WINDOW,
     kind: oneOf(["gateway", "device"]),
     name: writtenText("outside", 120),
-    /** The gateway that reports it, or its own id. */
     gatewayId: RECORD_ID,
     changes: Type.Object(
       boundedList(

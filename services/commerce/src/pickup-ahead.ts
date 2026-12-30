@@ -1,7 +1,3 @@
-// Order ahead (Plan 104): the pickup times that a buyer can choose. The
-// policy is beside the storefront record, so a change does not end the
-// sessions of the buyers who are in the shop. The serving hours of the
-// shop's menus are its pickup hours, and they give the shop its clock.
 import type { Menu, Storefront } from "@kiji-kinetics/commerce-contracts";
 import {
   COMMERCE_PICKUP_AHEAD_DEFAULT,
@@ -80,7 +76,6 @@ export function setPickupAhead(
     : { schemaVersion, outcome: "set", pickupAhead: change.stored };
 }
 
-/** The serving hours of the storefront's menus: the pickup hours of the shop. */
 function pickupSchedules(
   storefront: PickupStorefront,
   menus: readonly Menu[],
@@ -104,7 +99,6 @@ function pickupSchedules(
   return schedules;
 }
 
-/** Whether a storefront with this policy keeps a menu that serves later. */
 export function pickupAheadIsOn(
   database: CommerceDatabase,
   merchantId: string,
@@ -118,7 +112,6 @@ export function pickupAheadIsOn(
 type OpenPolicy = Readonly<{
   policy: CommercePickupAheadPolicyV1;
   schedules: readonly MenuSchedule[];
-  /** The clock of the shop: the time zone of its first serving hours. */
   timeZone: string;
 }>;
 
@@ -143,7 +136,6 @@ function openPolicy(
   return { policy, schedules, timeZone: first.timeZone };
 }
 
-/** The days that the policy offers: the start of each, on the shop's clock. */
 function offeredDays(open: OpenPolicy, now: number): readonly number[] {
   const days = [localDayStart(now, open.timeZone)];
   for (let day = 1; day <= open.policy.daysAhead; day += 1) {
@@ -151,7 +143,6 @@ function offeredDays(open: OpenPolicy, now: number): readonly number[] {
     if (before === undefined) break;
     days.push(nextLocalMidnight(before, open.timeZone));
   }
-  // The orders for tomorrow close at the cut-off time of today.
   const today = days[0];
   if (
     open.policy.cutoff !== null &&
@@ -162,11 +153,9 @@ function offeredDays(open: OpenPolicy, now: number): readonly number[] {
   return days;
 }
 
-/** The start of each slot of one day, in order and with no repeat. */
 function daySlots(open: OpenPolicy, dayStart: number): readonly number[] {
   const starts = new Set<number>();
   for (const schedule of open.schedules) {
-    // A menu on another clock keeps its own times.
     const ownDay = localDayStart(dayStart + HALF_DAY, schedule.timeZone);
     for (const hours of menuScheduleSlotsOn(schedule, ownDay + HALF_DAY)) {
       for (
@@ -180,7 +169,6 @@ function daySlots(open: OpenPolicy, dayStart: number): readonly number[] {
   return [...starts].sort((first, second) => first - second);
 }
 
-/** The chosen times of the open pickup orders of the merchant. */
 function chosenPickupTimes(
   database: CommerceDatabase,
   merchantId: string,
@@ -217,7 +205,6 @@ function slotIsFull(
   );
 }
 
-/** The pickup times that the order page offers now. */
 export function readPickupTimes(
   database: CommerceDatabase,
   merchantId: string,
@@ -238,7 +225,6 @@ export function readPickupTimes(
   const earliest =
     instant + storefront.fulfillment.readyLeadTimeSeconds * 1_000;
   const chosen = chosenPickupTimes(database, merchantId);
-  // A slot when the shop is closed, such as a holiday, is not offered (Plan 102).
   const hours = shopHoursOf(database, merchantId, now);
   const days: CommercePickupTimesV1["days"][number][] = [];
   for (const dayStart of offeredDays(open, instant)) {
@@ -266,11 +252,6 @@ export function readPickupTimes(
   };
 }
 
-/**
- * Whether the shop takes an order for the chosen time. `unruled`: the policy
- * is off, and the lead time of the storefront is the only rule, as before
- * Plan 104. The caller checks the lead time in both cases.
- */
 export function chosenPickupVerdict(
   database: CommerceDatabase,
   merchantId: string,
@@ -288,7 +269,6 @@ export function chosenPickupVerdict(
   if (!offeredDays(open, instant).includes(day)) return "checkout.pickupAt";
   if (!open.schedules.some((schedule) => menuScheduleIsOpen(schedule, chosen)))
     return "checkout.pickupAt";
-  // The slot that holds the chosen time: the last start at or before it.
   const slotStart = daySlots(open, day)
     .filter((slot) => slot <= chosen)
     .at(-1);

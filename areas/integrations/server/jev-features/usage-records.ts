@@ -22,23 +22,9 @@ import {
 } from "./paid-use";
 import { type TypeSafePurpose } from "@kiji-kinetics/agent/typesafe/usage-store";
 
-/**
- * Plan 88 section 3: each closed UTC hour of Jev use on Pantry's key becomes one
- * record for each feature. The Organisation Actor seals the hour from the
- * TypeSafe ledger. The record is the Organisation's own record of use.
- *
- * Plan 95 step 6: a paid hour (a feature-hour with a paid hold) with tokens
- * above the free use of its month is `pending`. The Actor sends one Stripe
- * meter event for it, with those tokens only, and the record is then
- * `recorded`. The identifier of the event is fixed for each feature and
- * hour, so a repeated send charges nothing more. Every other hour is
- * `not_billed`.
- */
 const HOUR_MS = 60 * 60 * 1_000;
-/** A call settles within its 10 s timeout; an hour closes 5 minutes after it ends. */
 const SEAL_GRACE_MS = 5 * 60 * 1_000;
 
-/** Stripe takes a meter event of the last 35 days; an older hour is refused. */
 const METER_EVENT_MAX_AGE_MS = 34 * 24 * HOUR_MS;
 const MAX_RETRY_MS = HOUR_MS;
 
@@ -56,7 +42,6 @@ function featureOfPurpose(purpose: string): JevPaidFeature | undefined {
     : undefined;
 }
 
-/** Called inside the owning Actor's synchronous schema transaction. */
 export function createJevUsageRecordSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS jev_usage_hour (
     organisation_id TEXT NOT NULL,
@@ -77,10 +62,6 @@ export function createJevUsageRecordSchema(sql: SqlStorage): void {
   )`);
 }
 
-/**
- * Seals every closed hour after the cursor. Runs in one synchronous
- * transaction, so no hour is sealed twice.
- */
 export function sealJevUsageHours(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -106,8 +87,6 @@ export function sealJevUsageHours(
   for (const group of groups) {
     const feature = featureOfPurpose(group.purpose);
     if (feature === undefined) continue;
-    // A paid hour waits for its meter event. The tokens above the free use
-    // are counted at the delivery, when each record of the month is sealed.
     const paid =
       group.input_tokens > 0 &&
       readJevPaidHold(sql, organisationId, feature, group.hour_start);
@@ -121,7 +100,6 @@ export function sealJevUsageHours(
       group.hour_start,
       group.input_tokens,
       group.evaluations,
-      // The digest names the exact calls of the hour.
       canonicalJson({
         feature,
         hourStart: group.hour_start,
@@ -137,8 +115,6 @@ export function sealJevUsageHours(
       now,
     );
   }
-  // Closed hours with no call need no cursor move: the next seal reads the
-  // same empty hours again. So an idle Organisation writes nothing here.
   if (groups.length === 0) return;
   sql.exec(
     `INSERT INTO jev_usage_cursor (organisation_id, sealed_before) VALUES (?, ?)
@@ -148,10 +124,6 @@ export function sealJevUsageHours(
   );
 }
 
-/**
- * The alarm step of the Organisation actor: the next closed hour of Jev use
- * to seal for the Organisation of the Actor, or null.
- */
 export function jevUsageDueAt(sql: SqlStorage): number | null {
   const row = sql
     .exec<{ organisation_id: string }>(
@@ -170,11 +142,6 @@ type PendingHour = Readonly<{
   attempts: number;
 }>;
 
-/**
- * Sends the paid hours that are due to the Stripe meter of Pantry's own
- * Stripe account: one event for each hour, with the tokens above the free
- * use of the month. An hour inside the free use is `not_billed`.
- */
 export async function deliverJevUsageHours(
   input: Readonly<{
     sql: SqlStorage;
@@ -244,10 +211,6 @@ export async function deliverJevUsageHours(
   }
 }
 
-/**
- * The event id of the record of one feature-hour. It is the identifier of the
- * Stripe meter event, so Stripe keeps one event for each record.
- */
 async function jevUsageEventId(
   organisationId: OrganisationId,
   feature: JevPaidFeature,
@@ -263,12 +226,6 @@ async function jevUsageEventId(
   )}`;
 }
 
-/**
- * The tokens of one paid record above the free use of its UTC month. The
- * records of a month count in the order of their hour. Inside one hour, the
- * records with no paid hold count first, so that the free use goes to them
- * and the paid records of the hour carry what is above it.
- */
 function paidTokensOfHour(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -332,10 +289,6 @@ function retry(
   );
 }
 
-/**
- * When the alarm must run next for the Jev usage records: to seal a closed
- * hour, or to send a paid hour that is due. Null when there is no such work.
- */
 function nextJevUsageAt(
   sql: SqlStorage,
   organisationId: OrganisationId,

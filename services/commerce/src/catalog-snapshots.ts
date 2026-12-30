@@ -1,14 +1,3 @@
-// Storefront reads at the Worker (Plan 76 phase 7). A buyer's catalog read
-// does not depend on the buyer: the session token only allows it, and a guest
-// session is a signed token made from the storefront's revision and checkout
-// profile. The Worker keeps the merchant object's snapshot of these in the
-// Cache API for a few seconds, issues guest sessions and checks sessions
-// itself, so these requests do not queue on the merchant object behind
-// checkouts. A snapshot can show an item as available for those seconds after
-// it sold out; the checkout still refuses it, so a snapshot can never
-// oversell. A request that the snapshot cannot answer, such as a signed-in
-// customer's session or a token for another storefront revision, goes to the
-// merchant object, which decides as before.
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseCreateBuyerSessionCommand,
@@ -18,10 +7,6 @@ import {
 import { BuyerSessionAuthority } from "./buyer-session.ts";
 import { catalogSearchRequest, searchCatalog } from "./catalog-search.ts";
 
-/**
- * How long a catalog snapshot serves reads. A shop screen shows a sold-out
- * item within this time plus its own read (Plan 40B: 5 seconds in all).
- */
 export const CATALOG_SNAPSHOT_SECONDS = 2;
 
 const FETCHED_AT_HEADER = "x-commerce-snapshot-fetched-at";
@@ -44,7 +29,6 @@ type SnapshotOptions = Readonly<{
   merchantObject: { fetch: (request: Request) => Promise<Response> };
 }>;
 
-/** A guest session from the snapshot; any other session from the object. */
 export async function createSessionThroughSnapshot(
   request: Request,
   route: Readonly<{ merchantId: string; storefrontId: string }>,
@@ -75,8 +59,6 @@ export async function createSessionThroughSnapshot(
   const profile = stored?.snapshot.checkoutProfile;
   if (stored === undefined || profile === null || profile === undefined)
     return forward();
-  // Issued at the snapshot's own time: the merchant object's clock is never
-  // earlier, so it never sees a session issued in its future.
   const issued = new BuyerSessionAuthority({
     secret: options.sessionSecret,
     now: () => stored.snapshot.builtAt,
@@ -147,8 +129,6 @@ export async function readCatalogThroughSnapshot(
   });
 }
 
-// The object's clock as it built the snapshot, moved on by the time since:
-// the real time in production, the fixed time of a test Worker.
 function snapshotNow(
   stored: Readonly<{ snapshot: CatalogSnapshot; fetchedAt: number }>,
 ): string {
@@ -167,7 +147,6 @@ async function cachedSnapshot(
 ): Promise<
   Readonly<{ snapshot: CatalogSnapshot; fetchedAt: number }> | undefined
 > {
-  // Cloudflare's default cache; a Node test has none, and reads every time.
   const cache =
     typeof caches === "undefined"
       ? undefined

@@ -1,39 +1,3 @@
-// Refactor 16, step 4: a cached physics result equals a fresh one.
-//
-//   node --expose-gc scripts/production-simulation/verify-physics-result-cache.mjs NEW_OUTPUT_DIRECTORY
-//     [--scenario two-cell|orders-24] [--runtime BUNDLE_DIRECTORY]
-//
-// Each run goes through the production engine of the current source and the
-// Wasm build of the runtime bundle, as the Portal worker runs it. The cache is
-// cachedTransport (packages/production-simulation/src/native/result-cache.ts)
-// over a memory level and a directory level.
-//
-//  1. S fresh: the scenario with no cache. This is the reference.
-//  2. S cold: the same scenario with an empty cache. It computes every call
-//     and stores each result.
-//  3. S warm: again with the cache. Every result must come from the cache,
-//     and the run must equal run 1: the results, the event history, the
-//     final world, every recorded sample, contact and event by step, and the
-//     bytes of each operation recording.
-//  4. S' fresh: one late input changes. The last order arrives 30 s after
-//     the time its first task started in run 1, so its work starts later.
-//  5. S' warm: the edited scenario with the cache of runs 2 and 3. It must
-//     equal run 4. Each operation that ends before that start time comes
-//     from the cache; only operations that end after it are computed.
-//  6. S‴ fresh and S‴ warm: the last order arrives in the middle of an
-//     operation of an earlier order. Its arrival cuts that operation's
-//     segment at another step, so the cache restores a cell inside an
-//     operation. The run must equal its fresh run.
-//  7. S'' fresh and S'' warm: the first order arrives later, so the first
-//     operation starts from another cell state. No operation may come from the
-//     cache, and the run must equal its fresh run.
-//  8. S disk: a new memory level over the directory level that runs 2–5
-//     wrote, as a new process opens it. Every result comes from the disk,
-//     and the run equals run 1.
-//
-// "Run draft" in the Portal runs the applied scenario and the draft from
-// zero. Without the cache it costs runs 1 + 4; with the cache it costs runs
-// 2 + 5. The report writes both.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -82,7 +46,6 @@ const E = await import(
 const MEMORY_BYTES = 1024 * 1024 * 1024;
 const DISK_BYTES = 8 * 1024 * 1024 * 1024;
 
-/** The last order arrives at `time` (microseconds) instead. */
 function moveLastOrder(scenario, time) {
   const edited = structuredClone(scenario);
   const source = edited.arrivals.at(-1);
@@ -113,7 +76,6 @@ function moveLastOrder(scenario, time) {
   return edited;
 }
 
-/** The time of the last arrival the scenario declares. */
 function lastArrival(scenario) {
   let time = 0;
   for (const source of scenario.arrivals)
@@ -128,7 +90,6 @@ function lastArrival(scenario) {
   return time;
 }
 
-/** When the last order to arrive started its first task. */
 function lastOrderStart(events) {
   let instance = null;
   for (const event of events)
@@ -141,7 +102,6 @@ function lastOrderStart(events) {
   return { instance, start };
 }
 
-/** Every order arrives `delay` microseconds later. */
 function delayEveryOrder(scenario, delay) {
   const edited = structuredClone(scenario);
   for (const source of edited.arrivals)
@@ -157,7 +117,6 @@ const codec = {
   encode: encoder.encode.bind(encoder),
   decode: decoder.decode.bind(decoder),
 };
-// One Wasm module for the whole journey, as one Portal worker keeps one.
 const module = await runtimeModule(runtime);
 const text = E.wasmTextTransport(module, codec);
 const plain = E.parsedTransport(text);
@@ -217,7 +176,6 @@ async function run(label, scenario, transport) {
   return runs[label];
 }
 
-/** The logical times of the events of each attempt, by controller identity. */
 function attemptTimes(events) {
   const times = new Map();
   for (const event of events) {
@@ -281,7 +239,6 @@ const early = {
   scenario: delayEveryOrder(base.scenario, 5_000_000),
 };
 
-// 1–3: the same scenario, fresh, cold and warm.
 const fresh = await run("S fresh", base, plain);
 const change = lastOrderStart(histories["S fresh"].events);
 const edited = {
@@ -311,10 +268,6 @@ check("A cached run equals a fresh run, sample for sample", {
   operationRecordings: warm.segments.count,
 });
 
-/**
- * Runs an edited scenario fresh and with the cache, and checks that they are
- * equal and that each operation that ended before `change` was reused.
- */
 async function verifyEdit(label, scenario, change) {
   const editedFresh = await run(`${label} fresh`, scenario, plain);
   assert.notEqual(
@@ -342,7 +295,6 @@ async function verifyEdit(label, scenario, change) {
   return { editedFresh, editedWarm };
 }
 
-// 4–5: one late input changes.
 const { editedFresh, editedWarm } = await verifyEdit(
   "S'",
   edited,
@@ -361,7 +313,6 @@ check(
   },
 );
 
-// 6: the arrival cuts an operation in progress.
 const last = lastArrival(base.scenario);
 const spans = [...histories["S fresh"].attempts.values()]
   .filter((span) => span.first > last && span.last - span.first > 2_000_000)
@@ -386,7 +337,6 @@ check("A restore inside an operation gives the fresh result", {
   restoresInOperation: cut.editedWarm.cache.restoresInOperation,
 });
 
-// 7: another start state must miss.
 const earlyFresh = await run("S'' fresh", early, plain);
 const earlyWarm = await run("S'' warm", early, cached);
 assertSame("S'' warm", earlyWarm, earlyFresh);
@@ -401,7 +351,6 @@ check("An operation from another start state misses", {
   misses: earlyWarm.cache.misses,
 });
 
-// 8: the directory level alone, as a new process opens it.
 await disk.flush();
 memory = E.memoryResultStore(MEMORY_BYTES);
 disk = await E.packedResultStore(

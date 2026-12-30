@@ -40,7 +40,6 @@ function categoryMap(field: TSchema) {
 const CategorySecondsSchema = categoryMap(NonNegativeFiniteSchema);
 const CategoryUnitsSchema = categoryMap(NaturalSchema);
 
-// Open objects on outer history structures for compatibility with retained views.
 const CapacityIntervalSchema = Type.Refine(
   Type.Object({
     start: NaturalSchema,
@@ -88,7 +87,6 @@ type DecodedAvailable = Readonly<{
   waits: readonly WaitInterval[];
 }>;
 
-/** Older retained hosts omit this observation. Decode that absence only here. */
 export function readSchedulingHistory(raw: unknown): SchedulingHistoryView {
   if (raw === undefined) return { kind: "unavailable" };
   requireValue(isRecord(raw));

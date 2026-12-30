@@ -1,4 +1,3 @@
-/** Screen pixels, measured from the plan viewport's top-left corner. */
 export type PlanPoint = Readonly<{ x: number; y: number }>;
 export type PlanSize = Readonly<{ width: number; height: number }>;
 export type PlanInsets = Readonly<{
@@ -7,22 +6,16 @@ export type PlanInsets = Readonly<{
   bottom: number;
   left: number;
 }>;
-/** An axis-aligned floor area in world metres. */
 export type PlanRect = Readonly<{
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
 }>;
-/**
- * One uniform scale in pixels per metre and the floor point at the viewport
- * centre. A single scale keeps every footprint in true proportion.
- */
 export type PlanView = Readonly<{ scale: number; x: number; z: number }>;
 
 const scaleSteps = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20] as const;
 
-/** Centers `rect` in the viewport area left after `insets`. */
 export function fitView(
   rect: PlanRect,
   size: PlanSize,
@@ -68,7 +61,6 @@ export function toFloor(
   };
 }
 
-/** Scales about `point`, which keeps the same floor position under it. */
 export function zoomAt(
   view: PlanView,
   size: PlanSize,
@@ -85,7 +77,6 @@ export function zoomAt(
   };
 }
 
-/** Moves the drawing with the pointer by `dx`, `dy` screen pixels. */
 export function panView(view: PlanView, dx: number, dy: number): PlanView {
   return {
     scale: view.scale,
@@ -94,18 +85,15 @@ export function panView(view: PlanView, dx: number, dy: number): PlanView {
   };
 }
 
-/** SVG transform that maps world metres (x, z) into viewport pixels. */
 export function viewTransform(view: PlanView, size: PlanSize): string {
   const origin = toScreen(view, size, 0, 0);
   return `translate(${origin.x} ${origin.y}) scale(${view.scale})`;
 }
 
-/** Plan dimensions drop trailing zeros: 11 m, 0.5 m. */
 export function metres(value: number): string {
   return `${Number(value.toFixed(2))} m`;
 }
 
-/** The longest round length in metres that fits within `maxPixels`. */
 export function scaleBarLength(scale: number, maxPixels = 96): number {
   let length: number = scaleSteps[0];
   for (const step of scaleSteps) if (step * scale <= maxPixels) length = step;

@@ -1,7 +1,3 @@
-// The gift of an order (Plan 190 phase 2): a card message and a noshi (のし,
-// the paper band of a Japanese gift). The engine owns the rule for the text
-// (`normalizeOrderGift`). This file shows the fields, counts as that rule
-// counts, and names the gift in a checkout command.
 import React from "react";
 import {
   GIFT_MESSAGE_MAX_CHARACTERS,
@@ -26,10 +22,8 @@ import { refusedField } from "./checkout-errors.ts";
 import { CheckoutSection } from "./checkout-page.tsx";
 import type { BuyerFulfillment, GiftDraft } from "./storefront-types.ts";
 
-/** A gift with wrapping only: what a buyer starts from. */
 const WRAPPED: GiftDraft = { message: "", noshi: null };
 
-/** The offers from the least to the most. */
 const GIFT_OFFERS: readonly GiftOption[] = [
   "off",
   "message",
@@ -40,10 +34,6 @@ export function smallerOffer(left: GiftOption, right: GiftOption): GiftOption {
   return GIFT_OFFERS.indexOf(left) <= GIFT_OFFERS.indexOf(right) ? left : right;
 }
 
-/**
- * The buyer's gift within what the shop offers: no gift when it offers none,
- * and no noshi when it offers the card only.
- */
 export function offeredGift(
   offer: GiftOption,
   draft: GiftDraft | undefined,
@@ -52,7 +42,6 @@ export function offeredGift(
   return shopTakesGift(offer, draft) ? draft : { ...draft, noshi: null };
 }
 
-/** The most that a shop takes after it refused this gift. */
 export function offerAfterRefusal(refused: GiftDraft): GiftOption {
   return refused.noshi === null ? "off" : "message";
 }
@@ -71,22 +60,16 @@ function draftOf({ message, noshi }: OrderGift): GiftDraft {
   };
 }
 
-/** A gift that the browser kept, if it is one that the engine would take. */
 export function restoredGift(stored: unknown): GiftDraft | undefined {
   const gift = normalizeOrderGift(stored);
   return gift.ok ? draftOf(gift.value) : undefined;
 }
 
-/** The gift as the engine stores it; undefined: no gift, or a refused text. */
 export function orderGift(draft: GiftDraft | undefined): OrderGift | undefined {
   const gift = draft === undefined ? undefined : normalizeOrderGift(draft);
   return gift?.ok === true ? gift.value : undefined;
 }
 
-/**
- * `orderDetails` of a new checkout: the gift, or nothing for an order that is
- * no gift. The form stops a text that breaks a rule before any step.
- */
 export function giftOfNewCheckout(
   draft: GiftDraft | undefined,
 ): Readonly<{ orderDetails?: OrderDetails }> {
@@ -94,11 +77,6 @@ export function giftOfNewCheckout(
   return gift === undefined ? {} : { orderDetails: { gift } };
 }
 
-/**
- * `orderDetails` of a refresh. A page whose design offers no gift names
- * nothing, as before gifts existed. Any other page names the gift, or null
- * for an order that is no gift, so that the quote follows the form.
- */
 export function giftOfRefresh(
   design: GiftOption,
   draft: GiftDraft | undefined,
@@ -108,7 +86,6 @@ export function giftOfRefresh(
   return giftOfNewCheckout(draft);
 }
 
-/** A gift for the preview of the checkout builder, where nobody can type. */
 export function sampleGift(language: Language): GiftDraft {
   return language === "ja"
     ? {
@@ -121,7 +98,6 @@ export function sampleGift(language: Language): GiftDraft {
       };
 }
 
-/** Puts each value in its `{name}` place. A value is text, not a pattern. */
 function filled(
   template: string,
   values: Readonly<Record<string, string | number>>,
@@ -131,13 +107,11 @@ function filled(
   );
 }
 
-/** The words stay in Japanese; the English page adds what they mean (D4). */
 function noshiWords(omotegaki: NoshiOmotegaki, language: Language): string {
   const { ja, en } = NOSHI_WORDS[omotegaki];
   return language === "ja" ? ja : `${ja} (${en})`;
 }
 
-/** The first rule that a text of this gift breaks; undefined: none. */
 function giftProblem(gift: GiftDraft): OrderGiftProblem | undefined {
   const checked = normalizeOrderGift(gift);
   return checked.ok ? undefined : checked.error;
@@ -158,37 +132,26 @@ function problemText(copy: GiftCopy, problem: OrderGiftProblem): string {
   }
 }
 
-/**
- * The count is said aloud only near the limit, not at each key: in the last
- * tenth of the text, or its last five characters.
- */
 function isNearLimit(left: number, limit: number): boolean {
   return left <= Math.max(5, limit / 10);
 }
 
-/**
- * One text of the gift with its count. The field is invalid while the text
- * breaks a rule, so the form does not go on and moves the focus here.
- */
 function GiftText(
   props: Readonly<{
     id: string;
     label: string;
     hint: string;
-    /** The count as the buyer reads it, and its numbers. */
     count: string;
     characters: number;
     limit: number;
     problem: OrderGiftProblem | undefined;
     copy: GiftCopy;
-    /** The rows of the field; one: a field of one line. */
     rows: number;
     value: string;
     onChange: (value: string) => void;
   }>,
 ): React.ReactNode {
   const { id, copy } = props;
-  // Below zero: too many.
   const left = props.limit - props.characters;
   const error =
     props.problem === undefined ? undefined : problemText(copy, props.problem);
@@ -254,7 +217,6 @@ function GiftText(
   );
 }
 
-/** The card as the shop prints it: each line of the buyer stays a line. */
 function GiftCard(
   props: Readonly<{ caption: string; text: string }>,
 ): React.ReactNode {
@@ -266,7 +228,6 @@ function GiftCard(
   );
 }
 
-/** The noshi as a drawing: the words above the bow and the name below it. */
 function NoshiPaper(
   props: Readonly<{ label: string; words: string; name: string }>,
 ): React.ReactNode {
@@ -284,14 +245,9 @@ function NoshiPaper(
   );
 }
 
-/**
- * "This is a gift", and under it the card message and, where the shop offers
- * it, the noshi. A parent shows it only where the shop offers a gift.
- */
 export function GiftField(
   props: Readonly<{
     offer: Exclude<GiftOption, "off">;
-    /** Undefined: the order is no gift. */
     gift: GiftDraft | undefined;
     fulfillment: BuyerFulfillment;
     language: Language;
@@ -301,7 +257,6 @@ export function GiftField(
   const { gift, language } = props;
   const copy = GIFT_COPY[language];
   const withNoshi = props.offer === "message_and_noshi";
-  // What the buyer wrote comes back when the box is checked again.
   const [kept, setKept] = React.useState(WRAPPED);
   const toggle = (event: React.ChangeEvent<HTMLInputElement>): void => {
     if (gift !== undefined) setKept(gift);
@@ -350,11 +305,8 @@ function GiftTexts(
   const { gift, language } = props;
   const { noshi } = gift;
   const copy = GIFT_COPY[language];
-  // Each text is checked apart, so that each field shows its own problem.
   const card = { message: gift.message, noshi: null };
   const messageProblem = giftProblem(card);
-  // The card shows the text as the shop prints it. A refused text shows as
-  // typed, so that the buyer sees what to cut.
   const printed =
     messageProblem === undefined
       ? (orderGift(card)?.message ?? "")
@@ -454,7 +406,6 @@ function GiftTexts(
   );
 }
 
-/** The gift of a quote or of an order, as the buyer reads it back. */
 export function GiftDetails(
   props: Readonly<{
     gift: OrderGift;

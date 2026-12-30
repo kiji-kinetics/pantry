@@ -103,10 +103,6 @@ function parseCaseContextCollectionOperation(
   };
 }
 
-/**
- * What the Worker gives to the route: the Inbox check of a selection, and
- * the Portal route of the screen observations of a Case.
- */
 export type CaseContextDiscoveryParts = Readonly<{
   verifySelection: CaseContextSelectionVerification;
   screenObservations: (

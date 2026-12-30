@@ -1,8 +1,3 @@
-// A menu board in one or two languages (Plan 103 D8). The first language
-// sets every text of the board; a second language adds a smaller line under
-// each section title and item name. A text with no current translation in a
-// language shows its source text (D6). The `/tv` player and the board
-// editor's preview both use this, so a person sees what the screen shows.
 import {
   MENU_BOARD_TEXT_PROPS,
   type MenuBoardElement,
@@ -16,30 +11,17 @@ import type {
   MenuBoardReleaseSection,
 } from "@kiji-kinetics/cafe-control-api";
 
-/** One board's content, as `board-view` draws it. */
 export type BoardContent = Readonly<{
   title: string;
   layout: MenuBoardLayout;
-  /** Style tokens (Plan 40B phase 5); absent or empty for the default look. */
   style?: MenuBoardStyle;
   elements: readonly MenuBoardElement[];
   sections: readonly MenuBoardReleaseSection[];
   items: readonly MenuBoardReleaseItem[];
-  /**
-   * Where the shop serves its media library (Plan 40B, the image element),
-   * ending in "/"; absent on a board with no image.
-   */
   mediaBase?: string;
-  /**
-   * The address of single library images, by media ID. It wins over
-   * `mediaBase`: the screenshot of a draft carries its images with it.
-   */
   images?: Readonly<Record<string, string>>;
-  /** Plan 103: the language of the menu's text, when the menu names one. */
   sourceLanguage?: MenuLanguage;
-  /** The language that the texts show in (`localizeBoardContent`). */
   language?: MenuLanguage;
-  /** A second language, as a smaller line under section titles and item names. */
   second?: Readonly<{
     language: MenuLanguage;
     sections: Readonly<Record<string, string>>;
@@ -47,11 +29,6 @@ export type BoardContent = Readonly<{
   }>;
 }>;
 
-/**
- * The content in `languages`: the first one, then an optional second one.
- * Empty languages, or a board whose menu names no source language, keep the
- * content as it is.
- */
 export function localizeBoardContent(
   content: BoardContent,
   languages: readonly MenuLanguage[],
@@ -118,7 +95,6 @@ function itemIn(
   };
 }
 
-/** An element's text props in `language`, each falling back to its source. */
 function elementIn(
   language: MenuLanguage,
   element: MenuBoardElement,
@@ -133,10 +109,6 @@ function elementIn(
   return { ...element, ...changed } as MenuBoardElement;
 }
 
-/**
- * The second line of each record: only where it says something that the
- * first line does not, so a missing translation shows no repeated line.
- */
 function secondTexts<Record_>(
   records: readonly Record_[],
   shown: readonly Record_[],

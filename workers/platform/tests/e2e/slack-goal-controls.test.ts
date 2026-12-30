@@ -177,7 +177,6 @@ class GoalProviders {
         headers: { "retry-after": "1" },
       });
     const raw: unknown = await request.json();
-    // An answer is posted as Markdown, a notice as plain text.
     const text = isRecord(raw) ? (raw.markdown_text ?? raw.text) : undefined;
     if (typeof text !== "string") throw new Error("Invalid Slack reply");
     this.messages.push(text);

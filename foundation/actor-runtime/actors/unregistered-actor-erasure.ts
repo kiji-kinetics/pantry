@@ -12,7 +12,6 @@ export type UnregisteredActorKind =
 type UnregisteredActorErasureError =
   { readonly code: "actor_owner_exists" } | { readonly code: "actor_in_use" };
 
-/** Where an Actor of any class records the Organisation it belongs to. */
 const OWNER_TABLES = [
   "state_object_activation",
   "connector_meta",
@@ -35,11 +34,6 @@ export function isUnregisteredActorKind(
   );
 }
 
-/**
- * Empties an Actor that no registry names, for an operator who holds its
- * object identifier. The Actor refuses while what it holds names an
- * Organisation the directory still has.
- */
 export async function eraseUnregisteredActorState(
   env: Pick<Env, "DB">,
   storage: DurableObjectStorage,

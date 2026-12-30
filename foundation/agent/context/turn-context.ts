@@ -51,12 +51,7 @@ export type PrepareTurnContextError = {
   readonly code: string;
 };
 
-/** A person waits for this turn, so a slow Memory read is left behind. */
 const INTERACTIVE_MEMORY_DEADLINE_MS = 250;
-/**
- * No person waits for this turn: a mail turn or an Eval turn. A reply that
- * lacks an accepted Memory is worse than a reply that comes seconds later.
- */
 export const BACKGROUND_MEMORY_DEADLINE_MS = 5_000;
 
 export async function prepareTurnContext(
@@ -75,28 +70,9 @@ export async function prepareTurnContext(
     readonly now: number;
     readonly tailReader: CaseContextTailReader;
     readonly memoryReader: TurnMemoryReader;
-    /**
-     * The verified recipient this turn's output is bound to. A turn that
-     * names none is offered no Memory bound to a recipient.
-     */
     readonly replyRecipient?: FlowRecipient | null;
-    /**
-     * How long the turn waits for its Memory read. The default is the short
-     * wait of a turn that a person waits for.
-     */
     readonly memoryDeadlineMs?: number;
-    /**
-     * Whether each reader of the turn's destination may receive content
-     * under a label. A Portal chat passes one, because its reply reaches
-     * each reader of the conversation.
-     */
     readonly destinationMayReceive?: TurnDestination;
-    /**
-     * Whether the turn is a step of the requester's own private Case: a
-     * Portal chat, or a one-time read that the person started. Such a turn
-     * with no grant of `context.case.read` reads the tail of its own Case
-     * only: no Memory and no workspace search.
-     */
     readonly ownChatCase?: () => Promise<boolean>;
   }>,
 ): Promise<Result<PreparedTurnContext, PrepareTurnContextError>> {
@@ -161,11 +137,6 @@ export async function assembleTurnContext(
     readonly assignmentId: AssignmentId;
     readonly sessionId: SessionId;
     readonly policy: PinnedSessionPolicy;
-    /**
-     * `null` is the empty-query path, taken when a message carries no useful
-     * semantic query — a file-only or bare-link message. It is a distinct state,
-     * not a search for the empty string.
-     */
     readonly query: string | null;
     readonly now: number;
     readonly tailReader: CaseContextTailReader;
@@ -194,9 +165,6 @@ export async function assembleTurnContext(
     replyRecipient: input.replyRecipient ?? null,
     memoryDeadlineMs: input.memoryDeadlineMs,
   });
-  // The authority check below waits for the database. The two reads take
-  // only these fields, so they start now and share that wait. Their results
-  // reach the assembler only with the permit of that check.
   const startedAt = Date.now();
   const started = startWorkspaceContextReads(fields);
   const waits = { searchMs: -1, tailMs: -1 };
@@ -218,8 +186,6 @@ export async function assembleTurnContext(
     requestId: newRequestId(),
     organisation_id: input.organisationId,
     case_id: input.caseId,
-    // Each figure is the time from the start of the read to the end of that
-    // step. The three steps overlap.
     authority_ms: authorityMs,
     search_ms: waits.searchMs,
     tail_ms: waits.tailMs,
@@ -299,7 +265,6 @@ function hasCapability(
 
 class AuthorizedContextRead {
   readonly #fields: ContextReadFields;
-  /** The permit reads the tail of its own Case only (`ownChatCase`). */
   readonly #caseOnly: boolean;
   private constructor(
     fields: ContextReadFields,
@@ -340,7 +305,6 @@ class AuthorizedContextRead {
     scope: ContextAssemblyScope,
     started: StartedContextReads | null = null,
   ): Promise<Result<ContextAssemblyResult, PrepareTurnContextError>> {
-    // Reads that started early count only for the fields of this permit.
     if (started !== null && started.fields !== this.#fields)
       return { ok: false, error: { code: "context_reads_mismatched" } };
     const assembled = await assembleAuthorizedContext(
@@ -352,10 +316,6 @@ class AuthorizedContextRead {
       ? { ok: true, value: assembled.value }
       : { ok: false, error: { code: assembled.error.code } };
   }
-  /**
-   * Check the turn's authority again and give the permit for `fields`, which
-   * the caller built from that same authority.
-   */
   static async prepare(
     input: Readonly<{
       readonly db: OrganisationDatabase;

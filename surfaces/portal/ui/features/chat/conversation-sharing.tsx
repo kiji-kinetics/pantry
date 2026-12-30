@@ -49,7 +49,6 @@ export class ConversationSharingDialog extends React.Component<
   private readonly dialog = React.createRef<HTMLDialogElement>();
   private readonly headingId = `conversation-sharing-${crypto.randomUUID()}`;
   private version = 0;
-  /** The intent that the dialog shows, kept while the dialog fades out. */
   private shown: ConversationSharingIntent | null = null;
   private readonly closed = (): void => {
     this.shown = null;

@@ -217,8 +217,6 @@ async function verifyPersistentChatBrowser(page) {
     duplicateReceiptPreserved: true,
   };
 }
-// Refactor 18, step 7: a proposal that nobody confirms goes away at its
-// deadline, and the agent reads why. The next proposal is then accepted.
 async function expireProposal(page, paused) {
   const effect = await page.evaluate(persistentChatEnqueue, {
     control: { kind: "extend-horizon", horizon: paused.active.horizon + 60e6 },
@@ -249,10 +247,6 @@ async function expireProposal(page, paused) {
   return context.active.controlRefusal;
 }
 
-// Refactor 18, step 7: a person confirms a proposal while the page saves the
-// run. The page refuses the control and keeps the proposal, and the agent
-// reads the refusal. The engine gets the save request only after the
-// confirm: the page holds it, as a slow save would.
 async function confirmWhileSaving(page, before) {
   await page.evaluate(holdEngineSaves);
   const download = downloadFactorySave(page);
@@ -285,7 +279,6 @@ async function confirmWhileSaving(page, before) {
   return refusal;
 }
 
-/** The refused proposal stays, the run is unchanged, and the agent reads why. */
 function keptProposal(before, context, message) {
   const digest = before.active.pendingControl.digest;
   if (
@@ -301,7 +294,6 @@ function keptProposal(before, context, message) {
   return context.active.controlRefusal;
 }
 
-/** The page counts the engine workers and can hold their save requests. */
 function watchEngineSaves() {
   const saves = { hold: false, held: [] };
   window.engineSaves = saves;

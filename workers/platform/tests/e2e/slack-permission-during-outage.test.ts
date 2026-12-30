@@ -33,15 +33,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An owner allows an agent's permission request while Pantry cannot reach
- * Slack. The scheduled Slack check has found the Slack connection unhealthy,
- * so Pantry cannot post in the thread. The Allow must still succeed in the
- * Portal and say that the request waits for Slack; no turn may run that
- * cannot answer. When Slack answers the next scheduled check, the same run
- * continues the request: the thread gets the notice and the answer once, and
- * later runs start nothing more.
- */
 it(
   "keeps an allow that Slack cannot take yet and continues the request once Slack works again",
   outageJourney,
@@ -80,7 +71,6 @@ async function outageJourney({ task }: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. The turn lacks the menu read and asks for it.
   await postMention("Ev_OUTAGE_MENU", ROOT_TS, MENU_QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   const requestId = requestIdIn(slack.messages);
@@ -91,14 +81,10 @@ async function outageJourney({ task }: TestContext): Promise<void> {
   if (item === undefined) throw new Error("Permission request item missing");
   await createGrant(ORGANISATION_ID, owner, item.grant);
 
-  // 2. Slack stops answering, and the scheduled check marks the
-  //    connection as needing attention.
   slackApp.healthy = false;
   await runScheduledOnboardingReconciliation(env, Date.now());
   const posts = slack.visibleMessageCount();
 
-  // 3. The owner allows. The Portal gets a success that says the request
-  //    waits for Slack, and no turn runs.
   const allowed = await decide(ORGANISATION_ID, owner, requestId, "allow");
   expect(allowed.status, await allowed.clone().text()).toBe(200);
   expect(await allowed.json()).toEqual({
@@ -112,8 +98,6 @@ async function outageJourney({ task }: TestContext): Promise<void> {
   expect(recorded.requests).toHaveLength(2);
   expect(slack.visibleMessageCount()).toBe(posts);
 
-  // 4. Slack answers again. The next scheduled run makes the connection
-  //    usable and continues the request in the thread.
   slackApp.healthy = true;
   await runScheduledOnboardingReconciliation(env, Date.now());
   await expect
@@ -128,7 +112,6 @@ async function outageJourney({ task }: TestContext): Promise<void> {
     waitingForSlack: false,
   });
 
-  // 5. Later runs and a repeated allow start nothing more.
   await runScheduledOnboardingReconciliation(env, Date.now());
   const repeated = await decide(ORGANISATION_ID, owner, requestId, "allow");
   expect(await repeated.json()).toEqual({

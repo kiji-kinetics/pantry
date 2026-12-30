@@ -44,7 +44,6 @@ export async function reauthorizeTransientEmail(
     : { ok: false, error: { code: "gmail_inference_route_blocked" } };
 }
 
-/** The byte budget for a mailbox turn's prompt with its accepted Memory. */
 export const TRANSIENT_EMAIL_PROMPT_BYTES = 12_000;
 
 export function completeTransientWhatsAppTurn(

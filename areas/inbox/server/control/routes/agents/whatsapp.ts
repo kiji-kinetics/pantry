@@ -54,16 +54,6 @@ import { unsubscribeWhatsAppApp } from "@kiji-kinetics/connections/whatsapp/grap
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The WhatsApp operator control plane: connect-time account inspection, agent
- * assignment, ingress-policy publication, enable/pause/resume, and the
- * approval queue with takeover and direct human reply.
- *
- * Message text and proposal bodies never enter a list response. They appear
- * only in the single-Case and single-proposal reads, which are served
- * `no-store` and fetch from the Connector's encrypted envelope just in time.
- */
-
 const WHATSAPP_MAX_REPLY_CHARS = 4_000;
 const WHATSAPP_QUEUE_LIMIT = 50;
 const WHATSAPP_HUMAN_REPLY_TTL_MS = 60 * 60_000;
@@ -79,10 +69,6 @@ export type WhatsAppAccountAction =
 
 export type WhatsAppReplyAction = "approve" | "reject" | "edit" | "resolve";
 
-/**
- * The one step of a Case that keeps a route: the reply of a person. Take
- * over, return and close are operations (`operations/whatsapp-cases.ts`).
- */
 export type WhatsAppCaseAction = "human-reply";
 
 export function isWhatsAppAccountAction(
@@ -323,10 +309,6 @@ async function runAccountAction(
         }
       : { ok: false, error: controlError(selected.error.code, 409) };
   }
-  // Everything past selection acts on a number this organisation actually answers
-  // for. A discovered candidate has no claim on the phone-number id, so it
-  // cannot be bound, enabled, or replied through. Revoking one is still
-  // allowed: declining a discovered number is a legitimate owner decision.
   if (input.account.selectedAt === null && action !== "revoke") {
     return {
       ok: false,
@@ -389,8 +371,6 @@ async function runAccountAction(
         error: controlError("whatsapp_request_invalid", 422),
       };
     }
-    // Plan 83: the agent setting changes only its own fields of the current
-    // policy. A number with no enabled policy has no setting to change yet.
     let policyRequest: unknown = body.policy;
     if (isRecord(body.agent)) {
       const current = await readWhatsAppIngressPolicy({
@@ -610,13 +590,6 @@ async function runAccountAction(
   };
 }
 
-/**
- * Revocation is the organisation taking Pantry's access away. Pantry asks Meta to
- * remove the app subscription, then revokes
- * locally whether or not Meta answered: an unreachable provider must not
- * leave an organisation unable to cut Pantry off. The Graph outcome is reported back
- * so an operator can finish the removal in Meta's own UI if it failed.
- */
 async function revokeWhatsAppAccess(
   input: Readonly<{
     env: Env;
@@ -687,15 +660,6 @@ async function revokeWhatsAppAccess(
   };
 }
 
-/**
- * The approval queue lists identifiers and lifecycle only. Bodies stay in the
- * Connector's encrypted envelope and are fetched by the single-proposal
- * preview, so the queue never becomes a durable copy of customer content.
- */
-/**
- * Customer text reaches a person only under their grant on the number (Plan 83).
- * The refusal names the grant, so that the Portal can ask for it in place.
- */
 async function whatsappTextReadable(
   authorized: AuthorizedOrganisationRequest,
   integrationAccountId: IntegrationAccountId,
@@ -1059,9 +1023,6 @@ export async function handleWhatsAppCase(
     now,
   });
   if (!composed.ok) return controlError(composed.error.code, 502);
-  // The operator is the author and the sender, so this needs no second-person
-  // approval — but it does need to actually go out. Composing alone would
-  // leave a draft the operator was told had been sent.
   const sent = await connector.value.stub.dispatchWhatsAppReply({
     origin: { kind: "operator" },
     identity: connector.value.identity,

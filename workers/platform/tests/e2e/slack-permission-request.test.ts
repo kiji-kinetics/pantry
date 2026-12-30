@@ -33,20 +33,6 @@ import {
   postMention,
 } from "./slack-journey-support";
 
-/**
- * An agent in a Slack thread asks for a permission instead of giving up.
- *
- * An operator asks Pantry about the shared menu draft while the Organisation
- * has the menu read turned off. The turn is not offered the menu tool; it is
- * offered `request_permission`, asks, and answers once. The thread gets one
- * notice with a Portal link. An allow before the owner changes Access is
- * refused. The owner turns the capability on and grants it to the operator
- * role through the Access routes, then allows the request: the thread gets
- * one notice and a new turn that reads the menu for the person's original
- * question. A repeated allow starts nothing. In a second thread the owner
- * denies a request: the thread gets one notice, no turn runs, and a later
- * allow of that request is refused.
- */
 it(
   "asks for a missing permission in Slack and continues after an owner allows it",
   permissionJourney,
@@ -78,7 +64,6 @@ async function permissionJourney(test: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. The turn lacks the menu read, asks for it, and answers once.
   await postMention("Ev_PERMISSION_MENU", ROOT_TS, MENU_QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(recorded.requests).toHaveLength(2);
@@ -104,18 +89,15 @@ async function permissionJourney(test: TestContext): Promise<void> {
     ],
   });
 
-  // The one read over every store shows the request one time.
   expect(await pendingDecisionsOf(ORGANISATION_ID, owner)).toEqual([
     { kind: "permission_request", id: menuRequestId },
   ]);
 
-  // 2. An allow before Access gives the capability is refused.
   const early = await decide(owner, menuRequestId, "allow");
   expect(early.status).toBe(409);
   expect(await early.json()).toMatchObject({ error: "permission_missing" });
   expect(recorded.requests).toHaveLength(2);
 
-  // 3. The owner changes Access as the Portal does, then allows.
   await enableCapability(ORGANISATION_ID, owner, "commerce.menu_draft.read");
   const enabled = await readRequest(owner, menuRequestId);
   expect(enabled).toMatchObject({
@@ -135,10 +117,8 @@ async function permissionJourney(test: TestContext): Promise<void> {
     waitingForSlack: false,
   });
 
-  // A decided request waits for nobody.
   expect(await pendingDecisionsOf(ORGANISATION_ID, owner)).toEqual([]);
 
-  // 4. The request continues in the thread, for the original question.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
   expect(recorded.requests).toHaveLength(4);
   expect(textsOf(slack.messages)[0]).toBe(
@@ -147,14 +127,12 @@ async function permissionJourney(test: TestContext): Promise<void> {
   expect(textsOf(slack.messages).slice(2)).toEqual([ANSWERS.menu]);
   expect(threadsOf(slack.messages)).toEqual([ROOT_TS, ROOT_TS, ROOT_TS]);
 
-  // 5. A repeated allow releases nothing more.
   const repeated = await decide(owner, menuRequestId, "allow");
   expect(repeated.status).toBe(200);
   await new Promise((resolve) => setTimeout(resolve, 2_000));
   expect(recorded.requests).toHaveLength(4);
   expect(slack.visibleMessageCount()).toBe(3);
 
-  // 6. In a second thread the owner denies the request.
   await postMention("Ev_PERMISSION_EMAIL", SECOND_ROOT_TS, EMAIL_QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(5);
   expect(recorded.requests).toHaveLength(6);
@@ -215,7 +193,6 @@ async function replyToModel(
       expect(requireLastToolOutput(body)).toContain("permission_requested");
       return openRouterText(ANSWERS.askedMenu, "permission_menu_asked");
     case 3: {
-      // The continued turn has the tool and the person's own question.
       expect(offered).toContain("menu_draft_read");
       const text = JSON.stringify(body.messages);
       expect(text).toContain(SLACK_PERMISSION_RESUME_TEXT);
@@ -223,8 +200,6 @@ async function replyToModel(
       return openRouterToolCall("menu_draft_read", {}, "call_menu_read");
     }
     case 4:
-      // The read ran under the new grant. No person has opened the menu yet,
-      // so the Organisation reports no draft, and the answer says so.
       expect(requireLastToolOutput(body)).not.toContain("permission");
       return openRouterText(ANSWERS.menu, "permission_menu_answered");
     case 5:
@@ -278,7 +253,6 @@ function threadAndText(post: Record<string, string>) {
   return { thread: post.thread_ts, text: post.text };
 }
 
-/** What the Connector keeps: parked requests and the continued turn. */
 async function connectorWork(connectorId: string) {
   const entries = await listPlacementActorRegistryEntries({
     db: fixtureDatabase(),

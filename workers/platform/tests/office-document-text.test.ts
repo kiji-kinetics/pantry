@@ -109,7 +109,6 @@ describe("office document text extraction", function officeExtractionSuite() {
         deflate: true,
       },
     ]);
-    // A zip bomb declares a vast uncompressed size from a tiny compressed one.
     const tampered = withDeclaredUncompressedSize(archive, 0x7fff_ffff);
 
     expect(await extractOfficeDocumentText(tampered, DOCX)).toEqual({
@@ -148,7 +147,6 @@ describe("office document text extraction", function officeExtractionSuite() {
         "<w:p><w:t>Tea &amp; coffee</w:t></w:p><w:p><w:t>&lt;30 units</w:t></w:p>",
       ),
     ).toBe("Tea & coffee\n<30 units");
-    // Markup is dropped, never interpreted.
     expect(officeXmlToText("<w:p><w:t>a</w:t><w:br/><w:t>b</w:t></w:p>")).toBe(
       "a b",
     );
@@ -244,7 +242,6 @@ async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
   );
 }
 
-/** Rewrites the central-directory uncompressed size for one entry. */
 function withDeclaredUncompressedSize(
   archive: Uint8Array,
   size: number,

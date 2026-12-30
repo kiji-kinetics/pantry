@@ -88,7 +88,6 @@ export async function handlePortalChatConversation(
       conversationId,
       { operationId: body.value.operationId, messageId: body.value.messageId },
     );
-    // The source conversation now lists its new fork.
     if (result.kind === "ready")
       signalChat(execution.value, {
         kind: "conversation",
@@ -123,7 +122,6 @@ export async function handlePortalChatConversation(
         expectedRevision: body.value.expectedRevision,
       },
     );
-    // A deletion also erases forks that other users see.
     if (result.kind === "deleted")
       signalChat(execution.value, { kind: "organisation" });
     return controlJson(

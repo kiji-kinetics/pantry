@@ -25,14 +25,12 @@ export const CANVAS_ENCODING_LIMITS = Object.freeze({
   stateVector: 16 * 1024,
 });
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = ["invalid_layout", "object_conflict"] as const;
 export type CanvasFailureCode = SharedDocError<
   (typeof FAILURES)[number]
 >["code"];
 type CanvasResult<T> = SharedDocResult<T, CanvasFailureCode>;
 
-/** A validated existing-object destination in canvas coordinates. */
 export class CanvasMove {
   readonly #value: Readonly<{ objectId: string; x: number; y: number }>;
 
@@ -68,7 +66,6 @@ export class CanvasMove {
   }
 }
 
-/** Membership comes from the workflow owner. Position updates cannot change it. */
 export class CanvasLayout {
   readonly #objects: readonly CanvasMove[];
 
@@ -100,11 +97,6 @@ export class CanvasLayout {
   }
 }
 
-/**
- * The checked encodings of the canvas. The document class below is its own:
- * the membership comes from the workflow owner, so a restore and a check take
- * the expected layout.
- */
 export const workflowCanvasEncoding = defineSharedEncoding({
   schema: WORKFLOW_CANVAS_SCHEMA,
   limits: CANVAS_ENCODING_LIMITS,
@@ -113,20 +105,17 @@ export const workflowCanvasEncoding = defineSharedEncoding({
     hasOnlyPositionStructs(bytes) ? null : "invalid_layout",
 });
 
-/** `CanvasEncoding.parse(kind, bytes)` gives a checked encoding. */
 export const CanvasEncoding = workflowCanvasEncoding.encoding;
 export type CanvasEncoding<K extends YjsEncodingKind> = SharedDocEncoding<
   K,
   typeof WORKFLOW_CANVAS_SCHEMA
 >;
 
-/** True when each struct of a state or an update is a point in `positions`. */
 function hasOnlyPositionStructs(bytes: Uint8Array): boolean {
   for (const struct of Y.decodeUpdate(bytes).structs) {
     if (!(struct instanceof Y.Item)) continue;
     if (
       (typeof struct.parent === "string" && struct.parent !== "positions") ||
-      // Replacement items inherit the map key from their origin item.
       (struct.parentSub === null &&
         struct.origin === null &&
         struct.rightOrigin === null) ||

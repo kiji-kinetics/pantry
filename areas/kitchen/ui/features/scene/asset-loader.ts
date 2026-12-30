@@ -30,9 +30,7 @@ function fetchVerifiedBytes(
 }
 
 export function preloadVisual(url: string, fingerprint: string): void {
-  void fetchVerifiedBytes(url, fingerprint).catch(() => {
-    /* Surface any load error when the scene mounts. */
-  });
+  void fetchVerifiedBytes(url, fingerprint).catch(() => {});
 }
 
 export async function loadVisual(

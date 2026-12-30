@@ -8,22 +8,15 @@ import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/conne
 import type { SlackUserId } from "./events";
 import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 
-/** Where a press on a card came from, and who pressed. */
 export type SlackClick = Readonly<{
   appId: SlackAppId;
   workspaceId: WorkspaceId;
   channelId: ChannelId;
-  /** The root of the thread that holds the card. */
   threadTs: string;
   starter: SlackUserId;
   responseUrl: string;
 }>;
 
-/**
- * The Organisation of a press: the pin of the card's thread names it. Null
- * for a press of another Slack app, and for a thread that no Organisation
- * has.
- */
 export async function resolveClickThread(env: Env, click: SlackClick) {
   const installation = resolveConfiguredSlackInstallationIdentity({
     deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,

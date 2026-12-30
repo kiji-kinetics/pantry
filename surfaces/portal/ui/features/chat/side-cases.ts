@@ -13,7 +13,6 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 
-/** What a person does with a side Case card (Plan 74). */
 export type SideCaseActions = Readonly<{
   start: (
     card: ChatSideCaseView,

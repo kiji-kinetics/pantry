@@ -1,11 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { taskAt } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 
-/*
- * The text that several files of the production and rehearsal workspace
- * share (Plan 101): its top bar, its panels and the names of trays and
- * batches. A text of one file stays in a catalogue at the top of that file.
- */
 export const PRODUCTION_TEXT = defineMessages({
   en: {
     back: "← Back",

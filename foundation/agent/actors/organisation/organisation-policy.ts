@@ -58,15 +58,7 @@ import {
 } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
 
-/**
- * Policy activation, credentials, TypeSafe and Case context discovery for the Organisation.
- */
-/**
- * What the policy needs from the Jev features of the integrations area. The
- * class of the Worker gives it.
- */
 export type PolicyJevPort = Readonly<{
-  /** Keeps each mailbox that was on, on, under a new TypeSafe authority. */
   repinMailClassification(
     input: Readonly<{
       db: OrganisationExecutionScope["database"];
@@ -78,15 +70,8 @@ export type PolicyJevPort = Readonly<{
   ): Promise<unknown>;
 }>;
 
-/**
- * What the Case context discovery commands of the policy need from the
- * source of a collection. The Inbox owns the source, a Gmail mailbox, and
- * the class of the Worker gives these functions.
- */
 export type PolicyCaseContextSourcePort = Readonly<{
-  /** True for a source that cannot hold the reply of a party. */
   unsupportedReplySource(source: Readonly<{ source: string }>): boolean;
-  /** The authority and the label under which the source is read. */
   sourceAccess(
     scope: OrganisationExecutionScope,
     sql: SqlStorage,
@@ -105,7 +90,6 @@ export type PolicyCaseContextSourcePort = Readonly<{
   parseSourceRequest(
     raw: unknown,
   ): OperationalCaseContextDiscoverySourceRequest | null;
-  /** Checks the request against the verified contact of its anchor. */
   verifiedRequest(
     input: Readonly<{
       scope: OrganisationExecutionScope;
@@ -126,26 +110,15 @@ export type PolicyCaseContextSourcePort = Readonly<{
   >;
 }>;
 
-/** What the Organisation actor gives to the policy commands. */
 export type OrganisationPolicyHost = Readonly<{
   env: Env;
   storage: DurableObjectStorage;
-  /** Sets the alarm of the Organisation again after a command changed its work. */
   rearm(): Promise<unknown>;
-  /** The transaction of the actor's SQLite. A command asks for it when it writes. */
   transaction(): SchemaTransaction;
-  /** The Jev parts that two policy commands call. */
   jev: PolicyJevPort;
-  /** The source of a Case context collection, for the discovery commands. */
   caseContextSource: PolicyCaseContextSourcePort;
 }>;
 
-/**
- * The RPC methods of the policy on the Organisation actor: the policy
- * activation, the TypeSafe connection and the Case context discovery
- * configuration. The class of the Worker implements this interface: each
- * method calls one function of this module.
- */
 export interface OrganisationPolicyRpc {
   readCaseContextDiscoveryConfiguration(
     input: Readonly<{ organisationId: OrganisationId }>,
@@ -246,7 +219,6 @@ export async function admittedReadTypeSafeConnectionConfiguration(
         connection.kind === "connected" &&
         resolved &&
         authority.kind === "organisation_byo",
-      /** The authority that a new Jev call uses, or null when its key is missing. */
       authority: resolved ? authority : null,
     },
   };
@@ -308,8 +280,6 @@ export async function admittedManageTypeSafeConnection(
         ),
       );
     }
-    // Each mailbox that was on stays on under the new authority. A move
-    // that fails waits, and the alarm tries it again.
     await moveMailSwitch({
       sql: host.storage.sql,
       transaction: host.storage.transactionSync.bind(host.storage),
@@ -575,7 +545,6 @@ export async function activateOrganisationPolicy(
   if (localPlacement === undefined) {
     return { ok: false, error: { code: "policy_placement_conflict" } };
   }
-  // No await separates the local export barrier check and the head mutation.
   const current = readOrganisationPolicyHead(host.storage.sql);
 
   if (current !== undefined && parsed.value.version < current.active_version) {

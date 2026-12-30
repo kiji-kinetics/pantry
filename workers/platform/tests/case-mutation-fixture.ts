@@ -5,8 +5,6 @@ import { createAgentOperationsDatabase } from "./agent-operations-database";
 import { requireOrganisationId } from "./test-ids";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
 
-// Existing Case state-machine tests isolate authorization. Native Case journeys
-// exercise real origin, membership, placement and Actor recovery boundaries.
 export async function admitCaseMutationFixture(
   _env: Pick<UnitTestEnv, "DB" | "PANTRY_ORGANISATION_PLACEMENT_PROFILE">,
   storage: Pick<DurableObjectStorage, "sql">,

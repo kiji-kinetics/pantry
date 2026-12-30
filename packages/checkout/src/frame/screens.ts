@@ -5,10 +5,8 @@ import type { Payable } from "./engine.ts";
 import { icon, type Screen } from "./shell.ts";
 import { el, formatAmount, type Child } from "./view.ts";
 
-/** After this time, a buyer who waits can choose another method. */
 const OTHER_METHOD_AFTER_MS = 8_000;
 const APP_MS = 2_500;
-/** A store or a bank takes hours. The screen still changes by itself. */
 const OFFLINE_MS = 10_000;
 
 function showScreen(
@@ -99,10 +97,6 @@ export function showClosed(frame: Frame, reason: FailReason): void {
   showScreen(frame, null, frame.texts.failed[reason], null, doneButton(frame));
 }
 
-/**
- * The checkout could not be read. It can be paid, so the status stays.
- * `waits`: a payment is open, and the buyer can also take another method.
- */
 export function showOffline(
   frame: Frame,
   list: ListOptions,
@@ -124,7 +118,6 @@ export function showOffline(
   );
 }
 
-/** Waits for the provider. What the provider said in the browser is a hint. */
 export function showConfirming(
   frame: Frame,
   paymentAttemptId: string,
@@ -186,7 +179,6 @@ function payByText(frame: Frame, payBy: string | null): string | null {
       );
 }
 
-/** What the buyer does next: a voucher, a bank transfer or an app. */
 export function showNextStep(
   frame: Frame,
   payment: Payable,
@@ -202,7 +194,6 @@ export function showNextStep(
     });
     screen.onLeave(() => watch.stop());
   };
-  // The buyer can pay while the frame is closed.
   frame.report({ kind: step.kind === "redirect" ? "confirming" : "pending" });
   switch (step.kind) {
     case "redirect": {

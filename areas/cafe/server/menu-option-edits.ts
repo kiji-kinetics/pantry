@@ -1,7 +1,3 @@
-// Plan 108 D9: the option operations of menu_draft_edit. Sous Chef adds,
-// changes and removes option groups and options, links groups to items, and
-// sets the stock effect of an option (phase 3), in the room that people
-// edit, with the capability that every menu draft edit has.
 import {
   MENU_ITEM_OPTION_GROUP_LIMIT,
   MENU_OPTION_LIMIT,
@@ -28,10 +24,6 @@ export const MENU_OPTION_EDIT_KINDS = [
 
 type OptionEditKind = (typeof MENU_OPTION_EDIT_KINDS)[number];
 
-/**
- * The fields that only the option operations read and that a call gives.
- * `stock` came in phase 3, after the first callers, so it is optional.
- */
 const MENU_OPTION_EDIT_REQUIRED_FIELDS = [
   "groupId",
   "optionId",
@@ -41,14 +33,12 @@ const MENU_OPTION_EDIT_REQUIRED_FIELDS = [
   "groupIds",
 ] as const;
 
-/** The fields that only the option operations read. */
 export const MENU_OPTION_EDIT_FIELDS = [...MENU_OPTION_EDIT_REQUIRED_FIELDS, "stock"] as const;
 
 const ID = "^[A-Za-z0-9_:-]{1,128}$";
 const ID_PATTERN = new RegExp(ID, "u");
 const QUANTITY = "^[0-9]{1,15}(\\.[0-9]{1,6})?$";
 
-/** The JSON schema of the option fields, beside the fields of every edit. */
 export const MENU_OPTION_EDIT_PROPERTIES = {
   groupId: { type: ["string", "null"], pattern: ID },
   optionId: { type: ["string", "null"], pattern: ID },
@@ -92,7 +82,6 @@ export function isMenuOptionEditKind(kind: unknown): kind is OptionEditKind {
   return MENU_OPTION_EDIT_KINDS.some((candidate) => candidate === kind);
 }
 
-/** One option operation; the caller checks that each other field is null. */
 export function parseMenuOptionEdit(
   kind: OptionEditKind,
   raw: Record<string, unknown>,
@@ -151,7 +140,6 @@ export function parseMenuOptionEdit(
   }
 }
 
-/** The edit keys that an option operation reads, for the null check of the rest. */
 export function menuOptionEditFields(kind: OptionEditKind): readonly string[] {
   switch (kind) {
     case "add_option_group":
@@ -173,7 +161,6 @@ export function menuOptionEditFields(kind: OptionEditKind): readonly string[] {
   }
 }
 
-/** The stock changes of set_option_stock, with each quantity as amount and scale. */
 function stockChanges(value: unknown): readonly MenuOptionStockChange[] {
   if (!Array.isArray(value))
     throw new TypeError("menu_draft_edit stock must be a list of stock changes; an empty list means none");

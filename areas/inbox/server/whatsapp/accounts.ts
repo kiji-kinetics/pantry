@@ -11,14 +11,12 @@ import { mapInGroups } from "@kiji-kinetics/std";
 
 const ACCOUNTS_AT_ONCE = 3;
 
-/** One WhatsApp number, how its agent answers, and which agent it is. */
 type WhatsAppAccountSettings = Readonly<{
   account: WhatsAppPhoneNumber;
   policy: WhatsAppIngressPolicy;
   binding: WhatsAppSupportBinding | null;
 }>;
 
-/** The WhatsApp numbers of the shop. The page and the agent's read use it. */
 export async function listWhatsAppAccountSettings({
   database: db,
   organisationId,

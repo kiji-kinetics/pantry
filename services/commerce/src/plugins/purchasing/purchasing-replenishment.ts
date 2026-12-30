@@ -178,7 +178,6 @@ export class PurchasingReplenishment {
     if (receivedQuantity >= required) desiredStatus = "received";
     else if (receivedQuantity > 0) desiredStatus = "partial";
     else if (deliveryPassed) desiredStatus = "late";
-    // Each move goes through the purchase request machine.
     if (
       desiredStatus !== status &&
       !purchaseRequestMoveAllowed(status, desiredStatus, {

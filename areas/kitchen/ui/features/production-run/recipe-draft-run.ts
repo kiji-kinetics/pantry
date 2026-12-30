@@ -17,17 +17,12 @@ type DraftRunResult = Readonly<{
   endSeconds: number;
   completedTasks: number;
   skippedTasks: number;
-  /** Customer orders that waited too long or did not finish. */
   lateOrders: number;
   orders: number;
   findings: readonly RunFinding[];
   logistics: LogisticsView;
 }>;
 
-/**
- * A run to its end in the retained engine, then disposed, so that the worker
- * can begin the next run. Each review gets one outcome.
- */
 async function driveToEnd(
   worker: ExecutionWorker,
   scenario: CompiledScenario,
@@ -131,12 +126,6 @@ export type DraftRunHandle = Readonly<{
   cancel(): void;
 }>;
 
-/**
- * Two separate runs in one worker. Neither one touches the run that the page
- * shows. The draft runs second in the same worker, so it reuses each physics
- * result of the applied run that its edit does not change (Refactor 16,
- * step 4).
- */
 export function runDraftComparison(
   applied: CompiledScenario,
   draft: CompiledScenario,

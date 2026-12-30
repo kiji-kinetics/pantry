@@ -1,13 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The sentences of the Today read that the server words: the rows that need
- * a person, the blockers of a workspace and the names of their actions. The
- * server sends the English sentence (`HOME_TEXTS.text`), and Today shows the
- * sentence of its person's language (`HOME_TEXTS.in`).
- */
 export const HOME_TEXTS = defineServerTexts({
-  // A change that waits for a person.
   "Cancel customer order": "お客様の注文をキャンセル",
   "Publish catalog listing": "カタログの商品を公開",
   "Publish café menu": "カフェメニューを公開",
@@ -30,7 +23,6 @@ export const HOME_TEXTS = defineServerTexts({
   Payment: "決済",
   Catalog: "カタログ",
 
-  // The state of the workspace.
   "Finish setting up this workspace":
     "このワークスペースの設定を完了してください",
   "Complete setup before using daily operations.":
@@ -53,7 +45,6 @@ export const HOME_TEXTS = defineServerTexts({
   "Pending decisions may not be visible.":
     "承認待ちの項目が表示されていない場合があります。",
 
-  // The setup check of the workspace.
   "Kiji Pantry is checking this workspace":
     "Kiji Pantry がこのワークスペースを確認しています",
   "The latest setup check has not finished.":
@@ -110,7 +101,6 @@ export const HOME_TEXTS = defineServerTexts({
   "Pending work will wait until service resumes.":
     "保留中の作業は、サービスが再開するまで待機します。",
 
-  // The actions of a row.
   "Open integrations": "連携を開く",
   "Open workspace settings": "ワークスペース設定を開く",
   "Open operations": "業務の変更を開く",

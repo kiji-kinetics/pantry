@@ -4,10 +4,8 @@ import { err, ok, type Result } from "./result.ts";
 
 declare const quantityBrand: unique symbol;
 
-/** The one unit each dimension is accounted in after admission. */
 export type MaterialUnit = "each" | "milligram" | "microliter";
 
-/** A non-negative integer amount in its dimension's accounting unit. */
 export type MaterialQuantity = Readonly<{
   amount: number;
   unit: MaterialUnit;
@@ -51,11 +49,6 @@ function build(amount: number, unit: MaterialUnit): MaterialQuantity {
   return Object.freeze({ amount, unit }) as MaterialQuantity;
 }
 
-/**
- * Normalizes a contract quantity once, at admission. Mass, volume and count
- * never convert into one another; an amount finer than the accounting unit is
- * rejected instead of rounded.
- */
 export function normalizeQuantity(
   quantity: Quantity,
 ): Result<MaterialQuantity, QuantityError> {
@@ -98,7 +91,6 @@ export function addQuantity(
     : err({ code: "overflow", unit: left.unit });
 }
 
-/** Balances never go negative: an overdraw is a failure, not a clamp. */
 export function subtractQuantity(
   available: MaterialQuantity,
   requested: MaterialQuantity,

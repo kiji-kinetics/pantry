@@ -1,8 +1,3 @@
-// The commerce authorities of the access grants (Refactor 17): a commerce
-// read grant becomes the read authority of the graph reader, and a command
-// grant matches a commerce command. The grant model of the foundation holds
-// the grants (authorization/access-grants/compiler.ts); commerce owns what a
-// commerce grant permits.
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceAuthorityContext,
@@ -36,10 +31,6 @@ export type CompiledCommerceReadAuthority = Readonly<{
   readonly authority: Variant<CommerceEntityAuthority, "entity_read">;
 }>;
 
-/**
- * Turns an explicit commerce read grant into the narrow authority consumed by
- * CommerceGraphReader. Responsibility scopes never enter this compiler.
- */
 export function compileCommerceReadAuthorities(
   input: CompileCommerceReadAuthoritiesInput,
 ): Result<
@@ -107,7 +98,6 @@ export type CommerceCommandGrantMatchInput = Readonly<{
   readonly authority: CommerceEntityAuthority;
 }>;
 
-/** Matches command grants by capability, scope, resource class, and revision. */
 export function commerceCommandGrantMatches(
   input: CommerceCommandGrantMatchInput,
 ): boolean {
@@ -124,7 +114,6 @@ export function commerceCommandGrantMatches(
   return commandTargetMatches(target.target, input.authority);
 }
 
-/** Matches a command grant against the exact mutation target built at execution time. */
 export function commerceCommandGrantMatchesTarget(
   input: Readonly<{
     readonly grant: AccessGrant;

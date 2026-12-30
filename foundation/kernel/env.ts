@@ -2,18 +2,7 @@ import type { Language } from "@kiji-kinetics/std/language";
 
 import type { GlobalDatabase } from "./database-handles";
 
-/**
- * The bindings of the Platform Worker.
- *
- * This file declares the bindings whose types come from the platform or from
- * this module. A binding whose type belongs to a higher module is declared by
- * that module, with a declaration merge of this interface: each Actor
- * namespace beside its class, each queue beside its message type and each
- * container beside its class (Refactor 17, step A1.2). So this file imports
- * no Actor and no area.
- */
 export interface Env {
-  /** Workers AI: the fallback of Portal voice control, through `voice/engines/` (Plan 82C). */
   AI?: Readonly<{
     run(
       model: "@cf/openai/whisper-large-v3-turbo",
@@ -25,24 +14,16 @@ export interface Env {
       }>,
     ): Promise<Readonly<{ text?: unknown; segments?: unknown }>>;
   }>;
-  /** The zone of the shop Macs' names. Without all three, no Mac can enroll. */
   VOICE_DNS_API_TOKEN?: string;
   VOICE_DNS_ZONE_ID?: string;
   VOICE_DNS_ZONE_NAME?: string;
   ASSETS: Fetcher;
-  /**
-   * Browser Run: a browser that draws one page and gives its screenshot.
-   * Sous Chef looks at a menu board through it (CAFE-01).
-   */
   BROWSER: Pick<BrowserRun, "quickAction">;
-  /** Global identity, placement directory and relocation journal. */
   DB: GlobalDatabase;
-  /** Only cells with a deployed binding can accept organisation work. */
   ORGANISATION_DB_WNAM?: D1Database;
   ORGANISATION_DB_APAC?: D1Database;
   ORGANISATION_DB_EU?: D1Database;
   POLICY_KV: KVNamespace;
-  /** The calls of one connection of an outside AI app in a minute (MCP-01). */
   OUTSIDE_APP_CALLS: RateLimit;
   ARCHIVE: R2Bucket;
   DATA_ENCRYPTION_ROOT: SecretsStoreSecret;
@@ -50,38 +31,18 @@ export interface Env {
   VAULT_ROOT_V2?: SecretsStoreSecret;
   PANTRY_VAULT_ACTIVE_KEY_VERSION: string;
   COMMERCE: Fetcher;
-  /** The ledger engine `pantry-ledger` (Plan 110). Books reaches it only here. */
   LEDGER: Fetcher;
-  /**
-   * The model exit Worker, near AWS Tokyo (Plan 73). Each direct request to
-   * a model provider goes through it; see `modelProviderFetch`.
-   */
   MODEL_EXIT: Fetcher;
-  /**
-   * The ChatGPT exit Worker and its container (Plan 75). chatgpt.com refuses
-   * requests from a Worker, so its requests go through a container instead
-   * of MODEL_EXIT; see `modelProviderFetch`.
-   */
   CHATGPT_EXIT: Fetcher;
-  /**
-   * The 1Password store Worker (Plan 79): it runs the 1Password SDK for an
-   * Organisation that keeps its Vault items in 1Password.
-   */
   VAULT_ONEPASSWORD: Fetcher;
   PANTRY_OAUTH_CALLBACK_ORIGIN?: string;
   PANTRY_PROVIDER_INGRESS_ORIGIN?: string;
   PANTRY_PUBLIC_ORIGIN: string;
   PANTRY_ORGANISATION_PLACEMENT_PROFILE: string;
   PANTRY_DEPLOYMENT_PROFILE?: string;
-  /** Verified Google emails, separated by commas, that may make a test organisation (secret). */
   PANTRY_TEST_ORGANISATION_OWNERS?: string;
   PANTRY_FAULT_INJECTION_TOKEN?: string;
   PANTRY_TRACE_LINKS?: string;
-  /**
-   * "on" lets Connectors start warm Case and Session slots (Plan 55F). Every
-   * version reads a slot-backed Actor, so the setting turns on in a release
-   * after the one that ships the reading code, and turning it off is safe.
-   */
   ORGANISATION_ADMIN_TOKEN?: string;
   E13_PROBE_TOKEN?: string;
   SESSION_TOKEN_SECRET?: string;
@@ -90,35 +51,17 @@ export interface Env {
   SLACK_CLIENT_ID?: string;
   SLACK_CLIENT_SECRET?: string;
   SLACK_OAUTH_STATE_SECRET?: string;
-  // A deployment holds exactly one Square application's credentials, and
-  // Sandbox and production are separate seller populations, so the environment
-  // is a property of the configured application rather than a per-request flag.
   SQUARE_OAUTH_ENVIRONMENT?: string;
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
-  /**
-   * Pantry's own Stripe account, which bills the Organisations (BIL-01).
-   * Without the two secrets each part of billing is closed. Paid Jev use also
-   * needs its price id, and the plans and credits need their first day.
-   */
   PANTRY_STRIPE_BILLING_SECRET_KEY?: string;
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET?: string;
-  /** The metered Stripe price of Jev input tokens above the free use (a var). */
   PANTRY_STRIPE_BILLING_PRICE_ID?: string;
-  /**
-   * The first moment of the sale of plans and credits, as an ISO time (a var).
-   * A shop that is made from then on pays for Kiji AI and starts with the
-   * trial. A shop from before keeps Kiji AI for free.
-   */
   PANTRY_KIJI_AI_SALES_FROM?: string;
   GMAIL_OAUTH_CLIENT_ID?: string;
   GMAIL_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_OAUTH_CLIENT_ID?: string;
   GDRIVE_OAUTH_CLIENT_SECRET?: string;
-  /**
-   * The Google sign-in for a shop's Business Profile (Plan 105). Unset until
-   * Google approves the Business Profile APIs for Kiji's project.
-   */
   GOOGLE_PROFILE_OAUTH_CLIENT_ID?: string;
   GOOGLE_PROFILE_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_PICKER_API_KEY?: string;
@@ -126,65 +69,25 @@ export interface Env {
   GMAIL_PUBSUB_TOPIC?: string;
   GMAIL_PUBSUB_AUDIENCE?: string;
   GMAIL_PUBSUB_SERVICE_ACCOUNT?: string;
-  /** Connected Google accounts this project may consume. Defaults to 80. */
   GMAIL_PILOT_ACCOUNT_CAP?: string;
-  /** Consumption at which to begin production verification. Defaults to 50. */
   GMAIL_PILOT_SUBMISSION_TRIGGER?: string;
-  /** Pantry's shared Meta application. Customer business tokens live in the organisation Vault. */
   WHATSAPP_APP_ID?: string;
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID?: string;
   GOOGLE_OIDC_CLIENT_ID?: string;
   GOOGLE_OIDC_CLIENT_SECRET?: string;
-  /**
-   * Kiji's Google Cloud Vertex AI Express API key for Kiji AI (Gemini 4
-   * Hydrogen) and the optional `gemini-decision-2` classifier backend.
-   */
   VERTEX_API_KEY?: string;
-  /**
-   * Kiji's Google Gemini Developer API key for Kiji AI (Gemini 4 Hydrogen)
-   * and the optional `gemini-decision-2` classifier backend when
-   * `VERTEX_API_KEY` is not set.
-   */
   GEMINI_API_KEY?: string;
-  /**
-   * Cloudflare account ID and Workers AI API token for cheap Kiji AI models
-   * (`@cf/...`).
-   */
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_WORKERS_AI_TOKEN?: string;
-  /**
-   * Legacy OpenRouter key for Kiji AI, kept until Vertex AI is verified in
-   * production.
-   */
   OPENROUTER_API_KEY?: string;
-  /**
-   * Selectable classifier backend on Kiji's funding: `"jev"` (default) or
-   * `"gemini-decision-2"` (Google Vertex AI Decisions API).
-   */
   PANTRY_CLASSIFIER_BACKEND?: string;
-  /**
-   * Pantry's own TypeSafe key (Plan 88). Jev features of an Organisation with
-   * no key of its own call TypeSafe with it.
-   */
   TYPESAFE_API_KEY?: string;
-  /**
-   * The model of Pantry's Kiji AI route, one of PLATFORM_PI_MODELS.
-   * Unset in production, which runs PLATFORM_DEFAULT_PI_MODEL; tests or cheap
-   * deployments can select another Kiji AI model.
-   */
   PANTRY_PLATFORM_PI_MODEL?: string;
   COMMERCE_BASE_URL?: string;
   COMMERCE_SERVICE_TOKEN?: string;
-  /** The operator token of the ledger engine (Plan 110). */
   LEDGER_SERVICE_TOKEN?: string;
-  /** Bearer token for the external scraper pushing Japan indicator batches (Plan 140). */
   MARKET_SCRAPER_TOKEN?: string;
-  /**
-   * The origin of a shop's QR order page, with `{name}` for its shop name,
-   * such as `https://{name}.menu.example.com` (Plan 40B phase 2). Without
-   * it, a shop's QR code opens its hosted page.
-   */
   SHOP_ORDER_PAGE_ORIGIN?: string;
 }

@@ -2,7 +2,6 @@ import { parseInventory } from "@kiji-kinetics/commerce-contracts";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type { ProductPhotoIndex } from "@kiji-kinetics/ui/product-photos";
 
-/** Reads the first photo of each product from the Products read. */
 export async function readProductPhotos(
   organisationId: string,
 ): Promise<ProductPhotoIndex> {

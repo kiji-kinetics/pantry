@@ -26,7 +26,6 @@ export type OfferPriceAllowanceTransport = Readonly<{
   ) => Promise<unknown>;
 }>;
 
-/** How the commerce page reads and writes the price allowances of its offers. */
 export type OfferPriceAllowanceInteraction = Readonly<{
   canConfigure: boolean;
   transport: OfferPriceAllowanceTransport | undefined;
@@ -62,16 +61,8 @@ export async function readOfferPriceAllowance(
   return parseOfferPriceAllowanceView(await response.json());
 }
 
-/**
- * The allowance transport, over the same route the Portal reads.
- *
- * Every write carries an idempotency key derived from what it is changing, so
- * a retried save reports what it did instead of re-driving into a refusal
- * about a revision its own first attempt advanced.
- */
 export function offerPriceAllowanceTransport(
   csrfToken: string,
-  /** The language of a refusal: the Portal passes `portalLanguage`. */
   language: () => Language,
   fetcher: Fetcher = globalThis.fetch.bind(globalThis),
 ): OfferPriceAllowanceTransport {
@@ -120,7 +111,6 @@ export function offerPriceAllowanceTransport(
   };
 }
 
-/** The refusals of the allowance routes; the allowance form shares `notSaved`. */
 export const ALLOWANCE_ROUTE_MESSAGES = defineMessages({
   en: {
     stale: "Someone changed this allowance first. Reload and try again.",
@@ -146,7 +136,6 @@ export const ALLOWANCE_ROUTE_MESSAGES = defineMessages({
   },
 });
 
-/** Says what the route refused, in words an operator can act on. */
 function allowanceRouteMessage(body: unknown, language: Language): string {
   const messages = ALLOWANCE_ROUTE_MESSAGES[language];
   const code =

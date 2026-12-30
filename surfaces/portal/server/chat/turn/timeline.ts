@@ -51,7 +51,6 @@ import { assertNever } from "@kiji-kinetics/std";
 import { timelineEventHasId } from "./admission";
 import { appendConfirmedBrowserContext } from "./context";
 
-// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
 const chatToolText = CHAT_TOOL_TEXTS.text;
 
 export function appendMessageTimelineEvents(
@@ -82,7 +81,6 @@ type ConversationModelUsage = Readonly<{
   outputTokens: number;
   cachedInputTokens: number;
   totalTokens: number;
-  /** The context of the turn's latest measured model call. */
   latestContext?: EmbeddedHarnessContextUsage;
 }>;
 
@@ -412,11 +410,6 @@ export function chatActionFlowSink(
   }
 }
 
-/**
- * A documentation read must name a link that a person wrote in this chat.
- * Any other URL is refused before the sink decision and fetches nothing; the
- * next model step is told which links it may read.
- */
 export function writtenDocumentationAction(
   action: ReturnType<typeof parseChatModelAction>,
   messages: readonly ChatMessage[],

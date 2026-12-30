@@ -102,8 +102,6 @@ async function mountAutomaticContext() {
     "",
     "/workflow-preview.html?conversation=chat_automatic_browser",
   );
-  // The preview fixture imports react-dom/client; the demo that it mounts
-  // imports react and react-router.
   const source = (
     await Promise.all(
       [
@@ -284,9 +282,6 @@ async function mountAutomaticContext() {
         return Response.json({ ok: true, snapshots: [], nextCursor: null });
       return original(input, init);
     },
-    // As listPendingBakerySurfaceEffects does: a preparation goes to the
-    // browser and conversation it names, and the later effects of the request
-    // go to the browser that prepared Kitchen for that conversation.
     matchesDelivery(url, pending) {
       const command = pending.effect.command;
       const binding =
@@ -307,8 +302,6 @@ async function mountAutomaticContext() {
     },
   };
   window.automaticContextAcceptance = fixture;
-  // Chrome does not show a cookie with Path=/workflow-preview.html to this
-  // page, whose document began at /@vite/client; the dev origin is a test one.
   document.cookie = "pantry_csrf=automatic-fixture; Path=/; SameSite=Strict";
   window.fetch = fixture.transport.bind(fixture, window.fetch.bind(window));
   document.getElementById("root").remove();
@@ -324,8 +317,6 @@ async function mountAutomaticContext() {
     }
     render() {
       const timeline = fixture.contexts.map(this.contextEvent);
-      // The fields that ChatContextChip reads; the chat parser gives an
-      // unplaced chat placement null.
       const chat = {
         conversationId: "chat_automatic_browser",
         work: { kind: "running", requestId: "automatic_request" },

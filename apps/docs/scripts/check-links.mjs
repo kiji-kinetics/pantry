@@ -37,7 +37,6 @@ function routeCandidates(sourceFile, target) {
 }
 
 function resolveTargetFile(sourceFile, target) {
-  // A fragment-only link addresses the page containing the link.
   if (target.startsWith("#")) return sourceFile;
 
   return routeCandidates(sourceFile, target).find(existsSync) ?? null;

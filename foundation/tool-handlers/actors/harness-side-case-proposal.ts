@@ -17,16 +17,6 @@ import {
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { SlackThreadSideCase } from "@kiji-kinetics/agent/actors/session/harness-source";
 
-/**
- * The agent's proposal of separate work as a side Case of this chat.
- *
- * The proposal names this turn's chat and Case, and keeps this turn's flow
- * binding: the title and the brief are this turn's output, so a reader and a
- * side Case get them only under every restriction of what the turn read. The
- * chat shows the proposal as a card; nothing starts until a person starts it.
- * A refusal that the agent can explain is a result. A lookup that fails
- * throws, so the tool reports no outcome that it does not know.
- */
 export async function proposeSideCaseForHarness(
   slackThread: Pick<SlackThreadSideCase, "propose">,
   input: SessionToolContext,
@@ -89,7 +79,6 @@ export async function proposeSideCaseForHarness(
   });
   switch (stored.kind) {
     case "proposed":
-      // The card shows on every page that has this chat open.
       signalChat(scope, { kind: "conversation", conversationId });
       return {
         kind: "side_case_proposed",

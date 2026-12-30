@@ -389,8 +389,6 @@ describe("custom-scenario-builder", () => {
 
     const metrics = computeWorkflowDagMetrics(steps);
     expect(metrics.hasCycle).toBe(false);
-    // Critical path: laminate(15) -> proof(45) -> deck-bake(20) -> inspect-crust(3) -> cool-pack(10) = 93 min
-    // Parallel branch warm-glaze(6) finishes at 66 min < 83 min.
     expect(metrics.criticalPathMinutes).toBe(93);
     expect(metrics.handsOnMinutes).toBe(31);
     expect(metrics.timerMinutes).toBe(65);
@@ -399,7 +397,6 @@ describe("custom-scenario-builder", () => {
     expect(metrics.depthByKey.get("warm-glaze")).toBe(2);
     expect(metrics.depthByKey.get("cool-pack")).toBe(4);
 
-    // Cycle prevention: laminate cannot depend on itself or any downstream step.
     expect(wouldStepPrerequisiteCycle(steps, "laminate", "laminate")).toBe(
       true,
     );
@@ -409,15 +406,12 @@ describe("custom-scenario-builder", () => {
     expect(wouldStepPrerequisiteCycle(steps, "proof", "inspect-crust")).toBe(
       true,
     );
-    // Valid parallel dependency: warm-glaze could depend on deck-bake without cycling.
     expect(wouldStepPrerequisiteCycle(steps, "warm-glaze", "deck-bake")).toBe(
       false,
     );
 
-    // Unique step key generation never collides.
     expect(makeNextStepKey(steps, "Deck bake")).toBe("deck-bake-2");
 
-    // Cyclic workflow is rejected at build time.
     const cyclicDraft = {
       ...draft,
       workflows: [
@@ -434,7 +428,6 @@ describe("custom-scenario-builder", () => {
       buildCustomerScenarioDocument(cyclicDraft, summaryA, layoutA).ok,
     ).toBe(false);
 
-    // Acyclic parallel DAG builds, enforces inspect equipmentIds: [], and compiles cleanly.
     const dagDraft = {
       ...draft,
       workflows: [{ ...draft.workflows[0]!, steps }, draft.workflows[1]!],
@@ -455,7 +448,6 @@ describe("custom-scenario-builder", () => {
     const compiled = await compileCustomerScenario(built.document, layoutA);
     expect(compiled).toMatchObject({ ok: true });
 
-    // Round-trip hydration preserves all 6 steps, prerequisites, and pinned workers.
     const hydrated = draftFromCustomerScenario(
       built.document,
       layoutA,
@@ -476,7 +468,6 @@ describe("custom-scenario-builder", () => {
     ]);
     expect(hydrated.workflows[0]?.steps[0]?.workerIds).toEqual([headBakerId]);
 
-    // Switching floor layout remaps every custom step station and still compiles cleanly.
     const switched = reconcileDraftWithLayout(hydrated, layoutB);
     const rebuiltOnB = buildCustomerScenarioDocument(
       switched,
@@ -493,7 +484,6 @@ describe("custom-scenario-builder", () => {
     );
     expect(compiledB).toMatchObject({ ok: true });
 
-    // Resetting to 3 basic steps returns a valid 3-step chain.
     const resetSteps = defaultStandardSteps(layoutA, "Morning financier");
     expect(resetSteps.map((s) => s.stepKey)).toEqual(["prep", "bake", "pack"]);
   });
@@ -559,13 +549,11 @@ describe("custom-scenario-builder", () => {
     expect(metrics.hasCycle).toBe(false);
     expect(metrics.criticalPathMinutes).toBeGreaterThan(0);
 
-    // Every imported step station maps onto layoutB's actual equipment IDs.
     const validIds = new Set(layoutB.equipment.map((eq) => eq.instanceId));
     for (const step of importedSteps) {
       expect(validIds.has(step.stationId)).toBe(true);
     }
 
-    // Putting the imported steps into a custom scenario compiles & admits cleanly on layoutB.
     const draft = defaultCustomScenarioDraft(
       summaryB,
       layoutB,

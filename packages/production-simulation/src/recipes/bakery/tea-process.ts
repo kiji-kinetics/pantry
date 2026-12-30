@@ -90,7 +90,6 @@ type TeaStrainTiming =
       lateSeconds: number;
     }>;
 
-/** Review evidence only. The engine's held-lot inspection controls all release. */
 export function teaStrainTiming(
   scenario: CompiledScenario,
   history: ResourceHistoryView,
@@ -121,7 +120,6 @@ export function teaStrainTiming(
   let addedAt: number | null = null;
   let startedAt: number | null = null;
   for (const resource of history.resources) {
-    // Any worker may add or strain: a tea worker, the shift's barista or baker.
     if (
       !resource.resource.startsWith("tea-worker") &&
       resource.resource !== "barista" &&

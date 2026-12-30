@@ -3,10 +3,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 
 import { defineCommerceTool } from "./services";
 
-/**
- * The delivery schedule of the shop (Plan 190 phase 1). The agent reads it
- * here, and changes it with the operation `delivery_schedule.set` (FND-12).
- */
 export const deliveryScheduleRead = defineCommerceTool({
   name: "delivery_schedule_read",
   description:

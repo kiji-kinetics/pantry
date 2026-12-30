@@ -1,9 +1,6 @@
 import { fileURLToPath } from "node:url";
 import portalConfig from "../../apps/portal/vite.config";
 
-// The Portal from source, for the sheet multiplayer journeys (Plan 111).
-// Requests to the control API and its sockets go to the journey's own
-// Worker, under the browser's own session.
 export default {
   ...portalConfig,
   root: fileURLToPath(new URL("../../apps/portal", import.meta.url)),

@@ -1,24 +1,12 @@
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The Orders items that need a person (Plan 98): payments that the provider
- * took and that placed no order, and the open disputes of buyers. An item
- * names money and ids, never the buyer.
- */
-
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
 export type ReviewCapture = Readonly<{
   paymentAttemptId: string;
-  /** The revision that a resolution names; a later one is refused. */
   revision: number;
   amount: Money;
-  /** The provider's payment, to find it in the provider's dashboard. */
   providerPaymentReference: string;
-  /**
-   * Why no order was placed: `checkout_expired`, or the refusal's code. A
-   * refund with no answer for a day has `refund_unanswered`.
-   */
   reason: string;
   openedAt: string;
 }>;
@@ -31,7 +19,6 @@ export type ReviewDispute = Readonly<{
   reason: string;
   state: "action_required" | "under_review";
   observedAt: string;
-  /** The provider's deadline for evidence; null while it reviews. */
   responseDueAt: string | null;
 }>;
 
@@ -40,19 +27,15 @@ export type OrdersNeedingReview = Readonly<{
   disputes: readonly ReviewDispute[];
 }>;
 
-/** One payment of an order, as the order page shows it. */
 export type OrderPaymentView = Readonly<{
   paymentId: string;
-  /** `card`, `konbini`, `bank_transfer`, …; null for cash or a card reader. */
   method: string | null;
   state: string;
   amount: Money;
   refundedMinor: number;
-  /** Staff may record a refund that they made in KOMOJU's dashboard. */
   takesProviderRefundRecord: boolean;
 }>;
 
-/** A refund that staff made in the provider's dashboard and recorded here. */
 export type ProviderRefundView = Readonly<{
   paymentId: string;
   reference: string;

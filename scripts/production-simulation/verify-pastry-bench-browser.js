@@ -1,10 +1,3 @@
-// Pie Pastry Bench MuJoCo 4.0.0 deformable `flexcomp` (`elastic2d="both"`) WebGL journey:
-// open recipe author, run shortcrust sheeting + checkpoint continuation into puff-lid
-// draping in the browser Wasm worker, inspect 81-vertex / 128-triangle deformable shell
-// across camera presets, verify results telemetry, then inject the unfloured-bench fault
-// and verify rejection + 14 g T55 flour recovery. Last, the agent changes the
-// recipe, the run of the new recipe fails, and the agent reads that recipe
-// with no run of the old one (Refactor 18, step 8).
 async function verifyPastryBenchBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -108,7 +101,6 @@ async function verifyPastryBenchBrowser(page) {
   }
   await page.screenshot({ path: "pastry-bench-nominal-results.png" });
 
-  // Switch to Scenario drawer and run the unfloured bench fault + flour recovery check
   await page.getByRole("button", { name: "Scenario", exact: true }).click();
   await chooseOption(page, details.getByLabel("Savoury pie variety"), {
     value: "beef-and-carotte",
@@ -164,10 +156,6 @@ async function verifyPastryBenchBrowser(page) {
   };
 }
 
-// Refactor 18, step 8 (F20): before this step a failed run of a new recipe
-// left the run of the last recipe on the page, and the agent read the new
-// recipe with the telemetry of the old run. The page starts the worker of
-// the second run and its boot fails, as a worker that cannot start would.
 async function agentReadsOneRun(page) {
   await page.reload();
   await page.evaluate(failEngineBoots);
@@ -220,7 +208,6 @@ async function agentReadsOneRun(page) {
   return { first, refused, failed, second };
 }
 
-/** The simulator with an Organisation, and the page on screen for the agent. */
 async function mountObservedSimulator() {
   const { sourceUrl } = await import("/source-url.js");
   const { default: React } = await import("/@id/react");
@@ -228,8 +215,6 @@ async function mountObservedSimulator() {
   const observation = sourceUrl(
     "foundation/ui/features/surface-observation.ts",
   );
-  // The router must be the module that the observation imports: the dev
-  // server gives "/@id/react-router" another module address.
   const transformed = await (await fetch(observation)).text();
   const router = /from "([^"]*\/react-router\.js[^"]*)"/u.exec(transformed);
   if (router === null) throw new Error("The observation imports no router.");
@@ -262,7 +247,6 @@ async function mountObservedSimulator() {
   );
 }
 
-/** What the agent reads of the pastry bench page. */
 async function observePastryBench() {
   const { sourceUrl } = await import("/source-url.js");
   const { captureSurfaceObservation } = await import(
@@ -282,7 +266,6 @@ async function observePastryBench() {
   };
 }
 
-/** A command of the agent on the page on screen, as the chat sends it. */
 async function agentPastryCommand(command) {
   const { sourceUrl } = await import("/source-url.js");
   const { captureSurfaceObservation, runPageCommand } = await import(
@@ -300,7 +283,6 @@ async function agentPastryCommand(command) {
   return { kind: result.kind, message: result.message ?? null };
 }
 
-/** The page fails the boot of an engine worker when the fault is armed. */
 function failEngineBoots() {
   const fault = { armed: false, failed: 0 };
   window.engineBootFault = fault;

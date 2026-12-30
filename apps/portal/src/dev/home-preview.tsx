@@ -8,11 +8,6 @@ import {
   todayScenario,
 } from "./today-preview-data";
 
-/*
- * Today with example data, without the frame. `?scenario=late` shows work
- * in each block; the default is a quiet day. `shell-preview.html` shows
- * Today in the frame.
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Today preview is development-only.");

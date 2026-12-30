@@ -1,6 +1,3 @@
-// The changes of the kitchen simulator, as its docks send them: each one is
-// an operation (FND-12). A journey that needs a saved floor, a scenario or a
-// product link uses these, so that it runs the path of the page.
 import { expect } from "vitest";
 import { controlBase, send } from "./device-fleet-support";
 import type { Member } from "./memory-support";
@@ -10,10 +7,6 @@ type Shop = Readonly<{ organisationId: string }>;
 type Person = Pick<Member, "session">;
 type Answer = Readonly<{ status: number; body: unknown }>;
 
-/**
- * Saves a floor layout. `expectedRevision` is the revision that the page
- * read: 0 for a layout that is new, and null for the layout of now.
- */
 export function saveLayout(
   shop: Shop,
   person: Person,
@@ -38,7 +31,6 @@ export function deleteLayout(
   });
 }
 
-/** The summary of a saved layout, as the Simulator reads it. */
 export async function layoutSummary(
   shop: Shop,
   person: Person,
@@ -63,7 +55,6 @@ export async function layoutSummary(
   ).summary;
 }
 
-/** Saves a new floor layout and gives the digest that a scenario names. */
 export async function savedLayoutDigest(
   shop: Shop,
   person: Person,
@@ -74,7 +65,6 @@ export async function savedLayoutDigest(
   return (await layoutSummary(shop, person, document.layoutId)).currentDigest;
 }
 
-/** Saves a scenario: revision 0 for a scenario that is new. */
 export function saveScenario(
   shop: Shop,
   person: Person,
@@ -121,7 +111,6 @@ type Link = Readonly<{
   expectedRevision: number | null;
 }>;
 
-/** Links a product to a recipe workflow: revision 0 for a first link. */
 export function bindProductWorkflow(
   shop: Shop,
   person: Person,

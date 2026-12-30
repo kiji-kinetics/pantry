@@ -1,4 +1,3 @@
-// The error of the Code Mode budget methods of the Organisation actor.
 import type { CodeModeBudgetError } from "../code-mode-budget";
 import type { OrganisationStatus } from "@kiji-kinetics/tenancy/actors/organisation/types";
 

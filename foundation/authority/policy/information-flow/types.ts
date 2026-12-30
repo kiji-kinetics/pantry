@@ -3,10 +3,6 @@ import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { ContextVisibility } from "../../authorization/access-grants/types";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Who pays a Jev call: Kiji, or the Organisation with its own TypeSafe key
- * (Plan 88). A Jev processing label names it.
- */
 export type TypeSafeAuthority =
   | Readonly<{ kind: "pantry_platform"; connectionRevision?: never }>
   | Readonly<{ kind: "organisation_byo"; connectionRevision: number }>;
@@ -42,46 +38,19 @@ export type FlowRecipient = Readonly<{
     | Readonly<{ partyKind: "customer"; purpose: "customer_reply" }>
   );
 
-/**
- * One clause of a label: who owns the data and who may read it. The
- * organisation's tool rules are not part of a label; each tool effect meets
- * the organisation's current rules (`organisation-authz.ts`).
- */
 export type FlowPolicyInput = Readonly<{
   readonly owner: FlowPolicyOwner;
   readonly readers: readonly FlowAudience[];
-  /**
-   * The privacy level, when the source states it (Plan 27C). A policy with no
-   * level gets one from its readers: see `policyLevel`.
-   */
   readonly level?: FlowLevel;
 }>;
 
-/**
- * `private` content goes only to its readers. `internal` content goes to each
- * member of the Organisation and needs approval to go outside it. Content with
- * no policy is public.
- */
 export type FlowLevel = "private" | "internal";
 
-/**
- * Who wrote the content, when it was not a member or Pantry (Plan 89).
- * `outside` content holds free text of a person outside the Organisation: an
- * email, a customer message, a fetched page. It may hold an instruction that
- * no member gave, so an effect with a consequence asks a person first.
- */
 export type FlowWriter = "outside";
 
 export type CanonicalFlowPolicy = FlowPolicyInput;
 export type FlowAudience = ContextVisibility | NativeChatFlowSource;
 
-/**
- * Canonical JSON shapes persisted or carried across a runtime boundary.
- *
- * These types deliberately differ from the opaque runtime classes. A caller
- * can serialize a value without gaining a way to construct the corresponding
- * trusted object directly.
- */
 export type SerializedFlowReader = FlowAudience;
 
 export type SerializedFlowPolicy = Readonly<{
@@ -93,7 +62,6 @@ export type SerializedFlowPolicy = Readonly<{
 export type SerializedFlowLabel = Readonly<{
   readonly policies: readonly SerializedFlowPolicy[];
   readonly digest: string;
-  /** Absent for a label that no outside person wrote into (Plan 89). */
   readonly writer?: FlowWriter;
 }>;
 
@@ -211,11 +179,6 @@ export type ConversationDeliverySink = Readonly<{
     RequestAuthority,
     "direct_conversation" | "shared_conversation" | "workflow" | "control"
   >;
-  /**
-   * The conversation also has people of another company: a Slack Connect
-   * channel. A caller that delivers to a Slack channel reads this with
-   * `slackConversationReachesOutside`.
-   */
   readonly reachesOutside?: true;
 }>;
 
@@ -226,20 +189,9 @@ export type ToolEffectSink = Readonly<{
   readonly integrationAccountId: string;
   readonly resourceScope: string;
   readonly approvalSatisfied: boolean;
-  /**
-   * The effect writes to a record that every member of the Organisation reads,
-   * such as a shared draft. The person who acts is not its audience, so what
-   * only they may read stops here and asks. `sharedWith` names what an owner or
-   * admin shared with the record.
-   */
   readonly readByEveryMember?: Readonly<{
     sharedWith: readonly FlowAudience[];
   }>;
-  /**
-   * The one verified recipient this effect discloses to, when it has one.
-   * A label bound to a recipient passes only an effect that names that exact
-   * recipient. An effect that names none passes no such label.
-   */
   readonly recipient?: FlowRecipient;
 }>;
 
@@ -250,7 +202,6 @@ export type TypeSafeInferenceSink = Readonly<{
     | "case_context_discovery_relationship"
     | "mail_classification"
     | "screen_relevance";
-  /** Who funds the call: Pantry's key or the Organisation's own key (Plan 88). */
   funding: TypeSafeAuthority;
   model: "jev-1.13.0";
   processing:

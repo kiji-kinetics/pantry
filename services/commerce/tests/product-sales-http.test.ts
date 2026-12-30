@@ -280,7 +280,6 @@ function seedOrder(
     "0".repeat(64),
     JSON.stringify({ state: "submitted", submittedAt: acceptedAt }),
   );
-  // Seed the persisted acceptance projection; the report reads no cart or payment fields.
   db.prepare(
     `INSERT INTO buyer_checkout (merchant_id, checkout_id, source_kind, storefront_id, cart_id,
     buyer_session_digest, checkout_profile_id, checkout_profile_revision, revision, lifecycle_state, quote_digest, checkout_json)

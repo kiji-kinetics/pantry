@@ -1,7 +1,3 @@
-// Starts the side Case fixture Worker (Plan 74) and answers every request it
-// sends out. The model provider is simulated here, in this process, so its
-// record is one record whichever Actor asks. The journey reads that record
-// through the control address below.
 import {
   json,
   startFixtureWorker,
@@ -14,8 +10,6 @@ const [config, persistence, evidencePath] = process.argv.slice(2);
 
 const MODEL = "https://openrouter.ai/api/v1/chat/completions";
 const CONTROL = "https://side-case-fixture.internal";
-// The journey's words. The browser journey sends QUESTION, and starts the
-// side Case whose brief holds BRIEF.
 const QUESTION = "How many croissant orders came in today?";
 const ANSWER = "Today has 14 croissant orders. I proposed a side Case.";
 const TITLE = "Fix the almond croissant price";
@@ -108,7 +102,6 @@ function modelToolCall(name, args, callId) {
   ]);
 }
 
-/** The person's request of this turn, as Pantry quotes it to the model. */
 function currentRequest(body) {
   const messages = body.messages ?? [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -122,7 +115,6 @@ function currentRequest(body) {
   return "";
 }
 
-/** The tools that the model called in this turn, in order. */
 function calledTools(body) {
   return (body.messages ?? []).flatMap((message) =>
     (message.tool_calls ?? []).map((call) => call.function?.name ?? ""),
@@ -133,11 +125,6 @@ function reply(answer, id) {
   return modelText(JSON.stringify({ kind: "reply", text: answer }), id);
 }
 
-/**
- * The source chat's turn proposes one side Case and answers; the side Case's
- * turn answers its brief. A large catalogue offers the tool after a search,
- * as a real model sees it.
- */
 async function model(request) {
   const body = await request.json();
   const current = currentRequest(body);
@@ -179,7 +166,6 @@ async function model(request) {
   throw new Error(`Unexpected model request: ${current.slice(0, 200)}`);
 }
 
-/** The journey's own request: what the model was asked. */
 function control(request, url) {
   if (request.method === "GET" && url.pathname === "/state") {
     record();

@@ -116,7 +116,6 @@ export function reconcileCommerceProviderReceipt(
       error: { code: "commerce_provider_receipt_action_mismatch" },
     };
   }
-  // An engine receipt is the receipt of an accepted effect.
   return reconcileActionExecution(sql, {
     organisationId: input.organisationId,
     nonce: input.nonce,
@@ -177,13 +176,6 @@ export function parseCommerceActionRequest(
   return invalid("kind");
 }
 
-/**
- * A payout submission request.
- *
- * The digest is required to be a digest, not merely a string: it is the proof
- * of which economics were approved, and a malformed one could never match the
- * payout it claims to authorize.
- */
 function parseSubmitSupplierPayoutRequest(
   raw: Record<string, unknown>,
 ): Result<CommerceActionRequest, CommerceActionError> {
@@ -304,10 +296,6 @@ export function parseCommerceCancellationAuthority(
   };
 }
 
-/**
- * The authority of a counter sale's cancellation. A refund way that returns
- * money names an amount above zero; `none` names zero.
- */
 function parseCounterSaleCancellationAuthority(
   raw: Record<string, unknown>,
 ): Result<CommerceCancellationAuthority, CommerceActionError> {
@@ -363,12 +351,6 @@ function parseCounterSaleCancellationAuthority(
   };
 }
 
-/**
- * A cancellation that leaves the buyer with all of the money back: a full
- * refund, or no refund for a counter sale that is refunded already. The
- * authority comes from the engine's order at the revision that the request
- * names: its payment, its fulfillment and the money that goes back.
- */
 export async function buildCommerceCancellationActionDraft(
   input: Readonly<{
     readonly request: CommerceCancellationRequest;
@@ -395,7 +377,6 @@ export async function buildCommerceCancellationActionDraft(
     execution: authority.value,
   };
   const pathValue = cancellationPath(path);
-  // A cancellation with no refund moves no money.
   const amountValue =
     authority.value.refundAmountMinor === 0
       ? null
@@ -419,14 +400,12 @@ export async function buildCommerceCancellationActionDraft(
   };
 }
 
-/** A governed action other than a cancellation moves no money. */
 export function buildCommerceActionDraft(
   request: Exclude<GovernedActionRequest, CommerceCancellationRequest>,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   return buildActionRequestDraft(request);
 }
 
-/** A refund names its money on the ledger, as a cancellation does. */
 export async function buildOrderRefundActionDraft(
   request: OrderRefundAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
@@ -437,14 +416,12 @@ export async function buildOrderRefundActionDraft(
   return { ok: true, value: { ...draft.value, amount } };
 }
 
-/** A change of the checkout moves no money. */
 export function buildCheckoutChangeActionDraft(
   request: ChangeCheckoutPaymentRoutesAction | ChangeCheckoutDesignAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   return buildActionRequestDraft(request);
 }
 
-/** A resolution moves no money: the provider already took or returned it. */
 export function buildUnplacedCaptureActionDraft(
   request: ResolveUnplacedCaptureAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
@@ -482,22 +459,14 @@ async function buildActionRequestDraft(
   };
 }
 
-/**
- * The commerce actions that an owner or admin may approve from a Slack card,
- * without the Google step-up. The owner chose these on 2026-10-28: each one
- * changes the catalogue, a price, tracking or a plugin. An order cancellation
- * refunds money and a supplier payout sends it, so both keep the step-up.
- */
 const SLACK_APPROVABLE_ACTION_KINDS: ReadonlySet<string> = new Set([
   "publish_catalog_listing",
   "update_product_description",
   "attach_tracking",
   "adjust_offer_price",
-  // Plan 40B phase 4: a café menu price or deal is a price change too.
   "change_menu_price",
 ]);
 
-/** Whether an approval from a Slack card may sign this action. */
 export function slackMayApproveAction(
   action: Pick<LedgerCanonicalAction, "verb" | "path">,
 ): boolean {
@@ -812,7 +781,6 @@ export function parseCommerceActionPath(
     return { ok: false, error: { code: "commerce_action_path_invalid" } };
   }
   if (execution === "commerce_counter_sale") {
-    // The exact keys of a counter sale: none of an online order's profile.
     const counterKeys: readonly string[] = COUNTER_SALE_AUTHORITY_KEYS;
     if (
       !COUNTER_SALE_AUTHORITY_KEYS.every((key) => url.searchParams.has(key)) ||
@@ -1034,26 +1002,16 @@ function decodeActionPathText(value: string | null | undefined): string | null {
 function parseAdjustOfferPriceRequest(
   raw: Readonly<Record<string, unknown>>,
 ): Result<CommerceActionRequest, CommerceActionError> {
-  // Read the fields this action needs and ignore the rest, the way the other
-  // three request parsers do. The proposal tool schema is one flat object
-  // covering every action kind, so a model that obeys it sends the fields of
-  // the other kinds explicitly as null; rejecting on key count would refuse
-  // exactly what the schema tells the model to send.
   if (!text(raw.offerId)) return invalid("offerId");
   if (!isPositiveInteger(raw.expectedOfferRevision))
     return invalid("expectedOfferRevision");
   if (!isPositiveInteger(raw.expectedPolicyRevision))
     return invalid("expectedPolicyRevision");
-  // A zero or negative price is not a discount; the action does not express it.
   if (!isPositiveInteger(raw.proposedPriceMinor))
     return invalid("proposedPriceMinor");
   if (typeof raw.currency !== "string" || !/^[A-Z]{3}$/u.test(raw.currency)) {
     return invalid("currency");
   }
-  // Any other field must be absent or null, never a value: a request that
-  // names both an Offer price and a listing is not a price change with extra
-  // noise, it is an ambiguous request. Checking the complement of our own
-  // fields means a kind added later cannot slip a value past this.
   const own = new Set([
     "kind",
     "offerId",
@@ -1262,7 +1220,6 @@ function cancellationPath(
   return `/orders/${encodeURIComponent(path.resourceId)}/cancel?${params.toString()}`;
 }
 
-/** The engine records that a cancellation signs, as its path writes them. */
 function setSignedOrderRecords(
   params: URLSearchParams,
   execution: CommerceCancellationAuthority,
@@ -1275,7 +1232,6 @@ function setSignedOrderRecords(
   params.set("fulfillment_revision", String(execution.fulfillmentRevision));
 }
 
-/** The signed engine records of a cancellation's path, unchecked. */
 function readSignedOrderRecords(searchParams: URLSearchParams) {
   return {
     merchantRevision: positiveIntegerParam(
@@ -1290,7 +1246,6 @@ function readSignedOrderRecords(searchParams: URLSearchParams) {
   };
 }
 
-/** The refund way of a counter sale's cancellation (Plan 90 Phase 6). */
 const COUNTER_REFUND_WAY_KEY = "refund_way";
 
 const COUNTER_SALE_AUTHORITY_KEYS = [
@@ -1304,11 +1259,6 @@ const COUNTER_SALE_AUTHORITY_KEYS = [
   "refund_currency",
 ] as const;
 
-/**
- * A cancellation with a full refund that was signed before every refund
- * needed an approval carries `refund_governance`. A signed action never
- * changes, so its history still parses: the key is read, checked and dropped.
- */
 const SIGNED_REFUND_GOVERNANCE_KEY = "refund_governance";
 
 function signedRefundGovernanceIsKnown(searchParams: URLSearchParams): boolean {
@@ -1367,7 +1317,6 @@ function canonicalAmountValue(
   return Number.isFinite(value) ? { value, currency } : null;
 }
 
-/** The record of an action, which its resource key names. */
 export function actionResourceId(
   input: CommerceActionRequest | CommerceActionPath,
 ): string {
@@ -1432,8 +1381,6 @@ function actionVerb(
       return "commerce.offer.adjust_price";
     case "submit_supplier_payout":
     case "resume_supplier_payout_funding":
-      // Proposing and submitting are different authorities. A propose-capable
-      // agent must not be able to send money by reaching the execution path.
       return "commerce.supplier_payout.submit";
   }
 }

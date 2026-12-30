@@ -32,7 +32,6 @@ import {
   type MetaRow,
 } from "./types";
 
-/** The identity of this Connector. It throws when the Connector has none. */
 export function readConnectorIdentity(sql: SqlStorage): ConnectorIdentity {
   const row = sql
     .exec<MetaRow>(
@@ -197,8 +196,6 @@ export function claimDelivery(
   };
 }
 
-// A retried queue message can have a new addressing time; the stored delivery
-// remains authoritative for sending and finalizing its original receipt.
 function sameDeliveryIntent(
   stored: ConnectorDelivery,
   incoming: ConnectorDelivery,

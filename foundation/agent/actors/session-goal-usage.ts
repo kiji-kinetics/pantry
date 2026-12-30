@@ -44,7 +44,6 @@ import type {
 import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The Case Actor as the goal of a Session calls it. */
 type GoalCaseActor = PlacedActorRpc & CaseGoalRpc;
 type GoalCaseStub = DurableObjectStub<GoalCaseActor>;
 
@@ -85,12 +84,6 @@ export type GoalExecution = {
   close(): Promise<void>;
 };
 
-/**
- * A goal execution whose bind started before its control is needed. The bind
- * never rejects here: a failure is the error of `bound`. The owner calls
- * `close` on every path. It waits for the bind, closes what the bind opened,
- * and gives the same close to every caller.
- */
 export class StartedGoalExecution {
   private closing: Promise<void> | null = null;
 
@@ -149,11 +142,6 @@ type ExecutionBinding = {
 };
 const EXECUTION_PREFIX = "goal_execution:";
 
-/**
- * The Case a Session serves, when the registry lists it as active at the
- * Session's admitted scope. The Case admits every call itself, so the row only
- * addresses it. Null leaves the lookup to the placement path.
- */
 export async function findServedGoalCase(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -461,7 +449,6 @@ async function settle(
     if (!sameOutcome && operation.phase.outcome.kind === "reported")
       throw new Error("goal_usage_conflict");
   }
-  // The admitted operation owns its receipt even after execution authority expires.
   const phase: Phase = { kind: "settling", outcome: receipt.outcome };
   writeIntent(context.storage.sql, operation.intent, phase);
   await scheduleGoalUsage(context.storage, Date.now() + 1000);
@@ -624,7 +611,6 @@ async function reconcileOperation(
   let admissionDenied = false;
   if (phase.kind === "admitting") {
     if (!forceAdmission && authorityActive(context, intent.authority)) return;
-    // No provider dispatch can precede the durable dispatched phase.
     const admission = await owner.admitGoalOperation(intent.request);
     admissionDenied = !admission.ok;
     outcome = { kind: "reported", tokens: 0, activeTimeMs: 0 };
@@ -645,7 +631,6 @@ async function reconcileOperation(
     !(admissionDenied && result.error.code === "goal_operation_missing")
   )
     throw new Error(result.error.code);
-  // A late alarm receipt must not replace a newer, persisted usage receipt.
   const latest = readIntent(context.storage.sql, intent.request.operationId);
   if (
     latest !== null &&

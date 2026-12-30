@@ -6,8 +6,6 @@ import type { HttpRouteContext } from "../context.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// Serves an image only while this storefront's catalog shows it, so the
-// images of a draft or archived product stay private.
 export async function storefrontMedia(
   ctx: HttpRouteContext,
   request: Request,
@@ -82,7 +80,6 @@ export async function buyerCatalogRoute(
     : jsonResponse(200, searchCatalog(catalog, search.query, search.limit));
 }
 
-/** The pickup times that the buyer can choose now (Plan 104). */
 export async function buyerPickupTimesRoute(
   ctx: HttpRouteContext,
   request: Request,
@@ -99,7 +96,6 @@ export async function buyerPickupTimesRoute(
     : jsonResponse(200, times);
 }
 
-/** The delivery dates that a carrier service offers now (Plan 190). */
 export async function buyerDeliveryDatesRoute(
   ctx: HttpRouteContext,
   request: Request,

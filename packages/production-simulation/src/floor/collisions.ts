@@ -134,7 +134,6 @@ export function findNearestValidPosition(
     };
   }
 
-  // Try iterative Minimum Translation Vector (MTV) projection first
   let mtvX = cx;
   let mtvZ = cz;
   for (let iter = 0; iter < 12; iter++) {
@@ -174,7 +173,6 @@ export function findNearestValidPosition(
     return { x: mtvX, z: mtvZ, shifted: true };
   }
 
-  // Radial spiral search around (cx, cz) for nearest valid pose
   for (let radius = 0.04; radius <= 2.4; radius += 0.04) {
     const samples = 24;
     for (let i = 0; i < samples; i++) {
@@ -197,7 +195,6 @@ export function findNearestValidPosition(
   return null;
 }
 
-// The built-in counter and its drinks cabinet follow the room perimeter.
 function isFittedCounter(planId: BakeryFloorPlanId, id: ApplianceId) {
   return planId === "mukojima-fujii-102" && (id === "pack" || id === "portion");
 }
@@ -233,7 +230,6 @@ export function resolveApplianceMove(
 
   const clearance = 0.02;
 
-  // Ensure starting pose is valid (e.g. immediately after a rotation)
   const startValid = findNearestValidPosition(
     current.x,
     current.z,
@@ -248,9 +244,6 @@ export function resolveApplianceMove(
   let slideZ = startValid.z;
   if (startValid.shifted) contactedBoundary = true;
 
-  // Continuous sub-stepped slide with doorway funneling so objects never
-  // teleport through walls narrower than their current oriented footprint,
-  // yet smoothly thread doorways once rotated to fit.
   const totalDist = Math.hypot(targetX - slideX, targetZ - slideZ);
   const steps = Math.max(8, Math.min(96, Math.ceil(totalDist / 0.03)));
 
@@ -263,7 +256,6 @@ export function resolveApplianceMove(
     const nextX = clampX(slideX + stepDx);
     const nextZ = clampZ(slideZ + stepDz);
 
-    // 1. Direct diagonal sub-step
     if (
       isBoxValid(
         makeBox(nextX, nextZ, hw, hd),
@@ -307,8 +299,6 @@ export function resolveApplianceMove(
       movedZ = true;
     }
 
-    // 2. Doorway funneling: if Z is blocked, check if shifting X slightly
-    // along the wall reaches an open doorway that fits the current width.
     if (!movedZ && Math.abs(targetZ - slideZ) > 0.015) {
       const zStep =
         Math.sign(targetZ - slideZ) *
@@ -320,7 +310,6 @@ export function resolveApplianceMove(
         for (const dir of [-1, 1] as const) {
           const candX = clampX(slideX + dir * offset);
           if (Math.abs(candX - slideX) < 1e-4) continue;
-          // Verify continuous horizontal path from slideX to candX at slideZ
           let pathClear = true;
           for (let j = 1; j <= k; j++) {
             const midX = clampX(slideX + dir * j * 0.035);
@@ -379,7 +368,6 @@ export function resolveApplianceMove(
       }
     }
 
-    // Symmetrically, if X is blocked, check if shifting Z slightly reaches an open gap
     if (!movedX && Math.abs(targetX - slideX) > 0.015) {
       const xStep =
         Math.sign(targetX - slideX) *
@@ -512,8 +500,6 @@ export function resolveApplianceRotation(
     0.02,
   );
   if (settled === null) return blockedMove(current);
-  // A turn can offset the centre by the change in footprint at a wall.
-  // A larger move would relocate the appliance to another open space.
   const before = getOrientedExtents(planId, id, current.rotY);
   if (
     Math.abs(settled.x - current.x) > Math.abs(hw - before.halfWidth) + 0.02 ||

@@ -60,9 +60,6 @@ import { CommerceAuthorityBase } from "./base.ts";
 import { readHistory, type CommandHistory } from "../command-history.ts";
 import type { SellOutQuery } from "../../plugins/food-service/index.ts";
 
-/**
- * Reads of the merchant's records, deliveries, provisioning and the archive.
- */
 export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
   provisionMerchant(rawCommand: unknown): CommerceMerchantProvisioningResultV1 {
     return this.provisioning.provisionMerchant(rawCommand);
@@ -140,7 +137,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
       .get<DeliveryStatusRow>(command.merchantId, command.deliveryId);
   }
 
-  /** The event feed across the archive and the live outbox. */
   readEvents(
     merchantId: string,
     after: string | undefined,
@@ -150,7 +146,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.archive.readEvents(merchantId, after, limit, store);
   }
 
-  /** The live events that observed one record, newest first. */
   readResourceEvents(
     merchantId: string,
     resource: Readonly<{ kind: string; id: string }>,
@@ -159,7 +154,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return readResourceEvents(this.database, merchantId, resource, limit);
   }
 
-  /** What people and apps changed in a window, newest first. */
   readChanges(
     merchantId: string,
     query: ChangesQuery,
@@ -175,10 +169,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.archive.readOrderRecord(merchantId, orderId, store);
   }
 
-  /**
-   * The live orders of one code, or the newest live orders, newest first. An
-   * archived order is not in the answer: nobody acts on it by its code.
-   */
   async listOrders(
     merchantId: string,
     query: OrderListQuery,
@@ -198,7 +188,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     };
   }
 
-  /** Moves finished orders and old events to the archive store. */
   runArchive(
     merchantId: string,
     store: ArchiveStore,
@@ -207,7 +196,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.archive.run(merchantId, store, options);
   }
 
-  /** When the archive may next move a record of the merchant, or null. */
   nextArchiveDueAt(merchantId: string): number | null {
     return this.archive.nextDueAt(merchantId);
   }
@@ -218,14 +206,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.inventoryCommands.readMigrationInventory(merchantId);
   }
 
-  /**
-   * One counter sale, as the operator who rang it up.
-   *
-   * A counter sale has no storefront and no buyer session, so the buyer-facing
-   * order read cannot reach it. This is the only path by which the till can
-   * show what it just sold — the receipt, and the payment's actual state when
-   * that state is not yet settled.
-   */
   readCounterSale(
     merchantId: string,
     checkoutId: string,
@@ -276,10 +256,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readSnapshot(merchantId);
   }
 
-  /**
-   * The snapshot of a command: its history records load only when the
-   * command names them (`readCommandSnapshot`).
-   */
   readCommandSnapshot(
     merchantId: string,
   ): CommerceMerchantSnapshotV1 | undefined {
@@ -292,7 +268,6 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readMerchantRevision(merchantId);
   }
 
-  /** The orders, payments, fulfillments and shipments that a read names. */
   readHistory(merchantId: string): CommandHistory {
     return readHistory(this.database, merchantId);
   }

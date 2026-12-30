@@ -6,23 +6,17 @@ import {
 } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
-/** Why the mailbox agent stopped, as far as the Inbox names it. */
 export type MailAgentPause = StrictUnion<
   | Readonly<{ kind: "active_case_limit"; observed: number; limit: number }>
   | Readonly<{ kind: "authorization_expired" }>
   | Readonly<{ kind: "policy_limit" }>
 >;
 
-/**
- * Why new mail waits for the AI model. Mail goes only to a model that Kiji
- * reviewed for email and whose data terms an owner or admin accepted.
- */
 export type MailAgentHold = StrictUnion<
   | Readonly<{ kind: "model_terms"; model: string }>
   | Readonly<{ kind: "model_not_reviewed"; model: string }>
 >;
 
-/** What the mailbox agent does now for one mailbox, and the mailbox address. */
 export type MailAgentState = StrictUnion<
   | Readonly<{ kind: "on"; address: string }>
   | Readonly<{ kind: "paused"; address: string; reason: MailAgentPause }>
@@ -30,11 +24,6 @@ export type MailAgentState = StrictUnion<
   | Readonly<{ kind: "off"; address: string }>
 >;
 
-/**
- * Reads only the facts the Inbox states: the switch, the assigned agent, a
- * pause and a wait for the model. The Integrations page owns the full
- * mailbox view.
- */
 export function parseMailAgentState(raw: unknown): MailAgentState | null {
   if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.mailbox)) return null;
   const mailbox = raw.mailbox;
@@ -63,7 +52,6 @@ export function parseMailAgentState(raw: unknown): MailAgentState | null {
     hold === null
       ? { kind: "on", address }
       : { kind: "held", address, reason: hold };
-  // An enabled mailbox has no runtime until its first evaluation.
   if (mailbox.runtime === null) return on;
   if (!isRecord(mailbox.runtime) || !isRecord(mailbox.runtime.processing))
     return null;

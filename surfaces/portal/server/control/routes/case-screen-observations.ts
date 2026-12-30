@@ -5,12 +5,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
-/**
- * Knowledge › Context › On screen for one Case (Plan 87 phase 5): the pages
- * that its agent received from the screens of people, from the chats that
- * the reader may see. The Case is named as the Related Cases inspector names
- * it, by its opaque reference and its revision.
- */
 export async function handleCaseScreenObservationsRoute(
   request: Request,
   env: Env,

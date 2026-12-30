@@ -1,17 +1,3 @@
-// Plan 200, wave 4: the postings of each day are operations (FND-12, BKS-01).
-// The owner asks Sous Chef to post a bill of the dairy, and then to pay each
-// open bill of the dairy from the bank. Each step waits on one card of the
-// owner: another admin, an operator and a viewer cannot answer it, and
-// nothing posts before the answer. The books calculate the total of the
-// payment. While the card of the payment waits, the admin pays one of the
-// bills on the Books page: the owner's answer then posts nothing, the card
-// shows the new total, and the second answer pays only the bill that is
-// open. The trial balance agrees after each step. A second send of one
-// request posts one entry, and the same key with other values is refused. A
-// date before the books, an account that the chart does not have and a
-// person with a lower role post nothing, and each refusal has words in
-// English and Japanese. The model answers from a script and only chooses the
-// tool call: product code reads the books, makes the cards and posts.
 import { expect, it } from "vitest";
 import { parseLedgerOpenItemList } from "@kiji-kinetics/ledger-contracts";
 
@@ -52,7 +38,6 @@ it(
     const today = booksDate();
     const thisMonth = today.slice(0, 7);
 
-    // 1. The shop owes the dairy one bill of last month.
     const before = await openBills(fixture, owner);
     expect(before.map((bill) => bill.openAmount)).toEqual([8_640]);
     const olderBill = before[0]!;
@@ -90,13 +75,10 @@ it(
       },
     });
 
-    // 2. The owner asks for the bill. The card names the supplier and the
-    //    total, and nothing posts. Only the owner answers the card.
     const billChat = await scriptedChat(fixture, owner, "POSTBILL");
     expect(lastScriptedOutput(journey, "POSTBILL")).toContain(
       "operation_staged",
     );
-    // The agent gets the card without the text of a person.
     expect(lastScriptedOutput(journey, "POSTBILL")).not.toContain(
       "Corner Dairy",
     );
@@ -170,8 +152,6 @@ it(
     const owed = await openBills(fixture, owner);
     expect(owed.map((bill) => bill.openAmount).sort()).toEqual([5_400, 8_640]);
 
-    // 3. The owner asks to pay each open bill of the dairy. The books
-    //    calculate the total of the card.
     const payChat = await scriptedChat(fixture, owner, "PAYDAIRY");
     expect(lastScriptedOutput(journey, "PAYDAIRY")).toContain(
       "operation_staged",
@@ -189,9 +169,6 @@ it(
       Date: today,
     });
 
-    // 4. The admin pays the older bill on the Books page while the card
-    //    waits. The owner's answer posts nothing: the card has the values of
-    //    now, and the owner answers again. Only the open bill is paid.
     const onPage = await books(
       fixture,
       admin,
@@ -250,14 +227,11 @@ it(
     expect(afterPayments.trialBalance.debitTotal).toBe(
       afterPayments.trialBalance.creditTotal,
     );
-    // The bill of this month and its payment leave nothing owed here.
     expect(row(afterPayments, "accounts_payable")).toMatchObject({
       debit: 5_400 + 8_640,
       credit: 5_400,
     });
 
-    // 5. One request posts one entry, also when the page sends it two
-    //    times. The same key with other values posts nothing.
     const expense = {
       bookDate: today,
       payee: "Corner shop",
@@ -303,9 +277,6 @@ it(
       ),
     ).toHaveLength(1);
 
-    // 6. What the books refuse posts nothing, and says why in both
-    //    languages: a date before the first month, and an account that the
-    //    chart does not have.
     const entries = async () =>
       (await month(fixture, owner, thisMonth)).entries.length;
     const count = await entries();
@@ -330,8 +301,6 @@ it(
     expect(noAccount.status).not.toBe(200);
     expect(await entries()).toBe(count);
 
-    // 7. A lower role posts nothing: the request of an operator and of a
-    //    viewer is refused, and no card waits for anybody.
     for (const person of [operator, viewer])
       expect(
         await operate(fixture, person, "books_bill.post", billArgs),
@@ -370,7 +339,6 @@ it(
   },
 );
 
-/** The open bills of the dairy, as the Accounts sheet reads them. */
 async function openBills(fixture: MemoryFixture, person: Member) {
   const read = await books(
     fixture,

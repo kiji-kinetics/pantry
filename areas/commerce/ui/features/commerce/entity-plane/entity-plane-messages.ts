@@ -1,18 +1,10 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The text of the commerce record lists and record pages (Plan 101): the
- * Orders and Products lists, Purchasing with its boards and drawers, and the
- * page of a product, an order or a supplier. The words of the values (record
- * types, attributes, statuses, units) are in `presentation.ts`.
- */
-
 export const ENTITY_PLANE_MESSAGES = defineMessages({
   en: {
     loading: "Loading…",
     saving: "Saving…",
-    /** Two sentences as one text. */
     sentences: (first: string, second: string) => `${first} ${second}`,
     itemsTheySupply: "Items they supply",
     country: "Country",
@@ -519,7 +511,6 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
 
 export type EntityPlaneText = (typeof ENTITY_PLANE_MESSAGES)["en"];
 
-/** The text in the Portal's language, for code outside a component. */
 export function entityPlaneText(): EntityPlaneText {
   return ENTITY_PLANE_MESSAGES[portalLanguage()];
 }

@@ -35,18 +35,12 @@ import type {
   CaseContextCollectionSelection,
 } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 
-/**
- * Whether the contact of a selection is still verified for its Case. The
- * Inbox owns the mailbox of the selection and gives this check through the
- * Worker router.
- */
 export type CaseContextSelectionVerification = (
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   selection: CaseContextCollectionSelection,
 ) => Promise<Readonly<{ ok: boolean }>>;
 
-/** The Cases that belong with one Case, as this person may know of them. */
 export async function readRelatedCases(
   env: Env,
   scope: ConversationScope,
@@ -138,8 +132,6 @@ export async function readCaseContextCollectionMetadata(
     },
   });
   if (!capability.ok) return null;
-  // An CaseContextCollection's issue and revision describe the whole relationship set.
-  // Withhold the whole view when any contributing source is hidden.
   const selections = [
     caseContextCollection.anchorSelection,
     ...caseContextCollection.relationships.map(relationshipSelection),

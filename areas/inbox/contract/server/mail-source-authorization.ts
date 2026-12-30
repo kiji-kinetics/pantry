@@ -91,12 +91,6 @@ export async function authorizeMailSource(
   return { label: label.value, sourcePin };
 }
 
-/**
- * True when the person may read the mailbox but Google refused its sign-in:
- * the account records the refusal, and Pantry reads no mail of it until
- * someone reconnects it. The Inbox then names the mailbox and asks for the
- * reconnect, and it shows nothing of the mail.
- */
 export async function mailboxAwaitsReconnect(
   env: OrganisationPlacementBindings,
   authority: Variant<RequestAuthority, "control">,
@@ -142,13 +136,6 @@ export async function mailboxAwaitsReconnect(
   );
 }
 
-/**
- * Whether the person may read the preview of an operational email draft of
- * this account: recipient, subject and body. An owner or an admin decides
- * the draft, so reads it. Any other member needs a grant for the mailbox:
- * on a full mailbox the read of a reply draft (`authorizeMailSource`), on a
- * send-only mailbox `email.operational.propose` on this exact account.
- */
 export async function mayReadOperationalEmailDraft(
   env: OrganisationPlacementBindings,
   authority: Variant<RequestAuthority, "control">,
@@ -193,7 +180,6 @@ export async function mayReadOperationalEmailDraft(
   }
 }
 
-/** A capability and its resource scope on one connected account. */
 type AccountCapability = Readonly<{
   capabilityId: string;
   resourceScope: string;
@@ -209,11 +195,6 @@ const OPERATIONAL_PROPOSE: AccountCapability = {
   resourceScope: EMAIL_OPERATIONAL_RESOURCE_SCOPE,
 };
 
-/**
- * The person's active grants of the capability on this account, or null when
- * the person's authority is not live, the Organisation's policy turns the
- * capability off, or no grant gives it.
- */
 async function accountGrantIds(
   db: OrganisationDatabase,
   authority: Variant<RequestAuthority, "control">,
@@ -260,7 +241,6 @@ async function accountGrantIds(
   return grantIds.length === 0 ? null : grantIds;
 }
 
-/** The pin of one Gmail connection; a reconnect gives a new pin. */
 export function mailSourcePin(
   connection: Readonly<{
     providerConnectionId: string;

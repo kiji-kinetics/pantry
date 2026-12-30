@@ -30,7 +30,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { timelineEventHasId } from "./admission";
 import { nextTimelineSequence } from "./timeline";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
 export function documentHasUrl(

@@ -1,12 +1,3 @@
-/**
- * Kinematics of the FAIRINO FR10 arm, in Z-up station coordinates.
- *
- * All forward kinematics use the normalized quaternion product and expanded
- * rotation matching MuJoCo 3.13.0 / `assets/bakery-mujoco/fairino-fr10/robot.xml`
- * to under 1 nm, paired with closed-form 6-DOF inverse kinematics (`fr10WristIk`
- * for horizontal yaw-controlled poses and `fr10PoseIk` for full 6-DOF poses).
- */
-
 export type Vec3 = readonly [number, number, number];
 type Quat = readonly [number, number, number, number];
 export type JointVector = readonly [
@@ -28,7 +19,6 @@ export type Pose7 = readonly [
 ];
 export type Fr10Link = Readonly<{ pos: Vec3; quat: Quat }>;
 
-/** The FR10 link chain from `assets/bakery-mujoco/fairino-fr10/robot.xml`, on a base. */
 export function fr10Links(base: Vec3): readonly Fr10Link[] {
   return [
     { pos: base, quat: [1, 0, 0, 0] },
@@ -40,7 +30,6 @@ export function fr10Links(base: Vec3): readonly Fr10Link[] {
   ];
 }
 
-/** Normalized quaternion product matching MuJoCo. */
 function quatMultiplyNormalized(a: Quat, b: Quat): Quat {
   const [w1, x1, y1, z1] = a;
   const [w2, x2, y2, z2] = b;
@@ -52,7 +41,6 @@ function quatMultiplyNormalized(a: Quat, b: Quat): Quat {
   return [w / norm, x / norm, y / norm, z / norm];
 }
 
-/** The expanded rotation of the espresso arm. */
 function quatRotateExpanded(q: Quat, v: Vec3): Vec3 {
   const [w, x, y, z] = q;
   const [vx, vy, vz] = v;
@@ -74,10 +62,6 @@ const PARALLEL_GRIPPER_MOUNT: Fr10Link = {
   quat: [0, 0.7071067811865476, 0, 0.7071067811865476],
 };
 
-/**
- * Exact analytical forward kinematics to the parallel gripper and its tool
- * point, matching MuJoCo 3.13.0 (`< 1 nm` error).
- */
 export function fr10ToolKinematics(
   links: readonly Fr10Link[],
 ): (
@@ -116,10 +100,6 @@ export function fr10ToolKinematics(
   };
 }
 
-/**
- * Closed-form 6-DOF inverse kinematics of the espresso arm: the parallel
- * gripper stays horizontal and points at horizontal yaw `psi` (radians).
- */
 export function fr10WristIk(
   base: Vec3,
 ): (targetTool: Vec3, psi?: number) => JointVector {
@@ -139,7 +119,6 @@ export function fr10WristIk(
     const j1 = Math.atan2(dy, dx) + Math.atan2(d4, u);
 
     const z = dz - 0.18;
-    // THREE.MathUtils.clamp, as the scene called it.
     const cosJ3 = Math.max(
       -0.999,
       Math.min(0.999, (u * u + z * z - a2 * a2 - a3 * a3) / (2 * a2 * a3)),
@@ -163,11 +142,6 @@ function wrapJointRange(angle: number, min: number, max: number): number {
   return out;
 }
 
-/**
- * Closed-form 6-DOF inverse kinematics for FAIRINO FR10 matching `robot.xml`
- * and `PARALLEL_GRIPPER_MOUNT` for any 3D TCP pose `(targetTool, yaw, pitch, roll)`.
- * `tipOffsetM` is the pad center offset along gripper `+X` (0.082 m for the padded gripper).
- */
 export function fr10PoseIk(
   base: Vec3,
   tipOffsetM = 0.082,
@@ -192,8 +166,6 @@ export function fr10PoseIk(
     const cr = Math.cos(roll);
     const sr = Math.sin(roll);
 
-    // Gripper orientation columns: R_grip = Rz(yaw) * Ry(pitch) * Rx(roll)
-    // With PARALLEL_GRIPPER_MOUNT (x->z6, y->-y6, z->x6):
     const z6x = cy * cp;
     const z6y = sy * cp;
     const z6z = -sp;
@@ -256,7 +228,6 @@ export function fr10PoseIk(
     );
     const acosJ3 = Math.acos(cosJ3);
 
-    // Choose the elbow-up branch (higher Z at the elbow joint) within joint limits.
     let j2 = 0;
     let j3 = -acosJ3;
     let bestElbowZ = -Infinity;

@@ -64,8 +64,6 @@ function intervalEnvelope(
 ): THREE.Box3 {
   const middle = boxAt(sweep, box, (start + end) / 2);
   const radius = box.center.distanceTo(sweep.pivot) + box.halfSize.length();
-  // Every point moves at most this chord distance from the interval midpoint.
-  // Inflation proves exclusion throughout the interval, including between samples.
   return boxBounds(middle).expandByScalar(
     2 * radius * Math.sin((end - start) / 4) + 1e-9,
   );

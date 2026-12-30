@@ -33,7 +33,6 @@ const sidebarActivityPreview = new URLSearchParams(window.location.search).get("
 let sidebarPreviewFinishesAt: number | null = null;
 const previewReadSequences = new Map<string, number>();
 let previewFailureAt: number | null = null;
-// A sentence of the server (`CHAT_TEXTS`), so that 日本語 shows its Japanese.
 const previewFailure =
   "The selected AI could not finish this response. Check its connection and budget, then retry.";
 export function installChatPreviewFetch(): void {
@@ -276,7 +275,6 @@ async function previewFetch(
         updatedAt: 0,
         parentConversationId: null,
         origin: null,
-        // An old chat: deleted twelve days from the preview's load.
         deleteAt: Date.now() + 12 * 86_400_000,
         activity: "idle",
         lifecycle: "active",
@@ -449,7 +447,6 @@ async function previewFetch(
   } satisfies Omit<ChatPageData, "emailReview"> & { emailReviews: [] }));
 }
 
-// ?scenario=permission: a run that waits for a person to allow an order read.
 function permissionPauseScenario(): boolean {
   return (
     new URLSearchParams(window.location.search).get("scenario") === "permission"
@@ -542,7 +539,6 @@ function startFailedPreviewStream(
       }) + "\n",
     ),
   );
-  // The transport never delivers a terminal event; only the saved state changes.
   signal?.addEventListener(
     "abort",
     abortFailedPreviewStream.bind(null, controller),
@@ -576,7 +572,6 @@ async function writePreviewStream(
     conversationRevision: 2,
   });
   const encoder = new TextEncoder();
-  // A journey ends the turn when it sets the flag.
   while (
     new URLSearchParams(window.location.search).has("streamHold") &&
     (window as { previewStreamRelease?: boolean }).previewStreamRelease !== true
@@ -666,7 +661,6 @@ function previewQuestionForScenario(): typeof previewQuestion {
   };
 }
 
-/** The queued messages that the person removed or took back to edit. */
 const withdrawnPreviewInputs = new Set<string>();
 
 async function previewSend(
@@ -696,8 +690,6 @@ async function previewSend(
   return previewFetch(url);
 }
 
-// A chat started with New chat has no fixture transcript: it shows only the
-// questions sent to it, each with a fixed answer, because the preview has no model.
 const FIXTURE_CONVERSATION_IDS: readonly string[] = [
   "conv_00000000-0000-0000-0000-000000000001",
   "conv_00000000-0000-0000-0000-000000000002",
@@ -894,7 +886,6 @@ function previewProjectId(raw: string): ProjectId {
   return parsed.value;
 }
 
-// The preview member cannot open the default Project, so chats show under its plain label.
 const PREVIEW_DEFAULT_PROJECT_ID = previewProjectId(
   "project_00000000-0000-4000-8000-00000000ba5e",
 );
@@ -902,7 +893,6 @@ const PREVIEW_DEFAULT_PROJECT_ID = previewProjectId(
 const PREVIEW_PROJECT_ID = previewProjectId(
   "project_00000000-0000-4000-8000-000000000042",
 );
-// ?scenario=projects: one shared Project the member owns, holding work that Slack and email admitted.
 function projectsScenario(): boolean {
   return (
     new URLSearchParams(window.location.search).get("scenario") === "projects"
@@ -1091,7 +1081,6 @@ function previewGoalView(): Response {
 }
 function previewGoal(init?: RequestInit): Response {
   const fault = new URLSearchParams(window.location.search).get("goalFault");
-  // A journey sets the flag to end or to start the fault, and reads the count.
   const journey = window as { previewGoalReadFails?: boolean; previewGoalReadFailures?: number };
   if ((journey.previewGoalReadFails ?? fault === "read") && init?.method !== "POST") {
     journey.previewGoalReadFailures = (journey.previewGoalReadFailures ?? 0) + 1;

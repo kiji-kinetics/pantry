@@ -1,75 +1,4 @@
 #!/usr/bin/env node
-// Fails when an import crosses the three layers the wrong way (Refactor 17,
-// step A0.3).
-//
-// scripts/layers.json gives each source file a module in one of the layers:
-// foundation, areas, surfaces, workers. An import may only go down:
-//
-//   workers -> surfaces -> areas -> foundation
-//
-// The check counts four kinds of crossing:
-//   upward   a lower layer imports a higher one
-//   areas    one area imports a file of another area that is not public. An
-//            import of a workspace package of another area is allowed: the
-//            package is the contract of that area. A package of an area may
-//            depend on a package of another area that `contracts` lists
-//   order    a foundation module imports a foundation module that is later
-//            in foundationOrder
-//   table    a module writes a D1 table that another module owns
-//
-// The contract of an area (step A1.10). `contracts` lists the public parts of
-// the areas: a workspace package folder, or a source file or a source folder
-// (with a final `/`) under `covers`. An import of a public source file from
-// another area is not a crossing. A public file must be honest: it imports no
-// file of its own area that is not public, except with `import type`, so the
-// contract does not pull in the implementation. The check refuses a public
-// file that does. A service whose code needs the inside of its area stays
-// behind an interface that the Worker wires. --report gives the count of the
-// imports between areas that go through a contract.
-//
-// The contract package of an area (Refactor 17, Stage B): the module that is
-// the folder `contract` of the area folder, with the name of the area folder
-// and `/contract`. Each file of an area may import it, and each of its files
-// is public. By the rule of the owner
-// (2026-11-24, "Contracts may use foundation") a contract imports the
-// foundation, outside packages and the contract of another area. It never
-// imports a file of another area module, also not of its own area and not
-// with `import type`, and never a surface or a Worker; its package.json
-// depends on no such package. The check refuses each such import as a fault.
-// A call at run time from a contract to a foundation module above
-// `contracts` is allowed and counted: the debt `contract-runtime` of
-// scripts/check-layer-debts.mjs. For the D1 tables, a contract is a part of
-// its area.
-//
-// It reads the relative imports and the workspace package imports of each
-// file under `covers`, and the workspace dependencies of each package.json in
-// `packages`. scripts/layers-ratchet.json holds the known crossings by module
-// pair. A pair may not grow, and a new pair is refused. Remove a crossing with
-// a port: the lower module defines an interface, and the higher one gives the
-// implementation. Then lower the baseline with --update.
-//
-// Each pair that stays has a written reason: `reasons` in the same file gives
-// the reason and the fix of each pair, and the check refuses a pair with no
-// reason or no fix. --update drops the reason of a pair that is gone.
-//
-// A file under `covers` with no module is refused: add a rule or a line to
-// scripts/layers.json. A tracked file outside `covers` needs a folder in
-// `packages` or a prefix in `placement`, so that each file has a place in the
-// target layout. A table of a D1 baseline needs an owner in `tables`.
-//
-//   node scripts/check-layers.mjs                       check
-//   node scripts/check-layers.mjs --update              lower entries, drop pairs that are gone
-//   node scripts/check-layers.mjs --init                write the baseline from the current tree
-//   node scripts/check-layers.mjs --report              print the totals and each pair
-//   node scripts/check-layers.mjs --list "<a> -> <b>"   print the imports of one pair
-//   node scripts/check-layers.mjs --tables [--shared]   print the writer modules of each D1 table
-//   node scripts/check-layers.mjs --areas [module]      print the files, tables and public files of each module
-//   node scripts/check-layers.mjs --areas --write       write that list to docs/layers.md
-//   node scripts/check-layers.mjs --areas --check       fail when docs/layers.md is older than the map
-//   node scripts/check-layers.mjs --misfits [share] [links]
-//       print each file whose imports and importers are mostly in another
-//       module (default: a share of 0.6 and 4 links). Such a file has a wrong
-//       line in scripts/layers.json, or it is a true crossing.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import {
@@ -114,20 +43,16 @@ if (
   process.exit(2);
 }
 
-// The workspace packages that are the contract of their area. A package of
-// another area may depend on them.
 const contractPackages = new Set(
   (targets.contracts ?? []).filter(
     (path) => targets.packages[path] !== undefined,
   ),
 );
-/** A package folder under `covers`: its files have modules of their own. */
 const coveredPackage = (folder) =>
   targets.covers.some((cover) => `${folder}/`.startsWith(cover));
 
 const faults = [];
 
-/** The kind of a crossing from one module to another, or null. */
 function crossing(from, to) {
   return crossingKind(from, to, (module) =>
     faults.push(`${TARGETS}: foundationOrder lacks ${module}`),
@@ -164,19 +89,10 @@ for (const entry of publicPaths) {
   }
 }
 
-/** pair -> { kind, count, sites } */
 const found = new Map();
-/** file -> { module: count } for the files that it imports and that import it */
 const { links, link } = linkCounter();
-/** The imports between two areas that go through a contract. */
 const throughContracts = { files: 0, packages: 0 };
 
-/**
- * True when the contract module `from` may not import the module `to`: an
- * area module that is not a contract (its own area too), a surface or a
- * Worker. `library` is true for a workspace package outside `covers`, such
- * as `@kiji-kinetics/commerce-client`: it is no `server/` or `ui/` of an area.
- */
 function contractMayNotImport(from, to, library) {
   if (!isContractModule(from) || to === from) return false;
   const layer = layerOf(to);
@@ -210,8 +126,6 @@ for (const path of tracked) {
     readFileSync(join(root, path), "utf8"),
   )) {
     const named = specifier.startsWith(".") ? null : workspaceImport(specifier);
-    // A file of a package under `covers` has a module of its own: an import
-    // of it by package name counts as the same import by a relative path.
     const coveredFile =
       named !== null && coveredPackage(named.entry.folder)
         ? packageFile(named.entry, named.subpath, trackedSet)
@@ -251,8 +165,6 @@ for (const path of tracked) {
     if (contractMayNotImport(from, to, true)) {
       contractFault(path, specifier, to);
     }
-    // A workspace package of an area outside `covers` is the contract of that
-    // area: its schemas, its model and its client. Another area may import it.
     if (layerOf(from) === "areas" && layerOf(to) === "areas") {
       if (areaOf(from) !== areaOf(to)) throughContracts.packages += 1;
       continue;
@@ -280,12 +192,6 @@ for (const [folder, from] of Object.entries(targets.packages)) {
         `${folder}/package.json: the contract of an area depends on ${dependency} (${to}). A contract package depends only on the foundation, outside packages and the contract of another area.`,
       );
     }
-    // The files of an area package under `covers` have their own modules,
-    // and the import rule above reads each of their imports, as it read them
-    // before the move. So such a package may depend on the package of
-    // another area: an area package under `covers` gives only its public
-    // files, and an import of another area package is counted by
-    // check-layer-debts.mjs (area-package).
     if (
       layerOf(from) === "areas" &&
       layerOf(to) === "areas" &&
@@ -299,9 +205,6 @@ for (const [folder, from] of Object.entries(targets.packages)) {
   }
 }
 
-// Each tracked file has a place in the target layout. A placement key is a
-// folder prefix, or `<folder>/*` for the files directly in a folder (`*` for
-// the files of the root).
 const homes = [
   ...targets.covers,
   ...Object.keys(targets.packages).map((folder) => `${folder}/`),
@@ -321,12 +224,7 @@ for (const path of trackedFiles()) {
 for (const folder of homeless) {
   faults.push(`${folder}: no place. Add a prefix to placement in ${TARGETS}.`);
 }
-// `pnpm lint:lint-paths` checks that each placement key matches a file.
 
-// The writers of each D1 table. A write is INSERT INTO, REPLACE INTO, UPDATE
-// or DELETE FROM with the table name, in a file under `covers`. The keywords
-// are in upper case, as in each SQL text of the repository, so a sentence
-// such as "Could not update project access" is not a write.
 const tables = new Map();
 for (const database of ["global", "regional"]) {
   const sql = readFileSync(
@@ -345,7 +243,6 @@ for (const database of ["global", "regional"]) {
 const WRITE =
   /\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+"?([a-z0-9_]+)"?/g;
 for (const path of tracked) {
-  // The contract of an area writes the tables of its area as the area does.
   const from = areaOf(moduleOf(path));
   if (from === null) continue;
   for (const match of readFileSync(join(root, path), "utf8").matchAll(WRITE)) {
@@ -395,7 +292,6 @@ import each of its files. A module with no line for one of these has none.
 
 `;
 
-/** The files, packages, tables and public files of each module. */
 function moduleList(only, counts) {
   const modules = new Set([
     ...Object.values(targets.rules),
@@ -542,7 +438,6 @@ if (mode === "--tables") {
 }
 
 if (mode === "--misfits") {
-  // Every module imports these, so they say nothing about the place of a file.
   const neutral = new Set([
     "foundation/std",
     "foundation/kernel",
@@ -587,7 +482,6 @@ if (faults.length > 0) {
 const stored = existsSync(join(root, BASELINE))
   ? JSON.parse(readFileSync(join(root, BASELINE), "utf8"))
   : { crossings: {}, reasons: {} };
-/** pair -> { reason, fix }: why a crossing stays, and what removes it. */
 const reasons = stored.reasons ?? {};
 
 function writeBaseline(crossings) {
@@ -608,7 +502,6 @@ function writeBaseline(crossings) {
   );
 }
 
-/** The pairs of `crossings` with no reason or no fix. */
 function unexplained(crossings) {
   return keysWithoutReason(Object.keys(crossings), reasons).map(
     (pair) =>

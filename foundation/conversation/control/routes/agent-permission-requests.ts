@@ -59,8 +59,6 @@ import {
 } from "@kiji-kinetics/control/worker/http";
 import type { AgentPermissionRequestSummary } from "@kiji-kinetics/control-api";
 
-// The names of a grant's holder, which the approval card shows in the
-// person's language (`ACCESS_TEXTS.in`).
 const accessText = ACCESS_TEXTS.text;
 
 export type AgentPermissionRequestRoute =
@@ -110,14 +108,6 @@ export function matchAgentPermissionRequestRoute(
   }
 }
 
-/**
- * The permission requests of Slack agent turns. Any member reads one; an
- * owner or admin decides it. The Portal changes the policy and the grants
- * through the existing Access mutations first. Allow then checks that the
- * requester's authority holds every capability and record-type read, records
- * the decision and releases the parked request; deny records it and stops
- * the request.
- */
 export async function handleAgentPermissionRequestRoute(
   request: Request,
   env: Env,
@@ -188,10 +178,6 @@ export async function handleAgentPermissionRequestRoute(
   );
 }
 
-/**
- * Records the answer of an owner or admin to one permission request, and
- * gives it to the thread or the chat that waits.
- */
 export async function decideAgentPermission(
   env: Env,
   proof: PendingDecisionProof,
@@ -241,9 +227,6 @@ export async function decideAgentPermission(
   }
   if (decided.status !== (decision === "allow" ? "allowed" : "denied"))
     return controlError("agent_permission_request_decided", 409);
-  // The decision is stored. When Slack cannot take it now, the scheduled
-  // reconciliation hands it to the thread once Slack works; a repeated
-  // decision tries again at once.
   const released = await slackSurfaceParts
     .use()
     .releaseAgentPermissionDecision(env, scope, decided);
@@ -372,10 +355,6 @@ async function permissionRequestView(
   };
 }
 
-/**
- * The requested items that the requester's authority lacks now. A record-type
- * read needs its grant and the read capability turned on.
- */
 async function missingItems(
   scope: OrganisationExecutionScope,
   stored: AgentPermissionRequest,
@@ -439,10 +418,6 @@ function isMissingFrom(
   return !granted.has(capability);
 }
 
-/**
- * The Slack channel of a channel request. A channel turn answers everyone in
- * the channel, so its commerce reads need a grant for the channel.
- */
 async function conversationSubject(
   scope: OrganisationExecutionScope,
   stored: AgentPermissionRequest,
@@ -529,10 +504,6 @@ const SHOP_PROPOSAL_DESCRIPTION = CAPABILITY_TEXTS.text(
   "Prepare a change to a price, a listing, a product description, fulfilment tracking or an order cancellation in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.",
 );
 
-/**
- * A proposal grant covers every record of the Organisation's shop. A proposal
- * changes nothing by itself: each change waits for its own approval.
- */
 async function shopProposalTarget(
   scope: OrganisationExecutionScope,
   capabilityRef: Readonly<{ capabilityId: string; capabilityVersion: number }>,
@@ -551,7 +522,6 @@ async function shopProposalTarget(
     : null;
 }
 
-/** The grant that admits one requestable read: a record type or a list. */
 function readGrantTarget(
   capabilityRef: Readonly<{ capabilityId: string; capabilityVersion: number }>,
   read: RequestableEntityTypeRead,
@@ -569,7 +539,6 @@ function readGrantTarget(
   }
 }
 
-/** An owner or admin decides a permission request. */
 function mayDecideAgentPermissionRequests(authorized: MemberReader): boolean {
   return (
     authorized.membership.role === "owner" ||
@@ -577,11 +546,6 @@ function mayDecideAgentPermissionRequests(authorized: MemberReader): boolean {
   );
 }
 
-/**
- * The permission requests that wait, as this member may read them: an owner
- * or admin reads every request of the Organisation, and another member reads
- * their own.
- */
 async function agentPermissionRequestSummaries(
   authorized: MemberReader,
 ): Promise<readonly AgentPermissionRequestSummary[]> {
@@ -609,7 +573,6 @@ async function agentPermissionRequestSummaries(
   }));
 }
 
-/** The permission requests that wait, as entries of the one read. */
 export async function pendingPermissionRequests(
   authorized: MemberReader,
 ): Promise<readonly PendingPermissionRequest[]> {

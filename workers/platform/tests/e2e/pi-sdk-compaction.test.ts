@@ -134,8 +134,6 @@ class CompactionProvider {
     this.calls += 1;
     switch (this.calls) {
       case 1:
-        // This catalog is small, so the first request offers it whole. The
-        // search that follows finds a tool that is enabled and changes nothing.
         expect(offeredToolNames(body)).toEqual(
           expect.arrayContaining([
             "codemode",

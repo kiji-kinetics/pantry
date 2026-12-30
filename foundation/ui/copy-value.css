@@ -1,4 +1,3 @@
-/* A text to copy, with its button at the end. */
 .pantry-copy-value {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

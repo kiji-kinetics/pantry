@@ -1,10 +1,8 @@
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-// Slack installation records that the integration routes write and read.
 
 type Database = Pick<D1Database, "prepare">;
 
-/** The integration account of the channel's connection, or null. */
 export async function readSlackConnectionIntegrationAccountId(
   db: Database,
   input: Readonly<{
@@ -83,7 +81,6 @@ export function prepareSlackInstallationDisconnectAuditEvent(
     );
 }
 
-/** Records a revocation event of a Slack installation. A repeated event stays as it is. */
 export function prepareSlackInstallationLifecycleEvent(
   globalDatabase: Database,
   input: Readonly<{
@@ -109,7 +106,6 @@ export function prepareSlackInstallationLifecycleEvent(
     );
 }
 
-/** Revokes an installation whose bot token the Organisation holds. */
 export function prepareSlackInstallationRevocation(
   directory: GlobalDatabase,
   input: Readonly<{
@@ -128,10 +124,6 @@ export function prepareSlackInstallationRevocation(
     .bind(input.now, input.now, input.installationId, input.organisationId);
 }
 
-/**
- * Moves the bot token of an installation to the next Organisation, while the
- * installation still names the old holder and its handle.
- */
 export function prepareSlackInstallationCredentialMove(
   directory: GlobalDatabase,
   input: Readonly<{

@@ -69,12 +69,6 @@ type State = Readonly<{
   scene: SceneLife;
 }>;
 
-/**
- * A preview of a native recording before a person accepts it. The preview
- * time is a live value: the scene, the scrubber and the time text follow it
- * with no React render, and React renders only at play, pause and a change
- * of the scene status.
- */
 export class RecordingCandidatePreview extends React.Component<Props, State> {
   state: State = { playback: "paused", scene: "idle" };
   private readonly time = new LiveValue(0);
@@ -146,7 +140,6 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
       this.setState({ playback: update.playback });
   }
 
-  /** Stops the preview at a time that a person chose. */
   private stopAt(time: number): void {
     this.playback.stop();
     this.time.set(time);

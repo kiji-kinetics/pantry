@@ -15,11 +15,6 @@ import {
   type ProbeProcess,
 } from "./durable-codemode-support";
 
-// Plan 50A, Phase A. These journeys run Pi's durable Code Mode tool in
-// Workerd, with the VM in a second Worker, through the two Pantry boundaries
-// that Pi cannot own: the governed exchange and the journal bound. The tools
-// stand in for the Tool Host, and the gate for the live authority.
-
 const HOUR = 60 * 60 * 1000;
 
 function actorStorage(name: string) {
@@ -93,7 +88,6 @@ it("ends a script without a timeout at the admitted deadline, and refuses to sta
   expect(evidence.liveElapsedMs).toBeLessThan(5_000);
   expect(evidence.liveDispatches).toBe(1);
 
-  // After the restart, the turn ends. No VM starts and no result is delivered.
   expect(restarted.denials).toEqual([
     expect.objectContaining({ code: "code_mode_deadline_expired" }),
   ]);
@@ -135,7 +129,6 @@ function record(task: TestContext["task"], evidence: object) {
   Object.assign(task.meta, { evidence });
 }
 
-// The compute case alone takes 15 to 21 s on a loaded CI runner.
 it(
   "bounds the journal, discovery calls, arguments, computation, and output",
   { timeout: 90_000 },
@@ -151,15 +144,12 @@ for (let index = 0; index < 60; index += 1) {
 }
 text("COUNT " + count);
 `;
-  // Pi has no journal limit. The exchange admits a bounded number of calls,
-  // and Pi records one entry for each result that it delivers.
   const journal = await runOnce("journal-entries", discovery, {
     exchangeLimits: { ...CODE_MODE_EXCHANGE_LIMITS, maxJournalEntries: 3 },
   });
   const journalBytes = await runOnce("journal-bytes", discovery, {
     exchangeLimits: { ...CODE_MODE_EXCHANGE_LIMITS, maxJournalBytes: 2048 },
   });
-  // Each discovery call adds one journal entry. Its own limit comes first.
   const discoveryLimit = await runOnce("discovery-limit", discovery);
   const argument = await runOnce(
     "argument-limit",
@@ -191,11 +181,9 @@ text("COUNT " + count);
   ]);
   expect(journal.outcome.isError).toBe(true);
   expect(journal.outcome.text).not.toContain("COUNT");
-  // The fourth call did not reach Pi, so the journal holds three entries.
   expect(journal.delivered).toBe(3);
   expect(journal.journal?.entries).toBe(3);
 
-  // The entry that crosses the byte limit is recorded, and it is the last.
   expect(journalBytes.denials).toEqual([
     expect.objectContaining({ code: "code_mode_journal_limit" }),
   ]);
@@ -214,15 +202,10 @@ text("COUNT " + count);
   ]);
   expect(argument.outcome.text).not.toContain("SENT");
 
-  // A script that only computes ends by the sandbox's interrupt budget, far
-  // before the admitted deadline of one hour. The budget counts interrupt
-  // polls, not time, so the bound leaves room for a slow runner.
   expect(compute.outcome.isError).toBe(true);
   expect(compute.outcome.text).not.toContain("NEVER");
   expect(compute.elapsedMs).toBeLessThan(60_000);
 
-  // No execution environment exists. Pi cuts the output to its budget and
-  // names no file.
   expect(output.outcome.isError).toBe(false);
   expect(evidence.outputBytes).toBeLessThan(100_000);
   expect(output.outcome.text).toContain("HEAD");

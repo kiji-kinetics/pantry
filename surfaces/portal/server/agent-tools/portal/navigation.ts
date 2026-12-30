@@ -21,9 +21,7 @@ import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import type { PageViewExecute } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
-/** What a turn gives to the navigation of the Portal frame. */
 export type PortalToolServices = {
-  /** Runs the command in the browser of the chat, as other page commands. */
   readonly executePortalNavigation?: PageViewExecute;
 };
 
@@ -37,12 +35,6 @@ const TAB_LIST = Object.entries(PORTAL_PAGE_TABS)
   .map(([page, tabs]) => `${page}: ${tabs.join(", ")}`)
   .join("; ");
 
-/**
- * The agent opens a Portal page beside the chat, as the person's click on
- * the navigation does, on one of its tabs and with a filter. It saves
- * nothing. The page checks the person's own access, and the result is what
- * the page shows.
- */
 export const portalOpenPage = definePortalTool({
   name: "portal_open_page",
   description:
@@ -110,11 +102,6 @@ export const portalOpenPage = definePortalTool({
   ...BAKERY_SURFACE_RESULT,
 });
 
-/**
- * The agent asks the browser of the person for what only the browser has: the
- * page with its changes that are not saved. It works for the page that the
- * current message carried, so a page that the person took off stays out.
- */
 export const portalScreenRead = definePortalTool({
   name: "portal_screen_read",
   description:

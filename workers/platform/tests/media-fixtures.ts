@@ -1,10 +1,3 @@
-/**
- * Byte-exact media fixtures.
- *
- * These are real containers, not placeholder bytes: the inspection path parses
- * them, so a fixture that merely looked plausible would prove nothing.
- */
-
 export async function docxArchive(text: string): Promise<Uint8Array> {
   const encoder = new TextEncoder();
   const name = encoder.encode("word/document.xml");

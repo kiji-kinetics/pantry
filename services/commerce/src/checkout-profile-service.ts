@@ -135,7 +135,6 @@ type NormalizedCreateDraft = Readonly<{
   createdAt: string;
 }>;
 
-/** The profile revision that a replace, a publish or a retire names. */
 type ProfileTarget = Readonly<{
   merchantId: string;
   checkoutProfileId: string;
@@ -226,14 +225,6 @@ export class CheckoutProfileService {
     return installTemplateTransaction(this.#database, input);
   }
 
-  /**
-   * Moves each storefront whose active profile the storefront template
-   * published, and whose payment binding no working account charges, to a
-   * template profile on `paymentProviderBindingId`, in one transaction. Only
-   * a route of a method that the new binding takes moves. A profile that
-   * staff published stays: staff chose its binding. Returns the storefronts
-   * that moved.
-   */
   followWorkingPaymentBinding(
     input: FollowWorkingPaymentBinding,
   ): readonly string[] {
@@ -390,7 +381,6 @@ function normalizeRetire(
   };
 }
 
-// The profile and the revision that a replace, a publish or a retire names.
 function normalizeProfileTarget(
   input: ProfileTarget,
 ): CheckoutProfileCommandResult<ProfileTarget> {
@@ -641,8 +631,6 @@ function activateTransaction(
   return { ok: true, value: { activation: input, profile } };
 }
 
-// The latest revision of the profile that a command names, when it is the
-// revision that the command expects.
 function readTargetProfile(
   database: CommerceDatabase,
   input: ProfileTarget,
@@ -714,10 +702,6 @@ function invalidProfile(field: string): CheckoutProfileCommandResult<never> {
   return { ok: false, error: { code: "invalid_profile", field } };
 }
 
-/**
- * The profile machine's refusal in this service's error shape: the state
- * that the event needs, and the state that the profile is in.
- */
 function refusedLifecycle(
   refusal: CommerceInvalidTransition<"checkout_profile">,
 ): CheckoutProfileCommandResult<never> {
@@ -742,7 +726,6 @@ function invalidLifecycle(
 type FollowWorkingPaymentBinding = Readonly<{
   merchantId: string;
   paymentProviderBindingId: string;
-  /** The methods that the new binding takes. */
   methods: readonly CommercePaymentMethodV1[];
   workingBindingIds: readonly string[];
   at: string;
@@ -804,12 +787,6 @@ function followWorkingPaymentBindingTransaction(
   return moved;
 }
 
-/**
- * The routes of a template profile after an account links: each route whose
- * binding cannot charge, and whose method the new binding takes, moves to
- * the new binding. The old kind is a card route, as the template writes now
- * (Plan 98). None when no route moves.
- */
 function followingPaymentPolicy(
   policy: CheckoutProfileConfiguration["paymentPolicy"],
   input: FollowWorkingPaymentBinding,
@@ -840,7 +817,6 @@ function followingPaymentPolicy(
   };
 }
 
-/** The template profile of a storefront on one payment binding. */
 function followingProfileId(storefrontId: string, bindingId: string): string {
   return `checkout_profile_${storefrontId}_${bindingId}`
     .replace(/[^A-Za-z0-9_-]/gu, "_")

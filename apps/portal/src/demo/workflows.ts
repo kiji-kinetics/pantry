@@ -21,12 +21,6 @@ import { ok, refused, type DemoArea } from "./answers";
 import { demoText } from "./language";
 import { documentRoom, type Room } from "./rooms";
 
-/*
- * The recipe workflows of the Simulator. The first open of a recipe applies
- * its compiled workflow as revision 1, as in a new shop. The tab keeps each
- * revision and one shared draft for it, so the Workflow shows its graph and a
- * person can edit, run and apply a draft. A reload starts again.
- */
 type Applied = Readonly<{
   document: BakeryWorkflowDocument;
   digest: string;
@@ -200,7 +194,6 @@ export const workflowsArea: DemoArea = ({ method, path, body }) => {
       });
     case "POST /apply":
       return apply(workflowId, body);
-    // The agent of the demo proposes no change, so nobody reads the findings.
     case "POST /findings":
       return ok({});
     default:
@@ -208,7 +201,6 @@ export const workflowsArea: DemoArea = ({ method, path, body }) => {
   }
 };
 
-/** The draft room of an applied workflow, or none. */
 export function workflowRoom(
   path: string,
   participant: () => DraftParticipant,

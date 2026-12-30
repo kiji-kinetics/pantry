@@ -1,7 +1,3 @@
-// The Worker the side Case browser journey runs against (Plan 74). Every /v1
-// request uses production routing. The /test routes build the fixture, sign a
-// person in and read the simulated model's record, which a browser cannot do
-// on its own.
 import gateway from "../../workers/platform/src/integration-gateway";
 import { requireActiveOrganisationActor } from "../../foundation/actor-runtime/actors/actor-router";
 import { CONTEXT_CASE_READ_CAPABILITY } from "../../foundation/authority/authorization/access-grants/turn-authority";
@@ -46,17 +42,14 @@ export default {
       return Response.json(await seed(env));
     if (url.pathname === "/test/session" && request.method === "POST")
       return login(env, names, url.searchParams.get("user"));
-    // Plan 84: what the agent's tool stores, without a model turn.
     if (url.pathname === "/test/propose" && request.method === "POST")
       return propose(env, await request.json());
-    // What the simulated model was asked, from the provider process.
     if (url.pathname === "/test/model" && request.method === "GET")
       return fetch("https://side-case-fixture.internal/state");
     return gateway.fetch(request, env, context);
   },
 };
 
-/** The tool's own preparation and draft. A journey picks the words and the changes. */
 async function propose(env: Env, raw: unknown): Promise<Response> {
   const input = raw as {
     organisationId: OrganisationId;
@@ -124,10 +117,6 @@ async function propose(env: Env, raw: unknown): Promise<Response> {
   return Response.json({ draftId });
 }
 
-/**
- * One active organisation with an owner, a second administrator and Pantry's
- * model route. Owners may read the Case context that a Portal chat reads.
- */
 async function seed(env: Env) {
   const now = Date.now();
   const { organisationId, owner, other } = await admittedOrganisation(

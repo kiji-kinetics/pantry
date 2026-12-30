@@ -14,7 +14,6 @@ const MARK_MESSAGES = defineMessages({
 
 type UserEvent = Variant<ChatTimelineView, "user">;
 
-/** The marks on a sent message: spoken, and the page that went with it. */
 export function UserMessageMarks({
   event,
 }: {

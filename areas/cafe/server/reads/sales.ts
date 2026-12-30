@@ -18,10 +18,8 @@ import { Type } from "typebox";
 import { readShopSalesTimeline } from "../shop-sales-timeline";
 import { openShopWindow } from "./shop-window";
 
-/** Each half hour of 32 days, when a shop sells in each one. */
 const HALF_HOURS = 32 * 48;
 
-/** The sales of a window, as the Sales today and Busy hours cards show them. */
 export const salesRead = defineRead({
   id: "sales.read",
   title: { en: "Sales", ja: "売上" },
@@ -41,7 +39,6 @@ export const salesRead = defineRead({
   subject: () => ({ type: "sales", id: null }),
   view: Type.Object({
     window: COVERED_WINDOW,
-    /** Null until a person saves the shop hours. */
     timeZone: orNull(writtenText("pantry", 64)),
     truncated: Type.Boolean(),
     summary: Type.Object({
@@ -52,7 +49,6 @@ export const salesRead = defineRead({
         marketplace: Type.Integer(),
         agent: Type.Integer(),
       }),
-      /** What the orders took, one total for each currency. */
       ...boundedList(
         "sales",
         Type.Object({ currency: CODE_WORD, amountMinor: Type.Integer() }),

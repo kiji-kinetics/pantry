@@ -1,6 +1,3 @@
-// The coupled two-arm FR10 + MBCO-4ME bake cell on the native engine (Plan 24).
-// Verifies overlapped pipelined swap, sequential baseline throughput gain,
-// interlock-off negative collision control, and mid-run checkpoint restore.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

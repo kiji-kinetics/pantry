@@ -81,13 +81,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { WhatsAppAdmissionRequest } from "@kiji-kinetics/area-inbox-contract/server/channel-ingress";
 import type { WhatsAppCasePanelEntry } from "@kiji-kinetics/control-api";
 
-/**
- * The Connector's WhatsApp request surface. Webhook admission runs
- * synchronously against Durable Object storage so the Worker can acknowledge
- * Meta only after the event is durable, and every operator action revalidates
- * the runtime before touching content.
- */
-
 export type WhatsAppRpcDeps = {
   readonly storage: DurableObjectStorage;
   readonly env: Env;
@@ -116,7 +109,6 @@ export function parseWhatsAppReplyOrigin(
     const execution = parseSessionTurnExecution(raw.execution);
     return execution === null ? null : { kind: "session_turn", execution };
   }
-  // Automatic dispatch is internal and is never accepted from an RPC request.
   return null;
 }
 
@@ -199,16 +191,11 @@ export type WhatsAppCasePanel = {
   readonly messages: readonly WhatsAppCasePanelEntry[];
 };
 
-/** What the one Inbox shows for one open Case. It is not stored for the list. */
 export type WhatsAppConversationHead = {
   readonly caseId: string;
   readonly preview: string | null;
   readonly lastDirection: "inbound" | "outbound" | null;
   readonly lastInboundAt: number | null;
-  /**
-   * An agent turn runs for the Case now, or one is due and the number is
-   * not paused. False when the turns ran out or the number is paused.
-   */
   readonly agentWorks: boolean;
 };
 
@@ -235,12 +222,6 @@ function requireRuntime(
     : { ok: true, value: runtime };
 }
 
-/**
- * Durably admits one parsed webhook event. Dedupe, envelope append, and
- * debounce scheduling happen inside one storage transaction; the Case trigger
- * and D1 projections follow, and every one of them is idempotent so a Meta
- * retry converges rather than duplicating work.
- */
 export async function acceptWhatsAppEvent(
   deps: WhatsAppExecutionDeps,
   input: WhatsAppAdmissionRequest,
@@ -251,10 +232,6 @@ export async function acceptWhatsAppEvent(
   }
   const runtime = requireRuntime(deps);
   if (!runtime.ok) {
-    // Plan 32 leaves a connected number processing-disabled until the owner
-    // publishes a policy. Meta still delivers to it, so this is an ordinary
-    // acknowledged event: failing would make the plan's default state a
-    // permanent Meta retry storm against a number that is working as intended.
     return { ok: true, value: { kind: "not_enabled" } };
   }
   if (runtime.value.organisationId !== deps.scope.organisationId) {
@@ -289,9 +266,6 @@ export async function acceptWhatsAppEvent(
       }),
     );
     if (recorded.kind === "recorded") {
-      // Plan 32 pauses *that item*, not the number: the message is already
-      // recorded `skipped` and never reaches an agent, so a photo from one
-      // customer must not stop text support for everyone else.
       await notifyUnsupportedItem(
         deps,
         runtime.value,
@@ -340,10 +314,6 @@ export async function acceptWhatsAppEvent(
     }),
   );
   if (reserved.kind === "rejected") {
-    // The message that trips a limit is still durable: it is recorded
-    // `deferred` so a resume can replay it and an operator can see it
-    // existed. Losing it would be unrecoverable — there is no inbox to
-    // refetch from, and Meta has already been told the delivery succeeded.
     deps.storage.transactionSync(() =>
       deferWhatsAppMessage(deps.storage.sql, {
         providerMessageId: input.providerMessageId,
@@ -359,10 +329,6 @@ export async function acceptWhatsAppEvent(
     };
   }
   if (reserved.kind === "duplicate") {
-    // A Meta retry lands here. The message is already durable, but an earlier
-    // attempt may have failed *after* storing it and before projecting the
-    // conversationWindow — so the projection is re-driven rather than skipped, otherwise
-    // the retry that exists to repair it would silently short-circuit.
     const repaired = await projectAdmittedMessage(
       deps,
       runtime.value,
@@ -402,8 +368,6 @@ export async function acceptWhatsAppEvent(
     return { ok: true, value: { kind: "duplicate", caseId: reserved.caseId } };
   }
   if (committed.kind === "case_closed") {
-    // Nothing was stored. Failing tells the gateway not to ACK, so Meta
-    // redelivers and the message opens a new Case instead of vanishing.
     return {
       ok: false,
       error: { code: "connector_whatsapp_case_unavailable" },
@@ -431,11 +395,6 @@ export async function acceptWhatsAppEvent(
   };
 }
 
-/**
- * Mirrors one admitted message into D1. A projection failure is not swallowed:
- * the Connector already holds the message, but a Case with no D1 conversationWindow can
- * never be replied to, so the caller reports failure and Meta retries.
- */
 async function projectAdmittedMessage(
   deps: WhatsAppExecutionDeps,
   runtime: WhatsAppRuntimeSnapshot,
@@ -445,7 +404,6 @@ async function projectAdmittedMessage(
     conversationWindowSequence: number;
     serviceWindowExpiresAt: number;
   }>,
-  /** Null on a Meta retry, where the receipt already exists. */
   body: Readonly<{ bytes: number; bodyDigest: string }> | null,
   now: number,
 ): Promise<Result<null, WhatsAppRpcError>> {
@@ -539,10 +497,6 @@ async function projectDeliveryStatus(
   });
 }
 
-/**
- * Raises an item-scoped notice without stopping the number. Used where Plan 32
- * pauses one item rather than the account.
- */
 async function notifyUnsupportedItem(
   deps: WhatsAppExecutionDeps,
   runtime: WhatsAppRuntimeSnapshot,
@@ -560,11 +514,6 @@ async function notifyUnsupportedItem(
   await notifyOperator(deps, runtime, noticeKey, now);
 }
 
-/**
- * Pausing and notifying are one operator-visible event. The pause is durable
- * first; the notice is best effort, and a failed delivery leaves the receipt
- * un-notified so the next pause on the same cause tries again.
- */
 async function pauseAndNotify(
   deps: WhatsAppExecutionDeps,
   runtime: WhatsAppRuntimeSnapshot,
@@ -578,10 +527,6 @@ async function pauseAndNotify(
   await notifyOperator(deps, runtime, paused.pendingNoticeKey, now);
 }
 
-/**
- * Best-effort delivery of one already-recorded notice. A failure leaves the
- * notice undelivered so the next occurrence of the same cause tries again.
- */
 export async function notifyOperator(
   deps: WhatsAppExecutionDeps,
   runtime: WhatsAppRuntimeSnapshot,
@@ -611,9 +556,6 @@ export async function notifyOperator(
     now,
     fetcher: runtimeFetch,
   });
-  // An undelivered notice stays queued. Backing it off keeps the sweep from
-  // hammering an unreachable destination while still reaching an operator who
-  // selects a channel later.
   if (!delivered.ok || delivered.value.kind === "undeliverable") {
     deferWhatsAppNotice(deps.storage.sql, noticeKey, now);
   }
@@ -638,12 +580,6 @@ export function inspectWhatsAppRuntime(
   };
 }
 
-/** The temporary active-Case panel. Served `no-store`; nothing is cached. */
-/**
- * The newest customer text and the last direction of each open Case that the
- * caller names. It decrypts one message for each Case, and a Case that this
- * Connector does not hold has no head.
- */
 export async function readWhatsAppConversationHeads(
   deps: WhatsAppExecutionDeps,
   caseIds: readonly string[],
@@ -651,7 +587,6 @@ export async function readWhatsAppConversationHeads(
   if (!(await isActorExecutionActive(deps.storage.sql, deps.scope))) {
     return { ok: false, error: { code: "connector_placement_conflict" } };
   }
-  // A number with its processing off holds no open text. Its rows have no head.
   const runtime = requireRuntime(deps);
   if (!runtime.ok) return { ok: true, value: [] };
   if (runtime.value.organisationId !== deps.scope.organisationId) {
@@ -905,8 +840,6 @@ export async function dispatchWhatsAppReplyFor(
     );
   }
   if (dispatched.value.kind === "send_indeterminate") {
-    // The fence already paused the account; the operator is the only one who
-    // can resolve it, so they are told once.
     const noticeKey = deps.storage.transactionSync(() =>
       recordWhatsAppOperatorNotice(deps.storage.sql, {
         reason: {

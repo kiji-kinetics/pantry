@@ -3,13 +3,8 @@ import { Tooltip } from "@base-ui/react/tooltip";
 
 import "./hover-label.css";
 
-/** The pause before a label shows, as for the chat's response actions. */
 const LABEL_DELAY = 350;
 
-/**
- * A short label that shows below a control while the pointer rests on it or
- * while it has keyboard focus. The control keeps its own accessible name.
- */
 export function HoverLabel(
   props: Readonly<{
     label: string;

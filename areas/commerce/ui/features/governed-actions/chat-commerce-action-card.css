@@ -1,4 +1,3 @@
-/* A proposed commerce change under the agent's answer in the chat. */
 .chat-commerce-action {
   display: flex;
   flex-direction: column;
@@ -39,8 +38,6 @@
   gap: 8px;
 }
 
-/* The change's facts share the chat column: before and after side by side,
-   where it shows below them. */
 .chat-commerce-action .action-change-facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 8px;

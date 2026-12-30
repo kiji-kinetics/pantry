@@ -2,7 +2,6 @@ import { Type } from "typebox";
 import { isPaymentWindow } from "../../payments-read";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
-/** The window of a read of payments: two instants, the start first. */
 export const windowInput = Type.Object(
   {
     start: Type.String({
@@ -17,11 +16,6 @@ export const windowInput = Type.Object(
   { additionalProperties: false },
 );
 
-/**
- * The window of a call as two UTC instants. A window that the read does not
- * take is refused in words that the model can act on, with the name of the
- * tool.
- */
 export function decodeWindow(
   tool: string,
   input: Readonly<{ start: string; end: string }>,

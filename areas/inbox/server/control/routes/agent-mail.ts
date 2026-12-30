@@ -21,7 +21,6 @@ import {
   type AgentMailboxRouteAction,
 } from "./agents/mailbox";
 
-/** The control routes of the agent mailboxes and of their email reviews. */
 export type InboxAgentControlRoute =
   | Readonly<{
       kind: "agentMailbox";
@@ -38,7 +37,6 @@ export type InboxAgentControlRoute =
       kind: "agentMailboxSenderLinks";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
-      /** The read of one address's link; the address travels in the body. */
       read: boolean;
     }>
   | Readonly<{ kind: "emailReviewQueue"; organisationIdRaw: string }>
@@ -232,10 +230,6 @@ function matchEmailOperational(
   return null;
 }
 
-/**
- * Answers one route of the agent mailboxes. An approval or a refusal of an
- * email proposal goes through the one decide call.
- */
 export function handleInboxAgentControlRoute(
   request: Request,
   env: Env,

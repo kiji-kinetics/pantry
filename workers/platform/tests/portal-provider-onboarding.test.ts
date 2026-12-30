@@ -436,7 +436,6 @@ describe("consent window watch", () => {
     expect(setFeedback).not.toHaveBeenCalled();
     popup.closed = true;
     await vi.advanceTimersByTimeAsync(500);
-    // Seen closed, but the completion message may still be in flight.
     expect(setFeedback).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(750);
     expect(setAuthorization).toHaveBeenCalledWith(null);

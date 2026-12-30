@@ -43,8 +43,6 @@ const loadingHandoffPath = join(output, "loading-handoff.json");
 const returnHandoffPath = join(output, "return-handoff.json");
 const resumedPath = join(output, "resumed.json");
 const failedPath = join(output, "failed-rack.json");
-// The FR10 cannot hold the tray in every pose of the combined cell, so its
-// rack cycle stops at step 0 (actuator-limit); the UR5e completes it.
 run(requestPath, [
   "prepare",
   "--robot",
@@ -177,7 +175,6 @@ for (const phase of ["loading", "unloading", "racking"]) {
   );
 }
 
-// A durable result alone cannot settle the portal's still-pending reservation.
 assert.equal(reservation.attempt.kind, "awaiting-evidence");
 const recoveredResult = parsePhysicsRackSequence(
   readFileSync(completedPath, "utf8"),

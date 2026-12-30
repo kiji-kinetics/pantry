@@ -27,20 +27,10 @@ it(
   appAccessJourney,
 );
 
-/**
- * Plan 76 phase 2. An operator plans production for a café through the
- * Portal. Pantry sends each command to Commerce with its installation token
- * for that merchant, and the first command installs Pantry there. A Pantry
- * client that acts for this organisation cannot reach a second shop's
- * merchant. When the operator of Commerce uninstalls Pantry, the next
- * command fails and Pantry does not install itself again; after a new
- * install the same command succeeds.
- */
 async function appAccessJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`app-access-${crypto.randomUUID()}`);
   const organisationId = await commerceWorkspace(owner, "App access café");
   const merchantId = `merchant_app_access_${crypto.randomUUID().replaceAll("-", "")}`;
-  // A merchant from before Plan 76 phase 2: Pantry is not installed yet.
   await connectCommerceFixture(
     organisationId,
     owner.identity.userId,
@@ -57,7 +47,6 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
 
-  // 1. No installation exists before Pantry's first command.
   expect(await pantryInstallation(merchantId, organisationId)).toBeNull();
   await shop.setUpProduction();
   const [firstRequest] = await shop.createRequests(1);
@@ -71,7 +60,6 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
     state: "active",
   });
 
-  // 2. A second shop of another organisation, on its own merchant.
   const neighbour = await commerceClient(
     `app-access-neighbour-${crypto.randomUUID()}`,
   );
@@ -106,7 +94,6 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
     await pantryInstallation(neighbourMerchant, neighbourOrganisation),
   ).toBeNull();
 
-  // 3. Uninstalled, Pantry's next command fails and Pantry stays out.
   const uninstall = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${merchantId}/app-installations/pantry/revocation`,
     { method: "POST", headers: { authorization: OPERATOR } },
@@ -114,10 +101,8 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   expect(uninstall.status).toBe(200);
   const blocked = await shop.send(PRODUCTION);
   expect(blocked.status).not.toBe(200);
-  // A revoked installation reads as none.
   expect(await pantryInstallation(merchantId, organisationId)).toBeNull();
 
-  // 4. A new install by the operator lets the same read through again.
   const reinstall = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${merchantId}/app-installations/pantry`,
     {
@@ -143,10 +128,6 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Pantry's active installation on a merchant, as the operator reads it,
- * without its id, token or times; null when Pantry has none.
- */
 async function pantryInstallation(
   merchantId: string,
   organisationId: string,

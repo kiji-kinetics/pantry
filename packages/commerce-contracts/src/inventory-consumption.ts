@@ -1,6 +1,5 @@
 import type { InventoryConsumptionPlan } from "./records/commerce-records.ts";
 
-// Location plans override organisation plans; ambiguous matches fail closed.
 export function selectInventoryConsumptionPlan(
   plans: readonly InventoryConsumptionPlan[],
   variantId: string,

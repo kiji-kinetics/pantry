@@ -9,7 +9,6 @@ import { normalizeQuantity } from "../quantity.ts";
 
 export const GANTRY_STAGED_HOLD = authoredId("hold-model", "gantry-staged.1");
 
-/** Every persistent station fixture registered on the native host. */
 export type StationFixture =
   | "persistent-espresso/1"
   | "persistent-pour-over/1"
@@ -17,7 +16,6 @@ export type StationFixture =
   | "persistent-two-arm-bake/1"
   | "persistent-loose-tin/1";
 
-/** Wire command/reply namespace on the native host. */
 export type StationNamespace =
   "espresso" | "pour-over" | "gantry" | "two-arm" | "loose-tin";
 
@@ -29,12 +27,6 @@ type StationOutcome =
       reason: string;
     }>;
 
-/**
- * Declarative contract of one persistent station cell. Adding a new station
- * registers its wire namespace, recording shape, task skill, outcome parser,
- * and replay config here instead of editing switches across the adapter,
- * recording validator, and replay modules.
- */
 export type StationSpec = Readonly<{
   fixture: StationFixture;
   namespace: StationNamespace;
@@ -126,7 +118,6 @@ function parsePourOverOutcome(record: Record<string, unknown>): StationOutcome {
   return { kind: "completed", measurements };
 }
 
-/** Authoritative registry of every persistent station fixture. */
 const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
   "persistent-espresso/1": {
     fixture: "persistent-espresso/1",

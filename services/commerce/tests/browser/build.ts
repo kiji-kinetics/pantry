@@ -3,12 +3,10 @@ import { fileURLToPath } from "node:url";
 
 import { CHECKOUT_ORIGIN } from "../checkout-desk.ts";
 
-/** Where the journeys build the Kiji storefront (git-ignored). */
 export const STOREFRONT_DIST = fileURLToPath(
   new URL("../../output/storefront/", import.meta.url),
 );
 
-/** The journeys run the files that a release ships. */
 export default function build(): void {
   const run = (...command: string[]) =>
     execFileSync("pnpm", ["--filter", ...command], {

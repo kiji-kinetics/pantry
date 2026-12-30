@@ -1,5 +1,3 @@
-// The café plan journeys: production requests in Commerce through the
-// Portal's routes, and one person's socket on a location's shared plan.
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -36,14 +34,12 @@ import { openRouterToolCall } from "./slack-journey-support";
 export const LOCATION = "location_cafe";
 export const PRODUCTION = "/inventory/production-requests";
 
-/** One line of "Accept plan", as the page sends it. */
 export type AcceptLine = Readonly<{
   requestId: string;
   requestRevision: number | null;
   quantity: string;
 }>;
 
-/** The result of one line of `production_plan.accept`. */
 type AcceptedLine = Readonly<{
   requestId: string;
   result: "accepted" | "refused" | "not_reached";
@@ -51,7 +47,6 @@ type AcceptedLine = Readonly<{
   revised: boolean;
 }>;
 
-/** The model's call that reads the plan of the café's location. */
 export function readPlan(id: string): Promise<Response> | Response {
   return openRouterToolCall(
     "production_plan_read",
@@ -78,13 +73,11 @@ export class PlanJourney {
     readonly session: Awaited<ReturnType<typeof commerceClient>>["session"],
   ) {}
 
-  /** Turns production requests on, as an admin does one time. */
   async setUpProduction(): Promise<void> {
     const done = await operate(this, this, "production.set_up", {});
     expect(done.status, JSON.stringify(done.body)).toBe(200);
   }
 
-  /** "Accept plan" of the café, as the page of a person sends it. */
   acceptPlan(
     lines: readonly AcceptLine[],
     key?: string,
@@ -99,7 +92,6 @@ export class PlanJourney {
     );
   }
 
-  /** The lines of an accept that the gate answered with 200. */
   async acceptedPlan(
     lines: readonly AcceptLine[],
     key?: string,
@@ -120,7 +112,6 @@ export class PlanJourney {
     return (await this.stock()).commerce.merchantRevision;
   }
 
-  /** A staff description change, straight to Commerce. */
   async describeProduct(slug: string): Promise<void> {
     const snapshot = await this.native.readSnapshot(this.merchantId);
     if (!snapshot.ok) throw new Error("Snapshot read failed");
@@ -142,10 +133,6 @@ export class PlanJourney {
     );
   }
 
-  /**
-   * A physical count of the café's oat milk, as staff record it in the
-   * Portal. A count below the stock is a decrease movement in Commerce.
-   */
   async countOatMilk(amount: number): Promise<void> {
     const stock = await this.stock();
     const position = stock.commerce.resources.inventoryPositions.find(
@@ -168,7 +155,6 @@ export class PlanJourney {
     expect(counted.status, JSON.stringify(counted.body)).toBe(200);
   }
 
-  /** Creates `count` requests at the café for a stocked recipe's product. */
   async createRequests(count: number): Promise<string[]> {
     const stock = await this.stock();
     const recipe = stock.foodService.resources.recipeRevisions.find(
@@ -217,7 +203,6 @@ export class PlanJourney {
     return ids;
   }
 
-  /** The café's requests that wait for acceptance, as the page reads them. */
   async requested(): Promise<InventoryProductionRequest[]> {
     const raw = await this.read(`${PRODUCTION}?location=${LOCATION}`);
     if (!isRecord(raw)) throw new Error("Production page missing");
@@ -226,7 +211,6 @@ export class PlanJourney {
     return demand.requests.filter((request) => request.status === "requested");
   }
 
-  /** Another writer changes a request's quantity directly in Commerce. */
   async reviseInCommerce(requestId: string, whole: number) {
     const read = await this.readEntry("production_requests", requestId);
     const fields = parseProductionRequestFields(read.entry.attributeValues);
@@ -241,7 +225,6 @@ export class PlanJourney {
     return { requestId, fromRevision: Number(read.entry.revision), quantity };
   }
 
-  /** One entry of a commerce list, with the revisions that a write names. */
   async readEntry(listId: string, entryId: string) {
     const read = await this.entities.readListEntry(
       parseListEntryReadRequest({
@@ -255,7 +238,6 @@ export class PlanJourney {
     return read.value;
   }
 
-  /** New values of an entry, straight to Commerce, as another writer. */
   async writeEntry(
     read: Awaited<ReturnType<PlanJourney["readEntry"]>>,
     attributeValues: readonly unknown[],
@@ -350,11 +332,9 @@ export class PlanJourney {
   }
 }
 
-/** One person's socket on the location's plan, with a local replica. */
 export class PlanRoomClient {
   readonly doc = ProductionPlanDoc.create();
   readonly failures: string[] = [];
-  /** The agents that each presence frame showed, in order. */
   readonly agentFrames: (readonly CollaborationAgentActivity[])[] = [];
   private readonly receive = this.message.bind(this);
 
@@ -394,7 +374,6 @@ export class PlanRoomClient {
     await accepted;
   }
 
-  /** Sends a change that the room must refuse; returns the refusal. */
   async refused(
     updateId: string,
     update: ProductionPlanUpdate,

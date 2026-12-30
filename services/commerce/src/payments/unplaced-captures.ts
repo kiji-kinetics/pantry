@@ -1,13 +1,3 @@
-// A capture with no order (Refactor 15, refactor 10, spec section 12). The
-// provider took the buyer's money and Commerce could not place the order:
-// the checkout had ended, or the capture or the placement was refused.
-// Commerce does not refund it by itself (decision 4). The capture is a staff
-// item until staff record what they did, through UNPLACED_CAPTURE_MACHINE.
-//
-// A refund with no answer for a day is a staff item in the same list. Its id
-// is the refund attempt's and its reason is UNANSWERED_REFUND_REASON. Its
-// payment has an order, so it is no money that the shop owes: the shop day
-// and the buyer's checkout do not read it.
 import type {
   CommerceMutationErrorV1,
   CommerceMutationResultV1,
@@ -33,10 +23,6 @@ type OpenedUnplacedCapture = Omit<
   "revision" | "lifecycle"
 >;
 
-/**
- * Records a capture with no order, once for each payment attempt. A second
- * call for the same attempt keeps the first record.
- */
 export function openUnplacedCapture(
   database: CommerceDatabase,
   merchantId: string,
@@ -71,7 +57,6 @@ export function openUnplacedCapture(
   return stored;
 }
 
-/** Leaves a refund with no answer to staff, once for each refund attempt. */
 export function openUnansweredRefund(
   database: CommerceDatabase,
   merchantId: string,
@@ -88,7 +73,6 @@ export function openUnansweredRefund(
   });
 }
 
-/** The provider answered the refund before staff did: nothing is left to do. */
 export function closeUnansweredRefund(
   database: CommerceDatabase,
   merchantId: string,
@@ -117,7 +101,6 @@ export function readUnplacedCapture(
   return row === undefined ? undefined : storedCapture(row.captureJson);
 }
 
-/** Whether money of this checkout waits for staff. */
 export function checkoutHasUnplacedCapture(
   database: CommerceDatabase,
   merchantId: string,
@@ -135,7 +118,6 @@ export function checkoutHasUnplacedCapture(
   );
 }
 
-/** The open captures first, then the resolved ones; the newest first. */
 export function listUnplacedCaptures(
   database: CommerceDatabase,
   merchantId: string,
@@ -155,12 +137,6 @@ export function listUnplacedCaptures(
   };
 }
 
-/**
- * The captures that opened in a window, by `opened_at`, and those that staff
- * resolved in it, by the `resolvedAt` of `capture_json`; each one time, by
- * payment attempt. The resolved captures of a merchant are few, so their
- * read needs no index of its own.
- */
 export function listUnplacedCapturesChangedIn(
   database: CommerceDatabase,
   merchantId: string,
@@ -202,12 +178,6 @@ export type UnplacedCaptureResolution =
       refusal: CommerceMutationErrorV1;
     }>;
 
-/**
- * Staff record what they did: a refund on the provider, or an order made by
- * hand. The write holds the state and the revision that it read, so two
- * staff who resolve the same capture at once cannot both succeed. For a
- * refund with no answer, `recordRefund` ends the refund attempt first.
- */
 export async function resolveUnplacedCapture(
   database: CommerceDatabase,
   merchantId: string,

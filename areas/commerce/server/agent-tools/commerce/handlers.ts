@@ -205,14 +205,12 @@ export async function prepareCommerceReadForEmbeddedHarness(
   };
 }
 
-/** The commerce records one graph read returned, at the revisions it saw. */
 function observedCommerceEntities(
   result: import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult,
   merchantId: string,
 ): readonly CommerceObservationEntity[] {
   const observed: CommerceObservationEntity[] = [];
   for (const entity of result.entities) {
-    // Commerce graph references use provider IDs; actions use canonical IDs.
     const entityId =
       isSystemCommerceEntity(entity) && entity.provenance.source === "commerce"
         ? commerceCanonicalResourceId(merchantId, entity.reference.entityId)
@@ -223,7 +221,6 @@ function observedCommerceEntities(
       revision: Number(entity.revision),
     });
   }
-  // A proposal names a list entry that the session read, as for an entity.
   for (const entry of result.listEntries) {
     observed.push({
       entityType: `list_entry:${String(entry.listId)}`,
@@ -266,7 +263,6 @@ export async function readEntityContextForEmbeddedHarness(
   await admitCommerceReadObservation(
     storage,
     lease,
-    // A card message or a noshi name is text that the buyer wrote (Plan 190).
     holdsBuyerWrittenText(read.value)
       ? { ...prepared, label: await outsideWrittenFlowLabel(prepared.label) }
       : prepared,
@@ -299,11 +295,6 @@ function selectEntityContextSourceGrant(
   });
 }
 
-/**
- * A stock proposal starts from a read of the shelf or the list, and order work
- * from a read of the record. When no grant admits that read, a permission
- * request may ask for that grant.
- */
 function requestableRecordRead(
   request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
   error: unknown,
@@ -345,7 +336,6 @@ function recordReadOfRequest(
     : null;
 }
 
-/** The read that a page or seeds of this one record type may ask for. */
 function recordReadOfType(typeId: unknown): RequestableEntityTypeRead | null {
   return typeId === "inventory_position" ||
     (isRequestableEntityTypeRead(typeId) && readNeedsPrivateChat(typeId))
@@ -481,14 +471,6 @@ export async function readSoldOutForEmbeddedHarness(
   return value;
 }
 
-/**
- * Runs one named merchant report for the harness.
- *
- * The report names a fixed metric, source, and filter. The agent selects which
- * report to run and never supplies a query, so the returned number always
- * traces to a declared definition. The read is admitted as observation
- * evidence like any other commerce read.
- */
 export async function readMerchantReportForEmbeddedHarness(
   context: SessionToolContext,
   request: import("./services").HarnessMerchantReportRequest,
@@ -566,11 +548,6 @@ export async function readMerchantReportForEmbeddedHarness(
   return report.value;
 }
 
-/**
- * The narrowest context request that proves a grant covers this report's
- * entity type. Grant selection is expressed in context-request terms, so the
- * report asks the same question the context tool would.
- */
 async function readProductSalesForEmbeddedHarness(
   env: Env,
   storage: DurableObjectStorage,
@@ -646,8 +623,6 @@ async function readProductSalesForEmbeddedHarness(
     merchantId: source.merchantId,
     now: source.now,
   });
-  // Record all source labels before returning any report data. Report IDs do
-  // not become writable targets; a proposal still needs its exact record read.
   for (const prepared of sources) {
     await admitCommerceReadObservation(
       storage,
@@ -661,11 +636,6 @@ async function readProductSalesForEmbeddedHarness(
   return value;
 }
 
-/**
- * Stock shortages read the same Commerce stock snapshot as the stock pages,
- * after the read grant for stock positions passes, so the agent and the pages
- * count the same rows.
- */
 async function readStockShortagesForEmbeddedHarness(
   env: Env,
   storage: DurableObjectStorage,
@@ -732,8 +702,6 @@ async function readStockShortagesForEmbeddedHarness(
     merchantId: prepared.merchantId,
     now: prepared.now,
   });
-  // Report rows do not become writable targets; a proposal still needs its
-  // exact record read.
   await admitCommerceReadObservation(
     storage,
     lease,

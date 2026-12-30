@@ -8,17 +8,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * Screens a streamed answer part by part before it reaches a Slack thread. It
- * releases the longest prefix that cannot become a sensitive value or a marker
- * of the internal model protocol, and it holds the stream for good once one
- * appears. `screenTextForSurface` still screens the whole final text.
- *
- * `pending` is the end of the text that may still become such a value.
- * `context` is the end of the released text: a value can start in text that
- * was already released, for example a token after "Bearer", so the check
- * reads the context with the new text.
- */
 export type IncrementalScreenState =
   | { kind: "streaming"; pending: string; context: string }
   | { kind: "held" }
@@ -102,7 +91,6 @@ function screenStreamingState(
   return released(state, combined.slice(0, candidateStart), pending);
 }
 
-/** Releases `text` and keeps `pending` back, with the context after it. */
 function released(
   state: Variant<IncrementalScreenState, "streaming">,
   text: string,
@@ -118,7 +106,6 @@ function released(
     : { action: "release", text, state: next };
 }
 
-/** The start of the last token, or of a payment number that may still grow. */
 function possibleCandidateStart(text: string): number {
   return Math.min(
     lastWhitespaceIndex(text) + 1,

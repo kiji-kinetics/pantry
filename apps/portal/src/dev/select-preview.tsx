@@ -31,7 +31,6 @@ const ADDITIONS = [
   { value: "text", label: "Text" },
 ];
 
-/** Keyboard behavior, long text, validation and form values. */
 export function SelectPreview(): React.ReactNode {
   const [item, setItem] = React.useState("financier");
   const [submitted, setSubmitted] = React.useState<string | null>(null);

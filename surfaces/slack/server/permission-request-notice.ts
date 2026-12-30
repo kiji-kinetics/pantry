@@ -7,26 +7,16 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { decisionCardBlocks } from "./decision-card";
 
-/**
- * The one Slack card of a permission request. Its texts hold catalogue labels
- * only, never model output. An owner or admin allows in the Portal's modal,
- * because Allow changes Access for later turns too, and denies from the card.
- * The decision updates the card, so the thread gets no second message for it.
- */
-
-/** The click's action identity; its value is the request id. */
 export const SLACK_PERMISSION_DENY_ACTION = "permission_request_deny";
 
 const NOTICE_DELIVERY = /^delivery_permission_card_([0-9a-f]{32})$/u;
 const DECISION_DELIVERY =
   /^delivery_permission_card_(?:allowed|denied)_([0-9a-f]{32})$/u;
 
-/** The request of a permission card's notice, or null for other deliveries. */
 export function permissionNoticeRequestId(deliveryId: string): string | null {
   return NOTICE_DELIVERY.exec(deliveryId)?.[1] ?? null;
 }
 
-/** The request of a decision that updates a card, or null otherwise. */
 export function permissionDecisionRequestId(deliveryId: string): string | null {
   return DECISION_DELIVERY.exec(deliveryId)?.[1] ?? null;
 }
@@ -42,7 +32,6 @@ export function permissionDecisionDeliveryId(
   return `delivery_permission_card_${decision}_${requestId}`;
 }
 
-/** The blocks of a card that waits for its decision. */
 export function permissionCardBlocks(
   text: string,
   requestId: string,
@@ -76,14 +65,12 @@ export function permissionCardBlocks(
   ]);
 }
 
-/** The blocks of a card after its decision: the text, with no buttons. */
 export function permissionDecidedCardBlocks(
   text: string,
 ): readonly Record<string, unknown>[] {
   return decisionCardBlocks(text, []);
 }
 
-/** Where an owner or admin decides one request. */
 export function permissionRequestPortalUrl(
   env: Env,
   address: Readonly<{ organisationHandle: string; workspaceHandle: string }>,

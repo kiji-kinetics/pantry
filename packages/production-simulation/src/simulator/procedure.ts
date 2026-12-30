@@ -11,7 +11,6 @@ export type ProcedureRun = Readonly<{
   schedule: Run;
 }>;
 
-/** The floor run of a procedure: an engine run of its settings. */
 export async function procedureRun(
   source: CompiledProcedure,
   variant: ScheduleVariant,

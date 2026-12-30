@@ -1,14 +1,3 @@
-/**
- * The 15-minute run of the Actor registry reconciler (Refactor 15,
- * refactor 5). A request that stopped between an Actor's reservation and its
- * activation leaves a `reserved` registry entry, and a reserved entry holds
- * the regional freeze of every placement move (`regionalFreezeReadiness`).
- * Before this run only the operator's `reconcile_reserved` command cleared
- * one. The run reconciles each Organisation that has a reservation older
- * than `ACTOR_RESERVATION_STALE_MS`: the reconciler activates the Actor, or
- * quarantines its entry when the activation conflicts. A quarantined entry no
- * longer holds a move; the relocation leaves it out with a receipt.
- */
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, parseOrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -19,10 +8,8 @@ import {
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { reconcileOrganisationActorRegistry } from "./actor-registry-reconciliation";
 
-/** A reservation is stale after one scheduled period with no activation. */
 const ACTOR_RESERVATION_STALE_MS = 15 * 60_000;
 
-/** The Organisations that one run reconciles in each database. */
 const ORGANISATION_PAGE = 50;
 
 export async function runScheduledActorRegistryReconciliation(
@@ -48,9 +35,6 @@ export async function runScheduledActorRegistryReconciliation(
           env,
           organisationId.value,
         );
-        // Another database owns this Organisation and runs its sweep itself.
-        // An Organisation with no active placement is in a move; the move's
-        // own steps own its registry until it publishes or is abandoned.
         if (!scope.ok || scope.value.database !== database) continue;
         const reconciled = await reconcileOrganisationActorRegistry({
           db: scope.value.database,

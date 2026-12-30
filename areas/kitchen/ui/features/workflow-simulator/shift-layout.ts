@@ -22,8 +22,6 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { getStoreInteriorDesign } from "./store-interior-design";
 
-// The appliances, openings, interior palette and undo history on the open floor
-// plan, for the agent's context of the shift page.
 export function shiftFloorPlanLayout(): BakerySurfaceShiftLayout {
   const floorPlan = floorPlanWorkspace.getActivePlan();
   const history = floorPlanWorkspace.getHistorySnapshot();

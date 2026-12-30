@@ -1,6 +1,5 @@
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
-/** The governed change of a product description that a draft proposes. */
 type ProductDescriptionAction = Readonly<{
   kind: "update_product_description";
   productId: string;
@@ -8,7 +7,6 @@ type ProductDescriptionAction = Readonly<{
   description: string;
 }>;
 
-/** How the description editor proposes its change through the Portal. */
 export type ProductDescriptionActionTransport = Readonly<{
   proposeAction: (
     organisationId: string,

@@ -4,13 +4,6 @@ import {
   type MenuTranslations,
 } from "@kiji-kinetics/menu-draft-crdt/translations";
 
-/**
- * A menu board (Plan 40B): a layout of frames, and elements that sit in those
- * frames. A board names menu sections and items by their draft IDs; it never
- * holds a price, stock, availability or order state. This module has no Yjs,
- * so that the screen player can read a published board without it.
- */
-
 export const MENU_BOARD_ELEMENT_LIMIT = 48;
 export const MENU_BOARD_TEXT_LIMIT = 280;
 
@@ -35,10 +28,8 @@ export type MenuBoardFrameId =
 
 type MenuBoardOrientation = "landscape" | "portrait";
 
-/** The screen shapes that a board is drawn for (Plan 40B phase 5). */
 export type MenuBoardScreenShape = "landscape" | "portrait" | "tablet";
 
-/** The size of each shape in board units; a screen scales it to fit. */
 export const MENU_BOARD_SCREEN_SIZES: Readonly<
   Record<MenuBoardScreenShape, Readonly<{ width: number; height: number }>>
 > = {
@@ -50,15 +41,10 @@ export const MENU_BOARD_SCREEN_SIZES: Readonly<
 type MenuBoardLayoutShape = Readonly<{
   orientation: MenuBoardOrientation;
   shape: MenuBoardScreenShape;
-  /** A free canvas has the one frame "canvas", and its elements have rects. */
   canvas: boolean;
   frames: readonly MenuBoardFrameId[];
 }>;
 
-/**
- * The fixed layouts (a header frame and its columns) and the free canvas, for
- * each screen shape.
- */
 export const MENU_BOARD_LAYOUTS: Readonly<
   Record<MenuBoardLayout, MenuBoardLayoutShape>
 > = {
@@ -118,10 +104,8 @@ export const MENU_BOARD_LAYOUTS: Readonly<
   },
 };
 
-/** The stage of the order codes that a pickup list shows. */
 type MenuBoardPickupStage = "preparing" | "ready";
 
-/** A rectangle on the free canvas, in board units of the board's shape. */
 export type MenuBoardRect = Readonly<{
   x: number;
   y: number;
@@ -134,7 +118,6 @@ export type MenuBoardHorizontalConstraint =
 export type MenuBoardVerticalConstraint =
   "top" | "bottom" | "center" | "stretch" | "scale";
 
-/** How an element moves when the board plays on another screen shape. */
 export type MenuBoardConstraints = Readonly<{
   horizontal: MenuBoardHorizontalConstraint;
   vertical: MenuBoardVerticalConstraint;
@@ -145,17 +128,11 @@ export const MENU_BOARD_DEFAULT_CONSTRAINTS: MenuBoardConstraints = {
   vertical: "scale",
 };
 
-/** An element in a frame of a fixed layout, at an ordering key. */
 export type MenuBoardFramePlacement = Readonly<{
   frameId: Exclude<MenuBoardFrameId, "canvas">;
   order: number;
 }>;
 
-/**
- * An element on the free canvas: its rectangle and constraints, with `order`
- * as its stacking order (higher is in front). It is one atomic value, so two
- * moves of one element converge to one of them.
- */
 export type MenuBoardCanvasPlacement = Readonly<{
   frameId: "canvas";
   order: number;
@@ -163,12 +140,6 @@ export type MenuBoardCanvasPlacement = Readonly<{
   constraints: MenuBoardConstraints;
 }>;
 
-/**
- * An element in an auto-layout stack on the free canvas (Plan 40B phase 5,
- * slice 8): the stack, its ordering key, and the element's own size. The
- * stack places it; the element keeps its size along the stack's direction.
- * It is one atomic value, as every placement is.
- */
 export type MenuBoardStackPlacement = Readonly<{
   frameId: "stack";
   stackId: string;
@@ -181,23 +152,15 @@ export type MenuBoardPlacement =
   | MenuBoardCanvasPlacement
   | MenuBoardStackPlacement;
 
-/** The smallest side of an element on the canvas, in board units. */
 export const MENU_BOARD_MIN_SIDE = 16;
-/** The largest coordinate on the canvas, in board units. */
 export const MENU_BOARD_MAX_COORDINATE = 4000;
 
-/**
- * `translations`: the element's text props in other menu languages (Plan
- * 103), each with the digest of the source text that it translates. Absent
- * on an element with none.
- */
 type ElementBase = Readonly<{
   id: string;
   placement: MenuBoardPlacement;
   translations?: MenuTranslations<string>;
 }>;
 
-/** The props of each element kind. Each prop is one key in the document. */
 export type MenuBoardElementProps =
   | Readonly<{
       kind: "heading";
@@ -209,10 +172,6 @@ export type MenuBoardElementProps =
       kind: "section";
       sectionId: string;
       note: string;
-      /**
-       * The item-row variant of this section (Plan 40B phase 5); absent to
-       * use the board's default.
-       */
       row?: MenuBoardItemRow;
     }>
   | Readonly<{
@@ -220,62 +179,37 @@ export type MenuBoardElementProps =
       itemId: string;
       label: string;
       note: string;
-      /**
-       * How a product shows (Plan 40B, the Products panel): a card, a row, a
-       * tile or a big price. Absent for the featured card of before.
-       */
       look?: MenuBoardProductLook;
     }>
   | Readonly<{ kind: "order_qr"; title: string; detail: string }>
   | Readonly<{ kind: "pickup_codes"; stage: MenuBoardPickupStage; title: string }>
   | Readonly<{ kind: "text"; text: string }>
   | Readonly<{
-      /**
-       * Plan 40B, the image element: a photo from the shop's media library,
-       * on a free canvas. A release names the library's address.
-       */
       kind: "image";
       mediaId: string;
       altText: string;
       fit: MenuBoardImageFit;
-      /**
-       * How much of the image shows over what is under it, in whole per
-       * cent from 10 to 100, as text. Absent for an image that hides it.
-       */
       opacity?: string;
-      /**
-       * The radius of the image's corners in whole board units, from 0 to
-       * 400, as text. Absent for square corners.
-       */
       radius?: string;
     }>
   | Readonly<{
-      /**
-       * Plan 40B phase 5, slice 8: an auto-layout stack. It shows nothing
-       * itself and places its elements one after another, with a gap
-       * between them and padding inside its rect.
-       */
       kind: "stack";
       direction: MenuBoardStackDirection;
-      /** Whole board units, as text, from 0 to 400. */
       gap: string;
       padding: string;
       align: MenuBoardStackAlign;
     }>;
 
-/** How an image fills its rect: cropped to fill it, or whole inside it. */
 export type MenuBoardImageFit = "cover" | "contain";
 
 export function isMenuBoardImageFit(value: unknown): value is MenuBoardImageFit {
   return value === "cover" || value === "contain";
 }
 
-/** A media ID of the shop's library, as Commerce names one. */
 export function isMenuBoardMediaId(value: unknown): value is string {
   return typeof value === "string" && /^media_[0-9a-f]{32}$/u.test(value);
 }
 
-/** Whether an image element's props are valid values. */
 const MENU_BOARD_IMAGE_OPACITY_LIMITS = { min: 10, max: 100 } as const;
 const MENU_BOARD_IMAGE_RADIUS_LIMIT = 400;
 
@@ -293,7 +227,6 @@ export function isMenuBoardImageProps(
 }
 
 export type MenuBoardStackDirection = "vertical" | "horizontal";
-/** Where a stack puts its elements across its direction. */
 export type MenuBoardStackAlign = "start" | "center" | "end" | "stretch";
 export const MENU_BOARD_STACK_SPACING_LIMIT = 400;
 
@@ -314,7 +247,6 @@ export function isMenuBoardStackAlign(
   );
 }
 
-/** A gap or a padding: a whole number of board units, as text. */
 function isMenuBoardStackSpacing(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -323,7 +255,6 @@ function isMenuBoardStackSpacing(value: unknown): value is string {
   );
 }
 
-/** Whether a stack element's props are valid values. */
 export function isMenuBoardStackProps(
   props: Readonly<Record<string, unknown>>,
 ): boolean {
@@ -341,19 +272,11 @@ type MenuBoardElementKind = MenuBoardElement["kind"];
 export type MenuBoardSnapshot = Readonly<{
   title: string;
   layout: MenuBoardLayout;
-  /** The board's style tokens; empty for the default look. */
   style: MenuBoardStyle;
-  /** Elements in a frame of the layout, by frame, then order, then ID. */
   elements: readonly MenuBoardElement[];
-  /**
-   * Elements whose frame the layout does not have, for example after two
-   * people changed the layout and moved an element at the same time. A board
-   * with one cannot be published until someone moves it.
-   */
   unplaced: readonly MenuBoardElement[];
 }>;
 
-/** The text props of each kind; the other props are IDs. */
 export const MENU_BOARD_TEXT_PROPS: Readonly<
   Record<MenuBoardElementKind, readonly string[]>
 > = {
@@ -380,16 +303,6 @@ export const MENU_BOARD_ID_PROPS: Readonly<
   stack: ["direction", "gap", "padding", "align"],
 };
 
-/**
- * The variants of the item-row component, which repeats for every item of a
- * section: the name and the price on one line, with dot leaders between
- * them, stacked over the description, with the price first, or as tiles.
- * The photo rows put each item's photo first: on a card with a label strip
- * (poster), over a rule with a number and the notes (catalogue), on the
- * ground with the name under it (gallery), or in a circle with the price
- * after the name (round). "thumbnail" puts a small round photo before the
- * name and the notes, and "compact" lists the names and notes in columns.
- */
 export const MENU_BOARD_ITEM_ROWS = [
   "line",
   "leader",
@@ -405,12 +318,6 @@ export const MENU_BOARD_ITEM_ROWS = [
 ] as const;
 export type MenuBoardItemRow = (typeof MENU_BOARD_ITEM_ROWS)[number];
 
-/**
- * The geometry of a band of photos (the designed menus), in board units,
- * as the board's CSS sets it: the gaps between cells and between rows, the
- * section's name above the photos, and the column at the left that holds
- * the name instead (at most 200 units, 22 per cent of the band, and its gap).
- */
 export const MENU_BOARD_BAND = {
   cellGap: 24,
   rowGap: 12,
@@ -418,17 +325,10 @@ export const MENU_BOARD_BAND = {
   nameColumn: 200,
   nameShare: 0.22,
   nameGap: 32,
-  /** A narrower band has the name of its section above the photos. */
   nameLeft: 900,
-  /** A narrower cell sets the name of an item in a small text. */
   cellMin: 160,
 } as const;
 
-/**
- * The item rows that put each item's photo first, with the room under a
- * photo for its label, the padding of a card, and whether the photo fills
- * its cell (a crop) or shows whole in it.
- */
 const PHOTO_ROWS: Readonly<
   Partial<Record<MenuBoardItemRow, Readonly<{ label: number; padding: number; crop: boolean }>>>
 > = {
@@ -442,25 +342,15 @@ export function isMenuBoardPhotoRow(row: MenuBoardItemRow): boolean {
   return PHOTO_ROWS[row] !== undefined;
 }
 
-/** A section shown as a band of photos: its box and its number of items. */
 type MenuBoardBand = Readonly<{ width: number; height: number; items: number }>;
 
 export type MenuBoardBandGrid = Readonly<{
-  /** The names stand at the left of the photos, not above them. */
   namesAtLeft: boolean;
-  /** The cells of each band, in the order of the bands. */
   cells: readonly Readonly<{ columns: number; rows: number }>[];
   photo: Readonly<{ width: number; height: number }>;
-  /** How well the photos show; a higher score is better. */
   score: number;
 }>;
 
-/**
- * One grid for all the bands of photos on a board that have the same item
- * row, so that their photos have one size and line up. It takes the width of
- * a cell that gives the largest photos. A band has as many rows as its box
- * holds, so a band with fewer items keeps empty cells.
- */
 export function menuBoardBandGrid(row: MenuBoardItemRow, bands: readonly MenuBoardBand[]): MenuBoardBandGrid {
   const namesAtLeft = bandNamesAtLeft(row, bands);
   const boxes = bands.map((band) => ({
@@ -475,7 +365,6 @@ export function menuBoardBandGrid(row: MenuBoardItemRow, bands: readonly MenuBoa
     for (let count = 1; count <= box.items; count++) {
       const width = (box.width - (count - 1) * MENU_BOARD_BAND.cellGap) / count;
       if (width <= 0) break;
-      // A band that is narrower than a cell would cut its photos off.
       if (boxes.some((other) => other.width < width - 1)) continue;
       const grid = bandGridOf(row, boxes, width, namesAtLeft);
       if (best === null || grid.score > best.score) best = grid;
@@ -483,10 +372,6 @@ export function menuBoardBandGrid(row: MenuBoardItemRow, bands: readonly MenuBoa
   return best ?? { namesAtLeft, cells: [], photo: { width: 0, height: 0 }, score: 0 };
 }
 
-/**
- * A gallery and a leaflet put the names at the left of the photos when each
- * band is wide and has a shelf for itself.
- */
 function bandNamesAtLeft(row: MenuBoardItemRow, bands: readonly MenuBoardBand[]): boolean {
   const width = bands[0]?.width ?? 0;
   return (row === "round" || row === "gallery") && width > MENU_BOARD_BAND.nameLeft &&
@@ -500,7 +385,6 @@ function bandGridOf(
   namesAtLeft: boolean,
 ): MenuBoardBandGrid {
   const { cellGap, rowGap, cellMin } = MENU_BOARD_BAND;
-  // How many cells of one side, with their gaps, a length holds.
   const held = (length: number, side: number, gap: number): number =>
     Math.max(1, Math.floor((length + gap + 1) / (side + gap)));
   const columns = boxes.map((box) => held(box.width, cellWidth, cellGap));
@@ -523,11 +407,6 @@ function bandGridOf(
   };
 }
 
-/**
- * A whole photo counts by its shorter side. A cropped photo counts by its
- * area, less a share for a cell much wider than 1.6 : 1, and with no part
- * above 1.3 : 1, which would crop a product's sides.
- */
 function photoScore(photo: Readonly<{ width: number; height: number }>, crop: boolean): number {
   if (photo.width <= 0 || photo.height <= 0) return 0;
   if (!crop) return Math.min(photo.width, photo.height) ** 2;
@@ -543,10 +422,6 @@ export function isMenuBoardItemRow(value: unknown): value is MenuBoardItemRow {
   );
 }
 
-/**
- * Props that an element may leave out. An element from before phase 5 has
- * none, and the document reads it as before.
- */
 export const MENU_BOARD_OPTIONAL_PROPS: Readonly<
   Record<MenuBoardElementKind, readonly string[]>
 > = {
@@ -560,7 +435,6 @@ export const MENU_BOARD_OPTIONAL_PROPS: Readonly<
   stack: [],
 };
 
-/** Whether `value` is a valid value of an optional prop. */
 export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
   return (key === "row" && isMenuBoardItemRow(value)) ||
     (key === "look" && isMenuBoardProductLook(value)) ||
@@ -569,10 +443,6 @@ export function isMenuBoardOptionalValue(key: string, value: unknown): boolean {
     (key === "radius" && isWholeText(value, 0, MENU_BOARD_IMAGE_RADIUS_LIMIT));
 }
 
-/**
- * The looks of a product on a board (Plan 40B, the Products panel). Each
- * shows the product's name and its live price and sold-out mark.
- */
 export const MENU_BOARD_PRODUCT_LOOKS = ["card", "row", "tile", "price"] as const;
 export type MenuBoardProductLook = (typeof MENU_BOARD_PRODUCT_LOOKS)[number];
 
@@ -659,7 +529,6 @@ function isMenuBoardConstraints(
   );
 }
 
-/** A placement from untrusted JSON, with exact keys for each kind. */
 export function parseMenuBoardPlacement(
   value: unknown,
 ): MenuBoardPlacement | null {
@@ -704,10 +573,6 @@ export function parseMenuBoardPlacement(
     : null;
 }
 
-/**
- * Whether a placement fits a layout: a frame of a fixed layout, or the
- * canvas of a free canvas.
- */
 export function placementFitsLayout(
   layout: MenuBoardLayout,
   placement: MenuBoardPlacement,
@@ -717,15 +582,6 @@ export function placementFitsLayout(
     : layoutHasFrame(layout, placement.frameId);
 }
 
-/**
- * Where every element of a free canvas sits on a board of `size` (Plan 40B
- * phase 5, slice 8). A canvas element keeps its rect, or follows its
- * constraints on a screen of another size. A stack then places its
- * elements one after another inside its rect, less its padding: each keeps
- * its size along the stack's direction and takes its place across it by
- * the stack's alignment. An element that a stack cannot hold runs past its
- * end, as a fixed-size frame does in Figma.
- */
 export function menuBoardCanvasRects(
   elements: readonly MenuBoardElement[],
   design: Readonly<{ width: number; height: number }>,
@@ -793,11 +649,6 @@ export function menuBoardCanvasRects(
   return rects;
 }
 
-/**
- * Where an element sits when a canvas board plays on a screen of another
- * size. Each constraint keeps a distance to an edge, keeps the centre,
- * stretches with the screen, or scales with it.
- */
 export function resolveCanvasRect(
   rect: MenuBoardRect,
   constraints: MenuBoardConstraints,
@@ -834,10 +685,6 @@ export function resolveCanvasRect(
   };
 }
 
-/**
- * A start that keeps the element on the screen when it fits, so that a
- * screen of another shape never cuts an element off at its edge.
- */
 function inside(start: number, size: number, length: number): number {
   if (size >= length) return Math.min(0, Math.max(length - size, start));
   return Math.min(Math.max(0, start), length - size);
@@ -897,7 +744,6 @@ export function isMenuBoardId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(value);
 }
 
-/** Plain text with no lone surrogate and no carriage return. */
 export function isMenuBoardText(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -918,7 +764,6 @@ export function isMenuBoardOrder(value: unknown): value is number {
   );
 }
 
-/** Whether a frame belongs to a layout. */
 export function layoutHasFrame(
   layout: MenuBoardLayout,
   frameId: MenuBoardFrameId,
@@ -926,7 +771,6 @@ export function layoutHasFrame(
   return MENU_BOARD_LAYOUTS[layout].frames.includes(frameId);
 }
 
-/** The elements of one frame, in display order. */
 export function frameElements(
   snapshot: Pick<MenuBoardSnapshot, "elements">,
   frameId: MenuBoardFrameId,
@@ -947,7 +791,6 @@ export function compareMenuBoardElements(
   );
 }
 
-/** The props of an element, without its ID and placement. */
 export function menuBoardElementProps(
   element: MenuBoardElement,
 ): MenuBoardElementProps {
@@ -1006,7 +849,6 @@ export function menuBoardElementProps(
   }
 }
 
-/** One element from untrusted JSON, such as a published release. */
 export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   if (!isRecord(value) || !isMenuBoardElementKind(value.kind)) return null;
   const placement = parseMenuBoardPlacement(value.placement);
@@ -1040,12 +882,6 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   return { ...value, placement } as MenuBoardElement;
 }
 
-/**
- * Style tokens of a board (Plan 40B phase 5): its colours, its two font
- * families and its type scale. Each token is optional; a board without a
- * token keeps the default look of the screens. Each token is one key in the
- * document, so two people who change two tokens both keep their change.
- */
 export type MenuBoardFontFamily = "serif" | "sans" | "rounded" | "mono";
 
 export const MENU_BOARD_TYPE_RATIOS = [
@@ -1083,15 +919,11 @@ export type MenuBoardStyle = Readonly<{
   accent?: string;
   fontDisplay?: MenuBoardFontFamily;
   fontBody?: MenuBoardFontFamily;
-  /** The body text size in board units, from 12 to 32. */
   typeBase?: number;
-  /** Each step of the type scale is this ratio times the step below it. */
   typeRatio?: MenuBoardTypeRatio;
-  /** The board's default item-row variant; a section can choose another. */
   itemRow?: MenuBoardItemRow;
 }>;
 
-/** A new value of a token; null clears it back to the default. */
 export type MenuBoardStyleChanges = Readonly<
   Partial<Record<MenuBoardStyleToken, string | number | null>>
 >;
@@ -1122,7 +954,6 @@ function isMenuBoardFontFamily(
   );
 }
 
-/** Whether `value` is a valid value of `token`. */
 export function isMenuBoardStyleValue(
   token: MenuBoardStyleToken,
   value: unknown,
@@ -1155,7 +986,6 @@ export function isMenuBoardStyleValue(
   }
 }
 
-/** A style from untrusted JSON: known tokens with valid values only. */
 export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
   if (!isRecord(value)) return null;
   const style: Record<string, unknown> = {};
@@ -1167,7 +997,6 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
   return style as MenuBoardStyle;
 }
 
-/** Ready-made sets of tokens that a person starts from. Paper is the look of a board with no token. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
     "paper" | "forest" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
@@ -1280,13 +1109,10 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
   },
 };
 
-/** The look of a board with no token: each token that a board does not set has this value. */
 export const MENU_BOARD_DEFAULT_STYLE = MENU_BOARD_STYLE_PRESETS.paper.style;
 
-/** WCAG AA for normal text; a menu read from across a shop needs at least this. */
 export const READABLE_CONTRAST = 4.5;
 
-/** The WCAG contrast ratio of two colours, from 1 to 21. */
 export function contrastRatio(first: string, second: string): number {
   const light = Math.max(luminance(first), luminance(second));
   const dark = Math.min(luminance(first), luminance(second));
@@ -1301,12 +1127,6 @@ function luminance(color: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-/**
- * How a new board starts (Plan 40B, the start screen): the layout's own
- * template, a blank free canvas, or a designed menu. A designed menu is a
- * free canvas board with a style preset and an item row, filled from the
- * shop's menu.
- */
 export const MENU_BOARD_STARTS = [
   "template",
   "blank",
@@ -1328,11 +1148,6 @@ export const MENU_BOARD_DESIGNS: Readonly<
       detail: string;
       preset: keyof typeof MENU_BOARD_STYLE_PRESETS;
       itemRow: MenuBoardItemRow;
-      /**
-       * How the board lays out the menu: one band of photos across the board
-       * for each section, the sections in columns, bands of photos over
-       * lists in columns (a leaflet), or the order codes of a pickup board.
-       */
       arrangement: "bands" | "columns" | "leaflet" | "pickup";
     }>
   >
@@ -1345,12 +1160,10 @@ export const MENU_BOARD_DESIGNS: Readonly<
   night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
 };
 
-/** A start other than the template needs a free canvas layout. */
 export function menuBoardStartFits(start: MenuBoardStart, layout: MenuBoardLayout): boolean {
   return start === "template" || MENU_BOARD_LAYOUTS[layout].canvas;
 }
 
-/** The style tokens that a start sets on a new board, or null for none. */
 export function menuBoardStartStyle(start: MenuBoardStart): MenuBoardStyleChanges | null {
   if (start === "template" || start === "blank") return null;
   const design = MENU_BOARD_DESIGNS[start];

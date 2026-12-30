@@ -22,11 +22,6 @@ import type {
   SlackCaseIngressRoute,
 } from "../ingress-admission";
 
-/**
- * A verified Slack message whose admission its Connector decides. The Worker
- * supplies the signed event and the directory route. The Connector reads every
- * organisation record the decision depends on.
- */
 type ConnectorSlackIngressRequest = {
   readonly identity: ConnectorIdentity;
   readonly requestId: RequestId;

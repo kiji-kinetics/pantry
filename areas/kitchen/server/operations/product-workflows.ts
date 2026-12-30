@@ -25,13 +25,6 @@ import {
   setKitchenProductWorkflow,
 } from "../scenarios/product-workflows";
 
-/**
- * The link of a product to its recipe workflow at one location (Plan 107
- * phase 1B, KIT-02), as operations (FND-12). The Simulator and the agent set
- * and remove a link through the same store functions. The simulation of a
- * day of sales and the oven time of the bake plan read the links.
- */
-
 const WORKFLOW = "^[a-z0-9][a-z0-9-]{0,127}$";
 
 const place = {
@@ -90,11 +83,6 @@ const LINK_REFUSALS: Readonly<Record<LinkRefusal, OperationRefusal>> = {
   },
 };
 
-/**
- * What the link and its removal share. The bake plan takes the oven time of
- * a product from its link, so a person answers each step. The answer holds
- * no id of the recipe of before, so no step gives a link back.
- */
 const LINK_STEP = {
   refusals: LINK_REFUSALS,
   subject: ({ inventoryItemId }: Place) => ({
@@ -103,11 +91,9 @@ const LINK_STEP = {
   }),
   authority: {
     capability: CAPABILITY_KEYS.kitchenProductWorkflowEdit,
-    // An owner or an admin sets the links in the Simulator.
     role: "admin",
     readRole: "viewer",
   },
-  // The input holds ids and a revision, and no text.
   content: {
     scope: "kitchen-product-workflows:shop",
     reaches: "organisation",
@@ -148,11 +134,6 @@ function linkOf(
   );
 }
 
-/**
- * The lines of a link. The name of a product and the title of a recipe are
- * text of a person, so each is the value of its line. A product or a recipe
- * that the board does not name shows its id.
- */
 function linkFacts(
   board: Board,
   item: Place,
@@ -178,7 +159,6 @@ function linkFacts(
   ];
 }
 
-/** The link of a product at a location, from the store alone. */
 async function linkAt(
   scope: OperationContext<Env>["scope"],
   { locationId, inventoryItemId }: Place,
@@ -191,7 +171,6 @@ async function linkAt(
   return links.find((each) => each.inventoryItemId === inventoryItemId) ?? null;
 }
 
-/** True: another person changed the link after the page read it. */
 function differs(given: number | null, current: number | null): boolean {
   if (given === null) return false;
   return given === 0 ? current !== null : given !== current;
@@ -201,16 +180,11 @@ const bindInput = Type.Object(
   {
     ...place,
     workflowId: Type.String({ pattern: WORKFLOW }),
-    /** The stock place that the batch goes to. Null: the one of the link. */
     outputDestinationId: orNull(
       Type.Unsafe<string>(
         textLimit({ type: "string", minLength: 1, maxLength: 128 }),
       ),
     ),
-    /**
-     * The revision that a page read, and 0 for a product with no link. Null:
-     * the link of now, for the agent.
-     */
     expectedRevision: orNull(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
@@ -219,7 +193,6 @@ const bindInput = Type.Object(
 const bindOutcome = Type.Object(
   {
     revision: Type.Integer({ minimum: 1 }),
-    /** False: the product had this link already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -299,7 +272,6 @@ export const kitchenProductWorkflowBind = defineOperation({
 
 const unbindOutcome = Type.Object(
   {
-    /** False: the product had no link at this location. */
     unbound: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -349,7 +321,6 @@ export const kitchenProductWorkflowUnbind = defineOperation({
     input,
   ): Promise<OperationRun<Static<typeof unbindOutcome>, LinkRefusal>> => {
     const current = await linkAt(scope, input);
-    // A second run finds no link: the first run took it.
     if (current === null) return { kind: "done", outcome: { unbound: false } };
     const removed = await deleteKitchenProductWorkflow(
       scope.database,

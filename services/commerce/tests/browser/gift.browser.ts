@@ -1,8 +1,3 @@
-// Plan 190 phase 2: a gift at the checkout page, in Chromium and WebKit. Hana
-// sends a year-end gift (御歳暮) to Tokyo with a card and a noshi (のし, the
-// paper band of a Japanese gift), on a phone and on a desktop, in English and
-// in Japanese. Buyers of the café get as much of a gift as its owner offers.
-// A page that offers more than the shop takes learns it from the engine.
 import { expect, it } from "vitest";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
@@ -25,19 +20,16 @@ import {
 const CARD_TEXT = "Thank you for this year.\nSee you in January.";
 const NEW_CARD_TEXT = "Thank you for this year.\nA happy New Year to you all.";
 
-/** The fields of the gift. Their labels are in each journey. */
 function giftOf(page: Page) {
   return {
     choice: page.locator("#giftChoice"),
     message: page.locator("#giftMessage"),
     noshi: page.locator("#giftNoshi"),
     name: page.locator("#giftNoshiName"),
-    /** The words of the chosen noshi, as the list shows them. */
     words: () =>
       page
         .locator("#giftNoshi")
         .evaluate((list) => list.querySelector("option:checked")?.textContent),
-    /** The gift as the buyer reads it back, line by line. */
     shown: async () =>
       (
         await page
@@ -46,7 +38,6 @@ function giftOf(page: Page) {
       )
         .split("\n")
         .filter((line) => line.trim().length > 0),
-    /** The gift from its heading, for a picture. */
     show: () =>
       page.evaluate(() =>
         document
@@ -56,7 +47,6 @@ function giftOf(page: Page) {
   };
 }
 
-/** A buyer of the café with a financier, at the details of the checkout. */
 async function atCafeCheckout(shop: Shop, email: string): Promise<void> {
   await openStorefront(shop);
   await shop.page
@@ -66,13 +56,11 @@ async function atCafeCheckout(shop: Shop, email: string): Promise<void> {
   await shop.page.locator("#cafeEmail").fill(email);
 }
 
-/** The gift of each order, as the shop has it. */
 async function shopGifts(shop: Shop): Promise<readonly unknown[]> {
   const { orders } = await sales(shop.cafe);
   return orders.map(({ orderDetails }) => orderDetails ?? null);
 }
 
-/** A buyer session reads the shop's profile from a copy that lives for 5 s. */
 const PROFILE_COPY_MS = 5_200;
 
 inEachBrowser("A gift at the checkout page", (browser, engine) => {
@@ -96,7 +84,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await openStorefront(shop);
       await shipToTokyo(page, "hana@example.test");
 
-      // The shop offers a gift. Its fields open when she asks for one.
       await page
         .getByText(
           "Gift wrap and a noshi are free. We put no prices in the box.",
@@ -111,7 +98,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
         await card.evaluate((paper) => (paper as HTMLElement).innerText),
       ).toBe(CARD_TEXT);
 
-      // The words of the noshi stay in Japanese, with what they mean.
       expect(await gift.name.count()).toBe(0);
       await gift.noshi.selectOption("oseibo");
       expect(await gift.words()).toBe("御歳暮 (Year-end gift)");
@@ -123,8 +109,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
         .getByText("We put the noshi under the wrapping paper (内のし)")
         .waitFor();
 
-      // One character too many, then one line too many: the field says so,
-      // the page moves to it, and nothing goes to the shop.
       const before = posts();
       const refused = async (text: string, reason: string) => {
         await gift.message.fill(text);
@@ -154,7 +138,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       );
       await gift.message.fill(CARD_TEXT);
 
-      // A reload keeps the gift.
       await page.reload();
       await page.getByRole("button", { name: "Checkout" }).first().click();
       await gift.message.waitFor();
@@ -169,7 +152,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await gift.show();
       await picture(page, engine, "gift-1280");
 
-      // In Japanese the words of the noshi need no explanation.
       await language.selectOption("ja");
       await page.getByRole("checkbox", { name: "ギフトとして贈る" }).waitFor();
       await page.getByText("44／200文字・2／8行").waitFor();
@@ -183,7 +165,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await picture(page, engine, "gift-ja-390");
       await language.selectOption("en");
 
-      // The payment shows the gift. She writes another card there.
       await toPayment(page);
       const noshi = [
         "Noshi",
@@ -201,7 +182,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       const changed = [...noshi, ...NEW_CARD_TEXT.split("\n")];
       expect(await gift.shown()).toEqual(changed);
 
-      // She pays. The order page and the shop have the gift.
       await payByCard(page);
       await heading(page, "Preparing the shipment");
       await page.getByRole("heading", { name: "Gift" }).waitFor();
@@ -240,13 +220,10 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
     const shop = await openShop(browser());
     const { cafe } = shop;
     try {
-      // The owner offers no gift yet, so the page asks nothing about one.
       await atCafeCheckout(shop, "aki@example.test");
       await shop.page.locator("#cafeEmail").waitFor();
       expect(await giftOf(shop.page).choice.count()).toBe(0);
 
-      // The owner offers a card message. The next buyer can write one, and
-      // the page offers no noshi.
       await offerGift(cafe.backend.admin, STOREFRONT, "message");
       await shop.page.waitForTimeout(PROFILE_COPY_MS);
       const mio = await openShop(browser(), { cafe, width: 390 });
@@ -291,7 +268,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await offerGift(cafe.backend.admin, STOREFRONT, "message_and_noshi");
       await atCafeCheckout(shop, "ken@example.test");
 
-      // A gift that the buyer carries has the noshi on the wrapping.
       await gift.choice.check();
       await gift.noshi.selectOption("uchiiwai");
       await page
@@ -306,7 +282,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
         "On the wrapping paper (外のし)",
       ]);
 
-      // He keeps the box for himself after all: the order is no gift.
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Change: Gift" }).click();
       await gift.choice.uncheck();
@@ -318,7 +293,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       expect(await page.getByRole("heading", { name: "Gift" }).count()).toBe(0);
       expect(await shopGifts(shop)).toEqual([null]);
 
-      // The shop's own tablet asks nothing about a gift.
       await page.goto(`${KIJI_PAGE}/store/cafe?kiosk=1`);
       await page
         .getByRole("button", { name: "Add one Taro financier" })
@@ -344,9 +318,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await toPayment(page);
       await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
 
-      // The engine holds a session to the design that it started with, so a
-      // page is never behind its shop today. The journey gives this page an
-      // older copy of the design, in which the shop still offers a noshi.
       await page.evaluate(() => {
         for (const key of Object.keys(sessionStorage)) {
           const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as {
@@ -368,8 +339,6 @@ inEachBrowser("A gift at the checkout page", (browser, engine) => {
       await gift.noshi.selectOption("oiwai");
       await gift.name.fill("田中");
 
-      // The shop refuses the noshi. The page says so in one sentence, keeps
-      // the card, and offers the noshi no more.
       await page.getByRole("button", { name: "Continue to payment" }).click();
       await page
         .getByText(

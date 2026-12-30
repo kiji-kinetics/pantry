@@ -10,32 +10,12 @@ import {
 import type { TypeSafePaidUse } from "@kiji-kinetics/agent/typesafe/evaluation-ledger";
 import { type TypeSafePurpose } from "@kiji-kinetics/agent/typesafe/usage-store";
 
-/**
- * Plan 88 section 4 and Plan 95 step 6: paid Jev use above the free use of
- * the month. The owner sets up payment in Stripe, turns paid use on and sets
- * a monthly spending limit. The Organisation Actor admits each paid call from
- * its own rows, with no outside call:
- *
- * - `jev_paid_use`: the owner's switch and limit.
- * - `jev_payment_account`: the Actor's copy of the payment state of the
- *   billing account. The Stripe webhook writes it, only on a change.
- * - `jev_paid_hold`: the 5-cent hold of each feature-hour of paid use. It
- *   marks the hour as a paid hour; the hourly record of that hour sends its
- *   tokens above the free use to the Stripe meter.
- */
-
-/** The Jev price above the free use: 84 cents for 10 million input tokens. */
 export const JEV_PRICE = Object.freeze({
   rateMinor: 84,
   rateUnits: 10_000_000,
-  /** The input tokens that the free use of the `beta` plan covers. */
   includedUnits: 23_809_523,
 });
 
-/**
- * The hold of a feature-hour of paid use. A paid call runs only while the
- * month's charge with that call and this hold stay inside the spending limit.
- */
 const JEV_HOLD_MINOR = 5;
 const HOUR_MS = 60 * 60 * 1_000;
 
@@ -51,9 +31,7 @@ export const JEV_FEATURE_OF_PURPOSE: Readonly<
 };
 
 export type JevPaymentAccount = Readonly<{
-  /** The payment state of the billing account (Plan 95, "Billing"). */
   paymentState: BillingPaymentState;
-  /** The Stripe customer that the meter events name, or null before payment setup. */
   stripeCustomerId: string | null;
 }>;
 
@@ -62,7 +40,6 @@ type JevPaidUse = Readonly<{
   spendingLimitMinor: number;
 }>;
 
-/** Called inside the owning Actor's synchronous schema transaction. */
 export function createJevPaidUseSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS jev_paid_use (
     organisation_id TEXT PRIMARY KEY,
@@ -78,8 +55,6 @@ export function createJevPaidUseSchema(sql: SqlStorage): void {
     stripe_customer_id TEXT,
     updated_at INTEGER NOT NULL
   )`);
-  // An Actor from before Plan 95 step 3 can hold the Console form of the
-  // table, whose rows named a Console reservation. That form goes, one time.
   if (
     sql
       .exec(
@@ -97,7 +72,6 @@ export function createJevPaidUseSchema(sql: SqlStorage): void {
   )`);
 }
 
-/** The catalog entry of the plan in the Actor's Organisation record. */
 export function readJevPlan(sql: SqlStorage): OrganisationPlan {
   const row = sql
     .exec<{ plan: string }>("SELECT plan FROM organisation_meta LIMIT 1")
@@ -150,7 +124,6 @@ export function writeJevPaidUse(
   );
 }
 
-/** An Organisation that never started payment setup has no row. */
 export function readJevPaymentAccount(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -172,10 +145,6 @@ export function readJevPaymentAccount(
       };
 }
 
-/**
- * Stores the payment state that the billing account now has. It writes only
- * on a change, so a repeated webhook writes nothing. True when it wrote.
- */
 export function writeJevPaymentAccount(
   sql: SqlStorage,
   input: Readonly<{
@@ -203,16 +172,11 @@ export function writeJevPaymentAccount(
   return true;
 }
 
-/** The month's charge for a token total. */
 function jevMonthChargeMinor(tokens: number): number {
   const above = Math.max(0, tokens - JEV_PRICE.includedUnits);
   return Math.ceil((above * JEV_PRICE.rateMinor) / JEV_PRICE.rateUnits);
 }
 
-/**
- * Input tokens on Pantry's key this UTC month: measured tokens for a settled
- * call, the reservation for a call with no measure.
- */
 function readMonthlyPantryJevTokens(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -235,10 +199,6 @@ function readMonthlyPantryJevTokens(
   return row.tokens;
 }
 
-/**
- * True when paid use is at its limit: the month's charge and the 5-cent hold
- * leave no room for a call.
- */
 export function jevSpendingLimitReached(
   spentMinor: number,
   spendingLimitMinor: number,
@@ -257,14 +217,6 @@ export function readJevPaidSpendMinor(
   );
 }
 
-/**
- * Admission of one Pantry-funded call above the free use, inside the ledger's
- * reservation transaction. Paid use must be on, the payment state must be
- * `active`, and the month's charge with this call plus the 5-cent hold must
- * be inside the spending limit. It reads only the Actor's own rows. `commit`
- * stores the hold of the feature-hour, if the hour has none. The Worker
- * registers it as the paid use of the TypeSafe ledger (`worker-ports.ts`).
- */
 export const admitJevPaidUse: TypeSafePaidUse = (sql, call) => {
   const paid = readJevPaidUse(sql, call.organisationId);
   if (!paid.enabled) return { ok: false, error: "allowance_reached" };
@@ -300,7 +252,6 @@ export const admitJevPaidUse: TypeSafePaidUse = (sql, call) => {
   };
 };
 
-/** True when the feature-hour is a paid hour. */
 export function readJevPaidHold(
   sql: SqlStorage,
   organisationId: OrganisationId,
