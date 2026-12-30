@@ -54,12 +54,12 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
   readDeviceList,
   requireKitchenDevice,
-  send,
   startGateway,
 } from "./device-fleet-support";
 import { network } from "./network";
@@ -1222,10 +1222,11 @@ async function vocabularyJourney(): Promise<void> {
     await readDeviceList(organisationId, owner.session),
     "Deck oven 2",
   );
-  const confirmed = await send(
-    `${controlBase(organisationId)}/devices/${oven.deviceId}/confirm`,
+  const confirmed = await deviceCommand(
+    controlBase(organisationId),
     owner.session,
-    "POST",
+    oven.deviceId,
+    "confirm",
     { name: "Deck oven 2", stationId: "station_bakery" },
   );
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

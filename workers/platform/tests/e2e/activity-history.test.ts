@@ -43,7 +43,9 @@ it(
     const night = await fridgeNight(owner);
     const setting = `${base}/devices/alert-settings`;
     const saveSetting = (person: Member) =>
-      send(setting, person.session, "PUT", { offlineDelayMinutes: 20 });
+      operate(fixture, person, "device_alert_settings.set", {
+        offlineDelayMinutes: 20,
+      });
     expect((await saveSetting(owner)).status).toBe(200);
     expect((await saveSetting(staff)).status).not.toBe(200);
     expect((await send(setting, owner.session, "GET")).status).toBe(200);
@@ -55,7 +57,7 @@ it(
     ).toEqual([
       "device.confirm",
       "device.confirm",
-      "devices.alert_settings",
+      "device_alert_settings.set",
       "devices.gateways",
     ]);
     await linesBecomeOlder(organisationId, 6 * HOUR);
@@ -195,7 +197,7 @@ it(
     const eveningLines = linesIn(evening.text).map(
       ({ operation }) => operation,
     );
-    expect(eveningLines).toContain("devices.alert_settings");
+    expect(eveningLines).toContain("device_alert_settings.set");
     expect(eveningLines).not.toContain("offer.updated");
     expect(evening.answer).toMatchObject({ more: false, notRead: [] });
 
@@ -265,7 +267,7 @@ it(
     const after = await lines();
     expect(after).toHaveLength(written);
     expect(
-      after.find(({ operation }) => operation === "devices.alert_settings"),
+      after.find(({ operation }) => operation === "device_alert_settings.set"),
     ).toMatchObject({
       caller: "page",
       person_id: String(owner.personId),

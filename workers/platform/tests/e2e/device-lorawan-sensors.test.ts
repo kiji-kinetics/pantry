@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseDeviceHistory } from "@kiji-kinetics/control-api";
 
-import { controlBase, deviceShop, send } from "./device-fleet-support";
+import {
+  controlBase,
+  deviceCommand,
+  deviceShop,
+  send,
+} from "./device-fleet-support";
 import {
   confirmSensors,
   sensorReads,
@@ -303,11 +308,11 @@ describe("LoRaWAN sensors through the shop gateway", () => {
 
     // 10. The owner removes the spare probe from Devices: its card says so,
     //     and it no longer says that the probe sends no reading.
-    const removed = await send(
-      `${base}/devices/${confirmed["Spare probe"]}/revoke`,
+    const removed = await deviceCommand(
+      base,
       owner.session,
-      "POST",
-      {},
+      confirmed["Spare probe"] ?? "",
+      "revoke",
     );
     expect(removed.status, JSON.stringify(removed.body)).toBe(200);
     await expect

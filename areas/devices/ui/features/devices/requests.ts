@@ -1,4 +1,5 @@
 import {
+  DEVICE_COMMAND_OPERATIONS,
   parseDeviceActivity,
   parseDeviceAlertSetting,
   parseDeviceGatewayStart,
@@ -7,6 +8,7 @@ import {
   parseDeviceSnapshotList,
   type DeviceActivity,
   type DeviceAlertSetting,
+  type DeviceCommandName,
   type DeviceGatewayStart,
   type DeviceHistory,
   type DeviceList,
@@ -21,11 +23,13 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /**
  * The Devices page's calls to the Platform. A read for `useLatestRead` and a
  * write for `useMutation` fail with an error. The other writes give their
- * outcome as a value.
+ * outcome as a value. Each change is an operation (FND-12), except the start
+ * of a gateway enrollment, whose answer holds a one-time code.
  */
 
 export async function readDevices(
@@ -39,35 +43,18 @@ export async function readDevices(
   return list;
 }
 
-function write(
-  organisationId: string,
-  suffix: string,
-  method: "POST" | "PUT",
-  body: unknown,
-  idempotencyKey: string,
-): Promise<unknown> {
-  return controlMutation(
-    controlPath(organisationId, suffix),
-    method,
-    body,
-    undefined,
-    { kind: "prepared", idempotencyKey },
-  );
-}
-
 /** A command for one device or gateway, such as `rename`. It fails when refused. */
 export async function sendDeviceCommand(
   organisationId: string,
   subjectId: string,
-  command: string,
+  command: DeviceCommandName,
   body: Readonly<Record<string, unknown>> = {},
   idempotencyKey: string = crypto.randomUUID(),
 ): Promise<void> {
-  await write(
+  await requestOperation(
     organisationId,
-    `devices/${encodeURIComponent(subjectId)}/${command}`,
-    "POST",
-    body,
+    DEVICE_COMMAND_OPERATIONS[command],
+    { deviceId: subjectId, ...body },
     idempotencyKey,
   );
 }
@@ -89,12 +76,12 @@ export async function startGateway(
   idempotencyKey: string,
 ): Promise<GatewayStartResult> {
   const response = await controlAnswer(
-    write(
-      organisationId,
-      "devices/gateways",
+    controlMutation(
+      controlPath(organisationId, "devices/gateways"),
       "POST",
       { name, locationId },
-      idempotencyKey,
+      undefined,
+      { kind: "prepared", idempotencyKey },
     ),
   );
   if (!response.ok && response.status === null) return { kind: "unanswered" };
@@ -159,10 +146,9 @@ export async function writeAlertSetting(
   setting: DeviceAlertSetting,
   idempotencyKey: string,
 ): Promise<void> {
-  await write(
+  await requestOperation(
     organisationId,
-    "devices/alert-settings",
-    "PUT",
+    "device_alert_settings.set",
     setting,
     idempotencyKey,
   );
@@ -211,15 +197,18 @@ export async function takeDeviceSnapshot(
   deviceId: string,
 ): Promise<"asked" | "no_access" | "failed"> {
   const response = await controlAnswer(
-    write(
+    requestOperation(
       organisationId,
-      `devices/${encodeURIComponent(deviceId)}/snapshot`,
-      "POST",
-      {},
+      "device_snapshot.take",
+      { deviceId },
       crypto.randomUUID(),
     ),
   );
-  if (response.status === 403) return "no_access";
+  if (
+    isRecord(response.body) &&
+    response.body.error === "device_camera_access_needed"
+  )
+    return "no_access";
   return response.ok ? "asked" : "failed";
 }
 
@@ -228,10 +217,9 @@ export async function writeSnapshotsEnabled(
   enabled: boolean,
 ): Promise<boolean> {
   const response = await controlAnswer(
-    write(
+    requestOperation(
       organisationId,
-      "devices/camera-policy",
-      "PUT",
+      "device_camera_policy.set",
       { enabled },
       crypto.randomUUID(),
     ),

@@ -1,7 +1,5 @@
-import type { SensorLimits } from "@kiji-kinetics/control-api";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
-import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type DeviceReadTool = () => Promise<DeviceToolRead>;
 
@@ -18,31 +16,12 @@ type DeviceSnapshotReadTool = () => Promise<
   }>
 >;
 
-export type DevicePauseRequest = Readonly<{ deviceId: string }>;
-
-type DevicePauseTool = (
-  request: DevicePauseRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
-
-export type DeviceProposeRequest =
-  | Readonly<{
-      deviceId: string;
-      action: "restrict" | "resume";
-      reason: string | null;
-    }>
-  | Readonly<{ deviceId: string; action: "set_limits"; limits: SensorLimits }>;
-
-type DeviceProposeTool = (request: DeviceProposeRequest) => Promise<unknown>;
-
 /** A device request that was refused, in words that the agent can act on. */
 export class DeviceRequestError extends ToolRequestError {}
 
 /** What a turn gives to the device tools. */
 export type DeviceToolServices = {
   readonly readDevices: DeviceReadTool;
-  readonly pauseDevice: DevicePauseTool;
-  readonly proposeDevice: DeviceProposeTool;
   readonly readDeviceSnapshots: DeviceSnapshotReadTool;
 };
 

@@ -6,9 +6,9 @@ one question: can this device take the next task, and if not, why not? A shop ga
 a small computer in the shop. It
 enrolls one time with a one-time code, dials out and holds one socket to the
 `DeviceFleetActor` of its location. Pantry never calls the gateway. People and Sous Chef
-agents read devices, pause work and change access through one set of commands, with role
-checks and receipts. The Devices page has no motion control, and the gateway protocol has
-no raw motion command. Emergency stop stays on the machine.
+agents read devices, pause work and change access through one set of operations (FND-12),
+with role checks, decision cards and receipts. The Devices page has no motion control, and
+the gateway protocol has no raw motion command. Emergency stop stays on the machine.
 
 ## What it does
 
@@ -258,15 +258,48 @@ name the same devices as the **Needs attention** filter.
 
 ### Agents
 
-The tools are in `areas/devices/server/agent-tools/devices/`. A turn offers a tool when
-it holds the capability. No image reaches a model.
+The two read tools are in `areas/devices/server/agent-tools/devices/`. A turn offers a
+tool when it holds the capability. No image reaches a model.
 
-| Tool                   | Capability           | Effect   | What it does                                                                                                                                                                                                                                                                                 |
-| ---------------------- | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_read`          | `device.read`        | Read     | Gateways, kitchen devices and shop Macs, as the page shows them. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`), each measure of the last hour (`readings`) and a sensor's limits only when the person who asked is an operator or higher. No Mac network address |
-| `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                                                                                                                                      |
-| `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                                                                                                                                               |
-| `device_propose`       | `device.read`        | Proposal | Stages a restriction, a resume or a sensor's new limits (`set_limits`) as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat. New limits are setup of the shop: an admin or the owner confirms them           |
+| Tool                   | Capability           | What it does                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_read`          | `device.read`        | Gateways, kitchen devices and shop Macs, as the page shows them, with the serial number of a device. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`), each measure of the last hour (`readings`) and a sensor's limits only when the person who asked is an operator or higher. No Mac network address |
+| `device_snapshot_read` | `device.camera.read` | The time and reason of each snapshot, with no image and no id of an image. The person who asked must be an operator or higher                                                                                                                                                                                                    |
+
+### The changes
+
+Each change of the Devices page is an operation (FND-12) in
+`areas/devices/server/operations/`. The page and the agent ask for the same step, with the
+same checks, and the gate writes one line of the activity. The tool of an operation has its
+id with `_` for the dot, such as `device_pause`.
+
+| Operation                   | Capability              | Lowest role | Level | Who decides when the agent asks      | What it does                                                                                             |
+| --------------------------- | ----------------------- | ----------- | ----: | ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `device.pause`              | `device.pause`          | Operator    |     1 | Nobody: it runs at once              | Stops new work on one device and asks its gateway to pause. `device.resume` takes it back                |
+| `device.resume`             | `device.change`         | Operator    |     3 | Each person with the role, on a card | Ends the pause. A machine can start after it, so no spoken phrase decides it                             |
+| `device.restrict`           | `device.change`         | Operator    |     2 | The person who asked                 | The device takes no task, with a reason that each member reads                                           |
+| `device.restriction_lift`   | `device.change`         | Admin       |     2 | The person who asked                 | The device takes tasks again                                                                             |
+| `device.rename`             | `device.change`         | Operator    |     2 | The person who asked                 | A new name for a gateway or a device                                                                     |
+| `device.station_set`        | `device.change`         | Admin       |     2 | The person who asked                 | Another station for a confirmed device                                                                   |
+| `device.confirm`            | `device.change`         | Admin       |     2 | The person who asked                 | Confirms a found device with a name and a station. The card shows its model and its serial number        |
+| `device.result_check`       | `device.change`         | Operator    |     3 | Each person with the role, on a card | Marks an unknown task result as checked, so that the device takes work again                             |
+| `device.revoke`             | `device.change`         | Admin       |     3 | Each person with the role, on a card | Removes a gateway or a device for good. The card of a gateway counts the devices behind it               |
+| `device.limits_set`         | `device.change`         | Admin       |     2 | The person who asked                 | Replaces the limits of a confirmed sensor                                                                |
+| `device_alert_settings.set` | `device.change`         | Admin       |     2 | The person who asked                 | The offline delay of the alerts                                                                          |
+| `device_camera_policy.set`  | `device.change`         | Admin       |     3 | Each person with the role, on a card | Turns the camera snapshots on or off                                                                     |
+| `device_snapshot.take`      | `device.camera.capture` | Operator    |     2 | The person who asked                 | Asks one camera for one image. The person needs the snapshot access of the page. The answer has no image |
+
+- A pause has level 1: it stops work, and a resume gives the state back exactly. Each
+  other step waits for a person, because it starts work, widens or removes access, changes
+  a mapping or changes when a fridge is a fault.
+- A step that the record does not take now gets no card: the tool answers with the reason
+  in words (`deviceCommandOpen` in `devices/commands.ts`).
+- A name, a reason and the measure of a limit are text of a person or of a device. On a
+  card they are values that are marked as written, never labels.
+- The start of a gateway enrollment is not an operation. Its answer holds a one-time code,
+  which only the page of the admin shows. An agent sends the person to the Devices page.
+- An Organisation can set `device.pause`, `device.change` and `device.camera.capture` to
+  "with approval" (FND-06). Then each step waits for a person with the role.
 
 ### What an agent reads
 
@@ -329,22 +362,24 @@ An agent and the page route of a read use the reads of FND-12 in
 The control routes (`areas/devices/server/control/routes/devices.ts`) are under
 `/v1/control/organisations/:id/devices`:
 
-| Route                                                                    | Role                          | Purpose                                                                                              |
-| ------------------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET`                                                                    | Viewer                        | The list of all kinds                                                                                |
-| `GET`, `PUT` `/alert-settings`                                           | Viewer, admin                 | Read or change shop hours and the offline delay                                                      |
-| `POST /gateways`                                                         | Admin                         | Start an enrollment: the code and the install command                                                |
-| `PUT /camera-policy`                                                     | Admin                         | Turn snapshots on or off                                                                             |
-| `POST /:id/snapshot`, `GET /:id/snapshots`, `GET /snapshots/:snapshotId` | Operator with snapshot access | Ask for, list and read images                                                                        |
-| `GET /history`                                                           | Operator                      | For each gateway and kitchen device: the spans of the last 24 hours and one measure of the last hour |
-| `GET /:id/activity`                                                      | Operator                      | The newest 50 events and 240 samples                                                                 |
-| `POST /:id/:command`                                                     | The role of the command       | `confirm`, `rename`, `move`, `restrict`, `lift`, `pause`, `resume`, `settle`, `revoke`, `limits`     |
+| Route                                              | Role                          | Purpose                                                                                              |
+| -------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET`                                              | Viewer                        | The list of all kinds                                                                                |
+| `GET /alert-settings`                              | Viewer                        | Read the offline delay                                                                               |
+| `POST /gateways`                                   | Admin                         | Start an enrollment: the code and the install command                                                |
+| `GET /:id/snapshots`, `GET /snapshots/:snapshotId` | Operator with snapshot access | List and read images                                                                                 |
+| `GET /history`                                     | Operator                      | For each gateway and kitchen device: the spans of the last 24 hours and one measure of the last hour |
+| `GET /:id/activity`                                | Operator                      | The newest 50 events and 240 samples                                                                 |
 
-`runDeviceCommand` (`devices/commands.ts`) is the one command path for the control
-routes, the agent tools, the configuration drafts (the `deviceCommands` port) and the
-Plan 24 bake runs. The control route checks the role in `DEVICE_COMMAND_ROLE`. The agent
-tools and the drafts check `roleMayOperate`. A bake run uses no role map. The same `Idempotency-Key` gives the same receipt. The
-capabilities `device.read`, `device.pause` and `device.camera.read` are in
+Each change goes through `POST …/operations/:operation` (FND-12), not through a route of
+this area.
+
+`runDeviceCommand` (`devices/commands.ts`) is the one command path for the operations of
+this area, the configuration drafts that waited before the operations (the
+`deviceCommands` port) and the Plan 24 bake runs. The gate checks the role of an
+operation. A draft checks `roleMayOperate`. A bake run uses no role map. The same key of a
+call gives the same receipt. The capabilities `device.read`, `device.pause`,
+`device.change`, `device.camera.capture` and `device.camera.read` are in
 `foundation/authority/authorization/capability-catalogue.ts`. An agent can ask for each
 in the permission prompt. Each needs `scripts/capability-policy-backfill-sql.mjs`. An
 agent read enters the turn under the `device_fleet` information-flow source label.
@@ -356,17 +391,17 @@ agent read enters the turn under the `device_fleet` information-flow source labe
 | See the list, readiness and last heard            | Yes    | Yes                               | Yes                      | `device_read`                                                 |
 | See activity, history and a device's fault text   | No     | Yes                               | Yes                      | Fault text and history if the person who asked is an operator |
 | See a Mac's private address                       | No     | No                                | Yes                      | No                                                            |
-| Rename a gateway or a device                      | No     | Yes                               | Yes                      | No                                                            |
-| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, with a receipt                                |
-| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | Proposal only                                                 |
-| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | Proposal only                                                 |
-| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | No                                                            |
-| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | No                                                            |
-| Start a gateway enrollment                        | No     | No                                | Yes                      | No                                                            |
-| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | No                                                            |
-| Set a sensor's limits                             | No     | No (reads them)                   | Yes                      | Proposal only, and an admin or the owner confirms it          |
-| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | No                                                            |
-| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Time and reason only                                          |
+| Rename a gateway or a device                      | No     | Yes                               | Yes                      | `device_rename`, with a card                                  |
+| Request a pause                                   | No     | Yes                               | Yes                      | `device_pause`, at once                                       |
+| Resume after a pause                              | No     | Yes, with a confirmation          | Yes, with a confirmation | `device_resume`, with a card for the role                     |
+| Restrict a device, with a reason                  | No     | Yes                               | Yes                      | `device_restrict`, with a card                                |
+| Mark an unknown task result as checked (`settle`) | No     | Yes                               | Yes                      | `device_result_check`, with a card for the role               |
+| Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | With a card, for an admin or the owner who asked              |
+| Start a gateway enrollment                        | No     | No                                | Yes                      | No: the code shows only on the page                           |
+| Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | `device_revoke`, with a card for the role                     |
+| Set a sensor's limits                             | No     | No (reads them)                   | Yes                      | `device_limits_set`, with a card, for an admin or the owner   |
+| Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | With a card, for an admin or the owner who asked              |
+| Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Asks with a card. It gets the time and the reason only        |
 | Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                            |
 
 | Time limit                        | Value         | Constant                                                                    |
@@ -385,7 +420,8 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   into Actor SQLite as sent. A fault code is at most 16 characters (`A-Z`, `0-9`, `_`,
   `-`), and a fault text 500. The page shows fault text in quotation marks, and a viewer
   never reads it. `device_read` marks the name, the model, `deviceSaid`,
-  the name and unit of a reading and the measure of a limit as untrusted. `device_propose` tells the agent to act only when a person asks.
+  the serial, the name and unit of a reading and the measure of a limit as untrusted. The
+  description of each operation tells the agent to act only when a person asks.
 - **Revocation.** A revoke of a gateway also revokes its devices. A reserved or running
   task becomes `result_unknown`. The revoke clears the credential hash, so each new
   connection is refused. Pantry asks the Actor to close the socket at once. If that call

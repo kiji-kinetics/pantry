@@ -61,7 +61,7 @@ export const DEVICE_ALERT_KINDS = [
 ] as const;
 type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number];
 
-const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
+export const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
 /**
  * A warning reaches Slack only when it stands this long, so a Wi-Fi sensor
  * that drops and returns makes no card.

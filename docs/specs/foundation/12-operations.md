@@ -180,6 +180,19 @@ stock, purchases to order, device faults and failed connections.
 | `order_ahead.set`                   | `commerce.order_ahead.manage`     | Admin       |     2 | Itself, with the settings before    | `value` | Menu items sheet (CAFE-01)          |
 | `order_ahead.pause`                 | `commerce.order_ahead.manage`     | Operator    |     1 | Itself, with the other state        | `value` | Menu items sheet (CAFE-01)          |
 | `roster.people_set`                 | `cafe.roster.save`                | Operator    |     2 | Final                               | `key`   | Hours & roster (CAFE-01)            |
+| `device.pause`                      | `device.pause`                    | Operator    |     1 | `device.resume`                     | `value` | Devices (DEV-01)                    |
+| `device.resume`                     | `device.change`                   | Operator    |     3 | `device.pause`                      | `value` | Devices (DEV-01)                    |
+| `device.restrict`                   | `device.change`                   | Operator    |     2 | `device.restriction_lift`           | `key`   | Devices (DEV-01)                    |
+| `device.restriction_lift`           | `device.change`                   | Admin       |     2 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.rename`                     | `device.change`                   | Operator    |     2 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.station_set`                | `device.change`                   | Admin       |     2 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.confirm`                    | `device.change`                   | Admin       |     2 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.result_check`               | `device.change`                   | Operator    |     3 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.revoke`                     | `device.change`                   | Admin       |     3 | Final                               | `key`   | Devices (DEV-01)                    |
+| `device.limits_set`                 | `device.change`                   | Admin       |     2 | Final                               | `key`   | Devices: Limits (DEV-01)            |
+| `device_alert_settings.set`         | `device.change`                   | Admin       |     2 | Final                               | `value` | Devices: Alert times (DEV-01)       |
+| `device_camera_policy.set`          | `device.change`                   | Admin       |     3 | Final                               | `value` | Devices: the camera (DEV-01)        |
+| `device_snapshot.take`              | `device.camera.capture`           | Operator    |     2 | Final                               | `key`   | Devices: the camera (DEV-01)        |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 

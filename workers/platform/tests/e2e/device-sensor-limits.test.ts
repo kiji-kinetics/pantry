@@ -11,6 +11,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   deviceShop,
   enrollGateway,
   found,
@@ -18,8 +19,8 @@ import {
   readDeviceList,
   requireKitchenDevice,
   send,
-  startGateway,
   type SimulatedGateway,
+  startGateway,
 } from "./device-fleet-support";
 
 /**
@@ -102,10 +103,11 @@ it(
     const ids: Record<string, string> = {};
     for (const name of ["Fridge", "Bench", "Tray cobot"]) {
       const { deviceId } = requireKitchenDevice(pending, name);
-      const confirmed = await send(
-        `${base}/devices/${deviceId}/confirm`,
+      const confirmed = await deviceCommand(
+        base,
         owner.session,
-        "POST",
+        deviceId,
+        "confirm",
         { name, stationId: "station_bakery" },
       );
       expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
@@ -134,22 +136,18 @@ it(
     // 3. A staff member cannot change the limits. The owner changes them: the
     //    gateway gets them at once, and the page says that they are not in
     //    force until the gateway reports them.
-    const limitsOf = (name: string): string =>
-      `${base}/devices/${ids[name]}/limits`;
-    const refused = await send(
-      limitsOf("Fridge"),
-      staff.session,
-      "POST",
-      PAGE_LIMITS,
-    );
+    const setLimits = (name: string, person: typeof owner, limits: unknown) =>
+      deviceCommand(
+        base,
+        person.session,
+        ids[name] ?? "",
+        "limits",
+        limits as Readonly<Record<string, unknown>>,
+      );
+    const refused = await setLimits("Fridge", staff, PAGE_LIMITS);
     expect(refused.status).toBeGreaterThanOrEqual(403);
     expect(setsOf(gateway)).toHaveLength(0);
-    const saved = await send(
-      limitsOf("Fridge"),
-      owner.session,
-      "POST",
-      PAGE_LIMITS,
-    );
+    const saved = await setLimits("Fridge", owner, PAGE_LIMITS);
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     await expect
       .poll(() => setsOf(gateway))
@@ -195,13 +193,12 @@ it(
       },
     ])
       expect(
-        (await send(limitsOf("Fridge"), owner.session, "POST", wrong)).status,
+        (await setLimits("Fridge", owner, wrong)).status,
         JSON.stringify(wrong),
       ).toBe(422);
-    expect(
-      (await send(limitsOf("Tray cobot"), owner.session, "POST", PAGE_LIMITS))
-        .status,
-    ).toBe(409);
+    expect((await setLimits("Tray cobot", owner, PAGE_LIMITS)).status).toBe(
+      409,
+    );
     expect(setsOf(gateway)).toHaveLength(1);
     expect((await device("Fridge")).limits).toEqual(PAGE_LIMITS);
 
@@ -259,12 +256,7 @@ it(
 
     // 7. The owner removes every limit. The gateway gets the empty list, so
     //    the limits of its file do not come back.
-    const removed = await send(
-      limitsOf("Fridge"),
-      owner.session,
-      "POST",
-      NO_LIMITS,
-    );
+    const removed = await setLimits("Fridge", owner, NO_LIMITS);
     expect(removed.status, JSON.stringify(removed.body)).toBe(200);
     await expect
       .poll(() => setsOf(gateway).at(-1))

@@ -207,14 +207,23 @@ document.cookie = "pantry_csrf=preview";
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const path = String(input);
-  if (path.endsWith("/devices/camera-policy")) {
-    snapshotsEnabled = (JSON.parse(String(init?.body)) as { enabled: boolean })
-      .enabled;
-    return Response.json({ ok: true, enabled: snapshotsEnabled });
+  if (path.endsWith("/operations/device_camera_policy.set")) {
+    snapshotsEnabled = (
+      JSON.parse(String(init?.body)) as { input: { enabled: boolean } }
+    ).input.enabled;
+    return Response.json({
+      ok: true,
+      outcome: { enabled: snapshotsEnabled, changed: true },
+    });
   }
+  if (path.endsWith("/operations/device_alert_settings.set"))
+    return Response.json({
+      ok: true,
+      outcome: { offlineDelayMinutes: 5, changed: true },
+    });
   if (path.endsWith("/snapshots"))
     return Response.json({ ok: true, snapshots });
-  if (path.endsWith("/snapshot")) {
+  if (path.endsWith("/operations/device_snapshot.take")) {
     setTimeout(() => {
       snapshots = [
         {
@@ -226,7 +235,10 @@ window.fetch = async (input, init) => {
         ...snapshots,
       ];
     }, 1_500);
-    return Response.json({ ok: true, snapshotId: "dsn_x" }, { status: 202 });
+    return Response.json({
+      ok: true,
+      outcome: { deviceId: "dev_x", snapshotId: "dsn_x" },
+    });
   }
   if (path.endsWith("/devices/alert-settings"))
     return Response.json({ ok: true, setting: null });
@@ -289,14 +301,19 @@ window.fetch = async (input, init) => {
     };
     return Response.json(list);
   }
-  if (path.includes("/devices/") && init?.method === "POST") {
-    const [, id = "", verb = ""] =
-      /\/devices\/([^/]+)\/([a-z]+)$/u.exec(path) ?? [];
-    const body = JSON.parse(String(init.body)) as {
-      name?: string;
-      stationId?: "station_bakery" | "station_bar";
-      reason?: string;
-    };
+  if (path.includes("/operations/device.") && init?.method === "POST") {
+    const [, verb = ""] = /\/operations\/device\.([a-z_]+)$/u.exec(path) ?? [];
+    const body = (
+      JSON.parse(String(init.body)) as {
+        input: {
+          deviceId: string;
+          name?: string;
+          stationId?: "station_bakery" | "station_bar";
+          reason?: string;
+        };
+      }
+    ).input;
+    const id = body.deviceId;
     devices = devices.map((device) => {
       if (device.deviceId !== id || device.kind !== "kitchen_device")
         return device;
@@ -324,7 +341,7 @@ window.fetch = async (input, init) => {
           needsAttention: true,
           readiness: { kind: "blocked", reason: "paused" },
         };
-      if (verb === "resume" || verb === "lift")
+      if (verb === "resume" || verb === "restriction_lift")
         return {
           ...device,
           paused: false,
@@ -334,9 +351,10 @@ window.fetch = async (input, init) => {
           readiness: { kind: "ready" },
         };
       if (verb === "rename") return { ...device, name: body.name ?? "" };
-      if (verb === "move")
+      if (verb === "station_set")
         return { ...device, stationId: body.stationId ?? null };
-      if (verb === "settle") return { ...device, work: { state: "idle" } };
+      if (verb === "result_check")
+        return { ...device, work: { state: "idle" } };
       // A task that runs at a revoke becomes result unknown, as on the server.
       if (verb === "revoke")
         return {
@@ -351,7 +369,10 @@ window.fetch = async (input, init) => {
         };
       return device;
     });
-    return Response.json({ ok: true, receiptId: "devt_x", replayed: false });
+    return Response.json({
+      ok: true,
+      outcome: { deviceId: id, changed: true, receiptId: null },
+    });
   }
   return realFetch(input, init);
 };

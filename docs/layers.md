@@ -349,12 +349,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/devices
 
-- Folders: 7
+- Folders: 8
   - `areas/devices/server/`
   - `areas/devices/server/actors/`
   - `areas/devices/server/agent-tools/devices/`
   - `areas/devices/server/contract/`
   - `areas/devices/server/control/routes/`
+  - `areas/devices/server/operations/`
   - `areas/devices/server/reads/`
   - `areas/devices/ui/features/devices/`
 - Packages: `areas/devices`

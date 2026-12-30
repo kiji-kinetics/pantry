@@ -107,7 +107,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         executePageViewCommand,
         commerce.costs,
       ),
-      devices: deviceToolServices(turn, stage),
+      devices: deviceToolServices(turn),
       jev: jevToolServices(turn, stage),
       books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),

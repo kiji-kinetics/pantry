@@ -84,10 +84,18 @@ const REQUESTABLE = {
     when: "When the work asks the kitchen to make a product, accepts or schedules a production request, or records an order with a supplier",
   },
   [CAPABILITY_KEYS.deviceRead]: {
-    when: "When the work reads the shop's devices or proposes a change to one",
+    when: "When the work reads the shop's devices",
   },
   [CAPABILITY_KEYS.devicePause]: {
     when: "When the work pauses a shop device",
+  },
+  [CAPABILITY_KEYS.deviceChange]: {
+    when: "When the work resumes, restricts, renames, moves, confirms or removes a shop device, sets the limits of a sensor, or changes the alert times or the camera switch",
+    note: "; a person still confirms each change",
+  },
+  [CAPABILITY_KEYS.deviceCameraCapture]: {
+    when: "When the work asks a shop camera for a snapshot",
+    note: "; the person who asked still confirms it",
   },
   [CAPABILITY_KEYS.recipeWorkflowRead]: {
     when: "When the work reads a recipe's workflow or the findings of its last run",

@@ -36,7 +36,22 @@ export const DEVICE_STATIONS = [
   { stationId: "station_bar", label: "Bar" },
 ] as const;
 
-const deviceStationIdSchema = Type.Union([
+/** The operation (FND-12) of each command of the Devices page. */
+export const DEVICE_COMMAND_OPERATIONS = {
+  confirm: "device.confirm",
+  rename: "device.rename",
+  move: "device.station_set",
+  restrict: "device.restrict",
+  lift: "device.restriction_lift",
+  pause: "device.pause",
+  resume: "device.resume",
+  settle: "device.result_check",
+  revoke: "device.revoke",
+  limits: "device.limits_set",
+} as const;
+export type DeviceCommandName = keyof typeof DEVICE_COMMAND_OPERATIONS;
+
+export const deviceStationIdSchema = Type.Union([
   Type.Literal("station_bakery"),
   Type.Literal("station_bar"),
 ]);
@@ -399,10 +414,6 @@ export function parseDeviceSnapshotList(
   raw: unknown,
 ): DeviceSnapshotList | null {
   return Value.Check(deviceSnapshotListSchema, raw) ? raw : null;
-}
-
-export function parseDeviceStationId(raw: unknown): DeviceStationId | null {
-  return Value.Check(deviceStationIdSchema, raw) ? raw : null;
 }
 
 export function parseDeviceList(raw: unknown): DeviceList | null {

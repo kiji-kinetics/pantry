@@ -31,6 +31,23 @@ import {
   emailDraftEdit,
   emailDraftEditUndo,
 } from "@kiji-kinetics/area-inbox/server/operations/email-draft";
+import { deviceAlertSettingsSet } from "@kiji-kinetics/area-devices/server/operations/alert-settings";
+import {
+  deviceCameraPolicySet,
+  deviceSnapshotTake,
+} from "@kiji-kinetics/area-devices/server/operations/cameras";
+import {
+  deviceConfirm,
+  deviceLimitsSet,
+  devicePause,
+  deviceRename,
+  deviceRestrict,
+  deviceRestrictionLift,
+  deviceResultCheck,
+  deviceResume,
+  deviceRevoke,
+  deviceStationSet,
+} from "@kiji-kinetics/area-devices/server/operations/commands";
 import { bakeLevelSet } from "@kiji-kinetics/area-kitchen/server/operations/bakes";
 import {
   costsPlanSave,
@@ -109,6 +126,19 @@ export const AGENT_OPERATIONS = [
   rosterPeopleSet,
   emailDraftEdit,
   emailDraftEditUndo,
+  devicePause,
+  deviceResume,
+  deviceRestrict,
+  deviceRestrictionLift,
+  deviceRename,
+  deviceStationSet,
+  deviceConfirm,
+  deviceResultCheck,
+  deviceRevoke,
+  deviceLimitsSet,
+  deviceAlertSettingsSet,
+  deviceCameraPolicySet,
+  deviceSnapshotTake,
 ] as const satisfies readonly Operation<Env>[];
 
 /** The one list for the control route, the activity and the decisions. */

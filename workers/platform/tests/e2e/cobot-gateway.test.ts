@@ -15,6 +15,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   deviceShop,
   enrollGateway,
   readDeviceList,
@@ -124,19 +125,21 @@ async function cobotGatewayJourney(): Promise<void> {
     });
   expect(
     (
-      await send(
-        `${base}/devices/${requireKitchenDevice(pending, "cobot-1").deviceId}/confirm`,
+      await deviceCommand(
+        base,
         staff.session,
-        "POST",
+        requireKitchenDevice(pending, "cobot-1").deviceId,
+        "confirm",
         { name: "cobot-1", stationId: "station_bakery" },
       )
     ).status,
   ).toBeGreaterThanOrEqual(403);
   for (const sourceKey of DEVICES) {
-    const confirmed = await send(
-      `${base}/devices/${requireKitchenDevice(pending, sourceKey).deviceId}/confirm`,
+    const confirmed = await deviceCommand(
+      base,
       owner.session,
-      "POST",
+      requireKitchenDevice(pending, sourceKey).deviceId,
+      "confirm",
       { name: sourceKey, stationId: "station_bakery" },
     );
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
@@ -155,7 +158,7 @@ async function cobotGatewayJourney(): Promise<void> {
   const cobot = requireKitchenDevice(confirmed, "cobot-1");
   const device = `${base}/devices/${cobot.deviceId}`;
   expect(
-    (await send(`${device}/pause`, staff.session, "POST", {})).status,
+    (await deviceCommand(base, staff.session, cobot.deviceId, "pause")).status,
   ).toBe(200);
   await expect
     .poll(
@@ -174,7 +177,7 @@ async function cobotGatewayJourney(): Promise<void> {
     ).readiness,
   ).toEqual({ kind: "blocked", reason: "paused" });
   expect(
-    (await send(`${device}/resume`, staff.session, "POST", {})).status,
+    (await deviceCommand(base, staff.session, cobot.deviceId, "resume")).status,
   ).toBe(200);
   await expect
     .poll(
@@ -353,11 +356,11 @@ async function cobotGatewayJourney(): Promise<void> {
   // 10. Each relay message parsed on the Platform: the socket is still open.
   //     A revoke closes it.
   expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
-  const revoked = await send(
-    `${base}/devices/${gatewayStart.gatewayId}/revoke`,
+  const revoked = await deviceCommand(
+    base,
     owner.session,
-    "POST",
-    {},
+    gatewayStart.gatewayId,
+    "revoke",
   );
   expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
   expect(await gateway.closed).toBe(4403);

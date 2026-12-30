@@ -51,8 +51,6 @@ import { REGISTER_VIEW_TOOLS } from "@kiji-kinetics/area-cafe/server/agent-tools
 import { merchantReport } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/reports";
 import { COSTS_VIEW_TOOLS } from "@kiji-kinetics/area-kitchen/server/agent-tools/costs/view";
 import {
-  devicePause,
-  deviceProposal,
   deviceRead,
   deviceSnapshotRead,
 } from "@kiji-kinetics/area-devices/server/agent-tools/devices/devices";
@@ -190,8 +188,6 @@ export const TOOLS = [
   counterSaleRead,
   deviceRead,
   deviceSnapshotRead,
-  devicePause,
-  deviceProposal,
   jevFeaturesRead,
   jevFeaturesManage,
   organisationLogoChange,

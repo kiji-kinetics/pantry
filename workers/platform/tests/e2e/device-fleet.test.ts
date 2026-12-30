@@ -13,6 +13,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   deviceShop,
   enrollGateway,
   found,
@@ -131,19 +132,30 @@ async function enrollmentJourney(): Promise<void> {
 
   // 5. A viewer and an operator cannot confirm. The owner confirms, and the
   //    same request again gives the same receipt.
-  const confirm = `${base}/devices/${cobot.deviceId}/confirm`;
-  const body = { name: "Tray cobot", stationId: "station_bakery" };
+  const confirm = (member: typeof owner, key?: string) =>
+    deviceCommand(
+      base,
+      member.session,
+      cobot.deviceId,
+      "confirm",
+      { name: "Tray cobot", stationId: "station_bakery" },
+      key,
+    );
   for (const member of [viewer, staff])
-    expect(
-      (await send(confirm, member.session, "POST", body)).status,
-    ).toBeGreaterThanOrEqual(403);
+    expect((await confirm(member)).status).toBeGreaterThanOrEqual(403);
   const key = crypto.randomUUID();
-  const confirmed = await send(confirm, owner.session, "POST", body, key);
+  const confirmed = await confirm(owner, key);
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-  const replay = await send(confirm, owner.session, "POST", body, key);
-  expect(replay.body).toMatchObject({
-    replayed: true,
-    receiptId: (confirmed.body as { receiptId: string }).receiptId,
+  expect(confirmed.body).toMatchObject({
+    outcome: {
+      deviceId: cobot.deviceId,
+      changed: true,
+      receiptId: expect.stringMatching(/^devt_/u),
+    },
+    said: { en: "The device is confirmed." },
+  });
+  expect((await confirm(owner, key)).body).toMatchObject({
+    outcome: (confirmed.body as { outcome: unknown }).outcome,
   });
   expect(
     requireKitchenDevice(
@@ -208,12 +220,13 @@ async function enrollmentJourney(): Promise<void> {
   // 8. An operator restricts. Only an admin lifts it. Rename stays open to
   //    the operator, and a move is not.
   const device = `${base}/devices/${cobot.deviceId}`;
+  const command = (
+    member: typeof owner,
+    name: Parameters<typeof deviceCommand>[3],
+    fields?: Readonly<Record<string, unknown>>,
+  ) => deviceCommand(base, member.session, cobot.deviceId, name, fields);
   expect(
-    (
-      await send(`${device}/restrict`, staff.session, "POST", {
-        reason: "Guard check",
-      })
-    ).status,
+    (await command(staff, "restrict", { reason: "Guard check" })).status,
   ).toBe(200);
   expect(
     requireKitchenDevice(
@@ -224,22 +237,14 @@ async function enrollmentJourney(): Promise<void> {
     restrictReason: "Guard check",
     readiness: { kind: "blocked", reason: "restricted" },
   });
+  expect((await command(staff, "lift")).status).toBeGreaterThanOrEqual(403);
+  expect((await command(owner, "lift")).status).toBe(200);
   expect(
-    (await send(`${device}/lift`, staff.session, "POST", {})).status,
-  ).toBeGreaterThanOrEqual(403);
-  expect((await send(`${device}/lift`, owner.session, "POST", {})).status).toBe(
-    200,
-  );
-  expect(
-    (
-      await send(`${device}/move`, staff.session, "POST", {
-        stationId: "station_bar",
-      })
-    ).status,
+    (await command(staff, "move", { stationId: "station_bar" })).status,
   ).toBeGreaterThanOrEqual(403);
 
   // 9. A pause reaches the gateway, and its answer goes on the record.
-  const paused = await send(`${device}/pause`, staff.session, "POST", {});
+  const paused = await command(staff, "pause");
   expect(paused.status).toBe(200);
   await expect
     .poll(() => gateway.received.find((message) => message.type === "pause"))
@@ -274,9 +279,7 @@ async function enrollmentJourney(): Promise<void> {
   expect(
     (await send(`${base}/devices/history`, viewer.session, "GET")).status,
   ).toBeGreaterThanOrEqual(403);
-  expect(
-    (await send(`${device}/resume`, staff.session, "POST", {})).status,
-  ).toBe(200);
+  expect((await command(staff, "resume")).status).toBe(200);
   expect(await lastState()).toBe("ok");
 
   // 10. A message that the protocol does not hold ends the connection.
@@ -306,10 +309,11 @@ async function faultJourney(): Promise<void> {
   await helloAndWait(gateway, devices);
   const pending = await readDeviceList(organisationId, session);
   for (const name of ["Tray cobot", "Door servo"]) {
-    const confirmed = await send(
-      `${base}/devices/${requireKitchenDevice(pending, name).deviceId}/confirm`,
+    const confirmed = await deviceCommand(
+      base,
       session,
-      "POST",
+      requireKitchenDevice(pending, name).deviceId,
+      "confirm",
       { name, stationId: "station_bakery" },
     );
     expect(confirmed.status).toBe(200);
@@ -485,28 +489,22 @@ async function revokeJourney(): Promise<void> {
     await readDeviceList(organisationId, owner.session),
     "Tray cobot",
   );
-  await send(
-    `${base}/devices/${cobot.deviceId}/confirm`,
-    owner.session,
-    "POST",
-    {
-      name: "Tray cobot",
-      stationId: "station_bakery",
-    },
-  );
+  await deviceCommand(base, owner.session, cobot.deviceId, "confirm", {
+    name: "Tray cobot",
+    stationId: "station_bakery",
+  });
 
   // 1. An operator and a viewer cannot revoke.
-  const revoke = `${base}/devices/${started.gatewayId}/revoke`;
+  const revoke = (member: typeof owner) =>
+    deviceCommand(base, member.session, started.gatewayId, "revoke");
   for (const member of [staff, viewer])
-    expect(
-      (await send(revoke, member.session, "POST", {})).status,
-    ).toBeGreaterThanOrEqual(403);
+    expect((await revoke(member)).status).toBeGreaterThanOrEqual(403);
   expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
 
   // 2. The owner revokes. The socket closes within 5 s, and the credential is
   //    refused.
   const at = Date.now();
-  const revoked = await send(revoke, owner.session, "POST", {});
+  const revoked = await revoke(owner);
   expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
   expect(await gateway.closed).toBe(4403);
   expect(Date.now() - at).toBeLessThan(5_000);

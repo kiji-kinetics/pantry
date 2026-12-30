@@ -36,12 +36,13 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   readDeviceList,
   requireKitchenDevice,
   send,
-  startGateway,
   type SimulatedGateway,
+  startGateway,
 } from "./device-fleet-support";
 
 /**
@@ -129,10 +130,11 @@ export async function equipCobotKitchen(
     .toBe(3);
   const pending = await readDeviceList(organisationId, owner);
   for (const sourceKey of DEVICES) {
-    const confirmed = await send(
-      `${base}/devices/${requireKitchenDevice(pending, sourceKey).deviceId}/confirm`,
+    const confirmed = await deviceCommand(
+      base,
       owner,
-      "POST",
+      requireKitchenDevice(pending, sourceKey).deviceId,
+      "confirm",
       { name: sourceKey, stationId: "station_bakery" },
     );
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

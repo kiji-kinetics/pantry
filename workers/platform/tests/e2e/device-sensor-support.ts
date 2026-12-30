@@ -15,6 +15,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   readDeviceList,
   requireKitchenDevice,
@@ -86,10 +87,11 @@ export async function confirmSensors(
   for (const [name, serial, model, stationId] of sensors) {
     const device = requireKitchenDevice(pending, name);
     expect(device).toMatchObject({ hardware: "other", model, serial });
-    const answer = await send(
-      `${controlBase(organisationId)}/devices/${device.deviceId}/confirm`,
+    const answer = await deviceCommand(
+      controlBase(organisationId),
       owner.session,
-      "POST",
+      device.deviceId,
+      "confirm",
       { name, stationId },
     );
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);

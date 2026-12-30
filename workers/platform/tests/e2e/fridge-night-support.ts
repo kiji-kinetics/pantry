@@ -18,6 +18,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
@@ -66,10 +67,11 @@ export async function coldUnits(owner: Member) {
     [fridgeId, FRIDGE],
     [freezerId, FREEZER],
   ] as const) {
-    const confirmed = await send(
-      `${controlBase(organisationId)}/devices/${deviceId}/confirm`,
+    const confirmed = await deviceCommand(
+      controlBase(organisationId),
       owner.session,
-      "POST",
+      deviceId,
+      "confirm",
       { name, stationId: "station_bakery" },
     );
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

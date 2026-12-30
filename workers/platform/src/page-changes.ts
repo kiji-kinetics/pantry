@@ -80,10 +80,7 @@ export const PAGE_CHANGES: PageChanges = {
   "whatsapp-replies/:whatsapp_reply/*": "admin",
 
   // The devices of the shop.
-  "devices/alert-settings": "viewer",
   "devices/gateways": "viewer",
-  "devices/camera-policy": "viewer",
-  "devices/:device/:command": "viewer",
 
   // The books.
   "books/receipts": "admin",

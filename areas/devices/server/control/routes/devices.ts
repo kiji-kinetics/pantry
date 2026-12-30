@@ -1,47 +1,28 @@
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import {
-  parseDeviceAlertSetting,
-  parseDeviceStationId,
-  parseSensorLimits,
-  type DeviceAlertSetting,
-  type DeviceGatewayStart,
-  type DeviceList,
-  type DeviceSnapshotList,
-  type DeviceStationId,
+import type {
+  DeviceGatewayStart,
+  DeviceList,
+  DeviceSnapshotList,
 } from "@kiji-kinetics/control-api";
 
 import {
   roleMayConfigure,
   roleMayOperate,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  DEVICE_COMMAND_ROLE,
-  runDeviceCommand,
-  type DeviceCommand,
-} from "../../commands";
 import { readDeviceActivity } from "../../activity";
 import { readDeviceHistory } from "../../history";
+import { memberMayUseSnapshots } from "../../snapshot-access";
 import {
   listStoredSnapshots,
   readStoredSnapshot,
-  requestSnapshotFromPage,
-  setSnapshotsEnabled,
   snapshotsAreEnabled,
 } from "../../snapshots";
-import {
-  readDevice,
-  readDeviceAlertSetting,
-  startGatewayEnrollment,
-  writeDeviceAlertSetting,
-} from "../../store";
+import { readDeviceAlertSetting, startGatewayEnrollment } from "../../store";
 import { readDeviceList } from "../../device-list";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import {
-  memberHasCapability,
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
@@ -56,19 +37,18 @@ import {
  *
  *   GET  …/devices                      every device (viewer)
  *   GET  …/devices/alert-settings       the offline delay (viewer)
- *   PUT  …/devices/alert-settings       (admin)
  *   POST …/devices/gateways             start a gateway enrollment (admin)
- *   PUT  …/devices/camera-policy        turn snapshots on or off (admin)
- *   POST …/devices/:id/snapshot         ask a camera for one image (with access)
  *   GET  …/devices/:id/snapshots        a camera's images (with access)
  *   GET  …/devices/snapshots/:id        one image (with access)
  *   GET  …/devices/history              the last 24 hours of each device (operator)
  *   GET  …/devices/:id/activity         state changes and samples (operator)
- *   POST …/devices/:id/:command         one action, by its own role
  *
- * Menu screens, shop Macs and payment terminals keep their own routes for
- * changes. When one kind cannot be read, the others still answer and the list
- * names the kind that is missing.
+ * Each change of a device, of the alert times and of the cameras is an
+ * operation (`../../operations/`, FND-12). The start of an enrollment stays a
+ * route: its answer holds a one-time code, which only the page of the admin
+ * shows. Menu screens, shop Macs and payment terminals keep their own routes
+ * for changes. When one kind cannot be read, the others still answer and the
+ * list names the kind that is missing.
  */
 export type DeviceControlRoute = Readonly<{
   kind: "devices";
@@ -77,25 +57,21 @@ export type DeviceControlRoute = Readonly<{
     | Readonly<{ kind: "list" }>
     | Readonly<{ kind: "alert_settings" }>
     | Readonly<{ kind: "gateways" }>
-    | Readonly<{ kind: "camera_policy" }>
     | Readonly<{ kind: "history" }>
     | Readonly<{ kind: "snapshot_image"; snapshotId: string }>
-    | Readonly<{ kind: "snapshot_request"; subjectId: string }>
     | Readonly<{ kind: "snapshot_list"; subjectId: string }>
-    | Readonly<{ kind: "activity"; subjectId: string }>
-    | Readonly<{ kind: "command"; subjectId: string; command: string }>;
+    | Readonly<{ kind: "activity"; subjectId: string }>;
 }>;
 
 const SUBJECT_ID = "(?:dgw|dev)_[a-f0-9]{24}";
 const NAME_LIMIT = 120;
-const REASON_LIMIT = 200;
 const LOCATION_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,63}$/u;
 
 export function matchDeviceControlRoute(
   pathname: string,
 ): DeviceControlRoute | null {
   const match = new RegExp(
-    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|camera-policy|history)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/([a-z]+))?$`,
+    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|history)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/(activity|snapshots))?$`,
     "u",
   ).exec(pathname);
   if (match === null) return null;
@@ -109,12 +85,6 @@ export function matchDeviceControlRoute(
       kind: "devices",
       organisationIdRaw,
       target: { kind: "snapshot_image", snapshotId },
-    };
-  if (named === "camera-policy")
-    return {
-      kind: "devices",
-      organisationIdRaw,
-      target: { kind: "camera_policy" },
     };
   if (named === "alert-settings")
     return {
@@ -133,11 +103,7 @@ export function matchDeviceControlRoute(
       target:
         verb === "activity"
           ? { kind: "activity", subjectId }
-          : verb === "snapshot"
-            ? { kind: "snapshot_request", subjectId }
-            : verb === "snapshots"
-              ? { kind: "snapshot_list", subjectId }
-              : { kind: "command", subjectId, command: verb },
+          : { kind: "snapshot_list", subjectId },
     };
   return { kind: "devices", organisationIdRaw, target: { kind: "list" } };
 }
@@ -167,23 +133,17 @@ export async function handleDeviceControlRoute(
       return authorized.ok ? readList(env, authorized) : authorized.response;
     }
     case "alert_settings": {
-      if (request.method === "GET") {
-        const authorized = await authorize("viewer", false);
-        if (!authorized.ok) return authorized.response;
-        return controlJson({
-          ok: true,
-          setting: await readDeviceAlertSetting(
-            authorized.executionScope.database,
-            authorized.organisationId,
-          ),
-        });
-      }
-      if (request.method !== "PUT")
+      if (request.method !== "GET")
         return controlError("method_not_allowed", 405);
-      const authorized = await authorize("admin", true);
-      return authorized.ok
-        ? putAlertSetting(request, authorized)
-        : authorized.response;
+      const authorized = await authorize("viewer", false);
+      if (!authorized.ok) return authorized.response;
+      return controlJson({
+        ok: true,
+        setting: await readDeviceAlertSetting(
+          authorized.executionScope.database,
+          authorized.organisationId,
+        ),
+      });
     }
     case "gateways": {
       if (request.method !== "POST")
@@ -191,30 +151,6 @@ export async function handleDeviceControlRoute(
       const authorized = await authorize("admin", true);
       return authorized.ok
         ? startGateway(request, env, authorized)
-        : authorized.response;
-    }
-    case "camera_policy": {
-      if (request.method !== "PUT")
-        return controlError("method_not_allowed", 405);
-      const authorized = await authorize("admin", true);
-      if (!authorized.ok) return authorized.response;
-      const body = await readJsonRecord(request);
-      if (!body.ok || typeof body.value.enabled !== "boolean")
-        return controlError("device_camera_policy_invalid", 422);
-      await setSnapshotsEnabled(authorized.executionScope.database, {
-        organisationId: authorized.organisationId,
-        enabled: body.value.enabled,
-        actor: { kind: "person", id: authorized.authenticated.session.userId },
-        now: Date.now(),
-      });
-      return controlJson({ ok: true, enabled: body.value.enabled });
-    }
-    case "snapshot_request": {
-      if (request.method !== "POST")
-        return controlError("method_not_allowed", 405);
-      const authorized = await authorize("operator", true);
-      return authorized.ok
-        ? askSnapshot(env, authorized, target.subjectId)
         : authorized.response;
     }
     case "snapshot_list": {
@@ -259,57 +195,11 @@ export async function handleDeviceControlRoute(
         ? controlError("device_not_found", 404)
         : controlJson(activity);
     }
-    case "command": {
-      if (request.method !== "POST")
-        return controlError("method_not_allowed", 405);
-      const verb = target.command;
-      if (!isCommandKind(verb)) return controlError("not_found", 404);
-      const role = DEVICE_COMMAND_ROLE[verb];
-      const authorized = await authorize(
-        role === "admin" ? "admin" : "operator",
-        true,
-      );
-      noteChange(request, { name: `device.${verb.replaceAll("-", "_")}` });
-      return authorized.ok
-        ? runCommand(request, env, authorized, target.subjectId, verb)
-        : authorized.response;
-    }
   }
-}
-
-/**
- * An admin or an owner may see snapshots. An operator needs a grant on
- * `device.camera.read`, and the Organisation must have that capability on, so
- * an admin can remove the access in one place.
- */
-async function mayReadSnapshots(
-  authorized: AuthorizedOrganisationRequest,
-): Promise<boolean> {
-  if (roleMayConfigure(authorized.membership.role)) return true;
-  return memberHasCapability(authorized, CAPABILITY_KEYS.deviceCameraRead);
 }
 
 function snapshotAccessRefused(): Response {
   return controlError("device_camera_access_needed", 403);
-}
-
-async function askSnapshot(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  deviceId: string,
-): Promise<Response> {
-  const db = authorized.executionScope.database;
-  if (!(await mayReadSnapshots(authorized))) return snapshotAccessRefused();
-  const device = await readDevice(db, authorized.organisationId, deviceId);
-  if (device === null) return controlError("device_not_found", 404);
-  const result = await requestSnapshotFromPage(env, authorized.executionScope, {
-    device,
-    actor: { kind: "person", id: authorized.authenticated.session.userId },
-    now: Date.now(),
-  });
-  return result.ok
-    ? controlJson({ ok: true, snapshotId: result.snapshotId }, 202)
-    : controlError(result.code, 409);
 }
 
 async function listSnapshots(
@@ -317,7 +207,8 @@ async function listSnapshots(
   deviceId: string,
 ): Promise<Response> {
   const db = authorized.executionScope.database;
-  if (!(await mayReadSnapshots(authorized))) return snapshotAccessRefused();
+  if (!(await memberMayUseSnapshots(authorized)))
+    return snapshotAccessRefused();
   const snapshots = await listStoredSnapshots(
     db,
     authorized.organisationId,
@@ -341,7 +232,8 @@ async function readSnapshotImage(
   snapshotId: string,
 ): Promise<Response> {
   const db = authorized.executionScope.database;
-  if (!(await mayReadSnapshots(authorized))) return snapshotAccessRefused();
+  if (!(await memberMayUseSnapshots(authorized)))
+    return snapshotAccessRefused();
   const snapshot = await readStoredSnapshot(
     db,
     authorized.organisationId,
@@ -360,95 +252,10 @@ async function readSnapshotImage(
   });
 }
 
-function isCommandKind(value: string): value is DeviceCommand["kind"] {
-  return Object.hasOwn(DEVICE_COMMAND_ROLE, value);
-}
-
-async function runCommand(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  subjectId: string,
-  kind: DeviceCommand["kind"],
-): Promise<Response> {
-  const body = await readJsonRecord(request);
-  const fields = body.ok ? body.value : {};
-  const command = commandFrom(kind, fields);
-  if (command === null) return controlError("device_command_invalid", 422);
-  const key = request.headers.get("idempotency-key");
-  const result = await runDeviceCommand({
-    env,
-    scope: authorized.executionScope,
-    subjectId,
-    command,
-    actor: { kind: "person", id: authorized.authenticated.session.userId },
-    idempotencyKey:
-      key === null ? null : `${kind}:${subjectId}:${key.slice(0, 128)}`,
-    now: Date.now(),
-  });
-  if (!result.ok)
-    return controlError(
-      result.code,
-      result.code === "device_not_found" ? 404 : 409,
-    );
-  return controlJson({
-    ok: true,
-    receiptId: result.receiptId,
-    replayed: result.replayed,
-  });
-}
-
-function commandFrom(
-  kind: DeviceCommand["kind"],
-  fields: Readonly<Record<string, unknown>>,
-): DeviceCommand | null {
-  switch (kind) {
-    case "confirm": {
-      const name = cleanName(fields.name);
-      const stationId = stationOf(fields.stationId);
-      return name === null || stationId === null
-        ? null
-        : { kind, name, stationId };
-    }
-    case "rename": {
-      const name = cleanName(fields.name);
-      return name === null ? null : { kind, name };
-    }
-    case "move": {
-      const stationId = stationOf(fields.stationId);
-      return stationId === null ? null : { kind, stationId };
-    }
-    case "restrict": {
-      const reason =
-        typeof fields.reason === "string" ? fields.reason.trim() : "";
-      return reason.length === 0 || reason.length > REASON_LIMIT
-        ? null
-        : { kind, reason };
-    }
-    case "limits": {
-      const limits = parseSensorLimits({
-        limits: fields.limits,
-        doorOpenMinutes: fields.doorOpenMinutes ?? null,
-      });
-      return limits === null ? null : { kind, limits };
-    }
-    case "lift":
-    case "pause":
-    case "resume":
-    case "settle":
-    case "revoke":
-      return { kind };
-  }
-}
-
 function cleanName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
   return name.length === 0 || name.length > NAME_LIMIT ? null : name;
-}
-
-function stationOf(raw: unknown): DeviceStationId | null {
-  return parseDeviceStationId(raw);
 }
 
 async function startGateway(
@@ -484,25 +291,6 @@ async function startGateway(
     } satisfies DeviceGatewayStart,
     201,
   );
-}
-
-async function putAlertSetting(
-  request: Request,
-  authorized: AuthorizedOrganisationRequest,
-): Promise<Response> {
-  const body = await readJsonRecord(request);
-  const setting: DeviceAlertSetting | null = body.ok
-    ? parseDeviceAlertSetting(body.value)
-    : null;
-  if (setting === null)
-    return controlError("device_alert_setting_invalid", 422);
-  await writeDeviceAlertSetting(
-    authorized.executionScope.database,
-    authorized.organisationId,
-    setting,
-    Date.now(),
-  );
-  return controlJson({ ok: true, setting });
 }
 
 async function readList(
