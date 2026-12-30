@@ -19,6 +19,10 @@ const UNIT_SYMBOLS: Readonly<Record<Quantity["unit"], string>> = {
   liter: " L",
 };
 
+export function isQuantityUnit(unit: string): unit is Quantity["unit"] {
+  return Object.hasOwn(UNIT_SYMBOLS, unit);
+}
+
 export function textWithUnit(text: string, unit: Quantity["unit"]): string {
   return `${text}${UNIT_SYMBOLS[unit]}`;
 }

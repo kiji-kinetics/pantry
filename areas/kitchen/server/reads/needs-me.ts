@@ -14,6 +14,11 @@ import {
 import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listBakeProposals } from "../bakes/records";
+import {
+  listEntryDecimal,
+  listEntryText,
+} from "../purchasing/purchasing-lists";
+import { amountWithUnit, isQuantityUnit } from "../quantity-text";
 import { openShopLists } from "./shop-lists";
 
 const PURCHASES = 50;
@@ -97,19 +102,41 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
         }),
       );
       if (!page.ok) return { kind: "unavailable" };
-      const names = new Map(
-        page.value.entities.map(({ reference, displayName }) => [
-          String(reference.entityId),
-          displayName,
-        ]),
-      );
+      const { listEntries } = page.value;
+      // The record of a purchase is its order rule, which has an id and no
+      // name. The stock names the item that the person orders.
+      const names = new Map<string, string>();
+      if (listEntries.length > 0) {
+        const merchant = await openMemberMerchant(
+          context.env,
+          readerOf(context),
+        );
+        const stock = merchant.ok
+          ? await merchant.value.client.readStockSnapshot(merchantId)
+          : null;
+        if (stock?.ok !== true) return { kind: "unavailable" };
+        for (const { id, name } of stock.value.commerce.resources
+          .inventoryItems)
+          names.set(String(id), name);
+      }
       return needsMe(
         "suppliers",
         roleMayOperate(context.member.role),
-        page.value.listEntries.map(({ entryId, entityRef }) => ({
-          id: String(entryId),
-          what: `Order ${names.get(String(entityRef.entityId)) ?? "an item"} from its supplier`,
-        })),
+        listEntries.map(({ entryId, attributeValues }) => {
+          const item = names.get(
+            listEntryText(attributeValues, "inventory_item_id") ?? "",
+          );
+          const amount = listEntryDecimal(attributeValues, "required_quantity");
+          const unit = listEntryText(attributeValues, "quantity_unit");
+          const quantity =
+            amount === null || unit === null || !isQuantityUnit(unit)
+              ? null
+              : amountWithUnit(Number(amount), unit);
+          return {
+            id: String(entryId),
+            what: `Order ${[quantity, item ?? "an item"].filter((part) => part !== null).join(" of ")} from its supplier`,
+          };
+        }),
         page.value.nextCursor !== null,
       );
     },

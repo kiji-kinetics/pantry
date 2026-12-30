@@ -26,6 +26,7 @@ import { writeArtifact } from "./bake-support";
 import { ChatSteps, lastToolText, type Step } from "./chat-steps-support";
 import { installMemoryFixture } from "./memory-support";
 import { LOCATION } from "./production-plan-support";
+import { readOnPage, rowsOf } from "./read-journey-support";
 import { toolValue } from "./tool-answer-support";
 import {
   judgeWeekend,
@@ -44,6 +45,34 @@ it.each([1, 6])(
     const scenario = weekendScenario(number);
     const shop = await openWeekendShop(fixture, scenario);
     const requested = await shop.trade.shop.requested();
+
+    // The sesame is below its order point, so its purchase waits for an
+    // order. What needs the person names the item and how much of it, as the
+    // deliveries read does, and not the id of the order rule.
+    const [deliveries, needs] = await Promise.all([
+      readOnPage(fixture.author, "stock_deliveries.read", { of: "open" }),
+      readOnPage(fixture.author, "needs_me.read", {}),
+    ]);
+    const toOrder = rowsOf(viewOf(deliveries.body), "deliveries")
+      .map((each) => each as Record<string, unknown>)
+      .filter(({ status }) => status === "needs_review");
+    expect(toOrder.length).toBeGreaterThan(0);
+    const waits = rowsOf(viewOf(needs.body), "waiting")
+      .map((each) => each as Record<string, unknown>)
+      .find(({ kind }) => kind === "purchase_to_order");
+    const lines = new Map(
+      rowsOf(waits, "items").map((each) => {
+        const { id, what } = each as Record<string, unknown>;
+        return [String(id), String(what)];
+      }),
+    );
+    for (const { deliveryId, item, ordered } of toOrder) {
+      const line = lines.get(String(deliveryId)) ?? "";
+      const said = /^Order ([\d,.]+) g of (.+) from its supplier$/u.exec(line);
+      expect(said?.[2], line).toBe(item);
+      expect(Number(said?.[1]?.replaceAll(",", ""))).toBe(ordered);
+      expect(line).not.toContain("policy_");
+    }
 
     const steps = new ChatSteps();
     const called: string[] = [];
@@ -248,3 +277,9 @@ it.each([1, 6])(
     );
   },
 );
+
+function viewOf(body: unknown): unknown {
+  return typeof body === "object" && body !== null && "view" in body
+    ? body.view
+    : null;
+}

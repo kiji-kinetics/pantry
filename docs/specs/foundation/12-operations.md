@@ -132,6 +132,10 @@ stock, purchases to order, device faults and failed connections.
   each kind (DEV-01): the read and the page use one list (`readDeviceList`), so the two
   counts agree. When a kind of device did not answer, `atLeast` is true; with no device
   to name, the kind is in `notRead`.
+- `purchase_to_order` names what a person orders: the item of the stock and the quantity
+  of the purchase ("Order 3,000 g of Black sesame from its supplier"). The record of a
+  purchase is its order rule, which has an id and no name, so the words do not come from
+  that record.
 - Today lists seven kinds from this read, one row for each (PRT-01). The list of the
   kinds and the view of a page are in `@kiji-kinetics/control-api/portal/needs-me`.
 - The order of the kinds is fixed (`NEEDS_ME_KINDS`): decisions first, then faults, orders,
