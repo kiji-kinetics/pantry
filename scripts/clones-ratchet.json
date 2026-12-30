@@ -1,5 +1,5 @@
 {
-  "total": {"copies":480,"lines":7767},
+  "total": {"copies":479,"lines":7756},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -49,7 +49,6 @@
     "areas/commerce/server/provider.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":1,"lines":13},
     "areas/commerce/ui/features/commerce/inventory-production.tsx = areas/commerce/ui/features/commerce/inventory-receipt.tsx": {"copies":1,"lines":14},
     "areas/commerce/ui/features/commerce/inventory-receipt.tsx = areas/commerce/ui/features/commerce/inventory-reconciliation.tsx": {"copies":2,"lines":29},
-    "areas/devices/server/snapshots.ts = areas/devices/server/snapshots.ts": {"copies":1,"lines":11},
     "areas/inbox/server/actors/connector-email-evaluation.ts = areas/inbox/server/actors/connector-email-evaluation.ts": {"copies":1,"lines":22},
     "areas/inbox/server/actors/connector-email-operational.ts = areas/inbox/server/actors/connector-email-operational.ts": {"copies":7,"lines":87},
     "areas/inbox/server/actors/connector-email-proposal.ts = areas/inbox/server/actors/connector-email-proposal.ts": {"copies":12,"lines":154},

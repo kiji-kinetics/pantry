@@ -16,6 +16,7 @@ import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import {
   assertNever,
   canonicalJson,
+  mapInGroups,
   parseJsonOrNull,
 } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -228,12 +229,8 @@ export async function reviewTogether<Stored, View>(
   review: (record: Stored) => Promise<View | null>,
 ): Promise<readonly View[]> {
   const views: View[] = [];
-  for (let start = 0; start < stored.length; start += REVIEW_GROUP) {
-    const group = await Promise.all(
-      stored.slice(start, start + REVIEW_GROUP).map(review),
-    );
-    for (const view of group) if (view !== null) views.push(view);
-  }
+  for (const view of await mapInGroups(stored, REVIEW_GROUP, review))
+    if (view !== null) views.push(view);
   return views;
 }
 

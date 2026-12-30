@@ -232,6 +232,8 @@ These rules apply to new and changed code. They take the parts of
 - **Limits.** Each loop, queue, retry, batch and fan-out has an explicit limit with a
   named constant. An alarm that arms itself has an end. A loop over pages also stops when
   the cursor does not advance.
+  Work over the limit continues in the next alarm, cron run or queue message. For
+  parallel calls over a list, use `mapInGroups` of `@kiji-kinetics/std`.
 - **Recursion.** Recursion has a depth limit, or a loop replaces it.
 - **Assertions.** Check arguments and invariants at a boundary, the valid case and the
   invalid case. A domain function returns a `Result`. Code throws only for a programmer
