@@ -90,7 +90,12 @@ export function verifyInventoryOutboxMigration(
   let cursor: string | null = null;
   const outcomes: { deliveryId: string; outcome: string }[] = [];
   while (true) {
-    const batch = migrateOutboxSignatures(database, signer, cursor);
+    const batch = migrateOutboxSignatures(
+      database,
+      signer,
+      cursor,
+      delivery.observedAt,
+    );
     outcomes.push(...batch.deliveries);
     if (batch.kind === "complete") break;
     cursor = batch.afterDeliveryId;
@@ -128,7 +133,12 @@ export function verifyInventoryOutboxMigration(
   verified &&=
     tampered?.status === "rejected" &&
     tampered.reason === "commerce_delivery_signature_invalid";
-  const second = migrateOutboxSignatures(database, signer, null);
+  const second = migrateOutboxSignatures(
+    database,
+    signer,
+    null,
+    delivery.observedAt,
+  );
   return {
     repaired: outcomes.filter(repairedOutcome).length,
     quarantined: outcomes.filter(quarantinedOutcome).length,

@@ -1,10 +1,10 @@
 import type { CommerceOfferV1 } from "@kiji-kinetics/commerce-client";
 
-import { listOffers } from "./commerce-persistence";
-import type { CommerceDatabase } from "./database";
-import { refreshCommerceAttributeRelation } from "./entity-plane/commerce-attribute-relation";
-import { writeCommerceEntityRelationText } from "./entity-plane/relation-text";
-import type { OfferPricePolicy } from "./commerce-authority/offer-pricing";
+import { listOffers } from "./commerce-persistence.ts";
+import type { CommerceDatabase } from "./database.ts";
+import { refreshCommerceAttributeRelation } from "./entity-plane/commerce-attribute-relation.ts";
+import { writeCommerceEntityRelationText } from "./entity-plane/relation-text.ts";
+import type { OfferPricePolicy } from "./commerce-authority/offer-pricing.ts";
 
 type PolicyRow = Readonly<{
   offerId: string;

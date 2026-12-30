@@ -900,7 +900,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   chargeback field names come from its public docs and the old Seams code; no
   KOMOJU test account proved them. Any other event answers 200 and changes
   nothing. A settlement or a KOMOJU read that fails answers 500, so KOMOJU
-  sends the event again.
+  sends the event again. This includes the read of a payment that its checkout
+  went on without: no alarm reads that one.
 - A KOMOJU card or app wallet refund names the refund attempt in KOMOJU's
   `description`, under the attempt's idempotency key; a retry first reads the
   payment's refunds and finds an earlier one by that description. KOMOJU
@@ -918,7 +919,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   token came for it, and answers the same afterwards.
   KOMOJU cancels the payment, or the card session. A refusal is read: a paid
   payment stays paid, and an ended one counts as cancelled; a card session
-  that KOMOJU still has open does not. A payment whose start was lost counts
+  that KOMOJU still has open does not. A payment that KOMOJU does not find for
+  the cancel counts as cancelled too, when its read shows no money. A payment whose start was lost counts
   as cancelled, because nobody has its secret or its codes. After a cancel
   the attempt is declined as `payment_method_changed` (event `cancel`), at any
   time. While the quote lasts, the checkout is `quoted` again (event
@@ -1038,6 +1040,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
 - A payment attempt starts for the amount due, is captured, and then placed
   (section 13). A declined attempt expires the checkout and releases its
   holds.
+- When a notification places the order while the buyer's own check waits for
+  the provider, the check answers with that order.
 - An online payment that Commerce runs is due when its quote expires, and
   a slow or lost answer not before its `reconcileAfter`. A capture is taken
   at any time while the attempt is open. Before that, a provider
@@ -1130,8 +1134,29 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   again. No webhook feeds this record.
   It names no bank account.
 - The merchant's alarm reads again a refund that a provider reports as
-  pending or whose answer was lost. The gateway looks for the earlier refund before
-  it asks for a new one.
+  pending or whose answer was lost. It also reads a refund that is still
+  `requested` five minutes after its command, because the object stopped
+  before it recorded an answer. The gateway looks for the earlier refund before
+  it asks for a new one. The object sets the alarm for its next due work after
+  it answers a request. If it stops before that, its next request does the due
+  work and sets the alarm: Pantry reads the event feed every five minutes. One
+  pass of due work runs at a time. If the same refund runs two times at once,
+  both commands answer the receipt of the first one.
+- A refund that is still `requested` 24 hours after its command is not sent
+  again by the alarm or by due work, because KOMOJU keeps an idempotency key
+  for 24 hours. Commerce opens a staff item for it in the list of unplaced
+  captures, with the reason `refund_unanswered`. The `paymentAttemptId` of the
+  item is the id of the refund attempt, and its amount is the refund's. Staff
+  look for the refund on the provider, make it there if it is missing, and
+  resolve the item as `refunded`; `placed_by_hand` answers 422. The resolution
+  ends the refund attempt as succeeded with the reference
+  `provider:<refundAttemptId>`. If staff send the refund command again and the
+  provider answers, the item goes away. The payment has an order, so the shop
+  day and the buyer's checkout do not read the item.
+- Square's documentation does not name the answer to a repeated idempotency key
+  while the first request is in progress. So a 409, `IDEMPOTENCY_KEY_REUSED` or
+  `REFUND_ALREADY_PENDING` leaves a Square refund `indeterminate`, and the
+  alarm reads it again. It is no refusal.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
   merchant with no Square location or KOMOJU account, are refused as
   unavailable: no payment session starts, and a counter sale cannot
@@ -1173,12 +1198,9 @@ maxQuantityPerLine }`) and whether `cashEnabled` is active. When
   comes from one payment position (`src/payments/position.ts`), for each
   tender: card, stored value or manual.
 
-Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; the Square OAuth sign-in itself (a partner hands
-Commerce the tokens); a refund attempt that stays `requested` is not read
-again; KOMOJU disputes, a provider for each method, and the record of a
-refund that KOMOJU makes by hand, and the cancel of an old voucher when the
-buyer changes the method, and the payment frame (Plan 98); a KOMOJU account is
-not checked with KOMOJU when it links, so the first payment proves its keys.
+Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; a
+KOMOJU account is not checked with KOMOJU when it links, so the first payment
+proves its keys.
 
 Proof: `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
 `komoju-card-journey.test.ts` and `komoju-connect-journey.test.ts` (konbini
@@ -1560,7 +1582,11 @@ Shopify: webhooks and their topics. Status: **Partial**.
   gets no posts and its cursor stops.
 - The merchant's object runs one webhook pass at a time, so an event is
   posted once for each try, also when many requests end at once. A request
-  that ends during a pass asks for one more pass after it.
+  that ends during a pass asks for one more pass after it. After 10 passes
+  in a row (`WEBHOOK_PASSES_PER_RUN`), the alarm continues one second later.
+- One pass queues at most 2,000 events for each subscription
+  (`FAN_OUT_PAGES_PER_PASS`, 20 pages of 100) and posts at most 50
+  deliveries (`POST_BATCH`). The rest goes with the next alarm.
 - Staff restart a `failing` subscription (`…/:subscriptionId/restart`).
   Every event that it did not deliver, dead or pending, gets a new 48-hour
   window, and the events that came while it failed follow from its cursor.
@@ -2687,13 +2713,13 @@ stateDiagram-v2
 
 States of `RefundAttemptLifecycle`:
 
-| State           | Kind         | Meaning                                                       |
-| --------------- | ------------ | ------------------------------------------------------------- |
-| `requested`     | initial      | Reserved before Commerce asks the provider.                   |
-| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again. |
-| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.     |
-| `succeeded`     | terminal     | The money went back, to the card or to stored value.          |
-| `failed`        | terminal     | The provider refused the refund.                              |
+| State           | Kind         | Meaning                                                                                                                                            |
+| --------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requested`     | initial      | Reserved before Commerce asks the provider. After five minutes with no answer, the merchant's alarm asks again; after 24 hours, staff get an item. |
+| `processing`    | intermediate | The provider is working. The merchant's alarm reads it again.                                                                                      |
+| `indeterminate` | intermediate | The answer was lost. The merchant's alarm reads it again.                                                                                          |
+| `succeeded`     | terminal     | The money went back, to the card or to stored value.                                                                                               |
+| `failed`        | terminal     | The provider refused the refund.                                                                                                                   |
 
 | Event                  | From                                       | To              | By               | Guards |
 | ---------------------- | ------------------------------------------ | --------------- | ---------------- | ------ |
@@ -2846,10 +2872,10 @@ stateDiagram-v2
 
 States of `UnplacedCaptureLifecycle`:
 
-| State              | Kind     | Meaning                                                                                           | Exit                             |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `capture_unplaced` | initial  | The provider took the money, and Commerce placed no order. Commerce does not refund it by itself. | staff: `admin_unplaced_captures` |
-| `resolved`         | terminal | Staff refunded the buyer on the provider, or made the order by hand.                              | none                             |
+| State              | Kind     | Meaning                                                                                                                                | Exit                             |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `capture_unplaced` | initial  | The provider took the money, and Commerce placed no order, or a refund got no answer for 24 hours. Commerce sends no refund by itself. | staff: `admin_unplaced_captures` |
+| `resolved`         | terminal | Staff refunded the buyer on the provider, or made the order by hand.                                                                   | none                             |
 
 | Event     | From               | To         | By    | Guards |
 | --------- | ------------------ | ---------- | ----- | ------ |

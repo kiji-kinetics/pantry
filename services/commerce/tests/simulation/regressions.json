@@ -1,0 +1,85 @@
+[
+  {
+    "seed": "3",
+    "keep": ["buyer_8", "pantry_1", "buyer_8:drop_reply:3"],
+    "found": "a guest's repeated checkout is no idempotency conflict"
+  },
+  {
+    "seed": "1",
+    "keep": ["buyer_1"],
+    "found": "a check that waits while a webhook places the order answers that order"
+  },
+  {
+    "seed": "3",
+    "keep": ["buyer_5", "buyer_6", "staff_1", "manager_1"],
+    "found": "a refund goes on after a stop before the provider's answer"
+  },
+  {
+    "seed": "103",
+    "keep": [
+      "buyer_2",
+      "buyer_3",
+      "buyer_4",
+      "buyer_5",
+      "buyer_6",
+      "buyer_7",
+      "staff_1",
+      "buyer_2:drop_reply:4",
+      "pantry:drop_reply:3",
+      "komoju:drop_reply:4",
+      "buyer_4:drop_reply:4",
+      "pantry:drop_reply:19",
+      "komoju:drop_reply:55"
+    ],
+    "found": "late money is recorded when the first read of KOMOJU fails"
+  },
+  {
+    "seed": "41618",
+    "keep": ["buyer_5"],
+    "found": "a paid payment stays paid when KOMOJU does not find it for a cancel"
+  },
+  {
+    "seed": "4",
+    "keep": ["buyer_1", "staff_2", "staff_2:duplicate:2"],
+    "found": "one refund that is sent two times at once answers one receipt"
+  },
+  {
+    "seed": "563",
+    "keep": ["buyer_1", "buyer_1:drop_reply:1", "buyer_1:duplicate:6"],
+    "found": "two checks of one payment at once both answer its state"
+  },
+  {
+    "seed": "372",
+    "found": "a check of an order that the shop cancelled meanwhile leaks no internal key"
+  },
+  {
+    "seed": "5637",
+    "keep": [
+      "buyer_1",
+      "buyer_2",
+      "buyer_3",
+      "buyer_4",
+      "buyer_2:drop_reply:2",
+      "buyer_1:drop_reply:1",
+      "buyer_1:drop_reply:4",
+      "komoju:drop_reply:3",
+      "komoju_webhook:drop_reply:1",
+      "buyer_2:drop_reply:6",
+      "buyer_1:drop_reply:5",
+      "komoju:drop_reply:5",
+      "buyer_1:drop_reply:6",
+      "komoju:drop_reply:6",
+      "komoju_webhook:drop_reply:2",
+      "buyer_4:drop_reply:1",
+      "komoju:drop_reply:17",
+      "komoju:drop_reply:18",
+      "komoju:drop_reply:20"
+    ],
+    "found": "a due payment that a buyer's check moved meanwhile is no refusal"
+  },
+  {
+    "seed": "7",
+    "keep": ["buyer_5", "staff_2", "manager_1"],
+    "found": "a refund with no answer for 24 hours waits for staff"
+  }
+]

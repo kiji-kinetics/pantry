@@ -389,28 +389,3 @@ export async function pruneDeviceSnapshots(
     ),
   );
 }
-
-/** Each image of an Organisation that ends. Its D1 rows go in the same purge. */
-export async function eraseOrganisationSnapshots(
-  env: Pick<Env, "ARCHIVE">,
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-): Promise<void> {
-  for (;;) {
-    const rows = await db
-      .prepare(
-        "SELECT snapshot_id, object_key FROM device_snapshot WHERE organisation_id = ? LIMIT 500",
-      )
-      .bind(organisationId)
-      .all<{ snapshot_id: string; object_key: string }>();
-    if (rows.results.length === 0) return;
-    await env.ARCHIVE.delete(rows.results.map((row) => row.object_key));
-    await db.batch(
-      rows.results.map((row) =>
-        db
-          .prepare("DELETE FROM device_snapshot WHERE snapshot_id = ?")
-          .bind(row.snapshot_id),
-      ),
-    );
-  }
-}

@@ -15,6 +15,7 @@ import {
   findActiveCaseActorAtScope,
   resolveActiveCaseActorAtPlacement,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { commerceDeliveryIntake } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import { parseIngressQueueMessage } from "../ingress-queue";
 import type { AgentScheduleDispatchQueueMessage } from "@kiji-kinetics/agent/schedules/queue-messages";
 import {
@@ -198,6 +199,11 @@ export async function handleEventQueueMessage(
         env,
         parsed.value,
       );
+      return;
+    case "commerce.outbox_sweep.v1":
+      await commerceDeliveryIntake
+        .use()
+        .sweepCommerceOutboxes({ env, message: parsed.value });
       return;
     case "agent_schedule.dispatch.v1":
       await handleAgentScheduleDispatchQueueMessage(message, env, parsed.value);

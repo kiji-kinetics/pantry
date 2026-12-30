@@ -1,5 +1,4 @@
 import React from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
   ALargeSmall,
   AlignCenter,
@@ -41,7 +40,7 @@ import {
   type MailReplyDocument,
 } from "@kiji-kinetics/control-api";
 import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
-import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
+import { Menu } from "@kiji-kinetics/ui/action-menu";
 import { readReplyDocument } from "./reply-document";
 import { INBOX_TEXT } from "./inbox-messages";
 
@@ -367,10 +366,6 @@ export function MailReplyComposer(props: Props): React.ReactNode {
   const keepSelection = (event: React.MouseEvent): void => {
     event.preventDefault();
   };
-  const returnFocus = (event: Event): void => {
-    event.preventDefault();
-    editor.current?.focus();
-  };
 
   const tool = (
     label: string,
@@ -400,30 +395,30 @@ export function MailReplyComposer(props: Props): React.ReactNode {
   ): React.ReactNode => (
     <Menu.Root modal={false}>
       <HoverLabel label={label}>
-        <Menu.Trigger asChild>
-          <button
-            type="button"
-            className="mail-reply-tool"
-            data-wide={wide ? "" : undefined}
-            aria-label={label}
-            onMouseDown={keepSelection}
-            disabled={props.sending}
-          >
-            {trigger}
-            <ChevronDown size={14} aria-hidden="true" />
-          </button>
-        </Menu.Trigger>
+        <Menu.Trigger
+          render={
+            <button
+              type="button"
+              className="mail-reply-tool"
+              data-wide={wide ? "" : undefined}
+              aria-label={label}
+              onMouseDown={keepSelection}
+              disabled={props.sending}
+            >
+              {trigger}
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          }
+        />
       </HoverLabel>
-      <Menu.Portal>
-        <ActionMenuContent
-          className="mail-reply-menu"
-          aria-label={label}
-          align="start"
-          onCloseAutoFocus={returnFocus}
-        >
-          {items}
-        </ActionMenuContent>
-      </Menu.Portal>
+      <Menu.Popup
+        className="mail-reply-menu"
+        aria-label={label}
+        align="start"
+        finalFocus={editor}
+      >
+        {items}
+      </Menu.Popup>
     </Menu.Root>
   );
   const choice = (
@@ -431,7 +426,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
     label: React.ReactNode,
     action: () => void,
   ): React.ReactNode => (
-    <Menu.Item key={key} className="action-menu-item" onSelect={action}>
+    <Menu.Item key={key} onClick={action}>
       {label}
     </Menu.Item>
   );

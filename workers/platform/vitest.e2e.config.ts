@@ -17,6 +17,7 @@ import { simulationContainerAdapters } from "./tests/simulation-container-adapte
 import { ShardByTime, laneFiles } from "./tests/e2e-shards";
 import { writeJourneyArtifact } from "./tests/journey-artifacts";
 import { modulePackPlugin, moduleRequest } from "./tests/module-pack";
+import { streamingTails, traceTailWorkers } from "./tests/trace-tails";
 
 const lane = laneFiles(process.env.PANTRY_E2E_LANE);
 
@@ -253,7 +254,9 @@ async function cloudflareOptions() {
         modelExitWorker(),
         commerceFixtureWorker(),
         ledgerWorker(),
+        ...traceTailWorkers(Object.values(TRACED_SERVICES)),
       ],
+      ...streamingTails(TRACED_SERVICES.platform),
       bindings: {
         ...TEST_SECRET_BINDINGS,
         OPENROUTER_API_KEY:
@@ -329,6 +332,14 @@ function productionCrons(): string[] {
 
 const COMMERCE_FIXTURE_WORKER = "commerce-fixture-e2e";
 
+const TRACED_SERVICES = {
+  platform: "pantry",
+  codeModeSandbox: "pantry-code-sandbox",
+  modelExit: "pantry-model-exit",
+  commerce: "pantry-commerce",
+  ledger: "pantry-ledger",
+} as const;
+
 /**
  * Commerce's built fixture Worker (Plan 76 phase 1). This test runtime never
  * imports Commerce source; the journeys seed it through its scenarios. The
@@ -348,6 +359,7 @@ function commerceFixtureWorker() {
   );
   return {
     name: COMMERCE_FIXTURE_WORKER,
+    ...streamingTails(TRACED_SERVICES.commerce),
     modulesRoot: artifact,
     compatibilityDate: settings.compatibilityDate,
     compatibilityFlags: settings.compatibilityFlags,
@@ -414,6 +426,7 @@ function ledgerWorker() {
   const files = readdirSync(artifact).filter((file) => file.endsWith(".js"));
   return {
     name: LEDGER_WORKER,
+    ...streamingTails(TRACED_SERVICES.ledger),
     modulesRoot: artifact,
     compatibilityDate: settings.compatibilityDate,
     compatibilityFlags: settings.compatibilityFlags,
@@ -448,6 +461,7 @@ function codeModeSandboxWorker() {
 function buildCodeModeSandboxWorker() {
   return {
     name: CODE_MODE_SANDBOX_WORKER,
+    ...streamingTails(TRACED_SERVICES.codeModeSandbox),
     compatibilityDate: "2026-07-07",
     ...buildWorkerModules(
       "wrangler.code-mode-sandbox.jsonc",
@@ -484,6 +498,7 @@ function modelExitWorker() {
 function buildModelExitWorker() {
   return {
     name: MODEL_EXIT_WORKER,
+    ...streamingTails(TRACED_SERVICES.modelExit),
     compatibilityDate: "2026-07-07",
     ...buildWorkerModules("wrangler.model-exit.jsonc", "model-exit"),
     bindings: { PANTRY_DEPLOYMENT_PROFILE: "local" },

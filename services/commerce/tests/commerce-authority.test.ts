@@ -2718,6 +2718,7 @@ function createFixtureCloser(
 function createClient(authority: CommerceAuthority): CommerceAdminClient {
   const api = new CommerceHttpApi({
     authority,
+    now: fixedNow,
     buyerSessions: testBuyerSessions(),
     serviceToken: SERVICE_TOKEN,
   });
@@ -2731,6 +2732,7 @@ function createClient(authority: CommerceAuthority): CommerceAdminClient {
 function createStorefrontClient(fixture: Fixture) {
   const api = new CommerceHttpApi({
     authority: fixture.authority,
+    now: fixedNow,
     buyerSessions: testBuyerSessions(),
     addressValidations: createShippingAddressValidationService(
       fixture.database,

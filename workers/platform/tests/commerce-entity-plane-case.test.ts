@@ -15,18 +15,6 @@ import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { requireOrganisationId } from "./test-ids";
 import { platformEnv } from "./worker-fakes";
 
-vi.mock("cloudflare:workers", () => ({
-  DurableObject: class DurableObjectMock<Bindings> {
-    protected readonly ctx: DurableObjectState;
-    protected readonly env: Bindings;
-    constructor(ctx: DurableObjectState, env: Bindings) {
-      this.ctx = ctx;
-      this.env = env;
-    }
-  },
-  WorkerEntrypoint: class WorkerEntrypointMock {},
-}));
-
 describe("commerce entity-plane Case replay binding", () => {
   it("rejects an identical proposal replay with changed flow binding", async () => {
     const fixture = actorFixture();

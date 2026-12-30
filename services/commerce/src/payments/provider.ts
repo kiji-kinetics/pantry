@@ -261,26 +261,29 @@ export interface InPersonCollectionGateway {
 export class UnavailablePaymentGateway
   implements PaymentGateway, PaymentRefundGateway, InPersonCollectionGateway
 {
+  readonly #now: () => string;
+
+  constructor(now: () => string) {
+    this.#now = now;
+  }
+
   async binding(): Promise<OnlinePaymentBinding | null> {
     return null;
   }
 
   async createSession(): Promise<CommercePaymentSessionResultV1> {
-    return unavailableSession(
-      "payment_provider_unavailable",
-      currentTimestamp(),
-    );
+    return unavailableSession("payment_provider_unavailable", this.#now());
   }
 
   async reconcile(): Promise<CommercePaymentCaptureResultV1> {
-    return indeterminatePayment(
-      "payment_provider_unavailable",
-      currentTimestamp(),
-    );
+    return indeterminatePayment("payment_provider_unavailable", this.#now());
   }
 
   async createInPersonCollection(): Promise<CommerceInPersonCollectionResultV1> {
-    return unavailableInPersonCollection("payment_provider_unavailable");
+    return unavailableInPersonCollection(
+      "payment_provider_unavailable",
+      this.#now(),
+    );
   }
 
   async refund(): Promise<CommercePaymentRefundResultV1> {
@@ -300,7 +303,7 @@ export class DeterministicPaymentGateway
   readonly #paymentProviderBindingId: string;
 
   constructor(
-    now: () => string = currentTimestamp,
+    now: () => string,
     paymentBinding: OnlinePaymentBinding = deterministicCardBinding(),
     paymentProviderBindingId = TEMPLATE_PAYMENT_BINDING_ID,
   ) {
@@ -363,12 +366,13 @@ export class DeterministicPaymentGateway
 
 function unavailableInPersonCollection(
   reason: string,
+  now: string,
 ): CommerceInPersonCollectionResultV1 {
   return {
     schemaVersion: "commerce.in-person-collection-result.v1",
     kind: "unavailable",
     reason,
-    retryAfter: providerRetryAt(currentTimestamp()),
+    retryAfter: providerRetryAt(now),
   };
 }
 
@@ -423,8 +427,4 @@ function deterministicCardBinding(): VariantBy<
     },
     methods: ["card"],
   };
-}
-
-function currentTimestamp(): string {
-  return new Date().toISOString();
 }

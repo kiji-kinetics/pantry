@@ -9,6 +9,7 @@ import type {
   CommerceUnplacedCaptureV1,
 } from "@kiji-kinetics/commerce-client";
 
+import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { ORDER_TEXTS } from "@kiji-kinetics/control-api/texts/orders";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -137,6 +138,15 @@ function planUnplacedCaptureResolution(
     throw new UnplacedCaptureRequestError(
       orderText(
         "This payment is already resolved. Read the review list again.",
+      ),
+    );
+  if (
+    capture.reason === UNANSWERED_REFUND_REASON &&
+    request.resolution !== "refunded"
+  )
+    throw new UnplacedCaptureRequestError(
+      orderText(
+        "This is a refund with no answer. Record it as refunded, after the refund is in the provider's dashboard.",
       ),
     );
   if (capture.revision !== request.expectedRevision)

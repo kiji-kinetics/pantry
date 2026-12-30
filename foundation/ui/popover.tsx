@@ -1,6 +1,11 @@
 import React from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { withClass } from "./class-name";
+import {
+  DialogContainer,
+  useDialogContainer,
+  useDialogTrigger,
+} from "./dialog-container";
 import "./popover.css";
 
 // The Portal popover: the Base UI Popover parts
@@ -8,25 +13,13 @@ import "./popover.css";
 // popover.css. Trigger tracks any enclosing modal <dialog>, and Popup adds
 // Portal and Positioner so a popover inside a dialog renders in its top layer.
 
-type PopoverContextValue = {
-  readonly container: HTMLElement | null;
-  readonly setContainer: (container: HTMLElement | null) => void;
-};
-
-const PopoverContext = React.createContext<PopoverContextValue | null>(null);
-
 function Root<Payload = unknown>(
   props: BasePopover.Root.Props<Payload>,
 ): React.ReactNode {
-  const [container, setContainer] = React.useState<HTMLElement | null>(null);
-  const context = React.useMemo(
-    () => ({ container, setContainer }),
-    [container],
-  );
   return (
-    <PopoverContext.Provider value={context}>
+    <DialogContainer>
       <BasePopover.Root {...props} />
-    </PopoverContext.Provider>
+    </DialogContainer>
   );
 }
 
@@ -35,25 +28,10 @@ function Trigger<Payload = unknown>({
   ref,
   ...props
 }: BasePopover.Trigger.Props<Payload>): React.ReactNode {
-  const popover = React.useContext(PopoverContext);
-  const setContainer = popover?.setContainer;
-  const findContainer = React.useCallback(
-    (node: HTMLButtonElement | null) => {
-      setContainer?.(node?.closest("dialog") ?? null);
-      if (typeof ref === "function") {
-        return ref(node);
-      }
-      if (ref) {
-        ref.current = node;
-      }
-      return undefined;
-    },
-    [ref, setContainer],
-  );
   return (
     <BasePopover.Trigger
       className={withClass("pantry-popover-trigger", className)}
-      ref={findContainer}
+      ref={useDialogTrigger(ref)}
       {...props}
     />
   );
@@ -72,9 +50,8 @@ function Popup({
     BasePopover.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >): React.ReactNode {
-  const popover = React.useContext(PopoverContext);
   return (
-    <BasePopover.Portal container={popover?.container ?? undefined}>
+    <BasePopover.Portal container={useDialogContainer()}>
       <BasePopover.Positioner
         side={side}
         sideOffset={sideOffset}

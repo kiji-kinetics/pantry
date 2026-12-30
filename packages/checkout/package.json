@@ -27,13 +27,10 @@
   },
   "devDependencies": {
     "@kiji-kinetics/commerce-client": "workspace:*",
-    "@kiji-kinetics/commerce-contracts": "workspace:*",
-    "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@types/react": "^19.1.12",
     "react": "^19.1.1",
     "tsrs": "0.18.0-ts7.1.0-dev.20260929",
-    "vite": "^8.0.16",
-    "vitest": "^4.1.0"
+    "vite": "^8.0.16"
   }
 }

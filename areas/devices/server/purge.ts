@@ -3,7 +3,6 @@ import { deviceFleetStubAt } from "@kiji-kinetics/area-devices-contract/server/f
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { eraseOrganisationSnapshots } from "./snapshots";
 import { listGateways } from "./store";
 
 /**
@@ -16,7 +15,6 @@ export async function purgeOrganisationDeviceFleets(
   organisationId: OrganisationId,
   placement: OrganisationExecutionScope["placement"],
 ): Promise<void> {
-  await eraseOrganisationSnapshots(env, db, organisationId);
   const namespace = env.DEVICE_FLEET;
   if (namespace === undefined) return;
   const gateways = await listGateways(db, organisationId);

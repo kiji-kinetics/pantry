@@ -139,6 +139,7 @@ async function plan33CoreAcceptance(): Promise<void> {
     shipping: createJapanExportShipping("plan33-core-carrier-key"),
   });
   const api = new CommerceHttpApi({
+    now: () => NOW,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "plan33_core_buyer_session_secret",
@@ -1802,6 +1803,7 @@ function createShippingFixture(
     checkoutCapabilityHealthProvider: carrierHealth,
   });
   const api = new CommerceHttpApi({
+    now: () => SHIPPING_NOW,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "plan33_shipping_buyer_session_secret",

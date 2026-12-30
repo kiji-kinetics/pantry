@@ -23,7 +23,7 @@ export function cliCommand() {
   }
   return {
     file: "npx",
-    args: ["--yes", "--package", "@playwright/cli", "playwright-cli"],
+    args: ["--yes", "--package", "@playwright/cli@0.1.22", "playwright-cli"],
   };
 }
 

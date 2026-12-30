@@ -12,7 +12,7 @@ source_digest="$(node "$root/services/shop-gateway/builds.mjs" source)"
 mkdir -p "$dist"
 rm -f "$dist/source.json"
 
-cargo build --manifest-path "$root/Cargo.toml" --release -p shop-gateway --target aarch64-apple-darwin
+cargo build --locked --manifest-path "$root/Cargo.toml" --release -p shop-gateway --target aarch64-apple-darwin
 mkdir -p "$dist/aarch64-apple-darwin"
 cp "$target_dir/aarch64-apple-darwin/release/shop-gateway" "$dist/aarch64-apple-darwin/shop-gateway"
 
@@ -22,7 +22,7 @@ build_linux() {
     -v "$root:/source:ro" -v "$dist:/dist" \
     rust:1-alpine sh -c "
       apk add --no-cache musl-dev gcc >/dev/null &&
-      cargo build --manifest-path /source/Cargo.toml --release -p shop-gateway --target-dir /tmp/target &&
+      cargo build --locked --manifest-path /source/Cargo.toml --release -p shop-gateway --target-dir /tmp/target &&
       mkdir -p /dist/$target &&
       cp /tmp/target/release/shop-gateway /dist/$target/shop-gateway"
 }

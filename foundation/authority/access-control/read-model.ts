@@ -48,7 +48,11 @@ import {
   opaqueInformationSourceReference,
 } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
+import {
+  assertNever,
+  isPositiveInteger,
+  settledValue,
+} from "@kiji-kinetics/std";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 
 // The label of a grant on an account: the Access page shows it in the
@@ -90,41 +94,38 @@ export async function readAccessControlView(
   }>,
 ): Promise<Result<AccessControlView, AccessControlReadError>> {
   try {
-    const organisation = await readAccessControlOrganisationProjection(
-      input.db,
-      input.organisationId,
-    );
+    const scope = { db: input.db, organisationId: input.organisationId };
+    const [
+      organisationRead,
+      grantsRead,
+      capabilityPoliciesRead,
+      membersRead,
+      accountsRead,
+      availableCommerceSystemsRead,
+    ] = await Promise.allSettled([
+      readAccessControlOrganisationProjection(input.db, input.organisationId),
+      listAccessGrants(scope),
+      readOrganisationCapabilityPolicies(scope),
+      listOrganisationMembers(scope),
+      listIntegrationAccounts(scope),
+      readAvailableCommerceSystems(input.db, input.organisationId),
+    ]);
+    const organisation = settledValue(organisationRead);
     if (!organisation.ok) return organisation;
-    const listed = await listAccessGrants({
-      db: input.db,
-      organisationId: input.organisationId,
-    });
+    const listed = settledValue(grantsRead);
     if (!listed.ok) return unavailable(`grants.${listed.error.code}`);
     const grants =
       input.includeGrant === undefined
         ? listed.value
         : listed.value.filter(input.includeGrant);
-    const capabilityPolicies = await readOrganisationCapabilityPolicies({
-      db: input.db,
-      organisationId: input.organisationId,
-    });
+    const capabilityPolicies = settledValue(capabilityPoliciesRead);
     if (!capabilityPolicies.ok)
       return unavailable(`capabilities.${capabilityPolicies.error.code}`);
-    const members = memberProjections(
-      await listOrganisationMembers({
-        db: input.db,
-        organisationId: input.organisationId,
-      }),
+    const members = memberProjections(settledValue(membersRead));
+    const externalIntegrations = integrationProjections(
+      settledValue(accountsRead),
     );
-    const accounts = await listIntegrationAccounts({
-      db: input.db,
-      organisationId: input.organisationId,
-    });
-    const externalIntegrations = integrationProjections(accounts);
-    const availableCommerceSystems = await readAvailableCommerceSystems(
-      input.db,
-      input.organisationId,
-    );
+    const availableCommerceSystems = settledValue(availableCommerceSystemsRead);
     if (!availableCommerceSystems.ok) return availableCommerceSystems;
     const commerceAccount = await commerceIntegrationAccount(
       input.db,

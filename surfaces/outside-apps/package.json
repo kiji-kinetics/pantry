@@ -15,8 +15,6 @@
     "@cloudflare/workers-oauth-provider": "1.5.0",
     "@kiji-kinetics/agent-tools": "workspace:*",
     "@kiji-kinetics/area-organisation-contract": "workspace:*",
-    "@kiji-kinetics/authority": "workspace:*",
-    "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",

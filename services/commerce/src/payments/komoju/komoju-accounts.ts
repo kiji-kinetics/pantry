@@ -41,8 +41,8 @@ type KomojuEnvironment = "development" | "production";
 export class KomojuApi {
   readonly #fetch: typeof fetch;
 
-  constructor(options: Readonly<{ fetch?: typeof fetch }> = {}) {
-    this.#fetch = options.fetch ?? fetch.bind(globalThis);
+  constructor(options: Readonly<{ fetch: typeof fetch }>) {
+    this.#fetch = options.fetch;
   }
 
   request(

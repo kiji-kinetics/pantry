@@ -161,6 +161,7 @@
     "scripts/bakery-robots/": "areas/kitchen",
     "scripts/brand/": "scripts",
     "scripts/plan-99/": "scripts",
+    "scripts/traces/": "scripts",
     "scripts/plan-110/": "areas/books",
     "scripts/plan-113/": "areas/books",
     "scripts/repo-files/": "scripts",

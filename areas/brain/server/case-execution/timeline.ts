@@ -11,7 +11,7 @@ import {
   type ScheduleRunsDay,
 } from "@kiji-kinetics/control-api";
 
-import { assertNever } from "@kiji-kinetics/std";
+import { assertNever, mapInGroups } from "@kiji-kinetics/std";
 
 import type { AuthorizedConversationScope as ConversationScope } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -191,21 +191,19 @@ async function summariseCases(
     known,
   );
   const cases = new Map<string, CaseTimelineCase>();
-  for (let at = 0; at < refs.length; at += TIMELINE_READS_AT_ONCE) {
-    const read = await Promise.all(
-      refs
-        .slice(at, at + TIMELINE_READS_AT_ONCE)
-        .map(readCase.bind(null, env, scope)),
-    );
-    for (const summary of read) {
-      if (summary === "unavailable") return "unavailable";
-      if (summary !== null) {
-        const { recordTitle, ...event } = summary;
-        cases.set(summary.caseId, {
-          ...event,
-          ...withRecordTitle(names.get(summary.caseId), recordTitle),
-        });
-      }
+  const read = await mapInGroups(
+    refs,
+    TIMELINE_READS_AT_ONCE,
+    readCase.bind(null, env, scope),
+  );
+  for (const summary of read) {
+    if (summary === "unavailable") return "unavailable";
+    if (summary !== null) {
+      const { recordTitle, ...event } = summary;
+      cases.set(summary.caseId, {
+        ...event,
+        ...withRecordTitle(names.get(summary.caseId), recordTitle),
+      });
     }
   }
   return cases;

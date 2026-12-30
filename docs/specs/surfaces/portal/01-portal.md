@@ -882,8 +882,6 @@ drawer. It shares the theme tokens.
 - If another tab replaces the session, `load()` takes the new identity and does not
   call `forgetControlReads`. The tab keeps the responses of the old person.
 - The Organisation settings keep `MutationLedger` and do not use `useMutation`.
-- `@radix-ui/react-dropdown-menu` remains in 13 files, among them `ActionMenu` and the
-  appearance control.
 - Nine browser `confirm` calls remain in five files, against the style guide.
 - 205 CSS rules in 53 files outside `dev/` have a font weight above the limit of 500.
 - 309 lines in 37 Portal CSS files outside `dev/` hold a hex colour, against the rule

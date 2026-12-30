@@ -214,6 +214,53 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         )
           provider = unanswered(END_UNANSWERED);
       }
+      const placedMeanwhile = readPlacement();
+      if (placedMeanwhile !== undefined)
+        return { kind: "resolved", result: placedMeanwhile };
+      if (
+        readCheckout(
+          this.options.database,
+          input.claims.merchantId,
+          input.checkoutId,
+        )?.lifecycle.state === "accepted"
+      )
+        return {
+          kind: "rejected",
+          error: {
+            code: "resource_relationship_invalid",
+            field: "buyerCheckout.payment",
+          },
+        };
+      const readAttemptResult = () =>
+        buyerPaymentAttemptResult(
+          readCheckout(
+            this.options.database,
+            input.claims.merchantId,
+            input.checkoutId,
+          ),
+          readCheckoutPaymentAttempt(
+            this.options.database,
+            input.claims.merchantId,
+            paymentAttemptId,
+          ),
+          paymentAttemptId,
+          input.claims.sessionId,
+          input.claims.storefrontId,
+        );
+      const meanwhile = readAttemptResult();
+      const movedMeanwhile =
+        readCheckoutPaymentAttempt(
+          this.options.database,
+          input.claims.merchantId,
+          paymentAttemptId,
+        )?.revision !== paymentAttempt.revision;
+      // Another check of the same payment recorded its answer first.
+      if (
+        meanwhile !== undefined &&
+        movedMeanwhile &&
+        provider.kind !== "captured"
+      )
+        return { kind: "resolved", result: meanwhile };
       if (asksEarly && provider.kind !== "captured") {
         if (provider.kind === "declined")
           this.endOpenPayment(
@@ -223,22 +270,7 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
           );
         return {
           kind: "resolved",
-          result:
-            buyerPaymentAttemptResult(
-              readCheckout(
-                this.options.database,
-                input.claims.merchantId,
-                input.checkoutId,
-              ),
-              readCheckoutPaymentAttempt(
-                this.options.database,
-                input.claims.merchantId,
-                paymentAttemptId,
-              ),
-              paymentAttemptId,
-              input.claims.sessionId,
-              input.claims.storefrontId,
-            ) ?? priorResult,
+          result: readAttemptResult() ?? priorResult,
         };
       }
       if (provider.kind !== "captured") {
@@ -275,22 +307,7 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         });
         if (resolved.outcome === "rejected")
           return { kind: "rejected", error: resolved.error };
-        const resolvedAttempt = readCheckoutPaymentAttempt(
-          this.options.database,
-          input.claims.merchantId,
-          paymentAttemptId,
-        );
-        const result = buyerPaymentAttemptResult(
-          readCheckout(
-            this.options.database,
-            input.claims.merchantId,
-            input.checkoutId,
-          ),
-          resolvedAttempt,
-          paymentAttemptId,
-          input.claims.sessionId,
-          input.claims.storefrontId,
-        );
+        const result = readAttemptResult();
         if (result === undefined)
           throw new Error("Applied buyer payment result is unavailable");
         return { kind: "resolved", result };

@@ -21,9 +21,17 @@
       "types": "./src/csv.ts",
       "default": "./src/csv.ts"
     },
+    "./qr-code": {
+      "types": "./src/qr-code.ts",
+      "default": "./src/qr-code.ts"
+    },
     "./zip": {
       "types": "./src/zip.ts",
       "default": "./src/zip.ts"
+    },
+    "./simulation": {
+      "types": "./src/simulation/index.ts",
+      "default": "./src/simulation/index.ts"
     }
   },
   "scripts": {

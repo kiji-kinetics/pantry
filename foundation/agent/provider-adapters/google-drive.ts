@@ -58,7 +58,7 @@ export type GoogleDriveFileMetadata = Readonly<{
   readonly parentIds: readonly string[];
 }>;
 
-export type GoogleDriveChange =
+type GoogleDriveChange =
   | Readonly<{
       readonly kind: "removed";
       readonly providerFileId: string;

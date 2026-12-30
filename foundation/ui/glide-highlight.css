@@ -34,21 +34,21 @@
   --glide-blink: calc(140ms * var(--agent-motion-factor, 1));
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-glide-highlight][role="menu"][data-state="closed"] {
+  [data-glide-highlight][role="menu"][data-closed] {
     pointer-events: none;
     animation: glide-menu-exit var(--motion-exit) forwards;
   }
-  [data-glide-highlight][role="menu"][data-state="closed"]:has(
+  [data-glide-highlight][role="menu"][data-closed]:has(
       > .glide-highlight[data-blink]
     ) {
     animation-delay: var(--glide-blink);
   }
-  [role="menu"][data-state="closed"] > .glide-highlight[data-blink] {
+  [role="menu"][data-closed] > .glide-highlight[data-blink] {
     animation: glide-highlight-blink var(--glide-blink) linear;
   }
 }
 [data-agent-preview-motion="reduced"]
-  [data-glide-highlight][role="menu"][data-state="closed"],
+  [data-glide-highlight][role="menu"][data-closed],
 [data-agent-preview-motion="reduced"] .glide-highlight[data-blink] {
   animation: none;
 }

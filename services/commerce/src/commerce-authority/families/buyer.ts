@@ -229,7 +229,10 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.reconcileDuePayments();
   }
 
-  /** The captures that placed no order, for staff (spec section 12). */
+  /**
+   * The captures that placed no order and the refunds with no answer, for
+   * staff (spec section 12).
+   */
   listUnplacedCaptures(
     merchantId: string,
   ): CommerceUnplacedCapturesV1 | undefined {
@@ -238,18 +241,23 @@ export abstract class BuyerFamily extends PaymentFamily {
       : listUnplacedCaptures(this.database, merchantId);
   }
 
-  /** Staff record what they did for a capture that placed no order. */
+  /** Staff record what they did for an item of that list. */
   resolveUnplacedCapture(
     merchantId: string,
     paymentAttemptId: string,
     body: unknown,
-  ): UnplacedCaptureResolution {
+  ): Promise<UnplacedCaptureResolution> {
     return resolveUnplacedCapture(
       this.database,
       merchantId,
       paymentAttemptId,
       body,
       this.now(),
+      (refundAttemptId) =>
+        this.afterSaleCommands.recordUnansweredRefund({
+          merchantId,
+          refundAttemptId,
+        }),
     );
   }
 

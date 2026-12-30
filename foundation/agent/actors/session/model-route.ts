@@ -365,10 +365,7 @@ export function admittedMessageLinkEgress(
   lease: HarnessTurnLease,
   env: MessageLinkFetchEnv,
 ) {
-  const egress = createWorkerMessageLinkEgress(
-    env.MESSAGE_LINK_FETCH,
-    execution.scope.placement,
-  );
+  const egress = createWorkerMessageLinkEgress(env, execution.scope.placement);
   return {
     resolve: admittedSessionOperation(execution, lease, egress.resolve),
     fetchValidated: admittedSessionOperation(

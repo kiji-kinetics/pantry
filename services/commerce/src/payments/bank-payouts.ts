@@ -9,7 +9,7 @@ import type {
   CommerceBankPayoutSourceV1,
   CommerceBankPayoutV1,
 } from "@kiji-kinetics/commerce-client";
-import { isRecord } from "@kiji-kinetics/std";
+import { isRecord, mapInGroups } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "../database.ts";
 import type { SquareConnectionV1 } from "./square/square-connection.ts";
@@ -323,15 +323,10 @@ export class BankPayouts {
       )
       .filter((row) => connected.has(`${row.provider}:${row.account}`))
       .slice(0, SALES_READS);
-    for (let index = 0; index < waiting.length; index += SALES_READS_AT_ONCE) {
-      await Promise.all(
-        waiting.slice(index, index + SALES_READS_AT_ONCE).map(async (row) => {
-          const entries = await this.#squareEntries(merchantId, row.payoutId);
-          if (entries !== undefined)
-            this.#keepEntries(merchantId, row, entries);
-        }),
-      );
-    }
+    await mapInGroups(waiting, SALES_READS_AT_ONCE, async (row) => {
+      const entries = await this.#squareEntries(merchantId, row.payoutId);
+      if (entries !== undefined) this.#keepEntries(merchantId, row, entries);
+    });
   }
 
   /** The one writer of a payout's entries: its sums and its sales window. */

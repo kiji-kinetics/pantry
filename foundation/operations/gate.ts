@@ -9,7 +9,7 @@ import {
   type ControlRole,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import { factTexts } from "@kiji-kinetics/control-api";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import {
@@ -139,7 +139,21 @@ export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[lowest];
 }
 
-export async function runOperation<Bindings>(
+export function runOperation<Bindings>(
+  call: GateCall<Bindings>,
+): Promise<GateAnswer> {
+  return withSpan(
+    "operation",
+    { "pantry.operation": call.operation.id },
+    async (span) => {
+      const answer = await passGate(call);
+      span.note({ "pantry.outcome": answer.kind });
+      return answer;
+    },
+  );
+}
+
+async function passGate<Bindings>(
   call: GateCall<Bindings>,
 ): Promise<GateAnswer> {
   const { operation, actor, context } = call;

@@ -11,11 +11,15 @@ packages:
 
 allowBuilds:
   esbuild: true
+  msw: false
+  protobufjs: false
   sharp: false
   workerd: true
 
-minimumReleaseAgeExclude:
-  - "@cloudflare/workers-types@5.20260707.1"
+strictDepBuilds: true
+blockExoticSubdeps: true
+minimumReleaseAge: 4320
+saveExact: true
 
 patchedDependencies:
   "@cloudflare/vitest-plugin@1.0.0": patches/@cloudflare__vitest-plugin@1.0.0.patch

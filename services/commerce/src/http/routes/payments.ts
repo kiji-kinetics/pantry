@@ -215,7 +215,7 @@ export async function resolveUnplacedCaptureRoute(
 ): Promise<Response> {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
-  const result = ctx.authority.resolveUnplacedCapture(
+  const result = await ctx.authority.resolveUnplacedCapture(
     route.merchantId,
     route.paymentAttemptId,
     body.value,

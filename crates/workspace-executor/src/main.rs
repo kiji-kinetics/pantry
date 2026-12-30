@@ -1,6 +1,10 @@
-use std::{convert::Infallible, net::SocketAddr, time::SystemTime};
+#[path = "../../message-link-fetch/src/container_service.rs"]
+mod container_service;
+
+use std::{convert::Infallible, time::SystemTime};
 
 use bytes::Bytes;
+use container_service::{RequestTrace, empty_response, json_response, listen};
 use http_body_util::{BodyExt, Full};
 use hyper::{
     Method, Request, Response, StatusCode,
@@ -11,13 +15,15 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use serde::Serialize;
-use tokio::net::TcpListener;
+use tokio::{sync::Semaphore, task::spawn_blocking};
 use workspace_executor::{
     ENVELOPE_HEADER_BYTES, MAX_ATTACHMENT_BYTES, MAX_REQUEST_BYTES, WorkspaceExecutorErrorCode,
     execute_envelope,
 };
 
-const LISTEN_ADDRESS: &str = "0.0.0.0:8080";
+const ENVELOPE_CONCURRENCY_MAX: usize = 1;
+
+static ENVELOPE_PERMITS: Semaphore = Semaphore::const_new(ENVELOPE_CONCURRENCY_MAX);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,8 +40,7 @@ struct ErrorDetail {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let address: SocketAddr = LISTEN_ADDRESS.parse()?;
-    let listener = TcpListener::bind(address).await?;
+    let listener = listen().await?;
     loop {
         let (stream, _) = listener.accept().await?;
         let io = TokioIo::new(stream);
@@ -53,7 +58,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 async fn handle_request(request: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
     let response = match (request.method(), request.uri().path()) {
         (&Method::GET, "/health") => json_response(StatusCode::OK, br#"{"status":"ok"}"#.to_vec()),
-        (&Method::POST, "/v1/execute-envelope") => execute_envelope_request(request).await,
+        (&Method::POST, "/v1/execute-envelope") => {
+            let mut trace =
+                RequestTrace::start("workspace-executor", request.headers(), SystemTime::now);
+            let response = execute_envelope_request(request, &mut trace).await;
+            trace.finish("workspace_executor.request", response.status().as_u16());
+            response
+        }
         _ => empty_response(StatusCode::NOT_FOUND),
     };
     Ok(response)
@@ -64,7 +75,10 @@ async fn handle_request(request: Request<Incoming>) -> Result<Response<Full<Byte
 /// Bytes stay out of the JSON deliberately. Base64 inside a document inflates
 /// by a third and forces both ends to hold the whole thing as a string, which
 /// is what keeps attachment inspection off the JSON entry point entirely.
-async fn execute_envelope_request(request: Request<Incoming>) -> Response<Full<Bytes>> {
+async fn execute_envelope_request(
+    request: Request<Incoming>,
+    trace: &mut RequestTrace,
+) -> Response<Full<Bytes>> {
     if request
         .headers()
         .get(CONTENT_TYPE)
@@ -99,17 +113,35 @@ async fn execute_envelope_request(request: Request<Incoming>) -> Response<Full<B
         }
     };
 
-    match execute_envelope(&body, SystemTime::now()) {
+    let Ok(permit) = ENVELOPE_PERMITS.acquire().await else {
+        return internal_failure();
+    };
+    let started = trace.now();
+    let executed = spawn_blocking(move || {
+        let _permit = permit;
+        execute_envelope(&body, started)
+    })
+    .await;
+    trace.stage("workspace_executor.execute", started);
+    let Ok(executed) = executed else {
+        return internal_failure();
+    };
+
+    match executed {
         Ok(result) => match serde_json::to_vec(&result) {
             Ok(body) => json_response(StatusCode::OK, body),
-            Err(_) => error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                WorkspaceExecutorErrorCode::InternalFailure,
-                "workspace executor failed internally",
-            ),
+            Err(_) => internal_failure(),
         },
         Err(error) => error_response(error_status(error.code()), error.code(), error.message()),
     }
+}
+
+fn internal_failure() -> Response<Full<Bytes>> {
+    error_response(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        WorkspaceExecutorErrorCode::InternalFailure,
+        "workspace executor failed internally",
+    )
 }
 
 fn content_length_exceeds(request: &Request<Incoming>, limit: usize) -> bool {
@@ -162,19 +194,4 @@ fn error_response(
             .to_vec()
     });
     json_response(status, body)
-}
-
-fn json_response(status: StatusCode, body: Vec<u8>) -> Response<Full<Bytes>> {
-    Response::builder()
-        .status(status)
-        .header(CONTENT_TYPE, "application/json")
-        .body(Full::new(Bytes::from(body)))
-        .expect("static workspace executor response is valid")
-}
-
-fn empty_response(status: StatusCode) -> Response<Full<Bytes>> {
-    Response::builder()
-        .status(status)
-        .body(Full::new(Bytes::new()))
-        .expect("static workspace executor response is valid")
 }

@@ -50,6 +50,14 @@ function reviewList(): Response {
         reason: "checkout_expired",
         openedAt: "2026-11-30T05:12:00.000Z",
       },
+      {
+        paymentAttemptId: "refund_preview_unanswered",
+        revision: 1,
+        amount: { amountMinor: 1080, currency: "JPY" },
+        providerPaymentReference: "pay_5b7a40c3d2",
+        reason: "refund_unanswered",
+        openedAt: "2026-11-29T02:40:00.000Z",
+      },
     ],
     disputes: [
       {

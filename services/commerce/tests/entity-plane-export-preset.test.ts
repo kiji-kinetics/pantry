@@ -214,7 +214,7 @@ function createFixture(): Readonly<{
   const authority = new CommerceAuthority({
     database,
     signer: SIGNER,
-    paymentGateway: new DeterministicPaymentGateway(),
+    paymentGateway: new DeterministicPaymentGateway(() => NOW),
     now: () => NOW,
     shippingGateway: createJapanShippingGateway(
       "entity-plane-export-preset-shipping-key",
@@ -232,6 +232,7 @@ function createFixture(): Readonly<{
     signer: SIGNER,
   });
   const api = new CommerceHttpApi({
+    now: () => NOW,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "entity-plane-export-preset-buyer-secret",

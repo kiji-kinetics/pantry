@@ -12,8 +12,7 @@
   },
   "dependencies": {
     "@kiji-kinetics/collaboration": "workspace:*",
-    "@kiji-kinetics/std": "workspace:*",
-    "yjs": "13.6.32"
+    "@kiji-kinetics/std": "workspace:*"
   },
   "devDependencies": {
     "tsrs": "0.18.0-ts7.1.0-dev.20260929"

@@ -460,6 +460,64 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   };
 }
 
+// Four more customers write in the same minute. One wake of the Connector
+// answers only some of them; the others get their answer from the next wakes,
+// each one time, and nobody writes again.
+it(
+  "answers five customers who write at the same time, each one time",
+  rushJourney,
+  120_000,
+);
+
+async function rushJourney({ task }: TestContext): Promise<void> {
+  const answered: string[] = [];
+  let modelCalls = 0;
+  network.use(
+    http.post("https://openrouter.ai/api/v1/chat/completions", () => {
+      modelCalls += 1;
+      return modelCalls % 2 === 1
+        ? openRouterToolCall(
+            "whatsapp_reply_propose",
+            { body: "We open at eight." },
+            `wa_rush_${String(modelCalls)}`,
+            openRouterUsage(20, 0, 5),
+          )
+        : openRouterText(
+            "Done",
+            `wa_rush_${String(modelCalls)}`,
+            openRouterUsage(20, 0, 5),
+          );
+    }),
+    http.post(
+      `https://graph.facebook.com/v23.0/${PHONE_NUMBER_ID}/messages`,
+      async ({ request }) => {
+        answered.push(String(record(await request.json()).to));
+        return HttpResponse.json({
+          messages: [{ id: `wamid.RUSH_${String(answered.length)}` }],
+        });
+      },
+    ),
+  );
+  const fixture = await customerWritesAgain({ maxActiveCases: 5 });
+  const others = ["1", "2", "3", "4"].map((last) => `8190000000${last}0`);
+  for (const customer of others)
+    await customerWrites(
+      fixture,
+      `wamid.RUSH_IN_${customer}`,
+      "When do you open?",
+      customer,
+    );
+  await runInDurableObject(fixture.connector, makeEveryTurnDue);
+  await runAlarmHandler(fixture.connector);
+  await expect
+    .poll(() => [...answered].sort(), { timeout: 60_000 })
+    .toEqual([CUSTOMER_ID, ...others].sort());
+
+  task.meta.inboxWhatsAppUnanswered = {
+    rush: { customers: others.length + 1, answers: answered.length },
+  };
+}
+
 // A release removes the model that the number's earlier turn ran on. The
 // customer's next message gets its answer from the current default model:
 // each agent turn runs in a Session of its own, on the Organisation's route
@@ -601,12 +659,13 @@ async function customerWrites(
   fixture: Fixture,
   providerMessageId: string,
   body: string,
+  customerWaId: string = CUSTOMER_ID,
 ): Promise<void> {
   const accepted = await fixture.connector.acceptWhatsAppEvent({
     identity: fixture.identity,
     event: {
       kind: "text_message",
-      customerWaId: CUSTOMER_ID,
+      customerWaId,
       providerMessageId,
       providerTimestamp: Date.now(),
       body,
@@ -621,7 +680,10 @@ async function customerWrites(
  * the agent's draft, and the customer sends a second message.
  */
 async function customerWritesAgain(
-  options: Readonly<{ dailyAgentTokenBudget?: number }> = {},
+  options: Readonly<{
+    dailyAgentTokenBudget?: number;
+    maxActiveCases?: number;
+  }> = {},
 ): Promise<Fixture> {
   const fixture = await installFixture({
     customerText: CUSTOMER_TEXT,
@@ -655,6 +717,13 @@ function makeTurnDue(
     "UPDATE connector_whatsapp_case SET debounce_due_at = ? WHERE case_id = ? AND debounce_due_at IS NOT NULL",
     Date.now() - 1,
     caseId,
+  );
+}
+
+function makeEveryTurnDue(_actor: unknown, state: DurableObjectState): void {
+  state.storage.sql.exec(
+    "UPDATE connector_whatsapp_case SET debounce_due_at = ? WHERE debounce_due_at IS NOT NULL",
+    Date.now() - 1,
   );
 }
 

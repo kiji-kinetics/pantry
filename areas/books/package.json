@@ -23,7 +23,6 @@
     "@kiji-kinetics/agent-tools": "workspace:*",
     "@kiji-kinetics/area-books-contract": "workspace:*",
     "@kiji-kinetics/area-brain-contract": "workspace:*",
-    "@kiji-kinetics/area-inbox-contract": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/collaboration": "workspace:*",
     "@kiji-kinetics/commerce-contracts": "workspace:*",

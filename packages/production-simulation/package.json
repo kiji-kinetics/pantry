@@ -74,7 +74,6 @@
   "dependencies": {
     "@kiji-kinetics/bakery-model": "workspace:*",
     "@kiji-kinetics/commerce-contracts": "workspace:*",
-    "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",

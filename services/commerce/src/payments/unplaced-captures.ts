@@ -3,13 +3,20 @@
 // the checkout had ended, or the capture or the placement was refused.
 // Commerce does not refund it by itself (decision 4). The capture is a staff
 // item until staff record what they did, through UNPLACED_CAPTURE_MACHINE.
-import {
-  commerceTransition,
-  type CommerceInvalidTransition,
-} from "@kiji-kinetics/commerce-contracts";
+//
+// A refund with no answer for a day is a staff item in the same list. Its id
+// is the refund attempt's and its reason is UNANSWERED_REFUND_REASON. Its
+// payment has an order, so it is no money that the shop owes: the shop day
+// and the buyer's checkout do not read it.
+import type {
+  CommerceMutationErrorV1,
+  CommerceMutationResultV1,
+} from "@kiji-kinetics/commerce-client";
+import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 import {
   parseResolveCommerceUnplacedCaptureV1,
   parseCommerceUnplacedCaptureV1,
+  UNANSWERED_REFUND_REASON,
   type CommerceUnplacedCaptureV1,
   type CommerceUnplacedCapturesV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
@@ -18,6 +25,8 @@ import type { CommerceDatabase } from "../database.ts";
 import { textKeyRange, type InstantWindow } from "../instant-window.ts";
 
 const LIST_LIMIT = 200;
+
+const IS_UNANSWERED_REFUND = `json_extract(capture_json, '$.reason') = '${UNANSWERED_REFUND_REASON}'`;
 
 type OpenedUnplacedCapture = Omit<
   CommerceUnplacedCaptureV1,
@@ -62,6 +71,38 @@ export function openUnplacedCapture(
   return stored;
 }
 
+/** Leaves a refund with no answer to staff, once for each refund attempt. */
+export function openUnansweredRefund(
+  database: CommerceDatabase,
+  merchantId: string,
+  {
+    refundAttemptId,
+    ...refund
+  }: Omit<OpenedUnplacedCapture, "paymentAttemptId" | "reason"> &
+    Readonly<{ refundAttemptId: string }>,
+): void {
+  openUnplacedCapture(database, merchantId, {
+    ...refund,
+    paymentAttemptId: refundAttemptId,
+    reason: UNANSWERED_REFUND_REASON,
+  });
+}
+
+/** The provider answered the refund before staff did: nothing is left to do. */
+export function closeUnansweredRefund(
+  database: CommerceDatabase,
+  merchantId: string,
+  refundAttemptId: string,
+): void {
+  database
+    .prepare(
+      `DELETE FROM checkout_capture_unplaced
+       WHERE merchant_id = ? AND payment_attempt_id = ?
+         AND lifecycle_state = 'capture_unplaced' AND ${IS_UNANSWERED_REFUND}`,
+    )
+    .run(merchantId, refundAttemptId);
+}
+
 export function readUnplacedCapture(
   database: CommerceDatabase,
   merchantId: string,
@@ -87,7 +128,8 @@ export function checkoutHasUnplacedCapture(
       .prepare(
         `SELECT 1 AS found FROM checkout_capture_unplaced
          WHERE merchant_id = ? AND checkout_id = ?
-           AND lifecycle_state = 'capture_unplaced'`,
+           AND lifecycle_state = 'capture_unplaced'
+           AND NOT ${IS_UNANSWERED_REFUND}`,
       )
       .get(merchantId, checkoutId) !== undefined
   );
@@ -130,9 +172,11 @@ export function listUnplacedCapturesChangedIn(
       `SELECT payment_attempt_id AS id, capture_json AS captureJson
        FROM checkout_capture_unplaced
        WHERE merchant_id = ? AND opened_at >= ? AND opened_at < ?
+         AND NOT ${IS_UNANSWERED_REFUND}
        UNION
        SELECT payment_attempt_id, capture_json FROM checkout_capture_unplaced
        WHERE merchant_id = ? AND lifecycle_state = 'resolved'
+         AND NOT ${IS_UNANSWERED_REFUND}
          AND json_extract(capture_json, '$.lifecycle.resolvedAt') >= ?
          AND json_extract(capture_json, '$.lifecycle.resolvedAt') < ?
        ORDER BY id`,
@@ -155,21 +199,23 @@ export type UnplacedCaptureResolution =
   | Readonly<{ kind: "stale"; capture: CommerceUnplacedCaptureV1 }>
   | Readonly<{
       kind: "refused";
-      refusal: CommerceInvalidTransition<"unplaced_capture">;
+      refusal: CommerceMutationErrorV1;
     }>;
 
 /**
  * Staff record what they did: a refund on the provider, or an order made by
  * hand. The write holds the state and the revision that it read, so two
- * staff who resolve the same capture at once cannot both succeed.
+ * staff who resolve the same capture at once cannot both succeed. For a
+ * refund with no answer, `recordRefund` ends the refund attempt first.
  */
-export function resolveUnplacedCapture(
+export async function resolveUnplacedCapture(
   database: CommerceDatabase,
   merchantId: string,
   paymentAttemptId: string,
   body: unknown,
   resolvedAt: string,
-): UnplacedCaptureResolution {
+  recordRefund: (refundAttemptId: string) => Promise<CommerceMutationResultV1>,
+): Promise<UnplacedCaptureResolution> {
   const command = parseResolveCommerceUnplacedCaptureV1(body);
   if (!command.ok)
     return { kind: "invalid", message: "The resolution is not valid" };
@@ -183,6 +229,16 @@ export function resolveUnplacedCapture(
     "resolve",
   );
   if (!move.allowed) return { kind: "refused", refusal: move.refusal };
+  if (capture.reason === UNANSWERED_REFUND_REASON) {
+    if (command.value.resolution !== "refunded")
+      return {
+        kind: "invalid",
+        message: "A refund with no answer is resolved as refunded",
+      };
+    const recorded = await recordRefund(paymentAttemptId);
+    if (recorded.outcome === "rejected")
+      return { kind: "refused", refusal: recorded.error };
+  }
   const resolved = parseCommerceUnplacedCaptureV1({
     ...capture,
     revision: capture.revision + 1,

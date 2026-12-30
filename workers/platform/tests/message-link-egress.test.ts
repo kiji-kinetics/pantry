@@ -347,7 +347,11 @@ function egressFor(
   namespace: MessageLinkFetchNamespace,
   dohFetcher: Parameters<typeof createWorkerMessageLinkEgress>[2],
 ): MessageLinkEgress {
-  return createWorkerMessageLinkEgress(namespace, placement(), dohFetcher);
+  return createWorkerMessageLinkEgress(
+    { MESSAGE_LINK_FETCH: namespace },
+    placement(),
+    dohFetcher,
+  );
 }
 
 function placement(): OrganisationPlacement {

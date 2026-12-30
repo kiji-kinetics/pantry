@@ -134,7 +134,7 @@ revision. These lints guard the repository:
 | `lint:runtime-boundary` | A crossing between the commerce engine and the Platform, and a Platform route import from actor, Slack or chat code                         |
 | `lint:file-size`        | A new source file over 3,000 lines, or growth of a listed file                                                                              |
 | `lint:clones`           | A new copy of product code, or more copied lines in a file pair (jscpd)                                                                     |
-| `lint:unused`           | A new unused file or export (knip)                                                                                                          |
+| `lint:unused`           | A new unused file, export or `package.json` dependency (knip)                                                                               |
 | `lint:entry-exports`    | More exports of a package entry file that no file imports (`scripts/entry-exports-ratchet.json` holds a count for each package)             |
 | `lint:doc-links`        | A relative Markdown link to a file that does not exist, unless the ratchet lists its page and target. A second copy of a listed link passes |
 | `lint:plan-numbers`     | A plan or refactor number in source code that the table "Old plan numbers" of `docs/specs/README.md` lacks                                  |
@@ -224,6 +224,49 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 - In VS Code, install the ESLint and Prettier extensions. Select Prettier as the
   formatter, and turn on format on save and `source.fixAll.eslint` on save.
 
+### Dependencies and explicit limits
+
+These rules apply to new and changed code. They take the parts of
+[TigerStyle](https://tigerstyle.dev/) that fit this repository.
+
+- **Limits.** Each loop, queue, retry, batch and fan-out has an explicit limit with a
+  named constant. An alarm that arms itself has an end. A loop over pages also stops when
+  the cursor does not advance.
+  Work over the limit continues in the next alarm, cron run or queue message. For
+  parallel calls over a list, use `mapInGroups` of `@kiji-kinetics/std`.
+- **Recursion.** Recursion has a depth limit, or a loop replaces it.
+- **Assertions.** Check arguments and invariants at a boundary, the valid case and the
+  invalid case. A domain function returns a `Result`. Code throws only for a programmer
+  error.
+- **Interfaces.** Keep an interface small. Pass time and randomness in. Do not read them
+  inside a domain function.
+- **Names.** Use no abbreviation. Put the unit and the qualifier last, as in
+  `connection_delay_ms_max`, where the convention of the language allows it.
+- **Dependencies.** Add no dependency if short own code does the job. For each new one,
+  write the reason and the count of new packages in the commit message. Do not write own
+  cryptography, TLS or parsers of untrusted formats.
+- **Rust.** Use a fixed-width integer type for a value that a file, a wire or a protocol
+  holds.
+
+Three TigerStyle rules do not apply to TypeScript on Workers:
+
+- Static allocation at startup: the runtime owns the memory and can stop an isolate.
+- A zero-copy data plane: the platform APIs copy values between isolates and storage.
+- Fixed-width integers: a JavaScript number has one type. Check the range at the boundary.
+
+`pnpm-workspace.yaml` holds the install guards:
+
+| Setting                   | What it stops                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `minimumReleaseAge: 4320` | A new resolution takes no version that is less than three days old               |
+| `allowBuilds`             | Only `esbuild` and `workerd` run an install script                               |
+| `strictDepBuilds`         | An install fails when a package that `allowBuilds` does not name wants a script  |
+| `blockExoticSubdeps`      | A package below a direct dependency comes from no git repository or tarball link |
+| `saveExact`               | `pnpm add` writes an exact version, not a range                                  |
+
+CI installs with `--frozen-lockfile`. CI and the gateway release build with
+`cargo build --locked`, so a build does not change a lock file.
+
 ### One definition for each concern
 
 | Concern                   | The one place                                                                                                                                                                                                                                                                                                                             |
@@ -247,7 +290,7 @@ and no agent tool. Its contracts are these files:
 | `scripts/layers.json`                                                       | `covers`, `layers`, `foundationOrder`, `packages`, `contracts`, `mixed`, `placement`, `tables`, `rules`, `files` |
 | `scripts/layers-ratchet.json`, `scripts/layer-debts-ratchet.json`           | The known crossings and debt counts, each with its reason and fix                                                |
 | `scripts/file-size-ratchet.json`, `scripts/doc-links-ratchet.json`          | Each file over the limit with its lines, and each known broken link                                              |
-| `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files and exports                                             |
+| `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files, exports and dependencies                               |
 | `scripts/portal-fetch-ratchet.json`, `scripts/portal-requests-ratchet.json` | The count of direct calls in each Portal file                                                                    |
 | `scripts/operations-ratchet.json`                                           | The count of changes that are not an operation yet, in each file                                                 |
 | `.jscpd.json`, `knip.json`, `scripts/lib/source-roots.mjs`                  | The scan settings, the entry files and `SOURCE_ROOTS`                                                            |

@@ -47,7 +47,10 @@ import {
   listUnresolvedSupplierPayouts,
 } from "@kiji-kinetics/area-commerce/server/data/supplier-payout-store";
 import { supplierPayoutLabel } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-access";
-import { reconcileCommerceOutbox } from "@kiji-kinetics/area-commerce/server/outbox-worker";
+import {
+  reconcileCommerceOutbox,
+  sweepCommerceOutboxes,
+} from "@kiji-kinetics/area-commerce/server/outbox-worker";
 import { parseCommerceEntityPlaneEffect } from "@kiji-kinetics/area-commerce/server/entity-plane/proposals";
 import { commerceGrantSelection } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-selection";
 import { COMMERCE_ACCESS_TARGETS } from "@kiji-kinetics/area-commerce/server/entity-plane/access-targets";
@@ -380,6 +383,7 @@ slackDmSelection.register({
 
 commerceDeliveryIntake.register({
   reconcileCommerceOutbox: (input) => reconcileCommerceOutbox(input),
+  sweepCommerceOutboxes: (input) => sweepCommerceOutboxes(input),
 });
 
 commerceGrantSelection.register(COMMERCE_GRANT_SELECTION);

@@ -1,3 +1,4 @@
+import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { fetchWithOrganisationPlacement } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type {
@@ -17,7 +18,6 @@ import {
   listGoogleDriveChanges,
   readGoogleDriveFileMetadata,
   readGoogleDriveStartPageToken,
-  type GoogleDriveChange,
   type GoogleDriveFileMetadata,
   type GoogleDriveProtocolError,
 } from "../../provider-adapters/google-drive";
@@ -59,6 +59,7 @@ const FILE_RECONCILIATION_INTERVAL_MS = 60 * 60 * 1_000;
 const FILE_RECONCILIATION_LEASE_MS = 2 * 60 * 1_000;
 const FILE_RECONCILIATION_BATCH = 50;
 const FILE_OUTBOX_DELIVERY_BATCH = 100;
+const DRIVE_CHANGE_PAGES_PER_RUN = 20;
 
 type ReconciledFile = Readonly<{
   readonly provider: FileContextProvider;
@@ -120,7 +121,7 @@ export async function runFileContextReconciliation(
         !(await execution.value.isActive())
       )
         continue;
-      await env.EVENT_Q.send(entry.command);
+      await sendTraced(env, env.EVENT_Q, entry.command);
       await markFileProjectionOutboxDelivered({
         scope: execution.value,
         outboxId: entry.outboxId,
@@ -343,28 +344,16 @@ async function observeGoogleDriveFile(
   previousCursor: ProviderFileCursor | null,
   fetcher: typeof fetch,
 ): Promise<Result<ProviderReconciliation, ReconciliationError>> {
-  let pageToken: string;
-  if (previousCursor?.kind === "gdrive") {
-    const change = await readGoogleDriveFileChange(
-      scope.providerFileId,
-      access,
-      previousCursor.pageToken,
-      fetcher,
-    );
-    if (!change.ok) return change;
-    if (change.value.kind === "unavailable") return change;
-    pageToken =
-      change.value.cursor.kind === "gdrive"
-        ? change.value.cursor.pageToken
-        : previousCursor.pageToken;
-  } else {
-    const start = await readGoogleDriveStartPageToken({
-      accessToken: access.accessToken,
-      fetcher,
-    });
-    if (!start.ok) return googleDriveFailure(start.error);
-    pageToken = start.value;
-  }
+  const advanced =
+    previousCursor?.kind === "gdrive"
+      ? await advanceGoogleDriveCursor(
+          access,
+          previousCursor.pageToken,
+          fetcher,
+        )
+      : await readFreshGoogleDriveCursor(access, fetcher);
+  if (!advanced.ok) return advanced;
+  const pageToken = advanced.value;
   const metadata = await readGoogleDriveFileMetadata({
     accessToken: access.accessToken,
     providerFileId: scope.providerFileId,
@@ -392,15 +381,13 @@ async function observeGoogleDriveFile(
   };
 }
 
-async function readGoogleDriveFileChange(
-  providerFileId: string,
+async function advanceGoogleDriveCursor(
   access: FileProviderAccess,
   initialPageToken: string,
   fetcher: typeof fetch,
-): Promise<Result<ProviderReconciliation, ReconciliationError>> {
+): Promise<Result<string, ReconciliationError>> {
   let pageToken = initialPageToken;
-  let relevantChange = false;
-  while (true) {
+  for (let read = 0; read < DRIVE_CHANGE_PAGES_PER_RUN; read += 1) {
     const page = await listGoogleDriveChanges({
       accessToken: access.accessToken,
       pageToken,
@@ -410,53 +397,31 @@ async function readGoogleDriveFileChange(
       if (
         page.error.code === "gdrive_http_rejected" &&
         page.error.status === 410
-      ) {
-        const reset = await readGoogleDriveStartPageToken({
-          accessToken: access.accessToken,
-          fetcher,
-        });
-        if (!reset.ok) return googleDriveFailure(reset.error);
-        return {
-          ok: true,
-          value: {
-            kind: "snapshot",
-            cursor: { kind: "gdrive", pageToken: reset.value },
-            files: [],
-          },
-        };
-      }
+      )
+        return readFreshGoogleDriveCursor(access, fetcher);
       return googleDriveFailure(page.error);
     }
-    relevantChange ||= page.value.changes.some(
-      changeMatchesFile.bind(null, providerFileId),
-    );
-    if (page.value.nextPageToken !== null) {
-      pageToken = page.value.nextPageToken;
-      continue;
-    }
-    if (page.value.newStartPageToken === null) {
-      return failure("gdrive_change_cursor_missing", false);
-    }
-    const cursor = {
-      kind: "gdrive" as const,
-      pageToken: page.value.newStartPageToken,
-    };
-    return {
-      ok: true,
-      value: relevantChange
-        ? { kind: "snapshot", cursor, files: [] }
-        : { kind: "unchanged", cursor },
-    };
+    const { nextPageToken, newStartPageToken } = page.value;
+    if (nextPageToken === null)
+      return newStartPageToken === null
+        ? failure("gdrive_change_cursor_missing", false)
+        : { ok: true, value: newStartPageToken };
+    if (nextPageToken === pageToken)
+      return failure("gdrive_change_cursor_not_advanced", false);
+    pageToken = nextPageToken;
   }
+  return { ok: true, value: pageToken };
 }
 
-function changeMatchesFile(
-  providerFileId: string,
-  change: GoogleDriveChange,
-): boolean {
-  return change.kind === "removed"
-    ? change.providerFileId === providerFileId
-    : change.file.providerFileId === providerFileId;
+async function readFreshGoogleDriveCursor(
+  access: FileProviderAccess,
+  fetcher: typeof fetch,
+): Promise<Result<string, ReconciliationError>> {
+  const start = await readGoogleDriveStartPageToken({
+    accessToken: access.accessToken,
+    fetcher,
+  });
+  return start.ok ? start : googleDriveFailure(start.error);
 }
 
 function createAdmission(

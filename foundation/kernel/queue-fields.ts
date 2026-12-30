@@ -74,20 +74,22 @@ export function readIntegrationAccountId(
       };
 }
 
-/** The fields that each queue message of one Organisation starts with. */
-type OrganisationQueueEnvelope = Readonly<{
+type QueueEnvelope = Readonly<{
   requestId: RequestId;
   receivedAt: number;
-  organisationId: OrganisationId;
 }>;
+
+/** The fields that each queue message of one Organisation starts with. */
+type OrganisationQueueEnvelope = QueueEnvelope &
+  Readonly<{ organisationId: OrganisationId }>;
 
 /** An Organisation envelope that also names one integration account. */
 type AccountQueueEnvelope = OrganisationQueueEnvelope &
   Readonly<{ integrationAccountId: IntegrationAccountId }>;
 
-export function readOrganisationQueueEnvelope(
+export function readQueueEnvelope(
   body: JsonObject,
-): Result<OrganisationQueueEnvelope, IngressQueueMessageError> {
+): Result<QueueEnvelope, IngressQueueMessageError> {
   const requestId = readRequestId(body);
   if (!requestId.ok) return requestId;
   const receivedAt = readRequiredNumber(body, "receivedAt");
@@ -98,15 +100,22 @@ export function readOrganisationQueueEnvelope(
   ) {
     return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
   }
+  return {
+    ok: true,
+    value: { requestId: requestId.value, receivedAt: receivedAt.value },
+  };
+}
+
+export function readOrganisationQueueEnvelope(
+  body: JsonObject,
+): Result<OrganisationQueueEnvelope, IngressQueueMessageError> {
+  const envelope = readQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
   const organisationId = readOrganisationId(body);
   if (!organisationId.ok) return organisationId;
   return {
     ok: true,
-    value: {
-      requestId: requestId.value,
-      receivedAt: receivedAt.value,
-      organisationId: organisationId.value,
-    },
+    value: { ...envelope.value, organisationId: organisationId.value },
   };
 }
 

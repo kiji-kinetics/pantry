@@ -32,6 +32,7 @@ import { handleServiceRoute } from "./http/routes/service.ts";
 
 type CommerceHttpApiOptions = Readonly<{
   authority: CommerceAuthority;
+  now: () => string;
   buyerSessions: BuyerSessionAuthority;
   addressValidations?: ShippingAddressValidationService;
   /** The postal codes of Japan; without them no code is known. */
@@ -64,6 +65,7 @@ type CommerceHttpApiOptions = Readonly<{
 
 export class CommerceHttpApi {
   readonly #authority: CommerceAuthority;
+  readonly #now: () => string;
   readonly #buyerSessions: BuyerSessionAuthority;
   readonly #addressValidations: ShippingAddressValidationService | undefined;
   readonly #serviceToken: string;
@@ -83,6 +85,7 @@ export class CommerceHttpApi {
 
   constructor(options: CommerceHttpApiOptions) {
     this.#authority = options.authority;
+    this.#now = options.now;
     this.#buyerSessions = options.buyerSessions;
     this.#addressValidations = options.addressValidations;
     this.#serviceToken = requireToken(options.serviceToken);
@@ -206,7 +209,7 @@ export class CommerceHttpApi {
           pass.name,
           error instanceof Error ? error.message : String(error),
         );
-        next.push(new Date(Date.now() + 60_000).toISOString());
+        next.push(new Date(Date.parse(this.#now()) + 60_000).toISOString());
       }
     }
     return next.sort()[0] ?? null;

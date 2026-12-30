@@ -576,26 +576,47 @@ export async function listInstalledAgentNames(
   );
 }
 
+type AgentOperationsRow = RawArea &
+  RawResponsibilityScope &
+  RawDefinition &
+  RawInstallation &
+  RawAssignment &
+  RawSkill &
+  RawBinding &
+  RawCueBinding &
+  RawScheduleBinding &
+  RawGovernance &
+  RawConfigurationProposal;
+
 export async function readAgentOperations(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
 ): Promise<AgentOperationsSnapshot> {
-  const areas = (
-    await db
-      .prepare(
-        `SELECT area_id AS areaId, organisation_id AS organisationId,
+  const [
+    areaRows = [],
+    responsibilityScopeRows = [],
+    definitionRows = [],
+    installationRows = [],
+    assignmentRows = [],
+    skillRows = [],
+    bindingRows = [],
+    cueBindingRows = [],
+    scheduleBindingRows = [],
+    governanceRows = [],
+    configurationProposalRows = [],
+  ] = (
+    await db.batch<AgentOperationsRow>([
+      db
+        .prepare(
+          `SELECT area_id AS areaId, organisation_id AS organisationId,
             name, purpose, lifecycle, 1 AS revision, created_at AS createdAt,
             updated_at AS updatedAt
      FROM operational_area WHERE organisation_id = ? ORDER BY name, area_id`,
-      )
-      .bind(organisationId)
-      .all<RawArea>()
-  ).results.map(parseAreaRow);
-
-  const responsibilityScopes = (
-    await db
-      .prepare(
-        `SELECT scope_id AS scopeId, organisation_id AS organisationId, area_id AS areaId,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT scope_id AS scopeId, organisation_id AS organisationId, area_id AS areaId,
             scope_kind AS scopeKind, entity_type_origin AS entityTypeOrigin,
             entity_type_id AS entityTypeId, commerce_list_id AS commerceListId,
             relationship_json AS relationshipJson, list_entry_json AS listEntryJson,
@@ -604,15 +625,11 @@ export async function readAgentOperations(
             published_at AS publishedAt
      FROM agent_responsibility_scope
      WHERE organisation_id = ? ORDER BY area_id, scope_id`,
-      )
-      .bind(organisationId)
-      .all<RawResponsibilityScope>()
-  ).results.map(parseResponsibilityScopeRow);
-
-  const definitions = (
-    await db
-      .prepare(
-        `SELECT d.agent_definition_id AS agentDefinitionId, d.organisation_id AS organisationId,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT d.agent_definition_id AS agentDefinitionId, d.organisation_id AS organisationId,
             d.display_name AS displayName, d.role, d.purpose, d.lifecycle,
             d.current_revision AS currentRevision, r.instructions,
             r.requested_capabilities_json AS requestedCapabilities,
@@ -623,36 +640,94 @@ export async function readAgentOperations(
        ON r.agent_definition_id = d.agent_definition_id
       AND r.revision = d.current_revision
      WHERE d.organisation_id = ? ORDER BY d.display_name, d.agent_definition_id`,
-      )
-      .bind(organisationId)
-      .all<RawDefinition>()
-  ).results.map(parseDefinitionRow);
-
-  const installationRows = (
-    await db
-      .prepare(
-        `SELECT installation_id AS installationId, organisation_id AS organisationId,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT installation_id AS installationId, organisation_id AS organisationId,
             agent_definition_id AS agentDefinitionId, definition_revision AS definitionRevision,
             policy_revision AS policyRevision, granted_capabilities_json AS grantedCapabilities,
             lifecycle, created_at AS createdAt, updated_at AS updatedAt
      FROM agent_installation WHERE organisation_id = ? ORDER BY installation_id`,
-      )
-      .bind(organisationId)
-      .all<RawInstallation>()
-  ).results;
-  const assignmentRows = (
-    await db
-      .prepare(
-        `SELECT i.installation_id AS installationId, i.area_id AS areaId,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT i.installation_id AS installationId, i.area_id AS areaId,
             i.responsibility, i.scope_ids_json AS scopeIds,
             i.assigned_at AS assignedAt
      FROM agent_area_assignment i
      JOIN agent_installation a ON a.installation_id = i.installation_id
      WHERE a.organisation_id = ? ORDER BY i.installation_id, i.area_id`,
-      )
-      .bind(organisationId)
-      .all<RawAssignment>()
-  ).results;
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT p.skill_id AS skillId, p.organisation_id AS organisationId, p.title,
+            p.sensitivity, p.lifecycle, p.current_revision AS currentRevision,
+            p.created_at AS createdAt, p.updated_at AS updatedAt,
+            r.markdown_body AS markdownBody, r.content_digest AS contentDigest,
+            r.authored_by_user_id AS authoredBy, r.created_at AS revisionCreatedAt
+     FROM skill p
+     JOIN skill_revision r
+       ON r.skill_id = p.skill_id AND r.revision = p.current_revision
+     WHERE p.organisation_id = ? ORDER BY p.title, p.skill_id`,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT binding_id AS bindingId, organisation_id AS organisationId, target_kind AS targetKind,
+            target_id AS targetId, skill_id AS skillId,
+            skill_revision AS skillRevision, created_at AS createdAt
+     FROM skill_binding WHERE organisation_id = ? ORDER BY binding_id`,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT binding_id AS bindingId, organisation_id AS organisationId, area_id AS areaId,
+            scope_ids_json AS scopeIds,
+            installation_id AS installationId, cue_source AS cueSource,
+            cue_event_type AS cueEventType, enabled,
+            instruction_body AS instructionBody, revision,
+            created_at AS createdAt, updated_at AS updatedAt
+     FROM cue_binding WHERE organisation_id = ? ORDER BY cue_source, cue_event_type`,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT ${SCHEDULE_BINDING_COLUMNS}
+     FROM schedule_binding WHERE organisation_id = ?
+     ORDER BY installation_id, cadence, schedule_time_key`,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT installation_id AS installationId, organisation_id AS organisationId,
+            max_session_budget_tokens AS maxSessionBudgetTokens, revision,
+            updated_at AS updatedAt
+     FROM agent_installation_governance WHERE organisation_id = ? ORDER BY installation_id`,
+        )
+        .bind(organisationId),
+      db
+        .prepare(
+          `SELECT proposal_id AS proposalId, organisation_id AS organisationId,
+            installation_id AS installationId, target_kind AS targetKind,
+            target_id AS targetId, expected_revision AS expectedRevision,
+            proposed_body AS proposedBody, rationale, status,
+            created_at AS createdAt, decided_at AS decidedAt,
+            published_revision AS publishedRevision
+     FROM agent_configuration_proposal WHERE organisation_id = ?
+     ORDER BY created_at DESC, proposal_id`,
+        )
+        .bind(organisationId),
+    ])
+  ).map((result) => result.results);
+
+  const areas = areaRows.map(parseAreaRow);
+  const responsibilityScopes = responsibilityScopeRows.map(
+    parseResponsibilityScopeRow,
+  );
+  const definitions = definitionRows.map(parseDefinitionRow);
   const assignments = new Map<string, RawAssignment[]>();
   for (const row of assignmentRows) {
     const installationId = text(row.installationId);
@@ -664,89 +739,14 @@ export async function readAgentOperations(
     const installationId = text(row.installationId);
     return parseInstallationRow(row, assignments.get(installationId) ?? []);
   });
-
-  const skills = (
-    await db
-      .prepare(
-        `SELECT p.skill_id AS skillId, p.organisation_id AS organisationId, p.title,
-            p.sensitivity, p.lifecycle, p.current_revision AS currentRevision,
-            p.created_at AS createdAt, p.updated_at AS updatedAt,
-            r.markdown_body AS markdownBody, r.content_digest AS contentDigest,
-            r.authored_by_user_id AS authoredBy, r.created_at AS revisionCreatedAt
-     FROM skill p
-     JOIN skill_revision r
-       ON r.skill_id = p.skill_id AND r.revision = p.current_revision
-     WHERE p.organisation_id = ? ORDER BY p.title, p.skill_id`,
-      )
-      .bind(organisationId)
-      .all<RawSkill>()
-  ).results.map(parseSkillRow);
-
-  const bindings = (
-    await db
-      .prepare(
-        `SELECT binding_id AS bindingId, organisation_id AS organisationId, target_kind AS targetKind,
-            target_id AS targetId, skill_id AS skillId,
-            skill_revision AS skillRevision, created_at AS createdAt
-     FROM skill_binding WHERE organisation_id = ? ORDER BY binding_id`,
-      )
-      .bind(organisationId)
-      .all<RawBinding>()
-  ).results.map(parseBindingRow);
-
-  const cueBindings = (
-    await db
-      .prepare(
-        `SELECT binding_id AS bindingId, organisation_id AS organisationId, area_id AS areaId,
-            scope_ids_json AS scopeIds,
-            installation_id AS installationId, cue_source AS cueSource,
-            cue_event_type AS cueEventType, enabled,
-            instruction_body AS instructionBody, revision,
-            created_at AS createdAt, updated_at AS updatedAt
-     FROM cue_binding WHERE organisation_id = ? ORDER BY cue_source, cue_event_type`,
-      )
-      .bind(organisationId)
-      .all<RawCueBinding>()
-  ).results.map(parseCueBindingRow);
-
-  const scheduleBindings = (
-    await db
-      .prepare(
-        `SELECT ${SCHEDULE_BINDING_COLUMNS}
-     FROM schedule_binding WHERE organisation_id = ?
-     ORDER BY installation_id, cadence, schedule_time_key`,
-      )
-      .bind(organisationId)
-      .all<RawScheduleBinding>()
-  ).results.map(parseScheduleBindingRow);
-
-  const governance = (
-    await db
-      .prepare(
-        `SELECT installation_id AS installationId, organisation_id AS organisationId,
-            max_session_budget_tokens AS maxSessionBudgetTokens, revision,
-            updated_at AS updatedAt
-     FROM agent_installation_governance WHERE organisation_id = ? ORDER BY installation_id`,
-      )
-      .bind(organisationId)
-      .all<RawGovernance>()
-  ).results.map(parseGovernanceRow);
-
-  const configurationProposals = (
-    await db
-      .prepare(
-        `SELECT proposal_id AS proposalId, organisation_id AS organisationId,
-            installation_id AS installationId, target_kind AS targetKind,
-            target_id AS targetId, expected_revision AS expectedRevision,
-            proposed_body AS proposedBody, rationale, status,
-            created_at AS createdAt, decided_at AS decidedAt,
-            published_revision AS publishedRevision
-     FROM agent_configuration_proposal WHERE organisation_id = ?
-     ORDER BY created_at DESC, proposal_id`,
-      )
-      .bind(organisationId)
-      .all<RawConfigurationProposal>()
-  ).results.map(parseConfigurationProposalRow);
+  const skills = skillRows.map(parseSkillRow);
+  const bindings = bindingRows.map(parseBindingRow);
+  const cueBindings = cueBindingRows.map(parseCueBindingRow);
+  const scheduleBindings = scheduleBindingRows.map(parseScheduleBindingRow);
+  const governance = governanceRows.map(parseGovernanceRow);
+  const configurationProposals = configurationProposalRows.map(
+    parseConfigurationProposalRow,
+  );
 
   return {
     areas,

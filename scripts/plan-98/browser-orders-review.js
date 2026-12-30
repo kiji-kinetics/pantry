@@ -33,21 +33,22 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
 
-    // 1. Orders opens on its list; "Needs review" shows the two items.
+    // 1. Orders opens on its list; "Needs review" shows the three items.
     await page.goto(`${ORIGIN}/orders-review-preview.html?view=review`);
     await page.getByRole("button", { name: "Needs review" }).click();
     await page.getByText("Paid after the checkout ended").waitFor();
     const text = await page.evaluate(() => document.body.innerText);
     check(
       text.includes("Provider payment pay_8f2c1d9e0a") &&
+        text.includes("Refund with no answer for a day") &&
         text.includes("Buyer disputes a payment"),
-      `${size}: the review list shows the late voucher and the dispute`,
+      `${size}: the review list shows the late voucher, the refund with no answer and the dispute`,
     );
     await noSideScroll(`${size} review list`);
     await shot(`orders-review-${size}`);
 
     // 2. An owner resolves the payment: the dialog sends it for approval.
-    await page.getByRole("button", { name: "Resolve" }).click();
+    await page.getByRole("button", { name: "Resolve" }).first().click();
     const dialog = page.getByRole("dialog", {
       name: "Resolve a payment with no order",
     });
@@ -65,7 +66,28 @@ async (page) => {
       `${size}: the resolution names the capture, its revision and the outcome`,
     );
 
-    // 3. An operator sees the list with no action.
+    // 3. A refund with no answer has its own words and one outcome.
+    await page.getByRole("button", { name: "Resolve" }).nth(1).click();
+    const refund = page.getByRole("dialog", {
+      name: "Record a refund with no answer",
+    });
+    await refund.waitFor();
+    check(
+      (await refund.getByText("What staff did").count()) === 0,
+      `${size}: a refund with no answer has no choice of outcome`,
+    );
+    await noSideScroll(`${size} refund dialog`);
+    await shot(`orders-review-refund-${size}`);
+    await refund.getByRole("button", { name: "Send for approval" }).click();
+    await refund.waitFor({ state: "hidden" });
+    const ended = (await posts()).at(-1);
+    check(
+      ended.paymentAttemptId === "refund_preview_unanswered" &&
+        ended.resolution === "refunded",
+      `${size}: the record names the refund and its outcome`,
+    );
+
+    // 4. An operator sees the list with no action.
     await page.goto(
       `${ORIGIN}/orders-review-preview.html?view=review&role=operator`,
     );
@@ -77,7 +99,7 @@ async (page) => {
     );
     await shot(`orders-review-operator-${size}`);
 
-    // 4. The order's Payment section: konbini, the refund so far, and the
+    // 5. The order's Payment section: konbini, the refund so far, and the
     //    KOMOJU refund that staff recorded. The record dialog sends it.
     await page.goto(`${ORIGIN}/orders-review-preview.html?view=order`);
     await page.getByText("Paid with").waitFor();

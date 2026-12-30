@@ -44,11 +44,17 @@ type OutboxOrganisationActor = PlacedActorRpc &
   Pick<OrganisationMenuBoardRpc, "signalMenuScreens">;
 import {
   createCommerceOutboxReconcileQueueMessage,
+  createCommerceOutboxSweepQueueMessage,
   type CommerceOutboxReconcileQueueMessage,
+  type CommerceOutboxSweepQueueMessage,
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { createBooksDayCloseQueueMessage } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  sendTraced,
+  traceWarn,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
 import {
   parseOrganisationId,
   parseIntegrationAccountId,
@@ -75,6 +81,7 @@ import { CUE_CLAIM_ABANDONED_AFTER_MS } from "@kiji-kinetics/agent/actors/cue-de
  * settles the cue, and the queue's own retries are not doubled.
  */
 const COMMERCE_CUE_RESEND_AFTER_MS = CUE_CLAIM_ABANDONED_AFTER_MS + 5 * 60_000;
+const SHOPS_PER_SWEEP = 50;
 
 export async function runScheduledCommerceOutboxReconciliation(
   env: Env,
@@ -82,25 +89,38 @@ export async function runScheduledCommerceOutboxReconciliation(
 ): Promise<readonly CommerceOutboxReconcileResult[]> {
   const results: CommerceOutboxReconcileResult[] = [];
   // A binding is stored with its Organisation, so every regional database is read.
-  for (const database of configuredOrganisationDatabases(env))
-    await reconcileCommerceBindings(env, database, now, results);
+  for (const databasePosition of configuredOrganisationDatabases(env).keys())
+    results.push(
+      ...(await sweepCommerceOutboxes({
+        env,
+        message: createCommerceOutboxSweepQueueMessage({
+          requestId: newRequestId(),
+          receivedAt: now,
+          databasePosition,
+          afterBindingId: null,
+        }),
+      })),
+    );
   return results;
 }
 
-async function reconcileCommerceBindings(
-  env: Env,
-  database: OrganisationDatabase,
-  now: number,
-  results: CommerceOutboxReconcileResult[],
-): Promise<void> {
-  const session = database.withSession("first-primary");
-  let after = "";
-  for (;;) {
-    const rows = await session
-      .prepare(
-        // A Pantry commerce binding names an account identity that has no account row.
-        // Where a row exists, it must be active.
-        `SELECT b.binding_id AS bindingId, b.organisation_id AS organisationId,
+export async function sweepCommerceOutboxes({
+  env,
+  message: sweep,
+}: Readonly<{
+  env: Env;
+  message: CommerceOutboxSweepQueueMessage;
+}>): Promise<readonly CommerceOutboxReconcileResult[]> {
+  const database = configuredOrganisationDatabases(env)[sweep.databasePosition];
+  if (database === undefined) return [];
+  const now = sweep.receivedAt;
+  const results: CommerceOutboxReconcileResult[] = [];
+  const rows = await database
+    .withSession("first-primary")
+    .prepare(
+      // A Pantry commerce binding names an account identity that has no account row.
+      // Where a row exists, it must be active.
+      `SELECT b.binding_id AS bindingId, b.organisation_id AS organisationId,
                 b.integration_account_id AS integrationAccountId
          FROM commerce_merchant_binding b
          JOIN organisation t ON t.organisation_id = b.organisation_id AND t.status = 'active'
@@ -109,61 +129,68 @@ async function reconcileCommerceBindings(
          LEFT JOIN integration_account a ON a.integration_account_id = b.integration_account_id
            AND a.organisation_id = b.organisation_id
          WHERE b.binding_id > ? AND (a.integration_account_id IS NULL OR a.lifecycle = 'active')
-         ORDER BY b.binding_id LIMIT 100`,
-      )
-      .bind(after)
-      .all<Record<string, unknown>>();
-    for (const row of rows.results) {
-      if (
-        typeof row.bindingId !== "string" ||
-        typeof row.organisationId !== "string" ||
-        typeof row.integrationAccountId !== "string"
-      )
-        throw new Error("Invalid Commerce binding identity");
-      after = row.bindingId;
-      const organisationId = parseOrganisationId(row.organisationId);
-      const integrationAccountId = parseIntegrationAccountId(
-        row.integrationAccountId,
-      );
-      if (!organisationId.ok || !integrationAccountId.ok)
-        throw new Error("Invalid Commerce binding scope");
-      const execution = await OrganisationExecutionScope.resolve(
-        env,
-        organisationId.value,
-      );
-      // Another database owns this Organisation and reports the binding itself.
-      // An unresolved placement continues, so that reconciliation records it.
-      if (execution.ok && execution.value.database !== database) continue;
-      const message = createCommerceOutboxReconcileQueueMessage({
+         ORDER BY b.binding_id LIMIT ?`,
+    )
+    .bind(sweep.afterBindingId ?? "", SHOPS_PER_SWEEP)
+    .all<Record<string, unknown>>();
+  const last = rows.results.at(SHOPS_PER_SWEEP - 1)?.bindingId;
+  if (typeof last === "string")
+    await env.EVENT_Q.send(
+      createCommerceOutboxSweepQueueMessage({
+        ...sweep,
         requestId: newRequestId(),
-        receivedAt: now,
-        organisationId: organisationId.value,
-        integrationAccountId: integrationAccountId.value,
-      });
-      await subscribeToCommerceWebhooks(env, database, message, now);
-      try {
-        const result = await reconcileCommerceOutbox({ env, message, now });
-        results.push(result);
-        if (result.kind !== "drained")
-          traceWarn("commerce.scheduled_recovery_pending", {
-            requestId: message.requestId,
-            organisation_id: message.organisationId,
-            code: result.code,
-          });
-      } catch {
-        results.push({
-          kind: "retry",
-          deliveryId: null,
-          code: "commerce_scheduled_reconciliation_failed",
-        });
-        traceWarn("commerce.scheduled_recovery_failed", {
+        afterBindingId: last,
+      }),
+    );
+  for (const row of rows.results) {
+    if (
+      typeof row.bindingId !== "string" ||
+      typeof row.organisationId !== "string" ||
+      typeof row.integrationAccountId !== "string"
+    )
+      throw new Error("Invalid Commerce binding identity");
+    const organisationId = parseOrganisationId(row.organisationId);
+    const integrationAccountId = parseIntegrationAccountId(
+      row.integrationAccountId,
+    );
+    if (!organisationId.ok || !integrationAccountId.ok)
+      throw new Error("Invalid Commerce binding scope");
+    const execution = await OrganisationExecutionScope.resolve(
+      env,
+      organisationId.value,
+    );
+    // Another database owns this Organisation and reports the binding itself.
+    // An unresolved placement continues, so that reconciliation records it.
+    if (execution.ok && execution.value.database !== database) continue;
+    const message = createCommerceOutboxReconcileQueueMessage({
+      requestId: newRequestId(),
+      receivedAt: now,
+      organisationId: organisationId.value,
+      integrationAccountId: integrationAccountId.value,
+    });
+    await subscribeToCommerceWebhooks(env, database, message, now);
+    try {
+      const result = await reconcileCommerceOutbox({ env, message, now });
+      results.push(result);
+      if (result.kind !== "drained")
+        traceWarn("commerce.scheduled_recovery_pending", {
           requestId: message.requestId,
           organisation_id: message.organisationId,
+          code: result.code,
         });
-      }
+    } catch {
+      results.push({
+        kind: "retry",
+        deliveryId: null,
+        code: "commerce_scheduled_reconciliation_failed",
+      });
+      traceWarn("commerce.scheduled_recovery_failed", {
+        requestId: message.requestId,
+        organisation_id: message.organisationId,
+      });
     }
-    if (rows.results.length < 100) return;
   }
+  return results;
 }
 
 /**
@@ -370,7 +397,9 @@ export async function reconcileCommerceOutbox(
       });
       for (const event of events) {
         try {
-          await input.env.CUE_Q.send(
+          await sendTraced(
+            input.env,
+            input.env.CUE_Q,
             createCueQueueMessage({
               requestId: input.message.requestId,
               receivedAt: input.message.receivedAt,
@@ -563,7 +592,7 @@ function lazyLowStockRules(
  */
 async function enqueueClosedDays(
   input: Readonly<{
-    env: Pick<Env, "EVENT_Q">;
+    env: Pick<Env, "EVENT_Q"> & TraceLinkEnv;
     message: CommerceOutboxReconcileQueueMessage;
     resources: readonly CommerceEventResourceV1[];
     now: number;
@@ -572,7 +601,9 @@ async function enqueueClosedDays(
   for (const resource of input.resources) {
     if (resource.kind !== "shop_day_close") continue;
     try {
-      await input.env.EVENT_Q.send(
+      await sendTraced(
+        input.env,
+        input.env.EVENT_Q,
         createBooksDayCloseQueueMessage({
           requestId: input.message.requestId,
           receivedAt: input.now,
@@ -688,7 +719,9 @@ async function enqueueRecoverableCues(
 ): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>> {
   for (const cue of input.recoverableCues) {
     try {
-      await input.env.CUE_Q.send(
+      await sendTraced(
+        input.env,
+        input.env.CUE_Q,
         createCueQueueMessage({
           requestId: input.message.requestId,
           receivedAt: input.message.receivedAt,

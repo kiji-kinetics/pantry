@@ -11,7 +11,7 @@ the storefront's is
 [`apps/storefront/src/styles.css`](../apps/storefront/src/styles.css). Shared
 shell and semantic page patterns live in `shell.tsx`, `page-components.tsx`, and
 the owned modules under `pages/`. There is no CSS framework, and the only
-external component library is Radix — used for behaviour (focus management,
+external component library is Base UI — used for behaviour (focus management,
 dismissal, collision-aware placement), never for appearance.
 
 The storefront uses the same theme with larger touch-sized controls.

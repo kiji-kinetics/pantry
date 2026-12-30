@@ -1,44 +1,6 @@
-.preference-appearance-menu {
-  z-index: 100;
-  min-inline-size: 220px;
-  max-inline-size: calc(100vw - 24px);
-  max-block-size: var(--radix-dropdown-menu-content-available-height);
-  overflow-y: auto;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--shadow-card);
-  font-size: 13px;
-}
-.preference-appearance-menu [role="menuitemradio"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 36px;
-  padding-inline: 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.preference-appearance-menu [data-highlighted] {
-  background: var(--portal-selected);
-  outline: 2px solid var(--ink-2);
-  outline-offset: -2px;
-}
 .preference-appearance-check {
   display: inline-flex;
   inline-size: 16px;
-}
-.preference-appearance-menu [role="separator"] {
-  block-size: 1px;
-  margin: 4px;
-  background: var(--border);
-}
-.preference-appearance-label {
-  padding: 6px 10px 4px;
-  color: var(--ink-2);
-  font-size: 12px;
 }
 /* The account panel: one row for each theme. The name picks the theme, and
    the toggle at the end of the row picks the theme and its mode. */

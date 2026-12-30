@@ -31,7 +31,7 @@ import {
   type PortalActionNoticeResult,
 } from "./portal-action-notice";
 import { commerceApprovalCardTexts } from "./contract/approval-card-texts";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { sendTraced, traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import type {
@@ -491,7 +491,9 @@ async function scheduleCommerceProjectionRefresh(
 ): Promise<boolean> {
   if (input.receipt.provider !== "commerce") return true;
   try {
-    await input.env.EVENT_Q.send(
+    await sendTraced(
+      input.env,
+      input.env.EVENT_Q,
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: input.now,

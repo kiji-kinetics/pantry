@@ -237,6 +237,28 @@ export function versionIsAtLeast(version: string, minimum: string): boolean {
 
 // Time
 
+export function settledValue<Value>(
+  result: PromiseSettledResult<Value>,
+): Value {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
+export async function mapInGroups<Item, Value>(
+  items: readonly Item[],
+  atOnce: number,
+  map: (item: Item) => Promise<Value>,
+): Promise<Value[]> {
+  const values: Value[] = [];
+  for (let start = 0; start < items.length; start += atOnce)
+    values.push(
+      ...(await Promise.all(
+        items.slice(start, start + atOnce).map((item) => map(item)),
+      )),
+    );
+  return values;
+}
+
 /** Resolves after `milliseconds`. */
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
