@@ -1,8 +1,9 @@
 import { SLACK_TURN_PREFIX } from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
-import type {
-  ApprovalFollowUp,
-  ApprovalOutcome,
+import {
+  APPROVAL_FOLLOW_UP_TEXT_LIMIT,
+  type ApprovalFollowUp,
+  type ApprovalOutcome,
 } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
@@ -104,11 +105,16 @@ function operationFollowUp(
     end === "done" && operation.next !== null
       ? ` After this step: ${operation.next}`
       : "";
+  // The turn that tells the result has a limit of its size on each surface.
+  // Words of a next step that do not fit are left out: the result still goes.
+  const write = (after: string): string =>
+    `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the state of the step, call activity_read with id (this activity id or this decision id). For the values of the record, call ${operation.readBack}. commerce_action_read reads no step of an operation.${after} Then read the earlier requests of this chat: if the task has a step left, do that step now. When you have no step left, tell the person what of the task still waits for them, such as another card or an order that they must place. ${again}`;
+  const full = write(next);
   return {
     followUpId: operationCardRequestId(decision.decisionId),
     caseId: decision.caseId,
     outcome: OUTCOME[end],
-    text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the state of the step, call activity_read with id (this activity id or this decision id). For the values of the record, call ${operation.readBack}. commerce_action_read reads no step of an operation.${next} Then read the earlier requests of this chat: if the task has a step left, do that step now. When you have no step left, tell the person what of the task still waits for them, such as another card or an order that they must place. ${again}`,
+    text: full.length <= APPROVAL_FOLLOW_UP_TEXT_LIMIT ? full : write(""),
     ...turn,
   };
 }

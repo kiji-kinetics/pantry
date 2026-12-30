@@ -81,6 +81,11 @@ type ToolSpec<Name extends string, Input extends TSchema, Request, Services> = {
   readonly directOnly?: true;
   readonly modelOnly?: true;
   readonly search?: Readonly<Record<Language, string>>;
+  /**
+   * Words of a person for the tool search. Unlike `search`, they do not keep
+   * the tool out of the first request of a turn.
+   */
+  readonly words?: Readonly<Record<Language, string>>;
   readonly structuredOutput?: TSchema;
   readonly unavailable: string;
   readonly handler?: (
@@ -114,6 +119,11 @@ export type RegisteredTool<
   readonly directOnly: boolean;
   readonly modelOnly: boolean;
   readonly search?: Readonly<Record<Language, string>>;
+  /**
+   * Words of a person for the tool search. Unlike `search`, they do not keep
+   * the tool out of the first request of a turn.
+   */
+  readonly words?: Readonly<Record<Language, string>>;
   readonly structuredOutput?: TSchema;
   readonly unavailable: string;
   readonly parse: (input: unknown) => unknown;
@@ -177,6 +187,7 @@ export function defineToolFamily<Services>() {
         directOnly: spec.directOnly === true,
         modelOnly: spec.modelOnly === true,
         ...(spec.search === undefined ? {} : { search: spec.search }),
+        ...(spec.words === undefined ? {} : { words: spec.words }),
         structuredOutput: spec.structuredOutput,
         unavailable: spec.unavailable,
         parse,

@@ -804,13 +804,53 @@ role for them now (FND-12, "A decide role").
   operator proposes them again, as before 30 December.
 - No new capability. The agent's menu price uses `commerce.product_price.change`.
 
-**What wave 3 has now, and what it left.** 106 changes of the shop floor are operations,
-74 more than before the groups. The changes that the groups did not build need one of
-these first: the logic of a terminal out of its route file, a change by field of a
-checkout profile, a decision on a capability (the shop name, the delete of an image), a
-proof of the physics job with the native runner, or the binding of a proposal to the
-records that the Case read (tracking, a listing, a price allowance, a provider refund:
-wave 5 with level 4).
+**The terminals of the counters and the Google profile (31 December 2026): six operations.**
+
+| Operation                            | Level | Who asks | What the agent gives                  |
+| ------------------------------------ | ----: | -------- | ------------------------------------- |
+| `counter_terminal.sandbox_set`       |     2 | Admin    | The counter and its test device       |
+| `counter_terminal.square_app_assign` |     2 | Admin    | The counter and the Square location   |
+| `counter_terminal.retire`            |     2 | Operator | The counter                           |
+| `counter_terminal.pair`              |     2 | Admin    | For people only: the code of a device |
+| `google_profile.location_set`        |     2 | Admin    | The Google location of the shop       |
+| `google_profile.disconnect`          |     3 | Admin    | Nothing: the step ends the connection |
+
+- An owner says "let the tablet take the cards at the front counter" or "stop the card
+  terminal at the window", and the agent puts the step on one card with the counter and
+  what takes its cards before and after. The logic of these changes left the route file.
+- A Square Terminal is still paired by a person who types its code, and no chat gets
+  that code. The start of a pairing stays a route, because its answer holds the code.
+- The disconnect of the Google profile waits for an owner or an admin.
+- Two new capabilities: `commerce.counter_terminal.change` and
+  `integration.google_profile.change`.
+
+**Five gaps that the evaluations found (31 December 2026).**
+
+- A person names a paid counter sale by its pickup code, and `counter_sale_read` finds
+  it and names the right way to cancel it. The Register read lists the sales that staff
+  opened and did not finish.
+- The tool of an operation had no words for the search, so a search in Japanese found no
+  change at all. Each has its title in both languages now, and six steps that staff ask
+  for with a statement ("the tarts are sold out") have the words of a person. The tool
+  stays in the first request of a turn.
+- A purchase that waits has the name of its item and its quantity, where it had the id
+  of its order rule.
+- An operation can name its next step for the agent (`next`): after the edit of a plan
+  draft, the agent learns that the plan still waits and which step accepts it.
+- The turn that tells the agent the result of a card has one limit of its size for each
+  surface. A longer text stopped that turn in a Slack thread.
+- Not a gap: an order with a pickup time while order ahead is off. The order page offers
+  no time then, and the engine states that a named time is taken (Plan 104).
+
+**What wave 3 has now, and what it left.** 112 changes of the shop floor are operations,
+80 more than before the groups. The 100 change requests are 97 of 100 right on 31
+December (the limit is 95). **The weekend goal of section 9.1 is not passed:** 0 of 2
+days were complete in the first paid run, its causes are corrected, and the run of 20
+days is open. The changes that are not built need one of these first: a change by field
+of a checkout profile (in work), a decision on a capability (the shop name, the delete
+of an image), a proof of the physics job with the native runner, a review of a recipe
+workflow as a graph, or the binding of a proposal to the records that the Case read
+(tracking, a listing, a price allowance, a provider refund: wave 5 with level 4).
 
 ### Wave 4 — The office
 

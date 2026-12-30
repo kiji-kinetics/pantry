@@ -118,8 +118,9 @@ function operationTool<Bindings, const Id extends string>(
       capability: agentCapability(operation) as HarnessCapabilityName,
     },
     // A search in either language finds the step by its title and by the
-    // words that a person says for it.
-    search: {
+    // words that a person says for it. They are `words`, not `search`: the
+    // first request of a turn still holds the tool of a step.
+    words: {
       en: `${operation.title.en} ${operation.words?.en ?? ""}`.trim(),
       ja: `${operation.title.ja} ${operation.words?.ja ?? ""}`.trim(),
     },

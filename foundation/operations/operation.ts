@@ -389,6 +389,9 @@ type AdmittedInput =
   | Readonly<{ kind: "invalid"; detail: string }>
   | Readonly<{ kind: "refused"; code: string }>;
 
+/** The most characters of the words of a next step (`next`). */
+const NEXT_STEP_TEXT_LIMIT = 400;
+
 /**
  * Defines one operation. The checks below are programmer errors, so they
  * throw when the module loads and no Worker starts with a half definition.
@@ -433,6 +436,9 @@ export function defineOperation<
     throw new Error(
       `${spec.id} sends, so only the person who asked decides it`,
     );
+  // The words go into the turn after a card, which has a limit of its size.
+  if ((spec.next?.length ?? 0) > NEXT_STEP_TEXT_LIMIT)
+    throw new Error(`${spec.id} has too many words for its next step`);
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
   const { undo } = spec;

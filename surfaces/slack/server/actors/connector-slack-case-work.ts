@@ -23,6 +23,7 @@ import {
   type ConnectorCaseWorkError,
   type ConnectorCaseWorkRequest,
 } from "@kiji-kinetics/conversation/actors/connector-case-work";
+import { APPROVAL_FOLLOW_UP_TEXT_LIMIT } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
 import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
 import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
@@ -314,6 +315,12 @@ function isPermissionNoticeText(value: unknown): value is string {
   return isNonBlankString(value) && value.length <= 1_000;
 }
 
+function isFollowUpText(value: unknown): value is string {
+  return (
+    isNonBlankString(value) && value.length <= APPROVAL_FOLLOW_UP_TEXT_LIMIT
+  );
+}
+
 function createConnectorParkedCaseWorkTable(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_parked_case_work (
     request_id TEXT PRIMARY KEY CHECK (length(request_id) = 32),
@@ -509,7 +516,7 @@ export function parseSlackApprovalOutcomeRelease(
   if (
     !isRecord(value) ||
     !isPermissionRequestId(value.requestId) ||
-    !isPermissionNoticeText(value.text) ||
+    !isFollowUpText(value.text) ||
     !(value.wakeId === null || isPermissionRequestId(value.wakeId))
   )
     return null;

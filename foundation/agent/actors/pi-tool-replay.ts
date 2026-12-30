@@ -21,6 +21,8 @@ export type PiToolRules = Readonly<{
   modelOnly: boolean;
   structuredOutput: TSchema | undefined;
   search: string | null;
+  /** Words for the tool search that do not defer the tool. */
+  words: string | null;
 }>;
 
 export function piToolRules(registry: ToolRegistry, name: string): PiToolRules {
@@ -33,6 +35,10 @@ export function piToolRules(registry: ToolRegistry, name: string): PiToolRules {
       registered?.search === undefined
         ? null
         : Object.values(registered.search).join(" "),
+    words:
+      registered?.words === undefined
+        ? null
+        : Object.values(registered.words).join(" "),
   };
 }
 

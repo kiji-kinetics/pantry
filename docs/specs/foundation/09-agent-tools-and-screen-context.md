@@ -141,8 +141,11 @@ also holds the changes of people and workflows.
   does not hold them. A word that few tools have counts more, a word of the name or of
   `search` counts three times (two times for another form of the word), and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
   so a new read adds nothing to the prompt. The tool of an operation has its title in
-  both languages as search words, with the `words` of its definition (FND-12), so a
-  search in Japanese finds a change too.
+  both languages for the search, with the `words` of its definition (FND-12), so a
+  search in Japanese finds a change too. These are the `words` of a tool, not its
+  `search`: they count in the search in the same way, and the tool stays in the first
+  request of a turn whose catalog fits. A Slack thread calls the tool of a step with no
+  search before it.
 - **A found tool** goes to the model once (`actors/pi-found-tools.ts`). A provider keeps
   the start of a request in its prompt cache and charges a small part of the price for
   it, and the tool list is at the start. So the list must not change during a turn.

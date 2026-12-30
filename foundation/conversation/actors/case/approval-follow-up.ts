@@ -9,6 +9,8 @@ const APPROVAL_OUTCOMES = [
 ] as const;
 export type ApprovalOutcome = (typeof APPROVAL_OUTCOMES)[number];
 
+export const APPROVAL_FOLLOW_UP_TEXT_LIMIT = 2_000;
+
 export type ApprovalFollowUp = Readonly<{
   followUpId: string;
   caseId: string;

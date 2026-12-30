@@ -145,6 +145,16 @@ export function isSearchedTool({ search }: Pick<PiToolRules, "search">) {
   return search !== null;
 }
 
+/** Each word that the tool search reads for a tool, beside its name. */
+function searchWordsOf({
+  search,
+  words,
+}: Pick<PiToolRules, "search" | "words">): string | null {
+  return search === null && words === null
+    ? null
+    : `${search ?? ""} ${words ?? ""}`.trim();
+}
+
 export function createDurableHostTools(
   host: HarnessToolHost,
   preflight: ToolState["preflight"],
@@ -501,7 +511,7 @@ async function searchTools(
     state.host.definitions.map((definition) => ({
       name: definition.name,
       description: definition.description,
-      search: state.rules(definition.name).search,
+      search: searchWordsOf(state.rules(definition.name)),
       definition,
     })),
     args.limit ?? 8,

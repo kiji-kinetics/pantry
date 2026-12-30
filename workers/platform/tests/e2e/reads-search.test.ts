@@ -13,8 +13,9 @@ it("finds each read from three plain questions in English and three in Japanese"
   const tools = TOOLS.map((tool) => ({
     name: String(tool.name),
     description: tool.description,
-    search:
-      tool.search === undefined ? null : Object.values(tool.search).join(" "),
+    search: [tool.search, tool.words]
+      .flatMap((words) => (words === undefined ? [] : Object.values(words)))
+      .join(" "),
   }));
   const sets = [
     { id: "activity.read", questions: ACTIVITY_QUESTIONS },
@@ -55,8 +56,9 @@ it("finds the step that records what staff say happened, from the statement in E
   const tools = TOOLS.map((tool) => ({
     name: String(tool.name),
     description: tool.description,
-    search:
-      tool.search === undefined ? null : Object.values(tool.search).join(" "),
+    search: [tool.search, tool.words]
+      .flatMap((words) => (words === undefined ? [] : Object.values(words)))
+      .join(" "),
   }));
   const said = Object.entries(STATEMENTS).flatMap(([tool, statements]) =>
     (["en", "ja"] as const).flatMap((language) =>
