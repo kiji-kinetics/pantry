@@ -60,6 +60,17 @@ export type CafeTemplate = Readonly<{
   startAtMs: number;
 }>;
 
+type RefundPost = Readonly<{
+  refundAttemptId: string;
+  state: string;
+  ageMs: number;
+}>;
+
+type StopAtRefund = {
+  lengthMs: number | null;
+  refundIsMade: boolean;
+};
+
 export type SimulatedCafe = Readonly<{
   simulation: Simulation;
   object: SimulatedDurableObject<SimulatedMerchantDO>;
@@ -68,6 +79,9 @@ export type SimulatedCafe = Readonly<{
   posted: ReadonlySet<string>;
   unexpected: readonly string[];
   report: (error: string, sinceMs: number) => void;
+  refundPosts: readonly RefundPost[];
+  stopAtRefund: StopAtRefund;
+  refundsByHand: Map<string, string>;
   calls: (actor: string) => CafeCalls;
   notifyKomoju: (
     event: Readonly<{ body: string; signature: string }>,
@@ -83,7 +97,23 @@ function openCafe(
   komoju.cancelFindsNothing = simulation.random("komoju").chance(0.5);
   const posted = new Set<string>();
   const unexpected: string[] = [];
+  const refundPosts: RefundPost[] = [];
+  const stopAtRefund: StopAtRefund = { lengthMs: null, refundIsMade: false };
   const askKomoju: typeof fetch = async (input, init) => {
+    const { pathname } = new URL(
+      input instanceof Request ? input.url : String(input),
+    );
+    const isRefund =
+      init?.method === "POST" && /\/payments\/[^/]+\/refund$/u.test(pathname);
+    const { lengthMs, refundIsMade } = stopAtRefund;
+    if (isRefund)
+      refundPosts.push(readRefundPost(database, init.body, simulation.nowMs()));
+    if (isRefund && lengthMs !== null) {
+      stopAtRefund.lengthMs = null;
+      if (refundIsMade) await komoju.fetch(input, init);
+      object.stop(lengthMs);
+      return new Response(null, { status: 504 });
+    }
     const response = await komoju.fetch(input, init);
     if (komoju.losesAnswers) simulation.disturb("komoju");
     return response;
@@ -166,6 +196,9 @@ function openCafe(
     posted,
     unexpected,
     report,
+    refundPosts,
+    stopAtRefund,
+    refundsByHand: new Map(),
     calls: (actor) => {
       const service: typeof fetch = (input, init) =>
         send(actor, () => new Request(input, init));
@@ -205,6 +238,32 @@ function openCafe(
       );
       return response.status;
     },
+  };
+}
+
+function readRefundPost(
+  database: DatabaseSync,
+  body: unknown,
+  nowMs: number,
+): RefundPost {
+  const refundAttemptId = String(
+    (JSON.parse(String(body)) as Record<string, unknown>).description,
+  );
+  const row = database
+    .prepare(
+      `SELECT attempt.lifecycle_state AS state,
+                json_extract(command.command_json, '$.requestedAt')
+                  AS requestedAt
+         FROM refund_attempt AS attempt
+         JOIN refund_command AS command USING (merchant_id, refund_attempt_id)
+         WHERE attempt.refund_attempt_id = ?`,
+    )
+    .get(refundAttemptId);
+  if (row === undefined) throw new Error(`No refund ${refundAttemptId}`);
+  return {
+    refundAttemptId,
+    state: String(row.state),
+    ageMs: nowMs - Date.parse(String(row.requestedAt)),
   };
 }
 

@@ -4,6 +4,7 @@ import type {
   CommerceMutationResultV1,
   CommerceOrderV1,
 } from "@kiji-kinetics/commerce-client";
+import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 import type { SeededRandom } from "@kiji-kinetics/std/simulation";
 
 import { clientInput } from "../command-input.ts";
@@ -28,6 +29,7 @@ import { METHODS, type SimulatedCafe } from "./world.ts";
 const ATTEMPTS = 4;
 const WEBHOOK_ATTEMPTS = 12;
 const FEED_READS = 30;
+const REVIEWS = 20;
 
 type AppliedCommand = Readonly<{
   key: string;
@@ -464,6 +466,49 @@ async function loseAnswers({ cafe, random }: Actor): Promise<void> {
   komoju.losesAnswers = false;
 }
 
+async function reviewItems(actor: Actor): Promise<void> {
+  const { cafe, name, random } = actor;
+  const { komoju, simulation, stopAtRefund } = cafe;
+  const { admin } = cafe.calls(name).backend;
+  const stops = random.chance(0.125);
+  if (!stops && !random.chance(0.25)) return;
+  if (stops) {
+    stopAtRefund.refundIsMade = random.chance(0.5);
+    stopAtRefund.lengthMs = random.between(25 * HOUR, 36 * HOUR);
+  }
+  for (let review = 1; review <= REVIEWS; review += 1) {
+    await simulation.sleep(2 * DAY, `${name} reads the list`);
+    const list = await ask(actor, "read the list", () =>
+      admin.listUnplacedCaptures(merchantId),
+    );
+    for (const item of list?.captures ?? []) {
+      if (item.lifecycle.state !== "capture_unplaced") continue;
+      const { amount, paymentAttemptId, providerPaymentReference } = item;
+      const { refunds } = komoju.payment(providerPaymentReference);
+      const isRefund = item.reason === UNANSWERED_REFUND_REASON;
+      const byHand = !isRefund && random.chance(0.3);
+      const settled =
+        cafe.refundsByHand.has(paymentAttemptId) ||
+        refunds.some((refund) => refund.description === paymentAttemptId);
+      if (!byHand && !settled) {
+        const refund = komoju.refundByHand(
+          providerPaymentReference,
+          amount.amountMinor,
+        );
+        cafe.refundsByHand.set(paymentAttemptId, refund);
+        note(actor, `${refund} for ${paymentAttemptId} by hand`);
+      }
+      await ask(actor, "resolve an item", () =>
+        admin.resolveUnplacedCapture(merchantId, paymentAttemptId, {
+          schemaVersion: "commerce.resolve-unplaced-capture.v1",
+          expectedRevision: item.revision,
+          resolution: byHand ? "placed_by_hand" : "refunded",
+        }),
+      );
+    }
+  }
+}
+
 export function startWorkload(cafe: SimulatedCafe): Readonly<{
   actors: readonly string[];
   workload: Workload;
@@ -494,5 +539,6 @@ export function startWorkload(cafe: SimulatedCafe): Readonly<{
   start("staff", shape.between(1, 3), serve, HOUR);
   start("pantry", 1, readFeed, HOUR);
   start("komoju", 1, loseAnswers, DAY);
+  start("manager", 1, reviewItems, DAY);
   return { actors, workload };
 }

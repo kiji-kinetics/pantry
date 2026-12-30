@@ -1,6 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { COMMERCE_MACHINES } from "@kiji-kinetics/commerce-contracts";
+import { UNANSWERED_REFUND_REASON } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
+
+import { DAY } from "../komoju-desk.ts";
 
 import type { SimulatedCafe } from "./world.ts";
 
@@ -26,6 +29,8 @@ const INVARIANTS = {
     "§15: succeeded refunds equal the provider's refunds",
   no_open_payment:
     "§8 rule 2, §12, D.3, D.4: a lapsed quote and a due payment end",
+  old_refund_waits_for_staff:
+    "§12: a refund with no recorded answer for 24 hours is not sent again",
   no_open_refund: "§15, D.11: a refund that Commerce started ends",
   each_event_is_posted: "§18: the subscriber gets each event",
   no_unexpected_error:
@@ -90,6 +95,10 @@ function reachableStates(
     }),
   );
 }
+
+type SimulatedRefunds = ReturnType<
+  SimulatedCafe["komoju"]["payment"]
+>["refunds"];
 
 export class CafeInvariants {
   readonly #cafe: SimulatedCafe;
@@ -242,6 +251,12 @@ export class CafeInvariants {
   }
 
   #provider(): void {
+    const old = this.#cafe.refundPosts.find(
+      ({ state, ageMs }) => state === "requested" && ageMs >= DAY,
+    );
+    hold(old === undefined, "old_refund_waits_for_staff", () =>
+      JSON.stringify(old),
+    );
     const live = new Set<string>();
     for (const payment of this.#cafe.komoju.all()) {
       const refunded = payment.refunds.reduce((sum, it) => sum + it.amount, 0);
@@ -269,6 +284,16 @@ export class CafeInvariants {
     }
   }
 
+  #refundOfStaff(
+    refunds: SimulatedRefunds,
+    refundAttemptId: string,
+  ): string | undefined {
+    return (
+      this.#cafe.refundsByHand.get(refundAttemptId) ??
+      refunds.find(({ description }) => description === refundAttemptId)?.id
+    );
+  }
+
   converged(): void {
     const { database, komoju, posted } = this.#cafe;
     const none = (invariant: InvariantName, sql: string) => {
@@ -282,7 +307,9 @@ export class CafeInvariants {
           database,
           `SELECT json_extract(capture_json, '$.providerPaymentReference')
              AS reference
-           FROM checkout_capture_unplaced`,
+           FROM checkout_capture_unplaced
+           WHERE json_extract(capture_json, '$.reason')
+             <> '${UNANSWERED_REFUND_REASON}'`,
         ),
       ].map((row) => row.reference),
     );
@@ -301,12 +328,16 @@ export class CafeInvariants {
       const provider = komoju.payment(String(row.reference));
       const succeeded = rows(
         database,
-        `SELECT json_extract(attempt_json,
+        `SELECT refund_attempt_id AS id,
+                json_extract(attempt_json,
                   '$.lifecycle.providerRefundReference') AS reference
          FROM refund_attempt
          WHERE lifecycle_state = 'succeeded'
            AND payment_id = '${String(row.paymentId)}'`,
-      ).map((attempt) => String(attempt.reference).replace(/^provider:/u, ""));
+      ).map(({ id, reference }) => {
+        const named = String(reference).replace(/^provider:/u, "");
+        return named === id ? this.#refundOfStaff(provider.refunds, id) : named;
+      });
       const known = provider.refunds.filter((it) => succeeded.includes(it.id));
       hold(
         known.length === succeeded.length &&
