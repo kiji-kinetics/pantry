@@ -919,7 +919,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   token came for it, and answers the same afterwards.
   KOMOJU cancels the payment, or the card session. A refusal is read: a paid
   payment stays paid, and an ended one counts as cancelled; a card session
-  that KOMOJU still has open does not. A payment whose start was lost counts
+  that KOMOJU still has open does not. A payment that KOMOJU does not find for
+  the cancel counts as cancelled too, when its read shows no money. A payment whose start was lost counts
   as cancelled, because nobody has its secret or its codes. After a cancel
   the attempt is declined as `payment_method_changed` (event `cancel`), at any
   time. While the quote lasts, the checkout is `quoted` again (event

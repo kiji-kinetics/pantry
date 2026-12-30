@@ -33,5 +33,9 @@
       "komoju:drop_request:6"
     ],
     "found": "late money is recorded when the first read of KOMOJU fails"
+  },
+  {
+    "seed": "11833",
+    "found": "a paid payment stays paid when KOMOJU does not find it for a cancel"
   }
 ]

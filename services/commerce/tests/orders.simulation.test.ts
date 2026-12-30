@@ -32,7 +32,7 @@ async function expectPass(run: SeedRun): Promise<void> {
 it.each(regressions)(
   "keeps the fix that seed $seed found: $found",
   async ({ seed, keep }) =>
-    expectPass(await runSeed(template, seed, new Set(keep))),
+    expectPass(await runSeed(template, seed, keep && new Set(keep))),
   TIMEOUT_MS,
 );
 
