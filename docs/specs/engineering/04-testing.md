@@ -52,19 +52,19 @@ one file with one case deleted, and deletes no file.
 
 ### The suites
 
-| Suite                  | Where                                                      | Size                            | Runner                                        | Command                                                     |
-| ---------------------- | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------- | ----------------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 372 files                       | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
-| Platform unit          | `workers/platform/tests/`                                  | 300 files                       | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
-| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                        | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
-| Commerce               | `services/commerce/tests/`                                 | 103 files, 86 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
-| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                         | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
-| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files             | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
-| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                         | `node --test`                                 | `pnpm --filter @kiji-kinetics/portal test`                  |
-| Storefront             | `apps/storefront/`                                         | 1 file                          | Vitest                                        | `pnpm --filter @kiji-kinetics/storefront test`              |
-| Shared packages        | 7 packages in `packages/`                                  | 12 files                        | Vitest                                        | `pnpm test:units`                                           |
-| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                          | `node --test`                                 | `pnpm test:units`                                           |
-| Rust                   | 6 crates of the Cargo workspace                            | —                               | Cargo                                         | `cargo test --workspace`                                    |
+| Suite                  | Where                                                      | Size                           | Runner                                        | Command                                                     |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------- |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 372 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
+| Platform unit          | `workers/platform/tests/`                                  | 300 files                      | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
+| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                       | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
+| Commerce               | `services/commerce/tests/`                                 | 96 files, 79 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
+| Payment frame          | `services/commerce/tests/browser/`                         | 6 files                        | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
+| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
+| Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                        | `node --test`                                 | `pnpm --filter @kiji-kinetics/portal test`                  |
+| Storefront             | `apps/storefront/`                                         | 1 file                         | Vitest                                        | `pnpm --filter @kiji-kinetics/storefront test`              |
+| Shared packages        | 7 packages in `packages/`                                  | 12 files                       | Vitest                                        | `pnpm test:units`                                           |
+| Worker environment     | `scripts/worker-environment.test.mjs`                      | 1 file                         | `node --test`                                 | `pnpm test:units`                                           |
+| Rust                   | 6 crates of the Cargo workspace                            | —                              | Cargo                                         | `cargo test --workspace`                                    |
 
 The payment frame journeys run in Chromium and in WebKit. They build the frame, the SDK
 and the storefront first. The engine and the Worker's code are real. KOMOJU Fields,
@@ -188,6 +188,86 @@ That schema hides a statement sent to the wrong database, so two guards exist:
 - Before you change lifecycle, onboarding, provider or persistence behavior, read the
   current spec and the domain type. Then classify each failure as a current contract, an
   incidental detail or an obsolete behavior.
+
+### Deterministic simulation
+
+A deterministic simulation test (DST) runs the shipped code of one subsystem in a
+simulated world. One seed decides everything in that world: the people, the order of the
+messages, the time and the faults. The same seed always gives the same log. A run checks
+rules after each step, and after the faults stop it checks that the work ends.
+
+| Part            | Where                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`): seeded random data, the clock, the scheduler, the faults, a Durable Object, and the search for a short failure |
+| First target    | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                               |
+| Rules           | `INVARIANTS` in `services/commerce/tests/simulation/invariants.ts`. Each rule names its section of the commerce spec                                                             |
+| Regression list | `services/commerce/tests/simulation/regressions.json`. Each run plays it first                                                                                                   |
+| Static check    | `pnpm lint:simulated-core`                                                                                                                                                       |
+
+- The target runs through its real entry: the Worker's `fetch`, the KOMOJU webhook route
+  and `CommerceMerchantDO` with its alarm. Its SQL runs on real SQLite. There is no second
+  model of the engine. Only the provider and the receiver of the webhooks are fakes.
+- The faults are a lost request, a lost answer, a long delay (which also changes the
+  order), a second delivery, and a stop of the object at three moments: before its writes
+  are durable, after them and before its answers leave, and after its answers leave. In
+  some seeds KOMOJU loses every answer for more than a day, which is longer than it
+  remembers a request, or does not find a payment that the shop wants to cancel. In some
+  seeds the shop itself stops for more than a day while it asks KOMOJU for a refund. The
+  log shows each fault with its tick.
+- A run fails on each warning, each thrown error and each refusal at the server side of the
+  network, also when the answer is lost or the message is a second copy. Two tables name
+  the exceptions. `expected-errors.ts` names each error that a fault explains, and the
+  fault must be there in that run. `refusals.ts` names each refusal and the state that
+  makes it valid; it reads that state from the database and from KOMOJU.
+- The code of a target takes the clock, new ids, random data and the network as
+  parameters. The commerce engine takes them from `SystemSources`. `pnpm lint:simulated-core` counts each direct
+  read of the clock, of random data, of a timer or of the network, and refuses a new one.
+- `pnpm commerce:test` runs the regression list and 30 seeds, so CI runs them with a
+  change of the engine. This file takes about 40 seconds on an Apple M-series Mac. Run
+  more seeds by hand: one seed takes about one second, and one with a long outage takes
+  20 to 40.
+
+```bash
+pnpm commerce:simulate --from 1000 --seeds 500
+pnpm commerce:simulate --seed 1234
+pnpm commerce:simulate --seed 1234 --keep buyer_8,buyer_8:drop_reply:3
+```
+
+A failure prints the seed, the shortest log that it found and the command that runs it
+again. `--keep` runs only these people and faults, by their name in the log.
+
+When a seed fails:
+
+1. Decide if the product, the rule or the simulated world is wrong. The spec decides.
+2. Do not weaken a rule to make a run pass.
+3. If the product was wrong, add the seed and its `keep` list to `regressions.json`. A
+   change of the actors or of the harness gives each seed another run. So confirm that
+   each entry still fails without its fix, or find a new seed.
+
+Add or extend a simulation when a change is about money, orders, stock or a machine, and
+its result depends on the order of messages, a retry, a second delivery or time. Extend
+the actors when a target gets a new command or a new provider event. Do not add a
+simulation for a page, a read or a rule with one outcome: write a journey.
+
+A simulation and a journey prove different things:
+
+- A journey shows one named scenario with the exact answer that a person sees. The
+  simulation searches many orders of events for a broken rule. A change of behavior still
+  needs its journey.
+- The simulation works on messages. It does not run workerd, D1, queues, real KOMOJU,
+  Square, HTTP parsing on a socket, or two versions of the code at the same time. Journeys
+  and tests on the real service cover these.
+- One actor reads the merchant's event feed, as the Platform does every five minutes. A
+  stop of the object after a commit can leave due work with no alarm. The next request
+  arms it again, so without this reader some seeds fail.
+- Its Durable Object is a stand-in: it gives the input and output gates, the alarm and the
+  loss of memory as Cloudflare documents them.
+- The key and the salt of one sealed record stay random. They change sealed bytes, and no
+  id and no order.
+- The static check does not see a SQL read with no `ORDER BY`. One test runs a seed in
+  three processes and compares the logs, so it finds a difference that reaches the log.
+- The rule on states checks that a machine has a path from the last state that the run saw
+  to the new state. It does not see each single move, because one step can hold several.
 
 ### Fault journeys
 

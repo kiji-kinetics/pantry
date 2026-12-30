@@ -43,6 +43,8 @@ export const ORDER_TEXTS = defineServerTexts({
     "この ID の決済は確認を待っていません。要確認の一覧を読み込み直してください。",
   "This payment is already resolved. Read the review list again.":
     "この決済はすでに対応済みです。要確認の一覧を読み込み直してください。",
+  "This is a refund with no answer. Record it as refunded, after the refund is in the provider's dashboard.":
+    "これは応答のない返金です。決済サービスの管理画面に返金があることを確認してから、返金済みとして記録してください。",
   "This payment changed since that read: it is now at revision {revision}. Read the review list again.":
     "読み込んだ後にこの決済が変わりました。現在はリビジョン {revision} です。要確認の一覧を読み込み直してください。",
 

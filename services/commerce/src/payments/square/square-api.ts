@@ -20,8 +20,8 @@ export type SquareResponse =
 export class SquareApi {
   readonly #fetch: typeof fetch;
 
-  constructor(options: Readonly<{ fetch?: typeof fetch }> = {}) {
-    this.#fetch = options.fetch ?? fetch.bind(globalThis);
+  constructor(options: Readonly<{ fetch: typeof fetch }>) {
+    this.#fetch = options.fetch;
   }
 
   async request(

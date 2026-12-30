@@ -15,7 +15,10 @@ export type ReviewCapture = Readonly<{
   amount: Money;
   /** The provider's payment, to find it in the provider's dashboard. */
   providerPaymentReference: string;
-  /** Why no order was placed: `checkout_expired`, or the refusal's code. */
+  /**
+   * Why no order was placed: `checkout_expired`, or the refusal's code. A
+   * refund with no answer for a day has `refund_unanswered`.
+   */
   reason: string;
   openedAt: string;
 }>;

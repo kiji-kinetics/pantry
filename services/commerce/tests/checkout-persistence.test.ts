@@ -1918,6 +1918,7 @@ it("holds inventory while processing payment recovers through an exact replay", 
     shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
   });
   const api = new CommerceHttpApi({
+    now: clock.read,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_processing_recovery_secret",
@@ -2568,9 +2569,10 @@ it("resumes one cancelled pickup through the same original-tender refund", async
       },
     });
     expect(paymentGateway.refundRequests).toHaveLength(2);
-    expect(paymentGateway.refundRequests[1]).toEqual(
-      paymentGateway.refundRequests[0],
-    );
+    expect(paymentGateway.refundRequests[1]).toEqual({
+      ...paymentGateway.refundRequests[0],
+      earlierTry: { kind: "unknown" },
+    });
     expect(paymentGateway.refundRequests[1]).toMatchObject({
       paymentAttemptId: "payment_attempt_cookie",
       checkoutId: "checkout_cookie",
@@ -2864,6 +2866,7 @@ it("refreshes an expired buyer quote under the same checkout revision chain", as
     shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
   });
   const api = new CommerceHttpApi({
+    now: clock.read,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_refresh_buyer_session_secret",
@@ -5937,6 +5940,7 @@ function storefrontClientWithSessionId(
   newSessionId: () => string,
 ): CommerceStorefrontClient {
   const api = new CommerceHttpApi({
+    now: fixedNow,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_test_buyer_session_secret",
@@ -6019,6 +6023,7 @@ async function completeBuyerCheckout(
 
 function checkoutApi(authority: CommerceAuthority): CommerceHttpApi {
   return new CommerceHttpApi({
+    now: fixedNow,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_test_buyer_session_secret",
@@ -6366,9 +6371,10 @@ it("reconciles an interrupted counter-sale refund with the same provider identit
     );
     expect(reconciled.paymentAttempt?.lifecycle.state).toBe("captured");
     expect(paymentGateway.refundRequests).toHaveLength(2);
-    expect(paymentGateway.refundRequests[1]).toEqual(
-      paymentGateway.refundRequests[0],
-    );
+    expect(paymentGateway.refundRequests[1]).toEqual({
+      ...paymentGateway.refundRequests[0],
+      earlierTry: { kind: "unknown" },
+    });
     expect(
       readRefundAttempt(database, "merchant_cookie", refundAttemptId)?.attempt,
     ).toMatchObject({

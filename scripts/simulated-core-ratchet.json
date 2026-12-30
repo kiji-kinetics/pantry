@@ -1,0 +1,16 @@
+{
+  "files": {
+    "packages/commerce-client/src/admin-client.ts": 1,
+    "packages/commerce-client/src/app-access.ts": 2,
+    "packages/commerce-client/src/entity-plane/client.ts": 1,
+    "packages/commerce-client/src/entity-plane/commands.ts": 1,
+    "packages/commerce-client/src/stored-value.ts": 1,
+    "packages/commerce-client/src/storefront-client.ts": 1,
+    "services/commerce/src/api-access.ts": 1,
+    "services/commerce/src/buyer-session.ts": 1,
+    "services/commerce/src/catalog-snapshots.ts": 2,
+    "services/commerce/src/plugins/customers/customer-vault.ts": 2,
+    "services/commerce/src/plugins/customers/customers.ts": 1,
+    "services/commerce/src/webhooks.ts": 3
+  }
+}

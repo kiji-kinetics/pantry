@@ -93,6 +93,8 @@ export async function receiveKomojuWebhook(
     return { status: 200, body: { received: true, state: "ignored" } };
   try {
     const settled = await deps.settle(merchantId, paymentAttemptId);
+    if (settled.state === "unanswered")
+      return { status: 500, body: { message: "Settlement failed" } };
     return { status: 200, body: { received: true, state: settled.state } };
   } catch (error) {
     console.warn(

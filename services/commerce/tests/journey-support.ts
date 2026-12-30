@@ -684,11 +684,9 @@ export async function startBackend(
           connections: new SquareConnections({
             database,
             vault: new CustomerVault(CUSTOMER_DATA_ROOT),
-            api: new SquareApi(
-              options.square.fetch === undefined
-                ? {}
-                : { fetch: options.square.fetch },
-            ),
+            api: new SquareApi({
+              fetch: options.square.fetch ?? globalThis.fetch,
+            }),
             ...(options.square.oauth === undefined
               ? {}
               : { oauth: options.square.oauth }),
@@ -710,7 +708,7 @@ export async function startBackend(
   const endGateway =
     squareAccounts !== undefined ||
     (komojuAccounts !== undefined && options.komoju?.testCard !== true)
-      ? new UnavailablePaymentGateway()
+      ? new UnavailablePaymentGateway(now)
       : new DeterministicPaymentGateway(now, options.paymentBinding);
   const providerGateway =
     squareAccounts === undefined
@@ -762,6 +760,7 @@ export async function startBackend(
   let sessions = 0;
   const access = new ApiAccess({ database, operatorToken: SERVICE_TOKEN, now });
   const api = new CommerceHttpApi({
+    now,
     authority,
     entityPlane: new EntityPlaneService({
       database,
@@ -1132,6 +1131,13 @@ export function writeEvidence(
   );
 }
 
+export function journeySigningKey(keyId: string): Buffer {
+  return Buffer.concat([
+    Buffer.from("302e020100300506032b657004220420", "hex"),
+    createHash("sha256").update(keyId).digest(),
+  ]);
+}
+
 /** A fixed Ed25519 key, so receipts and signatures repeat. */
 export class JourneySigner implements CommerceSigner {
   readonly keyId = "key_catalog_editing";
@@ -1139,12 +1145,8 @@ export class JourneySigner implements CommerceSigner {
   readonly #privateKey: KeyObject;
 
   constructor() {
-    const seed = createHash("sha256").update(this.keyId).digest();
     this.#privateKey = createPrivateKey({
-      key: Buffer.concat([
-        Buffer.from("302e020100300506032b657004220420", "hex"),
-        seed,
-      ]),
+      key: journeySigningKey(this.keyId),
       format: "der",
       type: "pkcs8",
     });

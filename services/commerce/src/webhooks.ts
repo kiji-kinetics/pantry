@@ -46,9 +46,15 @@ export interface WebhookSender {
 
 /** Posts with `fetch`; never follows a redirect. */
 export class FetchWebhookSender implements WebhookSender {
+  readonly #fetch: typeof fetch;
+
+  constructor(fetcher: typeof fetch) {
+    this.#fetch = fetcher;
+  }
+
   async post(request: WebhookPost): Promise<WebhookPostResult> {
     try {
-      const response = await fetch(request.url, {
+      const response = await this.#fetch(request.url, {
         method: "POST",
         headers: request.headers,
         body: request.body,

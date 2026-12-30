@@ -85,7 +85,7 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
       square: { fetch: squareFetch, oauth: SANDBOX_APPLICATION },
       now: () => new Date(clock).toISOString(),
     });
-    const square = new SquareApi();
+    const square = new SquareApi({ fetch });
     try {
       const evidence: Evidence = {};
       const location = await sandboxLocation(square);
@@ -450,7 +450,7 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
       square: { oauth: SANDBOX_APPLICATION },
       now: () => new Date(clock).toISOString(),
     });
-    const square = new SquareApi();
+    const square = new SquareApi({ fetch });
     try {
       const evidence: Evidence = {};
       const location = await sandboxLocation(square);

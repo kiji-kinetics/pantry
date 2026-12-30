@@ -422,7 +422,7 @@ describe("Commerce published-resource metadata", () => {
     const authority = new CommerceAuthority({
       database,
       signer: SIGNER,
-      paymentGateway: new DeterministicPaymentGateway(),
+      paymentGateway: new DeterministicPaymentGateway(() => NOW),
       now: () => NOW,
       shippingGateway: createJapanShippingGateway(
         "published-resource-shipping-key",
@@ -441,6 +441,7 @@ describe("Commerce published-resource metadata", () => {
     });
     service.seedExportCoordinationPreset("merchant_route");
     const api = new CommerceHttpApi({
+      now: () => NOW,
       authority,
       buyerSessions: new BuyerSessionAuthority({
         secret: "published-resource-buyer-secret-0123456789",

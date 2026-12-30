@@ -252,6 +252,7 @@ function setup() {
     shippingGateway: createJapanShippingGateway("sales-test-carrier"),
   });
   const api = new CommerceHttpApi({
+    now,
     authority,
     serviceToken: TOKEN,
     buyerSessions: new BuyerSessionAuthority({

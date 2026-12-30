@@ -400,6 +400,7 @@ function createFixture(): Readonly<{
     ),
   });
   const api = new CommerceHttpApi({
+    now: currentTime,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "checkout_profile_http_buyer_session_secret",

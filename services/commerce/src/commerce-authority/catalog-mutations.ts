@@ -1,6 +1,6 @@
 // The mutations of the catalog commands: locations, listings, storefronts,
 // channel placements and catalog edits, as the ledger commits them.
-import { commitOfferPriceChange } from "../offer-price-persistence";
+import { commitOfferPriceChange } from "../offer-price-persistence.ts";
 import { type AdjustCommerceOfferPriceV1 } from "@kiji-kinetics/commerce-client";
 import {
   writeConsumptionPlan,

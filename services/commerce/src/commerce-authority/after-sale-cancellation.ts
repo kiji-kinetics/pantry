@@ -59,6 +59,10 @@ import {
   readRefundCommand,
   type StoredRefundAttempt,
 } from "../payments/payment-records.ts";
+import {
+  closeUnansweredRefund,
+  openUnansweredRefund,
+} from "../payments/unplaced-captures.ts";
 import { OFFLINE_PAYMENT_METHODS } from "../payments/payment-methods.ts";
 import {
   planTenderRefund,
@@ -240,14 +244,29 @@ type AfterSaleCommandAuthorityOptions =
       ) => string | null;
     }>;
 
+type RefundAnswer = (
+  request: MerchantPaymentRefundCommand,
+  stored: RefundAttempt | undefined,
+) => Promise<CommercePaymentRefundResultV1>;
+
+const UNANSWERED_REFUND_LIMIT_MS = 24 * 60 * 60_000;
+
 export class AfterSaleCommandAuthority {
   readonly #options: AfterSaleCommandAuthorityOptions;
+  readonly #asking = new Set<string>();
 
   constructor(options: AfterSaleCommandAuthorityOptions) {
     this.#options = options;
   }
 
-  async cancelOrder(rawCommand: unknown): Promise<CommerceMutationResultV1> {
+  cancelOrder(rawCommand: unknown): Promise<CommerceMutationResultV1> {
+    return this.#cancelOrder(rawCommand, this.#askProvider);
+  }
+
+  async #cancelOrder(
+    rawCommand: unknown,
+    answer: RefundAnswer,
+  ): Promise<CommerceMutationResultV1> {
     const start = beginMerchantCommand(
       this.#options,
       rawCommand,
@@ -312,9 +331,9 @@ export class AfterSaleCommandAuthority {
       );
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
-      executionResult = await this.#options.paymentGateway.refund(
-        withEarlierTry(request.value, attempt),
-      );
+      executionResult = await answer(request.value, stored?.attempt);
+      if (this.#movedMeanwhile(command.merchantId, attempt))
+        return this.#cancelOrder(rawCommand, answer);
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
     if (currentMerchant === undefined) {
@@ -433,7 +452,14 @@ export class AfterSaleCommandAuthority {
     }
   }
 
-  async refundOrder(rawCommand: unknown): Promise<CommerceMutationResultV1> {
+  refundOrder(rawCommand: unknown): Promise<CommerceMutationResultV1> {
+    return this.#refundOrder(rawCommand, this.#askProvider);
+  }
+
+  async #refundOrder(
+    rawCommand: unknown,
+    answer: RefundAnswer,
+  ): Promise<CommerceMutationResultV1> {
     const start = beginMerchantCommand(
       this.#options,
       rawCommand,
@@ -480,9 +506,9 @@ export class AfterSaleCommandAuthority {
       );
       if (request.kind === "rejected")
         return this.#options.rejected(request.error);
-      executionResult = await this.#options.paymentGateway.refund(
-        withEarlierTry(request.value, attempt),
-      );
+      executionResult = await answer(request.value, stored?.attempt);
+      if (this.#movedMeanwhile(command.merchantId, attempt))
+        return this.#refundOrder(rawCommand, answer);
     }
     const currentMerchant = this.#options.readMerchant(command.merchantId);
     if (currentMerchant === undefined) {
@@ -773,12 +799,15 @@ export class AfterSaleCommandAuthority {
     const now = this.#options.now();
     for (const pending of listPendingRefunds(this.#options.database, 20)) {
       if (pending.reconcileAfter > now) break;
+      if (this.#asking.has(refundKey(pending))) continue;
       try {
-        const command = pending.command;
-        await (isRecord(command) &&
-        command.schemaVersion === "commerce.cancel-order.v1"
-          ? this.cancelOrder(command)
-          : this.refundOrder(command));
+        if (
+          pending.unansweredSince !== null &&
+          Date.parse(now) - Date.parse(pending.unansweredSince) >=
+            UNANSWERED_REFUND_LIMIT_MS
+        )
+          this.#leaveRefundToStaff(pending);
+        else await this.#sendAgain(pending.command, this.#askProvider);
       } catch (error) {
         console.warn(
           "commerce.refund_reconciliation_failed",
@@ -789,6 +818,97 @@ export class AfterSaleCommandAuthority {
     }
     return (
       listPendingRefunds(this.#options.database, 1)[0]?.reconcileAfter ?? null
+    );
+  }
+
+  #sendAgain(
+    command: unknown,
+    answer: RefundAnswer,
+  ): Promise<CommerceMutationResultV1> {
+    return isRecord(command) &&
+      command.schemaVersion === "commerce.cancel-order.v1"
+      ? this.#cancelOrder(command, answer)
+      : this.#refundOrder(command, answer);
+  }
+
+  readonly #askProvider: RefundAnswer = async (request, stored) => {
+    const key = refundKey(request);
+    this.#asking.add(key);
+    try {
+      const answer = await this.#options.paymentGateway.refund(
+        withEarlierTry(request, stored),
+      );
+      closeUnansweredRefund(
+        this.#options.database,
+        request.merchantId,
+        request.refundAttemptId,
+      );
+      return answer;
+    } finally {
+      this.#asking.delete(key);
+    }
+  };
+
+  /**
+   * Whether the same refund, sent two times at once, moved on while this one
+   * waited for the provider. The command then runs again: it answers the
+   * receipt of the other one, or reads a refund that still waits.
+   */
+  #movedMeanwhile(merchantId: string, attempt: RefundAttempt): boolean {
+    return (
+      readRefundAttempt(
+        this.#options.database,
+        merchantId,
+        attempt.refundAttemptId,
+      )?.attempt.revision !== attempt.revision
+    );
+  }
+
+  #leaveRefundToStaff({ merchantId, refundAttemptId }: RefundIdentity): void {
+    const { database } = this.#options;
+    const attempt = readRefundAttempt(
+      database,
+      merchantId,
+      refundAttemptId,
+    )?.attempt;
+    const resources = this.#options.readSnapshot(merchantId)?.resources;
+    if (attempt === undefined || resources === undefined)
+      throw new Error("A refund with no answer lost its records");
+    const order = commandHistory(resources).order(attempt.orderId);
+    const payment = commandHistory(resources).payment(attempt.paymentId);
+    const sale =
+      order === undefined || payment === undefined
+        ? undefined
+        : readCapturedCheckoutContext(database, merchantId, order, payment);
+    if (sale === undefined)
+      throw new Error("A refund with no answer has no captured payment");
+    openUnansweredRefund(database, merchantId, {
+      refundAttemptId,
+      checkoutId: sale.checkout.checkoutId,
+      amount: refundAttemptMoney(attempt),
+      providerPaymentReference:
+        sale.paymentAttempt.lifecycle.providerPaymentReference,
+      openedAt: this.#options.now(),
+    });
+  }
+
+  /**
+   * Staff gave the money of a refund with no answer back on the provider's
+   * dashboard: the command that reserved it ends with that refund.
+   */
+  recordUnansweredRefund({
+    merchantId,
+    refundAttemptId,
+  }: RefundIdentity): Promise<CommerceMutationResultV1> {
+    return this.#sendAgain(
+      readRefundCommand(this.#options.database, merchantId, refundAttemptId),
+      async (request) => ({
+        schemaVersion: "commerce.payment-refund-result.v1",
+        kind: "refunded",
+        providerRefundReference: `provider:${refundAttemptId}`,
+        money: request.refundMoney,
+        refundedAt: this.#options.now(),
+      }),
     );
   }
 
@@ -840,9 +960,19 @@ export class AfterSaleCommandAuthority {
     );
     if (request.kind === "rejected")
       return this.#options.rejected(request.error);
-    const executionResult = await this.#options.paymentGateway.refund(
-      withEarlierTry(request.value, stored.attempt),
+    const executionResult = await this.#askProvider(
+      request.value,
+      stored.attempt,
     );
+    const receipt = this.#options.readReceiptOfKey(
+      merchantId,
+      stored.attempt.idempotencyIdentity,
+    );
+    if (
+      receipt !== undefined &&
+      this.#movedMeanwhile(merchantId, stored.attempt)
+    )
+      return receipt;
     const currentMerchant = this.#options.readMerchant(merchantId);
     const currentSnapshot = this.#options.readSnapshot(merchantId);
     if (currentMerchant === undefined || currentSnapshot === undefined) {
@@ -961,6 +1091,15 @@ export class AfterSaleCommandAuthority {
     }
     return stored.attempt;
   }
+}
+
+type RefundIdentity = Readonly<{
+  merchantId: string;
+  refundAttemptId: string;
+}>;
+
+function refundKey({ merchantId, refundAttemptId }: RefundIdentity): string {
+  return `${merchantId}/${refundAttemptId}`;
 }
 
 function refundReconciliationCommand(
@@ -2664,9 +2803,9 @@ function refundAttemptWithLifecycle(
 /** The refund request, with what an earlier try of the attempt left. */
 function withEarlierTry(
   request: MerchantPaymentRefundCommand,
-  attempt: RefundAttempt,
+  attempt: RefundAttempt | undefined,
 ): MerchantPaymentRefundCommand {
-  switch (attempt.lifecycle.state) {
+  switch (attempt?.lifecycle.state) {
     case "processing":
       return {
         ...request,
@@ -2675,6 +2814,7 @@ function withEarlierTry(
           providerRefundReference: attempt.lifecycle.reconciliationIdentity,
         },
       };
+    case "requested":
     case "indeterminate":
       return { ...request, earlierTry: { kind: "unknown" } };
     default:

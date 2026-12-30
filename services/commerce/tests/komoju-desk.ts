@@ -41,7 +41,7 @@ export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 
-export type Backend = Awaited<ReturnType<typeof startBackend>>;
+type Backend = Awaited<ReturnType<typeof startBackend>>;
 
 export type KomojuCafe = Readonly<{
   backend: Backend;
@@ -50,6 +50,11 @@ export type KomojuCafe = Readonly<{
   komojuBinding: string;
   /** Moves the journey's clock forward. */
   advance: (ms: number) => void;
+  now: () => string;
+}>;
+
+export type CafeCalls = Readonly<{
+  backend: Pick<Backend, "admin" | "buyer" | "fetch">;
   now: () => string;
 }>;
 
@@ -118,7 +123,7 @@ type Answer = Readonly<{ status: number; body: unknown }>;
  * publication passes.
  */
 export function routeMethods(
-  cafe: KomojuCafe,
+  cafe: CafeCalls,
   name: string,
   routes: readonly Readonly<{
     method: CommercePaymentMethodV1;
@@ -139,7 +144,7 @@ export function routeMethods(
 
 /** A new profile from the active one with this payment policy. */
 export function publishPaymentPolicy(
-  cafe: KomojuCafe,
+  cafe: CafeCalls,
   name: string,
   paymentPolicy: CheckoutProfile["configuration"]["paymentPolicy"],
   storefrontId: string = STOREFRONT,
@@ -152,7 +157,7 @@ export function publishPaymentPolicy(
  * on the storefront when the publication passes.
  */
 export async function publishProfile(
-  cafe: KomojuCafe,
+  cafe: CafeCalls,
   name: string,
   change: Partial<CheckoutProfile["configuration"]>,
   storefrontId: string = STOREFRONT,
@@ -207,7 +212,7 @@ export async function publishProfile(
 }
 
 /** The journey's time `ms` from now. */
-export function later(cafe: KomojuCafe, ms: number): string {
+export function later(cafe: Pick<KomojuCafe, "now">, ms: number): string {
   return new Date(Date.parse(cafe.now()) + ms).toISOString();
 }
 
@@ -335,7 +340,7 @@ export async function available(cafe: KomojuCafe): Promise<number> {
 }
 
 /** The orders and payments that staff see. */
-export async function sales(cafe: KomojuCafe): Promise<
+export async function sales(cafe: CafeCalls): Promise<
   Readonly<{
     orders: readonly CommerceOrderV1[];
     payments: readonly CommercePaymentV1[];
@@ -352,12 +357,21 @@ export async function sales(cafe: KomojuCafe): Promise<
 
 /** A staff refund of part of an order's first line: the first order by default. */
 export async function refundCommand(
-  cafe: KomojuCafe,
+  cafe: CafeCalls,
   key: string,
   amountMinor: number,
   orderId?: string,
 ): Promise<RefundCommerceOrderV1> {
-  const current = await sales(cafe);
+  return refundOf(await sales(cafe), cafe.now(), key, amountMinor, orderId);
+}
+
+export function refundOf(
+  current: Awaited<ReturnType<typeof sales>>,
+  requestedAt: string,
+  key: string,
+  amountMinor: number,
+  orderId?: string,
+): RefundCommerceOrderV1 {
   const order =
     orderId === undefined
       ? current.orders[0]
@@ -371,7 +385,7 @@ export async function refundCommand(
     merchantId,
     expectedMerchantRevision: current.merchantRevision,
     idempotencyKey: key,
-    requestedAt: cafe.now(),
+    requestedAt,
     orderId: order.id,
     orderRevision: order.revision,
     paymentId: payment.id,
@@ -391,7 +405,7 @@ export async function refundCommand(
 
 /** Staff record a refund that they made in KOMOJU's dashboard (Plan 98). */
 export async function providerRefundCommand(
-  cafe: KomojuCafe,
+  cafe: CafeCalls,
   key: string,
   amountMinor: number,
   providerRefundReference: string,
@@ -405,7 +419,7 @@ export async function providerRefundCommand(
 }
 
 export async function admin(
-  backend: Backend,
+  backend: CafeCalls["backend"],
   method: string,
   path: string,
   body?: unknown,

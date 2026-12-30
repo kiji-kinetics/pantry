@@ -199,13 +199,16 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     );
     if (cancelled.kind === "ok") return { kind: "cancelled" };
     if (cancelled.kind === "unavailable") return { kind: "unavailable" };
-    if (cancelled.status === 404 && row.referenceKind === "payment")
-      return { kind: "cancelled" };
     const read = await this.#read(account, row.referenceKind, reference);
     if (read.kind === "refused" && read.status === 404)
       return { kind: "cancelled" };
     if (read.kind !== "ok") return { kind: "unavailable" };
-    return { kind: endedState(read.body, row.referenceKind) };
+    const ended = endedState(read.body, row.referenceKind);
+    return cancelled.status === 404 &&
+      row.referenceKind === "payment" &&
+      ended !== "paid"
+      ? { kind: "cancelled" }
+      : { kind: ended };
   }
 
   async refund(

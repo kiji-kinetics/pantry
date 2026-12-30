@@ -304,6 +304,12 @@ that each kind of change must include. `workers/platform/tests/AGENTS.md` adds r
 - A fake outside service may only record or answer calls. Product code must
   produce the asserted outcome. Assert an outcome that an operator or a
   customer sees, not an internal step order.
+- A deterministic simulation test (DST) runs the shipped code with a clock,
+  messages, faults and crashes that one seed decides. Add or extend one when a
+  change is about money, orders, stock or a machine and depends on order,
+  retries, a second delivery or time. The first is the commerce engine:
+  `pnpm commerce:simulate --seed <n>` runs one seed again. A seed that found a
+  fault goes into `regressions.json`. Do not weaken a rule to make a run pass.
 - When a test breaks because setup drifted, first ask if its outcome still
   matters. If it does not, delete the test.
 - Use Computer Use to test a flow that needs Chrome, Slack or another desktop

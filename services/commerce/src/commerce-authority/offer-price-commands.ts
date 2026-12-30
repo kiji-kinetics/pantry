@@ -1,4 +1,4 @@
-import type { CommerceDatabase } from "../database";
+import type { CommerceDatabase } from "../database.ts";
 import type { CommerceOfferV1 } from "@kiji-kinetics/commerce-client";
 
 import {
@@ -7,14 +7,14 @@ import {
   readOfferPricePolicy,
   writeDisabledOfferPricePolicy,
   writeEnabledOfferPricePolicy,
-} from "../offer-price-persistence";
+} from "../offer-price-persistence.ts";
 import {
   allowedPriceRange,
   decideOfferPriceChange,
   validateEnabledPolicy,
   type OfferPriceChangeDecision,
   type OfferPricePolicy,
-} from "./offer-pricing";
+} from "./offer-pricing.ts";
 
 type OfferPriceCommandRefusal = Readonly<{
   code:

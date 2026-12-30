@@ -27,6 +27,7 @@ export const ordersReviewRead = defineCommerceTool({
   description:
     "Read the Orders items that need a person, as staff see them under Orders › Needs review. " +
     "captures are payments that the provider took and that placed no order, for example a konbini voucher paid after its checkout ended: each has paymentAttemptId, revision, amount, the provider's payment reference and why no order was placed. " +
+    "A capture with the reason refund_unanswered is a refund that got no answer for a day: its amount is the refund's, and Pantry does not send it again. Staff look for it in the provider's dashboard, make it there if it is missing, and it can only be resolved as refunded. " +
     "disputes are the open disputes of buyers' payments, with their state and the provider's deadline. " +
     "To resolve a capture, use commerce_propose_capture_resolution with its paymentAttemptId and revision. It names no buyer.",
   input: noArguments(),
