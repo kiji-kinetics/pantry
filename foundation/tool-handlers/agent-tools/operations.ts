@@ -119,6 +119,7 @@ function toolValue(
         outcome: answer.outcome,
         summary: operation.say.en(answer.outcome, answer.input),
         readWith: operation.readBack,
+        next: operation.next,
         undo:
           undo.kind === "final"
             ? null

@@ -424,6 +424,7 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 | `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                |
 | `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                             |
 | `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                           |
+| `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests   |
 | `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then |
 | `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                              |
 | `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                |
@@ -604,6 +605,14 @@ decide call (FND-06).
 After the answer, the agent gets one follow-up turn in the chat that asked, as after a
 commerce approval (COM-05). It learns if the change is done, refused, not known, or was
 denied by the person. A step of a schedule starts no turn.
+
+- **The next step.** A step that ran gives the agent its `next` words with the result:
+  in the answer of the tool, and in the follow-up turn of its card. So the agent does
+  not stop at a draft when the person asked for the whole task.
+- **What still waits.** The follow-up turn tells the agent to say the result in one or
+  two sentences, to do a step of the task that is left, and, when no step is left, to
+  tell the person what of the task still waits for them: another card, or an order that
+  they must place.
 
 ### Spoken commands
 

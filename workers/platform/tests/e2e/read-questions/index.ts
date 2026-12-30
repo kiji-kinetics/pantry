@@ -13,7 +13,8 @@ import { PORTAL_QUESTIONS } from "./portal";
 
 export type ReadId = (typeof READS)[number]["id"];
 
-type Three = readonly [string, string, string];
+/** Three plain questions, and the words of a task where a person gives one. */
+type Three = readonly [string, string, string, ...string[]];
 
 export const READ_QUESTIONS: Readonly<
   Record<ReadId, Readonly<{ en: Three; ja: Three }>>

@@ -40,11 +40,13 @@ export const COMMERCE_QUESTIONS = {
       "When does the butter arrive?",
       "Which orders from our suppliers are late?",
       "Did all of the sugar come this week?",
+      "What do we need to order from a supplier?",
     ],
     ja: [
       "バターはいつ届きますか？",
       "今週の納品予定を教えてください。",
       "注文した砂糖は全部入荷しましたか？",
+      "まだ発注していないものはありますか？",
     ],
   },
   "commerce_action.read": {
@@ -107,16 +109,22 @@ export const COMMERCE_QUESTIONS = {
       "ギフトボックスの写真はどの順番で並んでいますか？",
     ],
   },
+  // The last ones are the words of a task: "check the stock, find what is
+  // short".
   "inventory.read": {
     en: [
       "Do we have enough butter for the weekend?",
       "What do we need to reorder?",
       "How many canelés are left?",
+      "Check the stock.",
+      "Find what is short.",
     ],
     ja: [
       "週末の分のバターは足りますか？",
       "そろそろ発注が必要なものは何ですか？",
       "カヌレはあと何個残っていますか？",
+      "在庫を確認してください。",
+      "不足しているものを調べてください。",
     ],
   },
   "orders.read": {

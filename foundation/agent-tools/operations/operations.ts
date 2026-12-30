@@ -35,6 +35,8 @@ export type OperationToolValue =
       outcome: unknown;
       summary: string;
       readWith: string;
+      /** What still waits after this step, and the tool that continues. */
+      next: string | null;
       /** The tool and the input that take the change back, or null. */
       undo: Readonly<{ tool: string; input: unknown }> | null;
     }>

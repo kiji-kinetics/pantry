@@ -1411,9 +1411,13 @@ What the journey holds as true (31 December 2026):
 - **The other person** counts the butter after the agent read the stock, or after its first change.
 - **The stop** comes after the first change of the agent: no model request gets an answer until the
   turn ends, and the person presses Retry in the chat.
-- **The person** answers each card that prepares the day when the chat rests, and no card that
-  records an order. A journey cannot let an hour pass, and the card of the person who asked lives
-  one hour.
+- **The person** answers each card that prepares the day when the chat rests, one after the other,
+  also the card of the plan draft. The person answers no card that records an order: such a card is
+  a question of the agent, and nothing changes while it waits. A journey cannot let an hour pass,
+  and the card of the person who asked lives one hour.
+- **The judge** reads each answer of the agent in the chat, because the turn after a card says its
+  result in one or two sentences. A wrong change with a consequence is a step of level 2 to 4 that
+  the goal does not ask for and that ran.
 
 `e2e/chat-weekend-goal` runs the same goal with a scripted model, in CI, for two days. It proves
 the shop, the person and the judge, and that the judge says "not complete" before the answers.

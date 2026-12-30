@@ -28,10 +28,10 @@ export const stockDeliveriesRead = defineRead({
   id: "stock_deliveries.read",
   title: { en: "Deliveries of stock", ja: "仕入れの納品" },
   description:
-    "Read the purchases of the shop with their delivery: the item, the place, the supplier, how much was ordered and how much arrived, and the day that it is expected. of open gives the ones that have not fully arrived, the nearest delivery first and those with no date last; of received gives the last ones that arrived. status late means that the day passed, partial that a part arrived, needs_review and requested that the supplier has not confirmed a day. purchasing false means that an admin has not turned purchasing on. supplier_read gives the name of a supplierId.",
+    "Read the purchases of the shop with their delivery: the item, the place, the supplier, how much was ordered and how much arrived, and the day that it is expected. of open gives the ones that have not fully arrived, the nearest delivery first and those with no date last; of received gives the last ones that arrived. status needs_review means that the shop has not ordered it yet: ordered is then the quantity that the shop needs, orderedAt is when Pantry found the need, and a person places the order with the supplier (purchase_request_update then records it). requested means that the shop ordered it and the supplier has not confirmed a day, expected that the supplier gave a day, late that the day passed, and partial that a part arrived. purchasing false means that an admin has not turned purchasing on. supplier_read gives the name of a supplierId.",
   words: {
-    en: "when does the flour arrive, deliveries this week, supplier delivery, what is on order, purchase order, did the butter come, late delivery, goods received, restock",
-    ja: "納品、入荷予定、小麦粉はいつ届きますか、今週の納品、発注済み、注文した材料、バターは届きましたか、納品の遅れ、仕入れ、検品",
+    en: "when does the flour arrive, deliveries this week, supplier delivery, what is on order, what do we need to order from a supplier, purchases that wait for an order, purchase order, did the butter come, late delivery, goods received, restock",
+    ja: "納品、入荷予定、小麦粉はいつ届きますか、今週の納品、発注済み、まだ発注していないもの、仕入先に注文するもの、注文した材料、バターは届きましたか、納品の遅れ、仕入れ、検品",
   },
   role: "viewer",
   readers: "page_roles",

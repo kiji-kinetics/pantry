@@ -242,7 +242,7 @@ export const productionPlanEdit = defineOperation({
     "Set planned quantities in one location's shared production plan, in the room that people edit. Open pages of the plan show the changes at once. " +
     `Give locationId and edits, a list of 1 to ${String(PLAN_CHANGES_LIMIT)} changes: each has a requestId from production_plan_read and its quantity. Give all changes of one request of the person in one call: either each quantity is set, or none. ` +
     "A quantity is a positive decimal in the unit of its request; a request that counts pieces takes a whole number. A request is in the list one time. " +
-    "This changes the shared draft only: it accepts no request, bakes nothing and changes no stock. A person reviews the plan and accepts it on the page. " +
+    "This changes the shared draft only: it accepts no request, bakes nothing and changes no stock. The requests still wait for the kitchen after it. To accept them with the planned quantities, call production_plan_accept: the person answers its card. " +
     "The result names the edit. To take the whole call back, call production_plan_edit_undo with it: each later change of a person stays. changed false: the plan had these quantities already, and nothing was written.",
   input: Type.Object(
     {
@@ -276,6 +276,7 @@ export const productionPlanEdit = defineOperation({
     input: ({ locationId }, { edit }) => ({ locationId, edit }),
   },
   readBack: "production_plan_read",
+  next: "The plan is a draft, and its requests still wait for the kitchen. When the person wants the production prepared, call production_plan_accept with these requests and quantities: the person answers its card. If the person only wanted to see a plan, say that the requests are not accepted yet.",
   card: async (
     context: OperationCardContext<Env>,
     input,

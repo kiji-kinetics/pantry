@@ -378,7 +378,7 @@ export const productionRequestCreate = defineOperation({
     'quantity is a decimal number as text, in the unit of the item in inventory_read: 24 pieces is "24". ' +
     "neededBy is the moment that the product must be ready, with the offset of the shop, such as 2027-06-30T07:00:00+09:00. " +
     "recipeId is null, unless the item has more than one recipe and the person named one. " +
-    "The request starts as requested: the kitchen accepts and schedules it with production_request_advance. It bakes nothing and changes no stock.",
+    "The request starts as requested: the kitchen accepts and schedules it with production_request_advance, or production_plan_accept accepts each request of a location. It bakes nothing and changes no stock.",
   input: Type.Unsafe<ProductionRequestCreateInput>({
     type: "object",
     properties: {
@@ -410,6 +410,7 @@ export const productionRequestCreate = defineOperation({
   repeat: "key",
   undo: { kind: "final" },
   readBack: "production_requests_read",
+  next: "The request waits for the kitchen: it is not accepted yet. production_request_advance accepts this one, and production_plan_accept accepts each request of a location with its planned quantity. The person answers the card of each.",
   card: async (
     context: OperationCardContext<Env>,
     input,
@@ -816,7 +817,8 @@ export const purchaseRequestUpdate = defineOperation({
     "owner is the name of the person who placed the order. " +
     "expectedDeliveryAt is the moment that the supplier gave for the delivery, with the offset of the shop, such as 2027-06-30T10:00:00+09:00, or null when the supplier gave none. " +
     "notes is what the person said about the order, or null. expectedRevision is null. " +
-    "It only records the order in Pantry: it sends nothing to the supplier and pays nothing. A delivery that arrived is stock_receive.",
+    "It only records the order in Pantry: it sends nothing to the supplier and pays nothing. A delivery that arrived is stock_receive. " +
+    "Use it only after the person said that they placed the order. To ask the person before an order, ask in words and name each purchase that waits (stock_deliveries_read, status needs_review): a card of this tool asks the supplier for nothing.",
   input: Type.Unsafe<PurchaseRequestUpdateInput>({
     type: "object",
     properties: {

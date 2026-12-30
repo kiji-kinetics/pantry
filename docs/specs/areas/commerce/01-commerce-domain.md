@@ -221,7 +221,10 @@ packing slip and the orders, which need an operator.
   online shop is on.
 - `stock_deliveries_read` gives the purchases that have not fully arrived, or the last
   ones that arrived, from the list of the Purchasing page. If no admin turned purchasing
-  on, the answer says so.
+  on, the answer says so. The status `needs_review` is a purchase that the shop has not
+  ordered yet ("To order" on the page): its quantity is what the shop needs, and a person
+  places the order. `purchase_request_update` records an order only after the person
+  said that they placed it.
 - `commerce_action_read` gives the state of one governed action by its id. An action
   whose time passed answers `expired`, also before the ledger stores that state. The
   payload, the digests and the signature stay in the ledger.
