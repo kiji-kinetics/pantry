@@ -14,7 +14,16 @@ import {
   discountCreate,
   discountTurnOff,
 } from "@kiji-kinetics/area-commerce/server/operations/discounts";
-import { productPriceChange } from "@kiji-kinetics/area-commerce/server/operations/products";
+import {
+  productDelete,
+  productEdit,
+  productPriceChange,
+  productStatusSet,
+} from "@kiji-kinetics/area-commerce/server/operations/products";
+import {
+  deliveryScheduleSet,
+  shopLocationSet,
+} from "@kiji-kinetics/area-commerce/server/operations/shop-settings";
 import {
   emailDraftEdit,
   emailDraftEditUndo,
@@ -64,6 +73,11 @@ export const AGENT_OPERATIONS = [
   discountCreate,
   discountTurnOff,
   productPriceChange,
+  productEdit,
+  productStatusSet,
+  productDelete,
+  deliveryScheduleSet,
+  shopLocationSet,
   recipeSave,
   bakeLevelSet,
   stockReceive,

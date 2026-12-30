@@ -7,10 +7,6 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { assertNever } from "@kiji-kinetics/std";
 import {
-  handleProductCatalogAction,
-  type ProductCatalogAction,
-} from "./product-catalog";
-import {
   handleLibraryImageContent,
   handleProductPhotoAction,
   type ProductPhotoAction,
@@ -86,11 +82,6 @@ export type CommerceControlRoute =
     }>
   | Readonly<{ kind: "commercePricedOffers"; organisationIdRaw: string }>
   | Readonly<{ kind: "inventoryStockBalances"; organisationIdRaw: string }>
-  | Readonly<{
-      kind: "productCatalog";
-      organisationIdRaw: string;
-      action: ProductCatalogAction;
-    }>
   | Readonly<{
       kind: "productPhotos";
       organisationIdRaw: string;
@@ -228,18 +219,6 @@ export function matchCommerceControlRoute(
       kind: "commerceTrackingBatchPreview",
       organisationIdRaw: trackingBatchPreview,
     };
-  for (const action of ["edit", "status", "delete"] as const) {
-    const productCatalog = organisationPath(
-      pathname,
-      `commerce/products/${action}`,
-    );
-    if (productCatalog !== null)
-      return {
-        kind: "productCatalog",
-        organisationIdRaw: productCatalog,
-        action,
-      };
-  }
   const libraryImage = pathCaptures(
     pathname,
     /^\/v1\/control\/organisations\/([^/]+)\/commerce\/media\/content\/(media_[0-9a-f]{32})$/u,
@@ -422,13 +401,6 @@ export function handleCommerceControlRoute(
       return handleCommercePricedOffers(request, env, route.organisationIdRaw);
     case "inventoryStockBalances":
       return handleCommerceInventory(request, env, route.organisationIdRaw);
-    case "productCatalog":
-      return handleProductCatalogAction(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.action,
-      );
     case "libraryImage":
       return handleLibraryImageContent(
         request,

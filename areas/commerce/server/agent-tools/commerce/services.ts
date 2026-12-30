@@ -29,11 +29,7 @@ import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/ca
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
-import type {
-  DeliverySchedulePatch,
-  ShopDeliverySchedule,
-} from "../../delivery-schedule";
-import type { ShopLocationPatch } from "../../shop-location";
+import type { ShopDeliverySchedule } from "../../delivery-schedule";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,
@@ -127,17 +123,9 @@ export type CommerceToolServices = {
   readonly readDeliverySchedule: () => Promise<
     Readonly<{ schedule: ShopDeliverySchedule | null }>
   >;
-  readonly setDeliverySchedule: (
-    patch: DeliverySchedulePatch,
-    operationId: string,
-  ) => Promise<PreparedEffect>;
   readonly readShopLocation: () => Promise<
     Readonly<{ location: ShopLocation | null }>
   >;
-  readonly changeShopLocation: (
-    patch: ShopLocationPatch,
-    operationId: string,
-  ) => Promise<PreparedEffect>;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;

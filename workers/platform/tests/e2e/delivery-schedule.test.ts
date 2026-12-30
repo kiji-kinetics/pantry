@@ -3,8 +3,9 @@
 // the schedule and cannot change it; the owner turns it on. A buyer in Tokyo
 // asks for a date, and the Orders list says when the parcel ships. After one
 // prompt the Portal chat agent gives the shop three days to prepare an order,
-// and reads the schedule; an earlier date is then refused. Each change goes
-// through the person's own route and receipt. Only the model answers from a
+// on a card that the owner allows, and reads the schedule; an earlier date is
+// then refused. The page and the agent run the same operation (FND-12), and
+// its undo gives the schedule of before back. Only the model answers from a
 // script, and the clock of the shop stands at Thursday 17 December, 10:00.
 // The artifact is `output/plan-190/delivery-schedule.json`.
 import { env } from "cloudflare:workers";
@@ -12,9 +13,10 @@ import { http } from "msw";
 import { expect, it } from "vitest";
 import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { commerceScenario, placeParcelOrder } from "./cafe-order-support";
-import { agentReceipts, chatDirect } from "./chat-journey-support";
+import { chatDirect } from "./chat-journey-support";
 import {
   chatThrough,
   replyToModel,
@@ -30,6 +32,12 @@ import {
 } from "./memory-support";
 import { toolValue } from "./bake-support";
 import { network } from "./network";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
 
 const MERCHANT_ID = "merchant_delivery_schedule";
 const STOREFRONT = "storefront_cookie_store_sg";
@@ -51,6 +59,7 @@ const SCRIPTS: Record<string, ChatScript> = {
       daysAhead: null,
       shipDayCapacity: null,
       timeSlots: null,
+      expectedRevision: null,
     },
     ask: {
       capabilityIds: ["commerce.delivery_schedule.manage"],
@@ -86,18 +95,24 @@ async function deliveryScheduleJourney(): Promise<void> {
   const url = `${ORIGIN}${paths.organisation}/commerce/delivery-schedule`;
   const read = async (person: Member) =>
     (await send(url, person.session, "GET")).body;
+  /** A save of the form on the Orders page: each field, and its revision. */
   const save = async (
     person: Member,
     expectedRevision: number,
     fields: Record<string, unknown>,
   ) => {
-    const answer = await send(url, person.session, "PUT", {
+    const policy = {
+      ...COMMERCE_DELIVERY_SCHEDULE_DEFAULT,
+      state: "on",
+      ...fields,
+    };
+    const answer = await operate(fixture, person, "delivery_schedule.set", {
+      ...policy,
+      // "Never", "each open day" and "no limit" have a value in the operation.
+      cutoff: policy.cutoff ?? "none",
+      shipWeekdays: policy.shipWeekdays ?? [],
+      shipDayCapacity: policy.shipDayCapacity ?? 0,
       expectedRevision,
-      policy: {
-        ...COMMERCE_DELIVERY_SCHEDULE_DEFAULT,
-        state: "on",
-        ...fields,
-      },
     });
     return { status: answer.status, body: answer.body };
   };
@@ -153,7 +168,10 @@ async function deliveryScheduleJourney(): Promise<void> {
   expect(await parcel("too-early", wish)).toBe("checkout.deliveryDate");
   expect(await save(owner, 0, {})).toMatchObject({
     status: 200,
-    body: { schedule: { revision: 1, policy: { state: "on" } } },
+    body: { outcome: { changed: true, revision: 1 } },
+  });
+  expect(await read(staff)).toMatchObject({
+    schedule: { revision: 1, policy: { state: "on" } },
   });
   expect(await save(owner, 0, { daysAhead: 5 })).toMatchObject({
     status: 409,
@@ -161,7 +179,12 @@ async function deliveryScheduleJourney(): Promise<void> {
   });
   expect(await save(owner, 1, { daysAhead: 400 })).toMatchObject({
     status: 422,
-    body: { error: "delivery_schedule_invalid" },
+    body: { error: "operation_input_invalid" },
+  });
+  // The same form again writes nothing: the revision stays.
+  expect(await save(owner, 1, {})).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: false, revision: 1 } },
   });
 
   // 3. A buyer asks for Monday, 16 to 18. The carrier needs two days, so the
@@ -191,16 +214,28 @@ async function deliveryScheduleJourney(): Promise<void> {
   });
 
   // 4. The agent has no right to change the schedule: it asks once, and the
-  //    owner allows it. It then reads the schedule, and no buyer. The same date
-  //    is now too early for the next buyer.
+  //    owner allows it. The change then waits on one card with the value
+  //    before and after, and the shop keeps one day until the owner allows
+  //    the card. The agent then reads the schedule, and no buyer. The same
+  //    date is now too early for the next buyer.
   await chatThrough(fixture, owner, "GETREADY");
-  await chatThrough(
+  const threeDays = await chatThrough(
     fixture,
     owner,
     "THREEDAYS",
     "Read customer orders and change the days that the shop ships",
   );
-  expect(journey.outputs.THREEDAYS).toContain("receiptId");
+  expect(toolValue(journey.outputs.THREEDAYS ?? "")).toMatchObject({
+    kind: "operation_staged",
+    operation: "delivery_schedule.set",
+    facts: [{ label: "Days to prepare an order", before: "1", after: "3" }],
+  });
+  expect(await read(staff)).toMatchObject({
+    schedule: { revision: 1, policy: { preparationDays: 1 } },
+  });
+  const allowed = await allowWaitingOperation(fixture, owner, threeDays);
+  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
   await chatDirect(fixture, owner, "READDATES");
   const agentRead = journey.outputs.READDATES?.replaceAll("\\", "") ?? "";
   expect(agentRead).toContain('"preparationDays":3');
@@ -213,26 +248,47 @@ async function deliveryScheduleJourney(): Promise<void> {
     monday: "checkout.deliveryDate",
     tuesday: "2026-12-20",
   });
-  // The agent's answer names the revision that the page reads now.
-  expect(toolValue(journey.outputs.THREEDAYS ?? "")).toMatchObject({
-    changed: { revision: 2 },
+  // The answer of the card names the revision that the page reads now, and
+  // the schedule of before.
+  expect(allowed.body).toMatchObject({
+    outcome: { changed: true, revision: 2, replaced: { preparationDays: 1 } },
   });
   const schedule = await read(staff);
   expect(schedule).toMatchObject({
     schedule: { revision: 2, policy: { state: "on", preparationDays: 3 } },
   });
-  const receipts = await agentReceipts(
-    fixture,
-    `${paths.organisation}/commerce/delivery-schedule`,
+  const receipts = await activityCounts(fixture, "agent");
+  expect(receipts).toEqual(
+    expect.arrayContaining([
+      { operation: "delivery_schedule.set", status: "done", n: 1 },
+    ]),
   );
-  expect(receipts).toEqual([{ operation: "delivery_schedule.set", n: 1 }]);
+  // The undo of the change gives the shop its one day back, and Monday is
+  // early enough again.
+  const replaced =
+    isRecord(allowed.body) && isRecord(allowed.body.outcome)
+      ? allowed.body.outcome.replaced
+      : null;
+  const undone = await operate(fixture, owner, "delivery_schedule.set", {
+    ...(isRecord(replaced) ? replaced : {}),
+    expectedRevision: null,
+  });
+  expect(undone.status, JSON.stringify(undone.body)).toBe(200);
+  const afterUndo = {
+    preparationDays: (await read(staff)) as unknown,
+    monday: await parcel("monday-again", wish),
+  };
+  expect(afterUndo).toMatchObject({
+    preparationDays: { schedule: { policy: { preparationDays: 1 } } },
+    monday: "2026-12-19",
+  });
 
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/delivery-schedule.json",
     {
       method: "PUT",
       body: JSON.stringify(
-        { shipsOn, listed, afterAgent, schedule, receipts },
+        { shipsOn, listed, afterAgent, schedule, receipts, afterUndo },
         null,
         2,
       ),

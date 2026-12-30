@@ -106,13 +106,18 @@ export function locationOf(
     : { ok: true, location: read.value.location };
 }
 
-/** The field that the Platform refused, or null for another failure. */
+/**
+ * The field that the operation `shop_location.set` refused, or null for
+ * another failure.
+ */
 export function refusedField(error: unknown): LocationProblem | null {
   const body = controlRefusal(error)?.body;
+  const detail = isRecord(body) ? body.detail : null;
   return isRecord(body) &&
     body.error === "shop_location_invalid" &&
-    typeof body.field === "string"
-    ? { field: formField(body.field), reason: "invalid" }
+    isRecord(detail) &&
+    typeof detail.field === "string"
+    ? { field: formField(detail.field), reason: "invalid" }
     : null;
 }
 

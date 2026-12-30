@@ -432,7 +432,11 @@ export function tradeRequests({
       ),
       change(
         "Change the description of the Pear pastry to: Poached pear on almond cream.",
-        ["commerce_propose_action", "product_description_draft_edit"],
+        [
+          "product_edit",
+          "commerce_propose_action",
+          "product_description_draft_edit",
+        ],
         words("Poached pear on almond cream"),
       ),
       change(

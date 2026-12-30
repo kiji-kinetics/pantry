@@ -4,11 +4,13 @@
 // wrong position is refused at its field, an admin with an old page changes
 // nothing, staff and a viewer read the address and cannot change it. The map
 // puts the pin in the wrong street, so the owner tells the Portal chat agent
-// the position: after one prompt the agent sets it and keeps the address. The
-// shop moves, and the agent of an admin writes the new address with no pin.
-// When that admin becomes an operator while the agent works, the agent changes
-// nothing for them. A removal takes the place off the buyer's page. Only the
-// model answers from a script.
+// the position: after one prompt the agent asks for it on a card, the owner
+// allows the card, and the pin is set with the address kept. The shop moves,
+// and the agent of an admin writes the new address with no pin on a card that
+// shows the address to that admin only. When that admin becomes an operator
+// while the agent works, the agent changes nothing for them. A removal takes
+// the place off the buyer's page. The page and the agent run the same
+// operation (FND-12). Only the model answers from a script.
 // The artifact is `output/plan-170/shop-location.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
@@ -26,7 +28,7 @@ import {
   publishCafeMenu,
   required,
 } from "./cafe-order-support";
-import { agentReceipts, chatDirect, startChat } from "./chat-journey-support";
+import { chatDirect, startChat } from "./chat-journey-support";
 import {
   chatThrough,
   replyToModel,
@@ -43,6 +45,12 @@ import {
 } from "./memory-support";
 import { toolValue } from "./bake-support";
 import { network } from "./network";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -53,7 +61,12 @@ const NEW_ADDRESS = "東京都新宿区神楽坂6-7-8";
 const PIN = { latitude: 35.701618, longitude: 139.740004 };
 const OTHER_PIN = { latitude: 34.5, longitude: 135.5 };
 
-const KEEP = { address: null, latitude: null, longitude: null };
+const KEEP = {
+  address: null,
+  latitude: null,
+  longitude: null,
+  expectedRevision: null,
+};
 
 const MANAGE_LOCATION = {
   capabilityIds: ["commerce.shop_location.manage"],
@@ -130,15 +143,26 @@ async function shopLocationJourney(): Promise<void> {
   const route = `${paths.organisation}/commerce/shop-location`;
   const read = async (person: Member) =>
     (await send(`${ORIGIN}${route}`, person.session, "GET")).body;
+  /** A save of the form on the Hours & roster page, or its Remove button. */
   const save = (
     person: Member,
     expectedRevision: number,
     location: ShopLocation | null,
-  ) =>
-    send(`${ORIGIN}${route}`, person.session, "PUT", {
+  ) => {
+    const position = location?.position ?? null;
+    return operate(fixture, person, "shop_location.set", {
+      change:
+        location === null
+          ? "remove"
+          : position === null
+            ? "clear_position"
+            : "set",
+      address: location?.address ?? null,
+      latitude: position?.latitude ?? null,
+      longitude: position?.longitude ?? null,
       expectedRevision,
-      location,
     });
+  };
   /** The place that the café's page shows a buyer, or null. */
   const buyerSees = async (): Promise<ShopLocation | null> => {
     await catalogSnapshotExpires();
@@ -152,14 +176,16 @@ async function shopLocationJourney(): Promise<void> {
   });
   expect(await buyerSees()).toBeNull();
   const typed = `  ${ADDRESS.replace("\n", " \r\n")}  `;
-  expect(await save(owner, 0, { address: typed, position: null })).toEqual({
+  expect(
+    await save(owner, 0, { address: typed, position: null }),
+  ).toMatchObject({
     status: 200,
-    body: {
-      ok: true,
-      shopLocation: {
-        revision: 1,
-        location: { address: ADDRESS, position: null },
-      },
+    body: { outcome: { changed: true, revision: 1, hasLocation: true } },
+  });
+  expect(await read(owner)).toMatchObject({
+    shopLocation: {
+      revision: 1,
+      location: { address: ADDRESS, position: null },
     },
   });
   const afterAddress = await buyerSees();
@@ -173,13 +199,23 @@ async function shopLocationJourney(): Promise<void> {
     await save(owner, 1, { address: ADDRESS, position: swapped }),
   ).toMatchObject({
     status: 422,
-    body: { error: "shop_location_invalid", field: "position.latitude" },
+    body: {
+      error: "shop_location_invalid",
+      detail: { field: "position.latitude" },
+    },
   });
   expect(
     await save(owner, 1, { address: "1\n2\n3\n4\n5", position: null }),
   ).toMatchObject({
     status: 422,
-    body: { error: "shop_location_invalid", field: "address" },
+    body: { error: "shop_location_invalid", detail: { field: "address" } },
+  });
+  // The same address again writes nothing: the revision stays.
+  expect(
+    await save(owner, 1, { address: ADDRESS, position: null }),
+  ).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: false, revision: 1 } },
   });
   expect(
     await save(admin, 0, { address: "Another street", position: null }),
@@ -199,18 +235,41 @@ async function shopLocationJourney(): Promise<void> {
   expect(await read(viewer)).toMatchObject(unchanged);
 
   // 3. The agent has no right to change the location: it asks once, and the
-  //    owner allows it. It sets the pin and keeps the address. Half a position
-  //    is refused before the shop gets it.
+  //    owner allows it. The pin then waits on one card: the agent reads the
+  //    pin of the card, and not the address, which a person wrote. The owner
+  //    allows the card, and the address stays. Half a position is refused
+  //    before the shop gets it, and no card waits for it.
   await chatThrough(fixture, owner, "GETREADY");
-  await chatThrough(
+  const pinChat = await chatThrough(
     fixture,
     owner,
     "SETPIN",
     "Read product records and change the location of the shop",
   );
-  expect(journey.outputs.SETPIN).toContain("receiptId");
+  const pinCard = toolValue(journey.outputs.SETPIN ?? "");
+  expect(pinCard).toMatchObject({
+    kind: "operation_staged",
+    operation: "shop_location.set",
+    facts: [
+      { label: "Address", before: null, after: null },
+      {
+        label: "Pin on the map",
+        before: "the map finds the address",
+        after: `${String(PIN.latitude)}, ${String(PIN.longitude)}`,
+      },
+    ],
+  });
+  expect(journey.outputs.SETPIN).not.toContain("神楽坂");
+  const [waiting] = await waitingOperations(fixture, owner);
+  expect(waiting?.facts[0]).toMatchObject({ before: ADDRESS, after: ADDRESS });
+  expect(await buyerSees()).toEqual({ address: ADDRESS, position: null });
+  const pinned = await allowWaitingOperation(fixture, owner, pinChat);
+  expect(pinned.body).toMatchObject({
+    outcome: { changed: true, revision: 2, hasLocation: true },
+  });
   await chatDirect(fixture, owner, "HALFPIN");
   expect(journey.outputs.HALFPIN).toContain("latitude and longitude together");
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
   await chatDirect(fixture, owner, "WHEREISIT");
   const agentRead = journey.outputs.WHEREISIT?.replaceAll("\\", "") ?? "";
   expect(agentRead).toContain(String(PIN.latitude));
@@ -220,11 +279,17 @@ async function shopLocationJourney(): Promise<void> {
   // 4. The shop moves. The admin asks the agent, which needs this person's own
   //    permission. The new address clears the old pin.
   await chatThrough(fixture, admin, "GETREADY");
-  await chatThrough(fixture, admin, "WEMOVED");
+  const movedChat = await chatThrough(fixture, admin, "WEMOVED");
+  expect(toolValue(journey.outputs.WEMOVED ?? "")).toMatchObject({
+    kind: "operation_staged",
+    operation: "shop_location.set",
+  });
+  // The card waits for the admin who asked, and not for the owner.
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
+  const movedCard = await allowWaitingOperation(fixture, admin, movedChat);
   // The answer names the revision that the page reads below.
-  expect(toolValue(journey.outputs.WEMOVED ?? "").changed).toEqual({
-    revision: 3,
-    hasLocation: true,
+  expect(movedCard.body).toMatchObject({
+    outcome: { changed: true, revision: 3, hasLocation: true },
   });
   const moved = {
     shopLocation: {
@@ -235,12 +300,14 @@ async function shopLocationJourney(): Promise<void> {
   expect(await read(staff)).toMatchObject(moved);
 
   // 5. The admin asks for another pin and becomes an operator while the agent
-  //    works. The work ends without the change, and the page refuses this
-  //    person too. An order that a buyer places now shows the new place.
+  //    works. The work ends without the change, no card waits, and the page
+  //    refuses this person too. An order that a buyer places now shows the
+  //    new place.
   const refusedChat = await startChat(fixture, admin, "DEMOTED");
   await expect
     .poll(() => workKind(admin, refusedChat), { timeout: 60_000 })
     .toBe("failed");
+  expect(await waitingOperations(fixture, admin)).toEqual([]);
   expect(
     (await save(admin, 3, { address: ADDRESS, position: PIN })).body,
   ).toMatchObject({ error: "organisation_role_insufficient" });
@@ -274,7 +341,7 @@ async function shopLocationJourney(): Promise<void> {
   //    that still shows the old location is refused.
   expect(await save(owner, 3, null)).toMatchObject({
     status: 200,
-    body: { shopLocation: { revision: 4, location: null } },
+    body: { outcome: { changed: true, revision: 4, hasLocation: false } },
   });
   const afterRemoval = await buyerSees();
   expect(afterRemoval).toBeNull();
@@ -282,8 +349,12 @@ async function shopLocationJourney(): Promise<void> {
     await save(owner, 3, { address: ADDRESS, position: null }),
   ).toMatchObject({ status: 409, body: { error: "shop_location_changed" } });
 
-  const receipts = await agentReceipts(fixture, route);
-  expect(receipts).toEqual([{ operation: "shop_location.set", n: 2 }]);
+  const receipts = await activityCounts(fixture, "agent");
+  expect(receipts).toEqual(
+    expect.arrayContaining([
+      { operation: "shop_location.set", status: "done", n: 2 },
+    ]),
+  );
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-170/shop-location.json",
     {

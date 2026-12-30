@@ -23,7 +23,13 @@ export type ShopDeliverySchedule = Readonly<{
 export type DeliverySchedulePatch = Partial<CommerceDeliverySchedulePolicyV1>;
 
 export type DeliveryScheduleChange =
-  | Readonly<{ ok: true; schedule: ShopDeliverySchedule }>
+  | Readonly<{
+      ok: true;
+      schedule: ShopDeliverySchedule;
+      /** The policy before the change. It is the same policy when nothing changed. */
+      before: CommerceDeliverySchedulePolicyV1;
+      changed: boolean;
+    }>
   | Readonly<{
       ok: false;
       code:
@@ -81,8 +87,9 @@ async function readSchedule(
 
 /**
  * Changes the named parts of the schedule. The shop has one schedule, so each
- * storefront that ships gets it. A repeat writes nothing where it stands.
- * `expectedRevision` is the revision that a page showed.
+ * storefront that ships gets it. A storefront that has the policy already
+ * gets no write, so a repeat changes nothing. `expectedRevision` is the
+ * revision that a page showed.
  */
 export async function changeShopDeliverySchedule(
   context: DeliveryScheduleContext,
@@ -92,31 +99,61 @@ export async function changeShopDeliverySchedule(
   const unavailable = { ok: false, code: "commerce_unavailable" } as const;
   const storefronts = await shippingStorefronts(context);
   if (storefronts === null) return unavailable;
-  let schedule: ShopDeliverySchedule | undefined;
+  let first:
+    | Readonly<{
+        schedule: ShopDeliverySchedule;
+        before: CommerceDeliverySchedulePolicyV1;
+      }>
+    | undefined;
+  let changed = false;
   for (const storefrontId of storefronts) {
     const current = await readSchedule(context, storefrontId);
     if (current === null) return unavailable;
     if (
-      schedule === undefined &&
+      first === undefined &&
       expectedRevision !== undefined &&
       current.revision !== expectedRevision
     )
       return { ok: false, code: "delivery_schedule_changed" };
-    const policy = schedule?.policy ?? { ...current.policy, ...patch };
-    const set = await context.client.setStorefrontDeliverySchedule(
-      context.merchantId,
-      storefrontId,
-      { expectedRevision: current.revision, policy },
-    );
-    if (!set.ok)
-      return set.error.kind === "http" && set.error.status === 400
-        ? { ok: false, code: "delivery_schedule_invalid" }
-        : unavailable;
-    if (set.value.outcome === "stale")
-      return { ok: false, code: "delivery_schedule_changed" };
-    schedule ??= { revision: set.value.deliverySchedule.revision, policy };
+    const policy = first?.schedule.policy ?? { ...current.policy, ...patch };
+    let { revision } = current;
+    if (!samePolicy(policy, current.policy)) {
+      const set = await context.client.setStorefrontDeliverySchedule(
+        context.merchantId,
+        storefrontId,
+        { expectedRevision: current.revision, policy },
+      );
+      if (!set.ok)
+        return set.error.kind === "http" && set.error.status === 400
+          ? { ok: false, code: "delivery_schedule_invalid" }
+          : unavailable;
+      if (set.value.outcome === "stale")
+        return { ok: false, code: "delivery_schedule_changed" };
+      ({ revision } = set.value.deliverySchedule);
+      changed = true;
+    }
+    first ??= { schedule: { revision, policy }, before: current.policy };
   }
-  return schedule === undefined
+  return first === undefined
     ? { ok: false, code: "delivery_no_shipping" }
-    : { ok: true, schedule };
+    : { ok: true, ...first, changed };
+}
+
+function samePolicy(
+  one: CommerceDeliverySchedulePolicyV1,
+  other: CommerceDeliverySchedulePolicyV1,
+): boolean {
+  const days = (policy: CommerceDeliverySchedulePolicyV1): string =>
+    policy.shipWeekdays === null
+      ? "open"
+      : [...policy.shipWeekdays].sort().join(",");
+  return (
+    one.state === other.state &&
+    one.preparationDays === other.preparationDays &&
+    one.cutoff === other.cutoff &&
+    days(one) === days(other) &&
+    one.daysAhead === other.daysAhead &&
+    one.shipDayCapacity === other.shipDayCapacity &&
+    one.timeSlots === other.timeSlots
+  );
 }

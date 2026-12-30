@@ -460,11 +460,16 @@ of the provider, and no script of a provider runs on the page.
   orders of one ship day, and the time slots. The engine owns the rule (its spec,
   section 11, rule 9). The default is off.
 - `GET …/commerce/delivery-schedule` gives the schedule, or `schedule: null` for a shop
-  with no active storefront that ships. `PUT` writes the whole policy at the revision that
-  the page read. A change by another person answers 409 `delivery_schedule_changed`, and a
-  wrong value 422 `delivery_schedule_invalid`. Each storefront that ships gets the same
-  schedule. A change records a commerce mutation receipt. The chat agent runs the same
-  command (`areas/commerce/server/delivery-schedule.ts`).
+  with no active storefront that ships.
+- `delivery_schedule.set` is the operation of a change (FND-12), for the form and for the
+  agent tool `delivery_schedule_set`. An admin asks for it. Each field is a value or
+  null, and a null field keeps its value. A page also gives the revision that it read. A
+  change by another person answers 409 `delivery_schedule_changed`, and a shop that does
+  not ship 409 `delivery_no_shipping`. Each storefront that ships gets the same schedule,
+  and a storefront that has it already gets no write
+  (`areas/commerce/server/delivery-schedule.ts`).
+- For an agent, the change waits on a card of the person who asked, with each value
+  before and after. The answer holds the schedule of before, and the undo gives it back.
 - Orders › **Delivery dates** opens the form. Only an admin of a shop that ships sees the
   button. After a refused save the form keeps its values and its revision.
 - An order that ships has `ship_on`, and `delivery_date` and `delivery_slot` (such as
@@ -479,15 +484,18 @@ of the provider, and no script of a provider runs on the page.
   holds it, so a change shows on the page of a placed order too.
 - `GET …/commerce/shop-location` gives `shopLocation` with its `revision` and its
   `location`, or `location: null`. Each member reads it, as each member reads the shop
-  hours. `PUT` writes the whole location at the revision that the page read, and `null`
-  removes it. An admin does this. A change by another person answers 409
-  `shop_location_changed`. A wrong value answers 422 `shop_location_invalid` with the
-  `field`, such as `position.latitude`. A change records a commerce mutation receipt. The
-  chat agent runs the same command (`areas/commerce/server/shop-location.ts`).
+  hours.
+- `shop_location.set` is the operation of a change (FND-12), for the form and for the
+  agent tool `shop_location_set`. An admin asks for it. `set` writes the address and the
+  position that the input names, `clear_position` removes the pin, and `remove` removes
+  the location. A page also gives the revision that it read. A change by another person
+  answers 409 `shop_location_changed`. A wrong value answers 422 `shop_location_invalid`
+  with the field in `detail`, such as `position.latitude`. A shop that has the location
+  already gets no write (`areas/commerce/server/shop-location.ts`).
+- For an agent, the change waits on a card of the person who asked. The address is text
+  of a person: the card shows it, and the agent gets the card without it. The operation
+  has no undo, because its answer holds no address.
 - The card **Shop location** of the Hours & roster page shows it (PRT-01).
-- The changes of the discounts, of the delivery schedule and of the location share one
-  route function, `changeShopSetting` (`control/routes/shop-setting.ts`): the admin check,
-  the idempotency key and the receipt.
 
 ### Gift orders in Pantry
 
@@ -554,9 +562,9 @@ of the provider, and no script of a provider runs on the page.
 | `discount_create`         | `commerce.discount.manage`          | Operation | Makes one discount that works at once. The person who asked must be an admin or the owner, and confirms it                                                                                                                                                                                                                                                                                     |
 | `discount_turn_off`       | `commerce.discount.manage`          | Operation | Turns off one discount, after the person who asked confirms it. Nobody can turn it on again                                                                                                                                                                                                                                                                                                    |
 | `delivery_schedule_read`  | `commerce.entity_plane.context`     | Read      | The delivery schedule, or null for a shop that does not ship. It names no buyer                                                                                                                                                                                                                                                                                                                |
-| `delivery_schedule_set`   | `commerce.delivery_schedule.manage` | Receipt   | Changes the named parts of the delivery schedule. The checkout page offers the new dates at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                                           |
+| `delivery_schedule_set`   | `commerce.delivery_schedule.manage` | Operation | Changes the named parts of the delivery schedule. The person who asked must be an admin or the owner, and confirms the change on a card                                                                                                                                                                                                                                                        |
 | `shop_location_read`      | `commerce.entity_plane.context`     | Read      | The location of the shop, or null. The turn needs the product read, because buyers read the location with the catalog                                                                                                                                                                                                                                                                          |
-| `shop_location_set`       | `commerce.shop_location.manage`     | Receipt   | Sets the address or the position, clears the position, or removes the location. The order page shows the change at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                    |
+| `shop_location_set`       | `commerce.shop_location.manage`     | Operation | Sets the address or the position, clears the position, or removes the location. The person who asked must be an admin or the owner, and confirms it on a card                                                                                                                                                                                                                                  |
 | `product_price_change`    | `commerce.product_price.change`     | Operation | Changes the price of one product, as the Products page does (COM-05). The person who asked must be an admin or the owner, and an owner or an admin confirms each price on a card                                                                                                                                                                                                               |
 | `commerce_propose_refund` | `commerce.action.propose`           | Proposal  | Stages a refund of a whole order, of named lines, or of an amount of an order with one line. `orders_read` gives the id of each order line (COM-01), and a refusal also lists the lines with their ids. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                             |
 
@@ -641,9 +649,9 @@ Organisation's database (`recordCommerceMutationReceipt`). The main Platform fil
 | Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                                |
 | Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner, who confirms it |
 | Read the delivery schedule                                             | No     | Yes      | Yes                             | `delivery_schedule_read`                                                                        |
-| Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner                                 |
+| Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner, who confirms it                |
 | Read the location of the shop                                          | Yes    | Yes      | Yes                             | `shop_location_read`                                                                            |
-| Change or remove the location of the shop                              | No     | No       | Yes                             | `shop_location_set`, if the person is an admin or the owner                                     |
+| Change or remove the location of the shop                              | No     | No       | Yes                             | `shop_location_set`, if the person is an admin or the owner, who confirms it                    |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                        |
 | Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                            |
 | Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only        |

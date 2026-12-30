@@ -64,12 +64,11 @@ it(
     const shop = await openReadShop(owner);
     const tart = await firstProduct(shop);
     const edit = (person: Member, fields: Record<string, unknown>) =>
-      send(`${base}/commerce/products/edit`, person.session, "POST", {
+      operate(fixture, person, "product.edit", {
         productId: tart.productId,
         expectedProductRevision: tart.productRevision,
         title: null,
         description: null,
-        variant: null,
         ...fields,
       });
     const priced = await operate(fixture, admin, "product_price.change", {
@@ -110,7 +109,8 @@ it(
     const written = (await lines()).length;
 
     // 1. Who changed the price of the lemon tart? The product leads to the
-    //    price of its variant, and to the person who saved it.
+    //    price of its variant, and to the person who saved it. The new name
+    //    of the owner went to the product and to the variant that shows it.
     const price = await agent.ask(fixture, admin, {
       question: "Who changed the price of the lemon tart?",
       tool: TOOL,
@@ -125,7 +125,7 @@ it(
     const ofTart = linesIn(price.text);
     expect(
       ofTart
-        .slice(0, 2)
+        .slice(0, 3)
         .map(({ by, person, operation }) => [
           by,
           operation,
@@ -133,9 +133,10 @@ it(
         ]),
     ).toEqual([
       ["person", "product.updated", String(owner.personId)],
+      ["person", "variant.updated", String(owner.personId)],
       ["person", "offer.updated", String(admin.personId)],
     ]);
-    expect(ofTart[1]).toMatchObject({
+    expect(ofTart[2]).toMatchObject({
       person: { name: expect.stringMatching(/\S/u) },
       subject: {
         type: "offer",
