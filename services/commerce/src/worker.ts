@@ -63,6 +63,7 @@ import { CustomerVault } from "./plugins/customers/index.ts";
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import { R2ArchiveStore, type R2BucketLike } from "./archive.ts";
 import { R2MediaStore, type R2MediaBucket } from "./plugins/media/index.ts";
+import { SYSTEM_SOURCES, type SystemSources } from "./system-sources.ts";
 import {
   lookUpShopName,
   merchantShopNameRegistry,
@@ -200,7 +201,11 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   // The client fixture Worker (tests/fixture-worker) overrides the clock and
   // the payment gateways; production uses these.
   protected now(): string {
-    return currentTimestamp();
+    return new Date(this.sources().nowMs()).toISOString();
+  }
+
+  protected sources(): SystemSources {
+    return SYSTEM_SOURCES;
   }
 
   /** The addresses that webhooks may post to. */
@@ -211,7 +216,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   protected paymentGateways(): Readonly<{
     paymentGateway: PaymentProvider;
   }> {
-    return { paymentGateway: new UnavailablePaymentGateway() };
+    return { paymentGateway: new UnavailablePaymentGateway(() => this.now()) };
   }
 
   async #migrateOutboxSignatures(signer: CommerceSigner): Promise<void> {
@@ -221,7 +226,12 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     if (stored === "complete") return;
     let cursor = typeof stored === "string" ? stored : null;
     while (true) {
-      const batch = migrateOutboxSignatures(this.#database, signer, cursor);
+      const batch = migrateOutboxSignatures(
+        this.#database,
+        signer,
+        cursor,
+        this.now(),
+      );
       console.info("commerce.outbox_signing_migration", batch);
       await this.ctx.storage.put(
         key,
@@ -293,15 +303,18 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       .all<Readonly<{ merchantId: string }>>()
       .map((row) => row.merchantId);
     let due = api.nextArchiveDueAt(merchantIds);
-    if (due !== null && due <= Date.now()) {
+    if (due !== null && due <= this.sources().nowMs()) {
       let last = await this.ctx.storage.get<number>(ARCHIVE_LAST_RUN_KEY);
-      if (last === undefined || Date.now() - last >= ARCHIVE_INTERVAL_MS) {
+      if (
+        last === undefined ||
+        this.sources().nowMs() - last >= ARCHIVE_INTERVAL_MS
+      ) {
         try {
           await api.runArchive(merchantIds);
         } catch (error) {
           console.warn("commerce.archive_failed", errorMessage(error));
         }
-        last = Date.now();
+        last = this.sources().nowMs();
         await this.ctx.storage.put(ARCHIVE_LAST_RUN_KEY, last);
         due = api.nextArchiveDueAt(merchantIds);
       }
@@ -327,7 +340,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       return;
     }
     if (next === null) return;
-    const at = Math.max(Date.parse(next), Date.now() + 60_000);
+    const at = Math.max(Date.parse(next), this.sources().nowMs() + 60_000);
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
@@ -364,7 +377,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       return;
     }
     if (next === null) return;
-    const at = Math.max(Date.parse(next), Date.now() + 1_000);
+    const at = Math.max(Date.parse(next), this.sources().nowMs() + 1_000);
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
@@ -418,6 +431,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     const signer = new Ed25519WorkerSigner(this.#env);
     await this.#migrateOutboxSignatures(signer);
     const now = (): string => this.now();
+    const sources = this.sources();
     const shipping = createJapanExportShipping(
       this.#env.JAPAN_CARRIER_SIGNING_KEY,
     );
@@ -425,7 +439,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     const squareConnections = new SquareConnections({
       database: this.#database,
       vault: new CustomerVault(customerDataRoot),
-      api: new SquareApi(),
+      api: new SquareApi({ fetch: sources.fetch }),
       ...(this.#env.SQUARE_OAUTH_CLIENT_ID === undefined ||
       this.#env.SQUARE_OAUTH_CLIENT_SECRET === undefined
         ? {}
@@ -445,7 +459,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     const komojuAccounts = new KomojuPaymentAccounts({
       database: this.#database,
       vault: new CustomerVault(customerDataRoot),
-      api: new KomojuApi(),
+      api: new KomojuApi({ fetch: sources.fetch }),
       now,
     });
     const gateways = this.paymentGateways();
@@ -482,9 +496,11 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     const postalCodes = assetPostalCodes(this.#env.CHECKOUT_ASSETS);
     return new CommerceHttpApi({
       authority,
+      now,
       buyerSessions: new BuyerSessionAuthority({
         secret: this.#env.COMMERCE_BUYER_SESSION_SECRET,
         now,
+        newSessionId: sources.newId,
       }),
       addressValidations: createShippingAddressValidationService(
         this.#database,
@@ -502,7 +518,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         square: squareAccounts,
         now,
       }),
-      webhooks: new FetchWebhookSender(),
+      webhooks: new FetchWebhookSender(sources.fetch),
       ...(this.#env.COMMERCE_SHOP_NAME === undefined
         ? {}
         : {
@@ -848,10 +864,6 @@ function isMigrationInventoryRequest(request: Request): boolean {
   return /^\/v1\/admin\/merchants\/[^/]+\/migration-inventory$/u.test(
     new URL(request.url).pathname,
   );
-}
-
-function currentTimestamp(): string {
-  return new Date().toISOString();
 }
 
 function requireText(value: string, field: string): string {

@@ -384,7 +384,7 @@ function openPurchasingShop() {
   const authority = new CommerceAuthority({
     database,
     signer: TEST_SIGNER,
-    paymentGateway: new DeterministicPaymentGateway(),
+    paymentGateway: new DeterministicPaymentGateway(currentTime),
     now: currentTime,
     shippingGateway: createJapanShippingGateway("purchasing-shipping-key"),
   });
@@ -400,6 +400,7 @@ function openPurchasingShop() {
     signer: TEST_SIGNER,
   });
   const api = new CommerceHttpApi({
+    now: currentTime,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "purchasing-buyer-session-secret-0001",

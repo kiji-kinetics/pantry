@@ -37,6 +37,7 @@ export function migrateOutboxSignatures(
   database: CommerceDatabase,
   signer: CommerceSigner,
   afterDeliveryId: string | null,
+  now: string,
 ): OutboxSigningMigrationBatch {
   const rows = database
     .prepare(
@@ -58,7 +59,7 @@ export function migrateOutboxSignatures(
           `UPDATE observation_outbox SET status = 'rejected', rejected_at = ?, rejected_reason = 'commerce_delivery_signature_invalid'
          WHERE delivery_id = ? AND delivery_json = ? AND status = 'pending'`,
         )
-        .run(new Date().toISOString(), row.deliveryId, row.deliveryJson);
+        .run(now, row.deliveryId, row.deliveryJson);
       if (retired.changes !== 1)
         throw new Error(
           "Outbox changed while quarantining an unverified delivery",

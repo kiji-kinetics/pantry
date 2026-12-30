@@ -1918,6 +1918,7 @@ it("holds inventory while processing payment recovers through an exact replay", 
     shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
   });
   const api = new CommerceHttpApi({
+    now: clock.read,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_processing_recovery_secret",
@@ -2864,6 +2865,7 @@ it("refreshes an expired buyer quote under the same checkout revision chain", as
     shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
   });
   const api = new CommerceHttpApi({
+    now: clock.read,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_refresh_buyer_session_secret",
@@ -5937,6 +5939,7 @@ function storefrontClientWithSessionId(
   newSessionId: () => string,
 ): CommerceStorefrontClient {
   const api = new CommerceHttpApi({
+    now: fixedNow,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_test_buyer_session_secret",
@@ -6019,6 +6022,7 @@ async function completeBuyerCheckout(
 
 function checkoutApi(authority: CommerceAuthority): CommerceHttpApi {
   return new CommerceHttpApi({
+    now: fixedNow,
     authority,
     buyerSessions: new BuyerSessionAuthority({
       secret: "commerce_test_buyer_session_secret",
