@@ -663,15 +663,20 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       checkout.lifecycle.paymentAttemptId === paymentAttemptId
     )
       return { state: "placed" };
+    const waitsForPayment = (current: Checkout | undefined) =>
+      current?.lifecycle.state === "payment_pending" &&
+      current.lifecycle.paymentAttemptId === paymentAttemptId;
     if (
       checkout.lifecycle.state !== "payment_pending" ||
-      checkout.lifecycle.paymentAttemptId !== paymentAttemptId
+      !waitsForPayment(checkout)
     ) {
       // The checkout went on without this payment: it ended, it is quoted
       // again, or another payment placed it. If the buyer paid on the
       // provider after all, the money has no order.
       const late = await reconcile();
-      if (late?.kind !== "captured") return { state: "not_found" };
+      if (late === undefined || late.kind === "indeterminate")
+        return { state: "unanswered" };
+      if (late.kind !== "captured") return { state: "not_found" };
       await this.keepLateMoney(
         merchantId,
         attempt,
@@ -683,7 +688,10 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     const quoteDigest = quote.quoteDigest;
     if (paymentAttempt.lifecycle.state !== "captured") {
       let provider = await reconcile();
-      if (provider === undefined) return { state: "pending" };
+      if (provider === undefined)
+        return {
+          state: waitsForPayment(read().checkout) ? "pending" : "unanswered",
+        };
       ({ merchant, checkout, paymentAttempt } = read());
       if (
         merchant === undefined ||
@@ -752,6 +760,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         return { state: "placed" };
       if (provider.kind !== "captured") {
         const now = this.options.now();
+        if (
+          !waitsForPayment(checkout) &&
+          (provider.kind === "indeterminate" ||
+            outcome?.kind === "indeterminate")
+        )
+          return { state: "unanswered" };
         if (outcome === null || checkout.lifecycle.state !== "payment_pending")
           return { state: "pending", provider };
         const resolved = this.resolveCheckoutPayment({
@@ -933,7 +947,9 @@ export function checkoutLatestPayBy(checkout: Checkout): string | null {
 
 /** `provider`: what the provider answered, when it took no money. */
 type OnlineSettlement =
-  | Readonly<{ state: "placed" | "declined" | "unplaced" | "not_found" }>
+  | Readonly<{
+      state: "placed" | "declined" | "unplaced" | "unanswered" | "not_found";
+    }>
   | Readonly<{
       state: "pending";
       provider?: Exclude<

@@ -900,7 +900,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
   chargeback field names come from its public docs and the old Seams code; no
   KOMOJU test account proved them. Any other event answers 200 and changes
   nothing. A settlement or a KOMOJU read that fails answers 500, so KOMOJU
-  sends the event again.
+  sends the event again. This includes the read of a payment that its checkout
+  went on without: no alarm reads that one.
 - A KOMOJU card or app wallet refund names the refund attempt in KOMOJU's
   `description`, under the attempt's idempotency key; a retry first reads the
   payment's refunds and finds an earlier one by that description. KOMOJU
