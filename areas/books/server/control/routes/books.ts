@@ -23,19 +23,13 @@ import {
   parseBooksSetupRequest,
   type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import { parseBooksMonthCloseRequest } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
-  parseBooksFixedEntryEndRequest,
   parseBooksFixedEntryRequest,
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import {
-  BOOKS_PAYOUT_PROVIDERS,
-  parseBooksCardHolderRequest,
-  parseBooksPayoutBankRequest,
   parseBooksPayrollRequest,
   parseBooksStatementColumns,
-  parseBooksStatementAccountRequest,
   type BooksPayrollRequest,
   type BooksStatementColumns,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
@@ -61,23 +55,16 @@ import {
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
 import { listBillSuppliers, readOpenItems } from "../../bills";
-import {
-  addFixedEntry,
-  endFixedEntry,
-  listFixedEntries,
-  postMonthFixedEntries,
-} from "../../fixed-entries";
+import { addFixedEntry, listFixedEntries } from "../../fixed-entries";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
-import { closeMonth, readMonthClose } from "../../month-close";
+import { readMonthClose } from "../../month-close";
+import type { BooksMonthCloseRequest } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import { postPayroll } from "../../payroll";
 import { BOOKS_CSV_BYTE_LIMIT } from "../../statement-files";
 import {
   addLineReceipt,
-  addStatementAccount,
   listStatementAccounts,
   readStatement,
-  setCardHolder,
-  setPayoutBank,
   uploadStatement,
 } from "../../statements";
 import {
@@ -100,8 +87,8 @@ import {
  *   POST …/books/setup                            the setup and the opening entry
  *   GET  …/books/months/<month>                   the trial balance and the entries
  *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
- *   GET  …/books/months/<month>/close             the checks of the month close and the entries that it posts
- *   POST …/books/months/<month>/close             the month close, with the count of the safe
+ *   GET  …/books/months/<month>/close             the checks of the month close and the entries that it posts;
+ *                                                 with `safeCount` and `postSafeDifference`, those of a close with that count
  *   GET  …/books/archive                          the archive: each month and the owner's answer
  *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
@@ -110,9 +97,7 @@ import {
  *   GET  …/books/years/<year>/files…              the e-Tax files of a year: `books-year-files.ts`
  *   POST …/books/receipts                         Add a receipt: a file, who paid, and its row that waits
  *   GET  …/books/fixed-entries                    the fixed entries: rent, insurance, subscriptions, loans
- *   POST …/books/fixed-entries                    a new fixed entry, with its contract file (a form) or none (JSON)
- *   POST …/books/fixed-entries/<id>/end           the end of a fixed entry from a month on
- *   POST …/books/months/<month>/fixed-entries     the fixed entries of a month that has ended, posted
+ *   POST …/books/fixed-entries                    a new fixed entry with its contract file (a form)
  *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
  *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
@@ -121,9 +106,6 @@ import {
  *   GET  …/books/documents/<documentId>           the facts of a document
  *   GET  …/books/documents/<documentId>/file      the file of a document
  *   GET  …/books/statement-accounts               the bank accounts and cards of the shop
- *   POST …/books/statement-accounts               a new bank account or card
- *   POST …/books/statement-accounts/<sub>/holder  the holder of a card, whom Sous Chef asks for a missing receipt
- *   POST …/books/payout-banks/<provider>          the bank account that a provider's payouts reach
  *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
  *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
  *   POST …/books/statement-lines/<lineId>/receipt the receipt of a bank or card line, kept with its row
@@ -133,7 +115,10 @@ import {
  * page showed. The postings of each day are operations (FND-12,
  * `../../operations/`): a manual entry, a reversal, a correction, an expense
  * with no receipt, a bill and its payment, the fee of a payout, the payouts
- * and the stock of a month, the limit of D4 and the office rule.
+ * and the stock of a month, the limit of D4 and the office rule. So are the
+ * fixed entries with no contract file, the month close, the assets, the
+ * write-off, the tax entries and the close of a year, and the bank accounts
+ * and cards of the shop.
  */
 
 export type BooksControlRoute = Readonly<{
@@ -151,7 +136,6 @@ const DOCUMENT_ID = /^doc_[0-9a-f]{32}$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const SUPPLIER_ID = /^[A-Za-z0-9_.:-]{1,256}$/u;
-const FIXED_ENTRY_ID = /^fix_[0-9a-f]{32}$/u;
 const LINE_ID = /^stl_[0-9a-f]{32}$/u;
 /** The types that a browser gives a CSV file. */
 const CSV_TYPES = [
@@ -278,13 +262,21 @@ export async function handleBooksControlRoute(
       length === 3 &&
       third === "close" &&
       MONTH.test(second ?? "")
-    )
-      return answer(
-        await readMonthClose(
-          { ...scope, env },
-          { month: second!, now: Date.now() },
-        ),
-      );
+    ) {
+      const count = closeCount(new URL(request.url).searchParams);
+      return count === "invalid"
+        ? controlError("books_request_invalid", 422)
+        : answer(
+            await readMonthClose(
+              { ...scope, env },
+              {
+                month: second!,
+                now: Date.now(),
+                ...(count === null ? {} : { request: count }),
+              },
+            ),
+          );
+    }
     if (
       first === "accounts" &&
       third === "ledger" &&
@@ -409,15 +401,12 @@ export async function handleBooksControlRoute(
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
-  // The year end (Plan 113): the assets, the write-off and the year close.
+  // The facts of a year that a person types for the returns (Plan 113).
   const yearChange = await changeBooksYearRoute(scope, {
     rest: route.rest,
     body: body.value,
     userId,
-    requestKey: keyed ? requestKey : null,
   });
-  if (yearChange === "invalid")
-    return controlError("books_request_invalid", 422);
   if (yearChange !== null) return answer(yearChange);
   if (first === "setup" && length === 1) {
     const setup = parseBooksSetupRequest(body.value);
@@ -428,28 +417,6 @@ export async function handleBooksControlRoute(
         request: setup.value,
         now: Date.now(),
       }),
-    );
-  }
-  // The month close (phase 7): the checks, then the entries of the close
-  // and the close; a refused close changes nothing.
-  if (
-    first === "months" &&
-    length === 3 &&
-    third === "close" &&
-    MONTH.test(second ?? "")
-  ) {
-    const close = parseBooksMonthCloseRequest(body.value);
-    if (!close.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await closeMonth(
-        { ...scope, env },
-        {
-          month: second!,
-          userId,
-          now: Date.now(),
-          request: close.value,
-        },
-      ),
     );
   }
   if (archive && second === "release" && length === 2) {
@@ -463,82 +430,6 @@ export async function handleBooksControlRoute(
       }),
     );
   }
-  if (first === "statement-accounts" && length === 1) {
-    const account = parseBooksStatementAccountRequest(body.value);
-    if (!account.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await addStatementAccount(scope, { userId, request: account.value }),
-    );
-  }
-  if (first === "payout-banks" && length === 2) {
-    const provider = BOOKS_PAYOUT_PROVIDERS.find((each) => each === second);
-    const bank = parseBooksPayoutBankRequest(body.value);
-    if (provider === undefined || !bank.ok)
-      return controlError("books_request_invalid", 422);
-    return answer(
-      await setPayoutBank(scope, {
-        userId,
-        provider,
-        request: bank.value,
-        now: Date.now(),
-      }),
-    );
-  }
-  if (
-    first === "statement-accounts" &&
-    CODE.test(second ?? "") &&
-    third === "holder" &&
-    length === 3
-  ) {
-    const holder = parseBooksCardHolderRequest(body.value);
-    if (!holder.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await setCardHolder(scope, {
-        userId,
-        subAccountCode: second!,
-        request: holder.value,
-        now: Date.now(),
-      }),
-    );
-  }
-  if (first === "fixed-entries" && length === 1) {
-    const fixed = parseBooksFixedEntryRequest(body.value);
-    if (!fixed.ok || !keyed) return controlError("books_request_invalid", 422);
-    return answer(
-      await addFixedEntry(scope, {
-        userId,
-        requestKey: `form:${requestKey!}`,
-        request: fixed.value,
-        contract: null,
-      }),
-    );
-  }
-  if (
-    first === "fixed-entries" &&
-    FIXED_ENTRY_ID.test(second ?? "") &&
-    third === "end" &&
-    length === 3
-  ) {
-    const end = parseBooksFixedEntryEndRequest(body.value);
-    if (!end.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await endFixedEntry(scope, {
-        userId,
-        fixedEntryId: second!,
-        fromMonth: end.value.fromMonth,
-      }),
-    );
-  }
-  // Each fixed entry of a month is its own key: a second post writes nothing.
-  if (
-    first === "months" &&
-    MONTH.test(second ?? "") &&
-    third === "fixed-entries" &&
-    length === 3
-  )
-    return answer(
-      await postMonthFixedEntries(scope, { userId, month: second! }),
-    );
   if (first === "drafts" && DRAFT_ID.test(second ?? "") && length === 3) {
     if (third === "confirm") {
       const confirm = parseBooksDraftConfirmRequest(body.value);
@@ -565,6 +456,24 @@ export async function handleBooksControlRoute(
     }
   }
   return controlError("not_found", 404);
+}
+
+/**
+ * The count of the safe in the query of the close read: null with no count,
+ * `invalid` for a count that is not a whole amount.
+ */
+function closeCount(
+  params: URLSearchParams,
+): BooksMonthCloseRequest | null | "invalid" {
+  const count = params.get("safeCount");
+  if (count === null) return null;
+  const difference = params.get("postSafeDifference");
+  if (!AMOUNT.test(count) || (difference !== "true" && difference !== "false"))
+    return "invalid";
+  return {
+    safeCount: Number(count),
+    postSafeDifference: difference === "true",
+  };
 }
 
 /** The search of the documents in the query, or null when it is not valid. */

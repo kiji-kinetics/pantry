@@ -65,17 +65,11 @@ import {
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
 import {
-  booksFixedEntryPropose,
-  booksMonthClose,
   booksMonthExport,
   ledgerDraftPropose,
   ledgerRead,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/ledger";
-import {
-  booksAssetPropose,
-  booksYearClose,
-  booksYearRead,
-} from "@kiji-kinetics/area-books/server/agent-tools/books/year-end";
+import { booksYearRead } from "@kiji-kinetics/area-books/server/agent-tools/books/year-end";
 import { billingAccountRead } from "@kiji-kinetics/area-billing/server/agent-tools/billing/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
@@ -201,11 +195,7 @@ export const TOOLS = [
   ledgerRead,
   ledgerDraftPropose,
   booksMonthExport,
-  booksFixedEntryPropose,
-  booksMonthClose,
   booksYearRead,
-  booksAssetPropose,
-  booksYearClose,
   marketIndicatorsSearch,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of

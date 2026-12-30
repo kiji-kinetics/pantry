@@ -1,7 +1,3 @@
-import {
-  beginProposalStaging,
-  type StageConfigurationDraft,
-} from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
   withToolContext,
@@ -9,21 +5,13 @@ import {
 } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   BOOKS_DEFERRED_CLASSES,
-  booksAssetOptions,
-  booksAssetUseYear,
-  type BooksAssetOption,
   type BooksAssetsView,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
 import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 import type { BooksReturnView } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import { taxRuleOn } from "@kiji-kinetics/area-books-contract/ui/tax-rules";
 import { JP_TAX_RULES_2026 } from "@kiji-kinetics/area-books-contract/ui/tax-rules-jp-2026";
-import {
-  booksYearCheckKey,
-  type BooksYearCheckItem,
-  type BooksYearView,
-} from "@kiji-kinetics/area-books-contract/ui/year-end";
-import type { BooksAssetDraft } from "@kiji-kinetics/area-books-contract/server/books-entries";
+import { type BooksYearView } from "@kiji-kinetics/area-books-contract/ui/year-end";
 import {
   ledgerLastDay,
   type LedgerBooksForm,
@@ -40,13 +28,11 @@ import { readSoleReturn } from "../../sole-returns";
 import { readBooksDates, readBooksYear, readBooksYears } from "../../year-end";
 import {
   BooksRequestError,
-  type BooksAssetProposeRequest,
   type BooksToolServices,
   type BooksReturnReadView,
-  type BooksYearCloseProposeRequest,
   type BooksYearReadRequest,
 } from "./services";
-import { readBooksAsAdmin, settingsView, valueOf, yen } from "./turn-support";
+import { readBooksAsAdmin, valueOf } from "./turn-support";
 
 /**
  * What a turn gets for the tools of the year end (Plan 113, design 6): the
@@ -56,27 +42,8 @@ import { readBooksAsAdmin, settingsView, valueOf, yen } from "./turn-support";
  */
 export function booksYearToolServices(
   turn: ToolTurnContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-): Pick<BooksToolServices, "readYear" | "proposeAsset" | "proposeYearClose"> {
-  return {
-    readYear: withToolContext(turn)(readYearForEmbeddedHarness),
-    proposeAsset: withToolContext(turn)(
-      (context: SessionToolContext, request: BooksAssetProposeRequest) =>
-        proposeAssetForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-    proposeYearClose: withToolContext(turn)(
-      (context: SessionToolContext, request: BooksYearCloseProposeRequest) =>
-        proposeYearCloseForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-  };
+): Pick<BooksToolServices, "readYear"> {
+  return { readYear: withToolContext(turn)(readYearForEmbeddedHarness) };
 }
 
 /** The value of a read of one business year, or its refusal in words. */
@@ -323,157 +290,4 @@ function assetsText(view: BooksAssetsView) {
           },
     classes: assetClasses(view.form),
   };
-}
-
-/** The rules that the law allows for an asset, each with its first year. */
-function choicesInWords(options: readonly BooksAssetOption[]): string {
-  return options
-    .map((each) =>
-      each.terms === null
-        ? `${each.rule} (the cost of ${yen(each.firstYear)} stays an expense of the year; it needs no asset)`
-        : `${each.rule} (${yen(each.firstYear)} in the first year)`,
-    )
-    .join("; ");
-}
-
-/**
- * A new fixed asset on a card, for an admin or the owner who asked. The
- * rule is checked first as the confirmation checks it: against the ways
- * that the law allows for this asset in the business year of its first use,
- * with the room of the small-company rule that the books have now.
- */
-async function proposeAssetForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: BooksAssetProposeRequest,
-): Promise<unknown> {
-  const act = "add a fixed asset to the books";
-  const { books, accounts } = await settingsView(context, act);
-  const from = request.fromAccountCode;
-  if (from !== undefined && !accounts.some((each) => each.code === from))
-    throw new BooksRequestError(
-      `The chart of the books has no account ${from}. Give fromAccountCode as ledger_read view overview gives it, or null. Nothing changed.`,
-    );
-  const year = booksAssetUseYear(books, request.inUseOn);
-  const sheet = await readBooksAsAdmin(context, act, async (scope) =>
-    yearValueOf(await readBooksAssets(scope, year.year), year.year),
-  );
-  const classes = assetClasses(books.form);
-  const className = classes.find(
-    (each) => each.code === request.classCode,
-  )?.name;
-  const options = booksAssetOptions({
-    form: books.form,
-    classCode: request.classCode,
-    cost: request.cost,
-    acquiredOn: request.acquiredOn,
-    inUseOn: request.inUseOn,
-    year,
-    smallAssetTotal: sheet.smallAssetTotal,
-  });
-  if (className === undefined || options.length === 0)
-    throw new BooksRequestError(
-      `The books have no asset class ${request.classCode} for this shop. classCode is one of: ${classes.map((each) => each.code).join(", ")}. books_year_read view assets gives the name and the useful life of each class. Nothing changed.`,
-    );
-  const chosen = options.find((each) => each.rule === request.rule);
-  if (chosen === undefined || chosen.terms === null)
-    throw new BooksRequestError(
-      `The law does not allow the rule ${request.rule} for this asset: ${className}, cost ${yen(request.cost)}, in use from ${request.inUseOn} in the business year ${year.year}. ` +
-        `The allowed rules, with the write-off of the first year, the largest first: ${choicesInWords(options)}. ` +
-        "Show the person these rules with their amounts; the person chooses. Nothing changed.",
-    );
-  const asset: BooksAssetDraft = {
-    request,
-    className,
-    year: year.year,
-    firstYear: chosen.firstYear,
-    choices: options
-      .slice(0, 6)
-      .map((each) => ({ rule: each.rule, firstYear: each.firstYear })),
-  };
-  const staging = await beginProposalStaging(context, "Books fixed asset", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(staging, { family: "books_asset", asset }, {});
-}
-
-/** What a person does about a blocking item of a step of the close. */
-const STEP_WORDS: Readonly<
-  Partial<Record<BooksYearCheckItem["check"], string>>
-> = {
-  months_open:
-    "close each open month on the Close sheet, or with books_month_close",
-  drafts_waiting:
-    "a person confirms each row that waits on the Books page, or sets it aside",
-  write_off_unposted:
-    "the close of the last month of the year posts the write-off",
-};
-
-function itemKeys(items: readonly BooksYearCheckItem[]): string {
-  return items.map(booksYearCheckKey).join(", ");
-}
-
-/**
- * The close of a business year on a card, for an admin or the owner who
- * asked. The checks run first: a blocking item, or an item that the person
- * did not accept, stages no card. The card carries the two figures that
- * this read gave; the confirmation sends them as the proof, so books that
- * changed since close nothing.
- */
-async function proposeYearCloseForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: BooksYearCloseProposeRequest,
-): Promise<unknown> {
-  const view = await readBooksAsAdmin(
-    context,
-    "close a business year of the books",
-    async (scope) =>
-      yearValueOf(await readBooksYear(scope, request.year), request.year),
-  );
-  const { year, statements, checks } = view;
-  if (year.state === "closed")
-    throw new BooksRequestError(
-      `The business year ${year.year} is closed already. Nothing changed. Tell the person.`,
-    );
-  if (!year.ended)
-    throw new BooksRequestError(
-      `The business year ${year.year} has not ended: its last month is ${year.lastMonth}. Nothing changed. Tell the person.`,
-    );
-  const blocking = checks.filter((item) => item.blocking);
-  if (blocking.length > 0) {
-    const steps = [
-      ...new Set(blocking.flatMap((item) => STEP_WORDS[item.check] ?? [])),
-    ];
-    throw new BooksRequestError(
-      `The business year ${year.year} cannot close yet: ${blocking.length} item(s) block the close: ${itemKeys(blocking)}. ` +
-        (steps.length === 0 ? "" : `First: ${steps.join("; ")}. `) +
-        "books_year_read view year gives each item. Nothing changed. Tell the person what to do first.",
-    );
-  }
-  const accepted = new Set(request.accepted);
-  const open = checks.filter((item) => !accepted.has(booksYearCheckKey(item)));
-  if (open.length > 0)
-    throw new BooksRequestError(
-      `The business year ${year.year} has ${open.length} item(s) that the person did not accept: ${itemKeys(open)}. ` +
-        "Show the person each item with its rule, its source and its amounts (books_year_read view year); the person decides. When the person accepts them, call again with each of them in accepted. Nothing changed.",
-    );
-  const staging = await beginProposalStaging(context, "Books year close", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(
-    staging,
-    {
-      family: "books_year_close",
-      close: {
-        year: year.year,
-        lastMonth: year.lastMonth,
-        netIncome: statements.netIncome,
-        totalAssets: statements.totalAssets,
-        // Only the items of the checks: a key of no item is not on the card.
-        accepted: checks.map(booksYearCheckKey),
-      },
-    },
-    {},
-  );
 }

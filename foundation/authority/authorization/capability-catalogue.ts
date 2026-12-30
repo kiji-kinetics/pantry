@@ -767,7 +767,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksYearClose]: {
     label: capabilityText("Propose the close of a business year"),
@@ -778,7 +778,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.rosterSave]: {
     label: capabilityText("Change the roster"),

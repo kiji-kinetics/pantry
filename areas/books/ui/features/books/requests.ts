@@ -28,8 +28,10 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import {
+  assetInput,
   billPayInput,
   correctionInput,
+  fixedEntryInput,
   manualEntryInput,
   noReceiptInput,
 } from "@kiji-kinetics/area-books-contract/ui/operation-inputs";
@@ -39,7 +41,6 @@ import {
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import {
-  parseBooksMonthCloseResult,
   parseBooksMonthCloseView,
   type BooksMonthCloseRequest,
   type BooksMonthCloseResult,
@@ -94,19 +95,17 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import {
   ledgerMonthSchema,
-  parseLedgerFixedAsset,
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
   parseLedgerOpenItemList,
   type LedgerDocumentQuery,
   type LedgerDraft,
-  type LedgerFixedAsset,
-  type LedgerFixedEntry,
   type LedgerFixedEntryList,
   type LedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   controlFile,
+  controlRefusalCode,
   controlMutation,
   controlRead,
   controlUpload,
@@ -584,31 +583,28 @@ export async function readFixedEntries(
 }
 
 /**
- * Adds a fixed entry. With a contract file, the request goes as a form with
- * the file; the key makes a repeat answer the first fixed entry.
+ * Adds a fixed entry: its operation (FND-12), or with a contract file the
+ * form with the file. The key makes a repeat answer the first fixed entry.
  */
 export async function addFixedEntry(
   organisationId: string,
   request: BooksFixedEntryRequest,
   contract: File | null,
   idempotencyKey: string,
-): Promise<LedgerFixedEntry> {
-  if (contract === null)
-    return valid(
-      parseLedgerFixedEntry(
-        await postBooks(
-          organisationId,
-          ["fixed-entries"],
-          request,
-          idempotencyKey,
-        ),
-      ),
-      "fixed entry",
+): Promise<void> {
+  if (contract === null) {
+    await requestOperation(
+      organisationId,
+      "books_fixed_entry.add",
+      fixedEntryInput(request),
+      idempotencyKey,
     );
+    return;
+  }
   const form = new FormData();
   form.set("request", JSON.stringify(request));
   form.set("contract", contract);
-  return valid(
+  valid(
     parseLedgerFixedEntry(
       await controlUpload(
         booksPath(organisationId, "fixed-entries"),
@@ -626,17 +622,12 @@ export async function endFixedEntry(
   fixedEntryId: string,
   fromMonth: string,
   idempotencyKey: string,
-): Promise<LedgerFixedEntry> {
-  return valid(
-    parseLedgerFixedEntry(
-      await postBooks(
-        organisationId,
-        ["fixed-entries", fixedEntryId, "end"],
-        { fromMonth },
-        idempotencyKey,
-      ),
-    ),
-    "fixed entry",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "books_fixed_entry.end",
+    { fixedEntryId, fromMonth },
+    idempotencyKey,
   );
 }
 
@@ -651,10 +642,10 @@ export async function postFixedEntries(
 ): Promise<BooksFixedEntriesPostResult> {
   return valid(
     parseBooksFixedEntriesPostResult(
-      await postBooks(
+      await requestOperation(
         organisationId,
-        ["months", month, "fixed-entries"],
-        {},
+        "month_fixed_entries.post",
+        { month },
         idempotencyKey,
       ),
     ),
@@ -679,24 +670,66 @@ export async function readMonthClose(
   );
 }
 
-/** The month close with the count of the safe; a refused close changed nothing. */
+const monthCloseOutcomeSchema = StrictObject({
+  month: ledgerMonthSchema,
+  closed: Type.Boolean(),
+  postingStarted: Type.Boolean(),
+  failed: Type.Array(Type.String()),
+});
+const parseMonthCloseOutcome = recordParser(
+  monthCloseOutcomeSchema,
+  "books.month_close_outcome",
+);
+
+/**
+ * The month close with the count of the safe, as its operation (FND-12). A
+ * refused close changed nothing, unless `postingStarted` says that the close
+ * posted its entries first. The answer has the checks of a close with this
+ * count, as the books hold them after the attempt.
+ */
 export async function closeMonth(
   organisationId: string,
   month: string,
   request: BooksMonthCloseRequest,
   idempotencyKey: string,
 ): Promise<BooksMonthCloseResult> {
-  return valid(
-    parseBooksMonthCloseResult(
-      await postBooks(
-        organisationId,
-        ["months", month, "close"],
-        request,
-        idempotencyKey,
+  const closeOf = async () => {
+    const query = new URLSearchParams({
+      safeCount: String(request.safeCount),
+      postSafeDifference: String(request.postSafeDifference),
+    });
+    return valid(
+      parseBooksMonthCloseView(
+        await controlRead(
+          `${booksPath(organisationId, "months", month, "close")}?${query}`,
+          new AbortController().signal,
+        ),
       ),
-    ),
-    "month close",
-  );
+      "month close",
+    );
+  };
+  let done: Static<typeof monthCloseOutcomeSchema> | null = null;
+  try {
+    done = valid(
+      parseMonthCloseOutcome(
+        await requestOperation(
+          organisationId,
+          "books_month.close",
+          { month, ...request },
+          idempotencyKey,
+        ),
+      ),
+      "month close",
+    );
+  } catch (error) {
+    // A check fails: the close changed nothing, and the sheet shows the checks.
+    if (controlRefusalCode(error) !== "month_close_checks_fail") throw error;
+  }
+  return {
+    outcome: done?.closed === true ? "closed" : "refused",
+    postingStarted: done?.postingStarted === true,
+    close: await closeOf(),
+  };
 }
 
 /**
@@ -720,41 +753,31 @@ export async function readBooksAssets(
   );
 }
 
-/** The answer of a change of one fixed asset: the asset as the books keep it. */
-async function postAssetChange(
-  organisationId: string,
-  path: readonly string[],
-  body: object,
-  idempotencyKey: string,
-): Promise<LedgerFixedAsset> {
-  return valid(
-    parseLedgerFixedAsset(
-      await postBooks(organisationId, path, body, idempotencyKey),
-    ),
-    "asset",
-  );
-}
-
 /** Adds a fixed asset with the write-off rule that the person chose. */
-export function addBooksAsset(
+export async function addBooksAsset(
   organisationId: string,
   request: BooksAssetRequest,
   idempotencyKey: string,
-): Promise<LedgerFixedAsset> {
-  return postAssetChange(organisationId, ["assets"], request, idempotencyKey);
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "books_asset.add",
+    assetInput(request),
+    idempotencyKey,
+  );
 }
 
 /** Takes an asset out of use on a date: the rest of its value is a loss. */
-export function retireBooksAsset(
+export async function retireBooksAsset(
   organisationId: string,
   assetId: string,
   date: string,
   idempotencyKey: string,
-): Promise<LedgerFixedAsset> {
-  return postAssetChange(
+): Promise<void> {
+  await requestOperation(
     organisationId,
-    ["assets", assetId, "retire"],
-    { date },
+    "books_asset.retire",
+    { assetId, date },
     idempotencyKey,
   );
 }
@@ -770,10 +793,10 @@ export async function postYearWriteOff(
 ): Promise<BooksWriteOffResult> {
   return valid(
     parseBooksWriteOffResult(
-      await postBooks(
+      await requestOperation(
         organisationId,
-        ["years", year, "write-off"],
-        {},
+        "year_write_off.post",
+        { year, amounts: null },
         idempotencyKey,
       ),
     ),
@@ -805,17 +828,13 @@ export async function closeBooksYear(
   request: BooksYearCloseRequest,
   idempotencyKey: string,
 ): Promise<BooksYearView> {
-  return valid(
-    parseBooksYearView(
-      await postBooks(
-        organisationId,
-        ["years", year, "close"],
-        request,
-        idempotencyKey,
-      ),
-    ),
-    "year",
+  await requestOperation(
+    organisationId,
+    "books_year.close",
+    { year, ...request },
+    idempotencyKey,
   );
+  return readBooksYear(organisationId, year, new AbortController().signal);
 }
 
 /** The next dates of the tax choices and the returns, the next one first. */
@@ -928,10 +947,10 @@ export async function postYearTaxEntries(
 ): Promise<number> {
   return valid(
     parseTaxEntriesResult(
-      await postBooks(
+      await requestOperation(
         organisationId,
-        ["years", year, "tax-entries"],
-        {},
+        "year_tax_entries.post",
+        { year },
         idempotencyKey,
       ),
     ),
@@ -964,18 +983,16 @@ export async function addStatementAccount(
   organisationId: string,
   request: BooksStatementAccountRequest,
   idempotencyKey: string,
-): Promise<BooksStatementAccounts> {
-  return valid(
-    parseBooksStatementAccounts(
-      await controlMutation(
-        booksPath(organisationId, "statement-accounts"),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
-    ),
-    "statement accounts",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "statement_account.add",
+    {
+      kind: request.kind,
+      name: request.name,
+      closingDay: request.closingDay ?? null,
+    },
+    idempotencyKey,
   );
 }
 
@@ -1001,23 +1018,12 @@ export async function setCardHolder(
   subAccountCode: string,
   request: BooksCardHolderRequest,
   idempotencyKey: string,
-): Promise<BooksStatementAccounts> {
-  return valid(
-    parseBooksStatementAccounts(
-      await controlMutation(
-        booksPath(
-          organisationId,
-          "statement-accounts",
-          subAccountCode,
-          "holder",
-        ),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
-    ),
-    "statement accounts",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "card_holder.set",
+    { subAccountCode, userId: request.userId },
+    idempotencyKey,
   );
 }
 
@@ -1027,18 +1033,12 @@ export async function setPayoutBank(
   provider: string,
   request: BooksPayoutBankRequest,
   idempotencyKey: string,
-): Promise<BooksStatementAccounts> {
-  return valid(
-    parseBooksStatementAccounts(
-      await controlMutation(
-        booksPath(organisationId, "payout-banks", provider),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
-    ),
-    "statement accounts",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "payout_bank.set",
+    { provider, subAccountCode: request.subAccountCode },
+    idempotencyKey,
   );
 }
 

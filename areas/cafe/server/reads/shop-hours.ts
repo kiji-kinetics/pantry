@@ -30,7 +30,7 @@ export const shopHoursRead = defineRead({
     "Read when the shop is open, as the Hours & roster page shows it: the time zone, if the shop is open now and its next opening, the hours of each weekday, and the hours of each date from `from` (null for today) for `days` days (1 to 62). " +
     "A date with special true has its own hours, such as a holiday, with its reason. set false means that nobody saved the hours yet.",
   words: {
-    en: "are we open, opening hours, closing time, when do we close today, holiday hours, day off, open on Sunday, special hours, time zone of the shop",
+    en: "are we open, are we closed on a day, closed on New Year's Day, opening hours, closing time, when do we close today, holiday hours, day off, open on Sunday, special hours, time zone of the shop",
     ja: "営業時間、今日は何時まで開いていますか、開店時間、閉店時間、定休日、祝日の営業、休業日、日曜日は開いていますか、特別営業、臨時休業",
   },
   role: "viewer",

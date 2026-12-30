@@ -3,10 +3,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 
-import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
-
 import { booksChanged } from "../../actors/books-collaboration-rooms";
-import { readBooksView } from "../../books";
 import type { BooksFailure, BooksScope } from "../../ledger-scope";
 import { BooksRequestError } from "./services";
 
@@ -63,25 +60,6 @@ export function readBooksAsAdmin<Value>(
     refusal: () => new BooksRequestError(adminOnly(act, outcome)),
     read: () => read(scopeOf(context)),
   });
-}
-
-/**
- * The books before a card changes them: only an admin or the owner who
- * asked reads them, and the books must be set up. `change` names the change
- * in the refusal, such as "change a setting of the books".
- */
-export async function settingsView(
-  context: SessionToolContext,
-  change = "change a setting of the books",
-): Promise<Extract<BooksView, { state: "set_up" }>> {
-  const view = await readBooksAsAdmin(context, change, async (scope) =>
-    valueOf(await readBooksView(scope)),
-  );
-  if (view.state !== "set_up")
-    throw new BooksRequestError(
-      "The books are not set up. An admin sets them up on the Books page. Tell the person.",
-    );
-  return view;
 }
 
 export function yen(amount: number): string {

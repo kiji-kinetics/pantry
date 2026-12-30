@@ -106,10 +106,6 @@ const booksStatementAccountRequestSchema = StrictObject({
 export type BooksStatementAccountRequest = Static<
   typeof booksStatementAccountRequestSchema
 >;
-export const parseBooksStatementAccountRequest = recordParser(
-  booksStatementAccountRequestSchema,
-  "books.statement_account_request",
-);
 
 /** The bank account of a provider's payouts, or null for none (an admin sets it). */
 const booksPayoutBankRequestSchema = StrictObject({
@@ -118,10 +114,6 @@ const booksPayoutBankRequestSchema = StrictObject({
 export type BooksPayoutBankRequest = Static<
   typeof booksPayoutBankRequestSchema
 >;
-export const parseBooksPayoutBankRequest = recordParser(
-  booksPayoutBankRequestSchema,
-  "books.payout_bank_request",
-);
 
 /** The holder of a card, or null for none (an admin sets it). */
 const booksCardHolderRequestSchema = StrictObject({
@@ -133,10 +125,6 @@ const booksCardHolderRequestSchema = StrictObject({
 export type BooksCardHolderRequest = Static<
   typeof booksCardHolderRequestSchema
 >;
-export const parseBooksCardHolderRequest = recordParser(
-  booksCardHolderRequestSchema,
-  "books.card_holder_request",
-);
 
 /**
  * Sous Chef's question for the receipt of a line that waits (phase 7):
