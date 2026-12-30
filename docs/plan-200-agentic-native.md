@@ -956,6 +956,42 @@ built in groups, as the end of wave 3 was.
 - Kept as a tool: the proposal of a Memory. Its candidate already waits for a person, so
   an operation would add a second decision before it.
 
+**A step that sends: one operation.**
+
+The exit check of an operation named the platform, and no account. A reply to a person
+outside the shop needs the mailbox as its account. An operation can name it now (FND-12,
+"A step that sends"): the check has that account as its resource, the turn must hold the
+right for that one mailbox, and the card goes only to the person who asked.
+
+| Operation         | Level | Who asks | What the agent gives                 |
+| ----------------- | ----: | -------- | ------------------------------------ |
+| `mail_reply.send` |     2 | Admin    | The thread and the text of the reply |
+
+- An owner says "answer the supplier: Friday is fine", and the agent puts the whole reply
+  on one card with the recipient and the subject of the thread. Nothing leaves before the
+  owner confirms, and the reply leaves one time.
+- When the chat read text that a person outside wrote, the step waits for the person who
+  asked, and nobody else can answer. A chat with no right for the mailbox gets no card.
+  In a shared chat, only the person who asked reads the values of the card.
+- The agent has two ways to a reply now: this card, and the draft that waits for review
+  in the Inbox (`email_reply_propose`).
+- One new capability: `inbox.mail_reply.send`. A person can give it to a chat when the
+  agent asks.
+- Kept on the older path: the WhatsApp reply of a person (the page and Slack have
+  different rules for who may send, and one operation has one rule), and the edit of a
+  reply draft (it records what the Session of its chat read, and a step that runs after
+  an allow has no Session).
+- Not proved by a journey: a chat that read content of another mailbox or of another
+  customer. It needs a second mailbox in the fixture.
+
+**What wave 4 has now, and what it left.** 38 changes of the office are operations: 23
+of Books, 12 of the Inbox and 3 of Brain. The gate of wave 4 passes with a scripted
+model. The open changes need one of these first: a role above admin (the release of the
+archive), a step with a file (payroll, a statement, a receipt), the Session of a chat in
+a step (the reply draft), one rule for two callers (the WhatsApp reply), or they give an
+agent more to read or to send (a mailbox setup, a policy, a consent, a sender link: wave
+5).
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
