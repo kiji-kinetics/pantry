@@ -67,18 +67,9 @@ importers:
 
   apps/portal:
     dependencies:
-      '@base-ui/react':
-        specifier: ^1.8.0
-        version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@kiji-kinetics/area-billing':
         specifier: workspace:*
         version: link:../../areas/billing
-      '@kiji-kinetics/area-billing-contract':
-        specifier: workspace:*
-        version: link:../../areas/billing/contract
-      '@kiji-kinetics/area-books':
-        specifier: workspace:*
-        version: link:../../areas/books
       '@kiji-kinetics/area-books-contract':
         specifier: workspace:*
         version: link:../../areas/books/contract
@@ -151,27 +142,18 @@ importers:
       '@kiji-kinetics/costs-sheet-crdt':
         specifier: workspace:*
         version: link:../../packages/costs-sheet-crdt
-      '@kiji-kinetics/inbox-control-api':
-        specifier: workspace:*
-        version: link:../../packages/inbox-control-api
       '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
       '@kiji-kinetics/ledger-contracts':
         specifier: workspace:*
         version: link:../../packages/ledger-contracts
-      '@kiji-kinetics/mail-reply-crdt':
-        specifier: workspace:*
-        version: link:../../packages/mail-reply-crdt
       '@kiji-kinetics/menu-board-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-board-crdt
       '@kiji-kinetics/menu-draft-crdt':
         specifier: workspace:*
         version: link:../../packages/menu-draft-crdt
-      '@kiji-kinetics/product-description-crdt':
-        specifier: workspace:*
-        version: link:../../packages/product-description-crdt
       '@kiji-kinetics/production-plan-crdt':
         specifier: workspace:*
         version: link:../../packages/production-plan-crdt
@@ -196,9 +178,6 @@ importers:
       '@kiji-kinetics/workflow-canvas-crdt':
         specifier: workspace:*
         version: link:../../packages/workflow-canvas-crdt
-      '@radix-ui/react-dropdown-menu':
-        specifier: ^2.1.24
-        version: 2.1.24(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       lucide-react:
         specifier: ^0.542.0
         version: 0.542.0(react@19.2.7)
@@ -377,9 +356,6 @@ importers:
       '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract
-      '@kiji-kinetics/area-inbox-contract':
-        specifier: workspace:*
-        version: link:../inbox/contract
       '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
@@ -845,12 +821,6 @@ importers:
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:contract
-      '@kiji-kinetics/area-inbox-contract':
-        specifier: workspace:*
-        version: link:../inbox/contract
-      '@kiji-kinetics/area-integrations-contract':
-        specifier: workspace:*
-        version: link:../integrations/contract
       '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../kitchen/contract
@@ -872,9 +842,6 @@ importers:
       '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@kiji-kinetics/commerce-query-sqlite':
-        specifier: workspace:*
-        version: link:../../packages/commerce-query-sqlite
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
@@ -1319,18 +1286,9 @@ importers:
       '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../../foundation/authority
-      '@kiji-kinetics/commerce-contracts':
-        specifier: workspace:*
-        version: link:../../packages/commerce-contracts
-      '@kiji-kinetics/commerce-control-api':
-        specifier: workspace:*
-        version: link:../../packages/commerce-control-api
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections
-      '@kiji-kinetics/contract-schema':
-        specifier: workspace:*
-        version: link:../../packages/contract-schema
       '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -1340,9 +1298,6 @@ importers:
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
-      '@kiji-kinetics/conversation':
-        specifier: workspace:*
-        version: link:../../foundation/conversation
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
@@ -1407,9 +1362,6 @@ importers:
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
-      '@kiji-kinetics/contract-schema':
-        specifier: workspace:*
-        version: link:../../../packages/contract-schema
       '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
@@ -1419,9 +1371,6 @@ importers:
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@kiji-kinetics/conversation':
-        specifier: workspace:*
-        version: link:../../../foundation/conversation
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
@@ -1443,9 +1392,6 @@ importers:
       react:
         specifier: ^19.1.1
         version: 19.2.7
-      react-router:
-        specifier: ^7.18.2
-        version: 7.18.2(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20260707.1
@@ -1634,9 +1580,6 @@ importers:
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../../packages/control-api
-      '@kiji-kinetics/costs-sheet-crdt':
-        specifier: workspace:*
-        version: link:../../../packages/costs-sheet-crdt
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
@@ -1668,9 +1611,6 @@ importers:
 
   areas/organisation:
     dependencies:
-      '@base-ui/react':
-        specifier: ^1.8.0
-        version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
@@ -1689,9 +1629,6 @@ importers:
       '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract
-      '@kiji-kinetics/area-cafe-contract':
-        specifier: workspace:*
-        version: link:../cafe/contract
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract
@@ -2447,12 +2384,6 @@ importers:
       '@kiji-kinetics/commerce-client':
         specifier: workspace:*
         version: link:../commerce-client
-      '@kiji-kinetics/commerce-contracts':
-        specifier: workspace:*
-        version: link:../commerce-contracts
-      '@kiji-kinetics/std':
-        specifier: workspace:*
-        version: link:../std
       '@kiji-kinetics/type-utils':
         specifier: workspace:*
         version: link:../type-utils
@@ -2468,9 +2399,6 @@ importers:
       vite:
         specifier: ^8.0.16
         version: 8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-      vitest:
-        specifier: ^4.1.0
-        version: 4.1.9(@opentelemetry/api@1.9.1)(@types/node@25.9.3)(msw@2.15.0(@types/node@25.9.3)(typescript@5.9.3))(vite@8.0.16(@types/node@25.9.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/collaboration:
     dependencies:
@@ -2516,9 +2444,6 @@ importers:
       react:
         specifier: ^19.1.1
         version: 19.2.7
-      react-router:
-        specifier: ^7.18.2
-        version: 7.18.2(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       yjs:
         specifier: 13.6.32
         version: 13.6.32
@@ -2803,9 +2728,6 @@ importers:
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std
-      yjs:
-        specifier: 13.6.32
-        version: 13.6.32
     devDependencies:
       tsrs:
         specifier: 0.18.0-ts7.1.0-dev.20260929
@@ -2892,9 +2814,6 @@ importers:
       '@kiji-kinetics/commerce-contracts':
         specifier: workspace:*
         version: link:../commerce-contracts
-      '@kiji-kinetics/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../control-api
@@ -3053,12 +2972,6 @@ importers:
       '@kiji-kinetics/area-organisation-contract':
         specifier: workspace:*
         version: link:../../areas/organisation/contract
-      '@kiji-kinetics/authority':
-        specifier: workspace:*
-        version: link:../../foundation/authority
-      '@kiji-kinetics/contract-schema':
-        specifier: workspace:*
-        version: link:../../packages/contract-schema
       '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
@@ -3183,9 +3096,6 @@ importers:
       '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@kiji-kinetics/connections':
-        specifier: workspace:*
-        version: link:../../foundation/connections
       '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../packages/contract-schema
@@ -3231,9 +3141,6 @@ importers:
       '@kiji-kinetics/ui':
         specifier: workspace:*
         version: link:../../foundation/ui
-      '@radix-ui/react-dropdown-menu':
-        specifier: ^2.1.24
-        version: 2.1.24(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       lucide-react:
         specifier: ^0.542.0
         version: 0.542.0(react@19.2.7)
@@ -3447,9 +3354,6 @@ importers:
       '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@kiji-kinetics/area-integrations':
-        specifier: workspace:*
-        version: link:../../areas/integrations
       '@kiji-kinetics/area-integrations-contract':
         specifier: workspace:*
         version: link:../../areas/integrations/contract
@@ -3468,9 +3372,6 @@ importers:
       '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@kiji-kinetics/control':
-        specifier: workspace:*
-        version: link:../../foundation/control
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../../packages/control-api
@@ -3554,9 +3455,6 @@ importers:
       '@earendil-works/pi-durable':
         specifier: 1.11.0
         version: 1.11.0(@smithy/signature-v4@5.7.3)(esbuild@0.28.1)(google-auth-library@10.9.1)(undici@8.10.2)(ws@8.21.0)(zod@4.4.3)
-      '@earendil-works/pi-schema':
-        specifier: 1.11.0
-        version: 1.11.0
       '@kiji-kinetics/actor-runtime':
         specifier: workspace:*
         version: link:../../foundation/actor-runtime
@@ -3653,9 +3551,6 @@ importers:
       '@kiji-kinetics/commerce-control-api':
         specifier: workspace:*
         version: link:../../packages/commerce-control-api
-      '@kiji-kinetics/commerce-query-sqlite':
-        specifier: workspace:*
-        version: link:../../packages/commerce-query-sqlite
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../foundation/connections

@@ -134,7 +134,7 @@ revision. These lints guard the repository:
 | `lint:runtime-boundary` | A crossing between the commerce engine and the Platform, and a Platform route import from actor, Slack or chat code                         |
 | `lint:file-size`        | A new source file over 3,000 lines, or growth of a listed file                                                                              |
 | `lint:clones`           | A new copy of product code, or more copied lines in a file pair (jscpd)                                                                     |
-| `lint:unused`           | A new unused file or export (knip)                                                                                                          |
+| `lint:unused`           | A new unused file, export or `package.json` dependency (knip)                                                                               |
 | `lint:entry-exports`    | More exports of a package entry file that no file imports (`scripts/entry-exports-ratchet.json` holds a count for each package)             |
 | `lint:doc-links`        | A relative Markdown link to a file that does not exist, unless the ratchet lists its page and target. A second copy of a listed link passes |
 | `lint:plan-numbers`     | A plan or refactor number in source code that the table "Old plan numbers" of `docs/specs/README.md` lacks                                  |
@@ -247,7 +247,7 @@ and no agent tool. Its contracts are these files:
 | `scripts/layers.json`                                                       | `covers`, `layers`, `foundationOrder`, `packages`, `contracts`, `mixed`, `placement`, `tables`, `rules`, `files` |
 | `scripts/layers-ratchet.json`, `scripts/layer-debts-ratchet.json`           | The known crossings and debt counts, each with its reason and fix                                                |
 | `scripts/file-size-ratchet.json`, `scripts/doc-links-ratchet.json`          | Each file over the limit with its lines, and each known broken link                                              |
-| `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files and exports                                             |
+| `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files, exports and dependencies                               |
 | `scripts/portal-fetch-ratchet.json`, `scripts/portal-requests-ratchet.json` | The count of direct calls in each Portal file                                                                    |
 | `scripts/operations-ratchet.json`                                           | The count of changes that are not an operation yet, in each file                                                 |
 | `.jscpd.json`, `knip.json`, `scripts/lib/source-roots.mjs`                  | The scan settings, the entry files and `SOURCE_ROOTS`                                                            |

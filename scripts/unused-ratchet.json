@@ -17,5 +17,8 @@
     "workers/platform/tests/e2e/full-worker.ts#FullOrganisation",
     "workers/platform/tests/e2e/full-worker.ts#FullSession",
     "workers/platform/tests/e2e/full-worker.ts#default"
+  ],
+  "dependencies": [
+    "areas/devices/package.json#@kiji-kinetics/area-inbox-contract"
   ]
 }

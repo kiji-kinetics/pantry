@@ -26,7 +26,6 @@
     "./ui/pages/workspaces": "./ui/pages/workspaces.tsx"
   },
   "dependencies": {
-    "@base-ui/react": "^1.8.0",
     "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/agent": "workspace:*",
     "@kiji-kinetics/agent-tools": "workspace:*",
@@ -50,7 +49,6 @@
     "@kiji-kinetics/ui": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
-    "@kiji-kinetics/area-cafe-contract": "workspace:*",
     "@kiji-kinetics/area-devices-contract": "workspace:*",
     "@kiji-kinetics/area-kitchen-contract": "workspace:*",
     "@kiji-kinetics/area-brain-contract": "workspace:*",
