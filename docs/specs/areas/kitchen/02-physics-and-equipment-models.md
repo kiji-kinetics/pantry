@@ -663,6 +663,7 @@ needs new native requests and recordings; an old recording is never reinterprete
 | Server jobs of one shop at a time; one job; a month | 1; 300 s; 3,600 s       | `DEFAULT_SIMULATION_QUOTA` (`jobs.ts`)                |
 | Run time of one server job                       | 12 h                       | `MAX_SIMULATION_JOB_MICROSECONDS`                     |
 | Chunk request of a job server                    | 256 MiB                    | `MAX_REQUEST_BYTES` (`server.mjs`)                    |
+| Reply of a job server; one line of it            | 512 MiB; about 32 MiB      | `MAX_REPLY_BYTES`, `MAX_REPLY_LINE_CHARACTERS` (`job-runner.ts`) |
 
 - **Who runs physics.** Each person who can open a Kitchen page runs jobs in their own
   browser. An operator, an administrator or an owner runs a server job, inside the

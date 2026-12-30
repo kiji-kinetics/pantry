@@ -429,7 +429,8 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   fails, the socket closes at its next D1 summary (every 5 minutes).
 - **End of an Organisation.** The archive cleanup revokes each gateway and its devices
   (`revokeOrganisationDevicesStatements` in `devices/store.ts`). `devices/purge.ts`
-  erases each fleet Actor and deletes each snapshot image.
+  erases each fleet Actor. The purge deletes the snapshot images with their R2 prefix
+  `device-snapshots` (`PURGE_R2_PREFIXES`).
 - **Plan 24** owns cobot dispatch and receipts. It meets Devices in
   `areas/kitchen/server/bakes/run-ports.ts`, through the `bakeParts` port that the
   Worker registers: the reserve, the Work fact, the
