@@ -325,7 +325,12 @@ A Case holds one draft that waits. A new draft cancels the draft that waited, so
 an earlier reading of a request cannot be confirmed. The result of the tool names the
 draft that it replaced (`replaced`: its id, and its summary when the same person asked
 for it), so that the agent does not tell the person that two cards wait. The same change
-a second time returns the draft that waits, with its own id, and replaces nothing.
+a second time returns the draft that waits, with its own id, and replaces nothing. A
+draft that timed out is not one that waits: the same change then gets a new draft.
+
+A confirmed draft settles only when its outcome is known. If the ledger
+(`books_unavailable`) or the commerce engine (`commerce_unavailable`) does not answer,
+the draft stays `confirmed`, and the next confirmation finishes the same change one time.
 
 ### Sous Chef, the merchant agent
 

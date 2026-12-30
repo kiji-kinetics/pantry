@@ -181,7 +181,7 @@ async function replayDecidedDraft(
       message: renderConfigurationReceipt({
         draft: decided,
         portalUrl: input.portalUrl,
-        at: decided.decidedAt ?? input.now,
+        at: decided.decidedAt,
       }),
     };
   }
@@ -232,6 +232,10 @@ function refusalText(
       return "Something else changed first, so I did not apply this. Ask again to see where it stands now.";
     case "bake_stock_unavailable":
       return `I do not know yet if the stock changed. Reply again: the bake counts one time. ${portalUrl}`;
+    case "books_unavailable":
+      return `I do not know yet if the books changed. Reply again: the change counts one time. ${portalUrl}`;
+    case "commerce_unavailable":
+      return `I do not know yet if the shop changed. Reply again: the change counts one time. ${portalUrl}`;
     case "ledger_entry_already_reversed":
       return `That entry was reversed after I wrote the card, so nothing changed. ${portalUrl}`;
     case "agent_operation_not_found":

@@ -1,3 +1,4 @@
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { SensorLimits } from "@kiji-kinetics/control-api";
@@ -36,8 +37,19 @@ import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-co
 // person confirms, as the Organisation services name them. A part of the
 // Organisation contract.
 
-export type OperatorConfigurationDraftState =
-  "pending" | "confirmed" | "settled" | "cancelled" | "expired";
+type OperatorDraftStatus =
+  | Readonly<{ state: "pending"; decidedAt: null; receiptCode: null }>
+  | Readonly<{ state: "confirmed"; decidedAt: number; receiptCode: null }>
+  | Readonly<{
+      state: "settled";
+      decidedAt: number;
+      /** The outcome of applying it, so a lost response can be read back. */
+      receiptCode: string;
+    }>
+  | Readonly<{ state: "cancelled"; decidedAt: number; receiptCode: null }>
+  | Readonly<{ state: "expired"; decidedAt: number; receiptCode: null }>;
+
+export type OperatorConfigurationDraftState = OperatorDraftStatus["state"];
 
 /**
  * A configuration change an operator asked for, stored before it is shown.
@@ -50,7 +62,7 @@ export type OperatorConfigurationDraftState =
  * This is a distinct origin from an agent suggesting a change to itself.
  * Only a direct operator request creates one.
  */
-export type OperatorConfigurationDraft = Readonly<{
+type OperatorDraftFacts = Readonly<{
   draftId: string;
   organisationId: OrganisationId;
   /** The Case the request arrived in, which scopes confirmation. */
@@ -64,13 +76,16 @@ export type OperatorConfigurationDraft = Readonly<{
   commandDigest: string;
   /** One stable identity for the mutation, reused across retries. */
   mutationId: string;
-  state: OperatorConfigurationDraftState;
   createdAt: number;
   expiresAt: number;
-  decidedAt: number | null;
-  /** The outcome of applying it, so a lost response can be read back. */
-  receiptCode: string | null;
 }>;
+
+export type OperatorConfigurationDraftIn<
+  State extends OperatorConfigurationDraftState,
+> = OperatorDraftFacts & VariantBy<OperatorDraftStatus, "state", State>;
+
+export type OperatorConfigurationDraft = OperatorDraftFacts &
+  OperatorDraftStatus;
 
 /**
  * What one draft can carry.
@@ -182,11 +197,12 @@ export type OperatorDraftError =
    * the entry that the person saw is reversed already.
    */
   | Readonly<{ code: "ledger_entry_already_reversed" }>
+  | Readonly<{ code: "books_unavailable" }>
   /** A close of the day that the Close the day sheet would refuse too. */
   | Readonly<{ code: ShopDayCloseRefusalCode }>
   /**
-   * Nobody knows if the day closed. The draft stays claimed, and the next
-   * confirmation finishes it under the same key: the day closes one time.
+   * Nobody knows if the day closed or the allowance changed. The draft stays claimed, and the next
+   * confirmation finishes it: the day closes one time.
    */
   | Readonly<{ code: "commerce_unavailable" }>;
 
@@ -248,7 +264,7 @@ export function previewCode(commandDigest: string): string {
 }
 
 export type OperatorDraftReceipt = Readonly<{
-  draft: OperatorConfigurationDraft;
+  draft: OperatorConfigurationDraftIn<"settled">;
   snapshot: AgentOperationsSnapshot;
 }>;
 

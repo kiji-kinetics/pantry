@@ -553,6 +553,15 @@ export function ledgerFailing(path: string, method?: string): typeof env {
   );
 }
 
+export function ledgerLosingAnswers(path: string, method?: string): typeof env {
+  return withLedger(async (request) => {
+    const lost = ledgerCall(request, path, method);
+    const answer = await env.LEDGER.fetch(request);
+    if (lost) throw new Error("The answer of the ledger engine is lost");
+    return answer;
+  });
+}
+
 /**
  * A ledger engine that holds the first call whose path ends with `path`
  * (and that has the method, when one is given) until the journey releases
