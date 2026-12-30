@@ -99,7 +99,7 @@ export const agentTestRead = defineRead({
     "Read one test of the agents: its scenarios (the message that the agent gets and what is expected) and the results of its latest runs. Give the testId of agent_tests_read. In a run, each try is one scenario with one model and one set of memories: current is the memory in use, candidate is a memory that waits for review. passed and failed are results; could_not_run and stopped say nothing about the agent. reply is what the agent wrote in the test; nothing was sent.",
   words: {
     en: "result of a test, did the test pass, what does the test expect, why did it fail, scenarios, latest run, what did the agent answer in the test, compare models",
-    ja: "テストの結果、合格しましたか、期待している回答、なぜ不合格、シナリオ、最新の実行、テストでの回答、モデルの比較",
+    ja: "テストの結果、合格しましたか、期待している回答、このテストは何を期待していますか、なぜ不合格、シナリオ、最新の実行、テストでの回答、モデルの比較",
   },
   role: "viewer",
   readers: "asker",

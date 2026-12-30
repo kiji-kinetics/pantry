@@ -27,6 +27,7 @@ import {
   decideOperation,
   waitingOperations,
 } from "./operation-support";
+import { readOnPage } from "./read-journey-support";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -40,6 +41,9 @@ const DRAWER_OPENED = "[ cash drawer opened ]";
 const CHECKOUT = "checkout_counter_souschef-cash-01";
 const CODE_HOME = "counter-sale-code";
 const STAFF_CHECKOUT = "checkout_counter_staff-cash-02";
+const LEFT_HOME = "counter-sale-left";
+const LEFT_CHECKOUT = "checkout_counter_staff-left-03";
+const DONE_CHECKOUT = "checkout_counter_staff-done-04";
 const CASH = 2_000;
 
 const TAKE = "commerce.counter_sale.take";
@@ -482,6 +486,162 @@ it(
       cancelOfThePaidSale:
         "counter_sale_no_payment_open, no card, sale as before",
       receiptsAfterOnePress: 1,
+    });
+  },
+);
+
+it(
+  "shows the agent a sale that staff rang up and did not finish, and takes its cash after one press of the person who asked",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const { author: owner, organisationId } = fixture;
+    const staff = await joinMember(organisationId, "counter-staff", "operator");
+    const { locationId } = await openRegisterCounter(
+      "counter_left",
+      organisationId,
+      owner.userId,
+    );
+    await shopGatewayAdapter("reset", LEFT_HOME);
+    await openCounterPrinter(
+      { organisationId, locationId, owner: owner.session },
+      LEFT_HOME,
+    );
+    const ring = async (checkoutId: string) => {
+      const rung = await openSale(staff.session, organisationId, {
+        pantryLocationId: locationId,
+        checkoutId,
+        tenderMode: "cash",
+        lines: [menuLine(COOKIE_ENTRY, [], 1)],
+      });
+      expect(rung.status, JSON.stringify(rung.body)).toBe(200);
+      return saleOf(rung.body);
+    };
+    const unfinished = async () => {
+      const read = await readOnPage(
+        { organisationId, session: staff.session },
+        "counter_register.read",
+        { locationId: null },
+      );
+      expect(read.status, JSON.stringify(read.body)).toBe(200);
+      return (read.body as { view: { unfinishedSales: unknown } }).view
+        .unfinishedSales;
+    };
+
+    expect(await unfinished()).toEqual({ sales: [], more: false });
+    const done = await ring(DONE_CHECKOUT);
+    const cashed = await takeCash(staff.session, organisationId, done, CASH);
+    expect(cashed.status, JSON.stringify(cashed.body)).toBe(200);
+    const left = await ring(LEFT_CHECKOUT);
+    expect(left.pickupCode ?? null).toBeNull();
+    const total = left.quote?.amount.amountMinor ?? 0;
+    expect(total).toBeGreaterThan(0);
+
+    // The sale that took its cash is an order now. The other one waits, and
+    // it is the only sale of the list.
+    const waiting = {
+      sales: [
+        {
+          checkoutId: LEFT_CHECKOUT,
+          state: "awaiting_collection",
+          totalMinor: total,
+          currency: "JPY",
+          lines: 1,
+        },
+      ],
+      more: false,
+    };
+    expect(await unfinished()).toMatchObject(waiting);
+
+    const journey = installScriptedModel({
+      READREGISTER: {
+        tool: "counter_register_read",
+        args: { locationId: null },
+        ask: [],
+      },
+      TAKELEFTCASH: {
+        tool: "counter_sale_cash",
+        args: {
+          checkoutId: LEFT_CHECKOUT,
+          cashReceivedMinor: CASH,
+          quoteDigest: null,
+        },
+        ask: [TAKE],
+      },
+    });
+    await scriptedChat(fixture, owner, "READREGISTER");
+    expect(
+      toolValue(lastScriptedOutput(journey, "READREGISTER")),
+    ).toMatchObject({ unfinishedSales: waiting });
+
+    const cashChat = await scriptedChat(fixture, owner, "TAKELEFTCASH");
+    const [cashCard, ...otherCards] = await waitingOperations(fixture, owner);
+    expect(otherCards).toEqual([]);
+    expect(cashCard).toMatchObject({
+      operation: "counter_sale.cash",
+      facts: [
+        { label: { en: "Total" }, after: yen(total) },
+        { label: { en: "Cash received" }, after: yen(CASH) },
+        { label: { en: "Change" }, after: yen(CASH - total) },
+      ],
+    });
+    expect(await unfinished()).toMatchObject(waiting);
+    const paid = await allowWaitingOperation(fixture, owner, cashChat);
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    expect(saleOf(paid.body)).toMatchObject({
+      checkoutId: LEFT_CHECKOUT,
+      state: "complete",
+    });
+    expect(await unfinished()).toEqual({ sales: [], more: false });
+
+    // The agent wants the state of the step after its card. The read of a
+    // commerce proposal does not have it and names the read that does, and
+    // the activity gives the line of the step from the id of its decision.
+    const decisionId = cashCard?.id ?? "";
+    const reads = installScriptedModel({
+      READASACTION: {
+        tool: "commerce_action_read",
+        args: { actionId: decisionId },
+        ask: [],
+      },
+      READSTEP: {
+        tool: "activity_read",
+        args: {
+          scope: "mine",
+          status: null,
+          id: decisionId,
+          subjectType: null,
+          subjectId: null,
+          personId: null,
+          since: null,
+          until: null,
+          limit: null,
+        },
+        ask: [],
+      },
+    });
+    await scriptedChat(fixture, owner, "READASACTION");
+    const wrongRead = lastScriptedOutput(reads, "READASACTION");
+    expect(wrongRead).toContain("not of a commerce proposal");
+    expect(wrongRead).toContain("Call activity_read with this id");
+    await scriptedChat(fixture, owner, "READSTEP");
+    expect(toolValue(lastScriptedOutput(reads, "READSTEP"))).toMatchObject({
+      lines: [
+        {
+          operation: "counter_sale.cash",
+          status: "done",
+          reference: { kind: "decision", id: decisionId },
+        },
+      ],
+    });
+
+    await writeArtifact("counter-sale/agent-unfinished-sale.json", {
+      salesOfStaff: { paid: DONE_CHECKOUT, left: LEFT_CHECKOUT },
+      listBeforeTheCash: waiting,
+      listWhileTheCardWaits: "the same",
+      listAfterOnePress: [],
+      stateOfTheStepFromItsDecisionId: "activity_read: done",
+      commerceActionReadWithThatId: "words that name activity_read",
     });
   },
 );

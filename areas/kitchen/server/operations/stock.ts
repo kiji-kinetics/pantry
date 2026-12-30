@@ -252,6 +252,10 @@ const WITH_LOTS =
 export const stockReceive = defineOperation({
   id: "stock.receive",
   title: { en: "Receive a delivery", ja: "入荷を記録" },
+  words: {
+    en: "we got, arrived, was delivered, the delivery came, received kilos, the supplier brought",
+    ja: "届きました、入荷しました、納品されました、配達が来ました、キロ届いた、仕入先が持ってきた",
+  },
   description:
     "Record a delivery into stock, as staff do with Receive on the Stock page. " +
     HOW_TO_NAME +
@@ -307,6 +311,10 @@ export const stockReceive = defineOperation({
 export const stockCount = defineOperation({
   id: "stock.count",
   title: { en: "Record a stock count", ja: "在庫の数を記録" },
+  words: {
+    en: "I counted, we have left, the count is, there are left on the shelf, stocktake",
+    ja: "数えました、残っています、残りは、棚卸し、在庫を数えた",
+  },
   description:
     "Record what a person counted of one stock item, as staff do with Count on the Stock page. The count replaces the quantity that Pantry has. " +
     HOW_TO_NAME +

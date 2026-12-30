@@ -318,6 +318,10 @@ const READ_BAKES = "Call bake_read, and tell the person what it shows.";
 export const handBakeRecord = defineOperation({
   id: "hand_bake.record",
   title: { en: "Record a bake made by hand", ja: "手作業の焼成を記録" },
+  words: {
+    en: "I baked, we baked, baked by hand, out of the oven, made a batch",
+    ja: "焼きました、焼き上がりました、手で焼いた、オーブンから出しました、仕込みました",
+  },
   description:
     "Record one bake that a person made by hand, as staff do on the Bakes page: the counter stock rises by goodPieces, one time. Use an inventoryItemId from bake_read levels. " +
     "Give plannedPieces, the pieces that they put in the oven, and goodPieces, the pieces that reached the counter: the difference is waste. Do not guess a count: ask the person. " +

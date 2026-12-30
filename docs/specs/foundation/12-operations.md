@@ -132,6 +132,10 @@ stock, purchases to order, device faults and failed connections.
   each kind (DEV-01): the read and the page use one list (`readDeviceList`), so the two
   counts agree. When a kind of device did not answer, `atLeast` is true; with no device
   to name, the kind is in `notRead`.
+- `purchase_to_order` names what a person orders: the item of the stock and the quantity
+  of the purchase ("Order 3,000 g of Black sesame from its supplier"). The record of a
+  purchase is its order rule, which has an id and no name, so the words do not come from
+  that record.
 - Today lists seven kinds from this read, one row for each (PRT-01). The list of the
   kinds and the view of a page are in `@kiji-kinetics/control-api/portal/needs-me`.
 - The order of the kinds is fixed (`NEEDS_ME_KINDS`): decisions first, then faults, orders,
@@ -437,23 +441,24 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 
 `defineOperation` (`foundation/operations/operation.ts`) takes these parts:
 
-| Part                   | What it says                                                                                                                                                                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                                                                                            |
-| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                                                                                                     |
-| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                |
-| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                             |
-| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                           |
-| `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests   |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then |
-| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                              |
-| `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                |
-| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                       |
-| `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                           |
-| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                   |
-| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                          |
-| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                    |
-| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                         |
+| Part                   | What it says                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                                                                                                                                                        |
+| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                                                                                                                                                                 |
+| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                                                                            |
+| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                                                                                         |
+| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                                                                                       |
+| `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests                                                               |
+| `words`                | The words of a person for the step, in English and Japanese: a request, and a statement of what happened ("the tarts are sold out", "the flour arrived"). `tool_search` finds the step by them and by its title, in each language. Optional: a step that people ask for with the words of its title needs none |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then                                                             |
+| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                                                                                          |
+| `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                                                                            |
+| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                                                                                   |
+| `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                                                                                       |
+| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                                                                               |
+| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                                                                                      |
+| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                |
+| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                     |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
 
@@ -584,6 +589,10 @@ the change, and the store writes nothing when it has that value.
 
 The tool answers the agent with one of three values, or with a refusal in words:
 
+A person who says what happened asks for the step that records it. The Portal chat tells
+the agent so, and the search finds `sold_out_mark` for "the tarts are sold out" and for
+「売り切れました」 (`reads-search` asks such statements in both languages).
+
 - `operation_done`: the outcome, one sentence, the read tool, and the undo with its input.
 - `operation_staged`: the decision, its facts, for whom it waits and until when.
 - `operation_unknown`: nobody knows if the change happened. The agent reads the record.
@@ -624,7 +633,9 @@ decide call (FND-06).
 
 After the answer, the agent gets one follow-up turn in the chat that asked, as after a
 commerce approval (COM-05). It learns if the change is done, refused, not known, or was
-denied by the person. A step of a schedule starts no turn.
+denied by the person. The turn names the read for the state of the step
+(`activity_read` with the id of the activity line or of the decision) and the read for
+the values of the record. A step of a schedule starts no turn.
 
 - **The next step.** A step that ran gives the agent its `next` words with the result:
   in the answer of the tool, and in the follow-up turn of its card. So the agent does

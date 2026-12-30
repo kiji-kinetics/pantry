@@ -26,7 +26,7 @@ export const commerceActionRead = defineRead({
   id: "commerce_action.read",
   title: { en: "One commerce change", ja: "販売の変更の状況" },
   description:
-    "Read what became of one commerce change that needs an approval, such as a price, a refund, a menu or a stock change. Give the actionId: the id of the proposal, or an id of needs_me_read. proposed and approval_requested wait for an owner or admin until expiresAt; signed and executing are approved and run now; confirmed is done; failed changed nothing or was refused by the provider; indeterminate means that nobody knows yet if it happened, so do not propose it again; rejected and expired did not happen.",
+    "Read what became of one commerce change that needs an approval, such as a price, a refund, a menu or a stock change. Give the actionId: the id of the proposal, or an id of the kind action_approval of needs_me_read. It reads no step of an operation: for a step that waited on a card (an id that starts with dec_ or act_), call activity_read with that id. proposed and approval_requested wait for an owner or admin until expiresAt; signed and executing are approved and run now; confirmed is done; failed changed nothing or was refused by the provider; indeterminate means that nobody knows yet if it happened, so do not propose it again; rejected and expired did not happen.",
   words: {
     en: "was it approved, did the refund go through, did the price change happen, status of my proposal, is the approval still waiting, what happened to the change, was it rejected",
     ja: "承認されましたか、返金は完了しましたか、価格は変わりましたか、提案の状況、承認待ち、却下、期限切れ、変更はどうなりましたか",
@@ -60,6 +60,13 @@ export const commerceActionRead = defineRead({
     settled: Type.Boolean(),
   }),
   run: async ({ env, scope, now }: ReadContext<Env>, { actionId }) => {
+    // A step of an operation has its line in the activity, not an action here.
+    if (/^(?:dec|act)_/u.test(actionId))
+      return {
+        kind: "invalid",
+        detail:
+          "This is the id of a step of an operation, not of a commerce proposal. Call activity_read with this id: it gives the state of the step today",
+      };
     if (!isCommerceActionNonce(actionId)) return { kind: "missing" };
     const organisation = await findActiveOrganisationActorAtScope<ActionActor>({
       scope,
