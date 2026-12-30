@@ -580,8 +580,9 @@ async function mountMailInbox(page) {
       // Plan 83: the WhatsApp reads and actions, on a journey's own state.
       const whatsappAnswer = whatsappFixtureAnswer(url, init);
       if (whatsappAnswer !== null) return whatsappAnswer;
-      if (url.pathname.endsWith("/person-reply")) {
-        const sent = JSON.parse(init.body);
+      // A person's reply is the operation `mail_reply.send` (FND-12).
+      if (url.pathname.endsWith("/operations/mail_reply.send")) {
+        const sent = JSON.parse(init.body).input;
         window.mailPersonReplies = [...(window.mailPersonReplies ?? []), sent];
         window.mailFixtureUnanswered = (
           window.mailFixtureUnanswered ?? []
@@ -590,7 +591,12 @@ async function mountMailInbox(page) {
         });
         return Response.json({
           ok: true,
-          result: { kind: "sent", providerMessageId: "person-sent-1" },
+          outcome: {
+            accountId: sent.accountId,
+            threadId: sent.threadId,
+            state: "sent",
+            providerMessageId: "person-sent-1",
+          },
         });
       }
       // The one Inbox reads both sources from one route. Email is the same

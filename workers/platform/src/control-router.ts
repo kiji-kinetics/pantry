@@ -55,10 +55,6 @@ import {
   handleInboxConversationsRoute,
   matchInboxConversationsRoute,
 } from "@kiji-kinetics/area-inbox/server/control/routes/inbox-conversations";
-import {
-  handleMailPersonReplyRoute,
-  matchMailPersonReplyRoute,
-} from "@kiji-kinetics/area-inbox/server/control/routes/mail-person-reply";
 import { handleBakeryWorkflowRoute } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-workflows";
 import { matchBakeryWorkflowRoute } from "@kiji-kinetics/area-kitchen/server/control/admission/bakery-workflows";
 import {
@@ -438,7 +434,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     matchInboxConversationsRoute,
     handleInboxConversationsRoute,
   ),
-  controlRouteFamily(matchMailPersonReplyRoute, handleMailPersonReplyRoute),
   // The agent routes: the paths of these five families do not overlap.
   controlRouteFamily(matchAgentInferenceRoute, handleAgentInferenceRoute),
   controlRouteFamily(matchSlackReasoningEffortRoute, (request, env, route) =>

@@ -241,6 +241,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Reject or detach related Cases": "関連する作業を却下・解除する",
   "Reject a suggested Case or detach an attached Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. The mail agent then has less context of that matter, and a person confirms each decision on a card. It attaches no Case: a person confirms a related Case on the page. Only for a person who may do this on the page.":
     "人が「アクセスとデータの流れ」のページの「関連する作業」で行うように、Pantryが同じ件として見つけた作業のうち、候補を却下し、関連付け済みの作業を解除します。メールエージェントがその件で使う文脈は減り、決定のたびに人がカードで確認します。作業の関連付けは行いません。関連する作業の確認は、人がページで行います。このページで同じ操作ができる人に限ります。",
+  "Send a reply of a person from a mailbox": "メールボックスから人の返信を送信",
+  "Send one reply that the person asked for to the sender of a mail thread, from a mailbox that the Organisation connected, as a person does in the Inbox. The person who asked reads the reply on a card and confirms it before it leaves. Only for a person who may send from that mailbox on the page, and only in a chat that has the right to propose replies for that mailbox.":
+    "人が「受信トレイ」で行うように、組織が接続したメールボックスから、メールのスレッドの差出人へ、依頼された返信を1通送信します。依頼した本人がカードで返信を読み、確認してから送信されます。そのメールボックスからページで送信できる人に限り、かつ、そのメールボックスの返信を提案する権限があるチャットに限ります。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

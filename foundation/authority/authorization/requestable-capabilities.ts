@@ -57,6 +57,10 @@ const REQUESTABLE = {
     when: "When the work rejects or detaches a Case that Pantry found for the same matter",
     note: "; a person still confirms each decision",
   },
+  [CAPABILITY_KEYS.inboxMailReplySend]: {
+    when: "When the work sends a reply that the person asked for to the sender of a mail thread",
+    note: "; the person who asked still reads and confirms each reply, and the chat needs the right for that mailbox from the Access page",
+  },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",

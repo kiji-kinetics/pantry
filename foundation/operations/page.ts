@@ -328,8 +328,13 @@ export async function chatOperations(
     return [
       {
         ...pendingOperation(operation, decision),
-        // A chat can have a reader who may not read the record.
-        facts: roleReaches(role, operation.authority.readRole)
+        // A chat can have a reader who may not read the record. The card
+        // of a send shows content of one account: only its person reads it.
+        facts: (
+          operation.destination === null
+            ? roleReaches(role, operation.authority.readRole)
+            : mayDecide(decision, reader.membership)
+        )
           ? decision.facts
           : [],
         state: decision.state,

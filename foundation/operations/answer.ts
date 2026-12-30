@@ -38,6 +38,8 @@ export type OperationDecider<Bindings> = Readonly<{
     scope: OrganisationExecutionScope,
     operation: Operation<Bindings>,
     stored: string,
+    /** The frozen input: a send names its account from it. */
+    input: unknown,
   ) => Promise<FlowAnswer>;
   /** Whether this person spoke the phrase of this exact card just now. */
   phraseHeard: (
@@ -166,7 +168,7 @@ export async function answerOperation(
     },
     digest: card.digest,
     factor,
-    flow: (stored) => flow(scope, operation, stored),
+    flow: (stored) => flow(scope, operation, stored, decision.input),
   });
   const end = endOf(answer);
   if (end !== null)

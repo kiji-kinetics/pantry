@@ -76,7 +76,7 @@ export async function runOperationForEmbeddedHarness(
           ? call.execution.executionLease.executionId
           : null,
     },
-    flow: () => turnOperationFlow(context, operation),
+    flow: (admitted) => turnOperationFlow(context, operation, admitted),
   });
   const place =
     answer.kind === "staged" && answer.state === "waiting"
@@ -175,7 +175,11 @@ function toolValue(
           ? `This step needs the ${operation.authority.role} role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.`
           : answer.because === "human_only"
             ? "Only a person can do this step, on its page. Nothing changed. Tell the person."
-            : "This chat holds content that may not go into that record, and nobody can allow it here. Nothing changed. Tell the person.",
+            : answer.because === "account"
+              ? "The agent of this chat has no right for the mailbox or number of this step. Nothing changed. Tell the person: an owner or an admin gives that right on the Access page. Do not retry."
+              : answer.because === "asker_only"
+                ? "Only the person who asked can confirm this step. A rule of the Organisation wants the approval of other people for it, or no person asked. Nothing changed. Tell the person. Do not retry."
+                : "This chat holds content that may not go into that record, and nobody can allow it here. Nothing changed. Tell the person.",
       );
     case "conflict":
       throw new Error("Operation key names another input");
