@@ -4,11 +4,8 @@ import {
   parseBooksDocumentListView,
   parseBooksDocumentView,
   parseBooksDraftView,
-  parseBooksEntryView,
-  parseBooksMonthStockView,
   parseBooksMonthView,
   parseBooksPayoutsResult,
-  parseBooksReceiptPostLimitRequest,
   parseBooksSupplierList,
   parseBooksView,
   type BooksAccountLedgerView,
@@ -21,7 +18,6 @@ import {
   type BooksDraftConfirmRequest,
   type BooksDraftDismissRequest,
   type BooksManualEntryRequest,
-  type BooksMonthStockView,
   type BooksMonthView,
   type BooksNoReceiptRequest,
   type BooksPayer,
@@ -30,11 +26,13 @@ import {
   type BooksSupplierList,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import {
-  parseBooksOfficeRuleView,
-  type BooksOfficeRuleRequest,
-  type BooksOfficeRuleView,
-} from "@kiji-kinetics/area-books-contract/ui/office-rule";
+  billPayInput,
+  correctionInput,
+  manualEntryInput,
+  noReceiptInput,
+} from "@kiji-kinetics/area-books-contract/ui/operation-inputs";
 import {
   parseBooksFixedEntriesPostResult,
   type BooksFixedEntriesPostResult,
@@ -102,7 +100,6 @@ import {
   parseLedgerOpenItemList,
   type LedgerDocumentQuery,
   type LedgerDraft,
-  type LedgerEntry,
   type LedgerFixedAsset,
   type LedgerFixedEntry,
   type LedgerFixedEntryList,
@@ -115,8 +112,9 @@ import {
   controlUpload,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { StrictObject, recordParser } from "@kiji-kinetics/contract-schema";
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
 
 /** The Books page's calls to the Platform (Plan 110). */
 
@@ -219,7 +217,12 @@ export async function postPayouts(
 ): Promise<BooksPayoutsResult> {
   return valid(
     parseBooksPayoutsResult(
-      await postBooks(organisationId, ["payouts"], { month }, idempotencyKey),
+      await requestOperation(
+        organisationId,
+        "books_payouts.post",
+        { month },
+        idempotencyKey,
+      ),
     ),
     "payouts",
   );
@@ -227,62 +230,50 @@ export async function postPayouts(
 
 /**
  * Sets the limit under which a receipt that a member adds posts by itself
- * (D4). The answer is the limit that the books keep.
+ * (D4).
  */
 export async function setReceiptPostLimit(
   organisationId: string,
   receiptPostLimit: number,
   idempotencyKey: string,
-): Promise<number> {
-  return valid(
-    parseBooksReceiptPostLimitRequest(
-      await postBooks(
-        organisationId,
-        ["receipt-post-limit"],
-        { receiptPostLimit },
-        idempotencyKey,
-      ),
-    ),
-    "limit",
-  ).receiptPostLimit;
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "ledger_receipt_limit.set",
+    { receiptPostLimit },
+    idempotencyKey,
+  );
 }
 
 /**
  * Posts the stock of a month that has ended: the stock list that the books
- * keep and its entries. A second post writes nothing.
+ * keep and its entries. A second post writes nothing. The answer is the month.
  */
 export async function postMonthStock(
   organisationId: string,
   month: string,
   idempotencyKey: string,
-): Promise<BooksMonthStockView> {
-  return valid(
-    parseBooksMonthStockView(
-      await postBooks(
-        organisationId,
-        ["months", month, "stock"],
-        {},
-        idempotencyKey,
-      ),
-    ),
-    "month stock",
+): Promise<string> {
+  await requestOperation(
+    organisationId,
+    "month_stock.post",
+    { month },
+    idempotencyKey,
   );
+  return month;
 }
 
-/**
- * Keeps the office rule of the receipt photos with these names. The answer
- * is the rule of the books: its first day and its version now.
- */
+/** Keeps the office rule of the receipt photos with these names. */
 export async function adoptOfficeRule(
   organisationId: string,
   request: BooksOfficeRuleRequest,
   idempotencyKey: string,
-): Promise<BooksOfficeRuleView> {
-  return valid(
-    parseBooksOfficeRuleView(
-      await postBooks(organisationId, ["office-rule"], request, idempotencyKey),
-    ),
-    "office rule",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "ledger_office_rule.adopt",
+    request,
+    idempotencyKey,
   );
 }
 
@@ -327,16 +318,25 @@ export async function releaseBooksArchive(
   );
 }
 
-/** A change of one entry: the answer is the entry that the change posted. */
+/** What the books say of an entry that a change posted: its id and its month. */
+const postedEntrySchema = StrictObject({
+  entryId: Type.String(),
+  period: ledgerMonthSchema,
+  bookDate: Type.String(),
+});
+export type BooksPostedEntry = Static<typeof postedEntrySchema>;
+const parsePostedEntry = recordParser(postedEntrySchema, "books.posted_entry");
+
+/** A change that posts one entry, as its operation (FND-12). */
 async function postEntryChange(
   organisationId: string,
-  path: readonly string[],
-  body: object,
+  operation: string,
+  input: object,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
+): Promise<BooksPostedEntry> {
   return valid(
-    parseBooksEntryView(
-      await postBooks(organisationId, path, body, idempotencyKey),
+    parsePostedEntry(
+      await requestOperation(organisationId, operation, input, idempotencyKey),
     ),
     "entry",
   );
@@ -346,8 +346,13 @@ export function postManualEntry(
   organisationId: string,
   request: BooksManualEntryRequest,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
-  return postEntryChange(organisationId, ["entries"], request, idempotencyKey);
+): Promise<BooksPostedEntry> {
+  return postEntryChange(
+    organisationId,
+    "ledger_entry.post",
+    manualEntryInput(request),
+    idempotencyKey,
+  );
 }
 
 /** The bills of the suppliers that are not paid yet: the open 買掛金 lines. */
@@ -368,11 +373,11 @@ export function payBills(
   organisationId: string,
   request: BooksBillPayRequest,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
+): Promise<BooksPostedEntry> {
   return postEntryChange(
     organisationId,
-    ["bills", "pay"],
-    request,
+    "books_bill.pay",
+    billPayInput(request),
     idempotencyKey,
   );
 }
@@ -382,11 +387,11 @@ export function reverseEntry(
   entryId: string,
   memo: string,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
+): Promise<BooksPostedEntry> {
   return postEntryChange(
     organisationId,
-    ["entries", entryId, "reverse"],
-    { memo },
+    "ledger_entry.reverse",
+    { entryId, reason: memo },
     idempotencyKey,
   );
 }
@@ -396,11 +401,11 @@ export function postNoReceipt(
   organisationId: string,
   request: BooksNoReceiptRequest,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
+): Promise<BooksPostedEntry> {
   return postEntryChange(
     organisationId,
-    ["no-receipt"],
-    request,
+    "no_receipt_expense.post",
+    noReceiptInput(request),
     idempotencyKey,
   );
 }
@@ -411,11 +416,11 @@ export function correctEntry(
   entryId: string,
   request: BooksCorrectionRequest,
   idempotencyKey: string,
-): Promise<LedgerEntry> {
+): Promise<BooksPostedEntry> {
   return postEntryChange(
     organisationId,
-    ["entries", entryId, "correct"],
-    request,
+    "ledger_entry.correct",
+    correctionInput(entryId, request),
     idempotencyKey,
   );
 }
@@ -1120,18 +1125,12 @@ export async function postProviderFee(
   lineId: string,
   request: BooksProviderFeeRequest,
   idempotencyKey: string,
-): Promise<LedgerDraft> {
-  return valid(
-    parseBooksDraftView(
-      await controlMutation(
-        booksPath(organisationId, "statement-lines", lineId, "fee"),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
-    ),
-    "payout fee",
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "provider_fee.post",
+    { lineId, fee: request.fee, version: request.version },
+    idempotencyKey,
   );
 }
 

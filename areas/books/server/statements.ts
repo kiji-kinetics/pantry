@@ -760,28 +760,15 @@ async function openLine(
 }
 
 /**
- * The fee of a KOMOJU or GMO payout from the provider's statement: the row
- * of the bank line posts the net, the fee and the gross (the net and the
- * fee), so 売掛金 of the provider returns to zero, and the line matches.
- * The gross then clears the 売掛金 of the provider's closed days up to the
- * line's date, as a Square payout does (`afterLinePost`).
+ * The row of a KOMOJU or GMO payout line that waits for its fee: 支払手数料
+ * and 売掛金 of the provider after the bank line. Each other line answers
+ * `statement_line_not_waiting`.
  */
-export async function postProviderFee(
-  scope: BooksScope,
-  input: Readonly<{
-    userId: string;
-    lineId: string;
-    request: BooksProviderFeeRequest;
-  }>,
-): Promise<BooksResult<LedgerDraft>> {
-  const bound = await bindSetUpBooks(scope);
-  if (!bound.ok) return bound;
-  const open = await openLine(bound.value, input.lineId);
+async function feeRow(bound: Bound, lineId: string) {
+  const open = await openLine(bound, lineId);
   if (!open.ok) return open;
   const { line, draft } = open.value;
   const [own, feeLine, receivable] = draft.lines;
-  // Only the row of a KOMOJU or GMO payout takes a fee: 支払手数料 and 売掛金
-  // of the provider after the bank line.
   const reason = readBooksReason(draft.reason);
   if (
     reason?.kind !== "statement" ||
@@ -799,9 +786,59 @@ export async function postProviderFee(
     receivable.accountCode === null
   )
     return {
-      ok: false,
+      ok: false as const,
       error: { code: "statement_line_not_waiting", status: 409 },
     };
+  return {
+    ok: true as const,
+    value: { line, draft, own, feeLine, receivable },
+  };
+}
+
+/**
+ * What a card shows of a payout line that waits for its fee: its date, the
+ * net that reached the bank and the version of its row.
+ */
+export async function readProviderFeeLine(
+  scope: BooksScope,
+  lineId: string,
+): Promise<
+  BooksResult<Readonly<{ bookDate: string; net: number; version: number }>>
+> {
+  const bound = await bindSetUpBooks(scope);
+  if (!bound.ok) return bound;
+  const row = await feeRow(bound.value, lineId);
+  if (!row.ok) return row;
+  return {
+    ok: true,
+    value: {
+      bookDate: row.value.draft.bookDate,
+      net: Math.abs(row.value.line.amount),
+      version: row.value.draft.version,
+    },
+  };
+}
+
+/**
+ * The fee of a KOMOJU or GMO payout from the provider's statement: the row
+ * of the bank line posts the net, the fee and the gross (the net and the
+ * fee), so 売掛金 of the provider returns to zero, and the line matches.
+ * The gross then clears the 売掛金 of the provider's closed days up to the
+ * line's date, as a Square payout does (`afterLinePost`).
+ */
+export async function postProviderFee(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    lineId: string;
+    request: BooksProviderFeeRequest;
+  }>,
+): Promise<BooksResult<LedgerDraft>> {
+  const bound = await bindSetUpBooks(scope);
+  if (!bound.ok) return bound;
+  const row = await feeRow(bound.value, input.lineId);
+  if (!row.ok) return row;
+  const { line, draft, own, feeLine, receivable } = row.value;
   const net = Math.abs(line.amount);
   const { fee } = input.request;
   const place = (each: typeof own) => ({

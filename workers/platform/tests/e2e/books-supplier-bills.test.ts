@@ -33,7 +33,11 @@ import {
   photo,
   toolValue,
 } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { readPortalCosts, saveCost } from "./costs-support";
 import { CostsSheetRoomClient } from "./costs-sheet-room-support";
@@ -470,34 +474,19 @@ it(
         ask: ["books.entry.propose"],
       },
       CORRECTMILL: {
-        tool: "ledger_entry_reverse",
+        tool: "ledger_entry_correct",
         args: {
           entryId: millEntry.entryId,
           reason: "The flour was 30,000",
-          correction: {
-            bookDate: today,
-            memo: "Flour and boxes",
-            lines: [
-              {
-                accountCode: "purchases",
-                subAccountCode: null,
-                side: "debit",
-                amount: 30_000,
-              },
-              {
-                accountCode: "purchases",
-                subAccountCode: null,
-                side: "debit",
-                amount: 11_000,
-              },
-              {
-                accountCode: "accounts_payable",
-                subAccountCode: `supplier-${MILL}`,
-                side: "credit",
-                amount: 41_000,
-              },
-            ],
-          },
+          bookDate: today,
+          memo: "Flour and boxes",
+          registrationNumber: "keep",
+          lines: [
+            agentLine("purchases", null, "debit", 30_000),
+            agentLine("purchases", null, "debit", 11_000),
+            agentLine("accounts_payable", `supplier-${MILL}`, "credit", 41_000),
+          ],
+          keepEntryTax: true,
         },
         ask: ["books.entry.reverse"],
       },
@@ -596,17 +585,22 @@ it(
     //    mill's name and its T-number.
     const fixChat = await scriptedChat(fixture, owner, "CORRECTMILL");
     expect(lastScriptedOutput(journey, "CORRECTMILL")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const fixCard = await onlyDraft(fixture, owner, fixChat);
-    const fixed = await draftAction(
-      fixture,
-      owner,
-      fixChat,
-      fixCard,
-      "confirm",
-    );
-    expect(fixed.status, await fixed.clone().text()).toBe(200);
+    const [fixCard] = await waitingOperations(fixture, owner);
+    if (fixCard === undefined) throw new Error("No card waits for the owner");
+    expect(fixCard).toMatchObject({
+      operation: "ledger_entry.correct",
+      facts: expect.arrayContaining([
+        expect.objectContaining({
+          label: expect.objectContaining({ en: "Total" }),
+          after: "¥41,000",
+        }),
+      ]),
+    });
+    const fixed = await decideOperation(fixture, owner, fixCard, "allow");
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    await agentKnowsTheEnd(owner, fixChat);
     const millReplacement = (
       await month(fixture, owner, today.slice(0, 7))
     ).entries.find((entry) => entry.replacesEntryId === millEntry.entryId);
@@ -654,7 +648,7 @@ it(
       openItems: { allOpen, afterPayment, afterReversal },
       stagedBill: waiting?.lines ?? null,
       agentCorrection: {
-        card: fixCard.summary,
+        card: fixCard.facts,
         lines: lineFacts(millReplacement),
         counterparty: millReplacement.counterparty,
         registrationNumber: millReplacement.registrationNumber,
@@ -662,6 +656,25 @@ it(
     });
   },
 );
+
+/** One line as the agent gives it: the books keep the tax of the entry. */
+function agentLine(
+  accountCode: string,
+  subAccountCode: string | null,
+  side: string,
+  amount: number,
+) {
+  return {
+    accountCode,
+    subAccountCode,
+    side,
+    amount,
+    taxCategory: null,
+    taxAmount: null,
+    invoiceState: null,
+    memo: null,
+  };
+}
 
 /** The account, sub-account, side, amount, tax category and invoice state of each line. */
 function lineFacts(entry: LedgerEntry) {

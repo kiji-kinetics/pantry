@@ -31,7 +31,6 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { parseOrderQueueEntries } from "@kiji-kinetics/control-api";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
-import { parseBooksMonthStockView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   parseInventoryReceiptContext,
   scaledQuantityAmount,
@@ -213,7 +212,7 @@ it(
       {},
     );
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    const posted = stockView(first.body);
+    const posted = await stockView(fixture, owner, first.body);
 
     // The quantities at the month end: today's movements went back out, and
     // the movements of the month stay in.
@@ -345,7 +344,7 @@ it(
       {},
     );
     expect(second.status, JSON.stringify(second.body)).toBe(200);
-    expect(stockView(second.body)).toEqual(posted);
+    expect(await stockView(fixture, owner, second.body)).toEqual(posted);
     const stockEntries = (await month(fixture, owner, ended)).entries.filter(
       (entry) => entry.source.kind === "pantry.stock",
     );
@@ -471,7 +470,7 @@ it(
     // 1. Last month first, by mistake: the first month is then refused.
     const mistake = await postStock(ended);
     expect(mistake.status, JSON.stringify(mistake.body)).toBe(200);
-    const wrong = stockView(mistake.body);
+    const wrong = await stockView(fixture, owner, mistake.body);
     expect(wrong.entries.map((entry) => entry.source.id).sort()).toEqual([
       `${ended}/closing`,
       `${ended}/take_out`,
@@ -497,7 +496,7 @@ it(
     }
     const opened = await postStock(first);
     expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-    const firstStock = stockView(opened.body);
+    const firstStock = await stockView(fixture, owner, opened.body);
     const step = (view: typeof firstStock, name: string) => {
       const entry = view.entries.find(
         (each) => each.source.id === `${view.month}/${name}`,
@@ -522,7 +521,7 @@ it(
     //    the stock that it takes out is the closing stock of the first month.
     const again = await postStock(ended);
     expect(again.status, JSON.stringify(again.body)).toBe(200);
-    const endedStock = stockView(again.body);
+    const endedStock = await stockView(fixture, owner, again.body);
     const takeOut = step(endedStock, "take_out");
     const closing = step(endedStock, "closing");
     const wrongTakeOut = step(wrong, "take_out");
@@ -537,7 +536,7 @@ it(
     ]);
     expect(total(closing, "debit")).toBe(endedStock.closingValue);
     const repeat = await postStock(ended);
-    expect(stockView(repeat.body)).toEqual(endedStock);
+    expect(await stockView(fixture, owner, repeat.body)).toEqual(endedStock);
     const endedView = await month(fixture, owner, ended);
     expect(row(endedView, "opening_inventory")?.closing).toBe(46_000);
     expect(row(endedView, "closing_inventory")?.closing).toBe(
@@ -565,10 +564,36 @@ it(
   },
 );
 
-function stockView(body: unknown) {
-  const parsed = parseBooksMonthStockView(body);
-  if (!parsed.ok) throw new Error(`No stock: ${JSON.stringify(body)}`);
-  return parsed.value;
+/**
+ * The stock of a month as the books keep it after the post: the list, the
+ * closing value and the stock entries, which the journal of the month shows.
+ */
+async function stockView(
+  fixture: Parameters<typeof month>[0],
+  person: Parameters<typeof month>[1],
+  body: unknown,
+) {
+  if (
+    !isRecord(body) ||
+    typeof body.month !== "string" ||
+    typeof body.documentId !== "string" ||
+    typeof body.closingValue !== "number" ||
+    !Array.isArray(body.entryIds)
+  )
+    throw new Error(`No stock: ${JSON.stringify(body)}`);
+  const ids: readonly unknown[] = body.entryIds;
+  const journal = await month(fixture, person, body.month);
+  const entries = ids.map((id) => {
+    const entry = journal.entries.find((each) => each.entryId === id);
+    if (entry === undefined) throw new Error(`No stock entry ${String(id)}`);
+    return entry;
+  });
+  return {
+    month: body.month,
+    documentId: body.documentId,
+    closingValue: body.closingValue,
+    entries,
+  };
 }
 
 function total(entry: LedgerEntry, side: "debit" | "credit"): number {

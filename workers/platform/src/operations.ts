@@ -1,4 +1,23 @@
 import {
+  ledgerEntryCorrect,
+  ledgerEntryPost,
+  ledgerEntryReverse,
+} from "@kiji-kinetics/area-books/server/operations/entries";
+import {
+  booksBillPay,
+  booksBillPost,
+  noReceiptExpensePost,
+  providerFeePost,
+} from "@kiji-kinetics/area-books/server/operations/expenses";
+import {
+  booksPayoutsPost,
+  monthStockPost,
+} from "@kiji-kinetics/area-books/server/operations/month";
+import {
+  ledgerOfficeRuleAdopt,
+  ledgerReceiptLimitSet,
+} from "@kiji-kinetics/area-books/server/operations/settings";
+import {
   menuBoardEdit,
   menuBoardEditUndo,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-board-edits";
@@ -271,6 +290,17 @@ export const AGENT_OPERATIONS = [
   agentMailboxCheck,
   agentMailboxReconnect,
   whatsappAccountTurnOff,
+  ledgerEntryPost,
+  ledgerEntryReverse,
+  ledgerEntryCorrect,
+  noReceiptExpensePost,
+  booksBillPost,
+  booksBillPay,
+  providerFeePost,
+  booksPayoutsPost,
+  monthStockPost,
+  ledgerReceiptLimitSet,
+  ledgerOfficeRuleAdopt,
   devicePause,
   deviceResume,
   deviceRestrict,

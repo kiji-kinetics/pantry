@@ -50,10 +50,6 @@ const booksOfficeRuleViewSchema = StrictObject({
   ]),
 });
 export type BooksOfficeRuleView = Static<typeof booksOfficeRuleViewSchema>;
-export const parseBooksOfficeRuleView = recordParser(
-  booksOfficeRuleViewSchema,
-  "books.office_rule_view",
-);
 
 /** 2026-12-13 as 2026年12月13日. */
 function japaneseDate(date: string): string {

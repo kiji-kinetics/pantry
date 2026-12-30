@@ -289,20 +289,11 @@ const booksMonthStockViewSchema = StrictObject({
   entries: Type.Array(ledgerEntrySchema),
 });
 export type BooksMonthStockView = Static<typeof booksMonthStockViewSchema>;
-export const parseBooksMonthStockView = recordParser(
-  booksMonthStockViewSchema,
-  "books.month_stock",
-);
 
 export type BooksAccountLedgerView = Static<typeof ledgerAccountLedgerSchema>;
 export const parseBooksAccountLedgerView = recordParser(
   ledgerAccountLedgerSchema,
   "books.account_ledger",
-);
-
-export const parseBooksEntryView = recordParser(
-  ledgerEntrySchema,
-  "books.entry",
 );
 
 const linesSchema = Type.Array(ledgerLineInputSchema, {
@@ -344,15 +335,6 @@ export type BooksSetupRequest = Static<typeof booksSetupRequestSchema>;
 export const parseBooksSetupRequest = recordParser(
   booksSetupRequestSchema,
   "books.setup",
-);
-
-/** A new limit of D4 from an admin on the Books page. */
-const booksReceiptPostLimitRequestSchema = StrictObject({
-  receiptPostLimit: receiptPostLimitSchema,
-});
-export const parseBooksReceiptPostLimitRequest = recordParser(
-  booksReceiptPostLimitRequestSchema,
-  "books.receipt_post_limit",
 );
 
 /**
@@ -397,13 +379,6 @@ const booksArchiveReleaseRequestSchema = StrictObject({
 export const parseBooksArchiveReleaseRequest = recordParser(
   booksArchiveReleaseRequestSchema,
   "books.archive_release",
-);
-
-/** The payouts of a month to post (phase 3): an admin on the Books page. */
-const booksPayoutsRequestSchema = StrictObject({ month: ledgerMonthSchema });
-export const parseBooksPayoutsRequest = recordParser(
-  booksPayoutsRequestSchema,
-  "books.payouts",
 );
 
 const payoutCountSchema = Type.Integer({ minimum: 0 });
@@ -453,10 +428,6 @@ const booksManualEntryRequestSchema = StrictObject({
 export type BooksManualEntryRequest = Static<
   typeof booksManualEntryRequestSchema
 >;
-export const parseBooksManualEntryRequest = recordParser(
-  booksManualEntryRequestSchema,
-  "books.manual_entry",
-);
 
 /** The most bills that one payment clears: the clears of a manual entry. */
 export const BOOKS_BILL_PAY_LIMIT = 20;
@@ -504,14 +475,6 @@ export const parseBooksBillPayRequest = recordParser(
   "books.bill_pay",
 );
 
-const booksReverseRequestSchema = StrictObject({
-  memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
-});
-export const parseBooksReverseRequest = recordParser(
-  booksReverseRequestSchema,
-  "books.reverse",
-);
-
 /**
  * An entry edited in place: why it changes, and the corrected entry. The
  * books get the reversal of the entry and the corrected entry that replaces it.
@@ -527,10 +490,6 @@ const booksCorrectionRequestSchema = StrictObject({
 export type BooksCorrectionRequest = Static<
   typeof booksCorrectionRequestSchema
 >;
-export const parseBooksCorrectionRequest = recordParser(
-  booksCorrectionRequestSchema,
-  "books.correction",
-);
 
 export const parseBooksDraftView = recordParser(
   ledgerDraftSchema,
@@ -660,10 +619,6 @@ const booksBillRequestSchema = StrictObject({
   lots: Type.Optional(booksBillLotsSchema),
 });
 export type BooksBillRequest = Static<typeof booksBillRequestSchema>;
-export const parseBooksBillRequest = recordParser(
-  booksBillRequestSchema,
-  "books.bill",
-);
 
 /** The account of the suppliers' bills: 買掛金. */
 export const BOOKS_PAYABLES_ACCOUNT = "accounts_payable";
@@ -754,10 +709,6 @@ const booksNoReceiptRequestSchema = StrictObject({
   ),
 });
 export type BooksNoReceiptRequest = Static<typeof booksNoReceiptRequestSchema>;
-export const parseBooksNoReceiptRequest = recordParser(
-  booksNoReceiptRequestSchema,
-  "books.no_receipt",
-);
 
 /** The files that Add a receipt takes: a photo or a PDF, at most 10 MB. */
 export const BOOKS_RECEIPT_CONTENT_TYPES = [

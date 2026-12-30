@@ -357,13 +357,11 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
   // The books stay in the Organisation's own ledger (Plan 110); an admin or
-  // the owner confirms the reversal on its card, and a staged expense on the
-  // Books page. Private content of the turn stays out of the books.
-  CAPABILITY_KEYS.booksEntryReverse,
+  // the owner confirms a staged expense on the Books page, and a new fixed
+  // entry or asset on its card. Private content of the turn stays out of
+  // the books.
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.booksSettingsChange,
-  CAPABILITY_KEYS.booksPayoutsPost,
-  CAPABILITY_KEYS.booksBillsPay,
   // The month close changes only the Organisation's own books; it closes
   // nothing when a check fails.
   CAPABILITY_KEYS.booksMonthClose,

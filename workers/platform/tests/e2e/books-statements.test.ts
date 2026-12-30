@@ -70,6 +70,7 @@ import {
   draftOf,
   ledgerFailing,
   month,
+  postedEntry,
   photo,
   statement,
   uploadForm,
@@ -631,7 +632,7 @@ it(
         "statements-journey-no-receipt",
       );
       expect(noReceipt.status, JSON.stringify(noReceipt.body)).toBe(200);
-      const expense = noReceipt.body as LedgerEntry;
+      const expense = await postedEntry(shop, owner, noReceipt.body);
       expect(expense.source).toEqual({
         kind: "statement_line",
         id: nazono.lineId,

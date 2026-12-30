@@ -65,7 +65,11 @@ import {
   view,
 } from "./books-support";
 import { required } from "./cafe-order-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import {
   commerceClient,
   commerceWorkspace,
@@ -493,14 +497,16 @@ it(
       });
       const chat = await scriptedChat(fixture, owner, "POSTPAYOUTS");
       expect(lastScriptedOutput(journey, "POSTPAYOUTS")).toContain(
-        "configuration_drafted",
+        "operation_staged",
       );
-      const card = await onlyDraft(fixture, owner, chat);
+      const [card, ...otherCards] = await waitingOperations(fixture, owner);
+      if (card === undefined) throw new Error("No card waits for the owner");
+      expect(otherCards).toEqual([]);
       expect(card).toMatchObject({
-        state: "pending",
-        actionLabel: "Post the payouts",
-        staffMayConfirm: false,
-        summary: `Post the payouts that Square sent to the bank in ${businessMonth} to the books.`,
+        operation: "books_payouts.post",
+        level: 2,
+        title: { en: "Post the payouts of a month", ja: "月の入金を記帳" },
+        facts: [{ label: { en: "Month" }, after: businessMonth }],
       });
       const feeSource = "square:po_cafe_fee";
       const feeEntries = async () =>
@@ -509,28 +515,27 @@ it(
             each.source.kind === "payout" && each.source.id === feeSource,
         );
       expect(await feeEntries()).toHaveLength(0);
-      const cardByOperator = await draftAction(
+      const cardByOperator = await decideOperation(
         fixture,
         operator,
-        chat,
         card,
-        "confirm",
+        "allow",
       );
-      expect(cardByOperator.status).not.toBe(200);
+      expect(cardByOperator.status).toBe(404);
       expect(await feeEntries()).toHaveLength(0);
-      const cardConfirmed = await draftAction(
+      const cardConfirmed = await decideOperation(
         fixture,
         owner,
-        chat,
         card,
-        "confirm",
+        "allow",
       );
-      expect(cardConfirmed.status, await cardConfirmed.clone().text()).toBe(
+      expect(cardConfirmed.status, JSON.stringify(cardConfirmed.body)).toBe(
         200,
       );
-      expect(await cardConfirmed.json()).toMatchObject({
-        draft: { state: "settled", receiptCode: "accepted" },
+      expect(cardConfirmed.body).toMatchObject({
+        outcome: { month: businessMonth, posted: 1, waiting: 0, unread: 0 },
       });
+      await agentKnowsTheEnd(owner, chat);
       const [feePayout] = await feeEntries();
       expect(feePayout?.actor).toEqual({ kind: "person", id: owner.userId });
       expect(
@@ -669,7 +674,7 @@ it(
           entriesChanged: false,
         },
         agent: {
-          card: { actionLabel: card.actionLabel, summary: card.summary },
+          card: { title: card.title, facts: card.facts },
           operatorConfirm: cardByOperator.status,
           posted: feePayout === undefined ? null : entryText(feePayout),
         },

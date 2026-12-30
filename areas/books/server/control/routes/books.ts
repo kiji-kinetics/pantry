@@ -17,21 +17,12 @@ import {
 import {
   BOOKS_PAID_BY,
   BOOKS_RECEIPT_CONTENT_TYPES,
-  parseBooksCorrectionRequest,
   parseBooksDraftConfirmRequest,
   parseBooksDraftDismissRequest,
-  parseBooksManualEntryRequest,
-  parseBooksNoReceiptRequest,
-  parseBooksPayoutsRequest,
-  parseBooksReceiptPostLimitRequest,
-  parseBooksReverseRequest,
   parseBooksArchiveReleaseRequest,
-  parseBooksBillPayRequest,
-  parseBooksBillRequest,
   parseBooksSetupRequest,
   type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import { parseBooksMonthCloseRequest } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
   parseBooksFixedEntryEndRequest,
@@ -44,7 +35,6 @@ import {
   parseBooksPayoutBankRequest,
   parseBooksPayrollRequest,
   parseBooksStatementColumns,
-  parseBooksProviderFeeRequest,
   parseBooksStatementAccountRequest,
   type BooksPayrollRequest,
   type BooksStatementColumns,
@@ -60,36 +50,24 @@ import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import { forwardRoomSocket } from "@kiji-kinetics/collaboration/worker/room-signal";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
-import { personActor, type BooksScope } from "../../ledger-scope";
+import type { BooksScope } from "../../ledger-scope";
 
 import {
-  correctLedgerEntry,
-  postManualEntry,
   readAccountLedger,
   readBooksMonth,
   readBooksView,
-  reverseLedgerEntry,
-  setReceiptPostLimit,
   setUpBooks,
   type BooksFailure,
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
-import {
-  listBillSuppliers,
-  payBills,
-  postBill,
-  readOpenItems,
-} from "../../bills";
+import { listBillSuppliers, readOpenItems } from "../../bills";
 import {
   addFixedEntry,
   endFixedEntry,
   listFixedEntries,
   postMonthFixedEntries,
 } from "../../fixed-entries";
-import { adoptOfficeRule } from "../../office-rule";
-import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
-import { postMonthStock } from "../../month-stock";
 import { closeMonth, readMonthClose } from "../../month-close";
 import { postPayroll } from "../../payroll";
 import { BOOKS_CSV_BYTE_LIMIT } from "../../statement-files";
@@ -97,7 +75,6 @@ import {
   addLineReceipt,
   addStatementAccount,
   listStatementAccounts,
-  postProviderFee,
   readStatement,
   setCardHolder,
   setPayoutBank,
@@ -108,7 +85,6 @@ import {
   confirmBooksDraft,
   type BooksReceiptFile,
   dismissBooksDraft,
-  postNoReceipt,
   readBooksDocument,
   readBooksDocumentFile,
   searchBooksDocuments,
@@ -124,7 +100,6 @@ import {
  *   POST …/books/setup                            the setup and the opening entry
  *   GET  …/books/months/<month>                   the trial balance and the entries
  *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
- *   POST …/books/months/<month>/stock             the month-end stock: its list and its entries
  *   GET  …/books/months/<month>/close             the checks of the month close and the entries that it posts
  *   POST …/books/months/<month>/close             the month close, with the count of the safe
  *   GET  …/books/archive                          the archive: each month and the owner's answer
@@ -133,20 +108,11 @@ import {
  *   GET, POST …/books/years…, POST …/books/assets…   the year end: `books-year.ts`
  *   GET  …/books/paper/<key>                      a blank form of the tax office: `books-paper.ts`
  *   GET  …/books/years/<year>/files…              the e-Tax files of a year: `books-year-files.ts`
- *   POST …/books/entries                          a manual entry
- *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
- *   POST …/books/entries/<entryId>/correct        the reversal and the corrected entry
  *   POST …/books/receipts                         Add a receipt: a file, who paid, and its row that waits
- *   POST …/books/no-receipt                       "No receipt": an expense with no document
- *   POST …/books/receipt-post-limit               the limit under which a receipt posts by itself (D4)
- *   POST …/books/office-rule                      the office rule of the receipt photos, a new version
- *   POST …/books/payouts                          the payouts that arrived in a month, posted
  *   GET  …/books/fixed-entries                    the fixed entries: rent, insurance, subscriptions, loans
  *   POST …/books/fixed-entries                    a new fixed entry, with its contract file (a form) or none (JSON)
  *   POST …/books/fixed-entries/<id>/end           the end of a fixed entry from a month on
  *   POST …/books/months/<month>/fixed-entries     the fixed entries of a month that has ended, posted
- *   POST …/books/bills                            a supplier's bill with no file, on account
- *   POST …/books/bills/pay                        Pay: open bills of one supplier, paid in full, which it clears
  *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
  *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
@@ -160,13 +126,14 @@ import {
  *   POST …/books/payout-banks/<provider>          the bank account that a provider's payouts reach
  *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
  *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
- *   POST …/books/statement-lines/<lineId>/fee     the fee of a KOMOJU or GMO payout line, posted
  *   POST …/books/statement-lines/<lineId>/receipt the receipt of a bank or card line, kept with its row
  *   POST …/books/payroll                          a payroll file: one entry for each pay run
  *
- * A manual entry takes the idempotency key of its request as its source, so a
- * second send posts nothing. A receipt's file is its key, and a waiting row
- * carries the version that the page showed.
+ * A receipt's file is its key, and a waiting row carries the version that the
+ * page showed. The postings of each day are operations (FND-12,
+ * `../../operations/`): a manual entry, a reversal, a correction, an expense
+ * with no receipt, a bill and its payment, the fee of a payout, the payouts
+ * and the stock of a month, the limit of D4 and the office rule.
  */
 
 export type BooksControlRoute = Readonly<{
@@ -485,22 +452,6 @@ export async function handleBooksControlRoute(
       ),
     );
   }
-  // The stock of a month that has ended (phase 3); the month close posts
-  // it too. A second post writes nothing.
-  if (
-    first === "months" &&
-    length === 3 &&
-    third === "stock" &&
-    MONTH.test(second ?? "")
-  )
-    return answer(
-      await postMonthStock(scope, {
-        month: second!,
-        env,
-        actor: personActor(userId),
-        now: Date.now(),
-      }),
-    );
   if (archive && second === "release" && length === 2) {
     const release = parseBooksArchiveReleaseRequest(body.value);
     if (!release.ok) return controlError("books_request_invalid", 422);
@@ -510,35 +461,6 @@ export async function handleBooksControlRoute(
         release: release.value.release,
         now: Date.now(),
       }),
-    );
-  }
-  if (first === "receipt-post-limit" && length === 1) {
-    const limit = parseBooksReceiptPostLimitRequest(body.value);
-    if (!limit.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await setReceiptPostLimit(scope, limit.value.receiptPostLimit),
-    );
-  }
-  if (first === "office-rule" && length === 1) {
-    const rule = parseBooksOfficeRuleRequest(body.value);
-    if (!rule.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await adoptOfficeRule(scope, {
-        userId,
-        request: rule.value,
-        now: Date.now(),
-      }),
-    );
-  }
-  // A payout is its own key: a second post writes nothing.
-  if (first === "payouts" && length === 1) {
-    const payouts = parseBooksPayoutsRequest(body.value);
-    if (!payouts.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await postMonthPayouts(
-        { ...scope, env },
-        { userId, month: payouts.value.month },
-      ),
     );
   }
   if (first === "statement-accounts" && length === 1) {
@@ -576,22 +498,6 @@ export async function handleBooksControlRoute(
         subAccountCode: second!,
         request: holder.value,
         now: Date.now(),
-      }),
-    );
-  }
-  if (
-    first === "statement-lines" &&
-    LINE_ID.test(second ?? "") &&
-    third === "fee" &&
-    length === 3
-  ) {
-    const fee = parseBooksProviderFeeRequest(body.value);
-    if (!fee.ok) return controlError("books_request_invalid", 422);
-    return answer(
-      await postProviderFee(scope, {
-        userId,
-        lineId: second!,
-        request: fee.value,
       }),
     );
   }
@@ -633,65 +539,6 @@ export async function handleBooksControlRoute(
     return answer(
       await postMonthFixedEntries(scope, { userId, month: second! }),
     );
-  if (first === "entries" && length === 1) {
-    const entry = parseBooksManualEntryRequest(body.value);
-    if (!entry.ok || !keyed) return controlError("books_request_invalid", 422);
-    return answer(
-      await postManualEntry(scope, {
-        userId,
-        requestKey: requestKey!,
-        request: entry.value,
-      }),
-    );
-  }
-  if (first === "bills" && length === 1) {
-    const bill = parseBooksBillRequest(body.value);
-    if (!bill.ok || !keyed) return controlError("books_request_invalid", 422);
-    return answer(
-      await postBill(scope, {
-        reach,
-        userId,
-        requestKey: requestKey!,
-        request: bill.value,
-      }),
-    );
-  }
-  if (first === "bills" && second === "pay" && length === 2) {
-    const pay = parseBooksBillPayRequest(body.value);
-    if (!pay.ok || !keyed) return controlError("books_request_invalid", 422);
-    return answer(
-      await payBills(scope, {
-        userId,
-        requestKey: `pay:${requestKey!}`,
-        request: pay.value,
-      }),
-    );
-  }
-  if (first === "no-receipt" && length === 1) {
-    const expense = parseBooksNoReceiptRequest(body.value);
-    if (!expense.ok || !keyed)
-      return controlError("books_request_invalid", 422);
-    return answer(
-      await postNoReceipt(scope, {
-        member: await member(),
-        requestKey: requestKey!,
-        request: expense.value,
-      }),
-    );
-  }
-  if (first === "entries" && third === "reverse" && length === 3) {
-    const reverse = parseBooksReverseRequest(body.value);
-    if (!reverse.ok || !keyed)
-      return controlError("books_request_invalid", 422);
-    return answer(
-      await reverseLedgerEntry(scope, {
-        userId,
-        entryId: second!,
-        memo: reverse.value.memo,
-        requestKey: `form:${requestKey!}`,
-      }),
-    );
-  }
   if (first === "drafts" && DRAFT_ID.test(second ?? "") && length === 3) {
     if (third === "confirm") {
       const confirm = parseBooksDraftConfirmRequest(body.value);
@@ -716,19 +563,6 @@ export async function handleBooksControlRoute(
         }),
       );
     }
-  }
-  if (first === "entries" && third === "correct" && length === 3) {
-    const correction = parseBooksCorrectionRequest(body.value);
-    if (!correction.ok || !keyed)
-      return controlError("books_request_invalid", 422);
-    return answer(
-      await correctLedgerEntry(scope, {
-        userId,
-        entryId: second!,
-        requestKey: `form:${requestKey!}`,
-        request: correction.value,
-      }),
-    );
   }
   return controlError("not_found", 404);
 }

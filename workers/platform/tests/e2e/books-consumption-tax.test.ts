@@ -38,6 +38,7 @@ import { writeArtifact } from "./bake-support";
 import {
   addFixedEntryWithContract,
   books,
+  postedEntry,
   readReturn,
   returnBoxes,
   returnTexts,
@@ -1086,8 +1087,8 @@ it(
         crypto.randomUUID(),
       );
       expect(posted.status, JSON.stringify(posted.body)).toBe(200);
-      return (posted.body as { lines: { invoiceState: string | null }[] })
-        .lines[0]?.invoiceState;
+      return (await postedEntry(each.fixture, each.admin, posted.body)).lines[0]
+        ?.invoiceState;
     };
     const states: Record<string, unknown> = {};
     for (const [name, specifiedSales] of [

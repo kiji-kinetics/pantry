@@ -347,10 +347,6 @@ const booksProviderFeeRequestSchema = StrictObject({
 export type BooksProviderFeeRequest = Static<
   typeof booksProviderFeeRequestSchema
 >;
-export const parseBooksProviderFeeRequest = recordParser(
-  booksProviderFeeRequestSchema,
-  "books.provider_fee",
-);
 
 /** The account that pays the net wages: a bank account, or 未払金 until it is paid. */
 const booksPayrollRequestSchema = StrictObject({

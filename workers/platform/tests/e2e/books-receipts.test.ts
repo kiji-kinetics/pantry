@@ -17,12 +17,8 @@ import { newConversationId } from "@kiji-kinetics/control-api";
 import {
   parseLedgerDocumentList,
   type LedgerDocumentList,
-  type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
-import {
-  parseBooksDocumentView,
-  parseBooksEntryView,
-} from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { parseBooksDocumentView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -32,6 +28,7 @@ import {
   confirm,
   draftOf,
   month,
+  postedEntry,
   photo,
   toolValue,
   view,
@@ -196,7 +193,7 @@ it(
       `books-fix-${crypto.randomUUID()}`,
     );
     expect(edited.status, JSON.stringify(edited.body)).toBe(200);
-    const editedEntry = entryOf(edited.body);
+    const editedEntry = await postedEntry(fixture, owner, edited.body);
     expect(editedEntry).toMatchObject({
       replacesEntryId: registerEntry.entryId,
       counterparty: "合羽橋 道具店",
@@ -269,9 +266,11 @@ it(
       milkRequest,
       milkKey,
     );
-    expect(entryOf(milkAgain.body).entryId).toBe(entryOf(milk.body).entryId);
-    expect(entryOf(milk.body)).toMatchObject({
-      source: { kind: "no_receipt", id: milkKey },
+    expect((await postedEntry(fixture, owner, milkAgain.body)).entryId).toBe(
+      (await postedEntry(fixture, owner, milk.body)).entryId,
+    );
+    expect(await postedEntry(fixture, owner, milk.body)).toMatchObject({
+      source: { kind: "no_receipt" },
       counterparty: "Corner shop",
       memo: "Milk for the café",
       documentIds: [],
@@ -300,7 +299,9 @@ it(
       },
       `no-receipt-${crypto.randomUUID()}`,
     );
-    expect(entryOf(repair.body).lines[0]?.invoiceState).toBe("no_credit");
+    expect(
+      (await postedEntry(fixture, owner, repair.body)).lines[0]?.invoiceState,
+    ).toBe("no_credit");
     const byOperator = await books(
       fixture,
       operator,
@@ -442,8 +443,8 @@ it(
         original: await documentMark(fixture, owner, registerDocument),
       },
       noReceipt: {
-        milk: entryOf(milk.body),
-        repair: entryOf(repair.body),
+        milk: await postedEntry(fixture, owner, milk.body),
+        repair: await postedEntry(fixture, owner, repair.body),
         operator: byOperator.status,
       },
       search: byDateAndAmount,
@@ -481,10 +482,4 @@ async function search(
 
 function found(list: LedgerDocumentList): string[] {
   return list.documents.map((each) => each.document.documentId);
-}
-
-function entryOf(body: unknown): LedgerEntry {
-  const parsed = parseBooksEntryView(body);
-  if (!parsed.ok) throw new Error(`No entry: ${JSON.stringify(body)}`);
-  return parsed.value;
 }

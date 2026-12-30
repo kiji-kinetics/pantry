@@ -14,6 +14,13 @@ import {
   type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
+  billInput,
+  billPayInput,
+  correctionInput,
+  manualEntryInput,
+  noReceiptInput,
+} from "@kiji-kinetics/area-books-contract/ui/operation-inputs";
+import {
   parseBooksStatementUploadResult,
   parseBooksStatementView,
   type BooksStatementColumns,
@@ -36,6 +43,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import { commerceHeaders } from "./commerce-support";
+import { operate } from "./operation-support";
 import { controlBase, send } from "./device-fleet-support";
 
 /** The time zone of the books of the Japanese pack (services/ledger/src/packs). */
@@ -227,7 +235,64 @@ export async function setUpBooks(
   expect((await view(shop, shop.owner)).state).toBe("set_up");
 }
 
-export function books(
+/**
+ * The change of the Books page that an operation makes (FND-12), from the
+ * path and the body of the request that the page had before: the operation
+ * and its input, as the request module of the page builds it. Null: the path
+ * is a route of the books still.
+ */
+function pageOperation(
+  path: string,
+  body: unknown,
+): Readonly<{ operation: string; input: unknown }> | null {
+  const request = body as never;
+  const record = (isRecord(body) ? body : {}) as Readonly<
+    Record<string, unknown>
+  >;
+  const [, first, second, third] = path.split("/");
+  if (first === "entries" && second === undefined)
+    return { operation: "ledger_entry.post", input: manualEntryInput(request) };
+  if (first === "entries" && third === "reverse")
+    return {
+      operation: "ledger_entry.reverse",
+      input: { entryId: second, reason: record["memo"] },
+    };
+  if (first === "entries" && third === "correct")
+    return {
+      operation: "ledger_entry.correct",
+      input: correctionInput(second ?? "", request),
+    };
+  if (first === "no-receipt")
+    return {
+      operation: "no_receipt_expense.post",
+      input: noReceiptInput(request),
+    };
+  if (first === "bills" && second === undefined)
+    return { operation: "books_bill.post", input: billInput(request) };
+  if (first === "bills" && second === "pay")
+    return { operation: "books_bill.pay", input: billPayInput(request) };
+  if (first === "statement-lines" && third === "fee")
+    return {
+      operation: "provider_fee.post",
+      input: { lineId: second, ...record },
+    };
+  if (first === "payouts")
+    return { operation: "books_payouts.post", input: body };
+  if (first === "months" && third === "stock")
+    return { operation: "month_stock.post", input: { month: second } };
+  if (first === "receipt-post-limit")
+    return { operation: "ledger_receipt_limit.set", input: body };
+  if (first === "office-rule")
+    return { operation: "ledger_office_rule.adopt", input: body };
+  return null;
+}
+
+/**
+ * One request of the Books page. A change that is an operation goes to its
+ * operation, as the page sends it: its answer here is the outcome of the
+ * operation, or its refusal.
+ */
+export async function books(
   fixture: BooksOrganisation,
   person: BooksPerson,
   method: "GET" | "POST",
@@ -235,13 +300,25 @@ export function books(
   body?: unknown,
   idempotencyKey?: string,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
-  return send(
-    `${controlBase(fixture.organisationId)}/books${path}`,
-    person.session,
-    method,
-    body,
+  const change = method === "POST" ? pageOperation(path, body) : null;
+  if (change === null)
+    return send(
+      `${controlBase(fixture.organisationId)}/books${path}`,
+      person.session,
+      method,
+      body,
+      idempotencyKey,
+    );
+  const answer = await operate(
+    fixture,
+    person,
+    change.operation,
+    change.input,
     idempotencyKey,
   );
+  return answer.status === 200 && isRecord(answer.body)
+    ? { status: 200, body: answer.body["outcome"] }
+    : answer;
 }
 
 export async function view(
@@ -265,6 +342,25 @@ export async function month(
   const parsed = parseBooksMonthView(read.body);
   if (!parsed.ok) throw new Error("The month answer is not valid.");
   return parsed.value;
+}
+
+/** The entry that a change posted, as the journal of its month shows it. */
+export async function postedEntry(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  body: unknown,
+): Promise<LedgerEntry> {
+  if (
+    !isRecord(body) ||
+    typeof body.entryId !== "string" ||
+    typeof body.period !== "string"
+  )
+    throw new Error(`No entry: ${JSON.stringify(body)}`);
+  const found = (await month(fixture, person, body.period)).entries.find(
+    (each) => each.entryId === body.entryId,
+  );
+  if (found === undefined) throw new Error(`No entry ${body.entryId}`);
+  return found;
 }
 
 export function row(view: BooksMonthView, accountCode: string) {
