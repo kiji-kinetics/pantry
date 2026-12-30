@@ -97,6 +97,18 @@ export const COMMERCE_QUESTIONS = {
       "今やっているキャンペーンは何ですか？",
     ],
   },
+  "checkout_profiles.read": {
+    en: [
+      "Which checkout profile is live for the shop?",
+      "Is there a checkout draft that is not published yet?",
+      "What support contact do buyers see at the checkout?",
+    ],
+    ja: [
+      "今有効なチェックアウトプロファイルはどれですか？",
+      "まだ公開していないチェックアウトの下書きはありますか？",
+      "チェックアウト画面に表示されるサポートの連絡先は何ですか？",
+    ],
+  },
   "product_photos.read": {
     en: [
       "Which photo of the lemon tart do buyers see first?",

@@ -33,6 +33,7 @@ import { salesRead } from "@kiji-kinetics/area-cafe/server/reads/sales";
 import { shopHoursRead } from "@kiji-kinetics/area-cafe/server/reads/shop-hours";
 import { terminalsRead } from "@kiji-kinetics/area-cafe/server/reads/terminals";
 import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/reads/bank-payouts";
+import { checkoutProfilesRead } from "@kiji-kinetics/area-commerce/server/reads/checkout-profiles";
 import { commerceActionRead } from "@kiji-kinetics/area-commerce/server/reads/commerce-action";
 import { commerceSystemRead } from "@kiji-kinetics/area-commerce/server/reads/commerce-system";
 import { discountsRead } from "@kiji-kinetics/area-commerce/server/reads/discounts";
@@ -196,11 +197,14 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     ],
   },
   checkout: {
-    reads: [shownBy(commerceSystemRead, whole)],
+    reads: [
+      shownBy(commerceSystemRead, whole),
+      shownBy(checkoutProfilesRead, () => ({ checkoutProfileId: null })),
+    ],
     tools: [
       {
         tool: "commerce_payment_routes_read",
-        shows: "The checkout profile and the payment methods",
+        shows: "The payment methods of the live checkout and its design",
       },
       { tool: "delivery_schedule_read", shows: "Delivery days and dates" },
       { tool: "order_ahead_read", shows: "Order-ahead settings" },

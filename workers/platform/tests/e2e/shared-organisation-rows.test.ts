@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
+import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import {
   bootstrapOrganisation,
   upsertUser,
@@ -24,6 +25,7 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
+import { operate } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 
 declare module "vitest" {
@@ -208,36 +210,52 @@ async function checkoutProfileReplayJourney({
     owner.identity.userId,
     merchantId,
   );
-  const idempotencyKey = `checkout-${crypto.randomUUID()}`;
-  const body = JSON.stringify({
-    checkoutProfileId: "checkout_domestic",
-    name: "Domestic shipping",
-    configuration: checkoutConfiguration(),
+  const demo = await new CommerceAdminClient({
+    baseUrl: "http://commerce.test",
+    serviceToken: "commerce-e2e-token",
+    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
+  }).provisionDemo({
+    schemaVersion: "commerce.provision-demo.v2",
+    externalReference: organisationId,
+    merchantId,
+    profile: "cafe_patisserie",
+    createdAt: new Date().toISOString(),
   });
-  const send = async () => {
-    const headers = commerceHeaders(owner.session);
-    headers.set("idempotency-key", idempotencyKey);
-    const response = await exports.default.fetch(
+  if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+  const profiles = async (): Promise<number | null> => {
+    const list = await exports.default.fetch(
       `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
-      { method: "POST", headers, body },
+      { headers: commerceHeaders(owner.session) },
     );
-    return { status: response.status, body: await response.json() };
+    const listed: unknown = await list.json();
+    return typeof listed === "object" &&
+      listed !== null &&
+      "profiles" in listed &&
+      Array.isArray(listed.profiles)
+      ? listed.profiles.length
+      : null;
   };
+  const before = await profiles();
+  const idempotencyKey = `checkout-${crypto.randomUUID()}`;
+  const send = () =>
+    operate(
+      { organisationId },
+      owner,
+      "checkout_profile.create",
+      {
+        checkoutProfileId: "checkout_domestic",
+        name: "Domestic shipping",
+        sourceCheckoutProfileId: null,
+        design: null,
+      },
+      idempotencyKey,
+    );
   const first = await send();
   expect(first.status, JSON.stringify(first.body)).toBe(200);
   const repeated = await send();
-  const list = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
-    { headers: commerceHeaders(owner.session) },
-  );
-  const listed: unknown = await list.json();
+  const after = await profiles();
   const profileCount =
-    typeof listed === "object" &&
-    listed !== null &&
-    "profiles" in listed &&
-    Array.isArray(listed.profiles)
-      ? listed.profiles.length
-      : null;
+    before === null || after === null ? null : after - before;
   const outcome = {
     repeatedStatus: repeated.status,
     repeatedBodyEqualsFirst:
@@ -372,51 +390,5 @@ async function lifecycleMutation(
       causationId: key,
       now: Date.now(),
     }),
-  };
-}
-
-function checkoutConfiguration() {
-  return {
-    currencyPolicy: { kind: "fixed", currency: "JPY" },
-    buyerPolicy: { kind: "guest", requiredContact: "email_required" },
-    cartPolicy: {
-      kind: "single_fulfillment",
-      minimumLines: 1,
-      maximumLines: 20,
-      maximumTotalQuantity: 50,
-    },
-    pricingPolicy: {
-      kind: "published_offers",
-      salesChannelId: "sales_channel_web",
-    },
-    fulfillmentPolicy: {
-      kind: "shipping_only",
-      shippingPolicyId: "shipping_domestic",
-    },
-    taxPolicy: {
-      kind: "merchant_inclusive",
-      jurisdictionPolicyId: "tax_japan",
-    },
-    paymentPolicy: {
-      kind: "method_routes",
-      routes: [
-        {
-          method: "card",
-          paymentProviderBindingId: "payment_binding_primary_online",
-        },
-      ],
-    },
-    afterSalePolicy: {
-      cancellationPolicyId: "cancellation_standard",
-      refundPolicyId: "refunds_standard",
-      refundGovernance: { kind: "approval_required" },
-    },
-    presentationPolicy: {
-      locale: "ja-JP",
-      merchantDisplayName: "Cafe Central",
-      termsPolicyId: "terms_standard",
-      privacyPolicyId: "privacy_standard",
-      supportContact: "support@example.test",
-    },
   };
 }

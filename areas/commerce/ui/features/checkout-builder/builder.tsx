@@ -27,7 +27,6 @@ import {
   liveCheckouts,
   publishCheckoutDesign,
   readCheckoutProfiles,
-  type CheckoutProfileCollection,
   type LiveCheckout,
 } from "../checkout-profiles/api";
 import { BUILDER_MESSAGES } from "./builder-messages";
@@ -90,7 +89,6 @@ export function CheckoutBuilder(props: BuilderProps): React.ReactNode {
         key={`${live.storefrontId}:${live.profile.configurationDigest}`}
         {...props}
         live={live}
-        paymentBindings={state.value.paymentBindings}
         onPublished={reload}
       />
     </div>
@@ -109,12 +107,11 @@ function DesignEditor(
   props: BuilderProps &
     Readonly<{
       live: LiveCheckout;
-      paymentBindings: CheckoutProfileCollection["paymentBindings"];
       onPublished: () => Promise<void>;
     }>,
 ): React.ReactNode {
   const text = useMessages(BUILDER_MESSAGES);
-  const { live, organisationId, mutate, paymentBindings } = props;
+  const { live, organisationId, mutate } = props;
   const saved =
     live.profile.profile.configuration.presentationPolicy.design ??
     DEFAULT_CHECKOUT_DESIGN;
@@ -135,7 +132,6 @@ function DesignEditor(
         source: live.profile,
         design: next,
         checkoutProfileId: attempt.current.id,
-        paymentBindings,
       },
       mutate,
     );

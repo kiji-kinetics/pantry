@@ -22,7 +22,10 @@ import {
   type ProfileDraft,
   type ReviewAction,
 } from "./model";
-import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
+import { controlRefusal } from "@kiji-kinetics/control/portal/control-client";
+import { parseWords } from "@kiji-kinetics/control-api/portal/operation-decisions";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { checkoutText } from "./checkout-messages";
 
@@ -47,7 +50,6 @@ export type CreateDraftCommand = Readonly<{
   source: PublishedCheckoutProfileSummary;
   checkoutProfileId: string;
   name: string;
-  paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 
 export type SaveDraftCommand = Readonly<{
@@ -119,7 +121,6 @@ export async function handleCreateSubmit(
         name: command.name,
       },
       context.mutate,
-      command.paymentBindings,
     );
     if (!commandIsCurrent(context)) {
       return;
@@ -245,8 +246,18 @@ function failCurrentCommand(
   context.dispatch({
     kind: "operationFailed",
     organisationId: context.organisationId,
-    message: errorMessage(error, checkoutText().toast.operationFailed),
+    message:
+      refusalWords(error) ??
+      errorMessage(error, checkoutText().toast.operationFailed),
   });
+}
+
+/** What the shop says about a refused change, in the language of the page. */
+function refusalWords(error: unknown): string | null {
+  const body = controlRefusal(error)?.body;
+  return isRecord(body) && isRecord(body.words)
+    ? parseWords(body.words)[portalLanguage()]
+    : null;
 }
 
 function loadProfilesEffect(

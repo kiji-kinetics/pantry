@@ -7,6 +7,7 @@ type Stored = { profile: Record<string, unknown>; configurationDigest: string };
 const store = structuredClone(checkoutProfiles()) as {
   profiles: Stored[];
   activations: Record<string, unknown>[];
+  storefrontIds: string[];
 };
 
 export function previewCheckoutProfiles(): object {
@@ -14,54 +15,73 @@ export function previewCheckoutProfiles(): object {
 }
 
 export const previewCheckoutMutation: CheckoutProfileMutationTransport = (
-  path,
-  _method,
-  body,
+  _organisationId,
+  operation,
+  input,
 ) => {
   const at = new Date().toISOString();
   const by = "user_preview";
-  if (!isRecord(body)) return Promise.reject(new Error("No body"));
-  if (path.endsWith("/checkout-profiles")) {
-    const created: Stored = {
+  if (!isRecord(input)) return Promise.reject(new Error("No input"));
+  const stored = (id: unknown) =>
+    store.profiles.find(({ profile }) => profile.checkoutProfileId === id);
+  if (operation === "checkout_profile.create") {
+    const source = stored(input.sourceCheckoutProfileId);
+    if (source === undefined || !isRecord(source.profile.configuration))
+      return Promise.reject(new Error("No source"));
+    const presentation = source.profile.configuration.presentationPolicy;
+    store.profiles.push({
       profile: {
-        ...body,
+        checkoutProfileId: input.checkoutProfileId,
         merchantId: "merchant_demo",
         revision: 1,
+        name: input.name,
+        configuration: {
+          ...source.profile.configuration,
+          presentationPolicy: {
+            ...(isRecord(presentation) ? presentation : {}),
+            ...(isRecord(input.design) ? { design: input.design } : {}),
+          },
+        },
         lifecycle: { state: "draft", createdAt: at, updatedAt: at },
       },
       configurationDigest: crypto.randomUUID().replaceAll("-", "").repeat(2),
-    };
-    store.profiles.push(created);
-    return Promise.resolve({ ok: true, profile: structuredClone(created) });
+    });
+    return Promise.resolve({
+      checkoutProfileId: input.checkoutProfileId,
+      revision: 1,
+      created: true,
+    });
   }
-  if (path.endsWith("/publication")) {
-    const id = decodeURIComponent(path.split("/").at(-2) ?? "");
-    const draft = store.profiles.find(
-      ({ profile }) => profile.checkoutProfileId === id,
-    );
-    if (draft === undefined) return Promise.reject(new Error("No draft"));
-    draft.profile.lifecycle = {
+  const profile = stored(input.checkoutProfileId);
+  if (profile === undefined) return Promise.reject(new Error("No profile"));
+  const { checkoutProfileId, revision } = profile.profile;
+  if (operation === "checkout_profile.publish") {
+    profile.profile.lifecycle = {
       state: "published",
       publishedAt: at,
       publishedBy: by,
     };
-    return Promise.resolve({ ok: true, profile: structuredClone(draft) });
+    return Promise.resolve({ checkoutProfileId, revision, changed: true });
   }
-  const storefrontId = decodeURIComponent(path.split("/").at(-2) ?? "");
-  const live = store.profiles.find(
-    ({ profile }) => profile.checkoutProfileId === body.checkoutProfileId,
-  );
-  if (live === undefined) return Promise.reject(new Error("No profile"));
-  const activation = {
-    merchantId: "merchant_demo",
-    storefrontId,
-    ...body,
-    activatedAt: at,
-    activatedBy: by,
-  };
-  store.activations = [activation];
+  if (operation !== "checkout_profile.activate")
+    return Promise.reject(new Error("Not in this preview"));
+  const storefrontId = String(input.storefrontId ?? store.storefrontIds[0]);
+  store.activations = [
+    {
+      merchantId: "merchant_demo",
+      storefrontId,
+      checkoutProfileId,
+      checkoutProfileRevision: revision,
+      activatedAt: at,
+      activatedBy: by,
+    },
+  ];
   return Promise.resolve({
-    ok: true,
-    active: { activation, ...structuredClone(live) },
+    storefrontId,
+    checkoutProfileId,
+    revision,
+    replacedCheckoutProfileId: null,
+    replacedRevision: null,
+    changed: true,
   });
 };

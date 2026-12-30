@@ -42,6 +42,7 @@ export const CAPABILITY_KEYS = {
   commerceDiscountManage: "commerce.discount.manage",
   commerceProductPriceChange: "commerce.product_price.change",
   commerceProductChange: "commerce.product.change",
+  commerceCheckoutProfileChange: "commerce.checkout_profile.change",
   commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceShopLocationManage: "commerce.shop_location.manage",
   commerceRecipeSave: "commerce.recipe.save",
@@ -414,6 +415,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Change the products of the shop"),
     description: capabilityText(
       "Change the name or the description of a product, archive or restore it, delete it, or put its photos in another order, as an owner or admin does on the Products page. The person who asked confirms a new text on a card, and an owner or admin confirms an archive, a restore and a delete. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceCheckoutProfileChange]: {
+    label: capabilityText("Change the checkout profiles of the shop"),
+    description: capabilityText(
+      "Make a draft of a checkout profile, change the draft, publish it, make it the checkout of a storefront, or retire it, as an owner or admin does on the Checkout page. A draft has no effect on a buyer. An owner or admin confirms a publication, an activation and a retirement on a card. It reads and changes no key of a payment account. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

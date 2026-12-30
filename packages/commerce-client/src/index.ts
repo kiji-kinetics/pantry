@@ -27,10 +27,7 @@ export {
   parseRetireCheckoutProfileCommand,
   parseStorefrontIds,
 } from "./checkout-profile.ts";
-export type {
-  CommerceActiveCheckoutProfileV1,
-  CommerceCheckoutProfileActivationV1,
-} from "./checkout-profile.ts";
+export type { CommerceCheckoutProfileActivationV1 } from "./checkout-profile.ts";
 export {
   parseCancelBuyerPaymentCommand,
   parseCreateBuyerPaymentSessionCommand,
@@ -471,9 +468,7 @@ export {
   productionQuantityUnscaled,
   type ProductionRequestFields,
 } from "./production-request.ts";
-export {
-  purchaseRequestAttributeValues,
-} from "./purchase-request.ts";
+export { purchaseRequestAttributeValues } from "./purchase-request.ts";
 export { parseRecipeRevision } from "./food-service.ts";
 
 export {

@@ -68,6 +68,45 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   answer is `checkout_payment_account_inactive` or `checkout_payment_route_invalid`
   (409), with a `detail` that names the method and the account. The agent's approved
   routing change runs the same check (COM-05).
+- **Each change of a profile is an operation (FND-12).** The page, the checkout builder
+  and the agent send the same six operations of
+  `areas/commerce/server/operations/checkout-profiles.ts`, with the capability
+  `commerce.checkout_profile.change`. An admin or the owner asks for each one.
+
+  | Operation                    | Level | Who decides for the agent    | What it does                                                              |
+  | ---------------------------- | ----: | ---------------------------- | ------------------------------------------------------------------------- |
+  | `checkout_profile.create`    |     2 | The person who asked         | A draft as a copy of a published profile, with other design fields or not |
+  | `checkout_profile.edit`      |     1 | Nobody                       | The changes of one request in a draft, by field. A new revision           |
+  | `checkout_profile.edit_undo` |     1 | Nobody                       | The draft as it was before one edit                                       |
+  | `checkout_profile.publish`   |     3 | Each owner and admin, a card | Publishes a draft, after the payment check                                |
+  | `checkout_profile.activate`  |     3 | Each owner and admin, a card | Makes a published profile the checkout of a storefront                    |
+  | `checkout_profile.retire`    |     3 | Each owner and admin, a card | Retires a published profile that no storefront uses                       |
+  - **A change by field.** An agent names what a person says: `name`, `shop_name`,
+    `support_contact`, `required_contact`, `cart_limits`, `payment_routes` (the whole new
+    list of routes) and `design` (only the fields that change). The page sends the whole
+    draft as the field `configuration`, which only a press on a page may use. Either each
+    change of a call is made, or none.
+  - **The payment check.** An edit that gives a draft new payment routes, a publication
+    and an activation are refused when a route names an account that is not active or
+    does not take the method. The answer has the sentence of the page in `detail.reason`.
+  - **The undo of an edit** names the revision that the edit made and the one that it
+    replaced. It runs only while the draft is at the revision of the edit, so a later
+    change of a person stays, and a draft that has the values of before changes nothing.
+    The undo of an activation is the activation of the profile that the storefront had.
+  - **In a private chat** the edit of a draft waits on one card of the person who asked,
+    because the name of a profile, the shop name and the support contact are text that
+    each member reads. The undo holds two revision numbers and runs at once.
+  - **A repeated call.** A create makes its id from the key of the call, and the page
+    gives its own id: the same call again finds its profile. Each other operation writes
+    nothing when the profile has the state or the values already.
+  - The answer of an operation holds ids, revisions and states. The page reads the list
+    of profiles one time after a change, in place of the whole profile in the answer.
+  - `checkout_profiles_read` is the read (FND-12): the profiles with their states, the
+    live profile of each storefront, the payment accounts with their methods, and one
+    profile in full when the caller names it. It names no key.
+  - A new visitor gets the profile of an activation after two seconds at most: the
+    guest session comes from the storefront snapshot of the engine
+    (`CATALOG_SNAPSHOT_SECONDS`).
 
 ### Online checkout and payment
 
@@ -575,8 +614,9 @@ of the provider, and no script of a provider runs on the page.
 `sales_read`, `bank_payouts_read` and `discounts_read` are reads (FND-12): the page of the
 person who asks and the agent get them through one gate.
 
-No agent tool reads or changes a checkout profile, a payment account or a terminal
-assignment. No agent tool starts a collection.
+`checkout_profiles_read` reads the checkout profiles, and the six operations above
+change them. No agent tool reads a key of a payment account or changes a payment account
+or a terminal assignment. No agent tool starts a collection.
 
 ## Contracts
 
@@ -615,22 +655,21 @@ assignment. No agent tool starts a collection.
 
 The control routes are under `/v1/control/organisations/:id/commerce`:
 
-| Route                                                                                                            | Role          | Purpose                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`, `POST /checkout-profiles`; `GET /checkout-profiles/:id/revisions/:revision`                               | Viewer, admin | List the profiles and the activations, create a draft, read a revision                                                                                                                            |
-| `PUT /checkout-profiles/:id/draft`, `POST …/publication`, `POST …/retirement`                                    | Admin         | Replace a draft, publish, retire, each with `expectedRevision`                                                                                                                                    |
-| `PUT /storefronts/:storefrontId/checkout-profile-activation`                                                     | Admin         | Activate a published revision                                                                                                                                                                     |
-| `GET /payment-accounts`                                                                                          | Admin         | Read the Square and KOMOJU accounts                                                                                                                                                               |
-| `PUT /payment-accounts/komoju`                                                                                   | Admin         | Connect the shop's KOMOJU account, or replace its keys. The answer is the account with its webhook URL, and no key; a refusal of the engine answers `komoju_account_invalid` (422) with the field |
-| `GET /terminal-operations`                                                                                       | Viewer        | The counters, the Square accounts and locations, and the Sandbox test devices                                                                                                                     |
-| `POST /terminal-operations`                                                                                      | Admin         | Assign a Sandbox test device (development only)                                                                                                                                                   |
-| `POST /terminal-operations/pairings`, `GET …/pairings/:deviceCodeId`, `POST …/pairings/:deviceCodeId/activation` | Admin         | Start, read and complete a Terminal pairing (production only)                                                                                                                                     |
-| `POST /terminal-operations/square-pos-app`                                                                       | Admin         | Assign the Square Point of Sale app (production only)                                                                                                                                             |
-| `POST /terminal-operations/:pantryLocationId/retirement`                                                         | Operator      | Retire the assignment of a counter, after its last LAN collection is resolved                                                                                                                     |
-| `GET /payments`, `GET /failed-payments`, `GET /bank-payouts`                                                     | Operator      | The payment reads                                                                                                                                                                                 |
+| Route                                                                                                            | Role     | Purpose                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /checkout-profiles`; `GET /checkout-profiles/:id/revisions/:revision`                                       | Viewer   | List the profiles, the activations and the payment bindings; read a revision                                                                                                                      |
+| `GET /payment-accounts`                                                                                          | Admin    | Read the Square and KOMOJU accounts                                                                                                                                                               |
+| `PUT /payment-accounts/komoju`                                                                                   | Admin    | Connect the shop's KOMOJU account, or replace its keys. The answer is the account with its webhook URL, and no key; a refusal of the engine answers `komoju_account_invalid` (422) with the field |
+| `GET /terminal-operations`                                                                                       | Viewer   | The counters, the Square accounts and locations, and the Sandbox test devices                                                                                                                     |
+| `POST /terminal-operations`                                                                                      | Admin    | Assign a Sandbox test device (development only)                                                                                                                                                   |
+| `POST /terminal-operations/pairings`, `GET …/pairings/:deviceCodeId`, `POST …/pairings/:deviceCodeId/activation` | Admin    | Start, read and complete a Terminal pairing (production only)                                                                                                                                     |
+| `POST /terminal-operations/square-pos-app`                                                                       | Admin    | Assign the Square Point of Sale app (production only)                                                                                                                                             |
+| `POST /terminal-operations/:pantryLocationId/retirement`                                                         | Operator | Retire the assignment of a counter, after its last LAN collection is resolved                                                                                                                     |
+| `GET /payments`, `GET /failed-payments`, `GET /bank-payouts`                                                     | Operator | The payment reads                                                                                                                                                                                 |
 
-Each profile and terminal mutation has an `Idempotency-Key`, and its receipt is in the
-Organisation's database (`recordCommerceMutationReceipt`). The main Platform files are
+Each change of a profile goes through the gate of the operations (FND-12), which keeps
+its receipt and its activity line. Each terminal mutation has an `Idempotency-Key`, and
+its receipt is in the Organisation's database (`recordCommerceMutationReceipt`). The main Platform files are
 `control/routes/checkout-profiles.ts`, `commerce-payment-accounts.ts`,
 `terminal-operations.ts`, `provider-workflows/square-connection.ts`,
 `commerce/contract/square-link.ts`, `data/terminal-assignment-store.ts`,
@@ -640,25 +679,25 @@ Organisation's database (`recordCommerceMutationReceipt`). The main Platform fil
 
 ## Rules and limits
 
-| Action                                                                 | Viewer | Operator | Admin and owner                 | Agent                                                                                           |
-| ---------------------------------------------------------------------- | ------ | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Read checkout profiles and activations                                 | Yes    | Yes      | Yes                             | No tool                                                                                         |
-| Create, edit, publish, retire or activate a profile                    | No     | No       | Yes                             | No                                                                                              |
-| Read payment accounts                                                  | No     | No       | Yes                             | No                                                                                              |
-| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | No tool                                                                                         |
-| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | No                                                                                              |
-| Retire a counter's assignment                                          | No     | Yes      | Yes                             | No                                                                                              |
-| Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                            |
-| Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                                    |
-| Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                                |
-| Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner, who confirms it |
-| Read the delivery schedule                                             | No     | Yes      | Yes                             | `delivery_schedule_read`                                                                        |
-| Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner, who confirms it                |
-| Read the location of the shop                                          | Yes    | Yes      | Yes                             | `shop_location_read`                                                                            |
-| Change or remove the location of the shop                              | No     | No       | Yes                             | `shop_location_set`, if the person is an admin or the owner, who confirms it                    |
-| Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                        |
-| Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                            |
-| Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only        |
+| Action                                                                 | Viewer | Operator | Admin and owner                 | Agent                                                                                                                                                                                 |
+| ---------------------------------------------------------------------- | ------ | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read checkout profiles and activations                                 | Yes    | Yes      | Yes                             | `checkout_profiles_read`                                                                                                                                                              |
+| Create, edit, publish, retire or activate a profile                    | No     | No       | Yes                             | The `checkout_profile_*` operations, if the person is an admin or the owner. A draft change runs at once; a publication, an activation and a retirement wait for an owner or an admin |
+| Read payment accounts                                                  | No     | No       | Yes                             | No                                                                                                                                                                                    |
+| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | No tool                                                                                                                                                                               |
+| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | No                                                                                                                                                                                    |
+| Retire a counter's assignment                                          | No     | Yes      | Yes                             | No                                                                                                                                                                                    |
+| Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                                                                                                                  |
+| Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                                                                                                                          |
+| Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                                                                                                                      |
+| Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner, who confirms it                                                                                       |
+| Read the delivery schedule                                             | No     | Yes      | Yes                             | `delivery_schedule_read`                                                                                                                                                              |
+| Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner, who confirms it                                                                                                      |
+| Read the location of the shop                                          | Yes    | Yes      | Yes                             | `shop_location_read`                                                                                                                                                                  |
+| Change or remove the location of the shop                              | No     | No       | Yes                             | `shop_location_set`, if the person is an admin or the owner, who confirms it                                                                                                          |
+| Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                                                                                                              |
+| Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                                                                                                                  |
+| Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only                                                                                              |
 
 | Limit                                         | Value                                           | Constant                                                                                                            |
 | --------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -766,7 +805,10 @@ Neighbours:
   and
   [runtime evidence](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/square-post-refresh-readiness-20260908.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `square-in-commerce.test.ts`,
-  `checkout-payment-routes.test.ts` and `paid-receipt-outbox.test.ts`.
+  `checkout-payment-routes.test.ts`, `checkout-profile-operations.test.ts` (the agent
+  makes, changes, publishes and activates a profile, and a buyer gets it after the
+  activation; `output/operations/checkout-profile-operations.json`) and
+  `paid-receipt-outbox.test.ts`.
 - Journeys in `services/commerce/tests/`: `plan33-core-acceptance.test.ts`,
   `checkout-profile-http.test.ts`,
   `online-payment-due-journey.test.ts`, `square-connection-journey.test.ts`,
