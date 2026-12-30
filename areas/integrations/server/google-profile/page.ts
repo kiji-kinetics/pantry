@@ -57,7 +57,7 @@ import {
   saveGoogleProfileLocation,
   saveGoogleProfileRead,
   saveGoogleProfileSignInStart,
-  touchGoogleProfileRead,
+  type GoogleProfileAnswer,
   type GoogleProfileLink,
 } from "./store";
 
@@ -129,20 +129,16 @@ export async function readGoogleProfilePage(
     return { ok: true, value: { ...page, state: "not_configured" } };
   if (row.link === null) return { ok: true, value: page };
   const current = await currentLink(read, configuration, row.link);
-  const profile =
-    current.link.state === "connected"
-      ? (current.link.saved?.profile ?? null)
-      : null;
+  if (current === null) return { ok: true, value: page };
+  const { answer, readAt } = current.link;
+  const profile = answer.state === "connected" ? answer.profile : null;
   return {
     ok: true,
     value: {
       ...page,
-      state: current.link.state,
-      account: current.link.accountName,
-      locations:
-        current.link.state === "choose_location"
-          ? (current.link.saved?.locations ?? [])
-          : [],
+      state: answer.state,
+      account: answer.accountName,
+      locations: answer.state === "choose_location" ? answer.locations : [],
       profile,
       differences:
         profile === null
@@ -159,7 +155,7 @@ export async function readGoogleProfilePage(
                 profile,
               ),
             ],
-      readAt: current.link.readAt,
+      readAt,
       stale: current.stale,
     },
   };
@@ -176,53 +172,48 @@ async function currentLink(
   read: GoogleProfileRead,
   configuration: Configuration,
   link: GoogleProfileLink,
-): Promise<CurrentLink> {
+): Promise<CurrentLink | null> {
   if (
-    link.state === "reconnect" ||
+    link.answer.state === "reconnect" ||
     (link.readAt !== null &&
       read.now - link.readAt < GOOGLE_PROFILE_READ_INTERVAL_MS)
   )
     return { link, stale: false };
-  const outcome = await readFromGoogle(read, configuration, link);
+  const answer = await readFromGoogle(read, configuration, link);
   // Google did not answer: the page shows the saved profile.
-  if (outcome === null) return { link, stale: link.readAt !== null };
-  const next: GoogleProfileLink = { ...link, ...outcome, readAt: read.now };
-  if (
-    link.state === next.state &&
-    link.accountName === next.accountName &&
-    link.locationName === next.locationName &&
-    JSON.stringify(link.saved) === JSON.stringify(next.saved)
-  )
-    await touchGoogleProfileRead(read.db, read.organisationId, read.now);
-  else
-    await saveGoogleProfileRead(read.db, {
-      organisationId: read.organisationId,
-      state: next.state,
-      accountName: next.accountName,
-      locationName: next.locationName,
-      saved: next.saved,
-      readAt: read.now,
-    });
-  return { link: next, stale: false };
+  if (answer === null) return { link, stale: link.readAt !== null };
+  const saved = await saveGoogleProfileRead(read.db, {
+    organisationId: read.organisationId,
+    asked: link,
+    answer,
+    readAt: read.now,
+  });
+  if (saved)
+    return {
+      link: { credentialRef: link.credentialRef, readAt: read.now, answer },
+      stale: false,
+    };
+  const row = await readGoogleProfileLink(read.db, read.organisationId);
+  return row === null || row.link === null
+    ? null
+    : { link: row.link, stale: false };
 }
-
-type GoogleOutcome = Pick<
-  GoogleProfileLink,
-  "state" | "accountName" | "locationName" | "saved"
->;
 
 /** Null when Google did not answer, so that nothing changes. */
 async function readFromGoogle(
   read: GoogleProfileRead,
   configuration: Configuration,
   link: GoogleProfileLink,
-): Promise<GoogleOutcome | null> {
-  const refused = (error: GoogleBusinessProfileError): GoogleOutcome | null => {
+): Promise<GoogleProfileAnswer | null> {
+  const { accountName, locationName } = link.answer;
+  const refused = (
+    error: GoogleBusinessProfileError,
+  ): GoogleProfileAnswer | null => {
     switch (googleBusinessProfileRefusal(error)) {
       case "sign_in_refused":
-        return { ...link, state: "reconnect", saved: null };
+        return { state: "reconnect", accountName, locationName };
       case "not_approved":
-        return { ...link, state: "waiting_for_google", saved: null };
+        return { state: "waiting_for_google", accountName, locationName };
       default:
         return null;
     }
@@ -234,7 +225,7 @@ async function readFromGoogle(
     handle: link.credentialRef,
   });
   if (!secret.ok || secret.value.kind !== "oauth_tokens")
-    return { ...link, state: "reconnect", saved: null };
+    return { state: "reconnect", accountName, locationName };
   // The access token is not saved: a read is at most hourly, and the token
   // lasts one hour, so a saved one would be a row for nothing.
   const tokens = await refreshGoogleBusinessProfileToken({
@@ -264,21 +255,18 @@ async function readFromGoogle(
       found.push({ accountName: account.name, location });
   }
   const chosen =
-    found.find((entry) => entry.location.location === link.locationName) ??
+    found.find((entry) => entry.location.location === locationName) ??
     (found.length === 1 ? found[0] : undefined);
   if (chosen === undefined)
     return {
       state: "choose_location",
       accountName: accounts.value[0]?.name ?? null,
       locationName: null,
-      saved: {
-        locations: found.map(({ location }) => ({
-          location: location.location,
-          title: location.title,
-          address: location.address,
-        })),
-        profile: null,
-      },
+      locations: found.map(({ location }) => ({
+        location: location.location,
+        title: location.title,
+        address: location.address,
+      })),
     };
   const orderLinks = await listGoogleBusinessOrderLinks({
     accessToken,
@@ -290,10 +278,7 @@ async function readFromGoogle(
     state: "connected",
     accountName: chosen.accountName,
     locationName: chosen.location.location,
-    saved: {
-      locations: [],
-      profile: snapshotOf(chosen.location, orderLinks.value),
-    },
+    profile: snapshotOf(chosen.location, orderLinks.value),
   };
 }
 
@@ -509,19 +494,22 @@ export async function chooseGoogleProfileLocation(
   Result<null, Readonly<{ code: "google_profile_location_unknown" }>>
 > {
   const row = await readGoogleProfileLink(input.db, input.organisationId);
-  const offered = row?.link?.saved?.locations ?? [];
+  const link = row?.link ?? null;
   const { location } = input;
-  if (
-    typeof location !== "string" ||
-    !offered.some((entry) => entry.location === location)
-  )
-    return { ok: false, error: { code: "google_profile_location_unknown" } };
-  await saveGoogleProfileLocation(input.db, {
-    organisationId: input.organisationId,
-    locationName: location,
-    now: input.now,
-  });
-  return { ok: true, value: null };
+  const saved =
+    link !== null &&
+    link.answer.state === "choose_location" &&
+    typeof location === "string" &&
+    link.answer.locations.some((entry) => entry.location === location) &&
+    (await saveGoogleProfileLocation(input.db, {
+      organisationId: input.organisationId,
+      credentialRef: link.credentialRef,
+      locationName: location,
+      now: input.now,
+    }));
+  return saved
+    ? { ok: true, value: null }
+    : { ok: false, error: { code: "google_profile_location_unknown" } };
 }
 
 /**

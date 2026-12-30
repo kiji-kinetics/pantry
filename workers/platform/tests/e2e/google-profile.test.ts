@@ -83,6 +83,7 @@ function period(day: string, opens: number, closes: number): GooglePeriod {
 /** What the fake Google holds, and each request that reached it. */
 type FakeGoogle = {
   approved: boolean;
+  accountsWait: Promise<void> | null;
   signInAccepted: boolean;
   shopPeriods: readonly GooglePeriod[];
   shopWebsite: string;
@@ -96,6 +97,7 @@ type FakeGoogle = {
 function installFakeGoogle(): FakeGoogle {
   const google: FakeGoogle = {
     approved: false,
+    accountsWait: null,
     signInAccepted: true,
     shopPeriods: [
       ...WEEKDAYS.map((day) => period(day, 8, 18)),
@@ -161,10 +163,13 @@ function installFakeGoogle(): FakeGoogle {
     }),
     http.get(
       "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
-      ({ request }) =>
-        api(request, () => ({
+      async ({ request }) => {
+        const answer = api(request, () => ({
           accounts: [{ name: "accounts/111", accountName: "Kiji Café group" }],
-        })),
+        }));
+        await google.accountsWait;
+        return answer;
+      },
     ),
     http.get(
       "https://mybusinessbusinessinformation.googleapis.com/v1/accounts/111/locations",
@@ -486,6 +491,14 @@ it(
       status: 422,
       body: { error: "google_profile_location_unknown" },
     });
+    const slowGoogle = Promise.withResolvers<void>();
+    google.accountsWait = slowGoogle.promise;
+    await anHourPasses();
+    const requestsBeforeSlowRead = google.requests.length;
+    const slowRead = readPage(staff);
+    await expect
+      .poll(() => google.requests.length, { timeout: 20_000 })
+      .toBe(requestsBeforeSlowRead + 2);
     expect(
       (
         await send(admin, `${profilePath}/location`, "POST", {
@@ -493,6 +506,9 @@ it(
         })
       ).status,
     ).toBe(200);
+    google.accountsWait = null;
+    slowGoogle.resolve();
+    expect((await slowRead).state).toBe("choose_location");
 
     // 7. The page shows the profile and each difference: Saturday and Sunday
     //    differ, and the profile does not have the order page. The names are
