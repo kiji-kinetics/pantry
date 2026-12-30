@@ -264,6 +264,9 @@ stock, purchases to order, device faults and failed connections.
 | `ledger_office_rule.adopt`            | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Settings (BKS-01)                           |
 | `cafe_menu.publish`                   | `commerce.menu_draft.edit`                | Operator; an admin decides |     3 | Final                                 | `key`   | Menu Designer: Publish items (CAFE-01)             |
 | `menu_item_price.change`              | `commerce.product_price.change`           | Operator; an admin decides |     3 | Final                                 | `value` | The agent, Bakes: the price step (CAFE-01, KIT-05) |
+| `agent_test_run.start`                | `brain.agent_test.run`                    | Admin                      |     2 | Final                                 | `key`   | Tests: Run (BRN-01)                                |
+| `agent_test_run.cancel`               | `brain.agent_test.run`                    | Admin                      |     2 | Final                                 | `value` | Tests: Cancel (BRN-01)                             |
+| `related_case.review`                 | `context.related_case.review`             | Admin                      |     2 | Final                                 | `value` | Access and data flow: Related Cases (BRN-01)       |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -274,6 +277,12 @@ no step turns an agent on again, a resume and a check let the agent answer a cus
 earlier, and one admin can answer for each. No operation gives an agent more to read or
 to send: a mailbox is turned on, bound to an agent and removed by a person on its page
 (INB-01).
+
+A run of a test of the agents is level 2 (BRN-01): it uses tokens of the mailbox's
+budget, and a cancel gives none back. A decision on a related Case is level 2 too: it
+changes what the mail agent reads for a matter, and no step gives a Case the state
+"suggested" back. Both read their records for the person who asked, with the labels of
+each record, so a record that this person may not read is absent.
 
 The step of an order has no undo: the buyer sees it on the pickup board, and the engine
 takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on

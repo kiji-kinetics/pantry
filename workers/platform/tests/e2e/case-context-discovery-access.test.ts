@@ -7,6 +7,7 @@ import {
   postJson,
   type Member,
 } from "./memory-support";
+import { operate } from "./operation-support";
 
 it(
   "lets an administrator publish the case context policy, and refuses a viewer's read, change and review",
@@ -15,7 +16,8 @@ it(
 );
 
 async function caseContextDiscoveryAccessJourney(): Promise<void> {
-  const { author, reviewer, viewer, paths } = await installMemoryFixture();
+  const { organisationId, author, reviewer, viewer, paths } =
+    await installMemoryFixture();
   const configuration = `${paths.organisation}/case-context-discovery`;
   const disabled = (commandId: string, expectedRevision: number) => ({
     commandId,
@@ -29,19 +31,27 @@ async function caseContextDiscoveryAccessJourney(): Promise<void> {
   expect(
     (await put(viewer, configuration, disabled("viewer-disable", 0))).status,
   ).toBe(404);
+  // The decision on a related Case is an operation (FND-12), for an admin.
   expect(
-    (
-      await post(
-        viewer,
-        `${configuration}/caseContextCollections/case_context_collection_one/review`,
-        {
-          commandId: "viewer-review",
-          expectedRevision: 1,
-          decision: { kind: "reject", relationshipId: "relationship_one" },
-        },
-      )
-    ).status,
-  ).toBe(404);
+    await operate({ organisationId }, viewer, "related_case.review", {
+      groupId: "case_context_collection_one",
+      groupRevision: 1,
+      relationId: "relationship_one",
+      decision: "reject",
+    }),
+  ).toMatchObject({
+    status: 404,
+    body: { error: "organisation_role_insufficient" },
+  });
+  // An admin who names a group that does not exist changes nothing.
+  expect(
+    await operate({ organisationId }, reviewer, "related_case.review", {
+      groupId: "case_context_collection_one",
+      groupRevision: null,
+      relationId: "relationship_one",
+      decision: "reject",
+    }),
+  ).toMatchObject({ status: 404, body: { error: "related_case_missing" } });
   expect(await postJson(author, configuration, null)).toMatchObject({
     status: 200,
     body: { ok: true, value: { revision: 0 } },

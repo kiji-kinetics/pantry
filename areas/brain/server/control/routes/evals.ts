@@ -2,7 +2,6 @@ import { authenticatedConversationScope } from "@kiji-kinetics/tenancy/organisat
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   commandEvalAsOperator,
-  commandEvalRunAsOperator,
   readEvalRunViews,
   readEvalSenderChoices,
   readEvalViews,
@@ -28,14 +27,13 @@ export type EvalRoute = Readonly<{
   (
     | Readonly<{ operation: "list"; evalId?: never }>
     | Readonly<{ operation: "command"; evalId?: never }>
-    | Readonly<{ operation: "run_command"; evalId?: never }>
     | Readonly<{ operation: "runs"; evalId: string }>
     | Readonly<{ operation: "contacts"; evalId: string }>
   );
 
 export function matchEvalRoute(pathname: string): EvalRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/evals(?:\/(commands|runs)|\/([^/]+)\/(runs|contacts))?$/.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/evals(?:\/(commands)|\/([^/]+)\/(runs|contacts))?$/.exec(
       pathname,
     );
   if (match === null) return null;
@@ -54,9 +52,8 @@ export function matchEvalRoute(pathname: string): EvalRoute | null {
         operation: match[4] === "contacts" ? "contacts" : "runs",
         evalId: decodeURIComponent(match[3]),
       };
-    if (match[2] === "commands") return { ...base, operation: "command" };
-    return match[2] === "runs"
-      ? { ...base, operation: "run_command" }
+    return match[2] === "commands"
+      ? { ...base, operation: "command" }
       : { ...base, operation: "list" };
   } catch {
     return null;
@@ -169,33 +166,6 @@ export async function handleEvalRoute(
         return contacts.ok
           ? controlJson({ ok: true, contacts: contacts.value })
           : evalError(contacts.error);
-      }
-      case "run_command": {
-        if (request.method !== "POST")
-          return controlError("method_not_allowed", 405);
-        const authorized = await authorizeOrganisationRequest(
-          request,
-          env,
-          route.organisationId,
-          "admin",
-          true,
-        );
-        if (!authorized.ok) return authorized.response;
-        const body = await readBoundedJsonRecord(request, 16_384);
-        if (body === null) return controlError("eval_invalid", 400);
-        const receipt = await commandEvalRunAsOperator(
-          env,
-          authenticatedConversationScope(
-            authorized.organisationId,
-            authorized.authenticated.session,
-          ),
-          body,
-        );
-        // The command was accepted, so its kind is one of the known kinds.
-        noteChange(request, { name: `agent_test_run.${String(body.kind)}` });
-        return receipt.ok
-          ? controlJson({ ok: true, receipt: receipt.value })
-          : evalError(receipt.error);
       }
       default:
         return assertNever(route);

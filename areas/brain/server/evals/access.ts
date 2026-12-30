@@ -1,7 +1,4 @@
-import {
-  parseEvalCommand,
-  parseEvalRunCommand,
-} from "@kiji-kinetics/control-api";
+import { parseEvalCommand } from "@kiji-kinetics/control-api";
 import type {
   EvalCommandErrorCode,
   EvalCommandReceipt,
@@ -9,7 +6,7 @@ import type {
   EvalConfiguration,
   EvalContent,
   EvalRevisionView,
-  EvalRunCommandReceipt,
+  EvalRoute,
   EvalRunResult,
   EvalRunView,
   EvalView,
@@ -315,49 +312,142 @@ export async function proposeEvalFromCorrection(
 }
 
 /**
- * Starts or cancels one run for the signed-in person. A run tries the
- * accepted revision of an Eval they may inspect in full. A candidate
- * configuration names a Memory candidate they may inspect in full. The run
- * belongs to the mailbox agent the Eval tries, and that mailbox's Connector
- * holds it while it is in progress.
+ * One run that a person asks for. A null revision is the one of now: a page
+ * names the revision that it showed, and an agent names none.
  */
-export async function commandEvalRunAsOperator(
+export type EvalRunStart = Readonly<{
+  evalId: string;
+  /** The accepted revision that the run tries. */
+  revision: number | null;
+  routes: readonly EvalRoute[];
+  /** True: the run tries the Memory in use. */
+  current: boolean;
+  /** A Memory whose open candidate the run tries in place of its accepted one. */
+  candidate: Readonly<{ memoryId: string; revision: number | null }> | null;
+}>;
+
+/** What a run tries today: the card of the step shows it. */
+export type EvalRunPlan = Readonly<{
+  title: string;
+  eval: Readonly<{ evalId: string; revision: number }>;
+  scenarioIds: readonly string[];
+  routes: readonly EvalRoute[];
+  configurations: readonly EvalConfiguration[];
+  /** The statement of the candidate Memory that the run tries, or null. */
+  candidateStatement: string | null;
+}>;
+
+type RunSubject = Readonly<{
+  viewer: MemoryViewer;
+  organisation: Awaited<ReturnType<typeof organisationActor>>;
+  stored: Eval;
+  connector: NonNullable<Awaited<ReturnType<typeof subjectConnector>>>;
+}>;
+
+/**
+ * The Eval of a run with the mailbox that it tries, for a person who may
+ * inspect the Eval in full. Null covers an Eval that does not exist and one
+ * with anything hidden from them.
+ */
+async function runSubject(
   env: Env,
   scope: ConversationScope,
-  body: unknown,
-): Promise<Result<EvalRunCommandReceipt, EvalAccessError>> {
-  const command = parseEvalRunCommand(body);
-  if (command === null) return failure("eval_invalid");
+  evalId: string,
+): Promise<RunSubject | null> {
   const viewer = await resolveMemoryViewer(env, scope);
-  if (viewer === null) return failure("eval_unavailable");
+  if (viewer === null) return null;
   const organisation = await organisationActor(viewer);
-  const stored = await inspectableEval(
-    viewer,
-    organisation,
-    command.kind === "start" ? command.eval.evalId : command.evalId,
-  );
+  const stored = await inspectableEval(viewer, organisation, evalId);
   const subject = stored?.revisions.at(-1)?.subject;
-  if (stored === null || subject === undefined)
-    return failure("eval_unavailable");
+  if (stored === null || subject === undefined) return null;
   const connector = await subjectConnector(viewer, subject);
-  if (connector === null) return failure("eval_unavailable");
-  if (command.kind === "cancel") {
-    const cancelled = await connector.actor.cancelEvalRun({
-      identity: connector.identity,
-      now: Date.now(),
-      evalId: command.evalId,
-      runId: command.runId,
+  return connector === null
+    ? null
+    : { viewer, organisation, stored, connector };
+}
+
+/**
+ * What a run tries today. A run tries reviewed behaviour, which is the
+ * accepted revision, and a candidate configuration names a Memory candidate
+ * that the person may inspect in full.
+ */
+async function planRun(
+  { viewer, organisation, stored }: RunSubject,
+  start: EvalRunStart,
+): Promise<Result<EvalRunPlan, EvalAccessError>> {
+  const revision = stored.revisions.find((entry) =>
+    start.revision === null
+      ? entry.kind === "accepted"
+      : entry.revision === start.revision,
+  );
+  if (revision === undefined || revision.kind !== "accepted")
+    return failure("eval_conflict");
+  const configurations: EvalConfiguration[] = start.current
+    ? [{ kind: "current" }]
+    : [];
+  let candidateStatement: string | null = null;
+  if (start.candidate !== null) {
+    const { memoryId, revision: asked } = start.candidate;
+    const memory = await inspectableMemory(viewer, organisation, memoryId);
+    if (memory === null) return failure("eval_unavailable");
+    const candidate = memory.revisions.find((entry) =>
+      asked === null ? entry.kind === "candidate" : entry.revision === asked,
+    );
+    if (candidate?.kind !== "candidate") return failure("eval_conflict");
+    configurations.push({
+      kind: "candidate",
+      memory: { memoryId, revision: candidate.revision },
     });
-    return cancelled.ok && cancelled.value !== null
-      ? {
-          ok: true,
-          value: { commandId: command.commandId, ...cancelled.value },
-        }
-      : failure("eval_unavailable");
+    candidateStatement = candidate.statement;
   }
+  return configurations.length === 0
+    ? failure("eval_invalid")
+    : {
+        ok: true,
+        value: {
+          title: revision.title,
+          eval: { evalId: stored.evalId, revision: revision.revision },
+          scenarioIds: revision.scenarios.map(
+            (scenario) => scenario.scenarioId,
+          ),
+          routes: start.routes,
+          configurations,
+          candidateStatement,
+        },
+      };
+}
+
+/** What a run of this request tries today, for the person who asks. */
+export async function planEvalRun(
+  env: Env,
+  scope: ConversationScope,
+  start: EvalRunStart,
+): Promise<Result<EvalRunPlan, EvalAccessError>> {
+  const subject = await runSubject(env, scope, start.evalId);
+  return subject === null
+    ? failure("eval_unavailable")
+    : planRun(subject, start);
+}
+
+/**
+ * Starts one run for a person. The run belongs to the mailbox agent that the
+ * Eval tries, and the Connector of that mailbox holds it while it is in
+ * progress. The same command sent again answers with the run that it made.
+ */
+export async function startEvalRunAsOperator(
+  env: Env,
+  scope: ConversationScope,
+  commandId: string,
+  start: EvalRunStart,
+): Promise<
+  Result<Readonly<{ runId: string; caseId: string }>, EvalAccessError>
+> {
+  const subject = await runSubject(env, scope, start.evalId);
+  if (subject === null) return failure("eval_unavailable");
+  const { viewer, connector } = subject;
   const requestDigest = await digestCanonical({
     personId: viewer.authority.requesterPersonId,
-    command,
+    start,
   });
   // A command sent again gets its first answer. The present state is checked
   // for a new command only: the Eval or the candidate may have been decided
@@ -365,7 +455,7 @@ export async function commandEvalRunAsOperator(
   const earlier = await connector.actor.readEvalRunCommand({
     identity: connector.identity,
     now: Date.now(),
-    commandId: command.commandId,
+    commandId,
     requestDigest,
   });
   if (!earlier.ok)
@@ -374,54 +464,56 @@ export async function commandEvalRunAsOperator(
         ? earlier.error.code
         : "eval_unavailable",
     );
-  if (earlier.value !== null)
-    return {
-      ok: true,
-      value: { commandId: command.commandId, ...earlier.value },
-    };
-  const revision = stored.revisions.find(
-    (entry) => entry.revision === command.eval.revision,
-  );
-  // A run tries reviewed behaviour, which is the accepted revision.
-  if (revision === undefined || revision.kind !== "accepted")
-    return failure("eval_conflict");
-  for (const configuration of command.configurations) {
-    if (configuration.kind !== "candidate") continue;
-    const memory = await inspectableMemory(
-      viewer,
-      organisation,
-      configuration.memory.memoryId,
-    );
-    if (memory === null) return failure("eval_unavailable");
-    const candidate = memory.revisions.find(
-      (entry) => entry.revision === configuration.memory.revision,
-    );
-    if (candidate?.kind !== "candidate") return failure("eval_conflict");
-  }
+  if (earlier.value !== null) return { ok: true, value: earlier.value };
+  const plan = await planRun(subject, start);
+  if (!plan.ok) return plan;
   const key = crypto.randomUUID().replaceAll("-", "");
   const started = await connector.actor.startEvalRun({
     identity: connector.identity,
     now: Date.now(),
     runId: `evalrun_${key}`,
     caseId: `case_eval_${key}`,
-    commandId: command.commandId,
+    commandId,
     requestDigest,
-    eval: command.eval,
-    scenarioIds: revision.scenarios.map((scenario) => scenario.scenarioId),
-    routes: command.routes,
-    configurations: command.configurations,
+    eval: plan.value.eval,
+    scenarioIds: plan.value.scenarioIds,
+    routes: plan.value.routes,
+    configurations: plan.value.configurations,
     startedByPersonId: viewer.authority.requesterPersonId,
   });
-  if (started.ok)
-    return {
-      ok: true,
-      value: { commandId: command.commandId, ...started.value },
-    };
-  return failure(
-    isEvalCommandErrorCode(started.error.code)
-      ? started.error.code
-      : "eval_unavailable",
-  );
+  return started.ok
+    ? started
+    : failure(
+        isEvalCommandErrorCode(started.error.code)
+          ? started.error.code
+          : "eval_unavailable",
+      );
+}
+
+/**
+ * Cancels one run of an Eval that the person may inspect in full. Only the
+ * tasks that did not start end as cancelled. A run with none of them stays as
+ * it is, and the answer is that run.
+ */
+export async function cancelEvalRunAsOperator(
+  env: Env,
+  scope: ConversationScope,
+  run: Readonly<{ evalId: string; runId: string }>,
+): Promise<
+  Result<Readonly<{ runId: string; caseId: string }>, EvalAccessError>
+> {
+  const subject = await runSubject(env, scope, run.evalId);
+  if (subject === null) return failure("eval_unavailable");
+  const { connector } = subject;
+  const cancelled = await connector.actor.cancelEvalRun({
+    identity: connector.identity,
+    now: Date.now(),
+    evalId: run.evalId,
+    runId: run.runId,
+  });
+  return cancelled.ok && cancelled.value !== null
+    ? { ok: true, value: cancelled.value }
+    : failure("eval_unavailable");
 }
 
 /**
@@ -441,6 +533,17 @@ export async function readEvalRunViews(
   return read === null || !read.ok
     ? failure("eval_unavailable")
     : { ok: true, value: read.value.runs };
+}
+
+/** The state of one run of an Eval that the person may read, or null. */
+export async function readEvalRunState(
+  env: Env,
+  scope: ConversationScope,
+  run: Readonly<{ evalId: string; runId: string }>,
+): Promise<EvalRunView["state"] | null> {
+  const runs = await readEvalRunViews(env, scope, run.evalId);
+  if (!runs.ok) return null;
+  return runs.value.find((one) => one.runId === run.runId)?.state ?? null;
 }
 
 /**

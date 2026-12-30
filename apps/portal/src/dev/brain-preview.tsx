@@ -9,7 +9,6 @@ import {
   EVAL_SCORER_VERSION,
   type EvalCommand,
   type EvalRevisionView,
-  type EvalRunCommand,
   type EvalRunResult,
   type EvalRunView,
   type EvalScenario,
@@ -26,6 +25,7 @@ import {
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
@@ -730,9 +730,21 @@ function applyEval(command: EvalCommand): unknown {
   };
 }
 
-function applyRun(command: EvalRunCommand): unknown {
-  if (command.kind === "cancel") {
-    const run = evalRuns.find((entry) => entry.runId === command.runId);
+/** What the Tests page sends with a run operation (FND-12). */
+type RunInput = Readonly<{
+  testId: string;
+  runId?: string;
+  models?: EvalRunView["routes"];
+  proposedMemoryId?: string | null;
+  proposedMemoryRevision?: number | null;
+}>;
+
+function applyRun(
+  operation: string,
+  input: RunInput,
+): Readonly<Record<string, unknown>> {
+  if (operation === "agent_test_run.cancel") {
+    const run = evalRuns.find((entry) => entry.runId === input.runId);
     if (run === undefined) return refuse("eval_unavailable");
     const { tasks, state: _state, settledAt: _settledAt, ...header } = run;
     evalRuns = evalRuns.map((entry) =>
@@ -754,32 +766,32 @@ function applyRun(command: EvalRunCommand): unknown {
           }
         : entry,
     );
-    return {
-      ok: true,
-      receipt: {
-        commandId: command.commandId,
-        runId: run.runId,
-        caseId: run.caseId,
-      },
-    };
+    return { testId: input.testId, runId: run.runId, caseId: run.caseId };
   }
   if (evalRuns.filter((run) => run.state === "running").length >= 4)
     return refuse("eval_capacity_exceeded");
   const run = previewRun(
     `evalrun_preview_${evalRuns.length + 1}`,
     Date.now(),
-    command.routes,
-    command.configurations,
+    input.models ?? [],
+    [
+      { kind: "current" },
+      ...(typeof input.proposedMemoryId === "string" &&
+      typeof input.proposedMemoryRevision === "number"
+        ? [
+            {
+              kind: "candidate" as const,
+              memory: {
+                memoryId: input.proposedMemoryId,
+                revision: input.proposedMemoryRevision,
+              },
+            },
+          ]
+        : []),
+    ],
   );
   evalRuns = [run, ...evalRuns];
-  return {
-    ok: true,
-    receipt: {
-      commandId: command.commandId,
-      runId: run.runId,
-      caseId: run.caseId,
-    },
-  };
+  return { testId: input.testId, runId: run.runId, caseId: run.caseId };
 }
 
 // With `?organisation=<id>` the page uses the control routes of the Worker
@@ -849,7 +861,7 @@ const OPERATIONS: AgentOperationsSnapshot = {
 const liveOrganisationId = params.get("organisation");
 const transport: BrainTransport =
   liveOrganisationId !== null
-    ? { read: controlRead, mutate: controlMutation }
+    ? { read: controlRead, mutate: controlMutation, operate: requestOperation }
     : {
         read: async (path) => {
           await new Promise((resolve) => setTimeout(resolve, 150));
@@ -943,9 +955,9 @@ const transport: BrainTransport =
         mutate: async (path, _method, body) =>
           path.endsWith("/evals/commands")
             ? applyEval(body as EvalCommand)
-            : path.endsWith("/evals/runs")
-              ? applyRun(body as EvalRunCommand)
-              : apply(body as MemoryCommand),
+            : apply(body as MemoryCommand),
+        operate: async (_organisationId, operation, input) =>
+          applyRun(operation, input as RunInput),
       };
 
 /**

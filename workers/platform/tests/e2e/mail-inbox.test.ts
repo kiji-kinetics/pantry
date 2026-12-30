@@ -12,7 +12,6 @@ import {
   parseCaseContextCollectionMetadataResponse,
   parseEvalListResponse,
   parseEvalSenderChoicesResponse,
-  parseEvalRunCommandReceipt,
   parseEvalRunListResponse,
   type CaseExecutionNode,
   type EvalConfiguration,
@@ -9818,38 +9817,47 @@ async function verifyCaseContextCollectionInspector(
     now: Date.now(),
     ttlMs: 1800000,
   });
-  const body = {
-    commandId: "inspector_detach",
-    expectedRevision: 2,
-    decision: { kind: "detach", relationshipId: "relationship_supplier_reply" },
+  // The decision of the page is an operation (FND-12). The page names the
+  // revision that it showed.
+  const shop = { organisationId: fixture.organisationId };
+  const detach = {
+    groupId: "case_context_collection_supplier_reply",
+    groupRevision: 2,
+    relationId: "relationship_supplier_reply",
+    decision: "detach",
   };
-  const reviewPath = `${caseContextCollectionPath}/review`;
-  const reviewed = await caseContextCollectionInspectorRequest(
-    owner.session,
-    reviewPath,
-    body,
+  const reviewed = await operate(
+    shop,
+    owner,
+    "related_case.review",
+    detach,
+    "inspector_detach",
   );
-  expect(reviewed.status, await reviewed.clone().text()).toBe(200);
-  const receipt: unknown = await reviewed.json();
+  expect(reviewed).toMatchObject({
+    status: 200,
+    body: { outcome: { state: "detached", changed: true } },
+  });
+  // The same press a second time has the answer of the first one.
   await evictDurableObject(organisation);
   expect(
-    await (
-      await caseContextCollectionInspectorRequest(
-        owner.session,
-        reviewPath,
-        body,
-      )
-    ).json(),
-  ).toEqual(receipt);
-  const stale = await caseContextCollectionInspectorRequest(
-    secondSession,
-    reviewPath,
-    {
-      ...body,
-      commandId: "inspector_stale",
-    },
-  );
-  expect(stale.status).toBe(409);
+    await operate(
+      shop,
+      owner,
+      "related_case.review",
+      detach,
+      "inspector_detach",
+    ),
+  ).toEqual(reviewed);
+  // A page that still shows the revision of before decides nothing.
+  expect(
+    await operate(
+      shop,
+      { session: secondSession },
+      "related_case.review",
+      detach,
+      "inspector_stale",
+    ),
+  ).toMatchObject({ status: 409, body: { error: "related_case_changed" } });
   expect(
     parseCaseContextCollectionMetadataResponse(
       await (
@@ -9885,15 +9893,16 @@ async function verifyCaseContextCollectionInspector(
       )
     ).status,
   ).toBe(404);
+  // With its source hidden, the group is absent for a decision too.
   expect(
-    (
-      await caseContextCollectionInspectorRequest(
-        secondSession,
-        reviewPath,
-        body,
-      )
-    ).status,
-  ).toBe(404);
+    await operate(
+      shop,
+      { session: secondSession },
+      "related_case.review",
+      detach,
+      "inspector_hidden",
+    ),
+  ).toMatchObject({ status: 404, body: { error: "related_case_missing" } });
   expect(
     await organisation.readCaseContextCollection({
       organisationId: organisationIdentity.value,
@@ -11769,25 +11778,40 @@ async function verifySupplierEvalRuns(
     kind: "candidate",
     memory: { memoryId, revision: 2 },
   } as const;
+  // A run is the operation of the Tests page (FND-12). The key names one
+  // request of that page.
   const start = (
-    commandId: string,
+    key: string,
     routes: readonly EvalRoute[],
     configurations: readonly EvalConfiguration[],
-  ) =>
-    send(owner.session, "/runs", {
-      commandId,
-      kind: "start",
-      eval: { evalId, revision: 2 },
-      routes,
-      configurations,
-    });
+  ) => {
+    const proposed = configurations.find(
+      (configuration) => configuration.kind === "candidate",
+    );
+    return operate(
+      { organisationId },
+      owner,
+      "agent_test_run.start",
+      {
+        testId: evalId,
+        testRevision: 2,
+        models: routes,
+        memoryInUse: configurations.some(
+          (configuration) => configuration.kind === "current",
+        ),
+        proposedMemoryId: proposed?.memory?.memoryId ?? null,
+        proposedMemoryRevision: proposed?.memory?.revision ?? null,
+      },
+      key,
+    );
+  };
   expect(
     await start(
       "eval_run_unreviewed",
       ["pantry_platform"],
       [{ kind: "current" }],
     ),
-  ).toMatchObject({ status: 409, body: { error: "eval_conflict" } });
+  ).toMatchObject({ status: 409, body: { error: "agent_test_changed" } });
   expect(
     await send(owner.session, "/commands", {
       commandId: "eval_supplier_accept",
@@ -11799,12 +11823,17 @@ async function verifySupplierEvalRuns(
   ).toMatchObject({ status: 200, body: { receipt: { state: "accepted" } } });
 
   const receiptOf = (started: Readonly<{ status: number; body: unknown }>) => {
-    const receipt =
+    const outcome =
       started.status === 200 && isRecord(started.body)
-        ? parseEvalRunCommandReceipt(started.body.receipt)
+        ? started.body.outcome
         : null;
-    if (receipt === null) throw new Error(JSON.stringify(started));
-    return receipt;
+    if (
+      !isRecord(outcome) ||
+      typeof outcome.runId !== "string" ||
+      typeof outcome.caseId !== "string"
+    )
+      throw new Error(JSON.stringify(started));
+    return { runId: outcome.runId, caseId: outcome.caseId };
   };
   const runs = async () =>
     parseEvalRunListResponse(
@@ -12018,12 +12047,12 @@ async function verifySupplierEvalRuns(
     );
   const started = await compare();
   const comparison = receiptOf(started);
-  // The same command sent again names the same run, and its identity
-  // carries no other request.
+  // The same request sent again names the same run, and its key carries no
+  // other request.
   expect(await compare()).toEqual(started);
   expect(
     await start("eval_run_compare", ["pantry_platform"], [{ kind: "current" }]),
-  ).toMatchObject({ status: 409, body: { error: "eval_command_conflict" } });
+  ).toMatchObject({ status: 409, body: { error: "idempotency_key_conflict" } });
   await expect
     .poll(async () => (await settledRun(comparison.runId)) !== null, {
       timeout: 90_000,
@@ -12372,8 +12401,8 @@ async function verifySupplierEvalRuns(
   });
   expect(
     await start("eval_run_decided", ["pantry_platform"], [candidate]),
-  ).toMatchObject({ status: 409, body: { error: "eval_conflict" } });
-  // The command that began the comparison named it while it was a candidate.
+  ).toMatchObject({ status: 409, body: { error: "agent_test_changed" } });
+  // The request that began the comparison named it while it was a candidate.
   // Sent again now, it still gets its first answer.
   expect(await compare()).toEqual(started);
 
@@ -12456,6 +12485,61 @@ async function verifySupplierEvalRuns(
       runId: later.runId,
       tasks: notShown,
       modelRequests: state.evalInputs.length - requestsBeforeLater,
+    },
+  });
+
+  // The owner cancels a run on the Tests page while the agent writes its
+  // first reply. The cancel is an operation (FND-12). A cancel that names
+  // another test finds no run. The reply that began runs to its end, and the
+  // three that did not start are cancelled, so the run has no verdict.
+  const heldForCancel = state.holdAt("model", evalTurn(1));
+  const toCancel = receiptOf(
+    await start(
+      "eval_run_to_cancel",
+      ["pantry_platform"],
+      [{ kind: "current" }],
+    ),
+  );
+  await expect
+    .poll(() => heldForCancel.phase, { timeout: 60_000 })
+    .toBe("reached");
+  expect(
+    await operate({ organisationId }, owner, "agent_test_run.cancel", {
+      testId: "eval_of_another_subject",
+      runId: toCancel.runId,
+    }),
+  ).toMatchObject({ status: 404, body: { error: "agent_test_run_missing" } });
+  expect(
+    await operate({ organisationId }, owner, "agent_test_run.cancel", {
+      testId: evalId,
+      runId: toCancel.runId,
+    }),
+  ).toMatchObject({
+    status: 200,
+    body: { outcome: { testId: evalId, runId: toCancel.runId } },
+  });
+  heldForCancel.phase = "released";
+  await runInDurableObject(connector.value, wakeForEvalTasks);
+  await expect
+    .poll(async () => (await settledRun(toCancel.runId)) !== null, {
+      timeout: 90_000,
+    })
+    .toBe(true);
+  const cancelledRun = await settledRun(toCancel.runId);
+  if (cancelledRun === null) throw new Error("cancelled run missing");
+  const [began, ...notBegun] = cancelledRun.tasks.map(ended);
+  expect(cancelledRun.state, JSON.stringify([began, ...notBegun])).toBe(
+    "cancelled",
+  );
+  expect(began).not.toBe("cancelled");
+  expect(notBegun).toEqual(["cancelled", "cancelled", "cancelled"]);
+  expect(evalConfigurationVerdict(cancelledRun, "current")).toBe("incomplete");
+  Object.assign(input.context.task.meta, {
+    cancelledRun: {
+      operation: "agent_test_run.cancel",
+      state: cancelledRun.state,
+      began,
+      notBegun,
     },
   });
 

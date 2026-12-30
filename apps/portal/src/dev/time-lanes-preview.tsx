@@ -10,8 +10,16 @@ import {
   PaymentLanes,
   type PaymentStep,
 } from "@kiji-kinetics/area-commerce/ui/features/payments/payment-lanes";
-import { nowIn, startOfDay, usePeriod, useWiderWhenEmpty } from "@kiji-kinetics/ui/index";
-import type { CaseTimelineCase, ScheduleRunsDay } from "@kiji-kinetics/control-api";
+import {
+  nowIn,
+  startOfDay,
+  usePeriod,
+  useWiderWhenEmpty,
+} from "@kiji-kinetics/ui/index";
+import type {
+  CaseTimelineCase,
+  ScheduleRunsDay,
+} from "@kiji-kinetics/control-api";
 import {
   EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   type AgentOperationsSnapshot,
@@ -361,6 +369,7 @@ const SAMPLE_RUNS: BrainTransport = {
     });
   },
   mutate: () => Promise.reject(new Error("The sample changes nothing.")),
+  operate: () => Promise.reject(new Error("The sample changes nothing.")),
 };
 
 /** The days before the sample's Friday that hold the same work again. */

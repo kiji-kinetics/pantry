@@ -231,6 +231,12 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "メールボックスやWhatsAppのエージェントを止める・復旧する",
   "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.":
     "人が「受信トレイ」や「連携」のページで行うように、接続済みのメールボックスまたはWhatsAppの番号のエージェントをオフにし、一時停止したメールボックスのエージェントを再開し、新着メールを今すぐ確認し、接続が切れたメールボックスを再開します。各操作は人がカードで確認します。エージェントをオンにすること、上限の変更、接続の削除は行いません。ページで同じ操作ができる人だけが対象です。",
+  "Run a test of the agents": "エージェントのテストを実行する",
+  "Start and cancel a run of an accepted test of the mailbox agent, as a person does on the Tests page. A run answers synthetic messages only: it reads no mailbox and sends nothing. It uses tokens of the mailbox's daily budget, and a person confirms each run on a card. Only for a person who may do this on the page.":
+    "人が「テスト」のページで行うように、承認済みのメールボックスエージェントのテストの実行を開始・取り消しします。実行は作成したメッセージにだけ回答し、メールボックスを読まず、何も送信しません。メールボックスの1日の予算のトークンを使い、実行のたびに人がカードで確認します。このページで同じ操作ができる人に限ります。",
+  "Decide on related Cases": "関連する作業の扱いを決める",
+  "Confirm, reject or detach a Case that Pantry found for the same matter as another Case, as a person does under Related Cases on the Access and data flow page. A confirmed Case goes to the mail agent as context of that matter. A person confirms each decision on a card. Only for a person who may do this on the page.":
+    "人が「アクセスとデータの流れ」のページの「関連する作業」で行うように、Pantryが同じ件として見つけた作業を確認・却下・解除します。確認した作業は、その件の文脈としてメールエージェントに渡ります。決定のたびに人がカードで確認します。このページで同じ操作ができる人に限ります。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

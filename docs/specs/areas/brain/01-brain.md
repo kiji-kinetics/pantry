@@ -284,7 +284,57 @@ asked, so a shared channel does not show it without a decision.
 - The state of a revision comes from one place for the page and the read:
   `packages/control-api/src/reviewed-record.ts`.
 - `case_context_read` gives what a Case had beside its messages: the Portal pages on
-  screen, by name, and the Cases about the same matter with their state.
+  screen, by name, and the Cases about the same matter with their state. Each group
+  and each related Case has the id that `related_case_review` takes.
+
+### What an agent changes
+
+Three changes are operations (FND-12). The page sends each one with `requestOperation`,
+the agent has it as a tool, and the gate refuses a person below the role of an admin
+(`organisation_role_insufficient`, 404). The definitions are in
+`areas/brain/server/operations/test-runs.ts` and `related-cases.ts`.
+
+| Operation               | Capability                    | Lowest role | Level | What it does                                               |
+| ----------------------- | ----------------------------- | ----------- | ----: | ---------------------------------------------------------- |
+| `agent_test_run.start`  | `brain.agent_test.run`        | Admin       |     2 | Starts one run of an accepted test on 1 to 3 routes        |
+| `agent_test_run.cancel` | `brain.agent_test.run`        | Admin       |     2 | Cancels the tasks of a run that did not start              |
+| `related_case.review`   | `context.related_case.review` | Admin       |     2 | Confirms, rejects or detaches one related Case of a matter |
+
+- **The person who asked is the reader.** A step has the member that the gate
+  resolved, and no session. Each operation reads the test, the Memory and the related
+  Cases for that member with the labels of each record, as the page does
+  (`disclosure_recipient`). A test or a group with anything hidden from that person is
+  absent: the answer is the one of a record that does not exist. A run with no person,
+  such as a schedule, has no such reader and starts nothing.
+- **A start.** The agent gives the test, the routes, and optionally one Memory that
+  waits for review. The page also gives the revisions that it showed, and the agent
+  gives none: the server then takes the accepted revision of the test and the open
+  candidate of the Memory. A run uses tokens of the mailbox's daily budget (at most
+  `EVAL_RUN_TOKEN_BUDGET`), so the person who asked decides each start. The card says
+  how many scenarios run, on which routes, with which Memory, how many replies the
+  agent writes, and the most tokens. It holds no title of the test and no word of a
+  Memory, because a card can go to a person who may not read them.
+- **One run for one request.** The key of the call names the command of the mailbox
+  (`readEvalRunCommand`), so a second run of the same call answers with the first run.
+  The gate answers a second send of a page with its receipt, and the same key with
+  another request is `idempotency_key_conflict`.
+- **A cancel** of a run that ended is refused before a card (`agent_test_run_ended`).
+  No step starts the cancelled tasks again in the same run.
+- **A related Case.** `confirm` attaches a suggested Case, `reject` declines it, and
+  `detach` removes an attached Case, while the matter is open. A confirmed Case goes to
+  the mail agent as context of the matter, so a person decides each step, also when
+  the agent asks. The card names the Case by its id, its state before and after, and
+  whether the mail agent can use it. A page decides on the revision that it showed
+  (`related_case_changed`). The agent names no revision: a Case that has the state
+  already answers with no change.
+- **A Memory proposal stays a tool** (`propose_memory`). The candidate already waits
+  for a person on the Knowledge page, and the tool decides nothing. Its label joins the
+  label of the turn with the label of the cited message, and it cites the message by
+  the digest that the assignment of the turn holds. A step of the gate has neither. An
+  operation would also put a second decision before the review, and its undo would be a
+  withdrawal, which is a decision that an agent may not make.
+- The decisions of a person stay as they are: to accept, reject or revoke a Memory or
+  a test, and to revise a test.
 
 ## Contracts
 
@@ -324,7 +374,6 @@ The control routes are under `/v1/control/organisations/:id`:
 | `POST /memories/commands`                                 | Admin  | `propose`, `accept`, `reject`, `revoke`                                 |
 | `GET /evals`                                              | Viewer | The Evals that this person may inspect in full                          |
 | `POST /evals/commands`                                    | Admin  | `revise`, `accept`, `reject`, `revoke`                                  |
-| `POST /evals/runs`                                        | Admin  | `start` or `cancel` a run                                               |
 | `GET /evals/:evalId/runs`                                 | Viewer | The runs of one Eval                                                    |
 | `GET /evals/:evalId/contacts`                             | Admin  | Current verified contacts of the Eval's mailbox, at most 50             |
 | `GET /case-executions`                                    | Viewer | The Case list                                                           |
@@ -344,7 +393,8 @@ command is 422.
 | `propose_memory` (`memoryProposal`, `agent-tools/turn/turn.ts`)         | Portal chat              | A signed-in owner or admin (`turnMayProposeMemory`), with no capability grant | Proposal. Statement of at most 600 characters, kind `fact` or `preference`. Direct calls only, not from a script |
 | `propose_memory`, `no_memory` (`agent-tools/channels/mailbox-agent.ts`) | Correction learning turn | The `correction_learning` turn policy                                         | Proposal. `check` holds an optional test message                                                                 |
 
-The agent has no tool to read or decide a Memory or an Eval.
+An agent decides no Memory and no test. Its reads and its three operations are in
+"What an agent reads of the Memories and the tests" and "What an agent changes".
 
 ## Rules and limits
 
@@ -355,7 +405,8 @@ The agent has no tool to read or decide a Memory or an Eval.
 | Propose a Memory                             | No                                                       | Yes, Portal command                                         | `propose_memory`                |
 | Accept, reject or revoke a Memory or an Eval | No                                                       | Yes                                                         | No (`memory_reviewer_required`) |
 | Revise an Eval, read sender contacts         | No                                                       | Yes, if the Eval is open to them in full                    | No                              |
-| Start or cancel an Eval run                  | No                                                       | Yes, if the Eval and the candidate are open to them in full | No                              |
+| Start or cancel an Eval run                  | No                                                       | Yes, if the Eval and the candidate are open to them in full | For such a person, on a card    |
+| Decide on a related Case                     | No                                                       | Yes, if each source of the group is open to them            | For such a person, on a card    |
 
 | Limit                                                              | Value             | Constant                                                            |
 | ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------- |
@@ -436,8 +487,10 @@ last try named: `indeterminate`, `failed` or `unavailable`.
   and [FND-07](../../foundation/07-information-flow.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `memory-access.test.ts`,
   `memory-teaching.test.ts`, `memory-admission.test.ts`, `memory-commands.test.ts`,
-  `eval-commands.test.ts`, `mail-inbox.test.ts` (filters `gives the mailbox agent the
-accepted Memory` and `compares the accepted and a candidate Memory`),
+  `eval-commands.test.ts`, `agent-test-runs.test.ts` (the agent starts a run on one
+  card), `mail-inbox.test.ts` (filters `gives the mailbox agent the accepted Memory`,
+  `compares the accepted and a candidate Memory`, which also cancels a run in progress,
+  and `hides CaseContextCollection existence`, which decides on a related Case),
   `chat-execution.test.ts`, `chat-shared-runtime.test.ts`,
   `portal-chat-finalization.test.ts`, `pi-sdk-effect.test.ts`,
   `case-execution-journey.test.ts`, `slack-case-title.test.ts` and
