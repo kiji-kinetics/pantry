@@ -752,8 +752,32 @@ away, and a card from before a release still runs.
   export preset, the saved view, the sync and the demo set-up stay too: each uses a
   boundary of the engine that the gate does not have.
 
-**What wave 3 has now, and what it left.** Ninety-seven changes are operations, 65 more
-than before the groups. The changes that the groups did not build need one of these
+**The records of the simulator: seven operations.**
+
+| Operation                         | Level | Who asks | What the agent gives         |
+| --------------------------------- | ----: | -------- | ---------------------------- |
+| `kitchen_floor_layout.save`       |     2 | Operator | The layout                   |
+| `kitchen_floor_layout.delete`     |     2 | Operator | The layout                   |
+| `kitchen_scenario.save`           |     2 | Admin    | The scenario                 |
+| `kitchen_scenario.delete`         |     2 | Admin    | The scenario                 |
+| `kitchen_scenario.restore`        |     1 | Admin    | The scenario and the version |
+| `kitchen_product_workflow.bind`   |     2 | Admin    | The product and its recipe   |
+| `kitchen_product_workflow.unbind` |     2 | Admin    | The product                  |
+
+- A person asks the agent to save or delete a floor layout or a scenario, or to link a
+  product to its recipe, and each step waits on one card with the values before and
+  after. "Restore version 1" runs at once, and "undo that" gives the version of before
+  back. A save of an unchanged plan writes nothing now.
+- Not changes of the shop, so they stay as they are: the run from sales data, the sweep,
+  the cost projection, the save of a run and its findings (results that the browser
+  computed), and each command that moves the screen of a person.
+- Kept on the older path: the physics job (its journey needs the native runner, which
+  made no progress in the build tree, so a port had no proof), and the change of a recipe
+  workflow (a person reviews it as a graph on the canvas, and a card of facts does not
+  show that).
+
+**What wave 3 has now, and what it left.** One hundred and four changes are operations, 72
+more than before the groups. The changes that the groups did not build need one of these
 first: a person who decides with a higher role than the person who asks (the menu
 publication, the price of a menu item), the logic of a terminal out of its route file,
 a change by field of a checkout profile, a decision on a capability (the shop name, the
