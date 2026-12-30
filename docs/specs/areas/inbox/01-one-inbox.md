@@ -474,6 +474,9 @@ returns `no-store` JSON.
 4. A send that Gmail does not confirm stays `send_indeterminate`. A later approve only
    looks for the Message-ID.
 
+Reject refuses a reply that Pantry sent or tried to send (`email_reply_send_started`,
+409). The Case then keeps its state.
+
 **The shared reply draft.** The draft opens from the current Gmail version. An owner or
 admin edits; another member with the mailbox grant reads. **Save draft**
 (`saveMailReplyDraft`) makes version `currentVersion + 1` through the Connector. When

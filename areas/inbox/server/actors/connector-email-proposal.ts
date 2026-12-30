@@ -1384,15 +1384,7 @@ export async function resolveEmailProposalState(
     if (!deleted.ok) {
       return { ok: true, value: { kind: "cleanup_pending" } };
     }
-    updateEmailDraftState(input.sql, {
-      proposalId: operation.proposalId,
-      version: operation.version,
-      state: operation.sentMessageId === null ? "deleted" : "sent",
-      now: input.now,
-    });
-    if (!(await isActorExecutionActive(input.sql, input.scope)))
-      return { ok: false, error: { code: "connector_placement_conflict" } };
-    return { ok: true, value: { kind: "deleted" } };
+    return finishDraftCleanup(input, operation);
   }
   return { ok: true, value: { kind: "no_action" } };
 }
@@ -1401,6 +1393,39 @@ export type EmailDisposalOutcome =
   | { readonly kind: "deleted" }
   | { readonly kind: "cleanup_pending" }
   | { readonly kind: "cleanup_unreachable" };
+
+export function rejectEmailProposal(
+  input: Parameters<typeof disposeEmailProposal>[0],
+): ReturnType<typeof disposeEmailProposal> {
+  const operation = latestEmailDraftOperation(input.sql, input.proposalId);
+  return operation !== null &&
+    (operation.state === "send_indeterminate" ||
+      operation.sentMessageId !== null)
+    ? Promise.resolve({
+        ok: false,
+        error: { code: "email_reply_send_started" },
+      })
+    : disposeEmailProposal(input);
+}
+
+async function finishDraftCleanup(
+  input: Readonly<{
+    sql: SqlStorage;
+    scope: OrganisationExecutionScope;
+    now: number;
+  }>,
+  operation: EmailDraftOperation,
+): Promise<Result<{ readonly kind: "deleted" }, EmailProposalError>> {
+  updateEmailDraftState(input.sql, {
+    proposalId: operation.proposalId,
+    version: operation.version,
+    state: operation.sentMessageId === null ? "deleted" : "sent",
+    now: input.now,
+  });
+  if (!(await isActorExecutionActive(input.sql, input.scope)))
+    return { ok: false, error: { code: "connector_placement_conflict" } };
+  return { ok: true, value: { kind: "deleted" } };
+}
 
 export async function disposeEmailProposal(
   input: Readonly<{
@@ -1469,15 +1494,7 @@ export async function disposeEmailProposal(
       value: { kind: permanent ? "cleanup_unreachable" : "cleanup_pending" },
     };
   }
-  updateEmailDraftState(input.sql, {
-    proposalId: operation.proposalId,
-    version: operation.version,
-    state: "deleted",
-    now: input.now,
-  });
-  if (!(await isActorExecutionActive(input.sql, input.scope)))
-    return { ok: false, error: { code: "connector_placement_conflict" } };
-  return { ok: true, value: { kind: "deleted" } };
+  return finishDraftCleanup(input, operation);
 }
 
 type CurrentDraftInspection =

@@ -575,7 +575,11 @@ export async function handleEmailReply(
       proposalId: projection.proposalId,
       now,
     });
-    if (!disposed.ok) return controlError(disposed.error.code, 502);
+    if (!disposed.ok)
+      return controlError(
+        disposed.error.code,
+        disposed.error.code === "email_reply_send_started" ? 409 : 502,
+      );
     const disposal =
       disposed.value.kind === "deleted"
         ? { kind: "cleaned" as const, deletedAt: now }

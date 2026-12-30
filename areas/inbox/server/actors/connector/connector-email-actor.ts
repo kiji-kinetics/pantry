@@ -129,6 +129,7 @@ import {
   type EmailReplyEditReceipt,
   dispatchEmailReply,
   disposeEmailProposal,
+  rejectEmailProposal,
   previewEmailProposal,
   readCorrectedEmailReply,
   resolveEmailProposalState,
@@ -1683,7 +1684,7 @@ export class ConnectorEmail {
     const scope = admitted.value;
     const disposed = await this.withEmailProposalLock(
       input.proposalId,
-      disposeEmailProposal.bind(null, {
+      rejectEmailProposal.bind(null, {
         sql: this.host.ctx.storage.sql,
         env: this.host.env,
         scope,
