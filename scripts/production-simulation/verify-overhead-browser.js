@@ -19,6 +19,12 @@ async function verifyOverheadBrowser(page) {
   if ((await result.getAttribute("data-state")) !== "completed")
     throw Error(await result.innerText());
   const seek = viewer.getByRole("slider", { name: "Replay time" });
+  await seek.fill("15.96");
+  await viewer.getByRole("button", { name: "Loader", exact: true }).click();
+  await viewer
+    .getByRole("button", { name: "Loader", pressed: true, exact: true })
+    .waitFor();
+  await page.screenshot({ path: "overhead-grip.png" });
   await seek.fill("17.4");
   const readings = await viewer.locator(".overhead-readings").innerText();
   if (
@@ -43,11 +49,21 @@ async function verifyOverheadBrowser(page) {
   await viewer.getByRole("button", { name: "Follow", pressed: true }).waitFor();
   await page.screenshot({ path: "overhead-rack.png" });
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
-  await form.getByRole("radio", { name: "Wrist collision" }).check();
+  const scenario = form.getByRole("combobox");
+  await chooseOption(page, scenario, { value: "wrist-conflict" });
   await run.click();
   await viewer.locator('[data-state="stopped"]').waitFor();
   const collision = await result.innerText();
   if (!collision.includes("Collision")) throw Error(collision);
   await page.screenshot({ path: "overhead-wrists.png" });
-  return { result: "passed", readings, collision };
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await chooseOption(page, scenario, { value: "missing-rack" });
+  await run.click();
+  await viewer
+    .locator('[data-state="stopped"],[data-state="failed"]')
+    .waitFor({ timeout: 150000 });
+  const unsupported = await result.innerText();
+  if (!unsupported.includes("jaws stayed closed")) throw Error(unsupported);
+  await page.screenshot({ path: "overhead-missing-rack.png" });
+  return { result: "passed", readings, collision, unsupported };
 }

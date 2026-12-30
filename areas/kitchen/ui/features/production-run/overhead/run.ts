@@ -20,6 +20,8 @@ const arm = Type.Object({
   rail: number,
   angles: Type.Tuple([number, number, number, number, number, number]),
   jaws: pair,
+  padForceN: pair,
+  supportForceN: number,
   poses: Type.Tuple([pose, pose, pose, pose]),
   tilt: number,
 });

@@ -30,10 +30,13 @@ const MESSAGES = defineMessages({
       exchange: "Oven exchange",
       "missed-pickup": "Tray 2 mm too deep",
       "missed-latch": "Missed door latch",
+      "missing-rack": "Missing cooling rack",
       "wrist-conflict": "Wrist collision",
     },
     cameras: {
       follow: "Follow",
+      loader: "Loader",
+      unloader: "Unloader",
       overview: "Overview",
       mouth: "Oven",
       rack: "Rack",
@@ -50,8 +53,16 @@ const MESSAGES = defineMessages({
     failed: "Simulation unavailable",
     timeout: "The engine timed out.",
     clearance: "Minimum arm clearance",
-    fresh: "Fresh tray",
-    baked: "Baked tray",
+    unsupported:
+      "The destination cannot support the tray. The jaws stayed closed.",
+    weakGrip: "The pads did not establish a stable grip.",
+    gap: "Gap",
+    pads: "Pad contact",
+    padHint:
+      "Total normal contact force on each pad, including the locking lips",
+    shelf: "Oven rails",
+    rack: "Rack",
+    newtons: "N",
     tilt: "Tilt",
     error: "Placement error",
     door: "Door",
@@ -76,10 +87,13 @@ const MESSAGES = defineMessages({
       exchange: "天板の入れ替え",
       "missed-pickup": "天板が奥に2 mmずれた場合",
       "missed-latch": "取っ手の把持失敗",
+      "missing-rack": "冷却ラックなし",
       "wrist-conflict": "手首の衝突",
     },
     cameras: {
       follow: "追従",
+      loader: "投入側",
+      unloader: "取出側",
       overview: "全体",
       mouth: "オーブン",
       rack: "ラック",
@@ -96,8 +110,15 @@ const MESSAGES = defineMessages({
     failed: "実行できません",
     timeout: "計算がタイムアウトしました。",
     clearance: "アーム間の最小距離",
-    fresh: "焼成前の天板",
-    baked: "焼成後の天板",
+    unsupported:
+      "天板を支える面がないため、グリッパーを閉じたまま停止しました。",
+    weakGrip: "両側の把持力が安定しませんでした。",
+    gap: "開き幅",
+    pads: "接触力",
+    padHint: "係止部を含む各パッドの法線方向の接触力の合計",
+    shelf: "炉内レール",
+    rack: "ラック",
+    newtons: "N",
     tilt: "傾き",
     error: "位置の誤差",
     door: "扉",
@@ -116,6 +137,8 @@ type State = {
 const views: readonly Camera[] = [
   "follow",
   "overview",
+  "loader",
+  "unloader",
   "latch",
   "mouth",
   "rack",
@@ -125,6 +148,7 @@ const scenarios: readonly Scenario[] = [
   "exchange",
   "missed-latch",
   "missed-pickup",
+  "missing-rack",
   "wrist-conflict",
 ];
 
@@ -174,6 +198,10 @@ function explanation(text: Text, reason: string) {
       return text.wristContact;
     case "Missed tray tab":
       return text.missedTray;
+    case "Tray not supported at release":
+      return text.unsupported;
+    case "Grip force not established":
+      return text.weakGrip;
     case "Missed latch tab":
       return text.missedLatch;
     default:
@@ -208,6 +236,47 @@ function result(text: Text, status: Status): string {
     default:
       return assertNever(status);
   }
+}
+
+function ArmReadings({
+  frame,
+  side,
+  text,
+}: {
+  frame: Frame;
+  side: "loader" | "unloader";
+  text: Text;
+}) {
+  const arm = frame[side];
+  const gap = 76 - 1000 * (arm.jaws[0] + arm.jaws[1]);
+  const destination = side === "loader" ? text.shelf : text.rack;
+  return (
+    <div className="overhead-arm">
+      <strong>{text.cameras[side]}</strong>
+      <span>
+        {text.gap}{" "}
+        <b>
+          {gap.toFixed(1)} {text.millimetres}
+        </b>
+      </span>
+      <span title={text.padHint}>
+        {text.pads}{" "}
+        <b>
+          {arm.padForceN[0].toFixed(0)} / {arm.padForceN[1].toFixed(0)}{" "}
+          {text.newtons}
+        </b>
+      </span>
+      <span>
+        {destination}{" "}
+        <b>
+          {arm.supportForceN.toFixed(1)} {text.newtons}
+        </b>
+      </span>
+      <span>
+        {text.tilt} <b>{arm.tilt.toFixed(2)}°</b>
+      </span>
+    </div>
+  );
 }
 
 class Viewer extends React.Component<Props, State> {
@@ -252,6 +321,7 @@ class Viewer extends React.Component<Props, State> {
       const { OverheadScene } = await import("./scene.mjs");
       if (job.signal.aborted || !this.container.current) return;
       this.scene = new OverheadScene(this.container.current, {
+        scenario: this.props.scenario,
         hz: 100,
         frames: this.frames,
       });
@@ -421,14 +491,6 @@ class Viewer extends React.Component<Props, State> {
                 {text.door}{" "}
                 <b>{Math.abs((frame.oven[0] * 180) / Math.PI).toFixed(1)}°</b>
               </span>
-              <span>
-                {text.fresh} · {text.tilt}{" "}
-                <b>{frame.loader.tilt.toFixed(2)}°</b>
-              </span>
-              <span>
-                {text.baked} · {text.tilt}{" "}
-                <b>{frame.unloader.tilt.toFixed(2)}°</b>
-              </span>
               {report && (
                 <>
                   <span>
@@ -447,6 +509,10 @@ class Viewer extends React.Component<Props, State> {
                   </span>
                 </>
               )}
+              <div className="overhead-grips">
+                <ArmReadings frame={frame} side="loader" text={text} />
+                <ArmReadings frame={frame} side="unloader" text={text} />
+              </div>
             </div>
           )}
           {this.end() > 0 && (

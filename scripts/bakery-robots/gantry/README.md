@@ -83,8 +83,12 @@ A pass applies only to the simulated case.
 In the Portal, open **Simulator → Recipes → Robots → Two-arm overhead gantry**.
 Choose **Oven exchange** and select **Run exchange**. The Portal runs the Rust engine in a WebAssembly worker.
 The worker loads the pinned overhead model and FR10 collision meshes on demand. No Python process, saved replay or robot connection is needed.
-The three fault scenarios show a missed latch, a failed tray pickup and a wrist collision.
+The four fault scenarios show a missed latch, a failed tray pickup, a wrist collision and a missing cooling rack.
 **Follow** tracks the latch and trays from their measured poses. The camera changes with replay time, including when you seek.
+Select **Loader** or **Unloader** for a close view from beside that gripper.
+The gap is the distance between the pads. Each pad reading sums the normal forces at all its contacts, including the locking lips.
+These readings can exceed the motor force because the lips also resist the turning moment of the loaded tray.
+**Oven rails** and **Rack** show the upward normal force at each destination. They exclude contacts at the source.
 Drag to orbit or scroll to zoom. Select **Follow** to resume tracking or **Overview** to see both arms.
 The fault cases and browsers with reduced motion start in **Overview**.
 Use **¼×** to inspect a pickup or release at quarter speed. This changes playback only. Closing the viewer stops the calculation.
@@ -126,8 +130,19 @@ The unloading arm mounts at a half turn to keep its base joint in range.
 The arms move separate loads. They share the Reflex velocity limits, 6 ms filter and measured motion checks.
 The controller compensates for gravity and each load independently. A shared-tray squeeze command would pull these arms together.
 
+During free travel, adjacent wrist and rail movements overlap around selected waypoints.
+The third number at each of these waypoints gives the blend time on each side in seconds.
+The arms still stop to close the jaws, seat the tray and release it.
+
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
 The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
+Each finger slows near the 44 mm tab. The controller builds grip force before lift.
+Both pads must sustain at least 40 N for 40 ms before the arm can lift or turn the latch.
+The arms hold the tray in place for 160 ms as they transfer its weight to the destination.
+The controller reduces squeeze only if the destination bears at least 60% of the weight.
+Before release, all destination supports must stay in contact for 40 ms and carry at least 75% of the weight in total.
+During this period the tilt must stay below 0.1° and the vertical speed below 5 mm/s.
+If the check fails, the simulation stops with the gripper closed. These thresholds are simulation assumptions.
 The estimated first-order motor response reaches 63% of a force change in 20 ms.
 The model uses 1,250 N·s/m of jaw damping. These values need measurement on the gripper.
 The renderer and MuJoCo share the positions and dimensions of the station tops, legs, lower decks and rack shelves.
@@ -146,10 +161,10 @@ The tray must stay supported after release for the last 0.25 seconds. Tin moveme
 Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
 The overlay shows the current tilt of each tray. Blender checks the export against measured positions at eight points in the cycle.
 
-[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, completed exchanges and five faults.
-The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch and a 2 mm pickup error.
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, completed exchanges and six faults.
+The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 2 mm pickup error and a missing rack.
 The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
-It also raises one rack shelf 60 mm above the landing surface and checks that the baked load hits it.
+It also tests a shelf 60 mm above the landing surface and a jaw command delayed by 130 ms.
 To repeat it, run `PYTHONPATH=../kiji-reflex/src scripts/bakery-robots/.venv/bin/python scripts/bakery-robots/gantry/verify_overhead.py` from the repository root.
 A failed check stops the simulation. It does not attempt automatic recovery.
 

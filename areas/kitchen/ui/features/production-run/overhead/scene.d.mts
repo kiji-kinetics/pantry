@@ -1,10 +1,21 @@
-import type { Frame } from "./run";
+import type { Frame, Scenario } from "./run";
 export type Camera =
-  "follow" | "overview" | "mouth" | "rack" | "overhead" | "latch";
+  | "loader"
+  | "unloader"
+  | "follow"
+  | "overview"
+  | "mouth"
+  | "rack"
+  | "overhead"
+  | "latch";
 export class OverheadScene {
   constructor(
     container: HTMLDivElement,
-    replay: Readonly<{ frames: readonly Frame[]; hz: number }>,
+    replay: Readonly<{
+      scenario: Scenario;
+      frames: readonly Frame[];
+      hz: number;
+    }>,
   );
   load(): Promise<void>;
   setCameraPreset(view: Camera | null): void;

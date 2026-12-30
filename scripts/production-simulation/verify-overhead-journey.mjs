@@ -17,6 +17,7 @@ const faults = [
   ["close-carriages", /clearance/],
   ["missed-latch", /Missed latch/],
   ["missed-pickup", /Missed tray/],
+  ["missing-rack", /Tray not supported at release/],
 ];
 
 async function send(host, command) {
@@ -53,6 +54,11 @@ async function check(host, name, steps) {
       assert.match(result.reason, reason);
       if (scenario === "missed-latch")
         assert.ok(Math.abs(result.frames.at(-1).oven[0]) < 0.001);
+      if (scenario === "missing-rack") {
+        const held = result.frames.at(-1).unloader;
+        assert.ok(held.supportForceN === 0 && Math.min(...held.padForceN) > 40);
+        assert.ok(held.poses[0][2] > 1, "Baked tray dropped before the stop");
+      }
       stops.push({ scenario, step: result.step, reason: result.reason });
     }
     const result = await run(host, "exchange", steps);
@@ -65,7 +71,26 @@ async function check(host, name, steps) {
       assert.ok(
         report[arm].placementErrorMm < 10 && report[arm].peakTiltDeg < 2,
       );
-      assert.ok(frames[17 * hz][arm].tilt > 0.5);
+      const pickup = arm === "loader" ? 16 : 14;
+      const release = arm === "loader" ? 25.66 : 22.16;
+      const lift = frames[pickup * hz][arm];
+      assert.ok(
+        Math.min(...lift.padForceN) >= 40,
+        "Both pads must bear on the tab",
+      );
+      const seated = frames[Math.round(release * hz)][arm];
+      assert.ok(seated.supportForceN > 16 && seated.tilt < 0.1);
+      assert.ok(
+        Math.min(...seated.padForceN) > 0,
+        "Load transfer must precede release",
+      );
+      const free = frames[Math.round((release + 0.3) * hz)][arm];
+      assert.ok(Math.max(...free.padForceN) < 0.01 && free.supportForceN > 20);
+      assert.ok(
+        Math.abs(free.poses[0][2] - seated.poses[0][2]) < 0.0001,
+        "Tray dropped during release",
+      );
+      assert.ok(frames[17 * hz][arm].poses[0][2] > 1.08);
       assert.ok(frames.at(-1)[arm].jaws.every(open));
     }
     writeFileSync(
@@ -106,5 +131,5 @@ writeFileSync(
   JSON.stringify({ native, browser }, null, 2) + "\n",
 );
 console.log(
-  "Passed overhead exchange, interrupted run and five fault cases on both targets.",
+  "Passed overhead exchange, interrupted run and six fault cases on both targets.",
 );

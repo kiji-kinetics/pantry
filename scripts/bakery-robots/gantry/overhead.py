@@ -34,11 +34,13 @@ def resample(rows, source_hz, hz):
 
 def grip_program(grip, hz, arm):
     # Command the jaw motors. MuJoCo integrates their force response.
-    force = np.full(len(grip), -100.0)
+    force = np.full(len(grip), -90.0)
     holds = np.flatnonzero(np.diff((grip == 1).astype(int)))
     for first, last in holds.reshape(-1, 2):
         start = np.flatnonzero(grip[: first + 1] == 0)[-1]
-        force[start:last] = 100
+        force[start:last] = np.interp(
+            np.arange(start, last) - start, [0, 0.33 * hz, 0.41 * hz], [0, 0, 95]
+        )
     # Only the loader handles the latch before and after the tray transfer.
     if arm == "loader":
         _, carry, _ = holds.reshape(-1, 2)
@@ -47,10 +49,19 @@ def grip_program(grip, hz, arm):
     first, last = carry
     load = np.interp(
         np.arange(len(grip)),
-        [first - 0.10 * hz, first + 0.15 * hz, last - 0.10 * hz, last + 0.10 * hz],
+        [first - 0.10 * hz, first + 0.15 * hz, last - 0.31 * hz, last - 0.14 * hz],
         [0, 1, 1, 0],
     )
     return force, load, first + 1, last
+
+
+def jaw_command(force, gap, remaining, supported):
+    if force < 0:
+        return max(force, min(0.0, 10000 * (gap - 0.076)))
+    if 0 < remaining <= 0.14 and supported:
+        return 12 + 83 * max(0.0, (remaining - 0.05) / 0.09)
+    approach = min(88, 16 + 6000 * max(0, gap - 0.044))
+    return max(approach, force)
 
 
 def contact_rules(names):
@@ -92,9 +103,51 @@ class ContactAudit:
         ]
         left, right = self.arm_geoms
         self.radii = model.geom_rbound[left, None] + model.geom_rbound[right]
+        self.pad_ids = {
+            self.names.index(f"{arm}_pad{side}"): (i, finger)
+            for i, arm in enumerate(ARMS)
+            for finger, side in enumerate((-1, 1))
+        }
+        self.pad_force = np.zeros((2, 2))
+        self.support_force = np.zeros(2)
+        self.loaded = [0, 0]
+        self.stable = [0, 0]
         self.minimum = 2.0
         self.closest = None
         self.pairs_seen = set()
+
+    def measure(self, model, data, weights, tilt, trays):
+        self.pad_force.fill(0)
+        self.support_force.fill(0)
+        loaded_seats = [set(), set()]
+        force = np.empty(6)
+        for index, (a, b) in enumerate(data.contact.geom):
+            pad = self.pad_ids.get(a) or self.pad_ids.get(b)
+            if pad is not None:
+                mj.mj_contactForce(model, data, index, force)
+                self.pad_force[pad] += max(0.0, force[0])
+                continue
+            pair = self.pairs[a, b]
+            for i, seats in enumerate(self.supports):
+                if pair not in seats:
+                    continue
+                mj.mj_contactForce(model, data, index, force)
+                up = data.contact[index].frame[2]
+                if model.geom_bodyid[a] != 0:
+                    up = -up
+                if up > 0 and force[0] > 0:
+                    self.support_force[i] += up * force[0]
+                    loaded_seats[i].add(pair)
+        for i in range(2):
+            pinched = min(self.pad_force[i]) >= 40
+            self.loaded[i] = self.loaded[i] + 1 if pinched else 0
+            seated = (
+                loaded_seats[i] == self.supports[i]
+                and self.support_force[i] >= 0.75 * weights[i]
+                and tilt[i] < 0.1
+                and abs(data.cvel[trays[i], 5]) < 0.005
+            )
+            self.stable[i] = self.stable[i] + 1 if seated else 0
 
     @staticmethod
     def check_grip(pairs, arm, tab, gap, hinge, t, supported):
@@ -176,7 +229,10 @@ def simulate(path, hz=STEP_HZ):
             for kind in KINDS
         ]
     )
-    payloads = np.column_stack(compensation) * model.body_mass[bodies].sum(axis=1)
+    masses = model.body_mass[bodies].sum(axis=1)
+    payloads = np.column_stack(compensation) * masses
+    weights = masses * 9.81
+    confirm = round(0.04 * hz)
     audit = ContactAudit(model)
     frames = []
     peak_tilt = np.zeros(2)
@@ -221,6 +277,10 @@ def simulate(path, hz=STEP_HZ):
                 audit.check_grip(
                     pairs, arm, tab, gaps[i], hinge, t, carrying and supported
                 )
+                if grips[tick - 1, i] < 1 and audit.loaded[i] < confirm:
+                    raise RuntimeError(f"{arm} grip force not established at {t:.4f} s")
+            if tick == release[i] and (not supported or audit.stable[i] < confirm):
+                raise RuntimeError(f"{arm} tray not supported at release at {t:.4f} s")
             if tick >= len(targets) - hz // 4 and (
                 not supported
                 or gaps[i] < 0.075
@@ -244,14 +304,23 @@ def simulate(path, hz=STEP_HZ):
                     "rail": rail,
                     "angles": angles,
                     "jaws": data.qpos[jaws[i]].round(8).tolist(),
+                    "padForceN": audit.pad_force[i].tolist(),
+                    "supportForceN": audit.support_force[i],
                     "poses": poses[i].round(8).tolist(),
                     "tilt": round(float(tilt[i]), 3),
                 }
             frames.append(frame)
         if tick < len(targets) - 1:
             servo.drive(target, velocity[tick], payloads[tick])
-            data.ctrl[jaw_motors] = forces[tick, :, None]
+            for i in range(2):
+                data.ctrl[jaw_motors[i]] = jaw_command(
+                    forces[tick, i],
+                    gaps[i],
+                    (release[i] - tick) / hz,
+                    audit.support_force[i] >= 0.6 * weights[i],
+                )
             mj.mj_step2(model, data)
+            audit.measure(model, data, weights, tilt, bodies[:, 0])
     if peak_latch < np.deg2rad(18):
         raise RuntimeError("Handle did not turn")
     if abs(hinge) > np.deg2rad(1) or abs(latch) > np.deg2rad(1):

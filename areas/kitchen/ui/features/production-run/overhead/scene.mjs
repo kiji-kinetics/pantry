@@ -24,6 +24,7 @@ import { makePie } from "./pie.mjs";
 import { ParallelGripper } from "../../../../../../scripts/bakery-robots/gantry/gripper.mjs";
 import {
   easeStep,
+  forkOffset,
   gripInterface,
   ovenLever,
   parallelClock,
@@ -46,6 +47,27 @@ const views = {
   overhead: { position: [0, 5.8, 0.44], target: [0, 1, 0.4] },
   latch: { position: [-0.91, 1.53, 1.32], target: [-0.14, 1.25, 0.36] },
 };
+function tracksMotion(view) {
+  return view === "follow" || view === "loader" || view === "unloader";
+}
+
+// The tool frame rotates with the wrist. Keep the lens beside the jaws,
+// looking at the centre of the pad faces even as the fingers move apart.
+function followGrip(scene, arm) {
+  const { camera, orbit } = scene.host;
+  const head = arm.fingers[0].jaw.parent;
+  const reach = forkOffset - gripInterface.tabDistance;
+  const target = head.localToWorld(orbit.target.set(0, 0, reach));
+  const side = arm === scene.loader ? 1 : -1;
+  const eye = head.localToWorld(
+    camera.position.set(0.245 * side, 0.185, reach - 0.165),
+  );
+  eye
+    .sub(target)
+    .multiplyScalar(Math.max(1, 1.15 / camera.aspect))
+    .add(target);
+}
+
 // Camera cuts are keyed to the replay clock, never to the speed of the solver.
 // Follow the measured objects so a pause or seek always gives the same view.
 function followExchange(scene, time) {
@@ -53,17 +75,29 @@ function followExchange(scene, time) {
   const target = orbit.target;
   const offset = camera.position;
   let fit = 1.22;
+  if (scene.view === "loader" || scene.view === "unloader") {
+    followGrip(scene, scene[scene.view]);
+    return;
+  }
+  if (time >= 12.95 && time < 14.55) {
+    followGrip(scene, scene.unloader);
+    return;
+  }
+  if (time >= 14.55 && time < 16.55) {
+    followGrip(scene, scene.loader);
+    return;
+  }
   if (time < 3.4 || (time >= 35.5 && time < 38)) {
     scene.latch.swivel.getWorldPosition(target);
     offset.set(-0.59, 0.25, 0.53);
-  } else if (time >= 11.65 && time < 15.5) {
+  } else if (time >= 11.65 && time < 12.95) {
     scene.baked[0].getWorldPosition(target);
     target.y += 0.055;
     offset.set(0.31, 0.22, 1.14);
-  } else if (time >= 15.5 && time < 19) {
+  } else if (time >= 16.55 && time < 19) {
     // Keep both loads in frame while the arms travel in opposite directions.
     target.set(0, 1.34, 0.25);
-    offset.set(0.22 - 0.44 * easeStep(time, 15.5, 19), 2.84, 3.18);
+    offset.set(0.22 - 0.44 * easeStep(time, 16.55, 19), 2.84, 3.18);
     fit = 1.73;
   } else if (time >= 19 && time < 22.5) {
     scene.baked[0].getWorldPosition(target);
@@ -343,7 +377,8 @@ export class OverheadScene extends SpannerStationScene {
     this.baked = tray(loads, true);
     station(this.root, "Prep", stations.prep);
     station(this.root, "Oven base", stations.stand);
-    station(this.root, "Cooling rack", stations.rack);
+    if (replay?.scenario !== "missing-rack")
+      station(this.root, "Cooling rack", stations.rack);
     if (!site) this.setCameraPreset("overview");
   }
   release() {
@@ -357,7 +392,7 @@ export class OverheadScene extends SpannerStationScene {
     this.view = view;
     if (view === null) return;
     this.beam.visible = view !== "overhead";
-    if (view === "follow") {
+    if (tracksMotion(view)) {
       if (this.shown) followExchange(this, this.shown.time);
       this.host.requestFrame();
       return;
@@ -421,7 +456,7 @@ export class OverheadScene extends SpannerStationScene {
     handle.rotation.z = THREE.MathUtils.lerp(latch, nextLatch, u);
     swivel.rotation.z =
       THREE.MathUtils.lerp(adapter, nextAdapter, u) - ovenLever.rest;
-    if (this.view === "follow") followExchange(this, frame.time);
+    if (tracksMotion(this.view)) followExchange(this, frame.time);
   }
 }
 function finishEquipment(node) {
