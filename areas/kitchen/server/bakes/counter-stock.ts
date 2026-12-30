@@ -1,4 +1,8 @@
 import {
+  sendTraced,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
+import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
 } from "@kiji-kinetics/area-commerce-contract/server/client";
@@ -490,12 +494,14 @@ function refusalWords(
 
 /** Asks for the read of the change, so that the Bakes page shows it soon. */
 async function sendOutboxReconcile(
-  env: Pick<Env, "EVENT_Q">,
+  env: Pick<Env, "EVENT_Q"> & TraceLinkEnv,
   organisationId: OrganisationId,
   integrationAccountId: IntegrationAccountId,
 ): Promise<void> {
   try {
-    await env.EVENT_Q.send(
+    await sendTraced(
+      env,
+      env.EVENT_Q,
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: Date.now(),

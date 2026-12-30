@@ -1,3 +1,4 @@
+import { withSpan } from "@kiji-kinetics/kernel/observability";
 import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import type { ActiveCapabilityId } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
@@ -202,17 +203,40 @@ export async function authorizeOrganisationJsonPost(
  * A mutation asks the access check for `execute` unless it names another
  * action: a write that only opens a view for its reader asks for `disclose`.
  */
-export async function authorizeOrganisationRequest(
+export function authorizeOrganisationRequest(
   request: Request,
   env: Env,
   organisationIdRaw: string,
   role: ControlRole,
   mutation: boolean,
   action: OrganisationAdmissionAction = mutation ? "execute" : "disclose",
-): Promise<
+): Promise<OrganisationAuthorization> {
+  return withSpan("authorization", { "pantry.role": role }, async (span) => {
+    const authorization = await decideOrganisationRequest(
+      request,
+      env,
+      organisationIdRaw,
+      role,
+      mutation,
+      action,
+    );
+    span.note({ "pantry.outcome": authorization.ok ? "allowed" : "refused" });
+    return authorization;
+  });
+}
+
+type OrganisationAuthorization =
   | AuthorizedOrganisationRequest
-  | { readonly ok: false; readonly response: Response }
-> {
+  | { readonly ok: false; readonly response: Response };
+
+async function decideOrganisationRequest(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  role: ControlRole,
+  mutation: boolean,
+  action: OrganisationAdmissionAction,
+): Promise<OrganisationAuthorization> {
   const organisationId = parseOrganisationId(organisationIdRaw);
   if (!organisationId.ok) {
     return { ok: false, response: controlError("organisation_not_found", 404) };

@@ -14,7 +14,11 @@ import {
   type IgnoredCueKv,
 } from "./ignore-aggregate";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  consumeTraced,
+  traceLog,
+  traceWarn,
+} from "@kiji-kinetics/kernel/observability";
 
 type CueMatchedDeliveryOutcome =
   { kind: "complete" } | { kind: "retry"; retryAt: number };
@@ -64,7 +68,9 @@ export async function processCueQueueBatch<TContext>(
   const ignored = new Map<string, IgnoredCueAggregate>();
 
   for (const message of input.messages) {
-    const outcome = await processCueQueueMessage(message, input);
+    const outcome = await consumeTraced("pantry-cues", message, (received) =>
+      processCueQueueMessage(received, input),
+    );
 
     if (outcome.kind === "ignored") {
       addIgnoredCueToBatch(ignored, outcome.event, input.now());

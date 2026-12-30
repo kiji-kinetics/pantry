@@ -1,3 +1,4 @@
+import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -575,7 +576,9 @@ export async function handleCommerceListEntryPatch(
 
   const now = commandNow;
   try {
-    await env.EVENT_Q.send(
+    await sendTraced(
+      env,
+      env.EVENT_Q,
       createCommerceOutboxReconcileQueueMessage({
         requestId: newRequestId(),
         receivedAt: now,

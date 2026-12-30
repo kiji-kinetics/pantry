@@ -1,3 +1,8 @@
+import {
+  containerHeaders,
+  withSpan,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
 import { Container } from "@cloudflare/containers";
 
 import type {
@@ -75,6 +80,7 @@ export class WorkspaceExecutorContainer extends Container<Env> {
   ): Promise<WorkspaceExecutorInspectionInvocation> {
     try {
       return await dispatchWorkspaceAttachmentInspection(
+        this.env,
         this,
         request,
         attachment,
@@ -124,6 +130,7 @@ export function encodeWorkspaceExecutorEnvelope(
  * binding, because those are undefined under workerd in tests.
  */
 async function dispatchWorkspaceAttachmentInspection(
+  env: TraceLinkEnv,
   container: WorkspaceExecutorTransport,
   request: WorkspaceExecutorInspectionRequest,
   attachment: Uint8Array,
@@ -140,15 +147,23 @@ async function dispatchWorkspaceAttachmentInspection(
         request.deadlineAtUnixMs - Date.now(),
       ),
     );
-    response = await container.containerFetch(
-      "http://container/v1/execute-envelope",
-      {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: envelope,
-        signal: AbortSignal.timeout(remainingMs),
+    response = await withSpan(
+      "container.workspace_executor",
+      {},
+      async (span) => {
+        const answer = await container.containerFetch(
+          "http://container/v1/execute-envelope",
+          {
+            method: "POST",
+            headers: containerHeaders(env, "application/octet-stream", span),
+            body: envelope,
+            signal: AbortSignal.timeout(remainingMs),
+          },
+          WORKSPACE_EXECUTOR_PORT,
+        );
+        span.note({ "http.response.status_code": answer.status });
+        return answer;
       },
-      WORKSPACE_EXECUTOR_PORT,
     );
   } catch (error) {
     return {

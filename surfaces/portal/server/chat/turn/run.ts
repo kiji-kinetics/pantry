@@ -559,10 +559,7 @@ export async function runConversation(
             );
             const fetched = await readChatDocumentation(
               [action.value.url],
-              createWorkerMessageLinkEgress(
-                env.MESSAGE_LINK_FETCH,
-                placement.placement,
-              ),
+              createWorkerMessageLinkEgress(env, placement.placement),
             );
             const summary = fetched.ok
               ? chatText("Read {url}", { url: action.value.url })

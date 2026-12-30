@@ -1,3 +1,4 @@
+import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { deriveUserMessageViews } from "@kiji-kinetics/agent/messages/message-contract";
 import type {
@@ -333,7 +334,9 @@ export async function enqueueCaseContextProjection(
   if (!organisationId.ok) return false;
   const journal = readJournal(sql, entryId);
   if (journal === null) return false;
-  await env.EVENT_Q.send(
+  await sendTraced(
+    env,
+    env.EVENT_Q,
     createContextProjectionCommand({
       organisationId: organisationId.value,
       source: { kind: "case_entry", caseId, entryId },

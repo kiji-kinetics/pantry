@@ -5,7 +5,11 @@ import {
   type IntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  sendTraced,
+  traceWarn,
+  type TraceLinkEnv,
+} from "@kiji-kinetics/kernel/observability";
 
 /**
  * Asks for one read of the engine's feed after a change in Commerce, so that
@@ -13,7 +17,7 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
  * is durable: a scheduled recovery drains it when this message is lost.
  */
 export async function queueCommerceFeed(
-  env: Pick<Env, "EVENT_Q">,
+  env: Pick<Env, "EVENT_Q"> & TraceLinkEnv,
   shop: Readonly<{
     organisationId: OrganisationId;
     integrationAccountId: IntegrationAccountId;
@@ -25,7 +29,7 @@ export async function queueCommerceFeed(
     ...shop,
   });
   try {
-    await env.EVENT_Q.send(message, { contentType: "json" });
+    await sendTraced(env, env.EVENT_Q, message, { contentType: "json" });
   } catch {
     traceWarn("commerce.feed_read_pending", {
       requestId: message.requestId,

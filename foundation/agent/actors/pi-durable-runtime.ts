@@ -55,7 +55,11 @@ import type {
   EmbeddedHarnessModelUsage,
 } from "@kiji-kinetics/contracts";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
+import {
+  traceLog,
+  traceWarn,
+  withSpan,
+} from "@kiji-kinetics/kernel/observability";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   EmbeddedHarnessAdapter,
@@ -537,9 +541,11 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     options?: SimpleStreamOptions,
   ): AssistantMessageEventStream {
     const output = createAssistantMessageEventStream();
-    void this.forward(context, options, output).catch(
-      failNativeStream.bind(null, output, model),
-    );
+    void withSpan(
+      "model.call",
+      { "gen_ai.provider.name": this.route.kind },
+      () => this.forward(context, options, output),
+    ).catch(failNativeStream.bind(null, output, model));
     return output;
   }
   private async forward(
