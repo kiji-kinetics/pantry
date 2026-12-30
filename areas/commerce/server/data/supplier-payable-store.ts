@@ -135,9 +135,10 @@ type SupplierDestinationFacts = Readonly<{
 export type SupplierDestinationRow = SupplierDestinationFacts &
   SupplierDestinationStatus;
 
-type SupplierDestinationIn<State extends SupplierDestinationRow["state"]> =
-  SupplierDestinationFacts &
-    VariantBy<SupplierDestinationStatus, "state", State>;
+export type SupplierDestinationIn<
+  State extends SupplierDestinationRow["state"],
+> = SupplierDestinationFacts &
+  VariantBy<SupplierDestinationStatus, "state", State>;
 
 type RawSupplierDestination = SupplierDestinationFacts &
   Readonly<{
@@ -216,7 +217,11 @@ export async function activateSupplierDestinationRevision(
                AND next.destination_id = supplier_destination_revision.destination_id
                AND next.supplier_id = supplier_destination_revision.supplier_id
                AND next.revision_id = ? AND next.state IN ('draft', 'verified')
-               AND next.proposed_by <> ?)`,
+               AND next.proposed_by <> ?)
+           AND NOT EXISTS (SELECT 1 FROM supplier_payout payout
+             WHERE payout.organisation_id = supplier_destination_revision.organisation_id
+               AND payout.destination_revision_id = supplier_destination_revision.revision_id
+               AND payout.state_kind = 'approval_pending')`,
       )
       .bind(
         now,

@@ -28,9 +28,9 @@ import {
 } from "../../data/supplier-payout-store";
 import {
   readSupplierDestinationRevision,
-  activateSupplierDestinationRevision,
   proposeSupplierDestinationRevision,
 } from "../../data/supplier-payable-store";
+import { changeSupplierDestination } from "../../payouts/supplier-destination-change";
 import { proposeSupplierPayout } from "../../payouts/supplier-payout-service";
 import { applySupplierPayableCommandWithLexicon } from "../../commerce-wasm";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
@@ -488,14 +488,14 @@ async function handleDestinationActivation(
     return controlJson({ ok: false, error: "activator_is_proposer" }, 409);
   }
 
-  const activated = await activateSupplierDestinationRevision({
+  const activated = await changeSupplierDestination({
     db: started.authorized.executionScope.database,
     organisationId: started.authorized.organisationId,
     destination: existing,
     activatedBy: started.identity.userId,
     now: started.now,
   });
-  if (!activated) return controlError("supplier_destination_conflict", 409);
+  if (!activated.ok) return controlError(activated.error, 409);
   const responseBody = {
     ok: true,
     supplierDestination: {
@@ -503,6 +503,7 @@ async function handleDestinationActivation(
       state: "active",
       maskedSummary: existing.maskedSummary,
     },
+    cancelledPayoutIds: activated.value.cancelledPayoutIds,
   };
   const recordedMutationReceipt = await completeMutation(
     request,

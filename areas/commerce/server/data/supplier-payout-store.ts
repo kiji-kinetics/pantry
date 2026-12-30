@@ -197,6 +197,25 @@ export async function listUnresolvedSupplierPayouts(
   return result.results ?? [];
 }
 
+const PENDING_PAYOUT_LIMIT = 100;
+
+export async function listPendingSupplierPayouts(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  destinationRevisionId: string,
+): Promise<readonly SupplierPayoutRow[]> {
+  const result = await db
+    .prepare(
+      `${PAYOUT_SELECT}
+     WHERE organisation_id = ? AND state_kind = 'approval_pending'
+       AND destination_revision_id = ?
+     ORDER BY updated_at, payout_id LIMIT ?`,
+    )
+    .bind(organisationId, destinationRevisionId, PENDING_PAYOUT_LIMIT)
+    .all<SupplierPayoutRow>();
+  return result.results;
+}
+
 /** Every payout for one supplier, newest activity first. */
 export async function listSupplierPayoutsForSupplier(
   db: OrganisationDatabase,
