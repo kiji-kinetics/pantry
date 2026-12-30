@@ -129,23 +129,25 @@ export function documentVersionRefusal(
       };
 }
 
-/** Deletes every file of the books. Returns how many it deleted. */
+const ERASE_PAGES_PER_ROUND = 20;
+
+/**
+ * Deletes the files of the books, at most `ERASE_PAGES_PER_ROUND` pages. Each
+ * page is the first page of the files that are left. Returns how many files
+ * it deleted.
+ */
 export async function eraseDocumentFiles(
   bucket: LedgerBucket,
   booksId: string,
 ): Promise<number> {
   let erased = 0;
-  let cursor: string | undefined;
-  do {
-    const page = await bucket.list({
-      prefix: documentPrefix(booksId),
-      ...(cursor === undefined ? {} : { cursor }),
-    });
-    const keys = page.objects.map((object) => object.key);
+  for (let page = 0; page < ERASE_PAGES_PER_ROUND; page += 1) {
+    const listed = await bucket.list({ prefix: documentPrefix(booksId) });
+    const keys = listed.objects.map((object) => object.key);
     if (keys.length > 0) await bucket.delete(keys);
     erased += keys.length;
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor !== undefined);
+    if (!listed.truncated) break;
+  }
   return erased;
 }
 

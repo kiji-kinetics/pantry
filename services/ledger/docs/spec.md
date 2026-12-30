@@ -685,10 +685,11 @@ around R2 (`src/books-life.machine.ts`):
 
 1. `begin_erase` writes `erasing` in one synchronous step. From then each other route
    answers `books_erasing`.
-2. The erase deletes every file under `books/<booksId>/`, page by page, and lists the prefix
-   again. When no file is left, `finish_erase` drops each table of the books in one
-   transaction and sets `erased` with the time. When files remain after three rounds, the
-   erase answers `books_erasing`, and a repeat goes on. Each pass adds its count of files to
+2. The erase deletes the files under `books/<booksId>/`, page by page, and lists the prefix
+   again. One round deletes at most 20 pages of 1,000 files (`ERASE_PAGES_PER_ROUND`). When
+   no file is left, `finish_erase` drops each table of the books in one transaction and sets
+   `erased` with the time. When files remain after three rounds (`ERASE_ROUNDS`), the erase
+   answers `books_erasing`, and a repeat goes on. Each pass adds its count of files to
    `erased_files`, so a repeat after a stop keeps the files of the first pass.
 
 No `deleteAll`: the life row and the installation stay as the tombstone, for ever. In `erased`
