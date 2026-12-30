@@ -5,9 +5,7 @@ import {
 import type { CostsSaveRefusal } from "../../costs-sheet-save";
 import {
   readCostsPage,
-  runCostsGoogleSheetAction,
   saveCostsSheetAndPushGoogleSheet,
-  type CostsGoogleSheetAction,
   type CostsGoogleSheetContext,
   type CostsGoogleSheetSyncError,
 } from "../../costs-google-sheets/sync";
@@ -78,41 +76,6 @@ export async function handleCosts(
     return controlError("supply_cost_invalid", 422);
   }
 
-  const sheetAction = parseGoogleSheetAction(body.value);
-  if (sheetAction !== null) {
-    const mutation = await resolveInventoryMutation(
-      request,
-      env,
-      access.value,
-      body.value,
-      `costs.${sheetAction.kind}`,
-    );
-    if (!mutation.ok) {
-      return mutation.response;
-    }
-    const session = mutation.value.authorized.authenticated.session;
-    const nowMs = Date.now();
-    const ran = await runCostsGoogleSheetAction(
-      sheetContext(env, mutation.value, entityPlaneClient, canEditPrices),
-      sheetAction.kind === "google_sheets_pull"
-        ? {
-            kind: "google_sheets_pull",
-            origin: {
-              kind: "control_session",
-              controlSessionId: session.controlSessionId,
-            },
-            deadlineAt: nowMs + 30_000,
-          }
-        : sheetAction,
-    );
-    return ran.ok
-      ? finishInventoryOperation(request, env, mutation.value, {
-          ok: true,
-          ...ran.value,
-        })
-      : sheetsErrorResponse(ran.error);
-  }
-
   if (body.value.kind === "save_sheet") {
     let sheet;
     try {
@@ -143,7 +106,8 @@ export async function handleCosts(
     }
     return finishInventoryOperation(request, env, mutation.value, saved.value);
   }
-  // One pack price, one lot cost and the plan are operations (FND-12).
+  // One pack price, one lot cost, the plan and each step of the Google Sheet
+  // are operations (FND-12).
   return controlError("cost_sheet_invalid", 422);
 }
 
@@ -156,50 +120,6 @@ function sheetsErrorResponse(error: CostsGoogleSheetSyncError): Response {
     },
     error.status,
   );
-}
-
-/**
- * A Sheets action of the page, or null for another body. A pull gets its
- * origin from the person's session when it runs.
- */
-function parseGoogleSheetAction(
-  body: Readonly<Record<string, unknown>>,
-):
-  | Exclude<CostsGoogleSheetAction, { kind: "google_sheets_pull" }>
-  | Readonly<{ kind: "google_sheets_pull" }>
-  | null {
-  switch (body.kind) {
-    case "google_sheets_create":
-      return {
-        kind: body.kind,
-        title:
-          typeof body.title === "string" && body.title.trim().length > 0
-            ? body.title.trim().slice(0, 200)
-            : null,
-      };
-    case "google_sheets_link":
-      return {
-        kind: body.kind,
-        spreadsheet:
-          typeof body.spreadsheetIdOrUrl === "string"
-            ? body.spreadsheetIdOrUrl
-            : "",
-        pushNow: body.pushNow !== false,
-        autoPushOnSave: body.autoPushOnSave !== false,
-      };
-    case "google_sheets_push":
-    case "google_sheets_pull":
-      return { kind: body.kind };
-    case "google_sheets_settings":
-      return {
-        kind: body.kind,
-        autoPushOnSave:
-          typeof body.autoPushOnSave === "boolean" ? body.autoPushOnSave : null,
-        unlink: body.unlink === true,
-      };
-    default:
-      return null;
-  }
 }
 
 function sheetContext(

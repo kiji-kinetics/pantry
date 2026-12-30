@@ -21,7 +21,7 @@ import { network } from "../network";
 import { operate, saveShopHours, SHOP_TIME_ZONE } from "../operation-support";
 import { providerClient } from "../pi-sdk-effect-support";
 import { readOnPage, rowsOf } from "../read-journey-support";
-import { LOCATION, PlanJourney, PRODUCTION } from "../production-plan-support";
+import { LOCATION, PlanJourney } from "../production-plan-support";
 import {
   countedProduct,
   openPatisserie,
@@ -144,7 +144,7 @@ export async function openTradeShop(fixture: MemoryFixture) {
     expectedRevision: null,
   });
   expect(level.status, JSON.stringify(level.body)).toBe(200);
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   await shop.createRequests(3);
   const flour = await orderFlour(shop);
   await flour.receive("flour-part");

@@ -5,7 +5,10 @@ import {
   COLLABORATION_PONG,
   type CollaborationParticipant,
 } from "@kiji-kinetics/collaboration";
-import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-api";
+import type {
+  InventoryProductionPlanOutcome,
+  InventoryProductionRequest,
+} from "@kiji-kinetics/kitchen-control-api";
 import {
   ProductionPlanDoc,
   type ProductionPlanSelection,
@@ -15,8 +18,8 @@ import {
   parsePlanClientMessage,
   type PlanServerMessage,
 } from "@kiji-kinetics/production-plan-crdt/protocol";
-import { isRecord } from "@kiji-kinetics/std";
 import { ProductionPlanPanel } from "@kiji-kinetics/area-commerce/ui/features/commerce/production-plan";
+import type { ProductionPlanLine } from "@kiji-kinetics/area-commerce/ui/features/commerce/requests";
 import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 
@@ -198,23 +201,23 @@ class PreviewSocket extends EventTarget {
 }
 Object.defineProperty(window, "WebSocket", { value: PreviewSocket });
 
-async function acceptPreview(_path: string, body: unknown): Promise<unknown> {
+async function acceptPreview(
+  _organisationId: string,
+  _locationId: string,
+  lines: readonly ProductionPlanLine[],
+): Promise<readonly InventoryProductionPlanOutcome[]> {
   await new Promise((resolve) => setTimeout(resolve, 400));
-  const lines = isRecord(body) && Array.isArray(body.lines) ? body.lines : [];
-  return {
-    ok: true,
-    lines: lines.filter(isRecord).map((line) => {
-      const request = REQUESTS.find((item) => item.id === line.requestId);
-      return {
-        requestId: line.requestId,
-        revised:
-          request !== undefined &&
-          String(request.quantity.amount) !== line.quantity,
-        outcome: "accepted",
-        quantity: { amount: Number(line.quantity), scale: 0, unit: "each" },
-      };
-    }),
-  };
+  return lines.map((line) => {
+    const request = REQUESTS.find((item) => item.id === line.requestId);
+    return {
+      requestId: line.requestId,
+      revised:
+        request !== undefined &&
+        String(request.quantity.amount) !== line.quantity,
+      outcome: "accepted",
+      quantity: { amount: Number(line.quantity), scale: 0, unit: "each" },
+    };
+  });
 }
 
 function Preview(): React.ReactNode {
@@ -269,7 +272,7 @@ function Preview(): React.ReactNode {
             requests={REQUESTS}
             settledRequestIds={[]}
             canOperate
-            mutate={acceptPreview}
+            accept={acceptPreview}
             onAccepted={() => undefined}
           />
         </section>

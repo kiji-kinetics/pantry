@@ -158,7 +158,11 @@ it(
     if (!demo.ok) throw new Error(JSON.stringify(demo.error));
     const lotId = await receiveLot(fixture);
     expect(
-      (await commercePost(fixture, "commerce/purchasing/activate", {})).status,
+      (
+        await commercePost(fixture, "operations/purchasing.activate", {
+          input: {},
+        })
+      ).status,
     ).toBe(200);
     const created = await operate(fixture, owner, "supplier.create", {
       invoiceRegistrationNumber: null,

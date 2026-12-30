@@ -108,6 +108,21 @@ import {
   productionPlanEdit,
   productionPlanEditUndo,
 } from "@kiji-kinetics/area-kitchen/server/operations/production-plan";
+import { productionPlanAccept } from "@kiji-kinetics/area-kitchen/server/operations/production-plan-accept";
+import {
+  productionRecipeLink,
+  productionSetUp,
+  purchasingActivate,
+  purchasingReconcile,
+} from "@kiji-kinetics/area-kitchen/server/operations/kitchen-setup";
+import {
+  costsGoogleSheetAutoPushSet,
+  costsGoogleSheetLink,
+  costsGoogleSheetPull,
+  costsGoogleSheetPush,
+  costsGoogleSheetUnlink,
+} from "@kiji-kinetics/area-kitchen/server/operations/costs-google-sheet";
+import { marketIndicatorLink } from "@kiji-kinetics/area-kitchen/server/operations/market-indicators";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import {
   productionRequestAdvance,
@@ -158,6 +173,11 @@ export const AGENT_OPERATIONS = [
   purchaseRequestUpdate,
   productionPlanEdit,
   productionPlanEditUndo,
+  productionPlanAccept,
+  productionSetUp,
+  productionRecipeLink,
+  purchasingActivate,
+  purchasingReconcile,
   supplierCreate,
   supplierInvoiceRegistrationSet,
   supplyCostSave,
@@ -165,6 +185,12 @@ export const AGENT_OPERATIONS = [
   costsPlanSave,
   costsSheetEdit,
   costsSheetEditUndo,
+  costsGoogleSheetLink,
+  costsGoogleSheetUnlink,
+  costsGoogleSheetAutoPushSet,
+  costsGoogleSheetPush,
+  costsGoogleSheetPull,
+  marketIndicatorLink,
   shopDayClose,
   counterLeftoversDiscard,
   bakeRunPause,

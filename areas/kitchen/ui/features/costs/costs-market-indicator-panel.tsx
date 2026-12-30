@@ -15,9 +15,8 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
-  linkSupplyMarketIndicator,
+  setSupplyMarketIndicator,
   readJapanMarketIndicatorsCatalog,
-  unlinkSupplyMarketIndicator,
 } from "./api";
 import { COSTS_MESSAGES, COST_UNIT_NAMES } from "./costs-messages";
 
@@ -67,14 +66,12 @@ export function CostsMarketIndicatorPanel(
 
   const mutate = useMutation(
     (action: LinkAction, idempotencyKey: string, itemId: string) =>
-      action.kind === "link"
-        ? linkSupplyMarketIndicator(
-            organisationId,
-            itemId,
-            action.indicatorId,
-            idempotencyKey,
-          )
-        : unlinkSupplyMarketIndicator(organisationId, itemId, idempotencyKey),
+      setSupplyMarketIndicator(
+        organisationId,
+        itemId,
+        action.kind === "link" ? action.indicatorId : null,
+        idempotencyKey,
+      ),
     () => props.onChanged(),
   );
 

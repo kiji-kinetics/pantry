@@ -242,10 +242,13 @@ undone bake counts as nothing.
   outliers outside `0.4×..2.0×` of the rolling 90-day median, and recomputes the
   30-day deduplicated median and P25–P75 band.
 - Each Organisation links its stock items to compatible indicators in regional D1
-  (`bakery_item_market_indicator`) through
-  `GET /v1/control/organisations/:id/commerce/costs/market-indicators` and
-  `PUT|DELETE /v1/control/organisations/:id/commerce/costs/market-indicators/links/:inventoryItemId`
-  (operator or higher).
+  (`bakery_item_market_indicator`). The page reads the catalogue through
+  `GET /v1/control/organisations/:id/commerce/costs/market-indicators`. The link is the
+  operation `market_indicator.link` (FND-12, operator or higher): it takes the item and
+  the id of one entry, or null to remove the link. A link that the item has already
+  writes nothing. The answer has the link of before, and the same operation with that
+  value is its undo, so the step is level 1. The agent has it as the tool
+  `market_indicator_link`, with an id from `market_indicators_search`.
 - In `calculateBakeryCostsAndMargins`, real shop costs (`fifo_lot`, `weighted_lot`,
   `bulk_tier`, `standing_pack`, `recipe`) always win. When an active item has none and
   `useMarketIndicators` is enabled (default `true` for `JPY` shops), its linked
@@ -400,8 +403,11 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `costs_plan_save`                                                                | `commerce.supply_cost.save` | Operation | The operation `costs_plan.save`: labor, rent, the weekday units, the spoilage, the forecast  |
 | `costs_sheet_edit`                                                               | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit`: 1 to 100 draft cells of one request, each set or none      |
 | `costs_sheet_edit_undo`                                                          | `commerce.supply_cost.save` | Operation | The operation `costs_sheet.edit_undo`: takes one such call back (FND-10)                     |
-| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Receipt   | Pushes the saved model to the linked Google Sheet, as **Push to Sheet** does                 |
-| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Draft     | Pulls the edited cells of the linked Google Sheet into the draft, as **Pull to draft** does  |
+| `costs_google_sheet_push`                                                        | `commerce.supply_cost.save` | Operation | The operation `costs_google_sheet.push`: the saved model goes to the linked Google Sheet     |
+| `costs_google_sheet_pull`                                                        | `commerce.supply_cost.save` | Operation | The operation `costs_google_sheet.pull`: the edited cells of the Sheet go into the draft     |
+| `costs_google_sheet_link`, `costs_google_sheet_unlink`                           | `commerce.supply_cost.save` | Operation | A new Sheet or a Sheet that the person names, and the end of the link                        |
+| `costs_google_sheet_auto_push_set`                                               | `commerce.supply_cost.save` | Operation | The switch **Push on Save changes**                                                          |
+| `market_indicator_link`                                                          | `commerce.supply_cost.save` | Operation | The operation `market_indicator.link`: the market price of one stock item, or none           |
 | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | The `costs` page surface    | Surface   | Open a tab, filter by category or select a product on the person's screen. They save nothing |
 
 - `costs_read` gives `actuals` when the call passes `actualsWindowDays` (7 or 30). It
@@ -467,8 +473,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   (`singleton_id = 'costs-sheet'`), schema `costs_sheet_crdt.v1`, and a state of at
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
-  `changeCostsSheetDraft` (an operation and its undo), `editCostsSheetDraft` (the pull
-  of a Sheet), `settleCostsSheetDraft` and `costsSheetChanged`.
+  `changeCostsSheetDraft` (an operation and its undo, also the pull of a Sheet),
+  `settleCostsSheetDraft` and `costsSheetChanged`.
 - `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
 - `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
@@ -517,8 +523,9 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
 - **Google Sheets sync.** An Organisation with an active `google_drive` (`drive.file`)
   connection can create a live 7-tab Google Sheet (`Income_Statement`, `Assumptions`,
   `Menu`, `Weekly`, `Supplies`, `BOM`, `Forecast_12w`) or link an existing Sheet from the
-  **Sheets** popover (`POST` kinds `google_sheets_create`, `google_sheets_link`,
-  `google_sheets_push`, `google_sheets_pull`, `google_sheets_settings`; operator).
+  **Sheets** popover. Each step of the popover is an operation of an operator (FND-12,
+  `areas/kitchen/server/operations/costs-google-sheet.ts`): `costs_google_sheet.link`,
+  `.unlink`, `.auto_push_set`, `.push` and `.pull`.
   `Income_Statement` opens first with a traditional vertical P&L (Gross Sales,
   Consumption Tax, Net Revenue, COGS split by ingredients, packaging and spoilage,
   Gross Profit, OpEx split by payment fees, base payroll, peak extra shifts and rent,
@@ -529,8 +536,29 @@ The control routes are under `/v1/control/organisations/:id/commerce/costs`
   in `OrganisationDO` Actor SQLite (`costs_google_sheet_link`, one row). `GET` adds
   `googleSheet`: whether Drive is connected, its account name and the link.
 - With `drive.file`, Pantry reaches only a Sheet that it created or that the person
-  opened with Pantry. A link to another Sheet gets 404 from Google, and the route gives
-  502 `google_sheets_api_failed`.
+  opened with Pantry. A link to another Sheet gets 404 from Google, and the operation
+  refuses with `google_sheet_no_access`. Each other refusal of Google is
+  `google_sheet_refused`: the link keeps the reason in `lastSyncError`, and the popover
+  shows it.
+- **The operations of the Sheet.** The shop has one linked Sheet.
+
+  | Operation                          | Level | What it does                                                                                   |
+  | ---------------------------------- | ----: | ---------------------------------------------------------------------------------------------- |
+  | `costs_google_sheet.link`          |     2 | `spreadsheet` null makes a new Sheet. A text is the address or the id of a Sheet of the person |
+  | `costs_google_sheet.unlink`        |     2 | Removes the link. The Sheet stays in Google Drive                                              |
+  | `costs_google_sheet.auto_push_set` |     1 | The switch. The answer has the setting of before, and the same operation is its undo           |
+  | `costs_google_sheet.push`          |     2 | Replaces what the tabs of the Sheet hold with the saved model                                  |
+  | `costs_google_sheet.pull`          |     1 | Sets the changed cells in the draft as one change. `costs_sheet.edit_undo` takes the pull back |
+
+  A link while a Sheet is linked is refused (`google_sheet_linked`), so a second run of a
+  call makes no second Sheet. The same Sheet again changes nothing. An answer holds the
+  id of the Sheet, counts and times: no token, no address and no text of the Sheet. The
+  card of a link shows the address that the person gave, and each other card names the
+  Sheet by its title, in a value. A push and a link wait for the person who asked,
+  because the costs of the shop go into a document and a push replaces its tabs. A pull
+  writes a draft that each member reads: in a private chat the person who asked allows
+  one card, and the server then makes the pull.
+
 - A pull takes only valid cell entries (the table above): numbers, units, curve and terms
   names, `default` and blank overrides. It counts each other value and each row of an
   unknown product or supply as `skippedCount`, and puts no free text of the Sheet into
@@ -566,8 +594,8 @@ saved rows.
 | Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher                       |
 | Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, which the person who asked confirms, with the rules of KIT-03 |
 | Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                                          |
-| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push`, `costs_google_sheet_pull`                         |
-| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | No; a person chooses the destination                                         |
+| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push` (a card), `costs_google_sheet_pull`                |
+| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | The operations; a link and an unlink wait for the person who asked           |
 | Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                                            |
 
 | Limit                    | Value                                    | Constant                                              |

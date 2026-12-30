@@ -19,7 +19,7 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
-import { PRODUCTION, PlanJourney } from "./production-plan-support";
+import { PlanJourney } from "./production-plan-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -67,7 +67,7 @@ async function listEntryPermissionJourney({
     createdAt: new Date().toISOString(),
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   const [requestId] = await shop.createRequests(1);
   if (requestId === undefined) throw new Error("Request missing");
 

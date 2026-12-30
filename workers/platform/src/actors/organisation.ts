@@ -79,7 +79,6 @@ import {
   CostsSheetRooms,
   type CostsGoogleSheetLinkRecord,
   type CostsSheetChange,
-  type CostsSheetEdit,
   type CostsSheetSettleInput,
 } from "@kiji-kinetics/area-kitchen/server/actors/costs-sheet-draft";
 import { cafeCollaborationRooms } from "@kiji-kinetics/area-cafe/server/actors/cafe-collaboration-rooms";
@@ -1487,12 +1486,6 @@ export class OrganisationDO
     );
   }
 
-  async editCostsSheetDraft(input: CostsSheetEdit) {
-    return this.#roomCommand(input.organisationId, (scope) =>
-      this.#costsSheets.edit(input, scope),
-    );
-  }
-
   /** A change of the shared costs sheet by an operation, or its undo. */
   async changeCostsSheetDraft(
     input: CostsSheetChange & Readonly<{ organisationId: OrganisationId }>,
@@ -1671,7 +1664,7 @@ export class OrganisationDO
       locationId: string;
       requestIds: readonly string[];
       userId: UserId;
-      controlSessionId: ControlSessionId;
+      through: "page" | "voice" | "agent";
     }>,
   ) {
     return this.#roomCommand(input.organisationId, (scope) =>
@@ -1680,7 +1673,7 @@ export class OrganisationDO
         input.organisationId,
         input.locationId,
         input.requestIds,
-        { userId: input.userId, controlSessionId: input.controlSessionId },
+        { userId: input.userId, through: input.through },
       ),
     );
   }

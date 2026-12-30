@@ -8,7 +8,7 @@ import {
   type InventoryProductionContext,
   type InventoryProductionRequest,
 } from "@kiji-kinetics/kitchen-control-api";
-import { isNormalizedText, isPositiveInteger } from "@kiji-kinetics/std";
+import { isNormalizedText } from "@kiji-kinetics/std";
 import {
   parseCommerceGraphQuery,
   parseProductionRequestFields,
@@ -35,19 +35,12 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
+/**
+ * The set-up of the list and the recipe of a product are operations
+ * (`operations/kitchen-setup.ts`).
+ */
 type ProductionAction =
-  | Readonly<{ kind: "setup" }>
-  | InventoryProductionCreation
-  | InventoryProductionTransition
-  | Readonly<{
-      kind: "link_recipe";
-      merchantRevision: number;
-      positionId: string;
-      positionRevision: number;
-      recipeId: string;
-      recipeRevision: number;
-      requestedAt: string;
-    }>;
+  InventoryProductionCreation | InventoryProductionTransition;
 
 type DemandResult =
   | Readonly<{
@@ -149,12 +142,6 @@ export async function handleInventoryProduction(
   } catch {
     return controlError("production_request_invalid", 422);
   }
-  if (
-    action.kind === "setup" &&
-    access.value.authorized.membership.role !== "owner" &&
-    access.value.authorized.membership.role !== "admin"
-  )
-    return controlError("forbidden", 403);
   const mutation = await resolveInventoryMutation(
     request,
     env,
@@ -163,38 +150,6 @@ export async function handleInventoryProduction(
     `inventory.production.${action.kind}`,
   );
   if (!mutation.ok) return mutation.response;
-  if (action.kind === "setup") {
-    const result = await plane.publishProductionDemandPreset({
-      organisationId: mutation.value.authorized.organisationId,
-      merchantId: mutation.value.binding.merchantId,
-    });
-    if (!result.ok) return controlError("commerce_unavailable", 503);
-    if (
-      result.value.organisationId !==
-        mutation.value.authorized.organisationId ||
-      result.value.merchantId !== mutation.value.binding.merchantId
-    )
-      return controlError("commerce_scope_mismatch", 502);
-    return finishInventoryOperation(request, env, mutation.value, {
-      ok: true,
-      publication: result.value,
-    });
-  }
-  if (action.kind === "link_recipe") {
-    const snapshot = await access.value.client.readStockSnapshot(
-      access.value.binding.merchantId,
-    );
-    if (!snapshot.ok) return controlError("commerce_unavailable", 503);
-    if (snapshot.value.commerce.merchantId !== access.value.binding.merchantId)
-      return controlError("commerce_scope_mismatch", 502);
-    return linkProductionRecipe(
-      request,
-      env,
-      mutation.value,
-      action,
-      snapshot.value,
-    );
-  }
   let command;
   try {
     command = productionCommand(action, mutation.value);
@@ -217,34 +172,14 @@ export async function handleInventoryProduction(
 function parseProductionAction(
   body: Readonly<Record<string, unknown>>,
 ): ProductionAction {
-  if (body.kind === "setup") return { kind: "setup" };
   if (body.kind === "create") return parseInventoryProductionCreation(body);
   if (body.kind === "accept" || body.kind === "schedule")
     return parseInventoryProductionTransition(body);
-  const requestedAt = requiredText(body.requestedAt);
-  if (!Number.isFinite(Date.parse(requestedAt)))
-    throw new Error("Requested time invalid");
-  if (!isPositiveInteger(body.merchantRevision))
-    throw new Error("Revision missing");
-  if (
-    body.kind === "link_recipe" &&
-    isPositiveInteger(body.positionRevision) &&
-    isPositiveInteger(body.recipeRevision)
-  )
-    return {
-      kind: "link_recipe",
-      merchantRevision: body.merchantRevision,
-      positionId: requiredText(body.positionId),
-      positionRevision: body.positionRevision,
-      recipeId: requiredText(body.recipeId),
-      recipeRevision: body.recipeRevision,
-      requestedAt,
-    };
   throw new Error("Production action invalid");
 }
 
 function productionCommand(
-  action: Exclude<ProductionAction, { kind: "setup" | "link_recipe" }>,
+  action: ProductionAction,
   mutation: InventoryControlMutation,
 ) {
   const shared = {
@@ -546,7 +481,7 @@ function requestFromEntry(
     batches,
   };
 }
-export function productionClient(
+function productionClient(
   env: Env,
   organisationId: string,
 ): CommerceEntityPlaneClient | null {
@@ -596,67 +531,4 @@ function usableIdentity(
   usable: CommerceStockSnapshot["usable"][number],
 ): boolean {
   return usable.positionId === id;
-}
-
-async function linkProductionRecipe(
-  request: Request,
-  env: Env,
-  mutation: InventoryControlMutation,
-  action: Variant<ProductionAction, "link_recipe">,
-  snapshot: CommerceStockSnapshot,
-): Promise<Response> {
-  const details = productionContext(snapshot, action.positionId, {
-    kind: "inactive",
-  });
-  if (
-    details === null ||
-    details.inventoryPositionRevision !== action.positionRevision
-  )
-    return controlError("stale_resource_revision", 409);
-  const source = snapshot.foodService.resources.recipeRevisions.find(
-    sourceRecipeIdentity.bind(null, action.recipeId, action.recipeRevision),
-  );
-  const item = snapshot.commerce.resources.inventoryItems.find(
-    itemIdentity.bind(null, details.inventoryItemId),
-  );
-  if (
-    source === undefined ||
-    item === undefined ||
-    source.lifecycle.state !== "active" ||
-    source.output.kind !== "stocked" ||
-    source.output.yieldQuantity.unit !== item.baseUnit
-  )
-    return controlError("production_request_invalid", 422);
-  const result = await mutation.client.createRecipeRevision({
-    merchantId: mutation.binding.merchantId,
-    expectedMerchantRevision: action.merchantRevision,
-    idempotencyKey: mutation.boundary.idempotencyKey,
-    recipeRevision: {
-      recipeId: `recipe_link_${mutation.boundary.idempotencyKey}`,
-      name: `${source.name} · ${item.name}`,
-      inputs: source.inputs,
-      output: {
-        kind: "stocked",
-        inventoryItemId: item.id,
-        yieldQuantity: source.output.yieldQuantity,
-      },
-    },
-  });
-  if (!result.ok) return controlError("commerce_unavailable", 503);
-  if (result.value.outcome === "rejected")
-    return controlJson(
-      { ok: false, error: result.value.error.code, result: result.value },
-      409,
-    );
-  return finishInventoryOperation(request, env, mutation, {
-    ok: true,
-    result: result.value,
-  });
-}
-function sourceRecipeIdentity(
-  id: string,
-  revision: number,
-  recipe: CommerceStockSnapshot["foodService"]["resources"]["recipeRevisions"][number],
-): boolean {
-  return String(recipe.recipeId) === id && recipe.revision === revision;
 }

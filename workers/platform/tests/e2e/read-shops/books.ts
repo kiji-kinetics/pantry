@@ -9,7 +9,6 @@ import {
   photo,
 } from "../books-support";
 import { readPortalCosts, saveCost } from "../costs-support";
-import { controlBase, send } from "../device-fleet-support";
 import { type Member, type MemoryFixture } from "../memory-support";
 import { operate } from "../operation-support";
 
@@ -66,14 +65,7 @@ async function openSuppliers(
       before.lots?.some(({ inventoryItemId }) => inventoryItemId === id),
   );
   if (ingredient === undefined) throw new Error("No ingredient has a lot");
-  done(
-    await send(
-      `${controlBase(owner.organisationId)}/commerce/purchasing/activate`,
-      owner.session,
-      "POST",
-      {},
-    ),
-  );
+  done(await operate(owner, owner, "purchasing.activate", {}));
   // The name gives each supplier its id: MILL and DAIRY.
   for (const displayName of ["Takanashi Mill", "Corner Dairy"])
     done(

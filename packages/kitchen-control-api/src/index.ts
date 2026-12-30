@@ -103,7 +103,6 @@ export {
   filterMarketIndicators,
   isMarketIndicatorUnitCompatible,
   parseMarketIndicatorCatalogResponse,
-  parseMarketIndicatorLinkWrite,
   parseMarketPriceBatch,
   suggestMarketIndicatorsForItem,
   toMarketIndicatorQuote,

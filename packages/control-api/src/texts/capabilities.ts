@@ -98,8 +98,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "スタッフが「レシピ」のページで行うように、レシピを追加するか、新しいバージョンを保存します。以前の製造は、そのときのバージョンのままです。このページでこの操作ができる人だけが使えます。",
   "Save supplier pack prices and cost plan":
     "仕入れ先のパック価格と原価の計画を保存する",
-  "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
-    "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。保存したモデルを、人がそのページでリンクした Google スプレッドシートに送り、スプレッドシートでの編集を下書きに取り込みます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Link or unlink the Google Sheet of that page, push the saved model to it, and pull the Sheet's edits into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
+    "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。そのページの Google スプレッドシートをリンクまたはリンク解除し、保存したモデルをそこに送り、スプレッドシートでの編集を下書きに取り込みます。在庫品目の市場価格も選びます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
   "Add suppliers": "仕入れ先を追加する",
   "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
     "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加するか、仕入れ先の適格請求書発行事業者登録番号（T番号）を設定します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
@@ -107,8 +107,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.":
     "スタッフが「在庫」のページで行うように、入荷、数えた数量、廃棄・破損・修正による在庫の変更を記録します。依頼した人が、変更ごとにカードで確認します。お金は動きません。このページでこの操作ができる人だけが使えます。",
   "Request production and record purchases": "製造を依頼し、発注を記録する",
-  "Ask the kitchen to make a product, accept or schedule such a request, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.":
-    "スタッフが「製造依頼」と「仕入れ」のページで行うように、商品の製造をキッチンに依頼し、その依頼を受け付けるか予定に入れ、仕入れ先に発注したことを記録します。依頼した人が、変更ごとにカードで確認します。仕入れ先に注文は送らず、お金も動きません。このページでこの操作ができる人だけが使えます。",
+  "Ask the kitchen to make a product, accept or schedule such a request, accept the production plan, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. Turn production requests and purchasing on, and bring the purchase list up to date. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.":
+    "スタッフが「製造依頼」と「仕入れ」のページで行うように、商品の製造をキッチンに依頼し、その依頼を受け付けるか予定に入れ、製造計画を受け付け、仕入れ先に発注したことを記録します。製造依頼と仕入れを有効にし、発注リストを最新にします。依頼した人が、変更ごとにカードで確認します。仕入れ先に注文は送らず、お金も動きません。このページでこの操作ができる人だけが使えます。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。",

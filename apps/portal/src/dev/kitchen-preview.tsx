@@ -151,7 +151,6 @@ function pageContent(name: PreviewPage): React.ReactNode {
           organisationId={ORGANISATION}
           canManage
           canOperate
-          mutate={notInPreview}
           productsHref="/products"
         />
       );

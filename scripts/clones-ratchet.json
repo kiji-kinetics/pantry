@@ -1,5 +1,5 @@
 {
-  "total": {"copies":479,"lines":7761},
+  "total": {"copies":478,"lines":7731},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -38,7 +38,6 @@
     "areas/commerce/server/data/commerce-capability-activation.ts = areas/commerce/server/data/commerce-capability-activation.ts": {"copies":2,"lines":33},
     "areas/commerce/server/entity-plane/authority.ts = services/commerce/src/entity-plane/relationships.ts": {"copies":1,"lines":14},
     "areas/commerce/server/entity-plane/commerce-source.ts = areas/commerce/server/entity-plane/commerce-source.ts": {"copies":1,"lines":22},
-    "areas/commerce/server/entity-plane/execution.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":23},
     "areas/commerce/server/entity-plane/execution.ts = foundation/authority/credential-vault/provider-action-resolution.ts": {"copies":1,"lines":12},
     "areas/commerce/server/entity-plane/list-entry-mutations.ts = areas/commerce/server/entity-plane/saved-view-mutations.ts": {"copies":1,"lines":12},
     "areas/commerce/server/entity-plane/proposals.ts = areas/commerce/server/entity-plane/proposals.ts": {"copies":1,"lines":8},
@@ -89,7 +88,6 @@
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":21},
     "areas/kitchen/server/bakery/sample.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":15},
     "areas/kitchen/server/bakery/saved-runs.ts = areas/kitchen/server/bakery/saved-runs.ts": {"copies":1,"lines":12},
-    "areas/kitchen/server/control/routes/purchasing.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":13},
     "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":1,"lines":12},
     "areas/kitchen/ui/features/costs/route.tsx = areas/kitchen/ui/features/costs/route.tsx": {"copies":4,"lines":28},
     "areas/kitchen/ui/features/production-run/financier-bake/financier-bake-physics-view.tsx = areas/kitchen/ui/features/production-run/financier-pack/financier-pack-physics-view.tsx": {"copies":1,"lines":13},

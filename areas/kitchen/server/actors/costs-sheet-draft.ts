@@ -88,7 +88,7 @@ export type CostsSheetDraftRead = Readonly<{
  * Who changes the shared sheet: a person on the Costs & margins page, or the
  * agent of a chat turn, whose label the room shows on the first changed cell.
  */
-export type CostsSheetChangeOrigin =
+type CostsSheetChangeOrigin =
   | Readonly<{ kind: "control_session"; controlSessionId: ControlSessionId }>
   | Readonly<{
       kind: "session_turn";
@@ -96,15 +96,6 @@ export type CostsSheetChangeOrigin =
       agent: CollaborationAgent;
       operationId: string;
     }>;
-
-/** An edit of draft cells: an agent's edit, or a pull from a linked Google Sheet. */
-export type CostsSheetEdit = Readonly<{
-  organisationId: OrganisationId;
-  changes: readonly CostsSheetCellChange[];
-  userId: UserId;
-  deadlineAt: number;
-  origin: CostsSheetChangeOrigin;
-}>;
 
 /**
  * A change of draft cells by an operation (FND-12): the cells of one request,
@@ -264,55 +255,6 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
       );
     }
     return this.snapshot();
-  }
-
-  async edit(
-    input: CostsSheetEdit,
-    scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      CostsSheetDraftRead,
-      Readonly<{
-        code:
-          | CostsSheetFailureCode
-          | "organisation_placement_conflict"
-          | "access_revoked"
-          | "room_full"
-          | "stored_access_ended";
-      }>
-    >
-  > {
-    if (input.changes.length === 0) {
-      return this.read();
-    }
-    const created = this.#storage.transactionSync(
-      initializeCostsSheet.bind(null, this.#storage.sql, input.userId, false),
-    );
-    if (!created.ok) {
-      return created;
-    }
-    const edited = await this.room(input.organisationId).mutate(
-      {
-        scope,
-        origin: mutationOrigin(input.origin),
-        userId: input.userId,
-        deadlineAt: input.deadlineAt,
-      },
-      applySheetCellChanges.bind(
-        null,
-        this.#storage.sql,
-        input.changes,
-        input.userId,
-      ),
-      await agentLabel(
-        input.origin,
-        input.changes.map((change) => change.cellKey),
-      ),
-    );
-    if (!edited.ok) {
-      return edited;
-    }
-    return this.read();
   }
 
   /**
@@ -749,37 +691,6 @@ function compactSheet(sql: SqlStorage, userId: UserId): SheetResult<null> {
     }
   } finally {
     stored.value.document.destroy();
-  }
-}
-
-function applySheetCellChanges(
-  sql: SqlStorage,
-  changes: readonly CostsSheetCellChange[],
-  userId: UserId,
-): Result<
-  Readonly<{ value: null; update: CostsSheetUpdate | null }>,
-  Readonly<{ code: CostsSheetFailureCode }>
-> {
-  const stored = readSheet(sql);
-  if (!stored.ok) {
-    return stored;
-  }
-  const document = stored.value.document;
-  try {
-    const applied = document.setCells(changes);
-    if (!applied.ok) {
-      return applied;
-    }
-    if (applied.value !== null) {
-      const state = document.state();
-      if (!state.ok) {
-        return state;
-      }
-      persistSheet(sql, state.value.encode(), userId);
-    }
-    return { ok: true, value: { value: null, update: applied.value } };
-  } finally {
-    document.destroy();
   }
 }
 

@@ -31,6 +31,7 @@ import {
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { readPortalCosts, saveCost } from "./costs-support";
 import { installMemoryFixture } from "./memory-support";
+import { operate } from "./operation-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -287,54 +288,57 @@ it(
     expect(beforeButterUsage?.costSource).toBe("unpriced");
     expect(beforeCalc.summary.indicatorSupplyCostCount).toBe(0);
 
-    // 6. Unit mismatch and unknown indicator rejections + viewer link refusal.
-    const viewerLink = await exports.default.fetch(
-      `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
-      {
-        method: "PUT",
-        headers: commerceHeaders(viewer.session),
-        body: JSON.stringify({
-          indicatorId: "jp.dairy.butter_unsalted_hokkaido",
-        }),
-      },
-    );
-    expect(viewerLink.status).toBe(404);
-
-    const wrongUnitLink = await exports.default.fetch(
-      `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
-      {
-        method: "PUT",
-        headers: commerceHeaders(reviewer.session),
-        body: JSON.stringify({ indicatorId: "jp.dairy.whole_milk" }),
-      },
-    );
+    // 6. The link is the operation `market_indicator.link` (FND-12). A
+    //    viewer, a unit that does not fit and an entry that the catalogue
+    //    does not have are refused, and nothing is written.
+    const shop = { organisationId: author.organisationId };
+    const BUTTER = "jp.dairy.butter_unsalted_hokkaido";
+    const link = (
+      person: typeof author,
+      indicatorId: string | null,
+      inventoryItemId = butterItemId,
+    ) =>
+      operate(shop, person, "market_indicator.link", {
+        inventoryItemId,
+        indicatorId,
+      });
+    expect((await link(viewer, BUTTER)).status).toBe(404);
+    const wrongUnitLink = await link(reviewer, "jp.dairy.whole_milk");
     expect(wrongUnitLink.status).toBe(422);
-    expect(
-      ((await wrongUnitLink.json()) as Record<string, unknown>).error,
-    ).toBe("market_indicator_unit_mismatch");
-
-    const missingIndicatorLink = await exports.default.fetch(
-      `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
-      {
-        method: "PUT",
-        headers: commerceHeaders(reviewer.session),
-        body: JSON.stringify({ indicatorId: "jp.does.not.exist" }),
-      },
-    );
+    expect(wrongUnitLink.body).toMatchObject({
+      error: "market_indicator_unit_mismatch",
+    });
+    const missingIndicatorLink = await link(reviewer, "jp.does.not.exist");
     expect(missingIndicatorLink.status).toBe(404);
+    expect(missingIndicatorLink.body).toMatchObject({
+      error: "market_indicator_not_found",
+    });
+    expect(
+      (await link(reviewer, BUTTER, "inventory_item_that_is_not_there")).body,
+    ).toMatchObject({ error: "market_item_not_found" });
 
-    // 7. Operator links butter to jp.dairy.butter_unsalted_hokkaido (D2: operator+).
-    const linkRes = await exports.default.fetch(
-      `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
-      {
-        method: "PUT",
-        headers: commerceHeaders(reviewer.session),
-        body: JSON.stringify({
-          indicatorId: "jp.dairy.butter_unsalted_hokkaido",
-        }),
-      },
+    // 7. An operator links butter to the catalogue entry (D2: operator+).
+    //    The answer has the link of before, which the undo gives back. The
+    //    same link again writes nothing.
+    const linkRes = await link(reviewer, BUTTER);
+    expect(linkRes.status, JSON.stringify(linkRes.body)).toBe(200);
+    expect(linkRes.body).toMatchObject({
+      outcome: { indicatorId: BUTTER, before: null },
+    });
+    const linkedAt = await linkRow(author.organisationId, butterItemId);
+    expect((await link(reviewer, BUTTER)).body).toMatchObject({
+      outcome: { indicatorId: BUTTER, before: BUTTER },
+    });
+    expect(await linkRow(author.organisationId, butterItemId)).toEqual(
+      linkedAt,
     );
-    expect(linkRes.status, await linkRes.clone().text()).toBe(200);
+    // The undo is the same operation with the link of before, and the undo
+    // of that undo is the link again.
+    expect((await link(reviewer, null)).body).toMatchObject({
+      outcome: { indicatorId: null, before: BUTTER },
+    });
+    expect(await linkRow(author.organisationId, butterItemId)).toBeNull();
+    expect((await link(reviewer, BUTTER)).status).toBe(200);
 
     // 8. Re-read Costs & margins overview -> market_indicator fallback active.
     const linkedOverview = await readPortalCosts(author, paths.organisation);
@@ -549,13 +553,7 @@ it(
     expect(afterRealCalc.summary.indicatorSupplyCostCount).toBe(0);
 
     // 11. Unlink removes tenant row while leaving Global DB intact.
-    const unlinkRes = await exports.default.fetch(
-      `https://localhost${paths.organisation}/commerce/costs/market-indicators/links/${encodeURIComponent(butterItemId)}`,
-      {
-        method: "DELETE",
-        headers: commerceHeaders(reviewer.session),
-      },
-    );
+    const unlinkRes = await link(reviewer, null);
     expect(unlinkRes.status).toBe(200);
 
     const scope = await requireOrganisationExecutionScope(
@@ -589,3 +587,17 @@ it(
     };
   },
 );
+
+/** The stored link of one stock item, or null. */
+async function linkRow(
+  organisationId: Parameters<typeof requireOrganisationExecutionScope>[1],
+  inventoryItemId: string,
+): Promise<unknown> {
+  const scope = await requireOrganisationExecutionScope(env, organisationId);
+  return scope.database
+    .prepare(
+      "SELECT indicator_id, updated_at FROM bakery_item_market_indicator WHERE organisation_id = ? AND inventory_item_id = ?",
+    )
+    .bind(organisationId, inventoryItemId)
+    .first();
+}

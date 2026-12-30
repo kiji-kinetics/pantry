@@ -59,7 +59,7 @@ async function appAccessJourney({ task }: TestContext): Promise<void> {
 
   // 1. No installation exists before Pantry's first command.
   expect(await pantryInstallation(merchantId, organisationId)).toBeNull();
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   const [firstRequest] = await shop.createRequests(1);
   expect(firstRequest).toBeDefined();
   const installed = await pantryInstallation(merchantId, organisationId);

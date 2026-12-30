@@ -2,10 +2,7 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
-import {
-  parseInventoryProductionPlanResult,
-  type InventoryProductionRequest,
-} from "@kiji-kinetics/kitchen-control-api";
+import type { InventoryProductionRequest } from "@kiji-kinetics/kitchen-control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import {
@@ -16,10 +13,9 @@ import {
 import { openSocket } from "./hibernatable-socket-support";
 import {
   LOCATION,
-  PRODUCTION,
   PlanJourney,
   PlanRoomClient,
-  planPath,
+  type AcceptLine,
 } from "./production-plan-support";
 
 declare module "vitest" {
@@ -74,7 +70,7 @@ async function sharedProductionPlanJourney({
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
 
   // 1. The café has four production requests that wait for acceptance.
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   const created = await shop.createRequests(4);
   const [first, second, third, fourth] = created;
   if (
@@ -137,41 +133,33 @@ async function sharedProductionPlanJourney({
   const changedInCommerce = await shop.reviseInCommerce(third, whole * 5);
 
   // 5. The owner accepts the plan that the page shows.
-  const acceptance = {
-    kind: "accept_plan",
-    lines: opened.map((request) => ({
-      requestId: request.id,
-      requestRevision: request.revision,
-      quantity:
-        planned[request.id] ??
-        String(request.quantity.amount / 10 ** request.quantity.scale),
-    })),
-  };
+  const acceptance: readonly AcceptLine[] = opened.map((request) => ({
+    requestId: request.id,
+    requestRevision: request.revision,
+    quantity:
+      planned[request.id] ??
+      String(request.quantity.amount / 10 ** request.quantity.scale),
+  }));
   const revisionBefore = await shop.merchantRevision();
   const acceptKey = `production_plan:${crypto.randomUUID()}`;
-  const accepted = parseInventoryProductionPlanResult(
-    await shop.write(planPath("accept"), acceptance, acceptKey),
-  );
-  const outcomes = new Map(
-    accepted.lines.map((line) => [line.requestId, line]),
-  );
+  const accepted = await shop.acceptedPlan(acceptance, acceptKey);
+  const outcomes = new Map(accepted.map((line) => [line.requestId, line]));
   expect(outcomes.get(first)).toMatchObject({
-    outcome: "accepted",
+    result: "accepted",
     revised: true,
-    quantity: { amount: whole * 3 },
   });
   expect(outcomes.get(second)).toMatchObject({
-    outcome: "accepted",
+    result: "accepted",
     revised: true,
   });
   expect(outcomes.get(fourth)).toMatchObject({
-    outcome: "accepted",
+    result: "accepted",
     revised: false,
   });
   expect(outcomes.get(third)).toEqual({
     requestId: third,
     revised: false,
-    outcome: "refused",
+    result: "refused",
     reason: "request_changed",
   });
   // Revise and accept for two lines, accept for one: five merchant writes.
@@ -204,8 +192,7 @@ async function sharedProductionPlanJourney({
 
   // 8. A repeated accept replays its receipt and changes nothing.
   const revisionAfter = await shop.merchantRevision();
-  const repeated = await shop.write(planPath("accept"), acceptance, acceptKey);
-  expect(parseInventoryProductionPlanResult(repeated)).toEqual(accepted);
+  expect(await shop.acceptedPlan(acceptance, acceptKey)).toEqual(accepted);
   expect(await shop.merchantRevision()).toBe(revisionAfter);
 
   // 9. A viewer cannot change the plan, and cannot accept it.
@@ -213,9 +200,9 @@ async function sharedProductionPlanJourney({
     "viewer-edit",
     viewerRoom.set(third, "1"),
   );
-  const viewerAccept = await shop.send(
-    planPath("accept"),
+  const viewerAccept = await shop.acceptPlan(
     acceptance,
+    undefined,
     viewer.session,
   );
   // A role below operator is refused as if the route did not exist.

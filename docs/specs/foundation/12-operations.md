@@ -177,6 +177,17 @@ stock, purchases to order, device faults and failed connections.
 | `production_plan.edit_undo`         | `commerce.production_plan.edit`     | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `costs_sheet.edit`                  | `commerce.supply_cost.save`         | Operator    |     1 | `costs_sheet.edit_undo`             | `value` | The agent (KIT-04)                  |
 | `costs_sheet.edit_undo`             | `commerce.supply_cost.save`         | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
+| `production.set_up`                 | `commerce.stock_request.change`     | Admin       |     2 | Final                               | `value` | Production requests (COM-03)        |
+| `production_recipe.link`            | `commerce.recipe.save`              | Operator    |     2 | Final                               | `key`   | Stock: Link a recipe (COM-03)       |
+| `production_plan.accept`            | `commerce.stock_request.change`     | Operator    |     2 | Final                               | `key`   | Production requests: Accept plan    |
+| `purchasing.activate`               | `commerce.stock_request.change`     | Admin       |     2 | Final                               | `value` | Suppliers: Activate purchasing      |
+| `purchasing.reconcile`              | `commerce.stock_request.change`     | Operator    |     2 | Final                               | `value` | Purchasing: Check stock (COM-05)    |
+| `costs_google_sheet.link`           | `commerce.supply_cost.save`         | Operator    |     2 | Final                               | `value` | Costs: Sheets popover (KIT-04)      |
+| `costs_google_sheet.unlink`         | `commerce.supply_cost.save`         | Operator    |     2 | Final                               | `value` | Costs: Sheets popover (KIT-04)      |
+| `costs_google_sheet.auto_push_set`  | `commerce.supply_cost.save`         | Operator    |     1 | Itself, with the setting before     | `value` | Costs: Sheets popover (KIT-04)      |
+| `costs_google_sheet.push`           | `commerce.supply_cost.save`         | Operator    |     2 | Final                               | `value` | Costs: Push to Sheet (KIT-04)       |
+| `costs_google_sheet.pull`           | `commerce.supply_cost.save`         | Operator    |     1 | `costs_sheet.edit_undo`             | `value` | Costs: Pull to draft (KIT-04)       |
+| `market_indicator.link`             | `commerce.supply_cost.save`         | Operator    |     1 | Itself, with the link before        | `value` | Costs: the market price (KIT-04)    |
 | `email_draft.edit`                  | `marketing.email_draft.edit`        | Operator    |     1 | `email_draft.edit_undo`             | `value` | The agent (INB-01)                  |
 | `email_draft.edit_undo`             | `marketing.email_draft.edit`        | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `shop_day.close`                    | `cafe.shop_day.close`               | Operator    |     2 | Final                               | `key`   | Bakes: Close the day (KIT-05)       |
@@ -269,6 +280,22 @@ change a draft through the socket of its room: those changes are not operations.
 of a change goes into a draft that each member reads, so in a private chat the person who
 asked allows one card, and the server then makes the change. An undo holds no text and
 asks nobody.
+
+An outcome can have one result for each part of a call. `production_plan.accept` takes
+a list of requests, and one of them can fail while the others pass: its outcome has a
+line for each request, with `accepted`, `refused` and its reason, or `not_reached`. The
+sentence gives the count of each. The call is `unavailable` only when nothing was sent.
+The id of each command comes from the key of the call, and a part that is done already
+counts as done, so a second run does no part two times.
+
+A step that turns a list of the shop on (`production.set_up`, `purchasing.activate`) has
+no step that turns it off, so it is level 2 and an admin asks for it. The steps of the
+Google Sheet of Costs & margins use the Google Drive that the shop connected, which the
+exit check counts as a tool of the Organisation. A link and a push are level 2: the costs
+of the shop go into a document, and a push replaces what its tabs hold. A pull is a
+change of the shared draft, so it is level 1 with the undo of that draft. The switch of
+the automatic push and the market price of a stock item are level 1: the answer has the
+value of before, and the same operation with that value takes the step back.
 
 A new name, a new description and a new address are text of a person. The answer of an
 operation holds no such text, so `product.edit` and `shop_location.set` have no undo that

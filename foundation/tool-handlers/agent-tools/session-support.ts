@@ -175,17 +175,9 @@ type StaffPageEffect = Readonly<{
 }>;
 
 /** What a step did: it changed something, or it refused and changed nothing. */
-export type StaffPageOutcome =
+type StaffPageOutcome =
   | Readonly<{ kind: "done"; changed: StaffPageChange }>
   | Readonly<{ kind: "refused"; message: string }>;
-
-export function stepDone(changed: StaffPageChange): StaffPageOutcome {
-  return { kind: "done", changed };
-}
-
-export function stepRefused(message: string): StaffPageOutcome {
-  return { kind: "refused", message };
-}
 
 function staffPageReceipt(
   receiptId: string,

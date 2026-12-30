@@ -276,19 +276,9 @@ function parseInvalidRequest(value: unknown): { id: string; message: string } {
 }
 
 /**
- * Plan 40D: "Accept plan" for one location. Each line is a request that the
- * person saw as `requested`, at the revision and with the planned quantity
- * that the page showed.
+ * Plan 40D: the result of one line of "Accept plan", as the Production
+ * requests page shows it. The operation `production_plan.accept` gives it.
  */
-export type InventoryProductionPlanLine = Readonly<{
-  requestId: string;
-  requestRevision: number;
-  quantity: string;
-}>;
-export type InventoryProductionPlanAcceptance = Readonly<{
-  kind: "accept_plan";
-  lines: readonly InventoryProductionPlanLine[];
-}>;
 type InventoryProductionPlanRefusal =
   "request_missing" | "request_changed" | "quantity_invalid";
 export type InventoryProductionPlanOutcome = Readonly<{
@@ -301,79 +291,5 @@ export type InventoryProductionPlanOutcome = Readonly<{
     | Readonly<{ outcome: "refused"; reason: InventoryProductionPlanRefusal }>
     | Readonly<{ outcome: "unavailable" }>
   );
-type InventoryProductionPlanResult = Readonly<{
-  ok: true;
-  lines: readonly InventoryProductionPlanOutcome[];
-}>;
 
 export const PRODUCTION_PLAN_ACCEPT_LIMIT = 100;
-
-export function parseInventoryProductionPlanAcceptance(
-  value: unknown,
-): InventoryProductionPlanAcceptance {
-  if (
-    !isRecord(value) ||
-    value.kind !== "accept_plan" ||
-    !Array.isArray(value.lines) ||
-    value.lines.length === 0 ||
-    value.lines.length > PRODUCTION_PLAN_ACCEPT_LIMIT
-  )
-    throw new Error("Production plan is invalid.");
-  const lines = value.lines.map(parsePlanLine);
-  if (new Set(lines.map(planLineRequest)).size !== lines.length)
-    throw new Error("Production plan repeats a request.");
-  return { kind: "accept_plan", lines };
-}
-
-export function parseInventoryProductionPlanResult(
-  value: unknown,
-): InventoryProductionPlanResult {
-  if (!isRecord(value) || value.ok !== true || !Array.isArray(value.lines))
-    throw new Error("Production plan result is invalid.");
-  return { ok: true, lines: value.lines.map(parsePlanOutcome) };
-}
-
-function parsePlanLine(value: unknown): InventoryProductionPlanLine {
-  if (
-    !isRecord(value) ||
-    !isPositiveInteger(value.requestRevision) ||
-    typeof value.quantity !== "string" ||
-    !/^\d{1,15}(?:\.\d{1,6})?$/u.test(value.quantity)
-  )
-    throw new Error("Production plan line is invalid.");
-  return {
-    requestId: text(value.requestId),
-    requestRevision: value.requestRevision,
-    quantity: value.quantity,
-  };
-}
-
-function planLineRequest(line: InventoryProductionPlanLine): string {
-  return line.requestId;
-}
-
-function parsePlanOutcome(value: unknown): InventoryProductionPlanOutcome {
-  if (!isRecord(value) || typeof value.revised !== "boolean")
-    throw new Error("Production plan result is invalid.");
-  const base = { requestId: text(value.requestId), revised: value.revised };
-  switch (value.outcome) {
-    case "accepted":
-      return {
-        ...base,
-        outcome: "accepted",
-        quantity: parseInventoryQuantity(value.quantity),
-      };
-    case "refused":
-      if (
-        value.reason !== "request_missing" &&
-        value.reason !== "request_changed" &&
-        value.reason !== "quantity_invalid"
-      )
-        throw new Error("Production plan result is invalid.");
-      return { ...base, outcome: "refused", reason: value.reason };
-    case "unavailable":
-      return { ...base, outcome: "unavailable" };
-    default:
-      throw new Error("Production plan result is invalid.");
-  }
-}

@@ -156,29 +156,6 @@ export function parseMarketPriceBatch(raw: unknown): MarketPriceBatchInput {
   return decoded.value;
 }
 
-const marketIndicatorLinkWriteSchema = Type.Object({
-  indicatorId: textLimit(Type.String({ minLength: 3, maxLength: 120 })),
-});
-
-type MarketIndicatorLinkWrite = Static<
-  typeof marketIndicatorLinkWriteSchema
->;
-
-const decodeMarketIndicatorLinkWrite = recordParser(
-  marketIndicatorLinkWriteSchema,
-  "marketIndicatorLinkWrite",
-);
-
-export function parseMarketIndicatorLinkWrite(
-  raw: unknown,
-): MarketIndicatorLinkWrite {
-  const decoded = decodeMarketIndicatorLinkWrite(raw);
-  if (!decoded.ok) {
-    throw new TypeError(decoded.error.reason);
-  }
-  return decoded.value;
-}
-
 export function isMarketIndicatorUnitCompatible(
   displayUnit: MarketIndicatorDisplayUnit,
   baseUnit: CostUnit,

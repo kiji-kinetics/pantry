@@ -255,15 +255,18 @@ code that staff say, with its lines and what a refund can give back (COM-01).
 
 The control routes are under `/v1/control/organisations/:id/`:
 
-| Route                                                                | Role                             | Purpose                                                   |
-| -------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------- |
-| `POST commerce/graph`                                                | Viewer                           | Up to 8 graph queries (`COMMERCE_GRAPH_QUERIES_TOGETHER`) |
-| `GET commerce/graph/changes`, `POST commerce/graph/activity`         | Viewer                           | Engine changes, and the history of a record               |
-| `GET commerce/inventory`                                             | Viewer                           | The rows of the two inventory views                       |
-| `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer                           | The context of a receipt or a count, and the deliveries   |
-| `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator                         | Receive, count or adjust stock (FND-12)                   |
-| `GET commerce/inventory/production-requests`                         | Viewer                           | The requests, 100 for each page                           |
-| `POST commerce/inventory/production-requests`                        | Operator; `setup` needs an admin | `setup`, `create`, `accept`, `schedule`, `link_recipe`    |
+| Route                                                                | Role     | Purpose                                                     |
+| -------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
+| `POST commerce/graph`                                                | Viewer   | Up to 8 graph queries (`COMMERCE_GRAPH_QUERIES_TOGETHER`)   |
+| `GET commerce/graph/changes`, `POST commerce/graph/activity`         | Viewer   | Engine changes, and the history of a record                 |
+| `GET commerce/inventory`                                             | Viewer   | The rows of the two inventory views                         |
+| `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer   | The context of a receipt or a count, and the deliveries     |
+| `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator | Receive, count or adjust stock (FND-12)                     |
+| `GET commerce/inventory/production-requests`                         | Viewer   | The requests, 100 for each page                             |
+| `POST commerce/inventory/production-requests`                        | Operator | `create`, `accept`, `schedule`: no page calls them (wave 7) |
+| `POST operations/production.set_up`                                  | Admin    | Turn the production requests on (FND-12)                    |
+| `POST operations/production_recipe.link`                             | Operator | A recipe for a finished good that has none (FND-12)         |
+| `POST operations/production_plan.accept`                             | Operator | "Accept plan" of a location, with a result for each line    |
 
 The history of a record (Activity) joins the governed actions, Cases, proposals,
 approvals and receipts of the record with the engine's live events that observed it
@@ -273,15 +276,35 @@ is not a system entity reads `commerce_events` as an unsupported source.
 
 ## Rules and limits
 
-| Action                                                               | Viewer                         | Operator             | Admin and owner      | Agent         |
-| -------------------------------------------------------------------- | ------------------------------ | -------------------- | -------------------- | ------------- |
-| Read the graph                                                       | Yes, to sensitivity `internal` | Yes, to `restricted` | Yes, to `restricted` | Read tools    |
-| Read the inventory views (no sensitivity level)                      | Yes                            | Yes                  | Yes                  | Read tools    |
-| Receive, count or adjust stock; create, accept or schedule a request | No                             | Yes                  | Yes                  | Proposal only |
-| Set up the production request list                                   | No                             | No                   | Yes                  | No            |
+| Action                                                               | Viewer                         | Operator             | Admin and owner      | Agent                          |
+| -------------------------------------------------------------------- | ------------------------------ | -------------------- | -------------------- | ------------------------------ |
+| Read the graph                                                       | Yes, to sensitivity `internal` | Yes, to `restricted` | Yes, to `restricted` | Read tools                     |
+| Read the inventory views (no sensitivity level)                      | Yes                            | Yes                  | Yes                  | Read tools                     |
+| Receive, count or adjust stock; create, accept or schedule a request | No                             | Yes                  | Yes                  | Proposal only                  |
+| Set up the production request list                                   | No                             | No                   | Yes                  | `production_set_up`, on a card |
 
-An insufficient role on an inventory route gives 404. The one exception is a
-production request `setup` from an operator: it gives 403 `forbidden`.
+An insufficient role on an inventory route or operation gives 404.
+
+- **The set-up steps are operations** (`areas/kitchen/server/operations/kitchen-setup.ts`).
+  `production.set_up` publishes the list of the production requests, and a shop that has
+  the list does not change. `production_recipe.link` takes the item, its location and an
+  active recipe whose yield has the unit of the item: the shop gets a new recipe with the
+  same ingredients that makes the item. The server finds the position and each revision.
+  Each step is level 2, because no step takes it back.
+- **"Accept plan" is the operation `production_plan.accept`**
+  (`production-plan-accept.ts`). A call has 1 to 100 lines, each a request and its
+  quantity. The step gives a request that quantity when the plan changed it, then
+  accepts the request. One line can fail while the others pass, so the outcome has one
+  result for each line: `accepted`, `refused` with `request_missing`, `request_changed`
+  or `quantity_invalid`, or `not_reached` when the engine gave no answer before a
+  command of that line. The page sends the revision of each request that it showed: a
+  request that another writer changed since is refused, unless it has the planned
+  quantity already. The agent sends no revision, and its card shows each request of
+  now. Each command has an id from the key of the call, and a request that is accepted
+  with the planned quantity counts as accepted, so a second run accepts no request two
+  times. When the engine gives no answer to a command, the end is not known, and the
+  same call again finishes it. Accepted lines and lines of requests that are gone leave
+  the shared plan.
 
 | Limit                              | Value                | Constant                                                                    |
 | ---------------------------------- | -------------------- | --------------------------------------------------------------------------- |

@@ -27,7 +27,6 @@ import type {
   CostsSheetChange,
   CostsSheetChanged,
   CostsSheetDraftRead,
-  CostsSheetEdit,
   CostsSheetSettleInput,
 } from "./costs-sheet-draft";
 import type {
@@ -69,16 +68,6 @@ export interface OrganisationKitchenRpc {
     Result<
       CostsSheetDraftRead,
       OrganisationCommandFailure | Readonly<{ code: CostsSheetFailureCode }>
-    >
-  >;
-  editCostsSheetDraft(
-    input: CostsSheetEdit,
-  ): Promise<
-    Result<
-      CostsSheetDraftRead,
-      | OrganisationCommandFailure
-      | Readonly<{ code: CostsSheetFailureCode }>
-      | RoomChangeFailure
     >
   >;
   changeCostsSheetDraft(
@@ -139,7 +128,7 @@ export interface OrganisationKitchenRpc {
       locationId: string;
       requestIds: readonly string[];
       userId: UserId;
-      controlSessionId: ControlSessionId;
+      through: "page" | "voice" | "agent";
     }>,
   ): Promise<
     Result<

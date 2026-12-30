@@ -1,6 +1,5 @@
 import {
   MARKET_INDICATOR_CATEGORIES,
-  parseMarketIndicatorLinkWrite,
   parseMarketPriceBatch,
   type CostUnit,
   type MarketIndicatorCategory,
@@ -18,12 +17,7 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { resolveInventoryAccess } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
-import {
-  linkOrganisationMarketIndicator,
-  queryJapanMarketIndicators,
-  unlinkOrganisationMarketIndicator,
-  type LinkMarketIndicatorDomainError,
-} from "../../market-indicators/domain";
+import { queryJapanMarketIndicators } from "../../market-indicators/domain";
 import {
   ingestMarketPriceBatch,
   type MarketIndicatorStoreEnv,
@@ -131,101 +125,4 @@ export async function handleMarketIndicatorsList(
     nowMs: Date.now(),
   });
   return controlJson({ ok: true, ...catalog });
-}
-
-/**
- * Links (`PUT`) or unlinks (`DELETE`) a stock item to a Japan market indicator.
- * `PUT|DELETE /v1/control/organisations/:id/commerce/costs/market-indicators/links/:inventoryItemId`
- */
-export async function handleMarketIndicatorLink(
-  request: Request,
-  env: Env,
-  organisationId: string,
-  inventoryItemIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "PUT" && request.method !== "DELETE") {
-    return controlError("method_not_allowed", 405);
-  }
-  const access = await resolveInventoryAccess(
-    request,
-    env,
-    organisationId,
-    "operator",
-  );
-  if (!access.ok) return access.response;
-
-  let inventoryItemId: string;
-  try {
-    inventoryItemId = decodeURIComponent(inventoryItemIdRaw).trim();
-  } catch {
-    return controlError("market_indicator_link_invalid", 422);
-  }
-  if (inventoryItemId.length === 0 || inventoryItemId.length > 160) {
-    return controlError("market_indicator_link_invalid", 422);
-  }
-
-  const regionalDb = access.value.authorized.executionScope.database;
-  const orgId = String(access.value.authorized.organisationId);
-
-  if (request.method === "DELETE") {
-    await unlinkOrganisationMarketIndicator(regionalDb, orgId, inventoryItemId);
-    return controlJson({ ok: true, inventoryItemId, indicator: null });
-  }
-
-  const body = await readJsonRecord(request);
-  if (!body.ok) {
-    return controlError("market_indicator_link_invalid", 422);
-  }
-  let write;
-  try {
-    write = parseMarketIndicatorLinkWrite(body.value);
-  } catch (error) {
-    return controlJson(
-      {
-        ok: false,
-        error: "market_indicator_link_invalid",
-        detail:
-          error instanceof Error
-            ? error.message
-            : "The market indicator link payload is invalid.",
-      },
-      422,
-    );
-  }
-
-  const saved = await linkOrganisationMarketIndicator(env, regionalDb, {
-    adminClient: access.value.client,
-    organisationId: orgId,
-    merchantId: access.value.binding.merchantId,
-    inventoryItemId,
-    indicatorId: write.indicatorId,
-    userId: String(access.value.authorized.authenticated.session.userId),
-    nowMs: Date.now(),
-  });
-  if (!saved.ok) {
-    return linkErrorResponse(saved.error);
-  }
-  return controlJson({
-    ok: true,
-    inventoryItemId,
-    indicator: saved.value,
-  });
-}
-
-function linkErrorResponse(error: LinkMarketIndicatorDomainError): Response {
-  const status =
-    error.code === "commerce_unavailable"
-      ? 503
-      : error.code === "supply_item_not_found" ||
-          error.code === "market_indicator_not_found"
-        ? 404
-        : 422;
-  return controlJson(
-    {
-      ok: false,
-      error: error.code,
-      detail: error.detail,
-    },
-    status,
-  );
 }

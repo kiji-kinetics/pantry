@@ -454,7 +454,7 @@ it(
 
     // 7. A person turns purchasing on and adds a supplier on the page. The agent
     //    reads it, with its contact.
-    await personPosts(fixture, "commerce/purchasing/activate", {});
+    await personPosts(fixture, "operations/purchasing.activate", { input: {} });
     const acceptanceMill = {
       ...supplier("Acceptance Mill", item.id),
       contactName: "Ito",
@@ -668,6 +668,8 @@ it(
     };
     expect(evidence.supplierActivity).toEqual({
       page: [
+        // The person turned purchasing on: it is an operation too.
+        { operation: "purchasing.activate", status: "done", n: 1 },
         { operation: "supplier.create", status: "done", n: 2 },
         { operation: "supplier.create", status: "failed", n: 1 },
         {

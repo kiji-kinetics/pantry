@@ -1,7 +1,9 @@
 import {
   parseInventoryProductionContext,
+  parseInventoryQuantityText,
   parseInventoryReceiptContext,
   type InventoryProductionContext,
+  type InventoryProductionPlanOutcome,
   type InventoryReceiptContext,
   type ProductionRequestAdvanceInput,
   type ProductionRequestCreateInput,
@@ -14,6 +16,8 @@ import {
 import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
+import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import { isRecord } from "@kiji-kinetics/std";
 
 /**
  * The inventory pages' reads of the Platform, the paths they change, and the
@@ -64,7 +68,7 @@ function inventoryPath(organisationId: string, resource = ""): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/inventory${resource}`;
 }
 
-export function productionPath(organisationId: string): string {
+function productionPath(organisationId: string): string {
   return inventoryPath(organisationId, "/production-requests");
 }
 
@@ -129,6 +133,120 @@ export async function advanceProductionRequest(
     input,
     idempotencyKey,
   );
+}
+
+/** Turns purchasing on for the shop (`purchasing.activate`). */
+export async function activatePurchasing(
+  organisationId: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "purchasing.activate",
+    {},
+    crypto.randomUUID(),
+  );
+}
+
+/** Makes the purchase list again from the stock (`purchasing.reconcile`). */
+export async function reconcilePurchasing(
+  organisationId: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "purchasing.reconcile",
+    {},
+    crypto.randomUUID(),
+  );
+}
+
+/** Turns production requests on for the shop (`production.set_up`). */
+export async function setUpProduction(
+  organisationId: string,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "production.set_up",
+    {},
+    idempotencyKey,
+  );
+}
+
+/** Gives a finished good a recipe that makes it (`production_recipe.link`). */
+export async function linkProductionRecipe(
+  organisationId: string,
+  input: Readonly<{
+    inventoryItemId: string;
+    locationId: string;
+    recipeId: string;
+  }>,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "production_recipe.link",
+    input,
+    idempotencyKey,
+  );
+}
+
+/** One line of "Accept plan": a request and the text of its quantity. */
+export type ProductionPlanLine = Readonly<{
+  requestId: string;
+  /** The revision of the request that the page shows. */
+  requestRevision: number;
+  quantity: string;
+  unit: Quantity["unit"];
+}>;
+
+/**
+ * Accepts the requests of one location with their planned quantities
+ * (`production_plan.accept`). The answer has one result for each line.
+ */
+export async function acceptProductionPlan(
+  organisationId: string,
+  locationId: string,
+  lines: readonly ProductionPlanLine[],
+  idempotencyKey: string,
+): Promise<readonly InventoryProductionPlanOutcome[]> {
+  const outcome = await requestOperation(
+    organisationId,
+    "production_plan.accept",
+    {
+      locationId,
+      lines: lines.map(({ requestId, requestRevision, quantity }) => ({
+        requestId,
+        requestRevision,
+        quantity,
+      })),
+    },
+    idempotencyKey,
+  );
+  if (!Array.isArray(outcome.lines))
+    throw new Error("The answer of the production plan is not valid.");
+  const sent = new Map(lines.map((line) => [line.requestId, line]));
+  return outcome.lines.map((line: unknown) => {
+    if (!isRecord(line) || typeof line.requestId !== "string")
+      throw new Error("The answer of the production plan is not valid.");
+    const { requestId } = line;
+    const revised = line.revised === true;
+    const planned = sent.get(requestId);
+    if (line.result === "accepted" && planned !== undefined)
+      return {
+        requestId,
+        revised,
+        outcome: "accepted",
+        quantity: parseInventoryQuantityText(planned.quantity, planned.unit),
+      };
+    if (
+      line.result === "refused" &&
+      (line.reason === "request_missing" ||
+        line.reason === "request_changed" ||
+        line.reason === "quantity_invalid")
+    )
+      return { requestId, revised, outcome: "refused", reason: line.reason };
+    return { requestId, revised, outcome: "unavailable" };
+  });
 }
 
 /** Records the order of one purchase request (`purchase_request.update`). */

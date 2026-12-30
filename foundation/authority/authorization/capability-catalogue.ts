@@ -451,7 +451,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
     label: capabilityText("Save supplier pack prices and cost plan"),
     description: capabilityText(
-      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
+      "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Link or unlink the Google Sheet of that page, push the saved model to it, and pull the Sheet's edits into the draft. Choose a market price for a stock item. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -484,7 +484,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceStockRequestChange]: {
     label: capabilityText("Request production and record purchases"),
     description: capabilityText(
-      "Ask the kitchen to make a product, accept or schedule such a request, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.",
+      "Ask the kitchen to make a product, accept or schedule such a request, accept the production plan, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. Turn production requests and purchasing on, and bring the purchase list up to date. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

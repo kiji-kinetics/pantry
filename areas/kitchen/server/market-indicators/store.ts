@@ -622,6 +622,22 @@ export async function saveOrganisationMarketIndicatorLink(
   return { ok: true, value: toMarketIndicatorQuote(indicator) };
 }
 
+/** The indicator of one stock item, or null when the item has none. */
+export async function readOrganisationMarketIndicatorLink(
+  db: OrganisationDatabase,
+  organisationId: string,
+  inventoryItemId: string,
+): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT indicator_id FROM bakery_item_market_indicator
+        WHERE organisation_id = ?1 AND inventory_item_id = ?2`,
+    )
+    .bind(organisationId, inventoryItemId)
+    .first<{ indicator_id: string }>();
+  return row?.indicator_id ?? null;
+}
+
 export async function deleteOrganisationMarketIndicatorLink(
   db: OrganisationDatabase,
   organisationId: string,
