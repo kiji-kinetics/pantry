@@ -1,6 +1,9 @@
-use std::{convert::Infallible, net::SocketAddr, sync::Arc};
+mod container_service;
+
+use std::{convert::Infallible, sync::Arc, time::SystemTime};
 
 use bytes::Bytes;
+use container_service::{RequestTrace, empty_response, json_response, listen};
 use http_body_util::{BodyExt, Full};
 use hyper::{
     Method, Request, Response, StatusCode,
@@ -15,9 +18,7 @@ use message_link_fetch::{
     parse_request,
 };
 use serde::Serialize;
-use tokio::{net::TcpListener, sync::Semaphore};
-
-const LISTEN_ADDRESS: &str = "0.0.0.0:8080";
+use tokio::sync::Semaphore;
 
 #[derive(Debug, Serialize)]
 struct ErrorBody {
@@ -26,8 +27,7 @@ struct ErrorBody {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let address: SocketAddr = LISTEN_ADDRESS.parse()?;
-    let listener = TcpListener::bind(address).await?;
+    let listener = listen().await?;
     let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_FETCHES));
 
     loop {
@@ -58,7 +58,13 @@ async fn handle_request(
 ) -> Result<Response<Full<Bytes>>, Infallible> {
     let response = match (request.method(), request.uri().path()) {
         (&Method::GET, "/health") => json_response(StatusCode::OK, br#"{"status":"ok"}"#.to_vec()),
-        (&Method::POST, "/v1/fetch") => fetch_request(request, permits).await,
+        (&Method::POST, "/v1/fetch") => {
+            let mut trace =
+                RequestTrace::start("message-link-fetch", request.headers(), SystemTime::now);
+            let response = fetch_request(request, permits, &mut trace).await;
+            trace.finish("link_fetch.request", response.status().as_u16());
+            response
+        }
         _ => empty_response(StatusCode::NOT_FOUND),
     };
 
@@ -68,6 +74,7 @@ async fn handle_request(
 async fn fetch_request(
     request: Request<Incoming>,
     permits: Arc<Semaphore>,
+    trace: &mut RequestTrace,
 ) -> Response<Full<Bytes>> {
     let _permit = match permits.try_acquire_owned() {
         Ok(permit) => permit,
@@ -103,12 +110,16 @@ async fn fetch_request(
         Ok(Err(_)) | Err(_) => return error_response(StatusCode::BAD_REQUEST, "invalid_request"),
     };
 
-    let request = match parse_request(&body, std::time::SystemTime::now()) {
+    let request = match parse_request(&body, SystemTime::now()) {
         Ok(request) => request,
         Err(error) => return error_response(error_status(&error), error_key(&error)),
     };
 
-    match execute_fetch(request).await {
+    let started = trace.now();
+    let fetched = execute_fetch(request).await;
+    trace.stage("link_fetch.upstream", started);
+
+    match fetched {
         Ok(result) => match serde_json::to_vec(&result) {
             Ok(body) => json_response(StatusCode::OK, body),
             Err(_) => error_response(StatusCode::INTERNAL_SERVER_ERROR, "fetch_failed"),
@@ -166,19 +177,4 @@ fn error_response(status: StatusCode, error: &'static str) -> Response<Full<Byte
     let body = serde_json::to_vec(&ErrorBody { error })
         .unwrap_or_else(|_| br#"{"error":"fetch_failed"}"#.to_vec());
     json_response(status, body)
-}
-
-fn json_response(status: StatusCode, body: Vec<u8>) -> Response<Full<Bytes>> {
-    Response::builder()
-        .status(status)
-        .header(CONTENT_TYPE, "application/json")
-        .body(Full::new(Bytes::from(body)))
-        .expect("static JSON response is valid")
-}
-
-fn empty_response(status: StatusCode) -> Response<Full<Bytes>> {
-    Response::builder()
-        .status(status)
-        .body(Full::new(Bytes::new()))
-        .expect("static empty response is valid")
 }

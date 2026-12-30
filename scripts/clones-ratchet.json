@@ -1,5 +1,5 @@
 {
-  "total": {"copies":476,"lines":7714},
+  "total": {"copies":475,"lines":7705},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -125,7 +125,7 @@
     "crates/bakery-native/src/transfer.rs = crates/bakery-native/src/transfer.rs": {"copies":1,"lines":19},
     "crates/media-inspect/src/media_metadata.rs = crates/media-inspect/src/video_frames.rs": {"copies":1,"lines":15},
     "crates/media-inspect/src/video_frames.rs = crates/media-inspect/src/video_frames.rs": {"copies":1,"lines":7},
-    "crates/message-link-fetch/src/main.rs = crates/workspace-executor/src/main.rs": {"copies":2,"lines":23},
+    "crates/message-link-fetch/src/main.rs = crates/workspace-executor/src/main.rs": {"copies":1,"lines":14},
     "crates/shop-gateway/src/terminal.rs = crates/shop-gateway/src/terminal.rs": {"copies":1,"lines":7},
     "foundation/actor-runtime/actors/actor-activation.ts = foundation/actor-runtime/actors/actor-activation.ts": {"copies":1,"lines":15},
     "foundation/actor-runtime/actors/actor-export.ts = foundation/agent/harness-checkpoint.ts": {"copies":1,"lines":18},
