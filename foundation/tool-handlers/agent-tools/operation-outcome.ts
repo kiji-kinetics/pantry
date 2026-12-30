@@ -92,18 +92,23 @@ const END: Readonly<Record<OperationEnd, readonly [string, string]>> = {
 };
 
 function operationFollowUp(
-  operation: Pick<Operation<Env>, "id" | "readBack">,
+  operation: Pick<Operation<Env>, "id" | "readBack" | "next">,
   decision: OperationDecision,
   end: OperationEnd,
 ): ApprovalFollowUp | null {
   const turn = decision.flow === null ? null : turnOfStoredFlow(decision.flow);
   if (turn === null || decision.caseId === null) return null;
   const [happened, again] = END[end];
+  // A step of a chain: the agent learns what still waits after it.
+  const next =
+    end === "done" && operation.next !== null
+      ? ` After this step: ${operation.next}`
+      : "";
   return {
     followUpId: operationCardRequestId(decision.decisionId),
     caseId: decision.caseId,
     outcome: OUTCOME[end],
-    text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the values, call activity_read with the activity id, or ${operation.readBack}. Then read the earlier requests of this chat: if the task has a step left, do that step now. ${again}`,
+    text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the values, call activity_read with the activity id, or ${operation.readBack}: no tool reads a decision by its id.${next} Then read the earlier requests of this chat: if the task has a step left, do that step now. When you have no step left, tell the person what of the task still waits for them, such as another card or an order that they must place. ${again}`,
     ...turn,
   };
 }

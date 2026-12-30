@@ -273,6 +273,12 @@ type OperationSpec<
   /** The read tool that shows the subject after the change. */
   readBack: string;
   /**
+   * For a step that does not finish what a person wants: what still waits
+   * after it, and the tool that continues. English, for the agent only: it
+   * gets these words with the result of the step. A person never reads them.
+   */
+  next?: string;
+  /**
    * The lines of the card, with the values of today. Each operation has them:
    * private content, a rule of the Organisation or a schedule makes any step
    * wait for a person, whatever its level.
@@ -320,6 +326,8 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
   readBack: string;
+  /** What still waits after the step, for the agent. Null: nothing. */
+  next: string | null;
   spoken: Readonly<{
     forms: readonly SpokenForm[];
     read: (
@@ -444,6 +452,7 @@ export function defineOperation<
               undo.input(typedInput(input), typedOutcome(outcome)),
           },
     readBack: spec.readBack,
+    next: spec.next ?? null,
     spoken:
       spec.spoken === undefined
         ? null

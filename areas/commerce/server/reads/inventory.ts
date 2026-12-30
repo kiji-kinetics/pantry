@@ -38,8 +38,8 @@ export const inventoryRead = defineRead({
   sousChefNote:
     "For the whole record of one product, use commerce_entity_context.",
   words: {
-    en: "how much butter is left, stock level, out of stock, running low, what must we reorder, price of a product, product list, ingredients on hand, packaging left, which lots expire, how many pieces are left, do we have enough",
-    ja: "在庫、バターはあとどのくらいありますか、残り、在庫切れ、足りない材料、発注が必要なもの、商品の値段、商品一覧、包装材の残り、賞味期限、あと何個残っていますか、足りますか",
+    en: "check the stock, what is short, what are we short of, shortage, how much butter is left, stock level, out of stock, running low, what must we reorder, what do we need to order, price of a product, product list, ingredients on hand, packaging left, which lots expire, how many pieces are left, do we have enough",
+    ja: "在庫、在庫を確認、不足しているもの、何が足りませんか、バターはあとどのくらいありますか、残り、在庫切れ、足りない材料、発注が必要なもの、商品の値段、商品一覧、包装材の残り、賞味期限、あと何個残っていますか、足りますか",
   },
   role: "viewer",
   readers: "page_roles",
