@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. One hundred and four changes are operations. Each other change of Pantry still has its own
+definition. 109 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The 104 changes
+### The 109 changes
 
 | Id                                    | Capability                                | Lowest role | Level | Undo                                  | Repeat  | The caller before                   |
 | ------------------------------------- | ----------------------------------------- | ----------- | ----: | ------------------------------------- | ------- | ----------------------------------- |
@@ -706,7 +706,7 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 247 in
+authorize a change. The baseline is 239 in
 121 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 

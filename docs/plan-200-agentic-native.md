@@ -791,6 +791,30 @@ most postings are level 2 and each close is level 3. The mailbox and WhatsApp ag
 gate, so they get the record and the outcomes. **Gate:** a month close from the first bill to the
 closed month with the agent alone, and one person who decides.
 
+**The groups of wave 4 (31 December 2026).** The owner approved wave 4 with wave 3. It is
+built in groups, as the end of wave 3 was.
+
+**The channel agents of the Inbox: five operations.**
+
+| Operation                   | Level | Who asks | What the agent gives                 |
+| --------------------------- | ----: | -------- | ------------------------------------ |
+| `agent_mailbox.turn_off`    |     2 | Admin    | The mailbox                          |
+| `agent_mailbox.resume`      |     2 | Admin    | The mailbox, and the message to skip |
+| `agent_mailbox.check`       |     2 | Admin    | The mailbox                          |
+| `agent_mailbox.reconnect`   |     2 | Admin    | The mailbox                          |
+| `whatsapp_account.turn_off` |     2 | Admin    | The WhatsApp account                 |
+
+- An owner says "turn off the mail agent" or "the mail agent stopped, let it work again",
+  and the agent puts the step on one card that names the mailbox. The agent can also look
+  for late mail, and start a mailbox again after its connection broke.
+- The agent cannot turn a channel agent on, bind one or remove a connection: a person
+  does that on the page. Each of these steps gives an agent more to read or to send, or
+  destroys a credential, and an agent never widens its own rights. They are changes of
+  wave 5.
+- The link of a sender stays on its route too: it makes the sender a contact to whom the
+  agent replies with no approval.
+- One new capability: `inbox.channel_agent.control`.
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
