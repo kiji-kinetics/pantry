@@ -27,7 +27,21 @@ async function verifyOverheadBrowser(page) {
   )
     throw Error(readings);
   await viewer.getByRole("button", { name: "Play", exact: true }).waitFor();
+  await viewer.getByRole("button", { name: "Overview" }).click();
+  await viewer.getByRole("button", { name: "Follow" }).click();
   await page.screenshot({ path: "overhead-exchange.png" });
+  // Resume just before the rack shot, then inspect the landed tray.
+  await seek.fill("18.9");
+  await viewer.getByRole("button", { name: "Quarter speed" }).click();
+  await viewer.getByRole("button", { name: "Play", exact: true }).click();
+  await viewer
+    .locator("output")
+    .filter({ hasText: /^(19|2[0-9])\./ })
+    .waitFor();
+  await viewer.getByRole("button", { name: "Pause", exact: true }).click();
+  await seek.fill("21.9");
+  await viewer.getByRole("button", { name: "Follow", pressed: true }).waitFor();
+  await page.screenshot({ path: "overhead-rack.png" });
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
   await form.getByRole("radio", { name: "Wrist collision" }).check();
   await run.click();

@@ -48,6 +48,14 @@ def verify():
     offset["targets"]["Oven"][2] -= 0.002
     tab = rejected(offset, "missed baked_tab")
 
+    # A shelf installed above the landing surface obstructs the descending tray.
+    obstruction = deepcopy(path)
+    rack = obstruction["stations"]["rack"]
+    shelf = next(part for part in rack["parts"] if part["name"] == "rack_shelf_1")
+    shelf["center"][1] = path["targets"]["Rack"][1] + 0.06
+    blocked = rejected(obstruction, "rack_shelf_1")
+    assert "baked_" in blocked
+
     reports = []
     for hz in (STEP_HZ, 2 * STEP_HZ):
         result = simulate(path, hz)
@@ -70,7 +78,10 @@ def verify():
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_text(
         json.dumps(
-            {"faults": [hit, wrist_hit, clearance, latch, tab], "runs": reports},
+            {
+                "faults": [hit, wrist_hit, clearance, latch, tab, blocked],
+                "runs": reports,
+            },
             indent=2,
         )
         + "\n"

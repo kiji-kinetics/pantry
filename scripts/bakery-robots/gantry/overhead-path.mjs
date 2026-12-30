@@ -1,5 +1,5 @@
 // This program supplies setpoints. MuJoCo determines the actual motion.
-import { cell, duration, exchange } from "./exchange.mjs";
+import { cell, duration, exchange, stations, wallZ } from "./exchange.mjs";
 import {
   forkOffset,
   toolHeight,
@@ -25,6 +25,8 @@ console.log(
     loader,
     unloader,
     rail: cell.rail,
+    stations,
+    wallZ,
     targets: cell.targets,
     forkOffset,
     toolHeight,

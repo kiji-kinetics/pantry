@@ -375,6 +375,9 @@ The model pack holds the shared workcell and joint targets. The engine resolves 
 The independent Python reference uses the sibling Kiji Reflex checkout for comparison only.
 One MuJoCo model advances both rail carriages, twelve arm joints, the jaws, two trays, six tins and the passive door and handle.
 The 500 Hz motion targets feed bounded servos. MuJoCo advances at 4 kHz and records the measured poses at 100 Hz.
+Each jaw motor has a 100 N force limit and an estimated 20 ms response time constant.
+The station tops, legs, lower decks and rack shelves use the same dimensions in the scene and the collision model.
+The model includes the studio floor and rear wall. The lighting and visible steam are rendering effects.
 The Portal streams those poses while the job runs. Closing the viewer terminates the worker. Blender can read an exported recording.
 The study checks contact pairs, minimum arm clearance, grip, tilt and final supports.
 The drive and contact parameters are provisional. This study leaves the native fork-clamp engine unchanged.

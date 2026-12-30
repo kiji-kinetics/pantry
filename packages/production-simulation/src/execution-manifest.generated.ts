@@ -3,13 +3,13 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "789c119002bada5684110e92322b185ebbda212f13dc6103b4e966059a72ac95",
+    "id": "590841448f20c423900f1e8627a2c8bf9b6d91c6640a1b8202fda84f6de872e0",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "0fd253f776729f214c36dd24b8ee5defc95dc1f506352e88c0098582a69b0641",
-    "controllerHash": "6e9871be40a02133edfceb36ce85a70707c10efe807a108a07c2eec2196ce984",
-    "runtimeHash": "188ef1f194cfccb62133965d8986aa11fc6cf6de4848bee13ae5bc40e17249f4",
+    "controllerSourceHash": "fd085f98511e227c635c4953eb4e6de1d504b84e90164fb2269bc3f00c93b8b0",
+    "controllerHash": "282c6d0161d9e09f771ec3d8d76d0022a699ff3ab630c3d33e4a18a35df29c19",
+    "runtimeHash": "053a91519c070f551ac8cc02154597a360c5e2fae0b379dbad12a40ee995206a",
     "engineHash": "4d79e0ede6dd87a8e1c8e897fdfcf79fe5233d6d4ecd095c778ab16d72ea0502"
   },
   "engine": {
@@ -18,7 +18,7 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
     "byteLength": 873911
   },
   "runtime": {
-    "id": "b5e6cf24598b6536fddeb518bacaf01e53db44879983e1e9f27cd93f32ae584c",
+    "id": "e2cf3f74020d0cb8c7c8571dd7666be09a2b00295592a0e3073a6c91414a027d",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,8 +27,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "501f5ed0f7f6dff4c22a8fd2d5ffd8116192793de3350e94910b891b14fa6586",
-        "byteLength": 7726940
+        "sha256": "f44f622106db1cc576341067eadb6fd087d1e78d52032e801cb90820be2d79d5",
+        "byteLength": 7728441
       },
       {
         "file": "models.json",
@@ -82,8 +82,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-overhead-workcell.pack",
-        "sha256": "3a735be43ddebf959c391007e8b4187a6b9bb9cc6bb1fe179201122b5cd19b4a",
-        "byteLength": 5268773
+        "sha256": "9a4ed1e8b6b9cc8e05838b3d10e628c48c2f53719a7c2fe1400d24353972fde1",
+        "byteLength": 5271450
       },
       {
         "file": "models-two-arm-workcell.pack",

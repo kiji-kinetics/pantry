@@ -71,6 +71,7 @@ export abstract class SpannerStationScene<
     options: Readonly<{
       fov: number;
       environment?: "room" | "bakery";
+      draw?: () => void;
       minDistance: number;
       maxDistance: number;
     }>,
@@ -89,6 +90,7 @@ export abstract class SpannerStationScene<
           environment: options.environment ?? "room",
         },
         size: { minHeight: 360 },
+        draw: options.draw,
       },
       LATEST_SAMPLE_PLAYBACK as StationPlayback<Sample>,
     );

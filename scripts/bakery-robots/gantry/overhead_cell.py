@@ -202,6 +202,18 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
         finger.find("geom[@priority='2']").set("name", f"{arm}_pad{side}")
     for j in stage.iter("joint"):
         j.set("damping", "1250")
+        # Estimated motor response. The jaw force approaches its command over
+        # time, including at release. MuJoCo integrates the same filter at any dt.
+        ET.SubElement(
+            drives,
+            "general",
+            name=j.get("name"),
+            joint=j.get("name"),
+            dyntype="filterexact",
+            dynprm="0.020",
+            ctrlrange="-100 100",
+            forcerange="-100 100",
+        )
     ET.SubElement(
         equality,
         "joint",
@@ -249,20 +261,30 @@ def scene(config, hz):
             mesh.set("file", str(ROBOT / mesh.get("file")))
             asset.append(mesh)
     drives = ET.SubElement(xml, "actuator")
+    ET.SubElement(world, "geom", name="floor", type="plane", size="0 0 .05")
     world.append(
-        ET.fromstring(box((1.14, 0.13, 0.916), (0.85, 0.61, 0.048), 'name="prep"'))
+        ET.fromstring(
+            box((0, -config["wallZ"] + 0.05, 1.35), (24, 0.1, 2.7), 'name="wall"')
+        )
     )
-    world.append(
-        ET.fromstring(box((-1.14, 0, 0.996), (0.53, 0.37, 0.048), 'name="rack"'))
-    )
-    world.append(
-        ET.fromstring(box((-0.09, 0.14, 0.826), (0.84, 0.72, 0.048), 'name="stand"'))
-    )
+    for station in config["stations"].values():
+        for part in station["parts"]:
+            x, y, z = part["center"]
+            w, h, d = part["size"]
+            center = (station["x"] + x, -station["z"] - z, y)
+            world.append(
+                ET.fromstring(box(center, (w, d, h), f'name="{part["name"]}"'))
+            )
+    rail = config["rail"]
     world.append(
         ET.fromstring(
             box(
-                (0, -config["rail"]["z"], config["rail"]["height"] + 0.184),
-                (3.84, 0.192, 0.092),
+                (
+                    (rail["left"] + rail["right"]) / 2,
+                    -rail["z"],
+                    rail["height"] + 0.184,
+                ),
+                (rail["right"] - rail["left"], 0.192, 0.092),
                 'name="beam"',
             )
         )

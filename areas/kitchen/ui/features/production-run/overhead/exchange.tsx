@@ -25,6 +25,7 @@ const MESSAGES = defineMessages({
     pause: "Pause",
     replay: "Replay",
     seek: "Replay time",
+    slow: "Quarter speed",
     scenarios: {
       exchange: "Oven exchange",
       "missed-pickup": "Tray 2 mm too deep",
@@ -32,6 +33,7 @@ const MESSAGES = defineMessages({
       "wrist-conflict": "Wrist collision",
     },
     cameras: {
+      follow: "Follow",
       overview: "Overview",
       mouth: "Oven",
       rack: "Rack",
@@ -69,6 +71,7 @@ const MESSAGES = defineMessages({
     pause: "一時停止",
     replay: "もう一度再生",
     seek: "再生時間",
+    slow: "4分の1倍速",
     scenarios: {
       exchange: "天板の入れ替え",
       "missed-pickup": "天板が奥に2 mmずれた場合",
@@ -76,6 +79,7 @@ const MESSAGES = defineMessages({
       "wrist-conflict": "手首の衝突",
     },
     cameras: {
+      follow: "追従",
       overview: "全体",
       mouth: "オーブン",
       rack: "ラック",
@@ -102,8 +106,15 @@ const MESSAGES = defineMessages({
 });
 type Text = typeof MESSAGES.en;
 type Props = { scenario: Scenario; text: Text; close(): void };
-type State = { status: Status; time: number; playing: boolean; view: Camera };
+type State = {
+  status: Status;
+  time: number;
+  playing: boolean;
+  slow: boolean;
+  view: Camera | null;
+};
 const views: readonly Camera[] = [
+  "follow",
   "overview",
   "latch",
   "mouth",
@@ -204,7 +215,12 @@ class Viewer extends React.Component<Props, State> {
     status: { kind: "starting" },
     time: 0,
     playing: true,
-    view: "overview",
+    slow: false,
+    view:
+      this.props.scenario === "exchange" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "follow"
+        : "overview",
   };
   private dialog = React.createRef<HTMLDialogElement>();
   private container = React.createRef<HTMLDivElement>();
@@ -241,6 +257,7 @@ class Viewer extends React.Component<Props, State> {
       });
       await this.scene.load();
       if (job.signal.aborted) return;
+      this.refit();
       await runExchange(
         this.props.scenario,
         job.signal,
@@ -266,12 +283,17 @@ class Viewer extends React.Component<Props, State> {
       this.pause();
       this.display(this.end());
     }
+    if (this.state.status.kind === "starting" && status.kind === "running") {
+      this.display(0);
+    }
     this.setState({ status });
     if (
       this.frames.length &&
       this.state.playing &&
       !this.raf &&
-      (status.kind === "running" || status.kind === "completed")
+      // Keep two half-second batches in reserve when the solver falls behind.
+      (status.kind === "completed" ||
+        (status.kind === "running" && this.end() - this.state.time >= 1))
     ) {
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
@@ -291,10 +313,9 @@ class Viewer extends React.Component<Props, State> {
     this.setState({ playing: false });
   }
   private tick = (now: number) => {
-    const time = Math.min(
-      this.end(),
-      this.state.time + Math.min(100, now - this.last) / 1000,
-    );
+    const elapsed = Math.max(0, Math.min(100, now - this.last)) / 1000;
+    const rate = this.state.slow ? 0.25 : 1;
+    const time = Math.min(this.end(), this.state.time + elapsed * rate);
     this.last = now;
     this.display(time);
     this.raf = 0;
@@ -314,12 +335,20 @@ class Viewer extends React.Component<Props, State> {
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.tick);
   };
+  private toggleSpeed = () => {
+    this.setState({ slow: !this.state.slow });
+  };
   private seek = (event: React.ChangeEvent<HTMLInputElement>) => {
     this.pause();
     this.display(event.currentTarget.valueAsNumber);
   };
   private refit = () => {
     this.scene?.setCameraPreset(this.state.view);
+  };
+  private freeCamera = () => {
+    if (this.state.view === null) return;
+    this.scene?.setCameraPreset(null);
+    this.setState({ view: null });
   };
   private camera = (view: Camera) => {
     this.scene?.setCameraPreset(view);
@@ -365,7 +394,12 @@ class Viewer extends React.Component<Props, State> {
             <X size={19} />
           </button>
         </header>
-        <div className="overhead-stage" ref={this.container} />
+        <div
+          className="overhead-stage"
+          ref={this.container}
+          onPointerDownCapture={this.freeCamera}
+          onWheelCapture={this.freeCamera}
+        />
         <footer>
           <div
             className="overhead-result"
@@ -419,6 +453,16 @@ class Viewer extends React.Component<Props, State> {
             <div className="overhead-playback">
               <button type="button" onClick={this.toggle} aria-label={label}>
                 <Icon size={17} /> {label}
+              </button>
+              <button
+                type="button"
+                className="overhead-slow"
+                aria-pressed={this.state.slow}
+                aria-label={text.slow}
+                title={text.slow}
+                onClick={this.toggleSpeed}
+              >
+                ¼×
               </button>
               <input
                 type="range"
