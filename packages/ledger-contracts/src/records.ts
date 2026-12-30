@@ -450,8 +450,6 @@ export const parseLedgerAccountLedger = recordParser(
  * account or an amount. A person confirms it, and it posts as an entry, or
  * sets it aside. The machine is `ledger_draft` of the engine.
  */
-const LEDGER_DRAFT_STATES = ["waiting", "posted", "dismissed"] as const;
-
 const ledgerDraftLineSchema = StrictObject({
   accountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
   subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
@@ -464,9 +462,8 @@ const ledgerDraftLineSchema = StrictObject({
 });
 export type LedgerDraftLine = Static<typeof ledgerDraftLineSchema>;
 
-export const ledgerDraftSchema = StrictObject({
+const ledgerDraftFacts = {
   draftId: Type.String(),
-  state: literalUnion(LEDGER_DRAFT_STATES),
   /** The version that a person saw; a confirm with an older one is stale. */
   version: PositiveInteger,
   bookDate: ledgerDateSchema,
@@ -483,13 +480,48 @@ export const ledgerDraftSchema = StrictObject({
   documentIds: Type.Array(Type.String()),
   actor: ledgerActorSchema,
   createdAt: Type.String(),
-  /** The posted entry, once a person confirmed the draft. */
-  entryId: Type.Union([Type.String(), Type.Null()]),
-  decidedBy: Type.Union([ledgerActorSchema, Type.Null()]),
-  decidedAt: Type.Union([Type.String(), Type.Null()]),
-  /** Why a person set the draft aside. */
-  dismissReason: Type.Union([memoSchema, Type.Null()]),
+};
+
+const waitingLedgerDraftSchema = StrictObject({
+  ...ledgerDraftFacts,
+  state: Type.Literal("waiting"),
+  entryId: Type.Null(),
+  decidedBy: Type.Null(),
+  decidedAt: Type.Null(),
+  dismissReason: Type.Null(),
 });
+export type WaitingLedgerDraft = Static<typeof waitingLedgerDraftSchema>;
+
+const postedLedgerDraftSchema = StrictObject({
+  ...ledgerDraftFacts,
+  state: Type.Literal("posted"),
+  /** The posted entry, once a person confirmed the draft. */
+  entryId: Type.String(),
+  decidedBy: ledgerActorSchema,
+  decidedAt: Type.String(),
+  dismissReason: Type.Null(),
+});
+export type PostedLedgerDraft = Static<typeof postedLedgerDraftSchema>;
+export const parsePostedLedgerDraft = recordParser(
+  postedLedgerDraftSchema,
+  "ledger.draft",
+);
+
+const dismissedLedgerDraftSchema = StrictObject({
+  ...ledgerDraftFacts,
+  state: Type.Literal("dismissed"),
+  entryId: Type.Null(),
+  decidedBy: ledgerActorSchema,
+  decidedAt: Type.String(),
+  /** Why a person set the draft aside. */
+  dismissReason: memoSchema,
+});
+
+export const ledgerDraftSchema = Type.Union([
+  waitingLedgerDraftSchema,
+  postedLedgerDraftSchema,
+  dismissedLedgerDraftSchema,
+]);
 export type LedgerDraft = Static<typeof ledgerDraftSchema>;
 export const parseLedgerDraft = recordParser(ledgerDraftSchema, "ledger.draft");
 

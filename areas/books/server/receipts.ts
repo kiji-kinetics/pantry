@@ -267,7 +267,7 @@ async function noReceiptOfLine(
     draft: posted.value,
   });
   if (!matched.ok) return matched;
-  return fromLedger(await ledger.readEntry(booksId, posted.value.entryId!));
+  return fromLedger(await ledger.readEntry(booksId, posted.value.entryId));
 }
 
 /** An expense in a person's words, as Sous Chef stages it. */
@@ -480,7 +480,7 @@ export async function confirmBooksDraft(
     userId: input.userId,
     supplierId: supplier.value.supplierId,
     currency: state.value.books.currency,
-    entryId: confirmed.value.entryId!,
+    entryId: confirmed.value.entryId,
     lots,
   });
   return written.ok ? confirmed : written;

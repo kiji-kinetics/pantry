@@ -11,6 +11,8 @@ import type {
   LedgerDraftQuery,
   LedgerRefusal,
   LedgerTaxCategory,
+  PostedLedgerDraft,
+  WaitingLedgerDraft,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
@@ -193,13 +195,6 @@ export function insertDraft(
   );
 }
 
-/** The state that each event of a waiting draft moves it to. */
-const DRAFT_EVENT_TARGET = {
-  revise: "waiting",
-  confirm: "posted",
-  dismiss: "dismissed",
-} as const;
-
 /** The lines of a draft as the table keeps them: each field, null when absent. */
 function storedLines(lines: CreateLedgerDraft["lines"]): string {
   return JSON.stringify(
@@ -219,18 +214,21 @@ function storedLines(lines: CreateLedgerDraft["lines"]): string {
  * The move of a waiting draft by a decision or a revision, or the refusal:
  * a draft that is not waiting, or a version that the draft no longer has.
  */
-export function draftMove<Event extends keyof typeof DRAFT_EVENT_TARGET>(
+export function draftMove(
   draft: LedgerDraft,
-  event: Event,
+  event: "revise" | "confirm" | "dismiss",
   versionSeen: number,
 ):
-  | Readonly<{ ok: true; to: (typeof DRAFT_EVENT_TARGET)[Event] }>
+  | Readonly<{ ok: true; draft: WaitingLedgerDraft }>
   | Readonly<{ ok: false; refusal: LedgerRefusal }> {
-  const anyEvent: keyof typeof DRAFT_EVENT_TARGET = event;
-  const move = machineTransition(LEDGER_DRAFT_MACHINE, draft.state, anyEvent, {
+  const move = machineTransition(LEDGER_DRAFT_MACHINE, draft.state, event, {
     version_seen: () => versionSeen === draft.version,
   });
-  if (move.allowed) return { ok: true, to: DRAFT_EVENT_TARGET[event] };
+  if (move.allowed) {
+    if (draft.state !== "waiting")
+      throw new Error(`ledger_draft allows ${event} from ${draft.state}`);
+    return { ok: true, draft };
+  }
   return move.refusal.code === "invalid_transition"
     ? {
         ok: false,
@@ -248,11 +246,10 @@ export function draftMove<Event extends keyof typeof DRAFT_EVENT_TARGET>(
       };
 }
 
-/** Writes the decision of a person on a waiting draft. */
 /** Writes the new values of a waiting draft with the next version. */
 export function writeDraftRevision(
   sql: SqlStorage,
-  draft: LedgerDraft,
+  draft: WaitingLedgerDraft,
   input: ReviseLedgerDraft,
 ): LedgerDraft {
   sql.exec(
@@ -273,40 +270,60 @@ export function writeDraftRevision(
   return readDraft(sql, draft.draftId)!;
 }
 
-export function writeDraftDecision(
+/** Writes the decision of a person on a waiting draft. */
+export function writeDraftPosted(
   sql: SqlStorage,
-  draft: LedgerDraft,
-  decision: Readonly<{
-    to: "posted" | "dismissed";
-    actor: LedgerActor;
-    at: string;
-    entryId?: string;
-    dismissReason?: string;
-  }>,
+  draft: WaitingLedgerDraft,
+  decision: Readonly<{ entryId: string; actor: LedgerActor; at: string }>,
+): PostedLedgerDraft {
+  const { entryId, actor: decidedBy, at: decidedAt } = decision;
+  writeDecision(sql, {
+    ...draft,
+    state: "posted",
+    entryId,
+    decidedBy,
+    decidedAt,
+  });
+  const posted = readDraft(sql, draft.draftId);
+  if (posted?.state !== "posted")
+    throw new Error(`The draft ${draft.draftId} did not post`);
+  return posted;
+}
+
+export function writeDraftDismissed(
+  sql: SqlStorage,
+  draft: WaitingLedgerDraft,
+  decision: Readonly<{ reason: string; actor: LedgerActor; at: string }>,
 ): LedgerDraft {
-  sql.exec(
-    "UPDATE ledger_draft SET state = ?, entry_id = ?, decided_kind = ?, decided_id = ?, decided_at = ?, dismiss_reason = ? WHERE draft_id = ? AND state = 'waiting'",
-    decision.to,
-    decision.entryId ?? null,
-    decision.actor.kind,
-    decision.actor.id,
-    decision.at,
-    decision.dismissReason ?? null,
-    draft.draftId,
-  );
+  writeDecision(sql, {
+    ...draft,
+    state: "dismissed",
+    dismissReason: decision.reason,
+    decidedBy: decision.actor,
+    decidedAt: decision.at,
+  });
   return readDraft(sql, draft.draftId)!;
 }
 
+function writeDecision(
+  sql: SqlStorage,
+  draft: Exclude<LedgerDraft, WaitingLedgerDraft>,
+): void {
+  sql.exec(
+    "UPDATE ledger_draft SET state = ?, entry_id = ?, decided_kind = ?, decided_id = ?, decided_at = ?, dismiss_reason = ? WHERE draft_id = ? AND state = 'waiting'",
+    draft.state,
+    draft.entryId,
+    draft.decidedBy.kind,
+    draft.decidedBy.id,
+    draft.decidedAt,
+    draft.dismissReason,
+    draft.draftId,
+  );
+}
+
 function draftOf(row: SqlRow): LedgerDraft {
-  const state = sqlText(row, "state");
-  return {
+  const facts = {
     draftId: sqlText(row, "draft_id"),
-    state:
-      state === "posted"
-        ? "posted"
-        : state === "dismissed"
-          ? "dismissed"
-          : "waiting",
     version: sqlNumber(row, "version"),
     bookDate: sqlText(row, "book_date"),
     source: {
@@ -325,9 +342,41 @@ function draftOf(row: SqlRow): LedgerDraft {
     documentIds: JSON.parse(sqlText(row, "document_ids")) as string[],
     actor: sqlActor(row, "actor")!,
     createdAt: sqlText(row, "created_at"),
-    entryId: sqlOptionalText(row, "entry_id"),
-    decidedBy: sqlActor(row, "decided"),
-    decidedAt: sqlOptionalText(row, "decided_at"),
-    dismissReason: sqlOptionalText(row, "dismiss_reason"),
   };
+  const state = sqlText(row, "state");
+  if (state === "waiting")
+    return {
+      ...facts,
+      state,
+      entryId: null,
+      decidedBy: null,
+      decidedAt: null,
+      dismissReason: null,
+    };
+  const decidedBy = sqlActor(row, "decided");
+  if (decidedBy === null)
+    throw new Error(`The draft ${facts.draftId} is ${state} by nobody`);
+  const decidedAt = sqlText(row, "decided_at");
+  switch (state) {
+    case "posted":
+      return {
+        ...facts,
+        state,
+        entryId: sqlText(row, "entry_id"),
+        decidedBy,
+        decidedAt,
+        dismissReason: null,
+      };
+    case "dismissed":
+      return {
+        ...facts,
+        state,
+        entryId: null,
+        decidedBy,
+        decidedAt,
+        dismissReason: sqlText(row, "dismiss_reason"),
+      };
+    default:
+      throw new Error(`The draft ${facts.draftId} has the state ${state}`);
+  }
 }
