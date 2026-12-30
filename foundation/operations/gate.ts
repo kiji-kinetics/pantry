@@ -58,8 +58,11 @@ import {
  * What the exit check says about the input (FND-07). `asks`: the person who
  * asked may allow this exact step. `approval`: a rule of the Organisation
  * wants an approval for the capability. `refused`: nobody may allow it.
+ * `no_account_right`: the step sends through an account, and the turn that
+ * asks holds no right for that account (`OperationDestination`).
  */
-export type FlowAnswer = "passes" | "asks" | "approval" | "refused";
+export type FlowAnswer =
+  "passes" | "asks" | "approval" | "refused" | "no_account_right";
 
 /**
  * The exit check of one call, and its context as text: the authority and the
@@ -80,7 +83,7 @@ export type GateCall<Bindings> = Readonly<{
    * The information flow check of an agent's turn. A page and a spoken
    * command have none: their input is the person's own words.
    */
-  flow: (() => Promise<FlowCheck>) | null;
+  flow: ((input: unknown) => Promise<FlowCheck>) | null;
 }>;
 
 export type GateAnswer =
@@ -120,7 +123,10 @@ export type GateAnswer =
       detail?: OperationRefusalDetail;
     }>
   | Readonly<{ kind: "invalid"; detail: string }>
-  | Readonly<{ kind: "forbidden"; because: "role" | "human_only" | "flow" }>
+  | Readonly<{
+      kind: "forbidden";
+      because: "role" | "human_only" | "flow" | "account" | "asker_only";
+    }>
   /** The same key with another input. */
   | Readonly<{ kind: "conflict" }>
   /** Nothing changed: a service did not answer before the change. */
@@ -156,8 +162,17 @@ export async function runOperation<Bindings>(
     const replay = await readReceipt(operation, context, actor.member, input);
     if (replay !== null) return replay;
   }
-  const flow = call.flow === null ? null : await call.flow();
+  const flow = call.flow === null ? null : await call.flow(input);
   if (flow?.answer === "refused") return { kind: "forbidden", because: "flow" };
+  if (flow?.answer === "no_account_right")
+    return { kind: "forbidden", because: "account" };
+  // The card of a send goes only to the person who asked. A run with no
+  // person, and a rule that wants the approval of other people, have none.
+  if (
+    operation.destination !== null &&
+    (actor.kind !== "person" || flow?.answer === "approval")
+  )
+    return { kind: "forbidden", because: "asker_only" };
   const reason = whyDecide(call, flow?.answer ?? "passes");
   // The reads come first: one that fails here changed nothing.
   const [card, twins] = await Promise.all([
@@ -404,6 +419,7 @@ async function whyStop<Bindings>(
   // Only the person who asked can allow what this content asks. A step with
   // a decide role keeps that allow, and a person with the role decides then.
   return answer === "refused" ||
+    answer === "no_account_right" ||
     (answer === "asks" &&
       askerId !== actor.member.personId &&
       !decision.askerAllowed)

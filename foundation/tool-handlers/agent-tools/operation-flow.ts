@@ -3,6 +3,8 @@ import {
   emptyFlowLabel,
   FlowLabel,
 } from "@kiji-kinetics/authority/policy/information-flow/index";
+import { parseCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
+import { authorizeCapabilityUse } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { FlowAnswer, FlowCheck } from "@kiji-kinetics/operations/gate";
@@ -25,6 +27,8 @@ import { evaluateHarnessFlowSink, turnFlowLabel } from "./session-support";
 /** Where the input of an operation goes, and who reads it there. */
 type FlowEffect = Readonly<{
   capabilityId: string;
+  /** The account that a send goes through, or the platform itself. */
+  integrationAccountId: string;
   resourceScope: string;
   readers: "every_member" | "asker";
 }>;
@@ -42,20 +46,77 @@ type AuthorityBoundary = Pick<
   "database" | "accountAccess"
 >;
 
-type FlowOperation = Pick<Operation, "id" | "authority" | "content">;
+type FlowOperation = Pick<
+  Operation,
+  "id" | "authority" | "content" | "destination"
+>;
 
-function operationFlowEffect(operation: FlowOperation): FlowEffect {
+/** The platform is the account of a step that stays in the Organisation. */
+const PLATFORM_ACCOUNT = "platform";
+
+function operationFlowEffect(
+  operation: FlowOperation,
+  input: unknown,
+): FlowEffect {
   return {
     capabilityId: agentCapability(operation),
+    integrationAccountId:
+      operation.destination?.(input).integrationAccountId ?? PLATFORM_ACCOUNT,
     resourceScope: operation.content.scope,
     readers: operation.content.readers,
   };
 }
 
+/**
+ * Whether the turn holds the right for the one account that the step sends
+ * through: its authority names the capability for that account and resource,
+ * and the grants of now still give it.
+ */
+async function turnHoldsAccount(
+  { execution, lease, assignment }: TurnContext,
+  operation: FlowOperation,
+  input: unknown,
+): Promise<boolean> {
+  const destination = operation.destination?.(input) ?? null;
+  if (destination === null) return true;
+  for (const key of assignment.authorityPartition.capabilityKeys) {
+    const parsed = parseCapabilityKey(key);
+    if (
+      !parsed.ok ||
+      parsed.value.kind !== "provider_resource" ||
+      parsed.value.capabilityId !== destination.turnCapability ||
+      parsed.value.integrationAccountId !== destination.integrationAccountId ||
+      parsed.value.resourceScope !== operation.content.scope
+    )
+      continue;
+    const authorized = await authorizeCapabilityUse({
+      db: execution.scope.database,
+      accountAccess: execution.scope.accountAccess,
+      userAuthority: acceptedExecutionAuthority(
+        lease.session.sessionId,
+        lease.turn.turnId,
+      ),
+      action: "execute",
+      organisationId: execution.scope.organisationId,
+      authority: lease.requestAuthority,
+      authorityPartition: assignment.authorityPartition,
+      request: { capabilities: [parsed.value] },
+    });
+    return authorized.ok;
+  }
+  return false;
+}
+
+type TurnContext = Pick<
+  SessionToolContext,
+  "storage" | "execution" | "lease" | "assignment"
+>;
+
 /** The check for the turn that asks now, with its context for a decision. */
 export async function turnOperationFlow(
-  context: Pick<SessionToolContext, "storage" | "execution" | "lease">,
+  context: TurnContext,
   operation: FlowOperation,
+  input: unknown,
 ): Promise<FlowCheck> {
   const { execution, lease } = context;
   const turn: TurnFlow = {
@@ -68,11 +129,13 @@ export async function turnOperationFlow(
     ),
   };
   return {
-    answer: await flowAnswer(
-      execution.scope,
-      turn,
-      operationFlowEffect(operation),
-    ),
+    answer: (await turnHoldsAccount(context, operation, input))
+      ? await flowAnswer(
+          execution.scope,
+          turn,
+          operationFlowEffect(operation, input),
+        )
+      : "no_account_right",
     context: JSON.stringify({ ...turn, label: turn.label.toJSON() }),
   };
 }
@@ -82,11 +145,12 @@ export async function storedOperationFlow(
   scope: AuthorityBoundary,
   operation: FlowOperation,
   stored: string,
+  input: unknown,
 ): Promise<FlowAnswer> {
   const turn = await parseTurnFlow(stored);
   return turn === null
     ? "refused"
-    : flowAnswer(scope, turn, operationFlowEffect(operation));
+    : flowAnswer(scope, turn, operationFlowEffect(operation, input));
 }
 
 /** The turn of a kept context, without its label. */
@@ -146,7 +210,7 @@ async function flowAnswer(
     kind: "tool_effect" as const,
     destinationAuthority: authority,
     capabilityId: effect.capabilityId,
-    integrationAccountId: "platform",
+    integrationAccountId: effect.integrationAccountId,
     resourceScope: effect.resourceScope,
     approvalSatisfied: false,
     ...(effect.readers === "every_member"

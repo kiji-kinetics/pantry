@@ -135,6 +135,23 @@ type OperationContent = Readonly<{
   readers: "every_member" | "asker";
 }>;
 
+/**
+ * The account that a step sends through, when the step reaches a person
+ * outside the Organisation (FND-07): a mailbox or a number that the
+ * Organisation connected. The exit check names this account as its resource.
+ * A turn of an agent asks for the step only when its authority holds
+ * `turnCapability` for this one account.
+ *
+ * The card of such a step shows content of that account. So the step is
+ * level 2, and only the person who asked decides it: a run with no person and
+ * an approval rule of the Organisation get no card, and the step does not run
+ * for them.
+ */
+type OperationDestination = Readonly<{
+  integrationAccountId: string;
+  turnCapability: CapabilityKey;
+}>;
+
 /** How a person takes the change back. */
 type OperationUndo<Input, Outcome> =
   | Readonly<{ kind: "final" }>
@@ -245,6 +262,11 @@ type OperationSpec<
     readRole: ControlRole;
   }>;
   content: OperationContent;
+  /**
+   * The account of the input, for a step whose content `reaches` outside.
+   * An operation has one exactly when its content reaches outside.
+   */
+  destination?: (input: Static<Input>) => OperationDestination;
   level: DecisionLevel;
   repeat: OperationRepeat;
   undo: OperationUndo<Static<Input>, Static<Outcome>>;
@@ -293,6 +315,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   refusals: Readonly<Record<string, OperationRefusal>>;
   authority: OperationSpec<Id, TSchema, TSchema, string, never>["authority"];
   content: OperationContent;
+  destination: ((input: unknown) => OperationDestination) | null;
   level: DecisionLevel;
   repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
@@ -378,6 +401,21 @@ export function defineOperation<
       humanOnly !== null)
   )
     throw new Error(`${spec.id} has a decide role that its step cannot use`);
+  const { destination } = spec;
+  // The exit check of a send names the account that it sends through.
+  if ((spec.content.reaches === "outside") !== (destination !== undefined))
+    throw new Error(
+      `${spec.id} reaches outside with no account, or the reverse`,
+    );
+  // The card of a send shows content of that one account. So it goes only to
+  // the person who asked, and never to each person with a role.
+  if (
+    destination !== undefined &&
+    (spec.level !== 2 || spec.authority.decideRole !== undefined)
+  )
+    throw new Error(
+      `${spec.id} sends, so only the person who asked decides it`,
+    );
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
   const { undo } = spec;
@@ -390,6 +428,10 @@ export function defineOperation<
     refusals: spec.refusals,
     authority: spec.authority,
     content: spec.content,
+    destination:
+      destination === undefined
+        ? null
+        : (input) => destination(typedInput(input)),
     level: spec.level,
     repeat: spec.repeat,
     undo:
