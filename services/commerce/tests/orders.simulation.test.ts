@@ -1,3 +1,9 @@
+import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import regressions from "./simulation/regressions.json" with { type: "json" };
@@ -13,6 +19,9 @@ import {
   type CafeTemplate,
 } from "./simulation/world.ts";
 
+const SIMULATE = fileURLToPath(
+  new URL("../scripts/simulate.ts", import.meta.url),
+);
 const SEEDS = 30;
 const TIMEOUT_MS = 600_000;
 
@@ -36,13 +45,27 @@ it.each(regressions)(
   TIMEOUT_MS,
 );
 
+async function logOfProcess(name: string): Promise<string> {
+  const log = join(template.directory, `${name}.log`);
+  await promisify(execFile)(
+    process.execPath,
+    [SIMULATE, "--seed", "same", "--log", log],
+    { maxBuffer: 10_000_000 },
+  );
+  return readFileSync(log, "utf8");
+}
+
 it(
-  "gives the same log for the same seed",
+  "gives the same log for the same seed in each process",
   async () => {
-    const first = await runSeed(template, "same");
-    const second = await runSeed(template, "same");
-    expect(second.log).toEqual(first.log);
-    expect(first.injected.length).toBeGreaterThan(0);
+    const [first, second] = await Promise.all([
+      logOfProcess("first"),
+      logOfProcess("second"),
+    ]);
+    const here = await runSeed(template, "same");
+    expect(second).toBe(first);
+    expect(first).toBe(`${here.log.join("\n")}\n`);
+    expect(here.injected.length).toBeGreaterThan(0);
   },
   TIMEOUT_MS,
 );

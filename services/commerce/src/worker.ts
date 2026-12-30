@@ -401,9 +401,9 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   async #customerDataRoot(): Promise<string> {
     const stored = await this.ctx.storage.get<string>(CUSTOMER_DATA_ROOT_KEY);
     if (stored !== undefined) return stored;
-    const root = Buffer.from(
-      crypto.getRandomValues(new Uint8Array(32)),
-    ).toString("base64url");
+    const root = Buffer.from(this.sources().randomBytes(32)).toString(
+      "base64url",
+    );
     await this.ctx.storage.put(CUSTOMER_DATA_ROOT_KEY, root);
     return root;
   }

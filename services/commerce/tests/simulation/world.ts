@@ -82,6 +82,10 @@ function openCafe(
   const sources: SystemSources = {
     nowMs: simulation.nowMs,
     newId: () => simulation.nextId("session"),
+    randomBytes: (length) => {
+      const random = simulation.random(simulation.nextId("bytes"));
+      return Uint8Array.from({ length }, () => random.between(0, 255));
+    },
     fetch: (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
       return url === HOOK

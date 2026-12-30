@@ -4,6 +4,8 @@ import { runCountRatchet } from "./lib/count-ratchet.mjs";
 const CORE =
   /^(services\/commerce\/src|packages\/commerce-(client|contracts|query-sqlite)\/src|packages\/std\/src\/simulation)\/.*(?<!\.type-fixtures)\.ts$/u;
 
+const SOURCES = "services/commerce/src/system-sources.ts";
+
 const COMMENTS_AND_IMPORTS =
   /\/\*[\s\S]*?\*\/|(?<![:"'`\w])\/\/.*$|^import\s[^;]*;/gmu;
 
@@ -12,7 +14,7 @@ const DIRECT_READS = [
   /\bnew Date\(\s*\)/gu,
   /\bMath\.random\b/gu,
   /\bperformance\.now\b/gu,
-  /\b(randomUUID|randomBytes|randomInt|getRandomValues)\b/gu,
+  /(?<!sources\(\)\.)\b(randomUUID|randomBytes|randomInt|getRandomValues)\b/gu,
   /\b(setTimeout|setInterval|setImmediate|queueMicrotask)\b/gu,
   /\bAbortSignal\.timeout\b/gu,
   /\bcrypto\.subtle\b/gu,
@@ -24,7 +26,7 @@ runCountRatchet({
   script: "scripts/check-simulated-core.mjs",
   baseline: "scripts/simulated-core-ratchet.json",
   count: (file, read) => {
-    if (!CORE.test(file)) return 0;
+    if (file === SOURCES || !CORE.test(file)) return 0;
     const code = read().replace(COMMENTS_AND_IMPORTS, "");
     return DIRECT_READS.reduce(
       (total, pattern) => total + [...code.matchAll(pattern)].length,
@@ -32,5 +34,5 @@ runCountRatchet({
     );
   },
   refusal: (file, reads, allowed) =>
-    `${file} has ${reads} direct reads of the clock, of random data, of a timer or of the network, ${allowed} allowed. A deterministic simulation runs this code. Take the value as a parameter, from SystemSources in services/commerce/src/system-sources.ts.`,
+    `${file} has ${reads} direct reads of the clock, of random data, of a timer or of the network, ${allowed} allowed. A deterministic simulation runs this code. Take the value as a parameter, from SystemSources in ${SOURCES}.`,
 });

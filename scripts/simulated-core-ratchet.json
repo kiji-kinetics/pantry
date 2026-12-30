@@ -11,8 +11,6 @@
     "services/commerce/src/catalog-snapshots.ts": 2,
     "services/commerce/src/plugins/customers/customer-vault.ts": 2,
     "services/commerce/src/plugins/customers/customers.ts": 1,
-    "services/commerce/src/system-sources.ts": 3,
-    "services/commerce/src/webhooks.ts": 3,
-    "services/commerce/src/worker.ts": 1
+    "services/commerce/src/webhooks.ts": 3
   }
 }
