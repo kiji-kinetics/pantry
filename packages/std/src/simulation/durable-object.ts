@@ -21,7 +21,7 @@ interface SimulatedObject {
 const ALARM_RETRY_MS = 2_000;
 const ALARM_LATENESS_MS = 1_000;
 
-class ObjectCrashError extends Error {}
+export class ObjectStoppedError extends Error {}
 
 export class SimulatedDurableObject<Instance extends SimulatedObject> {
   readonly name: string;
@@ -40,6 +40,7 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
   #alarmAtMs: number | null;
   #alarmEvent: Readonly<{ atMs: number; cancel: () => void }> | undefined;
   #alarmRunning = false;
+  #startsAtMs = 0;
   #depth = 0;
   #turnOpen = false;
   #turnUsed = false;
@@ -69,7 +70,20 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
     return { values: new Map(this.#values), alarmAtMs: this.#alarmAtMs };
   }
 
+  get stopped(): boolean {
+    return this.#simulation.nowMs() < this.#startsAtMs;
+  }
+
+  stop(lengthMs: number): void {
+    this.#startsAtMs = this.#simulation.nowMs() + lengthMs;
+    this.#simulation.record(`${this.name} stops for ${lengthMs} ms`);
+    this.#crash("commit");
+    this.#armAlarm();
+  }
+
   fetch(request: Request): Promise<Response> {
+    if (this.stopped)
+      return Promise.reject(new ObjectStoppedError(`${this.name} stopped`));
     return new Promise((resolve, reject) => {
       const leave = this.#enter(reject);
       this.#live()
@@ -162,12 +176,13 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
       this.#undo = [];
     }
     this.#outputs = [];
+    this.#simulation.disturb(this.name);
     this.#generation += 1;
     this.#instance = undefined;
     const waiting = [...this.#waiting];
     this.#waiting.clear();
     for (const reject of waiting)
-      reject(new ObjectCrashError(`${this.name} stopped`));
+      reject(new ObjectStoppedError(`${this.name} stopped`));
     if (this.#alarmRunning) {
       this.#alarmRunning = false;
       this.#retryAlarm();
@@ -180,7 +195,10 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
   }
 
   #armAlarm(): void {
-    const dueAtMs = this.#alarmRunning ? null : this.#alarmAtMs;
+    const dueAtMs =
+      this.#alarmRunning || this.#alarmAtMs === null
+        ? null
+        : Math.max(this.#alarmAtMs, this.#startsAtMs);
     if (this.#alarmEvent?.atMs === dueAtMs) return;
     this.#alarmEvent?.cancel();
     this.#alarmEvent = undefined;

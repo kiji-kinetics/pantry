@@ -52,6 +52,7 @@ export class Simulation {
   readonly #events: SimulatedEvent[] = [];
   readonly #counts = new Map<string, number>();
   readonly #turnListeners: TurnListener[] = [];
+  readonly #disturbedAtMs = new Map<string, number>();
   #nowMs: number;
   #order = 0;
   #tick = 0;
@@ -137,6 +138,15 @@ export class Simulation {
     return true;
   }
 
+  disturb(channel: string): void {
+    this.#disturbedAtMs.set(channel, this.#nowMs);
+  }
+
+  disturbedSince(channel: string, sinceMs: number): boolean {
+    const atMs = this.#disturbedAtMs.get(channel);
+    return atMs !== undefined && atMs >= sinceMs;
+  }
+
   nextId(name: string): string {
     const count = (this.#counts.get(name) ?? 0) + 1;
     this.#counts.set(name, count);
@@ -153,10 +163,12 @@ export class Simulation {
     deliver: () => Promise<Answer>,
   ): Promise<Answer> {
     const id = this.nextId(channel);
-    const lost = (reject: (error: Error) => void, what: string) =>
+    const lost = (reject: (error: Error) => void, what: string) => {
+      this.disturb(channel);
       this.schedule(LOST_ANSWER_MS, `${id} times out`, () => {
         reject(new LostMessageError(`${id}: the ${what} was lost`));
       });
+    };
     return new Promise<Answer>((resolve, reject) => {
       if (this.fault(channel, "drop_request")) {
         lost(reject, "request");
