@@ -63,6 +63,7 @@ import {
   offerPriceAllowanceAlreadyApplied,
   parseOfferPriceAllowanceCommand,
   type OfferPriceAllowanceCommand,
+  type OfferPriceAllowanceError,
 } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -752,26 +753,24 @@ async function applyClaimedAllowance(
 ): Promise<
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 > {
-  const settled = (await offerPriceAllowanceAlreadyApplied(
+  const applied = await offerPriceAllowanceAlreadyApplied(
     env,
     organisationId,
     command,
-  ))
-    ? { ok: true as const, value: null as unknown }
-    : await applyOfferPriceAllowance(env, organisationId, command, now);
+  );
+  const settled =
+    applied.ok && !applied.value
+      ? await applyOfferPriceAllowance(env, organisationId, command, now)
+      : applied;
   if (!settled.ok) {
-    if (settled.error.code === "offer_price_allowance_unavailable")
+    const refusal = allowanceRefusal(settled.error.code);
+    if (refusal === null)
       return { ok: false, error: { code: "commerce_unavailable" } };
-    const code =
-      settled.error.code === "offer_price_allowance_stale" ||
-      settled.error.code === "offer_price_allowance_price_moved"
-        ? ("agent_operation_conflict" as const)
-        : ("agent_operation_invalid" as const);
     return settleClaimedChange(
       execution,
       organisationId,
       stored,
-      { ok: false, error: { code, field: "allowance" } },
+      { ok: false, error: refusal },
       now,
       scope,
       boundary,
@@ -786,6 +785,24 @@ async function applyClaimedAllowance(
     scope,
     boundary,
   );
+}
+
+function allowanceRefusal(
+  code: OfferPriceAllowanceError["code"],
+): AgentOperationsError | OperatorDraftError | null {
+  switch (code) {
+    case "offer_price_allowance_stale":
+    case "offer_price_allowance_price_moved":
+      return { code: "agent_operation_conflict", field: "allowance" };
+    case "offer_price_allowance_invalid":
+      return { code: "agent_operation_invalid", field: "allowance" };
+    case "offer_price_allowance_not_connected":
+      return { code: "commerce_not_connected" };
+    case "offer_price_allowance_unavailable":
+      return null;
+    default:
+      return assertNever(code);
+  }
 }
 
 async function applyClaimedWorkflowChange(

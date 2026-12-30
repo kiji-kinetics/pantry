@@ -236,6 +236,8 @@ function refusalText(
       return `I do not know yet if the books changed. Reply again: the change counts one time. ${portalUrl}`;
     case "commerce_unavailable":
       return `I do not know yet if the shop changed. Reply again: the change counts one time. ${portalUrl}`;
+    case "commerce_not_connected":
+      return `The shop is not connected to Kiji Checkout, so this change ended. Connect it, and ask again. ${portalUrl}`;
     case "ledger_entry_already_reversed":
       return `That entry was reversed after I wrote the card, so nothing changed. ${portalUrl}`;
     case "agent_operation_not_found":

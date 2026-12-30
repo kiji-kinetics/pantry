@@ -86,21 +86,21 @@ describe("the price allowance boundary", () => {
       expectedRevision: 2,
       maxMovementBps: 500,
     };
-    expect(await offerPriceAllowanceAlreadyApplied(ENV, ORGANISATION, mine)).toBe(
-      true,
-    );
+    expect(
+      await offerPriceAllowanceAlreadyApplied(ENV, ORGANISATION, mine),
+    ).toEqual({ ok: true, value: true });
     expect(
       await offerPriceAllowanceAlreadyApplied(ENV, ORGANISATION, {
         ...mine,
         maxMovementBps: 700,
       }),
-    ).toBe(false);
+    ).toEqual({ ok: true, value: false });
     expect(
       await offerPriceAllowanceAlreadyApplied(ENV, ORGANISATION, {
         ...mine,
         expectedRevision: 1,
       }),
-    ).toBe(false);
+    ).toEqual({ ok: true, value: false });
   });
 });
 

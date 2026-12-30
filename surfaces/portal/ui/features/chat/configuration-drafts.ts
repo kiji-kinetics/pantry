@@ -61,6 +61,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "This entry was reversed after this card was written. Nothing changed. See it on the Books page.",
       shopDayChanged:
         "A sale or a refund came in after this card was written. Nothing closed. Ask the agent to read the day again, and count again.",
+      shopNotConnected:
+        "The shop is not connected to Kiji Checkout, so this change ended. Connect it, and ask the agent again.",
       dayAlreadyClosed: "The shop closed this day already. Nothing changed.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
@@ -111,6 +113,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "このカードを作った後に、この仕訳は取り消されました。何も変わっていません。帳簿ページで確認してください。",
       shopDayChanged:
         "このカードを作った後に売上か返金が入りました。閉店処理はしていません。エージェントにもう一度この日を読み込むよう頼み、もう一度数えてください。",
+      shopNotConnected:
+        "お店が Kiji Checkout につながっていないため、この変更を終了しました。つなぎ直してから、エージェントにもう一度頼んでください。",
       dayAlreadyClosed:
         "この日はすでに閉店処理済みです。何も変わっていません。",
       failed:
@@ -211,6 +215,8 @@ function knownRefusalText(code: unknown): string | null {
       return text.entryAlreadyReversed;
     case "shop_day_changed":
       return text.shopDayChanged;
+    case "commerce_not_connected":
+      return text.shopNotConnected;
     case "day_already_closed":
       return text.dayAlreadyClosed;
     default:

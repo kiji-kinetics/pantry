@@ -338,6 +338,9 @@ draft that timed out is not one that waits: the same change then gets a new draf
 A confirmed draft settles only when its outcome is known. If the ledger
 (`books_unavailable`) or the commerce engine (`commerce_unavailable`) does not answer,
 the draft stays `confirmed`, and the next confirmation finishes the same change one time.
+A price allowance ends as a refusal when the shop has no connection to Commerce
+(`commerce_not_connected`) or when Commerce answers that it does not take the change, for
+example for an offer that is gone.
 
 ### Sous Chef, the merchant agent
 

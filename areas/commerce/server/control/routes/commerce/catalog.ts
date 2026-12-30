@@ -249,6 +249,8 @@ function offerPriceAllowanceResponse(
       return controlJson({ ok: false, code: "offer_price_moved" }, 409);
     case "offer_price_allowance_invalid":
       return controlError("offer_price_policy_invalid", 422);
+    case "offer_price_allowance_not_connected":
+      return controlError("commerce_binding_missing", 503);
     case "offer_price_allowance_unavailable":
       return controlError("commerce_unavailable", 503);
   }
