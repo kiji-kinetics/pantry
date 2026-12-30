@@ -1,6 +1,7 @@
 // An owner edits, archives, restores and deletes products from the Portal's
-// Products page. The page's requests run through the real Platform routes and
-// the real Commerce Worker; the shop shows each outcome to a buyer.
+// Products page. The page's requests run through the operations of a product
+// (FND-12) on the real Platform and the real Commerce Worker; the shop shows
+// each outcome to a buyer.
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi, type TestContext } from "vitest";
@@ -14,7 +15,6 @@ import {
   type CommerceClientResult,
 } from "@kiji-kinetics/commerce-client";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
-import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
 import {
   commerceClient,
@@ -101,19 +101,14 @@ async function productsPageActions(context: TestContext): Promise<void> {
     expect(response.status, await response.clone().text()).toBe(200);
     return parseInventory(await response.json());
   }
+  /** One press of the row menu: the operation, with the revision of the page. */
   function act(
-    session: IssuedControlSession,
-    action: "edit" | "status" | "delete",
-    body: Record<string, unknown>,
+    person: typeof owner,
+    action: "edit" | "status_set" | "delete",
+    input: Record<string, unknown>,
     key = `portal-${crypto.randomUUID()}`,
-  ): Promise<Response> {
-    const headers = commerceHeaders(session);
-    headers.set("idempotency-key", key);
-    return exports.default.fetch(`${base}/products/${action}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    });
+  ) {
+    return operate({ organisationId }, person, `product.${action}`, input, key);
   }
   async function shop() {
     const session = await required(
@@ -168,26 +163,22 @@ async function productsPageActions(context: TestContext): Promise<void> {
   expect(priced.status, JSON.stringify(priced.body)).toBe(200);
   expect(priced.body).toMatchObject({ outcome: { changed: true } });
   expect((await price()).status).toBe(200);
+  // The operation also renames the variant that shows the name of the product.
   const editBody = {
     productId: link.productId,
     expectedProductRevision: link.productRevision,
     title: "Spring ginger",
     description: "Baked each morning.",
-    variant:
-      link.variantTitle === link.productTitle
-        ? {
-            variantId: link.variantId,
-            expectedRevision: link.variantRevision,
-            title: "Spring ginger",
-          }
-        : null,
-    offer: null,
   };
   const editKey = `portal-${crypto.randomUUID()}`;
-  const edited = await act(owner.session, "edit", editBody, editKey);
-  expect(edited.status, await edited.clone().text()).toBe(200);
-  const retried = await act(owner.session, "edit", editBody, editKey);
-  expect(retried.status).toBe(200);
+  const edited = await act(owner, "edit", editBody, editKey);
+  expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+  expect(edited.body).toMatchObject({ outcome: { changed: true } });
+  const retried = await act(owner, "edit", editBody, editKey);
+  expect(retried).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true } },
+  });
   const afterEdit = await portal();
   const editedRow = afterEdit.rows.find(
     (row) => row.kind === "product" && row.product.productId === link.productId,
@@ -213,16 +204,19 @@ async function productsPageActions(context: TestContext): Promise<void> {
   );
 
   // 2. An edit of an older view and an operator's click change nothing.
-  const stale = await act(owner.session, "edit", editBody);
-  expect(stale.status).toBe(409);
-  expect(await stale.json()).toMatchObject({
-    error: "stale_resource_revision",
+  const stale = await act(owner, "edit", { ...editBody, title: "Old view" });
+  expect(stale).toMatchObject({
+    status: 409,
+    body: { error: "product_changed" },
   });
-  const refused = await act(operator.session, "delete", {
+  const refused = await act(operator, "delete", {
     productId: link.productId,
     expectedProductRevision: link.productRevision + 1,
   });
-  expect(refused.status, await refused.clone().text()).toBe(404);
+  expect(refused).toMatchObject({
+    status: 404,
+    body: { error: "organisation_role_insufficient" },
+  });
   const operatorRead = await exports.default.fetch(`${base}/inventory`, {
     headers: commerceHeaders(operator.session),
   });
@@ -236,12 +230,15 @@ async function productsPageActions(context: TestContext): Promise<void> {
   //    A restored product returns.
   expect(portalProducts(await portal())).toEqual(shopProducts(await shop()));
   for (const product of [madeToOrder, retired.product]) {
-    const archived = await act(owner.session, "status", {
+    const archived = await act(owner, "status_set", {
       productId: product.productId,
       expectedProductRevision: product.productRevision,
       status: "archived",
     });
-    expect(archived.status, await archived.clone().text()).toBe(200);
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    expect(archived.body).toMatchObject({
+      outcome: { status: "archived", replaced: "active", changed: true },
+    });
   }
   const afterArchive = await portal();
   expect(
@@ -271,12 +268,12 @@ async function productsPageActions(context: TestContext): Promise<void> {
     retired.product.variantId,
   );
   expect(portalProducts(afterArchive)).toEqual(offered);
-  const restored = await act(owner.session, "status", {
+  const restored = await act(owner, "status_set", {
     productId: madeToOrder.productId,
     expectedProductRevision: madeToOrder.productRevision + 1,
     status: "active",
   });
-  expect(restored.status, await restored.clone().text()).toBe(200);
+  expect(restored.status, JSON.stringify(restored.body)).toBe(200);
   await vi.waitFor(
     async () => {
       expect((await shop()).map((item) => item.variantId)).toContain(
@@ -305,14 +302,13 @@ async function productsPageActions(context: TestContext): Promise<void> {
     [cookie, "sold"],
     [milkTea, "on_menu"],
   ] as const) {
-    const response = await act(owner.session, "delete", {
+    const kept = await act(owner, "delete", {
       productId: product.productId,
       expectedProductRevision: product.productRevision,
     });
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: "product_delete_refused",
-      reason,
+    expect(kept).toMatchObject({
+      status: 409,
+      body: { error: "product_refused", detail: { reason } },
     });
   }
 
@@ -322,14 +318,9 @@ async function productsPageActions(context: TestContext): Promise<void> {
     productId: link.productId,
     expectedProductRevision: link.productRevision + 1,
   };
-  const deleted = await act(owner.session, "delete", deleteBody, deleteKey);
-  expect(deleted.status, await deleted.clone().text()).toBe(200);
-  const deletedAgain = await act(
-    owner.session,
-    "delete",
-    deleteBody,
-    deleteKey,
-  );
+  const deleted = await act(owner, "delete", deleteBody, deleteKey);
+  expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
+  const deletedAgain = await act(owner, "delete", deleteBody, deleteKey);
   expect(deletedAgain.status).toBe(200);
   const after = await portal();
   expect(
