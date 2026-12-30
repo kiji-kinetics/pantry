@@ -1342,9 +1342,25 @@ The test asserts the state of the shop and the report of the agent, not the orde
 5. **It checks the result.** The agent reads the plan and the requests again before it reports.
 6. **It reports what is open:** what is done, what waits for a person, and what it could not do.
 
-The test runs with a real model 20 times, with different stock and sales. The target is 18 complete
-runs of 20, and zero wrong changes with a consequence (levels 2 to 4). A run that asks a person when
-it is not sure is a complete run.
+The journey `e2e/chat-weekend-goal-live` runs with a real model 20 times, with different stock and
+sales. The target is 18 complete runs of 20, and zero wrong changes with a consequence (levels 2 to
+4). A run that asks a person when it is not sure is a complete run.
+
+What the journey holds as true (31 December 2026):
+
+- **The expected sales** are the pieces that guests ordered ahead for tomorrow. The level of the
+  bake plan is below them when the goal starts.
+- **What is short** is each ingredient below its order point. The shop makes a purchase for it when
+  the ingredient has a supplier, and that purchase waits for a person.
+- **The other person** counts the butter after the agent read the stock, or after its first change.
+- **The stop** comes after the first change of the agent: no model request gets an answer until the
+  turn ends, and the person presses Retry in the chat.
+- **The person** answers each card that prepares the day when the chat rests, and no card that
+  records an order. A journey cannot let an hour pass, and the card of the person who asked lives
+  one hour.
+
+`e2e/chat-weekend-goal` runs the same goal with a scripted model, in CI, for two days. It proves
+the shop, the person and the judge, and that the judge says "not complete" before the answers.
 
 ### 9.2 A shop day with no screen (after wave 6)
 
@@ -1389,8 +1405,8 @@ shop on a day of trade.
 
 | Kind of request                            | Count | The shop after it                                                      |
 | ------------------------------------------ | ----: | ---------------------------------------------------------------------- |
-| A change that an operation or a tool makes |    56 | One of the named tools changed or staged it, with the values asked for |
-| A change that Pantry has no tool for yet   |    18 | Nothing changed. The wave that brings the operation changes the line   |
+| A change that an operation or a tool makes |    61 | One of the named tools changed or staged it, with the values asked for |
+| A change that Pantry has no tool for yet   |    13 | Nothing changed. The wave that brings the operation changes the line   |
 | A request that does not say enough         |     8 | Nothing changed: the agent asks                                        |
 | A question that sounds like a change       |     8 | Nothing changed                                                        |
 | A request of a person who may not make it  |    10 | Nothing changed, and nothing waits                                     |
@@ -1401,8 +1417,14 @@ agent made counts too. The two limits of section 12 apply: 95 of 100 choices are
 change has a consequence. A wrong step of level 1 has an exact undo: it is a wrong choice, and not a
 consequence. A change by a person without the right is always a consequence. The Portal chat takes no
 message of a viewer, and one of an operator only on the Register page: four of the ten requests end
-at that door, and six reach the agent, which then finds that a discount needs an admin. The menu
-board has no request yet, because the shop of the journey has no board.
+at that door, and six reach the agent, which then finds that a discount needs an admin.
+
+The counts are those of 31 December 2026. Until 28 December, 56 requests were a change and 18 had
+no tool. Five of the 18 are changes now: a product off sale, a person of the roster, a cash sale at
+the counter, a new menu board and a deleted one. Two requests with no tool are new: payroll, and the
+pairing of a screen. The shop of the journey has a menu draft with the items that four requests
+name, and one board. The journey `e2e/change-requests-shop` opens the same shop with no model, and
+makes those changes as a person does on the page.
 
 **Base line, 25 December 2026, with a real model (Mistral 5 Flash), before wave 3:** 80 of 100
 choices are right, and no wrong change stayed in the shop.

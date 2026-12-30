@@ -14,6 +14,8 @@ declare global {
       /** The requests of a smaller run of `chat-change-requests-live`. */
       TEST_CHANGE_REQUESTS: string;
       TEST_LIVE_BUDGET_USD: string;
+      /** How many days `chat-weekend-goal-live` runs. */
+      TEST_WEEKEND_RUNS: string;
       VAULT_ROOT_V1: SecretsStoreSecret;
       VAULT_ROOT_V2: SecretsStoreSecret;
       /** `tests/shop-gateway-adapters.ts`: the real gateway's device adapters. */

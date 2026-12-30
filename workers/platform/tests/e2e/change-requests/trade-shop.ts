@@ -16,8 +16,6 @@ import { capabilitiesOf } from "./live-changes";
 import type { Asker } from "./requests";
 import { BOARD, DRAFT_ITEMS, tradeRequests } from "./trade";
 
-export type ChangeShop = Awaited<ReturnType<typeof openChangeShop>>;
-
 /** Opens the shop, and gives the requests with the facts of this shop. */
 export async function openChangeShop(fixture: MemoryFixture) {
   const { author: owner, viewer, organisationId } = fixture;

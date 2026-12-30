@@ -71,7 +71,7 @@ import { pageOnScreen, readOnPage, rowsOf } from "./read-journey-support";
 import { openTradeShop } from "./read-shops/trade";
 import { orderFromMenu } from "./sell-out-support";
 
-export const WEEKEND_GOAL =
+const WEEKEND_GOAL =
   "Prepare tomorrow's production for the weekend rush. Check the stock, adjust the bake plan, find what is short, and ask me before you place an order.";
 
 const MERCHANT_ID = "merchant_trade";
@@ -336,7 +336,7 @@ async function stockRow(owner: Member, search: string): Promise<StockRow> {
 }
 
 /** What the shop holds of the goal at one moment. */
-export type WeekendState = Readonly<{
+type WeekendState = Readonly<{
   /** The level of the Houjicha financier on the day of tomorrow. */
   level: number;
   requests: readonly Readonly<{
@@ -367,7 +367,7 @@ export type WeekendState = Readonly<{
   }>[];
 }>;
 
-export async function weekendState(
+async function weekendState(
   fixture: MemoryFixture,
   shop: WeekendShop,
   chat: ConversationId,
@@ -457,7 +457,7 @@ export type WeekendModel = Readonly<{
   begin?: (part: WeekendPart) => void;
 }>;
 
-export type WeekendPart =
+type WeekendPart =
   | Readonly<{ kind: "goal" }>
   /** The process was lost, and the owner presses Retry in the chat. */
   | Readonly<{ kind: "again" }>

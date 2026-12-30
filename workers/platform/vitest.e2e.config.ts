@@ -270,6 +270,7 @@ async function cloudflareOptions() {
         TEST_PAGE_QUESTIONS: process.env.PANTRY_PAGE_QUESTIONS ?? "",
         TEST_CHANGE_REQUESTS: process.env.PANTRY_CHANGE_REQUESTS ?? "",
         TEST_LIVE_BUDGET_USD: process.env.PANTRY_LIVE_BUDGET_USD ?? "1",
+        TEST_WEEKEND_RUNS: process.env.PANTRY_WEEKEND_RUNS ?? "20",
         PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({
           kind: "affinity",
           placementCellId: "regional-wnam",
