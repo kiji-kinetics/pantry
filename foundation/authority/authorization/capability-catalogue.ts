@@ -78,6 +78,7 @@ export const CAPABILITY_KEYS = {
   bakeRead: "kitchen.bake.read",
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
+  bakeRunControl: "kitchen.bake_run.control",
   kitchenScheduleRun: "kitchen.schedule.run",
   shopHoursPropose: "organisation.shop_hours.propose",
   booksLedgerRead: "books.ledger.read",
@@ -750,7 +751,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.organisationLogoChange]: {
     label: capabilityText("Change a logo"),
@@ -810,13 +811,24 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.bakeRunPause]: {
     label: capabilityText("Pause a bake run"),
     description: capabilityText(
-      "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.",
+      "Pause an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. The agent cannot approve, dispatch or settle.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.bakeRunControl]: {
+    label: capabilityText("Resume or stop a bake run"),
+    description: capabilityText(
+      "Resume a paused bake run or stop a bake run for good, as staff do on the Bakes page. The operator, the admin or the owner who asked confirms each step on a card: machines move after a resume. The agent cannot approve, dispatch or settle.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: {
     label: capabilityText("Plan production in the shared plan"),

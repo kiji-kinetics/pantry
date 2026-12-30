@@ -5,7 +5,6 @@
 // runs each command. The only fault is a connection to Commerce that loses
 // answers after Commerce made the change. The model is a fake that only
 // answers.
-import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
 import {
@@ -15,11 +14,6 @@ import {
   type BakeHandRecordView,
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  confirmOperatorConfigurationDraft,
-  readOperatorDraft,
-} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
-import { previewCode } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import {
@@ -48,7 +42,8 @@ import {
   type Script,
 } from "./bake-support";
 import { required } from "./cafe-order-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import { finished } from "./chat-journey-support";
+import { ask } from "./chat-permission-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -56,7 +51,12 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { allowWaitingOperation } from "./operation-support";
+import {
+  agentKnowsTheEnd,
+  allowWaitingOperation,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -466,7 +466,7 @@ it(
 );
 
 it(
-  "the Portal chat agent reads the hand bakes and proposes a hand level and a record; the person who asked confirms on the card, the stock rises once, and a viewer cannot",
+  "the Portal chat agent reads the hand bakes and asks for a hand level and a record; the person who asked allows the card, the stock rises once after a lost answer, and a viewer cannot",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -516,61 +516,66 @@ it(
       handRecords: [],
     });
 
-    // 3. The agent proposes the record. Nothing changes before the card. The
-    //    card names the product of the level and both counts.
+    // 3. The agent asks for the record with the operation `hand_bake.record`
+    //    (FND-12). Nothing changes before the card. The card names the
+    //    product of the level and both counts.
     const chat = await chatDirect(fixture, reviewer, "BAKED");
-    const draft = await onlyDraft(fixture, reviewer, chat);
-    expect(draft).toMatchObject({
-      state: "pending",
-      actionLabel: "Record bake",
-      staffMayConfirm: true,
-      summary: `Record a bake of 48 ${day.product.name}: 46 good, 2 wasted.`,
+    expect(lastOutput(journey, "BAKED")).toContain("operation_staged");
+    const [card, ...otherCards] = await waitingOperations(fixture, reviewer);
+    if (card === undefined) throw new Error("No card for the bake");
+    expect(otherCards).toEqual([]);
+    expect(card).toMatchObject({
+      operation: "hand_bake.record",
+      level: 2,
+      title: { en: "Record a bake made by hand", ja: "手作業の焼成を記録" },
+      facts: [
+        { label: { en: "Product" }, after: day.product.name, written: true },
+        { label: { en: "Put in the oven" }, after: { en: "48 pieces" } },
+        { label: { en: "Reached the counter" }, after: { en: "46 pieces" } },
+        { label: { en: "Waste" }, after: { en: "2 pieces" } },
+      ],
     });
     expect(await stock()).toBe(6);
 
-    // 4. Another viewer cannot confirm it, and neither can the person who
-    //    asked, once their role is viewer. The stock does not change.
-    const byViewer = await draftAction(fixture, viewer, chat, draft, "confirm");
+    // 4. Another person cannot answer the card, and neither can the person
+    //    who asked, once their role is viewer. The stock does not change.
+    const byViewer = await decideOperation(fixture, viewer, card, "allow");
     expect(byViewer.status).toBe(404);
     await setRole(organisationId, reviewer, "viewer");
-    const demoted = await draftAction(
-      fixture,
-      reviewer,
-      chat,
-      draft,
-      "confirm",
-    );
+    const demoted = await decideOperation(fixture, reviewer, card, "allow");
     expect(demoted.status).toBe(404);
     expect(await stock()).toBe(6);
     expect(
       (await readBoard(organisationId, reviewer.session)).handRecords,
     ).toEqual([]);
 
-    // 5. As an operator the person confirms. The answer of Commerce is lost:
-    //    the card does not say that nothing changed, and the next press gives
-    //    ONE increase. A third press changes nothing.
-    await setRole(organisationId, reviewer, "operator");
+    // 5. With the role again, the person allows it. The answer of Commerce
+    //    is lost: the card does not say that nothing changed. The person asks
+    //    again in the same chat: Pantry finishes the first bake with its
+    //    first key, and the stock has ONE increase.
+    await setRole(organisationId, reviewer, "admin");
     const fault = await loseCommerceAnswers(fixture.organisation);
-    const lost = await draftAction(fixture, reviewer, chat, draft, "confirm");
-    expect(lost.status).toBe(409);
-    expect(await lost.json()).toMatchObject({
-      error: "bake_stock_unavailable",
-    });
+    const lost = await decideOperation(fixture, reviewer, card, "allow");
+    expect(lost.status, JSON.stringify(lost.body)).toBe(500);
+    expect(lost.body).toMatchObject({ error: "operation_outcome_unknown" });
     await fault.restore();
+    await agentKnowsTheEnd(reviewer, chat);
     expect(await stock()).toBe(52);
-    const confirmed = await draftAction(
-      fixture,
+    await ask(
       reviewer,
+      fixture.paths.chat,
       chat,
-      draft,
-      "confirm",
+      fixture.route.model,
+      "BAKED now.",
+      "BAKED_again",
     );
-    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
-    expect(await confirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
+    await finished(reviewer, chat);
+    const recovered = toolValue(lastOutput(journey, "BAKED"));
+    expect(recovered).toMatchObject({
+      kind: "operation_done",
+      outcome: { plannedPieces: 48, goodPieces: 46 },
     });
-    expect(await stock()).toBe(52);
-    await draftAction(fixture, reviewer, chat, draft, "confirm");
+    expect(await waitingOperations(fixture, reviewer)).toEqual([]);
     expect(await stock()).toBe(52);
     const records = (await readBoard(organisationId, reviewer.session))
       .handRecords;
@@ -580,41 +585,18 @@ it(
       plannedPieces: 48,
       goodPieces: 46,
       recordedBy: reviewer.userId,
-      recordedRole: "operator",
+      recordedRole: "admin",
     });
     expect(
       await changesOf(shop.merchantId, records[0]?.recordId ?? ""),
     ).toEqual([{ kind: "increase", pieces: 46 }]);
-
-    // 6. A confirmation that does not come from the Portal, such as a reply
-    //    in Slack, has the same check of the role that the person has now.
-    await setRole(organisationId, reviewer, "admin");
-    const again = await chatDirect(fixture, reviewer, "BAKEDAGAIN");
-    const second = await onlyDraft(fixture, reviewer, again);
-    const stored = await readOperatorDraft(
-      fixtureDatabase(),
-      organisationId,
-      second.draftId,
-    );
-    if (stored === null) throw new Error("No stored draft");
-    expect(
-      await confirmOperatorConfigurationDraft({
-        db: fixtureDatabase(),
-        env,
-        organisationId,
-        draftId: second.draftId,
-        actorUserId: reviewer.userId,
-        actorRole: "viewer",
-        previewCode: previewCode(stored.commandDigest),
-        now: Date.now(),
-      }),
-    ).toEqual({ ok: false, error: { code: "bake_role_insufficient" } });
-    expect(await stock()).toBe(52);
     for (const name of journey.offered)
-      expect(name).not.toMatch(/bake_hand.*(correct|undo|confirm)/u);
+      expect(name).not.toMatch(/hand_bake.*(correct|undo)/u);
 
     await writeArtifact("plan-24/hand-bake-agent.json", {
-      card: draft,
+      card,
+      lostAnswer: lost.body,
+      recovered,
       read,
       records,
       offeredTools: [...journey.offered].sort(),
@@ -750,7 +732,7 @@ async function setRole(
 function scripts(journey: Journey): Readonly<Record<string, Script>> {
   const ask = ["kitchen.bake.propose"];
   const bake = {
-    tool: "bake_hand_record_propose",
+    tool: "hand_bake_record",
     args: () => ({
       inventoryItemId: journey.inventoryItemId,
       plannedPieces: 48,
@@ -773,6 +755,5 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       ask: ["kitchen.bake.read"],
     },
     BAKED: bake,
-    BAKEDAGAIN: bake,
   };
 }

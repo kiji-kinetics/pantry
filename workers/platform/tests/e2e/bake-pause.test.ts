@@ -44,6 +44,11 @@ import { controlBase, deviceCommand } from "./device-fleet-support";
 import { installMemoryFixture, post } from "./memory-support";
 import { network } from "./network";
 import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
+import {
   ORGANISATION_ID,
   SLACK_ACTOR_USER_ID,
   installSlackActorFixture,
@@ -316,11 +321,16 @@ function agentScripts(journey: Journey): Readonly<Record<string, Script>> {
       args: () => ({ proposalId: journey.proposalId }),
       ask: ["kitchen.bake_run.pause"],
     },
+    RESUMERUN: {
+      tool: "bake_run_resume",
+      args: () => ({ proposalId: journey.proposalId }),
+      ask: ["kitchen.bake_run.control"],
+    },
   };
 }
 
 it(
-  "S6.5: the Portal chat agent reads a run and pauses it for the person who asked, through the real gateway; a viewer cannot; the agent learns that one cobot, which a person paused before, got no pause from the run; only a person resumes, and each task moves once",
+  "S6.5: the Portal chat agent reads a run and pauses it for the person who asked, through the real gateway; a viewer cannot; the agent learns that one cobot, which a person paused before, got no pause from the run; a resume waits for the press of the person who asked, and each task moves once",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -401,11 +411,18 @@ it(
     );
     expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(200);
     await chatThrough(fixture, author, "PAUSERUN");
-    const paused = toolValue(journey.outputs.PAUSERUN?.at(-1) ?? "");
-    expect(JSON.stringify(paused)).toContain("bakepause_");
-    expect(String(paused.result)).toContain(
-      "1 of its 2 cobot(s) got a pause from the run, and 1 did NOT",
+    // The pause is the operation `bake_run.pause` (FND-12): it waits for
+    // nobody, and its answer counts the cobots that the pause reached.
+    const pausedOutput = journey.outputs.PAUSERUN?.at(-1) ?? "";
+    const paused = toolValue(pausedOutput);
+    expect(paused).toMatchObject({
+      kind: "operation_done",
+      outcome: { changed: true, cobots: 2, pausedByRun: 1 },
+    });
+    expect(pausedOutput).toContain(
+      "Its pause reached 1 of its 2 cobots, and it did NOT reach 1",
     );
+    expect(await waitingOperations({ organisationId }, author)).toEqual([]);
     const after = await readRun(
       organisationId,
       author.session,
@@ -429,10 +446,13 @@ it(
     await new Promise((resolve) => setTimeout(resolve, 3_000));
     expect(sentTasks(kitchen.sentToGateway)).toHaveLength(tasksWhilePaused);
     for (const name of journey.offered)
-      expect(name).not.toMatch(/bake.*(approve|dispatch|settle|resume|stop)/u);
+      expect(name).not.toMatch(/bake.*(approve|dispatch|settle)/u);
 
-    // 4. Only a person resumes: the second cobot on the Devices page, then
-    //    the run. The run ends with one move for each task.
+    // 4. A person resumes the second cobot on the Devices page. The owner
+    //    then asks the agent to resume the run: machines move after a
+    //    resume, so the step waits on a card, and the run stays paused. A
+    //    viewer cannot answer the card. The owner allows it, and the run
+    //    ends with one move for each task.
     expect(
       (
         await deviceCommand(
@@ -443,13 +463,44 @@ it(
         )
       ).status,
     ).toBe(200);
+    const resumeChat = await chatThrough(fixture, author, "RESUMERUN");
+    expect(journey.outputs.RESUMERUN?.at(-1) ?? "").toContain(
+      "operation_staged",
+    );
+    const [resumeCard, ...otherCards] = await waitingOperations(
+      { organisationId },
+      author,
+    );
+    if (resumeCard === undefined) throw new Error("No card for the resume");
+    expect(otherCards).toEqual([]);
+    expect(resumeCard).toMatchObject({
+      operation: "bake_run.resume",
+      level: 2,
+      facts: [
+        {
+          label: { en: "Bake run", ja: "焼成の実行" },
+          before: { en: "Paused" },
+          after: { en: "Running" },
+        },
+      ],
+    });
     expect(
-      (
-        await runAction(organisationId, author.session, proposal.proposalId, {
-          action: "resume",
-        })
-      ).status,
-    ).toBe(200);
+      (await readRun(organisationId, author.session, proposal.proposalId)).run
+        .state,
+    ).toBe("paused");
+    expect(
+      (await decideOperation({ organisationId }, viewer, resumeCard, "allow"))
+        .status,
+    ).toBe(404);
+    const resumed = await decideOperation(
+      { organisationId },
+      author,
+      resumeCard,
+      "allow",
+    );
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
+    expect(resumed.body).toMatchObject({ outcome: { changed: true } });
+    await agentKnowsTheEnd(author, resumeChat);
     const done = await runUntil(
       kitchen,
       proposal.proposalId,
@@ -463,6 +514,7 @@ it(
       agentRead: read,
       viewerPause: { chat: await viewerChat.json(), portal: viewerPause.body },
       ownerPause: paused,
+      ownerResume: { card: resumeCard, answer: resumed.body },
       pausesSent: pausesOf(kitchen),
       run: done.run,
       offeredTools: [...journey.offered].sort(),

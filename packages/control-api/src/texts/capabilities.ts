@@ -201,8 +201,11 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read what the pages of the Portal show to the person who asked, for example what waits for a person, the members or the work of the other agents. Each page keeps its lowest role, so a page for an admin stays closed to the other roles. A read changes nothing and never returns a secret.":
     "依頼した人にポータルの各ページが表示する内容を読みます。たとえば、人の対応を待っていること、メンバー、ほかのエージェントの作業です。各ページに必要なロールは変わらないため、管理者用のページはほかのロールには開きません。読むだけで何も変更せず、シークレットを返すことはありません。",
   "Pause a bake run": "焼成の実行を一時停止する",
-  "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.":
-    "依頼したオペレーター、管理者、オーナーのために、承認済みの焼成の実行の一時停止を依頼します。協働ロボットに次のタスクは送られず、その実行の協働ロボットは一時停止します。実行の再開、結果の確定、停止は人が行います。エージェントは、承認、タスクの送信、結果の確定ができません。",
+  "Pause an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. The agent cannot approve, dispatch or settle.":
+    "依頼したオペレーター、管理者、オーナーのために、承認済みの焼成の実行を一時停止します。協働ロボットに次のタスクは送られず、その実行の協働ロボットは一時停止します。エージェントは、承認、タスクの送信、結果の確定ができません。",
+  "Resume or stop a bake run": "焼成の実行を再開または停止する",
+  "Resume a paused bake run or stop a bake run for good, as staff do on the Bakes page. The operator, the admin or the owner who asked confirms each step on a card: machines move after a resume. The agent cannot approve, dispatch or settle.":
+    "ベイクのページでスタッフが行うように、一時停止中の焼成の実行を再開、または実行を完全に停止します。依頼したオペレーター、管理者、オーナーが、各操作をカードで確認します。再開すると機械が動きます。エージェントは、承認、タスクの送信、結果の確定ができません。",
   "Plan production in the shared plan": "共有の計画で製造を計画する",
   "Read a location's shared production plan and change the planned quantities of its production requests. A person accepts the plan.":
     "ある場所の共有の製造計画を読み、製造依頼の計画数量を変更します。計画を受け入れるのは人です。",

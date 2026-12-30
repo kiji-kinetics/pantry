@@ -2,7 +2,6 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import {
   SELL_OUT_WINDOW_DAYS,
   isSellOutWindowDays,
-  parseHandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import { isIanaTimezone } from "@kiji-kinetics/control-api";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
@@ -13,22 +12,20 @@ import {
   defineKitchenTool,
   type BakeProposeRequest,
   type BakeRunRequest,
-  type HandBakeProposeRequest,
   type SellOutReadRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The agent reads the
  * stock levels and the proposals, and proposes a bake that a person decides.
- * A stock level is the operation `bake_level.set` (FND-12). It proposes the record of a
- * bake that a person made by hand; the person who asked confirms it on a card
- * in the chat. No tool approves or rejects a bake: a person does that on the
- * Bakes page or on the Slack card. A person corrects and undoes a hand bake
- * on the Bakes page.
+ * A stock level, the record of a hand bake and a suggestion of the bake plan
+ * are operations (FND-12). No tool approves or rejects a bake: a person does
+ * that on the Bakes page or on the Slack card. A person corrects and undoes a
+ * hand bake on the Bakes page.
  *
- * Plan 24 S4: the agent reads a bake run and requests its pause for the
- * person who asked. It cannot approve, dispatch, settle a hold or lift a
- * restriction (Plan 81).
+ * Plan 24 S4: the agent reads a bake run here. Its pause, its resume and its
+ * stop are operations. The agent cannot approve, dispatch, settle a hold or
+ * lift a restriction (Plan 81).
  */
 
 const PROPOSAL_ID = { type: "string", pattern: "^bake_[a-f0-9]{24}$" };
@@ -121,52 +118,6 @@ export const bakeProposal = defineKitchenTool({
     proposeBake === undefined ? undefined : (request) => proposeBake(request),
 });
 
-export const handBakeProposal = defineKitchenTool({
-  name: "bake_hand_record_propose",
-  description:
-    "Propose the record of one bake that a person made by hand, for the person who asked to confirm on a card in this chat. Nothing changes until they confirm; then the counter stock rises by goodPieces, one time. Use an inventoryItemId from bake_read levels. Give plannedPieces, the pieces that they put in the oven, and goodPieces, the pieces that reached the counter: the difference is waste. Do not guess a count: ask the person. " +
-    "A product with an open or approved proposal has no hand bake until a person decides the proposal. A person corrects or undoes a bake on the Bakes page; you cannot.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      inventoryItemId: INVENTORY_ITEM_ID,
-      plannedPieces: { type: "integer", minimum: 1, maximum: 10000 },
-      goodPieces: { type: "integer", minimum: 0, maximum: 10000 },
-    },
-    required: ["inventoryItemId", "plannedPieces", "goodPieces"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseHandBakeArgs,
-  // The person who asked confirms the record on a card; the tool changes no
-  // stock.
-  effect: "proposal",
-  rerun: { kind: "none" },
-  selection: { kind: "capability", capability: CAPABILITY_KEYS.bakePropose },
-  unavailable: "hand bake proposal is unavailable",
-  handler: ({ proposeHandBake }) =>
-    proposeHandBake === undefined
-      ? undefined
-      : (request) => proposeHandBake(request),
-});
-
-function parseHandBakeArgs(input: unknown): HandBakeProposeRequest {
-  const bake =
-    isRecord(input) &&
-    hasExactKeys(input, ["inventoryItemId", "plannedPieces", "goodPieces"])
-      ? parseHandBakeInput({ action: "record", ...input })
-      : null;
-  if (bake?.action !== "record")
-    throw new ProposalArgumentError(
-      "Give an inventoryItemId from bake_read levels, plannedPieces from 1 to 10000 and goodPieces from 0 to 10000.",
-    );
-  return {
-    inventoryItemId: bake.inventoryItemId,
-    plannedPieces: bake.plannedPieces,
-    goodPieces: bake.goodPieces,
-  };
-}
-
 function parseBakeProposeArgs(input: unknown): BakeProposeRequest {
   if (
     !isRecord(input) ||
@@ -205,32 +156,6 @@ export const bakeRunRead = defineKitchenTool({
   unavailable: "bake run read is unavailable",
   handler: ({ readBakeRun }) =>
     readBakeRun === undefined ? undefined : (request) => readBakeRun(request),
-});
-
-export const bakeRunPause = defineKitchenTool({
-  name: "bake_run_pause",
-  description:
-    "Request a pause of one running bake run for the person who asked, as staff do on the Bakes page: no next task goes to a cobot, and the run's cobots pause. The oven keeps its program. A person resumes, settles or stops the run; you cannot. " +
-    "This is not an emergency stop: tell the person that emergency stop stays on the machine.",
-  input: jsonSchema({
-    type: "object",
-    properties: { proposalId: PROPOSAL_ID },
-    required: ["proposalId"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseBakeRunArgs,
-  effect: "receipt",
-  rerun: {
-    kind: "any_caller",
-    reason: "A second pause of a paused run changes nothing.",
-  },
-  selection: { kind: "capability", capability: CAPABILITY_KEYS.bakeRunPause },
-  unavailable: "bake run pause is unavailable",
-  prepare: ({ pauseBakeRun }) =>
-    pauseBakeRun === undefined
-      ? undefined
-      : (request, call) => pauseBakeRun(request, call.operationId),
 });
 
 function parseBakeRunArgs(input: unknown): BakeRunRequest {

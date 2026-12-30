@@ -780,7 +780,15 @@ async function controlBakeRun(
     kind: requester.via === "agent" ? "agent" : "person",
     id: requester.userId,
   });
-  if (!done.ok) return refuse("bake_run_refused", done.error.message);
+  if (!done.ok)
+    return {
+      ok: false,
+      error: {
+        code: "bake_run_refused",
+        message: done.error.message,
+        run: done.error.code,
+      },
+    };
   return {
     ok: true,
     value: { kind: "run", proposal: proposal.value, pause: done.value },

@@ -284,18 +284,25 @@ async function sellOutJourney(): Promise<void> {
     HOUJICHA,
   );
   const closeDay = (person: Member, pieces: number) =>
-    send(`${base}/bakes/close-day`, person.session, "POST", {
-      inventoryItemId,
-      pieces,
-    });
+    send(
+      `${base}/operations/counter_leftovers.discard`,
+      person.session,
+      "POST",
+      {
+        input: { inventoryItemId, pieces },
+      },
+    );
   const stale = await closeDay(staff, left + 1);
   expect(stale.status).toBe(409);
   expect(stale.body).toMatchObject({ error: "close_day_changed" });
   const viewerClose = await closeDay(viewer, left);
-  expect(viewerClose.status).toBe(403);
+  expect(viewerClose.status).toBe(404);
+  expect(viewerClose.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
   const closed = await closeDay(staff, left);
   expect(closed.status, JSON.stringify(closed.body)).toBe(200);
-  expect(closed.body).toMatchObject({ discarded: left });
+  expect(closed.body).toMatchObject({ outcome: { discardedPieces: left } });
   await reconcileFeed();
   expect(await counter(HOUJICHA)).toBe(0);
 

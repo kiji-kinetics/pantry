@@ -21,15 +21,16 @@
 // day is before the books, so its delivery is done with nothing to post and
 // is not retried. The artifact is `output/plan-110/books-day-close.json`.
 //
-// The second journey closes a day through the chat agent (slice 3b). The
-// owner asks: the agent reads the day and stages a card with the owner's
-// count, and nothing closes. A viewer cannot confirm the card. The barista's
-// own card waits while a customer pays in cash, so its confirmation is
-// refused and the day stays open; the barista's fresh card closes the day,
-// and the books post it. A card for a closed day is refused and staged
-// nothing. The model answers from a script and only chooses the tool call;
-// product code reads the day, stages the card and closes the day. The
-// artifact is `output/plan-110/books-day-close-agent.json`.
+// The second journey closes a day through the chat agent, with the operation
+// `shop_day.close` (FND-12). The owner asks: the agent reads the day and asks
+// for its close with the owner's count, and nothing closes: a card waits for
+// the owner. A viewer and the barista cannot answer that card, and the owner
+// says no. The barista's own card waits while a customer pays in cash, so its
+// allow closes nothing and the day stays open; the barista's fresh card
+// closes the day, and the books post it. A close of a closed day is refused,
+// and no card waits. The model answers from a script and only chooses the
+// tool call; product code reads the day, makes the card and closes the day.
+// The artifact is `output/plan-110/books-day-close-agent.json`.
 //
 // The third journey (slice 5) is the café of the KOMOJU journeys. Buyers pay
 // three konbini orders. The first buyer's chargeback opens, the second
@@ -91,7 +92,6 @@ import {
   utf8Csv,
 } from "./books-support";
 import { required } from "./cafe-order-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
 import { drainCommerceFeed } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
@@ -111,7 +111,12 @@ import {
   paymentOf,
   type Voucher,
 } from "./komoju-shop-support";
-import { installMemoryFixture, joinMember } from "./memory-support";
+import { installMemoryFixture, joinMember, workKind } from "./memory-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { MERCHANT } from "./pi-sdk-effect-support";
 import { organisationDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";
@@ -200,14 +205,17 @@ it(
     expect(viewerRead.status).toBe(403);
     expect(viewerRead.body).toMatchObject({ error: "bake_role_insufficient" });
     const viewerClose = await sheet(shop, shop.viewer, "POST", {
+      businessDate: "2027-01-01",
       countedCashMinor: 0,
       cashPaidOutMinor: 0,
       nextFloatMinor: 0,
       openingFloatMinor: 0,
       expectedBeforePaidOutMinor: 0,
     });
-    expect(viewerClose.status).toBe(403);
-    expect(viewerClose.body).toMatchObject({ error: "bake_role_insufficient" });
+    expect(viewerClose.status).toBe(404);
+    expect(viewerClose.body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
 
     // The barista reads the shop's first day, then a customer pays a milk
     // tea in cash: the expected cash that the barista saw no longer holds,
@@ -219,6 +227,7 @@ it(
       DRINK_ENTRY,
     ]);
     const stale = await sheet(shop, staff, "POST", {
+      businessDate: seen.summary.businessDate,
       countedCashMinor: seen.expectedBeforePaidOutMinor,
       cashPaidOutMinor: 0,
       nextFloatMinor: 0,
@@ -250,6 +259,7 @@ it(
     const expected = openingFloat + cashSales - cashRefunds - 500;
     const counted = expected - 100;
     const cash = {
+      businessDate: open.summary.businessDate,
       countedCashMinor: counted,
       cashPaidOutMinor: 500,
       nextFloatMinor: 300,
@@ -259,7 +269,16 @@ it(
     const closeKey = `close_${shop.merchantId}`;
     const closed = await sheet(shop, staff, "POST", cash, closeKey);
     expect(closed.status, JSON.stringify(closed.body)).toBe(200);
-    const close = closedDay(closed.body);
+    expect(closed.body).toMatchObject({
+      outcome: {
+        businessDate: open.summary.businessDate,
+        expectedCashMinor: expected,
+        countedCashMinor: counted,
+        differenceMinor: -100,
+        currency: "JPY",
+      },
+    });
+    const close = closedDay((await sheet(shop, staff, "GET")).body);
     expect(close.openingFloat).toEqual(jpy(openingFloat));
     expect(close.summary.cash.openingFloat).toEqual(jpy(openingFloat));
     expect(close.expectedCash).toEqual(jpy(expected));
@@ -267,13 +286,12 @@ it(
     // The same request again answers the same close; the sheet reads the
     // day as closed; a second close of the day is refused.
     const repeat = await sheet(shop, staff, "POST", cash, closeKey);
-    expect(repeat.status).toBe(200);
-    expect(closedDay(repeat.body)).toEqual(close);
+    expect(repeat).toEqual(closed);
     const after = await sheet(shop, staff, "GET");
     expect(parseShopDayView(after.body)).toEqual({ state: "closed", close });
     const second = await sheet(shop, staff, "POST", {
       ...cash,
-      openingFloatMinor: undefined,
+      openingFloatMinor: null,
     });
     expect(second.status).toBe(409);
     expect(second.body).toMatchObject({ error: "day_already_closed" });
@@ -557,7 +575,7 @@ it(
 );
 
 it(
-  "the chat agent reads the day and proposes its close on a card: a viewer cannot confirm it, a sale since the card refuses it, and a fresh card closes the day that the books post",
+  "the chat agent reads the day and asks for its close on a card: only the person who asked answers it, a sale since the card stops it, and a fresh card closes the day that the books post",
   { timeout: 300_000 },
   async (): Promise<void> => {
     // 1. A café with its books and its hours sells a cookie for cash.
@@ -615,13 +633,22 @@ it(
     });
     expect(agentDay.firstClose).toBe(true);
 
-    // The agent proposes the close with the owner's count: a float of
-    // ¥1,000, ¥500 paid out for milk, ¥300 for tomorrow, and ¥630 over.
+    // The agent asks for the close with the owner's count: a float of
+    // ¥1,000, ¥500 paid out for milk, ¥300 for tomorrow, and ¥630 over. It
+    // gives the date and the expected cash of the day that it read.
     const openingFloat = 1_000;
     const paidOut = 500;
     const expectedSeen =
       openingFloat + agentDay.expectedBeforePaidOutMinor - paidOut;
-    const count = (counted: number) => ({
+    const count = (
+      counted: number,
+      day: Pick<
+        typeof agentDay,
+        "summary" | "expectedBeforePaidOutMinor"
+      > = agentDay,
+    ) => ({
+      businessDate: day.summary.businessDate,
+      expectedBeforePaidOutMinor: day.expectedBeforePaidOutMinor,
       countedCashMinor: counted,
       cashPaidOutMinor: paidOut,
       nextFloatMinor: 300,
@@ -629,52 +656,56 @@ it(
     });
     const proposals = installScriptedModel({
       CLOSEOWNER: {
-        tool: "shop_day_close_propose",
+        tool: "shop_day_close",
         args: count(expectedSeen + 630),
         ask: [],
       },
       CLOSESTALE: {
-        tool: "shop_day_close_propose",
+        tool: "shop_day_close",
         args: count(expectedSeen - 570),
         ask: [],
       },
     });
     const ownerChat = await scriptedChat(fixture, owner, "CLOSEOWNER");
     expect(lastScriptedOutput(proposals, "CLOSEOWNER")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
     const yen = (amount: number) => `¥${amount.toLocaleString("en")}`;
-    const ownerCard = await onlyDraft(fixture, owner, ownerChat);
+    const [ownerCard, ...otherCards] = await waitingOperations(shop, owner);
+    if (ownerCard === undefined) throw new Error("No card waits for the owner");
+    expect(otherCards).toEqual([]);
     expect(ownerCard).toMatchObject({
-      state: "pending",
-      actionLabel: "Close the day",
-      staffMayConfirm: true,
+      operation: "shop_day.close",
+      level: 2,
+      title: { en: "Close the day", ja: "レジを締める" },
+      facts: [
+        { label: { en: "Day" }, after: agentDay.summary.businessDate },
+        { label: { en: "Float at the start" }, after: yen(openingFloat) },
+        { label: { en: "Counted cash" }, after: yen(expectedSeen + 630) },
+        { label: { en: "Cash paid out" }, after: yen(paidOut) },
+        { label: { en: "Float for tomorrow" }, after: yen(300) },
+        { label: { en: "The drawer should hold" }, after: yen(expectedSeen) },
+        { label: { en: "Difference" }, after: { en: "¥630 over" } },
+      ],
     });
-    expect(ownerCard.summary).toContain(
-      `Counted cash ${yen(expectedSeen + 630)}`,
-    );
-    expect(ownerCard.summary).toContain(`cash paid out ${yen(paidOut)}`);
-    expect(ownerCard.summary).toContain(`float for tomorrow ${yen(300)}`);
-    expect(ownerCard.summary).toContain(
-      `The drawer should hold ${yen(expectedSeen)}: ¥630 over.`,
-    );
     expect((await openDay(shop)).state).toBe("open");
 
-    // 3. A viewer cannot confirm the card; the day stays open.
-    const byViewer = await draftAction(
-      fixture,
-      viewer,
-      ownerChat,
-      ownerCard,
-      "confirm",
-    );
-    expect(byViewer.status).not.toBe(200);
+    // 3. The card is for the owner: a viewer and the barista cannot answer
+    //    it. The owner says no, and the day stays open.
+    const byViewer = await decideOperation(shop, viewer, ownerCard, "allow");
+    expect(byViewer.status).toBe(404);
+    expect(
+      (await decideOperation(shop, barista, ownerCard, "allow")).status,
+    ).toBe(404);
+    const refusedCard = await decideOperation(shop, owner, ownerCard, "refuse");
+    expect(refusedCard.status, JSON.stringify(refusedCard.body)).toBe(200);
+    await agentKnowsTheEnd(owner, ownerChat);
+    expect(await waitingOperations(shop, owner)).toEqual([]);
     expect((await openDay(shop)).state).toBe("open");
 
     // 4. The barista asks for a card with their count, then a customer
-    //    pays a milk tea in cash. The card's expected cash no longer holds:
-    //    the confirmation is refused, the card settles as refused and the
-    //    day stays open.
+    //    pays a milk tea in cash. The expected cash of the card no longer
+    //    holds: the allow closes nothing, and the day stays open.
     //    A barista chats from the Register page. The access defaults give
     //    the operators the close, as the Close the day sheet does.
     const register = registerObservation("Empty");
@@ -684,38 +715,35 @@ it(
       "CLOSESTALE",
       register,
     );
-    const staleCard = await onlyDraft(fixture, barista, staleChat);
-    expect(staleCard.summary).toContain(": ¥570 short.");
+    const [staleCard] = await waitingOperations(shop, barista);
+    if (staleCard === undefined) throw new Error("No card for the barista");
+    expect(staleCard.facts.at(-1)).toMatchObject({
+      after: { en: "¥570 short", ja: "¥570の不足" },
+    });
     await sellForCash(barista.session, organisationId, locationId, [
       DRINK_ENTRY,
     ]);
-    const stale = await draftAction(
-      fixture,
-      barista,
-      staleChat,
-      staleCard,
-      "confirm",
-    );
+    const stale = await decideOperation(shop, barista, staleCard, "allow");
     expect(stale.status).toBe(409);
-    const staleBody: unknown = await stale.json();
+    const staleBody = stale.body;
     expect(staleBody).toMatchObject({ error: "shop_day_changed" });
-    expect(await onlyDraft(fixture, barista, staleChat)).toMatchObject({
-      state: "settled",
-      receiptCode: "shop_day_changed",
-    });
+    // A chat of an operator gets no turn of its own after a card: the
+    // Register page must be on the screen for each turn (PRT-01).
+    expect(await workKind(barista, staleChat)).toBe("ready");
+    expect(await waitingOperations(shop, barista)).toEqual([]);
     const after = await openDay(shop);
     expect(after.expectedBeforePaidOutMinor).toBeGreaterThan(
       agentDay.expectedBeforePaidOutMinor,
     );
 
     // 5. The barista counts again. The fresh card has the new figure, and
-    //    its confirmation closes the day with the count that matches.
+    //    its allow closes the day with the count that matches.
     const expectedNow =
       openingFloat + after.expectedBeforePaidOutMinor - paidOut;
     const fresh = installScriptedModel({
       CLOSEFRESH: {
-        tool: "shop_day_close_propose",
-        args: count(expectedNow),
+        tool: "shop_day_close",
+        args: count(expectedNow, after),
         ask: [],
       },
     });
@@ -726,23 +754,24 @@ it(
       register,
     );
     expect(lastScriptedOutput(fresh, "CLOSEFRESH")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const freshCard = await onlyDraft(fixture, barista, freshChat);
-    expect(freshCard.summary).toContain(
-      `The drawer should hold ${yen(expectedNow)}: matches.`,
-    );
-    const confirmed = await draftAction(
-      fixture,
-      barista,
-      freshChat,
-      freshCard,
-      "confirm",
-    );
-    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
-    expect(await confirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
+    const [freshCard] = await waitingOperations(shop, barista);
+    if (freshCard === undefined) throw new Error("No fresh card");
+    expect(freshCard.facts.slice(-2)).toMatchObject([
+      { after: yen(expectedNow) },
+      { after: { en: "Matches" } },
+    ]);
+    const confirmed = await decideOperation(shop, barista, freshCard, "allow");
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    expect(confirmed.body).toMatchObject({
+      outcome: {
+        businessDate: after.summary.businessDate,
+        expectedCashMinor: expectedNow,
+        differenceMinor: 0,
+      },
     });
+    expect(await workKind(barista, freshChat)).toBe("ready");
     const closedRead = await sheet(shop, barista, "GET");
     const close = closedDay(closedRead.body);
     expect(close.openingFloat).toEqual(jpy(openingFloat));
@@ -752,18 +781,19 @@ it(
     expect(close.difference.amountMinor).toBe(0);
     expect(close.nextFloat).toEqual(jpy(300));
 
-    // 6. A card for the closed day is refused and stages nothing.
+    // 6. A close of the closed day is refused, and no card waits.
     const again = installScriptedModel({
       CLOSEAGAIN: {
-        tool: "shop_day_close_propose",
-        args: count(expectedNow),
+        tool: "shop_day_close",
+        args: count(expectedNow, after),
         ask: [],
       },
     });
     await scriptedChat(fixture, owner, "CLOSEAGAIN");
     const refusedAgain = lastScriptedOutput(again, "CLOSEAGAIN");
     expect(refusedAgain).toContain("The shop closed this day already.");
-    expect(refusedAgain).not.toContain("configuration_drafted");
+    expect(refusedAgain).not.toContain("operation_staged");
+    expect(await waitingOperations(shop, owner)).toEqual([]);
 
     // 7. The feed drain puts the close on the queue; the books post it.
     expect((await drainCommerceFeed(organisationId)).kind).toBe("drained");
@@ -777,13 +807,11 @@ it(
         expectedBeforePaidOutMinor: agentDay.expectedBeforePaidOutMinor,
         firstClose: agentDay.firstClose,
       },
-      ownerCard: {
-        summary: ownerCard.summary,
-        actionLabel: ownerCard.actionLabel,
-      },
-      viewerConfirm: byViewer.status,
-      staleCard: { summary: staleCard.summary, confirm: staleBody },
-      freshCard: { summary: freshCard.summary, confirm: confirmed.status },
+      ownerCard: { title: ownerCard.title, facts: ownerCard.facts },
+      viewerAllow: byViewer.status,
+      ownerRefuse: refusedCard.status,
+      staleCard: { facts: staleCard.facts, allow: staleBody },
+      freshCard: { facts: freshCard.facts, allow: confirmed.body },
       close: {
         businessDate: close.businessDate,
         expected: close.expectedCash.amountMinor,
@@ -1334,21 +1362,24 @@ async function noTaxCounter(
   );
 }
 
-/** The Close the day sheet's read (no body) or close, as the Portal sends it. */
+/**
+ * The Close the day sheet's read (no body), or its close as the Portal sends
+ * it: the operation `shop_day.close` (FND-12).
+ */
 function sheet(
   shop: Pick<Shop, "base">,
   person: Shop["staff"],
   method: "GET" | "POST",
-  body?: unknown,
+  input?: unknown,
   idempotencyKey?: string,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   return method === "GET"
     ? send(`${shop.base}/bakes/shop-day`, person.session, "GET")
     : send(
-        `${shop.base}/bakes/shop-day/close`,
+        `${shop.base}/operations/shop_day.close`,
         person.session,
         "POST",
-        body,
+        { input },
         idempotencyKey,
       );
 }

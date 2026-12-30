@@ -102,7 +102,8 @@ table and Close the day; Tomorrow holds the bake plan.
      lots that expire first, one stock command for each lot with its own key; for any
      other product it sends one command on the position. The reason is `waste`. A count
      that changed since the read is refused (`close_day_changed`). **Keep** writes
-     nothing: the pieces stay in their lots.
+     nothing: the pieces stay in their lots. Discard is the operation
+     `counter_leftovers.discard` (FND-12).
   2. **Cash** (Plan 110 phase 2). The person types the counted cash, the cash paid from
      the drawer and the float for tomorrow (the float of today by default), and on the
      first close only the float that the drawer started with. The sheet shows the cash
@@ -119,18 +120,22 @@ table and Close the day; Tomorrow holds the bake plan.
   summary, the expected cash before the cash paid out (the float, plus the cash sales,
   less the cash refunds) and `firstClose` when the shop never closed a day; `closed` when
   the newest close has the local date of the open day; `shop_hours_not_set`; or
-  `not_connected` with no merchant binding. The close (`ShopDayCloseInput`) sends the
-  expected cash that the person saw; Pantry reads the day again and refuses the close
-  when it changed (`shop_day_changed`), so a sale or a refund since the read closes
-  nothing, and the sheet reads the day again. A float on a later close is refused
-  (`shop_day_float_fixed`): a later day opens with the float that the close before
-  left. The engine closes the day with the request's idempotency key, so a repeat
-  answers the same close. The other refusals: `shop_hours_not_set`,
-  `day_already_closed`, `shop_currency_unknown` (a shop with no offer and no close),
-  `commerce_not_connected` (all 409) and `commerce_unavailable` (503). Each has its
-  English and Japanese sentence in `BAKE_TEXTS`. The reads write nothing; a close writes
-  the engine's one row and one feed event, which Books posts (BKS-01). Proof:
-  `books-day-close.test.ts`. The demo shop answers the read from its sales of today.
+  `not_connected` with no merchant binding. The close is the operation
+  `shop_day.close` (FND-12, see "The operations of the page"). It sends the date and
+  the expected cash that the person saw; Pantry reads the day again and refuses the
+  close when one changed (`shop_day_changed`), so a sale or a refund since the read
+  closes nothing, and the sheet reads the day again. A float on a later close is
+  refused (`shop_day_float_fixed`): a later day opens with the float that the close
+  before left. A first close with no float is refused (`shop_day_float_missing`, 422).
+  The engine closes the day with the key of the call, so a repeat answers the same
+  close. The other refusals: `shop_hours_not_set`, `day_already_closed`,
+  `shop_currency_unknown` (a shop with no offer and no close) and
+  `commerce_not_connected` (all 409). When Commerce gives no answer before the close,
+  nothing changed (503); when it gives none to the close itself, the outcome is not
+  known, and the same call again finishes it. Each refusal has its English and
+  Japanese sentence. The reads write nothing; a close writes the engine's one row and
+  one feed event, which Books posts (BKS-01). Proof: `books-day-close.test.ts`. The
+  demo shop answers the read from its sales of today.
 - **Last 7 days.** One table of each product that sold out, that customers asked for, or
   that left as waste: the sell-outs (days and times), the asks, the lost profit, and the
   waste. One line above it gives the sums. Every member reads it, with the yen columns.
@@ -148,13 +153,64 @@ table and Close the day; Tomorrow holds the bake plan.
   saves with the operation `bake_level.set` (see "The level of a product").
 
 Routes, all under `…/control/organisations/:id/bakes/`: `sell-outs` and `plan` for every
-member; `close-day`, `GET shop-day` and `POST shop-day/close` (with an `idempotency-key`;
-an invalid body is `shop_day_close_invalid`, 422) for an operator or above, and a viewer
-gets `bake_role_insufficient` (403); `plan/accept`, `plan/dismiss` and `plan/price-step`
-for an admin or the owner. The answer of `shop-day/close` is the `closed` view, with no
-`ok` field. The route file calls `bakes/sell-outs.ts`, `bakes/plan-commands.ts`,
-`bakes/deadline-card.ts` (the plan read), `bakes/counter-stock.ts`
-(Close the day) and `bakes/shop-day.ts` (its cash step).
+member; `GET shop-day` for an operator or above, and a viewer gets
+`bake_role_insufficient` (403); `plan/price-step` for an admin or the owner. The route
+file calls `bakes/sell-outs.ts`, `bakes/plan-commands.ts`, `bakes/deadline-card.ts` (the
+plan read) and `bakes/shop-day.ts` (the day of the sheet).
+
+### The operations of the page
+
+Each of these changes is an operation (FND-12): the page sends it with
+`requestOperation`, the agent has it as a tool, and a person without the role is refused
+by the gate (`organisation_role_insufficient`, 404). The definitions are in
+`areas/kitchen/server/operations/shop-day.ts`, `bake-plan.ts` and `bake-runs.ts`.
+
+| Operation                   | Capability                 | Lowest role | Level | What it does                                                      |
+| --------------------------- | -------------------------- | ----------- | ----: | ----------------------------------------------------------------- |
+| `shop_day.close`            | `cafe.shop_day.close`      | Operator    |     2 | Closes the open day with the cash count. The books post it        |
+| `counter_leftovers.discard` | `commerce.stock.change`    | Operator    |     2 | Records the pieces left on the counter of one product as waste    |
+| `bake_plan.accept`          | `kitchen.bake.propose`     | Admin       |     2 | Accepts a suggested level of one weekday, with its oven partner   |
+| `bake_plan.dismiss`         | `kitchen.bake.propose`     | Admin       |     2 | Keeps the level: the suggestion stays away for 28 days            |
+| `hand_bake.record`          | `kitchen.bake.propose`     | Operator    |     2 | Records one bake that a person made by hand. The stock rises once |
+| `bake_run.pause`            | `kitchen.bake_run.pause`   | Operator    |     1 | Stops the next dispatch and pauses the cobots of the run          |
+| `bake_run.resume`           | `kitchen.bake_run.control` | Operator    |     2 | Lets a paused run go on. Machines move after it                   |
+| `bake_run.stop`             | `kitchen.bake_run.control` | Operator    |     2 | Stops a run for good. The stock does not change                   |
+
+- **The close of the day.** The agent reads the day with `shop_day_read` and gives the
+  date and the expected cash from that read with the count of the person. The card shows
+  the day, each amount, the cash that the drawer should hold and the difference. Only
+  the person who asked answers the card. A sale or a refund before the answer stops the
+  step with `shop_day_changed`, and nothing closes.
+- **The discard.** The input names the pieces on the counter that the person saw, and all
+  of them leave. A second run of the call that discarded them finds its own stock
+  movement and answers as the first run.
+- **A suggestion of the plan.** `bake_plan.accept` takes the values of one row of
+  `bake_plan_read`, with `lower` for a second product that gives its oven time (D10), or
+  null. `bake_plan.dismiss` takes the product and the weekday. The card of each names
+  the product in a value, never in a label.
+- **A hand bake.** The card names the product of the level and both counts. The record
+  id comes from the key of the call. When the answer of Commerce is lost, the outcome is
+  not known; the same step again in the same chat finishes the first bake, and the stock
+  rises one time (FND-12, "A repeated call"). The Bakes page keeps its own route for a
+  record, a correction and an undo: that request goes out while the page closes, and its
+  answer is the record. No operation corrects or undoes a bake.
+- **A bake run.** A pause waits for nobody: it starts no machine, and a resume takes it
+  back. Its answer counts the cobots of the run and those that the pause reached. A
+  cobot that is paused on the Devices page already, or is not enrolled, gets no pause
+  from the run, and the sentence tells the person to check it. A resume and a stop wait
+  for the press of the person who asked. The Organisation Actor runs each step with the
+  role check and the state rules of the run, as it runs a click on the Slack card. The
+  refusals are the state rules of the run: `bake_run_shadow`, `bake_run_not_running`,
+  `bake_run_not_paused`, `bake_run_ended`, `bake_run_missing` and, for each other,
+  `bake_run_refused`. A start, the settle of a hold and the check of the pieces keep the
+  route of the run (`proposals/:id/run`): no agent does them.
+- **Two capabilities.** `kitchen.bake_run.control` is new. It is off for an
+  Organisation that exists, until `scripts/capability-policy-backfill-sql.mjs` ran, and
+  the agent then asks for it one time. `cafe.shop_day.close` and
+  `kitchen.bake_run.pause` can now be set to "with approval".
+- **A card that waited before the release.** The card families `hand_bake` and
+  `shop_day_close` of the older tools stay in the draft store, so such a card can still
+  be confirmed. No tool makes a new one.
 
 ### The level of a product
 
@@ -293,17 +349,14 @@ sell-out.
   `limit` and `day` (a weekday level from a first date). The admin or the owner who
   asked confirms it on a card. Capability `kitchen.bake.propose`.
 - `sell_out_ask_record` and `sell_out_ask_withdraw` (operations of the Café area), above.
-- A dismissal has no tool.
+- `bake_plan_accept` and `bake_plan_dismiss` are the tools of the two operations of a
+  suggestion (see "The operations of the page").
 - `shop_day.read` (`areas/kitchen/server/reads/shop-day.ts`, FND-12): the day of the
   Close the day sheet, for an operator or above.
-- `shop_day_close_propose` (Kitchen family): stages the card family `shop_day_close`
-  with the counted cash, the cash paid out, the next float and, on the first close
-  only, the opening float. The tool reads the open day itself, and the card keeps its
-  `expectedBeforePaidOutMinor`, `businessDate` and `currency`. A closed day, a shop
-  with no hours or no connection, a missing float on the first close and a float on a
-  later close are refused with a sentence and stage nothing. The description says "Do
-  not guess a count: ask the person." Capability `cafe.shop_day.close` (risk
-  propose).
+- `shop_day_close` is the tool of the operation `shop_day.close`. The description says
+  "Do not guess a count: ask the person." Capability `cafe.shop_day.close`.
+- `counter_leftovers_discard`, `hand_bake_record`, `bake_run_pause`, `bake_run_resume`
+  and `bake_run_stop` are the tools of their operations.
 - The card `shop_day_close` is work of the day (`isStaffDraft`): the operator, the
   admin or the owner who asked confirms it; a viewer cannot. Its text (Slack and
   Portal) is "Close the day" and a summary with the date, the counted cash, the cash

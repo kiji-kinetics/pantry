@@ -35,6 +35,8 @@ type ShopDayCaller = Readonly<{
   scope: Pick<OrganisationExecutionScope, "database" | "organisationId">;
   /** The person whom the engine records as the caller. */
   actor: string;
+  /** The fetch of a step that a lost turn must stop (FND-12). */
+  fetcher?: typeof fetch;
 }>;
 
 const text = BAKE_TEXTS.text;
@@ -170,7 +172,7 @@ async function shopClient(
           ? "commerce_not_connected"
           : "commerce_unavailable",
     };
-  const client = createCommerceClient(caller.env, undefined, {
+  const client = createCommerceClient(caller.env, caller.fetcher, {
     kind: "organisation",
     organisationId: caller.scope.organisationId,
     actor: caller.actor,

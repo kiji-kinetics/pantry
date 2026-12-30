@@ -122,12 +122,11 @@ export async function acceptBakePlan(
   input: BakePlanAcceptInput,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "bakes/plan/accept"),
-    "POST",
+  await requestOperation(
+    organisationId,
+    "bake_plan.accept",
     input,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }
 
@@ -137,12 +136,11 @@ export async function dismissBakePlan(
   input: BakePlanDismissInput,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "bakes/plan/dismiss"),
-    "POST",
+  await requestOperation(
+    organisationId,
+    "bake_plan.dismiss",
     input,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }
 
@@ -211,20 +209,20 @@ export async function readShopDay(
   );
 }
 
-/** Closes the day with the cash count; the answer is the close. */
+/**
+ * Closes the day that the person saw with the cash count, through its
+ * operation (FND-12). The sheet then reads the closed day.
+ */
 export async function closeShopDay(
   organisationId: string,
-  input: ShopDayCloseInput,
+  input: ShopDayCloseInput & Readonly<{ businessDate: string }>,
   idempotencyKey: string,
-): Promise<ShopDayView> {
-  return parseShopDayView(
-    await controlMutation(
-      controlPath(organisationId, "bakes/shop-day/close"),
-      "POST",
-      input,
-      undefined,
-      { kind: "prepared", idempotencyKey },
-    ),
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "shop_day.close",
+    { ...input, openingFloatMinor: input.openingFloatMinor ?? null },
+    idempotencyKey,
   );
 }
 
@@ -244,12 +242,11 @@ export async function discardLeftovers(
   pieces: number,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "bakes/close-day"),
-    "POST",
+  await requestOperation(
+    organisationId,
+    "counter_leftovers.discard",
     { inventoryItemId, pieces },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }
 
@@ -346,12 +343,29 @@ export async function readBakeRun(
   );
 }
 
+/**
+ * One step of a bake run. A pause, a resume and a stop are operations
+ * (FND-12); a start, a settle and a check keep the route of the run.
+ */
 export async function actOnBakeRun(
   organisationId: string,
   proposalId: string,
   action: BakeRunActionInput,
   idempotencyKey: string,
 ): Promise<void> {
+  if (
+    action.action === "pause" ||
+    action.action === "resume" ||
+    action.action === "stop"
+  ) {
+    await requestOperation(
+      organisationId,
+      `bake_run.${action.action}`,
+      { proposalId },
+      idempotencyKey,
+    );
+    return;
+  }
   await controlMutation(
     controlPath(
       organisationId,

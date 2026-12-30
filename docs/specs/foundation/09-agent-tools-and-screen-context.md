@@ -299,9 +299,9 @@ approval and the receipt of the person's own action on that page.
   The operation `roster.shifts_set` sets the shifts of people on dates (none, one, or two
   that do not overlap).
   The operation `roster.people_set` adds, renames, archives and restores a person.
-- `shop_day_close_propose` (capability `cafe.shop_day.close`) stages a card with the
-  person's cash count. The person who asked confirms it; an operator may (`isStaffDraft`).
-  The confirmation closes the day through the close of the sheet (KIT-05).
+- The operation `shop_day.close` (capability `cafe.shop_day.close`) closes the day with
+  the person's cash count. The person who asked answers its card; an operator may ask.
+  The step closes the day as the sheet does (KIT-05).
 
 ### The screen observation
 

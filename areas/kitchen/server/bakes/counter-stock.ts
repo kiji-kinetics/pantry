@@ -410,6 +410,35 @@ async function changeCounterPart(
 }
 
 /** The pieces that the change of a key moved, or null when none is listed. */
+/**
+ * True when the stock holds a change of this key, so a second run of the
+ * same call has nothing to do. A fall in lots has one movement for each lot,
+ * each with the key as its start. Null: Commerce gave no answer.
+ */
+export async function counterChangeMade(
+  env: CounterStockReadEnv,
+  scope: OrganisationExecutionScope,
+  key: string,
+): Promise<boolean | null> {
+  const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
+    db: scope.database,
+    organisationId: scope.organisationId,
+  });
+  if (!binding.ok) return null;
+  const admin = createCommerceClient(env, undefined, {
+    kind: "organisation",
+    organisationId: scope.organisationId,
+  });
+  if (admin === null) return null;
+  const snapshot = await admin.readStockSnapshot(binding.value.merchantId);
+  return snapshot.ok
+    ? snapshot.value.movements.some(
+        ({ idempotencyKey }) =>
+          idempotencyKey === key || idempotencyKey.startsWith(`${key}_`),
+      )
+    : null;
+}
+
 function piecesOfKey(
   snapshot: CommerceStockSnapshot,
   key: string,

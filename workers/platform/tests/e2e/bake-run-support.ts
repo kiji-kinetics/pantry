@@ -245,12 +245,23 @@ export async function readRun(
   return parseBakeRunRead(response.body);
 }
 
+/**
+ * One step of a run, as the Bakes page sends it: a pause, a resume and a
+ * stop are operations (FND-12), and each other step has the route of the run.
+ */
 export function runAction(
   organisationId: string,
   session: IssuedControlSession,
   proposalId: string,
   body: Record<string, unknown>,
 ) {
+  if (["pause", "resume", "stop"].includes(String(body.action)))
+    return send(
+      `${controlBase(organisationId)}/operations/bake_run.${String(body.action)}`,
+      session,
+      "POST",
+      { input: { proposalId } },
+    );
   return send(
     `${controlBase(organisationId)}/bakes/proposals/${proposalId}/run`,
     session,

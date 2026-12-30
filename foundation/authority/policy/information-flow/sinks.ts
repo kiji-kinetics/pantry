@@ -356,15 +356,11 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceShopLocationManage,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,
-  CAPABILITY_KEYS.bakeRunPause,
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioEdit,
   CAPABILITY_KEYS.kitchenPhysicsRun,
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
-  // The close of the day goes to the shop's own commerce engine and books;
-  // the person who asked confirms the card.
-  CAPABILITY_KEYS.shopDayClose,
   // The books stay in the Organisation's own ledger (Plan 110); an admin or
   // the owner confirms the reversal on its card, and a staged expense on the
   // Books page. Private content of the turn stays out of the books.

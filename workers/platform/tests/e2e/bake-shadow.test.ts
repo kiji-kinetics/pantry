@@ -138,7 +138,7 @@ it(
       { action: "pause" },
     );
     expect(pause.status).toBe(409);
-    expect(pause.body).toMatchObject({ error: "bake_run_refused" });
+    expect(pause.body).toMatchObject({ error: "bake_run_shadow" });
 
     // 3. A person at the teach pendant runs the bake from the controller's
     //    script: cobot-2 first makes a move that the plan does not have,

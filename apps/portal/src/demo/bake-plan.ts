@@ -470,18 +470,26 @@ function decide(
   body: unknown,
   decision: "accepted" | "kept",
 ): ReturnType<DemoArea> {
-  if (!isRecord(body) || typeof body.inventoryItemId !== "string") return null;
-  shop.planDecisions.set(body.inventoryItemId, decision);
-  return decision === "kept"
-    ? ok({ until: dateOf(shop.dayStart + 28 * DAY) })
-    : ok({ steps: [] });
+  const input = isRecord(body) ? body.input : null;
+  if (!isRecord(input) || typeof input.inventoryItemId !== "string")
+    return null;
+  shop.planDecisions.set(input.inventoryItemId, decision);
+  return ok({
+    outcome:
+      decision === "kept"
+        ? { until: dateOf(shop.dayStart + 28 * DAY) }
+        : { steps: 1, firstDate: input.firstDate, toPieces: input.toPieces },
+  });
 }
 
 export const bakePlanArea: DemoArea = (request) => {
   const { path, shop, body } = request;
   if (path === "/bakes/plan" && isRead(request))
     return { status: 200, body: planOf(shop) };
-  if (path === "/bakes/plan/accept") return decide(shop, body, "accepted");
-  if (path === "/bakes/plan/dismiss") return decide(shop, body, "kept");
+  // The two operations of a suggestion (FND-12), as the page sends them.
+  if (path === "/operations/bake_plan.accept")
+    return decide(shop, body, "accepted");
+  if (path === "/operations/bake_plan.dismiss")
+    return decide(shop, body, "kept");
   return null;
 };

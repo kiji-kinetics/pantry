@@ -1,5 +1,4 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   bakeLevelChangeSchema,
@@ -24,17 +23,11 @@ import {
   type BakeLevelRefusal,
 } from "../bakes/levels";
 import type { BakeStockLevel } from "../bakes/records";
+import { bakeWords as words, piecesText, weekdayWords } from "./texts";
 
 /** The stock levels of the Bakes page (Plan 24, Plan 106), as an operation (FND-12). */
 
 type LevelRefusal = BakeLevelRefusal["code"] | "bake_level_invalid";
-
-/** The sentence of a refusal: `BAKE_TEXTS` holds its Japanese (Plan 101). */
-function words<Sentence extends Parameters<typeof BAKE_TEXTS.text>[0]>(
-  sentence: Sentence,
-): Words {
-  return { en: sentence, ja: BAKE_TEXTS.in("ja", sentence) };
-}
 
 const levelOutcome = Type.Object(
   {
@@ -226,27 +219,13 @@ async function levelCard(
     : { kind: "refused", ...planned.error };
 }
 
-const WEEKDAYS: readonly Words[] = [
-  { en: "Sunday", ja: "日曜日" },
-  { en: "Monday", ja: "月曜日" },
-  { en: "Tuesday", ja: "火曜日" },
-  { en: "Wednesday", ja: "水曜日" },
-  { en: "Thursday", ja: "木曜日" },
-  { en: "Friday", ja: "金曜日" },
-  { en: "Saturday", ja: "土曜日" },
-];
-
-function piecesText(pieces: number): Words {
-  return { en: `${String(pieces)} pieces`, ja: `${String(pieces)}個` };
-}
-
 function levelFacts({
   current,
   change,
 }: BakeLevelPlan): readonly OperationFact[] {
   if (change.kind === "day") {
     const { day, nowPieces, toPieces } = change;
-    const weekday = WEEKDAYS[day.weekday] ?? { en: "Weekday", ja: "曜日" };
+    const weekday = weekdayWords(day.weekday);
     return [
       productFact(current?.productName ?? null, current?.productName ?? null),
       {

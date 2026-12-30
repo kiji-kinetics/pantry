@@ -423,7 +423,7 @@ list holds the agent's names and the devices.
 
 Sous Chef has no voice tool. A spoken command reaches it as a chat message. A short
 command does not reach it; the agent does the same actions in the chat with
-`order_queue_advance`, `sold_out_mark` and `bake_hand_record_propose`. The tool
+`order_queue_advance`, `sold_out_mark` and `hand_bake_record`. The tool
 `device_read` (DEV-01) returns each shop Mac that is not revoked: `macId`, name,
 enrollment, connection, `modelState`, `engine`, `engineChoice` and `needsAttention`. It
 gives no network address. The agent cannot choose an engine, because a change downloads up
