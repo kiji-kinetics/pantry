@@ -1038,6 +1038,8 @@ publishableKey, sessionId}`); every other method is a KOMOJU payment that
 - A payment attempt starts for the amount due, is captured, and then placed
   (section 13). A declined attempt expires the checkout and releases its
   holds.
+- When a notification places the order while the buyer's own check waits for
+  the provider, the check answers with that order.
 - An online payment that Commerce runs is due when its quote expires, and
   a slow or lost answer not before its `reconcileAfter`. A capture is taken
   at any time while the attempt is open. Before that, a provider

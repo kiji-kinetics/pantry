@@ -214,6 +214,9 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         )
           provider = unanswered(END_UNANSWERED);
       }
+      const placedMeanwhile = readPlacement();
+      if (placedMeanwhile !== undefined)
+        return { kind: "resolved", result: placedMeanwhile };
       if (asksEarly && provider.kind !== "captured") {
         if (provider.kind === "declined")
           this.endOpenPayment(
