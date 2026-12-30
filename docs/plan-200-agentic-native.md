@@ -616,6 +616,30 @@ away, and a card from before a release still runs.
 - Not built: the enrol of a gateway. Its answer holds a code for one use, and an outcome
   goes into a record.
 
+**The shop settings and the products: five operations.**
+
+| Operation               | Level | Who asks | What the agent gives                    |
+| ----------------------- | ----: | -------- | --------------------------------------- |
+| `delivery_schedule.set` |     2 | Admin    | The days and the times that change      |
+| `shop_location.set`     |     2 | Admin    | The address of the shop                 |
+| `product.edit`          |     2 | Admin    | The product and each field that changes |
+| `product.status_set`    |     3 | Admin    | The product, and on sale or archived    |
+| `product.delete`        |     3 | Admin    | The product                             |
+
+- An owner says "we need three days to prepare an order" or "we moved to Kanda 2-3-4", and
+  the agent puts the change on one card with each value before and after.
+- An owner renames a product, writes its description, archives it or deletes it through
+  the chat, with the checks of the Products page. The shop keeps a product that is on its
+  menu or has orders, and says why.
+- One new capability: `commerce.product.change`.
+- Not built: the order of the photos of a product. No read gives the agent the ids of the
+  photos yet.
+- Kept in the action ledger: tracking, the publication of a listing, a price allowance
+  and the record of a provider refund. A proposal there is bound to the records that the
+  Case read, at their revisions, and the engine keeps its own record of the approval and
+  the execution. The gate has no such binding yet. They move with the level 4 changes of
+  wave 5.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
