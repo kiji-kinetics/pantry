@@ -240,6 +240,7 @@ type ActivityFilter = Readonly<{
   status?: ActivityStatus | null;
   id?: string | null;
   subject?: OperationSubject | null;
+  operation?: string | null;
   personId?: string | null;
   since?: number | null;
   until?: number | null;
@@ -269,6 +270,7 @@ export async function listActivity(
           AND (?11 IS NULL OR started_at <= ?11)
           AND (?12 = 1 OR effect IS NULL OR effect <> 'surface')
           AND (?13 IS NULL OR session_id IS NULL OR session_id <> ?13)
+          AND (?15 IS NULL OR operation = ?15)
         ORDER BY started_at DESC, activity_id DESC
         LIMIT ?14`,
     )
@@ -287,6 +289,7 @@ export async function listActivity(
       filter.pageCommands === false ? 0 : 1,
       filter.exceptSessionId ?? null,
       limit,
+      filter.operation ?? null,
     )
     .all<Record<string, unknown>>();
   return (rows.results ?? []).flatMap((row) => {

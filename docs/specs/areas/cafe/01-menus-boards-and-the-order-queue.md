@@ -748,6 +748,13 @@ spoken command run the same commands of the counter.
   code again after some weeks: the answer is the newest sale of the code, and
   `olderSalesWithThisCode` lists up to four others with their time and total, so that the
   agent asks the person.
+- **A sale that nobody finished.** A sale with no payment has no code, and Commerce lists
+  no sale that is not an order yet. `counter_register_read` lists these sales of one
+  counter (`unfinishedSales`): the id that each step takes, the state, the total and the
+  time of the open. It takes them from the activity of the Organisation: each
+  `counter_sale.open` of the last 12 hours without the sales that took their cash, and
+  then the state of the 10 newest of them from Commerce. `more` says that the counter
+  rang up more sales than the read looked at. A paid or expired sale is not in the list.
 - **The cancel of a paid sale is not a step of the counter.** `counter_sale.cancel` stops
   a card payment that waits on the terminal. A paid sale is an order: its cancel is the
   governed action `cancel_order`, which an owner or an admin approves (COM-05). The read
@@ -939,7 +946,8 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 - `menu_screens_read` gives each paired screen with its board, its connection and the time
   of the version on it. A viewer may use it. What stands on a board is the answer of
   `menu_board_read`. The key of a screen stays with the screen.
-- `counter_register_read` gives the state of one counter and its open orders, and
+- `counter_register_read` gives the state of one counter, its open orders and the sales
+  that somebody rang up there and did not finish, and
   `sale_receipt_read` gives the receipt of one counter sale with its print and drawer
   tasks. Both need an operator, as the Register does, and the answer belongs to the person
   who asked.

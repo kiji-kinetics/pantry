@@ -5,6 +5,10 @@ import type {
 import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  listActivity,
+  personReaderKey,
+} from "@kiji-kinetics/operations/activity";
+import {
   boundedList,
   CODE_WORD,
   defineRead,
@@ -33,6 +37,20 @@ import {
 const ORDERS = 40;
 const LINES = 30;
 
+/** A sale that staff opened and did not finish. A paid or expired sale is none. */
+const UNFINISHED = [
+  "awaiting_collection",
+  "collecting",
+  "submission_unknown",
+  "declined",
+  "captured_unplaced",
+] as const;
+type Unfinished = (typeof UNFINISHED)[number];
+/** The newest sales of the counter that the read looks at, and how far back. */
+const SALES_CHECKED = 10;
+const SALES_OPENED = 50;
+const SALES_SINCE_MS = 12 * 60 * 60 * 1_000;
+
 const PRINTER = orNull(
   Type.Object({
     name: writtenText("member", 160),
@@ -46,10 +64,11 @@ export const counterRegisterRead = defineRead({
   id: "counter_register.read",
   title: { en: "The Register of a counter", ja: "カウンターのレジ" },
   description:
-    "Read if one counter is ready to sell, and the open pickup orders that staff see at the Register. Give locationId null for the main counter of the café, or a locationId of terminals_read. counter null means that no counter is set up there. terminal.ready false says why in blockedReason. For a terminal on the shop gateway, device_read gives its last contact. printer null means that the browser prints the receipt. An order says only that it is a gift: packing_slip_read gives the message.",
+    "Read if one counter is ready to sell, the open pickup orders that staff see at the Register, and the sales that somebody rang up there and did not finish. Give locationId null for the main counter of the café, or a locationId of terminals_read. counter null means that no counter is set up there. terminal.ready false says why in blockedReason. For a terminal on the shop gateway, device_read gives its last contact. printer null means that the browser prints the receipt. An order says only that it is a gift: packing_slip_read gives the message. " +
+    "unfinishedSales lists the sales of the last 12 hours that are not paid and placed: each has the checkoutId that counter_sale_cash, counter_sale_reconcile and counter_sale_cancel take, its state, its total and when it was rung up. Such a sale has no pickup code yet. more true means that the counter rang up more sales than the read looked at. Amounts are in minor units.",
   words: {
-    en: "is the register ready, can we take cash, open orders at the counter, till, cash drawer, receipt printer connected, counter not working, orders waiting for pickup",
-    ja: "レジは使えますか、現金は使えますか、カウンターの注文、受け取り待ち、レジの状態、ドロワー、レシートプリンター、未渡しの注文",
+    en: "is the register ready, can we take cash, open orders at the counter, till, cash drawer, receipt printer connected, counter not working, orders waiting for pickup, sale not finished, open sale at the register, unpaid sale, sale left open",
+    ja: "レジは使えますか、現金は使えますか、カウンターの注文、受け取り待ち、レジの状態、ドロワー、レシートプリンター、未渡しの注文、終わっていない会計、開いたままの会計、未払いの会計、途中の会計",
   },
   role: "operator",
   readers: "asker",
@@ -102,6 +121,20 @@ export const counterRegisterRead = defineRead({
       }),
       ORDERS,
     ),
+    unfinishedSales: Type.Object(
+      boundedList(
+        "sales",
+        Type.Object({
+          checkoutId: RECORD_ID,
+          state: oneOf(UNFINISHED),
+          openedAt: ISO_TIME,
+          totalMinor: orNull(Type.Integer()),
+          currency: orNull(CODE_WORD),
+          lines: orNull(Type.Integer()),
+        }),
+        SALES_CHECKED,
+      ),
+    ),
   }),
   run: async (context: ReadContext<Env>, { locationId }) => {
     const deps = await counterDeps(context);
@@ -111,6 +144,11 @@ export const counterRegisterRead = defineRead({
     const { policy, terminal, menu, openOrders, pantryLocationId } =
       loaded.value;
     if (locationId !== null && policy === null) return { kind: "missing" };
+    const unfinishedSales =
+      policy === null
+        ? { sales: [], more: false }
+        : await readUnfinishedSales(context, deps, pantryLocationId);
+    if (unfinishedSales === null) return { kind: "unavailable" };
     const [settings, printer] =
       policy === null
         ? [null, null]
@@ -174,10 +212,93 @@ export const counterRegisterRead = defineRead({
           ),
         })),
         more: false,
+        unfinishedSales,
       },
     };
   },
 });
+
+type UnfinishedSales = {
+  sales: {
+    checkoutId: string;
+    state: Unfinished;
+    openedAt: string;
+    totalMinor: number | null;
+    currency: string | null;
+    lines: number | null;
+  }[];
+  more: boolean;
+};
+
+/**
+ * The sales that somebody rang up at this counter and did not finish. Commerce
+ * lists no sale that is not an order yet, so the read takes the sales from the
+ * activity of the Organisation: each `counter_sale.open` of the last hours,
+ * without the sales that took their cash. It then asks Commerce for the state
+ * of the newest of them. Null: Commerce did not answer for a sale.
+ */
+async function readUnfinishedSales(
+  context: ReadContext<Env>,
+  deps: CounterRegisterDeps,
+  pantryLocationId: string,
+): Promise<UnfinishedSales | null> {
+  const lines = {
+    db: context.scope.database,
+    organisationId: context.scope.organisationId,
+    readerKey: personReaderKey(context.member.personId),
+    role: context.member.role,
+    caseId: null,
+    subject: { type: "counter_sale", id: null },
+    since: context.now - SALES_SINCE_MS,
+    limit: SALES_OPENED,
+  } as const;
+  const [opened, paid] = await Promise.all([
+    listActivity({ ...lines, operation: "counter_sale.open" }),
+    listActivity({ ...lines, operation: "counter_sale.cash", status: "done" }),
+  ]);
+  const finished = new Set(paid.map(({ subject }) => subject?.id));
+  const rungUp = new Map<string, number>();
+  for (const { subject, startedAt } of opened) {
+    const id = subject?.id ?? null;
+    if (id !== null && !finished.has(id) && !rungUp.has(id))
+      rungUp.set(id, startedAt);
+  }
+  const newest = [...rungUp].slice(0, SALES_CHECKED);
+  const read = await Promise.all(
+    newest.map(async ([checkoutId, openedAt]) => ({
+      openedAt,
+      sale: await readCounterSaleView(deps, checkoutId),
+    })),
+  );
+  const sales: UnfinishedSales["sales"] = [];
+  for (const { openedAt, sale } of read) {
+    if (!sale.ok) {
+      // A card that waits has a line and no sale yet.
+      if (sale.failure.kind === "error" && sale.failure.status === 404)
+        continue;
+      return null;
+    }
+    const { checkoutId, state, quote } = sale.value;
+    const unfinished = UNFINISHED.find((each) => each === state);
+    if (
+      unfinished === undefined ||
+      sale.value.pantryLocationId !== pantryLocationId
+    )
+      continue;
+    sales.push({
+      checkoutId,
+      state: unfinished,
+      openedAt: isoTime(openedAt),
+      totalMinor: quote?.amount.amountMinor ?? null,
+      currency: quote?.amount.currency ?? null,
+      lines: quote?.lineCount ?? null,
+    });
+  }
+  return {
+    sales,
+    more: rungUp.size > newest.length || opened.length === SALES_OPENED,
+  };
+}
 
 export const saleReceiptRead = defineRead({
   id: "sale_receipt.read",

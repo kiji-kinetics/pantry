@@ -53,6 +53,7 @@ export const counterSaleRead = defineCafeTool({
   description:
     "Read one counter sale from Café › Register: its state, quote total, pickup code, payment method, cash change, and fulfillment stage. It changes nothing. " +
     "Give pickupCode, the code that a person says or that the receipt shows, such as Y-536, with checkoutId null; or give the checkoutId that counter_sale_open answered, with pickupCode null. Never put a pickup code into checkoutId. " +
+    "A sale that is not paid has no pickup code yet: counter_register_read lists the unfinished sales of a counter with their checkoutId. " +
     "The answer has the checkoutId that each step of a sale takes: counter_sale_cash, counter_sale_reconcile, counter_sale_cancel and counter_receipt_print are operations that a person confirms on a card. No tool charges a card terminal. " +
     "A sale with a pickup code is paid: it is an order. cancelWith names the tool that cancels this sale now. commerce_propose_action: propose cancel_order for orderId (read the order with commerce_entity_context first); an owner or admin approves it. counter_sale_cancel: it only stops a card payment that waits on the terminal. null: nothing to cancel. " +
     "A shop uses a code again after some weeks. The answer is the newest sale of the code, and olderSalesWithThisCode lists the others: when it is not empty, tell the person the time and the total of the sale and ask if it is the one that they mean.",
