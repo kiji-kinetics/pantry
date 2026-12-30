@@ -17,7 +17,7 @@ import type {
   CommerceInPersonCollectionResultV1,
   CommercePaymentCaptureResultV1,
 } from "@kiji-kinetics/commerce-client";
-import { isRecord } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "../../database.ts";
 import { PAYMENT_CANCELLED } from "../payment-methods.ts";
@@ -38,17 +38,35 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 /** The tender types that the app may offer: e-money is a card tender in Japan. */
 type TenderFamily = "card" | "qr_code";
 
-type HandoffRow = Readonly<{
+type HandoffAnswer =
+  | Readonly<{
+      status: "ok";
+      transactionId: string | null;
+      clientTransactionId: string | null;
+    }>
+  | Readonly<{
+      status: "error";
+      errorCode: string;
+      clientTransactionId: string | null;
+    }>;
+
+type HandoffFacts = Readonly<{
   paymentProviderBindingId: string;
   handoffReference: string;
   tenderFamily: TenderFamily;
   createdAt: string;
-  resultStatus: "ok" | "error" | null;
-  transactionId: string | null;
-  clientTransactionId: string | null;
-  errorCode: string | null;
-  paymentId: string | null;
 }>;
+
+type Handoff = HandoffFacts &
+  Readonly<{ answer: HandoffAnswer | Readonly<{ status: "app_open" }> }>;
+
+type HandoffRow = HandoffFacts &
+  Readonly<{
+    resultStatus: string | null;
+    transactionId: string | null;
+    clientTransactionId: string | null;
+    errorCode: string | null;
+  }>;
 
 export type SquarePosCredentials = Readonly<{
   api: SquareApi;
@@ -133,24 +151,21 @@ export function recordSquarePosHandoffResult(
   if (row === undefined) return "not_found";
   if (row.handoffReference !== result.handoffReference)
     return "reference_mismatch";
-  if (!wellFormed(result)) return "result_invalid";
-  if (row.resultStatus !== null) {
-    return row.resultStatus === result.status &&
-      row.transactionId === result.transactionId &&
-      row.clientTransactionId === result.clientTransactionId &&
-      row.errorCode === result.errorCode
+  const answer = answerOf(result);
+  if (answer === null) return "result_invalid";
+  if (row.answer.status !== "app_open")
+    return sameAnswer(row.answer, answer)
       ? "already_recorded"
       : "result_conflict";
-  }
+  const transactionId = answer.status === "ok" ? answer.transactionId : null;
   if (
-    result.transactionId !== null &&
+    transactionId !== null &&
     database
       .prepare(
         `SELECT 1 AS taken FROM square_pos_handoff
          WHERE merchant_id = ? AND transaction_id = ?`,
       )
-      .get<Readonly<{ taken: number }>>(merchantId, result.transactionId) !==
-      undefined
+      .get<Readonly<{ taken: number }>>(merchantId, transactionId) !== undefined
   )
     return "transaction_already_used";
   database
@@ -161,10 +176,10 @@ export function recordSquarePosHandoffResult(
        WHERE merchant_id = ? AND payment_attempt_id = ? AND result_status IS NULL`,
     )
     .run(
-      result.status,
-      result.transactionId,
-      result.clientTransactionId,
-      result.errorCode,
+      answer.status,
+      transactionId,
+      answer.clientTransactionId,
+      answer.status === "error" ? answer.errorCode : null,
       now,
       merchantId,
       paymentAttemptId,
@@ -193,22 +208,29 @@ export async function reconcileSquarePosHandoff(
   // next read may come at once. A later reconcile time would refuse the
   // capture of an answer that arrives within it.
   const later = now;
-  if (row.resultStatus === null)
-    return {
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "processing",
-      reason: "square_pos_app_open",
-      reconcileAfter: later,
-    };
-  if (row.resultStatus === "error")
-    return {
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "declined",
-      reason:
-        row.errorCode === "payment_canceled"
-          ? PAYMENT_CANCELLED
-          : `square_pos_${row.errorCode ?? "error"}`,
-    };
+  const { answer } = row;
+  switch (answer.status) {
+    case "app_open":
+      return {
+        schemaVersion: "commerce.payment-capture-result.v1",
+        kind: "processing",
+        reason: "square_pos_app_open",
+        reconcileAfter: later,
+      };
+    case "error":
+      return {
+        schemaVersion: "commerce.payment-capture-result.v1",
+        kind: "declined",
+        reason:
+          answer.errorCode === "payment_canceled"
+            ? PAYMENT_CANCELLED
+            : `square_pos_${answer.errorCode}`,
+      };
+    case "ok":
+      break;
+    default:
+      return assertNever(answer, "Unexpected Square POS answer");
+  }
   const indeterminate = (reason: string): CommercePaymentCaptureResultV1 => ({
     schemaVersion: "commerce.payment-capture-result.v1",
     kind: "indeterminate",
@@ -217,7 +239,8 @@ export async function reconcileSquarePosHandoff(
   });
   // In Offline Mode the app answers with no transaction id. The payment
   // reaches Square later, and staff check it in the Square Dashboard.
-  if (row.transactionId === null)
+  const { transactionId } = answer;
+  if (transactionId === null)
     return indeterminate("square_pos_offline_payment");
   const credential = await accounts.credential(
     request.merchantId,
@@ -229,16 +252,12 @@ export async function reconcileSquarePosHandoff(
     credential.environment,
     credential.accessToken,
     "GET",
-    `/v2/orders/${encodeURIComponent(row.transactionId)}`,
+    `/v2/orders/${encodeURIComponent(transactionId)}`,
   );
   if (read.kind === "unavailable") return indeterminate("provider_unavailable");
   if (read.kind === "refused")
     return indeterminate("square_pos_order_not_found");
-  const paymentId = orderPaymentId(
-    read.body.order,
-    row.transactionId,
-    locationId,
-  );
+  const paymentId = orderPaymentId(read.body.order, transactionId, locationId);
   if (paymentId === undefined)
     return indeterminate("provider_response_invalid");
   const paid = await accounts.api.request(
@@ -254,7 +273,7 @@ export async function reconcileSquarePosHandoff(
     payment.id !== paymentId ||
     payment.status !== "COMPLETED" ||
     payment.location_id !== locationId ||
-    payment.order_id !== row.transactionId ||
+    payment.order_id !== transactionId ||
     !isRecord(payment.amount_money) ||
     payment.amount_money.amount !== request.money.amountMinor ||
     payment.amount_money.currency !== request.money.currency ||
@@ -320,16 +339,38 @@ function handoffReference(
     .slice(0, 40);
 }
 
-function wellFormed(result: InPersonClientHandoffResult): boolean {
-  const id = (value: string | null): boolean =>
-    value === null || ID_PATTERN.test(value);
-  if (!id(result.transactionId) || !id(result.clientTransactionId))
-    return false;
-  return result.status === "ok"
-    ? result.errorCode === null
-    : result.transactionId === null &&
-        result.errorCode !== null &&
-        ERROR_CODE_PATTERN.test(result.errorCode);
+function answerOf(
+  result: Omit<InPersonClientHandoffResult, "handoffReference" | "status"> &
+    Readonly<{ status: string }>,
+): HandoffAnswer | null {
+  const { status, transactionId, clientTransactionId, errorCode } = result;
+  if (
+    [transactionId, clientTransactionId].some(
+      (id) => id !== null && !ID_PATTERN.test(id),
+    )
+  )
+    return null;
+  switch (status) {
+    case "ok":
+      return errorCode === null
+        ? { status, transactionId, clientTransactionId }
+        : null;
+    case "error":
+      return transactionId === null &&
+        errorCode !== null &&
+        ERROR_CODE_PATTERN.test(errorCode)
+        ? { status, errorCode, clientTransactionId }
+        : null;
+    default:
+      return null;
+  }
+}
+
+function sameAnswer(first: HandoffAnswer, next: HandoffAnswer): boolean {
+  if (first.clientTransactionId !== next.clientTransactionId) return false;
+  return first.status === "ok"
+    ? next.status === "ok" && first.transactionId === next.transactionId
+    : next.status === "error" && first.errorCode === next.errorCode;
 }
 
 /** The one payment of a Point of Sale order at the location. */
@@ -361,8 +402,8 @@ function readHandoff(
   database: CommerceDatabase,
   merchantId: string,
   paymentAttemptId: string,
-): HandoffRow | undefined {
-  return database
+): Handoff | undefined {
+  const row = database
     .prepare(
       `SELECT payment_provider_binding_id AS paymentProviderBindingId,
               handoff_reference AS handoffReference,
@@ -371,9 +412,27 @@ function readHandoff(
               result_status AS resultStatus,
               transaction_id AS transactionId,
               client_transaction_id AS clientTransactionId,
-              error_code AS errorCode,
-              payment_id AS paymentId
+              error_code AS errorCode
        FROM square_pos_handoff WHERE merchant_id = ? AND payment_attempt_id = ?`,
     )
     .get<HandoffRow>(merchantId, paymentAttemptId);
+  if (row === undefined) return undefined;
+  const { resultStatus, transactionId, clientTransactionId, errorCode } = row;
+  const answer =
+    resultStatus === null
+      ? { status: "app_open" as const }
+      : answerOf({
+          status: resultStatus,
+          transactionId,
+          clientTransactionId,
+          errorCode,
+        });
+  if (answer === null) throw new Error("square_pos_handoff_corrupt");
+  return {
+    paymentProviderBindingId: row.paymentProviderBindingId,
+    handoffReference: row.handoffReference,
+    tenderFamily: row.tenderFamily,
+    createdAt: row.createdAt,
+    answer,
+  };
 }
