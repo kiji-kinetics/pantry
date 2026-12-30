@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
@@ -46,6 +46,8 @@ const CLOCK_EVERY: Duration = Duration::from_secs(1);
 /// At start, the first hello waits this long for the controllers' devices.
 const FIRST_HELLO_WAIT: Duration = Duration::from_secs(3);
 const MOST_EARLY: usize = 256;
+const HELLO_ANSWER: Duration = Duration::from_secs(10);
+const MOST_PENDING: usize = 64;
 
 /// One device's controller on the shop LAN or on this computer.
 #[derive(Clone, Debug, Deserialize)]
@@ -206,10 +208,26 @@ enum Connection {
     Greeting {
         writer: TcpStream,
         early: Vec<ControllerEvent>,
+        pending: VecDeque<PendingControl>,
+        since: Instant,
     },
     OtherDevice,
     Ready(Session),
     Draining,
+}
+
+impl Connection {
+    fn controls(&mut self) -> Option<(&mut TcpStream, &mut VecDeque<PendingControl>)> {
+        match self {
+            Self::Greeting {
+                writer, pending, ..
+            }
+            | Self::Ready(Session {
+                writer, pending, ..
+            }) => Some((writer, pending)),
+            Self::Away | Self::OtherDevice | Self::Draining => None,
+        }
+    }
 }
 
 struct Link {
@@ -442,19 +460,26 @@ impl Cobots {
         let Some(index) = self.link_of(source_key) else {
             return vec![ack(&request_id, ControlOutcome::Refused)];
         };
-        match &mut self.links[index].connection {
-            Connection::Ready(session) => session.pending.push_back(PendingControl {
-                request_id,
-                op,
-                at: Instant::now(),
-            }),
-            Connection::Away
-            | Connection::Greeting { .. }
-            | Connection::OtherDevice
-            | Connection::Draining => return vec![ack(&request_id, ControlOutcome::Refused)],
+        let Some((writer, pending)) = self.links[index].connection.controls() else {
+            return vec![ack(&request_id, ControlOutcome::Refused)];
+        };
+        let unanswered = if pending.len() >= MOST_PENDING {
+            pending.pop_front()
+        } else {
+            None
+        };
+        pending.push_back(PendingControl {
+            request_id,
+            op,
+            at: Instant::now(),
+        });
+        if !write_line(writer, &op.into()) {
+            self.enter(index, Connection::Draining);
         }
-        self.send(index, &op.into());
-        Vec::new()
+        unanswered
+            .iter()
+            .map(|control| ack(&control.request_id, ControlOutcome::Refused))
+            .collect()
     }
 
     /// Asks each connected controller the state of each open task. After a
@@ -489,13 +514,13 @@ impl Cobots {
         while let Ok(incoming) = self.incoming.try_recv() {
             self.receive(incoming);
         }
-        for link in &mut self.links {
-            let Connection::Ready(session) = &mut link.connection else {
+        for index in 0..self.links.len() {
+            self.end_silent_greeting(index);
+            let Some((_, pending)) = self.links[index].connection.controls() else {
                 continue;
             };
-            while let Some(late) = session
-                .pending
-                .pop_front_if(|control| control.at.elapsed() >= CONTROL_ANSWER)
+            while let Some(late) =
+                pending.pop_front_if(|control| control.at.elapsed() >= CONTROL_ANSWER)
             {
                 self.outbox
                     .push(ack(&late.request_id, ControlOutcome::Refused));
@@ -511,6 +536,17 @@ impl Cobots {
             }
         }
         std::mem::take(&mut self.outbox)
+    }
+
+    fn end_silent_greeting(&mut self, index: usize) {
+        let link = &self.links[index];
+        if let Connection::Greeting { writer, since, .. } = &link.connection
+            && since.elapsed() >= HELLO_ANSWER
+        {
+            eprintln!("{}: the controller sent no hello", link.address.source_key);
+            let _ = writer.shutdown(Shutdown::Both);
+            self.enter(index, Connection::Draining);
+        }
     }
 
     /// The last clock of each controller that sent one.
@@ -539,6 +575,8 @@ impl Cobots {
                     Connection::Greeting {
                         writer,
                         early: Vec::new(),
+                        pending: VecDeque::new(),
+                        since: Instant::now(),
                     }
                 } else {
                     Connection::Away
@@ -557,11 +595,10 @@ impl Cobots {
     }
 
     fn enter(&mut self, index: usize, next: Connection) {
-        let old = std::mem::replace(&mut self.links[index].connection, next);
-        if let Connection::Ready(session) = old {
+        let mut old = std::mem::replace(&mut self.links[index].connection, next);
+        if let Some((_, pending)) = old.controls() {
             self.outbox.extend(
-                session
-                    .pending
+                pending
                     .iter()
                     .map(|control| ack(&control.request_id, ControlOutcome::Refused)),
             );
@@ -590,7 +627,9 @@ impl Cobots {
             }
             Connection::Draining => self.report(index, event),
             Connection::Greeting { early, .. } => {
-                if early.len() < MOST_EARLY {
+                if let ControllerEvent::Control { .. } = event {
+                    self.report(index, event);
+                } else if early.len() < MOST_EARLY {
                     early.push(event);
                 }
             }
@@ -614,11 +653,16 @@ impl Cobots {
             self.devices_changed = true;
         }
         match std::mem::replace(&mut link.connection, Connection::Away) {
-            Connection::Greeting { writer, early } => {
+            Connection::Greeting {
+                writer,
+                early,
+                pending,
+                ..
+            } => {
                 link.connection = Connection::Ready(Session {
                     writer,
                     clock,
-                    pending: VecDeque::new(),
+                    pending,
                 });
                 for event in early {
                     self.apply(index, event);
@@ -672,8 +716,7 @@ impl Cobots {
                 self.task_report(&task_id, &source_key, report);
             }
             ControllerEvent::Control { op, outcome, .. } => {
-                if let Connection::Ready(Session { pending, .. }) =
-                    &mut self.links[index].connection
+                if let Some((_, pending)) = self.links[index].connection.controls()
                     && let Some(position) = pending.iter().position(|control| control.op == op)
                     && let Some(control) = pending.remove(position)
                 {

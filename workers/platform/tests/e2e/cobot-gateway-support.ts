@@ -8,9 +8,9 @@ import { GatewayRelayPump, shopGatewayAdapter } from "./gateway-relay-support";
  * behind a journey's socket (`gateway-relay-support.ts`).
  */
 
-/** `cobot/start {timeScale}` or `cobot/control {line}` of one home. */
+/** `cobot/start {timeScale}`, `cobot/control {line}` or `cobot/hello {damaged}`. */
 export function cobotSession(
-  path: "start" | "control",
+  path: "start" | "control" | "hello",
   home: string,
   body: Record<string, unknown> = {},
 ): Promise<Record<string, unknown>> {

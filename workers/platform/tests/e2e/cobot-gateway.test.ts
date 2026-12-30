@@ -76,6 +76,76 @@ async function controllerState() {
   return { state, device };
 }
 
+type Ack = Extract<GatewayMessage, { type: "ack" }>;
+
+async function controlBeforeTheHello(
+  pump: CobotGatewayPump,
+  known: string,
+  acks: () => readonly Ack[],
+) {
+  const damagedHellos = async () =>
+    Number((await cobotSession("hello", HOME)).damagedHellos);
+  await cobotSession("hello", HOME, { damaged: true });
+  await expect.poll(damagedHellos, { timeout: 10_000 }).toBe(1);
+  const sentAt = Date.now();
+  const refusedTask = dispatchId();
+  await pump.toRelay({
+    type: "cobot_task",
+    requestId: refusedTask,
+    sourceKey: "cobot-1",
+    runId: "run-s3",
+    taskId: "load-group-3",
+    task: load(3, 3),
+  });
+  for (const type of ["pause", "stop"] as const)
+    await pump.toRelay({
+      type,
+      requestId: `${type}-before-hello`,
+      sourceKey: "cobot-1",
+    });
+  await expect
+    .poll(
+      () =>
+        acks()
+          .slice(-2)
+          .map((ack) => [ack.requestId, ack.outcome]),
+      { timeout: 4_000 },
+    )
+    .toEqual([
+      ["pause-before-hello", "done"],
+      ["stop-before-hello", "done"],
+    ]);
+  const answeredMs = Date.now() - sentAt;
+  expect(await damagedHellos()).toBe(1);
+  expect((await controllerState()).device("cobot-1").state).toBe("stopped");
+  expect(pump.reports(refusedTask)).toEqual([
+    expect.objectContaining({
+      state: "rejected",
+      reason: "controller_offline",
+    }),
+  ]);
+
+  await cobotSession("hello", HOME, { damaged: false });
+  const before = pump.reports(known).length;
+  await expect
+    .poll(
+      async () => {
+        await pump.toRelay({
+          type: "cobot_inquire",
+          requestId: known,
+          sourceKey: "cobot-1",
+        });
+        return pump
+          .reports(known)
+          .slice(before)
+          .some((report) => !report.replayed);
+      },
+      { timeout: 20_000, interval: 500 },
+    )
+    .toBe(true);
+  return { answeredMs, reconnectedAfterMs: Date.now() - sentAt };
+}
+
 async function cobotGatewayJourney(): Promise<void> {
   const { owner, staff, viewer, organisationId } = await deviceShop("cobots");
   const base = controlBase(organisationId);
@@ -323,6 +393,8 @@ async function cobotGatewayJourney(): Promise<void> {
       ["pause-frozen-oven", "refused"],
     ]);
   await controllerControl(HOME, { op: "clear", device: "oven-1" });
+
+  evidence.beforeHello = await controlBeforeTheHello(pump, first, acks);
 
   // 9. A fault on the controller reaches the Devices page as health, and a
   //    person's clear at the machine ends it.

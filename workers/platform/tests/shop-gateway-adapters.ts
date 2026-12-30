@@ -47,6 +47,7 @@ import {
   type NetworkServer,
 } from "@kiji-kinetics/iot-sensors-simulator";
 
+import { CobotLine } from "./cobot-line";
 import { ShopNetwork } from "./shop-network";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -126,6 +127,7 @@ type RelaySession = {
   network: ShopNetwork | null;
   /** The cobot controller simulator of a cobot session. */
   controller: ChildProcess | null;
+  cobotLine: CobotLine | null;
   ports: Record<string, number>;
   ready: unknown;
   /** The network-server stand-in of a sensor session, and its broker. */
@@ -189,13 +191,14 @@ async function startCobotSession(
     });
   });
   const ready = JSON.parse(line) as { ports: Record<string, number> };
+  const cobotLine = await CobotLine.open(ready.ports["cobot-1"]!);
   writeFileSync(
     join(gatewayHome, "cobots.json"),
     JSON.stringify({
       controllers: ["cobot-1", "cobot-2", "oven-1"].map((sourceKey) => ({
         sourceKey,
         host: "127.0.0.1",
-        port: ready.ports[sourceKey],
+        port: sourceKey === "cobot-1" ? cobotLine.port : ready.ports[sourceKey],
       })),
     }),
   );
@@ -203,6 +206,7 @@ async function startCobotSession(
   const session: RelaySession = {
     home,
     controller: simulator,
+    cobotLine,
     relay: startRelay(home, messages),
     ports: ready.ports,
     ready,
@@ -254,6 +258,7 @@ async function startSensorSession(
   const session: RelaySession = {
     home,
     controller: null,
+    cobotLine: null,
     relay: startRelay(home, messages, network),
     ports: { broker: port },
     ready: null,
@@ -326,6 +331,7 @@ async function stopRelaySession(home: string): Promise<void> {
       child.kill("SIGKILL");
       await once(child, "exit");
     }
+  session.cobotLine?.stop();
   session.network?.stop();
   session.networkServer?.close();
   for (const node of session.nodes.values()) node.drop();
@@ -387,6 +393,16 @@ async function sessionRequest(
         body.line,
       );
       return Response.json({ ok: true, answer });
+    }
+    case "/cobot/hello": {
+      const { cobotLine } = relaySession(home);
+      if (cobotLine === null) throw new Error(`No cobot session in ${home}`);
+      if (typeof body.damaged === "boolean")
+        cobotLine.damageHello(body.damaged);
+      return Response.json({
+        ok: true,
+        damagedHellos: cobotLine.damagedHellos,
+      });
     }
     case "/sensors/start": {
       const sensors = body.sensors;
@@ -510,6 +526,8 @@ async function sessionRequest(
  * messages. `POST /printed {home, sourceKey}` returns what the printer wrote.
  * `POST /cobot/start {home, timeScale}` starts a cobot session, and
  * `/cobot/control {home, line}` asks the controller's control port.
+ * `/cobot/hello {home, damaged}` damages each hello of cobot 1 on its way to
+ * the gateway, or lets it pass again, and counts the damaged ones.
  * `POST /sensors/start {home, sensors}` starts a sensor session with that
  * `sensors.json` (its broker port and user are added), `/lorawan/uplink
  * {home, devEui, deviceName, hex, time}` publishes one uplink event,
