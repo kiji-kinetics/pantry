@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "9f65bc66ef4af886a7318a16d599a901a5a75b61f074e2ca3f20bf02fd99b3d4",
+    "id": "355205f0e1231ef158709d3f36254afbb3e2223cba62dd5630d240f7652d50e0",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "f098f3ef1474adf15f8ad6219f0533bbcc10bb5376abcd324708601ea9e1474d",
-    "controllerHash": "45c29878f31f81d1f20582b2fdcca6632b4790c4d66e4936348ce83de2b7056d",
-    "runtimeHash": "32f6611d3291f4757ac2510a023d3615ec0a4d42c217ea0d2307000cfcc9a2c1",
-    "engineHash": "a6c968c00dd5ad465d65f8bddced6223fe2faf67e6702775907b16d9cdc0625b"
+    "controllerSourceHash": "725942ff15415d6ec0f35de28a5a288afa7f5825ee0f6146fed79ca21d06b86c",
+    "controllerHash": "531f2ce75081ca3e29949d86a085c0cfbd30422762c4c7808c80bef156273a58",
+    "runtimeHash": "b99efb9178d91379f0a0053addaf63e576c060f7e788ee6bb02cfbb6ff8152d2",
+    "engineHash": "90042ef1cd54104b833836f4af2b1337b9bbc1706683dd43d04ca9fa817e8181"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "a6c968c00dd5ad465d65f8bddced6223fe2faf67e6702775907b16d9cdc0625b",
-    "byteLength": 873951
+    "sha256": "90042ef1cd54104b833836f4af2b1337b9bbc1706683dd43d04ca9fa817e8181",
+    "byteLength": 873989
   },
   "runtime": {
-    "id": "29433867fe584da1cae83a265094e307ef8e1a65f1b20d356c7393233fa09cea",
+    "id": "0b656607ca2b9e36d2797bd23eb8b4e7fd320c1f94aa733d22b6311c931ee899",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,8 +27,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "c8318d41151d381284ac0a6f53af8c28d8483874e0c304a8335e8f04f4104842",
-        "byteLength": 7730363
+        "sha256": "654bc5eb07ebef57ed2851452ec68ba9776dff65ef7e23aa68ebe8688440e3d6",
+        "byteLength": 7725658
       },
       {
         "file": "models.json",
@@ -82,8 +82,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-overhead-workcell.pack",
-        "sha256": "1b295195fb63e4b0b3f328727e0c63f539b54e870875da5ca56236ad29ed00f6",
-        "byteLength": 5276335
+        "sha256": "8321aa3f0419d60e5649ff6921c6aec69fc6c4e6e6a1a68a54af02d8afe40613",
+        "byteLength": 5278519
       },
       {
         "file": "models-two-arm-workcell.pack",

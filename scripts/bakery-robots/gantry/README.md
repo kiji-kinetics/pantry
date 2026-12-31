@@ -83,11 +83,17 @@ A pass applies only to the simulated case.
 In the Portal, open **Simulator → Recipes → Robots → Two-arm overhead gantry**.
 Choose **Oven exchange** and select **Run exchange**. The Portal runs the Rust engine in a WebAssembly worker.
 The worker loads the pinned overhead model and FR10 collision meshes on demand. No Python process, saved replay or robot connection is needed.
+Select **Heavy fresh tray** to add 750 g to the tray and scale its inertia with its mass.
+The complete fresh load changes from 2.33 kg to 3.08 kg. The baked load stays at 2.255 kg.
 The four fault scenarios show a missed latch, a failed tray pickup, a wrist collision and a missing cooling rack.
 **Follow** tracks the latch and trays from their measured poses. The camera changes with replay time, including when you seek.
 Select **Loader** or **Unloader** for a close view from beside that gripper.
-The gap is the distance between the pads. Each pad reading sums the normal forces at all its contacts, including the locking lips.
-These readings can exceed the motor force because the lips also resist the turning moment of the loaded tray.
+**Gap** measures the distance between the two contact faces, including the displacement of the spring-backed inserts.
+**Compression** shows the travel of each insert. **Squeeze** shows the net reaction along each jaw axis.
+**Lift** shows the upward force that both pads apply to the tray. A negative value means the pads press down.
+The contact calculation resolves the normal and friction forces in world coordinates before it adds them.
+**Assist** shows the equivalent upward force that the controller requests through the joint drives.
+The latch can load the pads without adding tray weight.
 **Oven rails** and **Rack** show the upward normal force at each destination. They exclude contacts at the source.
 Drag to orbit or scroll to zoom. Select **Follow** to resume tracking or **Overview** to see both arms.
 The fault cases and browsers with reduced motion start in **Overview**.
@@ -128,7 +134,12 @@ The unloading arm mounts at a half turn to keep its base joint in range.
 [The motion program](exchange.mjs) supplies joint and carriage targets at 500 Hz.
 [The native controller](../../../crates/bakery-native/src/native/overhead.rs) advances both arms, both trays, six tins and the door in [one MuJoCo model](overhead_cell.py).
 The arms move separate loads. They share the Reflex velocity limits, 6 ms filter and measured motion checks.
-The controller compensates for gravity and each load independently. A shared-tray squeeze command would pull these arms together.
+Each arm filters its measured vertical load with a 40 ms time constant. The upper limit is 125% of its tray weight.
+The controller applies that force at the current combined mass centre of the tray and all three tins.
+This converts the lever arm into a wrist moment. No timed payload ramp or attachment constraint carries the tray.
+When the destination bears at least 75% of the weight and tilt is below 0.1°, the arm can relieve residual pressure.
+This adjustment integrates the difference between the support force and the weight while both pads remain loaded.
+The simulation uses the exact model masses and contact data. It does not model sensor noise or identify an unknown load.
 
 During free travel, adjacent wrist and rail movements overlap around selected waypoints.
 The third number at each of these waypoints gives the blend time on each side in seconds.
@@ -136,9 +147,12 @@ The arms still stop to close the jaws, seat the tray and release it.
 
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
 The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
-Each finger slows near the 44 mm tab. The controller builds grip force before lift.
+Each 160 g finger has a 120 g jaw and a 40 g moving insert. The model assumes a 350 kN/m spring,
+190 N·s/m of damping and 0.7 mm of travel. The contact geometry moves with the insert.
+Each finger slows near the 44 mm tab. When both inserts register at least 5 N, the 80 ms squeeze ramp starts.
 Both pads must sustain at least 40 N for 40 ms before the arm can lift or turn the latch.
-The arms hold the tray in place for 160 ms as they transfer its weight to the destination.
+The loader takes up the weight over the first 14 mm of lift.
+Both arms slow again for the last 1.5 mm of descent, then hold position for 160 ms before release.
 The controller reduces squeeze only if the destination bears at least 60% of the weight.
 Before release, all destination supports must stay in contact for 40 ms and carry at least 75% of the weight in total.
 During this period the tilt must stay below 0.1° and the vertical speed below 5 mm/s.
@@ -159,9 +173,9 @@ At 4,000 steps per second, the simulation checks actual arm clearance, contact p
 It rejects unexpected contact, a gap outside the 43–45 mm grip window, arm clearance below 15 mm or tilt above 2°.
 The tray must stay supported after release for the last 0.25 seconds. Tin movement and final placement must remain within 10 mm.
 Rust returns 100 measured samples each second. The Portal streams those samples directly. Blender reads the exported recording.
-The overlay shows the current tilt of each tray. Blender checks the export against measured positions at eight points in the cycle.
+The overlay shows the current tilt and load transfer of each tray. Blender checks the export against measured positions at eight points in the cycle.
 
-[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, completed exchanges and six faults.
+[The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, nominal and heavy exchanges, and six faults.
 The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch, a 2 mm pickup error and a missing rack.
 The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
 It also tests a shelf 60 mm above the landing surface and a jaw command delayed by 130 ms.
@@ -234,7 +248,7 @@ The model excludes the upper floors and adjacent tenancies. The room views do no
 
 ## Render the shops in Blender
 
-The local preview can export the complete shop with 37 motion channels at 24 fps.
+The local preview can export the complete shop with 41 motion channels at 24 fps.
 The people retain their poses. The arms, grippers, oven, trays and six tins follow the overhead replay.
 Use Blender 5.2 with Cycles. The production render used Metal on macOS.
 The lettering and film captions use the macOS Georgia and Arial fonts.

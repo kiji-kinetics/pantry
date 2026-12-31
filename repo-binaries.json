@@ -167,6 +167,86 @@
     }
   },
   "folders": {
+    "apps/portal/public/bakery-physics/bundles/0b656607ca2b9e36d2797bd23eb8b4e7fd320c1f94aa733d22b6311c931ee899/": {
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "THIRD_PARTY_NOTICES": {
+          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
+          "bytes": 232233
+        },
+        "bakery-native.js": {
+          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
+          "bytes": 65863
+        },
+        "bakery_native.wasm": {
+          "sha256": "654bc5eb07ebef57ed2851452ec68ba9776dff65ef7e23aa68ebe8688440e3d6",
+          "bytes": 7725658
+        },
+        "bundle.json": {
+          "sha256": "d141d84dd95dbfb92f0a4e7290b98ff5ecf5d9406927aa61650135d81c771a4b",
+          "bytes": 2900
+        },
+        "models-aicoh-ms-30.pack": {
+          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
+          "bytes": 4901622
+        },
+        "models-core.pack": {
+          "sha256": "74a1dd7a30ffd11006d3a2fa02a50177316b0759b760bc2dedade42a1f4d8a56",
+          "bytes": 1191028
+        },
+        "models-dobot-cr10.pack": {
+          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+          "bytes": 3979004
+        },
+        "models-fairino-fr10.pack": {
+          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
+          "bytes": 1808655
+        },
+        "models-fairino-fr5.pack": {
+          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
+          "bytes": 1249492
+        },
+        "models-fanuc-crx10ial.pack": {
+          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+          "bytes": 1808930
+        },
+        "models-gantry-workcell.pack": {
+          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
+          "bytes": 70830
+        },
+        "models-hobart-hl200.pack": {
+          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
+          "bytes": 3248600
+        },
+        "models-overhead-workcell.pack": {
+          "sha256": "8321aa3f0419d60e5649ff6921c6aec69fc6c4e6e6a1a68a54af02d8afe40613",
+          "bytes": 5278519
+        },
+        "models-two-arm-workcell.pack": {
+          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
+          "bytes": 101550
+        },
+        "models-universal-robots-ur5e.pack": {
+          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+          "bytes": 2088682
+        },
+        "models-winterhalter-uc-l.pack": {
+          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
+          "bytes": 205158
+        },
+        "models.json": {
+          "sha256": "96658f8753e47d2ac5ca97ba4f13cb5d1c1cfdf67397c620304d091cbba32d91",
+          "bytes": 30351
+        },
+        "package.json": {
+          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+          "bytes": 18
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/bundles/29433867fe584da1cae83a265094e307ef8e1a65f1b20d356c7393233fa09cea/": {
       "files": {
         "LICENSE": {
@@ -247,95 +327,15 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/e2cf3f74020d0cb8c7c8571dd7666be09a2b00295592a0e3073a6c91414a027d/": {
-      "files": {
-        "LICENSE": {
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "bytes": 11358
-        },
-        "THIRD_PARTY_NOTICES": {
-          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
-          "bytes": 232233
-        },
-        "bakery-native.js": {
-          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
-          "bytes": 65863
-        },
-        "bakery_native.wasm": {
-          "sha256": "f44f622106db1cc576341067eadb6fd087d1e78d52032e801cb90820be2d79d5",
-          "bytes": 7728441
-        },
-        "bundle.json": {
-          "sha256": "46b16b499b8bdd7cd76789640d7499221935765653f12b03687cce7a31fb1c85",
-          "bytes": 2900
-        },
-        "models-aicoh-ms-30.pack": {
-          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
-          "bytes": 4901622
-        },
-        "models-core.pack": {
-          "sha256": "74a1dd7a30ffd11006d3a2fa02a50177316b0759b760bc2dedade42a1f4d8a56",
-          "bytes": 1191028
-        },
-        "models-dobot-cr10.pack": {
-          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
-          "bytes": 3979004
-        },
-        "models-fairino-fr10.pack": {
-          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
-          "bytes": 1808655
-        },
-        "models-fairino-fr5.pack": {
-          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
-          "bytes": 1249492
-        },
-        "models-fanuc-crx10ial.pack": {
-          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
-          "bytes": 1808930
-        },
-        "models-gantry-workcell.pack": {
-          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
-          "bytes": 70830
-        },
-        "models-hobart-hl200.pack": {
-          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
-          "bytes": 3248600
-        },
-        "models-overhead-workcell.pack": {
-          "sha256": "9a4ed1e8b6b9cc8e05838b3d10e628c48c2f53719a7c2fe1400d24353972fde1",
-          "bytes": 5271450
-        },
-        "models-two-arm-workcell.pack": {
-          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
-          "bytes": 101550
-        },
-        "models-universal-robots-ur5e.pack": {
-          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
-          "bytes": 2088682
-        },
-        "models-winterhalter-uc-l.pack": {
-          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
-          "bytes": 205158
-        },
-        "models.json": {
-          "sha256": "96658f8753e47d2ac5ca97ba4f13cb5d1c1cfdf67397c620304d091cbba32d91",
-          "bytes": 30351
-        },
-        "package.json": {
-          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
-          "bytes": 18
-        }
-      }
-    },
-    "apps/portal/public/bakery-physics/executions/590841448f20c423900f1e8627a2c8bf9b6d91c6640a1b8202fda84f6de872e0/": {
+    "apps/portal/public/bakery-physics/executions/355205f0e1231ef158709d3f36254afbb3e2223cba62dd5630d240f7652d50e0/": {
       "files": {
         "execution.json": {
-          "sha256": "346db218a7de93af0a88bb0024820d639c6f306df995743d832137c8df04c823",
+          "sha256": "4b21fc453b5836c6b16422c324019680624fd31288a584e27d9a38828edc60bc",
           "bytes": 3483
         },
         "production-engine.mjs": {
-          "sha256": "4d79e0ede6dd87a8e1c8e897fdfcf79fe5233d6d4ecd095c778ab16d72ea0502",
-          "bytes": 873911
+          "sha256": "90042ef1cd54104b833836f4af2b1337b9bbc1706683dd43d04ca9fa817e8181",
+          "bytes": 873989
         }
       }
     },
@@ -7510,16 +7510,16 @@
           "bytes": 304
         },
         "overhead-workcell/manifest.json": {
-          "sha256": "6c16c130f7561b96117112eacd55f1487f7132083418d2ffe3a4a8362275a9ab",
+          "sha256": "559548b8286978a0e5cf6f56293e333e1985ae34f5e32855acd2471542e4ac03",
           "bytes": 2137
         },
         "overhead-workcell/native.xml": {
-          "sha256": "4d0967584037cffea6ef86dd3c14a9057029ddef9f673b9ea1fecc20ee6db217",
-          "bytes": 37635
+          "sha256": "3ebc0c12240019c3c98000d3e01ac7a7dafc6d092abae6e27d544654873894ff",
+          "bytes": 38805
         },
         "overhead-workcell/setup.json": {
-          "sha256": "01fbdb3377af93dd47c64c17499718d8da9fa138cd67dcba20eb4be7caf16e31",
-          "bytes": 5236276
+          "sha256": "9fdb718f9bcc20467357388aea28c006e429ac57cb2fbe9a71cadc94bda5ac3a",
+          "bytes": 5237290
         },
         "panasonic-kz-ck1402/README.md": {
           "sha256": "d236bff100153991dfc3f6f64802e443919c419bdd7dbcc5a800cf21768904db",

@@ -21,6 +21,9 @@ const arm = Type.Object({
   angles: Type.Tuple([number, number, number, number, number, number]),
   jaws: pair,
   padForceN: pair,
+  compression: pair,
+  liftN: number,
+  assistN: number,
   supportForceN: number,
   poses: Type.Tuple([pose, pose, pose, pose]),
   tilt: number,
@@ -35,6 +38,7 @@ const measured = Type.Object({
   peakTiltDeg: number,
   maxTinShiftMm: number,
   peakEffortRatio: number,
+  peakSupportN: number,
   peakSpeedRatio: number,
 });
 const report = Type.Object({

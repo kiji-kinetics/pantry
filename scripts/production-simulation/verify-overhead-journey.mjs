@@ -61,6 +61,12 @@ async function check(host, name, steps) {
       }
       stops.push({ scenario, step: result.step, reason: result.reason });
     }
+    const heavy = await run(host, "heavy-tray", steps);
+    assert.equal(heavy.kind, "completed", heavy.reason);
+    assert.ok(
+      Math.abs(heavy.frames[0].oven[1]) < 0.001,
+      "Initial latch moved at reset",
+    );
     const result = await run(host, "exchange", steps);
     assert.equal(result.kind, "completed", result.reason);
     const { report, frames, hz, modelHash } = result;
@@ -78,7 +84,33 @@ async function check(host, name, steps) {
         Math.min(...lift.padForceN) >= 40,
         "Both pads must bear on the tab",
       );
+      assert.ok(
+        Math.abs(lift.assistN) < 2,
+        "Compensation began before the pickup",
+      );
+      for (const travel of lift.compression)
+        assert.ok(
+          travel > 0.0001 && travel < 0.0007,
+          "Pad did not compress under load",
+        );
+      const loaded = frames[18 * hz][arm];
+      const extra = heavy.frames[18 * hz][arm];
+      const mass = arm === "loader" ? 2.33 : 2.255;
+      const added = arm === "loader" ? 0.75 : 0;
+      assert.ok(
+        Math.abs(loaded.liftN - mass * 9.81) < 2,
+        "Measured tray weight",
+      );
+      assert.ok(
+        Math.abs(extra.assistN - loaded.assistN - added * 9.81) < 1,
+        "Each arm must compensate only its own extra weight",
+      );
       const seated = frames[Math.round(release * hz)][arm];
+      assert.ok(
+        Math.abs(seated.liftN) < 2 &&
+          Math.abs(seated.supportForceN - mass * 9.81) < 2,
+        "The destination must take the load before release",
+      );
       assert.ok(seated.supportForceN > 16 && seated.tilt < 0.1);
       assert.ok(
         Math.min(...seated.padForceN) > 0,
@@ -92,12 +124,20 @@ async function check(host, name, steps) {
       );
       assert.ok(frames[17 * hz][arm].poses[0][2] > 1.08);
       assert.ok(frames.at(-1)[arm].jaws.every(open));
+      assert.ok(
+        Math.abs(free.assistN) < 0.1,
+        "Assist remained after the release",
+      );
     }
     writeFileSync(
       join(output, name + ".json"),
       JSON.stringify({ frames, hz, modelHash, report }),
     );
-    return { modelHash, report, stops };
+    assert.ok(
+      heavy.report.loader.peakEffortRatio > report.loader.peakEffortRatio,
+    );
+    writeFileSync(join(output, name + "-heavy.json"), JSON.stringify(heavy));
+    return { modelHash, report, heavy: heavy.report, stops };
   } finally {
     await host.close();
   }
@@ -131,5 +171,5 @@ writeFileSync(
   JSON.stringify({ native, browser }, null, 2) + "\n",
 );
 console.log(
-  "Passed overhead exchange, interrupted run and six fault cases on both targets.",
+  "Passed nominal and heavy tray exchanges, interrupted run and six fault cases on both targets.",
 );
