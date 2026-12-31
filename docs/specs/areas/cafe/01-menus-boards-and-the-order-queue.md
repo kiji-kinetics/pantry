@@ -164,15 +164,17 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and
   `round` put each item's photo first: `poster` on a white card with a strip for the
   name and the price, `catalogue` whole on the ground over a thin rule with a number, the
-  name and the description, `gallery` on the ground, and `round` in a circle with the
-  price after the name. `gallery` and `round` set the section's name at the left when each
+  name and the description, `gallery` on the ground, and `round` in a square
+  with rounded corners and the price after the name (the value keeps its old name).
+  No photo of a menu is a circle, because a circle cuts a product that is off centre:
+  `round`, `thumbnail` and Slip share the corner `--board-photo-corner`. `gallery` and `round` set the section's name at the left when each
   band is wider than 900 units and has the whole width for itself, else above the photos.
   All bands of a board with the same item row share one grid (`menuBoardBandGrid`): the
   cell that gives the largest photos, and as many rows as the box of a band holds. So the
   photos of all bands have one size and line up, and a band with fewer items keeps empty
   cells. A name breaks in lines; no name and no description ends in "…". An item with no
   photo keeps a blank place.
-  `thumbnail` puts a small round photo before the name and the description, under the
+  `thumbnail` puts a small square photo before the name and the description, under the
   section's name in condensed capitals between two rules; an item with no photo keeps
   its name in line. `compact` lists the name, the price and the description in columns.
   The board's `itemRow` is also on the board as `data-item-row`, so that a design can
@@ -216,7 +218,7 @@ orders through the order queue and mark items "sold out today" on one Portal pag
     order allows. The height of a section follows its number of items. A long menu takes
     more columns, each at least 290 units wide, and shows no photos when it is still too
     long.
-  - Leaflet: the first half of the sections in bands of round photos, and the others as
+  - Leaflet: the first half of the sections in bands of square photos, and the others as
     `compact` lists: in a column at the right of a landscape or tablet board, or side by
     side at the foot of a portrait board. A menu with too many items for photos has
     `compact` lists only.
@@ -337,7 +339,7 @@ board.
     the page. An item with no photo keeps the panel, with its words at the top.
 - **Slip**: the whole menu side by side in one strip that a guest slides (`strip`). Each
   section stands behind its name in tall capitals. A section holds up to 8 items in a
-  column, with small round photos. One item alone gets a large photo. The end of the
+  column, with small square photos. One item alone gets a large photo. The end of the
   strip has the QR code of the order page, with the title and the detail of the element.
   A section with no item that is served is not in the strip.
 - `contents` is the bar of the names. On a board with a `strip` it shows the sections:

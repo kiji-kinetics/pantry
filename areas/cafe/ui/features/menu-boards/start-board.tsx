@@ -100,7 +100,7 @@ const DESIGN_DETAILS_JA: Readonly<Record<MenuBoardDesign, string>> = {
   catalogue: "番号と説明つきの写真",
   gallery: "セクションごとの写真の列",
   price_list: "小さな写真つきの段組み",
-  leaflet: "丸い写真のあとにリスト",
+  leaflet: "四角い写真のあとにリスト",
   night_market: "受け取り番号とQRコード",
   journal: "雑誌のような1ページずつのタブレットメニュー",
   slip: "指で横に動かすタブレットメニュー",

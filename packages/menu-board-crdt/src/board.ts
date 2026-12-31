@@ -1223,7 +1223,7 @@ export const MENU_BOARD_DESIGNS: Readonly<
   catalogue: { name: "Catalogue", detail: "Photos with a number and notes", preset: "linen", itemRow: "catalogue", arrangement: "bands" },
   gallery: { name: "Gallery", detail: "Rows of photos by section", preset: "gallery", itemRow: "gallery", arrangement: "bands" },
   price_list: { name: "Price list", detail: "Columns with small photos", preset: "newsprint", itemRow: "thumbnail", arrangement: "columns" },
-  leaflet: { name: "Leaflet", detail: "Round photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
+  leaflet: { name: "Leaflet", detail: "Square photos, then lists", preset: "white", itemRow: "round", arrangement: "leaflet" },
   night_market: { name: "Night market", detail: "Pickup codes and the QR code", preset: "night_market", itemRow: "line", arrangement: "pickup" },
   journal: { name: "Journal", detail: "A tablet page for each section", preset: "journal", itemRow: "journal", arrangement: "journal" },
   slip: { name: "Slip", detail: "One tablet strip that slides", preset: "slip", itemRow: "line", arrangement: "strip" },

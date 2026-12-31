@@ -1,4 +1,5 @@
 :root {
+  --board-photo-corner: min(16%, 20px);
   --board-serif:
     "Fraunces Variable", "Noto Serif JP Variable", Fraunces, Georgia,
     "Noto Serif JP", "Times New Roman", serif;
@@ -961,14 +962,11 @@
 }
 
 .menu-board-photo-frame > .menu-board-photo {
-  box-sizing: border-box;
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
   aspect-ratio: auto;
   object-fit: cover;
-  border: 6px solid var(--board-surface);
-  border-radius: 50%;
-  box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--board-ink) 55%, transparent);
+  border-radius: var(--board-photo-corner);
 }
 
 .menu-board-item[data-row="round"] .menu-board-item-label {
@@ -1101,7 +1099,7 @@
   grid-column: 1;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: var(--board-photo-corner);
   object-fit: cover;
 }
 
