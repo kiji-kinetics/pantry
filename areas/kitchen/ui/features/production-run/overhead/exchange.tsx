@@ -28,6 +28,7 @@ const MESSAGES = defineMessages({
     slow: "Quarter speed",
     scenarios: {
       exchange: "Oven exchange",
+      "heavy-tray": "Heavy fresh tray · 3.08 kg",
       "missed-pickup": "Tray 2 mm too deep",
       "missed-latch": "Missed door latch",
       "missing-rack": "Missing cooling rack",
@@ -57,9 +58,13 @@ const MESSAGES = defineMessages({
       "The destination cannot support the tray. The jaws stayed closed.",
     weakGrip: "The pads did not establish a stable grip.",
     gap: "Gap",
-    pads: "Pad contact",
-    padHint:
-      "Total normal contact force on each pad, including the locking lips",
+    pads: "Squeeze",
+    padHint: "Force along each jaw’s closing axis",
+    travel: "Compression",
+    lift: "Lift",
+    liftHint: "Vertical force from both pads on the tray",
+    assist: "Assist",
+    assistHint: "Vertical force the arm applies to compensate for the load",
     shelf: "Oven rails",
     rack: "Rack",
     newtons: "N",
@@ -85,6 +90,7 @@ const MESSAGES = defineMessages({
     slow: "4分の1倍速",
     scenarios: {
       exchange: "天板の入れ替え",
+      "heavy-tray": "重い天板（焼成前 3.08 kg）",
       "missed-pickup": "天板が奥に2 mmずれた場合",
       "missed-latch": "取っ手の把持失敗",
       "missing-rack": "冷却ラックなし",
@@ -114,8 +120,13 @@ const MESSAGES = defineMessages({
       "天板を支える面がないため、グリッパーを閉じたまま停止しました。",
     weakGrip: "両側の把持力が安定しませんでした。",
     gap: "開き幅",
-    pads: "接触力",
-    padHint: "係止部を含む各パッドの法線方向の接触力の合計",
+    pads: "把持力",
+    padHint: "左右のパッドが閉じる方向の力",
+    travel: "圧縮量",
+    lift: "持ち上げ力",
+    liftHint: "両パッドが天板に加える鉛直方向の力",
+    assist: "荷重補償",
+    assistHint: "荷重を補うためにアームが加える鉛直方向の力",
     shelf: "炉内レール",
     rack: "ラック",
     newtons: "N",
@@ -146,6 +157,7 @@ const views: readonly Camera[] = [
 ];
 const scenarios: readonly Scenario[] = [
   "exchange",
+  "heavy-tray",
   "missed-latch",
   "missed-pickup",
   "missing-rack",
@@ -248,7 +260,8 @@ function ArmReadings({
   text: Text;
 }) {
   const arm = frame[side];
-  const gap = 76 - 1000 * (arm.jaws[0] + arm.jaws[1]);
+  const [left, right] = arm.compression;
+  const gap = 76 - 1000 * (arm.jaws[0] + arm.jaws[1] - left - right);
   const destination = side === "loader" ? text.shelf : text.rack;
   return (
     <div className="overhead-arm">
@@ -267,13 +280,32 @@ function ArmReadings({
         </b>
       </span>
       <span>
-        {destination}{" "}
+        {text.travel}{" "}
         <b>
-          {arm.supportForceN.toFixed(1)} {text.newtons}
+          {(1000 * Math.max(0, left)).toFixed(2)} /{" "}
+          {(1000 * Math.max(0, right)).toFixed(2)} {text.millimetres}
         </b>
       </span>
       <span>
         {text.tilt} <b>{arm.tilt.toFixed(2)}°</b>
+      </span>
+      <span title={text.liftHint}>
+        {text.lift}{" "}
+        <b>
+          {(Math.round(arm.liftN * 10) / 10).toFixed(1)} {text.newtons}
+        </b>
+      </span>
+      <span title={text.assistHint}>
+        {text.assist}{" "}
+        <b>
+          {arm.assistN.toFixed(1)} {text.newtons}
+        </b>
+      </span>
+      <span>
+        {destination}{" "}
+        <b>
+          {arm.supportForceN.toFixed(1)} {text.newtons}
+        </b>
       </span>
     </div>
   );
@@ -286,7 +318,8 @@ class Viewer extends React.Component<Props, State> {
     playing: true,
     slow: false,
     view:
-      this.props.scenario === "exchange" &&
+      (this.props.scenario === "exchange" ||
+        this.props.scenario === "heavy-tray") &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "follow"
         : "overview",

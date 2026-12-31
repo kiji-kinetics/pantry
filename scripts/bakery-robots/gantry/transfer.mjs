@@ -5,6 +5,7 @@ export const gripInterface = {
   tabHeight: 0.019,
   padDepth: 0.019,
   padHeight: 0.028,
+  padThickness: 0.006,
 };
 export const parallelClock = -3.82;
 export const toolHeight = 0.29;

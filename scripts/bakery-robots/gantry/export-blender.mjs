@@ -64,7 +64,10 @@ function record(scene, objects) {
   for (const arm of [scene.loader, scene.unloader]) {
     channels.push([arm.trolley, "position", []]);
     for (const joint of arm.joints) channels.push([joint, "quaternion", []]);
-    for (const { jaw } of arm.fingers) channels.push([jaw, "position", []]);
+    for (const { jaw, pad } of arm.fingers) {
+      channels.push([jaw, "position", []]);
+      channels.push([pad, "scale", []]);
+    }
   }
   for (const item of [...scene.fresh, ...scene.baked]) {
     channels.push([item, "position", []]);
@@ -84,9 +87,9 @@ function record(scene, objects) {
   const tracks = [];
   for (const [object, key, values] of channels) {
     const Track =
-      key === "position"
-        ? THREE.VectorKeyframeTrack
-        : THREE.QuaternionKeyframeTrack;
+      key === "quaternion"
+        ? THREE.QuaternionKeyframeTrack
+        : THREE.VectorKeyframeTrack;
     tracks.push(new Track(objects.get(object).uuid + "." + key, times, values));
   }
   return new THREE.AnimationClip("Kiji exchange", duration, tracks);
