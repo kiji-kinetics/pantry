@@ -17,6 +17,7 @@ import {
   MENU_BOARD_DESIGNS,
   menuBoardBandGrid,
 } from "./index.ts";
+import { isMenuBoardPickupLayout } from "./board.ts";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 
 export function templateElements(
@@ -29,8 +30,7 @@ export function templateElements(
   if (start !== "template")
     return designElements(title, layout, menu, start)
       .map(withBoardRow.bind(null, MENU_BOARD_DESIGNS[start].itemRow));
-  if (layout === "pickup_board" || layout === "portrait_pickup")
-    return pickupElements(title);
+  if (isMenuBoardPickupLayout(layout)) return pickupElements(title);
   return MENU_BOARD_LAYOUTS[layout].canvas
     ? canvasElements(title, layout, menu)
     : frameElements(title, layout, menu);

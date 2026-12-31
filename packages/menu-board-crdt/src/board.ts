@@ -106,6 +106,10 @@ export const MENU_BOARD_LAYOUTS: Readonly<
 
 type MenuBoardPickupStage = "preparing" | "ready";
 
+export function isMenuBoardPickupLayout(layout: MenuBoardLayout): boolean {
+  return layout === "pickup_board" || layout === "portrait_pickup";
+}
+
 export type MenuBoardRect = Readonly<{
   x: number;
   y: number;

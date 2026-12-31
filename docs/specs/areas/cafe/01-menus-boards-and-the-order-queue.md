@@ -96,7 +96,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   makes it all day, and a value sets a `schedule` (an IANA time zone and slots of days
   and times). Outside the slots, the guest read of the menu leaves the menu out, so the
   order page has no menu, and checkout refuses its lines (`checkout.menu`). A board whose
-  facts hold no menu entry says "Not serving now", except a `pickup_board`.
+  facts hold no menu entry says "Not serving now", except a pickup board (`pickup_board`,
+  `portrait_pickup`).
 
 ### Boards
 
@@ -140,6 +141,21 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   section in the display font over a thin line in the accent colour, and the price in
   the accent colour. `line`, `stacked` and `price_first` have a dotted rule under each
   item.
+- A pickup board (`pickup_board`, `portrait_pickup`) is two halves. The frame `column_2`
+  is one block of colour to the edges of the screen, at the right on a landscape TV and
+  at the bottom on a portrait TV. The template puts the ready codes there. On a light
+  ground the block has the accent colour and its text has the ground colour. On a dark
+  ground, or when the accent is below 4.5 : 1 on the ground, the block has the card
+  colour, and its codes have the accent colour (the text colour, when the accent is below
+  4.5 : 1 on the card). An element in the block takes these colours. A `pickup_codes`
+  element on a free canvas with the stage `ready` is a card in the same colours.
+- A `pickup_codes` element shows its title in the display font, one line of help
+  ("Please collect at the counter." for `ready`, "We are making these orders now." for
+  `preparing`) and its codes. With no code it shows one sentence in the place of both
+  ("No order is ready yet.", "No order is in the kitchen."). The sentences are in the
+  language of the board, English or Japanese. A list that does not fit its box takes
+  smaller codes, in steps down to 40 per cent. Measured on the two pickup layouts: 60
+  codes in preparation and 32 ready codes show whole.
 - Item rows: `line`, `leader`, `stacked`, `price_first`, `tiles`, `poster`, `catalogue`,
   `gallery`, `thumbnail`, `round` and `compact`. The board sets the default with
   `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and

@@ -20,8 +20,11 @@ import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_DEFAULT_STYLE,
+  READABLE_CONTRAST,
+  contrastRatio,
   frameElements,
   isMenuBoardPhotoRow,
+  isMenuBoardPickupLayout,
   menuBoardBandGrid,
   menuBoardCanvasRects,
   type MenuBoardElement,
@@ -50,6 +53,11 @@ const BOARD_WORDS = defineMessages({
     productMissing: "This product is not in Menu items.",
     featuredMissing: "The featured item is not in Menu items.",
     wasPrice: (price: string) => `Was ${price}`,
+    pickupOffline: "Offline. These order codes are not verified.",
+    pickup: {
+      preparing: { hint: "We are making these orders now.", empty: "No order is in the kitchen." },
+      ready: { hint: "Please collect at the counter.", empty: "No order is ready yet." },
+    },
   },
   ja: {
     soldOut: "売り切れ",
@@ -59,6 +67,11 @@ const BOARD_WORDS = defineMessages({
     productMissing: "この商品はメニュー項目にありません。",
     featuredMissing: "おすすめの商品はメニュー項目にありません。",
     wasPrice: (price) => `以前の価格 ${price}`,
+    pickupOffline: "オフラインです。この受け取り番号は確認されていません。",
+    pickup: {
+      preparing: { hint: "ただいまご用意しています。", empty: "準備中のご注文はありません。" },
+      ready: { hint: "カウンターでお受け取りください。", empty: "ご用意できたご注文はまだありません。" },
+    },
   },
 });
 
@@ -171,7 +184,7 @@ function BoardSurface(props: Readonly<{
 }>): React.ReactNode {
   const { content } = props;
   const surface = React.useRef<HTMLDivElement>(null);
-  const room = listRoom(content, props.facts.facts);
+  const room = listRoom(content, props.facts.facts, props.facts.pickup ?? null);
   React.useLayoutEffect(
     fitSurface.bind(null, surface, props.shown),
     [room, props.size.width, props.size.height, props.shown],
@@ -181,7 +194,7 @@ function BoardSurface(props: Readonly<{
   const entries = new Map<string, MenuScreenEntry>();
   for (const entry of props.facts.facts?.entries ?? []) entries.set(entry.menuEntryId, entry);
   const notServing =
-    props.facts.facts !== null && entries.size === 0 && content.layout !== "pickup_board";
+    props.facts.facts !== null && entries.size === 0 && !isMenuBoardPickupLayout(content.layout);
   const context: RenderContext = {
     content,
     entries: props.facts.facts === null ? null : entries,
@@ -228,8 +241,8 @@ function BoardSurface(props: Readonly<{
       {frameElements(content, "footer").map(renderElement.bind(null, context))}
     </footer> : null}
     {props.facts.verified ? null : <p className="menu-board-unverified" role="status">
-      {content.layout === "pickup_board"
-        ? "Offline. These order codes are not verified."
+      {isMenuBoardPickupLayout(content.layout)
+        ? boardWords(content).pickupOffline
         : unverifiedText(props.facts.facts)}
     </p>}
   </div>;
@@ -246,14 +259,14 @@ type RenderContext = Readonly<{
   onSelectElement: ((elementId: string) => void) | undefined;
 }>;
 
-function listRoom(content: BoardContent, facts: MenuScreenFacts | null): string {
+function listRoom(content: BoardContent, facts: MenuScreenFacts | null, pickup: MenuScreenPickup | null): string {
   const elements = content.elements.flatMap(({ placement, ...element }): unknown[] => {
     if (placement.frameId !== "canvas") return [[element, placement]];
     if (element.kind !== "section" && element.kind !== "stack") return [];
     return [[element, placement.rect.width, placement.rect.height]];
   });
   const { layout, style, sections, items, language, second } = content;
-  return JSON.stringify([layout, style, sections, items, language, second, elements, facts?.entries]);
+  return JSON.stringify([layout, style, sections, items, language, second, elements, facts?.entries, pickup?.preparing, pickup?.ready]);
 }
 
 function fitSurface(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): void {
@@ -463,11 +476,13 @@ function renderPickupCodes(
   title: string,
 ): React.ReactNode {
   const codes = context.pickup?.[stage] ?? [];
+  const words = boardWords(context.content).pickup[stage];
   return <div className="menu-board-pickup" data-stage={stage}>
     <h2 className="menu-board-section-title">{title}</h2>
-    <ul className="menu-board-pickup-codes">
-      {codes.map(renderPickupCode)}
-    </ul>
+    {codes.length === 0 ? <p className="menu-board-pickup-empty">{words.empty}</p> : <>
+      <p className="menu-board-pickup-hint">{words.hint}</p>
+      <ul className="menu-board-pickup-codes">{codes.map(renderPickupCode)}</ul>
+    </>}
   </div>;
 }
 
@@ -733,6 +748,10 @@ function styleVariables(style: MenuBoardStyle = {}): React.CSSProperties {
   variables["--board-rule-strong"] = mix(ink, background, 0.25);
   variables["--board-badge-bg"] = mix(accent, background, 0.25);
   variables["--board-badge-ink"] = mix(accent, ink, 0.6);
+  const ready = readyColors({ background, ink, accent, surface });
+  variables["--board-ready-bg"] = ready.ground;
+  variables["--board-ready-ink"] = ready.ink;
+  variables["--board-ready-code"] = ready.code;
   if (style.fontDisplay !== undefined) variables["--board-font-display"] = FONT_STACKS[style.fontDisplay];
   if (style.fontBody !== undefined) variables["--board-font-body"] = FONT_STACKS[style.fontBody];
   if (style.typeBase !== undefined || style.typeRatio !== undefined) {
@@ -760,6 +779,15 @@ export function boardColors(style: MenuBoardStyle): Readonly<{
     accent: style.accent ?? defaults.accent,
     surface: style.surface ?? (anyColor ? mix(ink, background, 0.06) : defaults.surface),
   };
+}
+
+type BoardColors = ReturnType<typeof boardColors>;
+
+function readyColors({ background, surface, ink, accent }: BoardColors): Readonly<{ ground: string; ink: string; code: string }> {
+  const lightGround = contrastRatio(background, "#000000") > contrastRatio(ink, "#000000");
+  if (lightGround && contrastRatio(background, accent) >= READABLE_CONTRAST)
+    return { ground: accent, ink: background, code: background };
+  return { ground: surface, ink, code: contrastRatio(accent, surface) >= READABLE_CONTRAST ? accent : ink };
 }
 
 function mix(first: string, second: string, amount: number): string {
