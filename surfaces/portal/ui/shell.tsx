@@ -1,7 +1,7 @@
 import { AccountAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { createPortal } from "react-dom";
 import React, { useEffect } from "react";
-import { voiceControlIsOn } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
+import { useVoiceControlOn } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
 import {
   chatRouteState,
   isPrimaryNavigationClick,
@@ -498,6 +498,7 @@ export function WorkspaceLayout(props: {
   readonly access: Pick<AccessRouteTransport, "read" | "mutate">;
 }): React.ReactNode {
   const [requestsOpen, setRequestsOpen] = React.useState(false);
+  const voiceOn = useVoiceControlOn(props.organisationId);
   const [voiceDialog, setVoiceDialog] = React.useState<
     "unused" | "open" | "closed"
   >("unused");
@@ -552,7 +553,7 @@ export function WorkspaceLayout(props: {
     <PortalFrame
       chat={props.chat}
       voice={
-        !props.chatOpen && voiceControlIsOn(props.organisationId) ? (
+        !props.chatOpen && voiceOn ? (
           <React.Suspense fallback={null}>
             <VoicePageButton
               organisationId={props.organisationId}
@@ -604,7 +605,7 @@ export function WorkspaceLayout(props: {
         <Outlet />
       </PageHeadingActionsScope>
       <BenchTimerStrip organisationId={props.organisationId} />
-      {props.chatOpen || voiceControlIsOn(props.organisationId) ? (
+      {props.chatOpen || voiceOn ? (
         <React.Suspense fallback={null}>
           <VoicePageMark
             organisationId={props.organisationId}

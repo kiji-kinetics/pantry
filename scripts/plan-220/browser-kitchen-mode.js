@@ -158,8 +158,8 @@ async (page) => {
     "the quiet screen shows the five tiles of Today, and no tile is a link",
   );
   check(
-    (await status()).includes("Signed in: Mei."),
-    "the top line names the signed-in member",
+    (await wall.innerText()).includes("Signed in: Mei"),
+    "the bar names the signed-in member",
   );
   await shot("1-quiet");
 

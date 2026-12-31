@@ -1,3 +1,5 @@
+import type { ConversationId } from "@kiji-kinetics/control-api";
+
 import type { BenchCommand, BenchCommandRunner } from "./bench-command";
 import { VoiceSession, type VoiceCommandSink } from "./session";
 
@@ -16,7 +18,8 @@ class VoiceHost {
   private waiting: Waiting | null = null;
   private bench: BenchCommandRunner | null = null;
   private chatRefused = false;
-  conversationId: string | null = null;
+  private cardScreens = 0;
+  conversationId: ConversationId | null = null;
 
   constructor(organisationId: string) {
     this.session = new VoiceSession(
@@ -38,6 +41,17 @@ class VoiceHost {
     return () => {
       this.chatRefused = false;
     };
+  }
+
+  showCards(): () => void {
+    this.cardScreens += 1;
+    return () => {
+      this.cardScreens -= 1;
+    };
+  }
+
+  get cardsOnScreen(): boolean {
+    return this.cardScreens > 0;
   }
 
   private runBench(command: BenchCommand): Promise<string | null> | null {
@@ -133,13 +147,23 @@ export function refuseVoiceChat(organisationId: string): () => void {
   return hostFor(organisationId).refuseChat();
 }
 
+export function showVoiceCards(organisationId: string): () => void {
+  return hostFor(organisationId).showCards();
+}
+
+export function voiceCardsOnScreen(organisationId: string): boolean {
+  return hosts.get(organisationId)?.cardsOnScreen ?? false;
+}
+
 export function noteVoiceConversation(
   organisationId: string,
-  conversationId: string,
+  conversationId: ConversationId,
 ): void {
   hostFor(organisationId).conversationId = conversationId;
 }
 
-export function voiceConversation(organisationId: string): string | null {
+export function voiceConversation(
+  organisationId: string,
+): ConversationId | null {
   return hosts.get(organisationId)?.conversationId ?? null;
 }

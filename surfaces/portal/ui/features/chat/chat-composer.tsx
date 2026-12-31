@@ -24,10 +24,11 @@ import React from "react";
 import { holdSendForScreenQuestion } from "./screen-chip";
 import { updateSavedDraft } from "./page-state";
 import {
-  cancelChat,
+  chatStops,
   ChatDraftConflictError,
   ChatNotRunningError,
   saveChatDraft,
+  stopChat,
 } from "./api";
 import { sendChat } from "./screen-send";
 import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
@@ -429,26 +430,11 @@ export const chatComposerMethods = {
     if (this.state.page.kind !== "ready" || this.conversationId === null)
       return;
     const conversation = this.state.page.data.conversation;
-    if (
-      conversation === null ||
-      (conversation.work.kind !== "running" &&
-        conversation.work.kind !== "cancelling")
-    )
-      return;
-    const work = conversation.work;
+    if (!chatStops(conversation)) return;
     this.stopStream();
     this.setState({ sending: true, error: null });
     try {
-      const stopped = await cancelChat(this.props.organisationId, {
-        conversationId: conversation.id,
-        requestId: work.requestId,
-        sessionId: work.sessionId,
-        turnId: work.turnId,
-        cancellationId:
-          work.kind === "cancelling"
-            ? work.cancellationId
-            : crypto.randomUUID(),
-      });
+      const stopped = await stopChat(this.props.organisationId, conversation);
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.acceptConversation(stopped);
     } catch (error) {

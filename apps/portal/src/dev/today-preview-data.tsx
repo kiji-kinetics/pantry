@@ -33,6 +33,7 @@ import {
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
 import { costsOverview, oneLevel } from "./kitchen-preview-data";
+import { voicePreviewAnswer } from "./today-preview-voice";
 import { shopPhoto } from "../demo/shop-photo";
 
 type TodayScenario = "quiet" | "late" | "shadow" | "hand" | "empty";
@@ -754,7 +755,10 @@ async function previewFetch(
   }
   if (url.includes("/commerce/failed-payments"))
     return json(failedPaymentsResponse());
-  return json({ ok: false, error: "not_in_preview" }, 404);
+  return (
+    (await voicePreviewAnswer(url, init)) ??
+    json({ ok: false, error: "not_in_preview" }, 404)
+  );
 }
 
 function orderQueueResponse(): unknown {

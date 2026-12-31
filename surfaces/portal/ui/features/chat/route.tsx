@@ -54,7 +54,7 @@ import { ChatPermissionPrompt } from "./permission-prompt";
 import { ChatHeldStepPrompt } from "@kiji-kinetics/area-organisation/ui/features/access/chat-held-step-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { DialogHeading, syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
-import { soundsLikeStop, type VoiceCommand } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
+import type { VoiceCommand } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
 import {
   lastAssistantEvent,
   speakVoiceAnswer,
@@ -79,6 +79,7 @@ import {
   updateChatConversation,
 } from "./api";
 import { sendChat } from "./screen-send";
+import { isSpokenStop, spokenChatCommand } from "./spoken-command";
 import type {
   Chat,
   ChatConversationSummary,
@@ -397,12 +398,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     if (this.state.page.kind !== "ready") return sentences.chatNotReady;
     if (this.isArchived()) return sentences.chatArchived;
     const conversation = this.state.page.data.conversation;
-    if (
-      command.kind === "stop" ||
-      (command.kind === "send" &&
-        chatWorkIsActive(conversation?.work) &&
-        soundsLikeStop(command.text, heard.engine))
-    ) {
+    if (isSpokenStop(command, heard, conversation?.work)) {
       this.voiceAnswer = null;
       this.voice.releaseAnnouncements();
       await this.stop();
@@ -424,39 +420,28 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     try {
       const capture = await this.captureBakeryContext();
       if (capture.kind === "failed") throw new Error(capture.message);
-      const shared = {
-        conversationId: started,
-        requestId: crypto.randomUUID(),
-        model,
-        text: command.text,
-        browserContext: capture.browserContext,
-        effort: selectedEffortFromState(
-          this.state.selectedEffort,
-          this.state.page.data,
-        ),
-        inputMode: { kind: "voice", transcriptionPath: heard.path, transcriptionEngine: heard.engine },
-      } as const;
+      const requestId = crypto.randomUUID();
       const lastAssistantId =
         conversation === null
           ? null
           : (lastAssistantEvent(conversation)?.eventId ?? null);
       const accepted = await sendChat(
         this.props.organisationId,
-        !chatWorkIsActive(conversation?.work)
-          ? { kind: "message", ...shared }
-          : command.kind === "steer"
-            ? {
-                kind: "steer",
-                inputId: crypto.randomUUID(),
-                cancellationId: crypto.randomUUID(),
-                ...shared,
-              }
-            : { kind: "next", inputId: crypto.randomUUID(), ...shared },
+        spokenChatCommand(command, heard, conversation?.work, {
+          conversationId: started,
+          requestId,
+          model,
+          browserContext: capture.browserContext,
+          effort: selectedEffortFromState(
+            this.state.selectedEffort,
+            this.state.page.data,
+          ),
+        }),
       );
       if (this.mounted && selectionVersion === this.selectionVersion) {
         this.voiceAnswer = {
           conversationId: accepted.id,
-          requestId: shared.requestId,
+          requestId,
           lastAssistantId,
           spoken: [],
         };

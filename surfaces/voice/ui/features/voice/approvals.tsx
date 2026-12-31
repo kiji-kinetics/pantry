@@ -80,7 +80,6 @@ function ScopedLine(
   const [confirmation, setConfirmation] =
     React.useState<VoiceConfirmation | null>(null);
   const [reread, setReread] = React.useState(0);
-  const announced = React.useRef<string | null>(null);
   const approve = React.useRef(props.approve);
   approve.current = props.approve;
 
@@ -112,10 +111,7 @@ function ScopedLine(
   const expiresAt = confirmation?.expiresAt ?? null;
   React.useEffect(() => {
     if (phrase === null) return undefined;
-    if (announced.current !== phrase) {
-      announced.current = phrase;
-      session.announcePhrase(phrase);
-    }
+    session.announcePhrase(phrase);
     return session.registerApproval({
       conversationId,
       target,

@@ -8,23 +8,36 @@ import {
 import { GlanceStrip } from "@kiji-kinetics/ui/charts";
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { formatClockTime, formatSince } from "@kiji-kinetics/ui/formatting";
-import { Button, useNow } from "@kiji-kinetics/ui/index";
+import { Button } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { useWallScreen } from "@kiji-kinetics/ui/wall-screen";
 import "@kiji-kinetics/ui/wall-screen.css";
 import { Check } from "lucide-react";
 import React from "react";
+import { createPortal } from "react-dom";
+import {
+  VoiceApprovalContext,
+  VoiceApprovalLine,
+} from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
   useOperationAnswer,
   type OperationAnswerEnd,
 } from "../operation-decisions/use-operation-answer";
 import { useWaitingOperations } from "../operation-decisions/use-waiting-operations";
 import { arrivedDecisions, decisionQueue } from "./decision-queue";
+import { Header } from "./header";
 import {
   KITCHEN_MODE_MESSAGES,
   type KitchenModeMessages,
 } from "./kitchen-mode-messages";
+import { SpokenScreen } from "./spoken-screen";
+import { useKitchenVoice } from "./use-kitchen-voice";
+import { VoiceBar } from "./voice-bar";
 import "./kitchen-mode.css";
+
+const VoicePageDialog = React.lazy(
+  () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-dialog"),
+);
 
 const SETTLE_MS = 700;
 const OUTCOME_MS = 8_000;
@@ -65,6 +78,17 @@ export function KitchenMode(
     text: string;
   }> | null>(null);
 
+  const voice = useKitchenVoice(organisationId);
+  const [voiceDialog, setVoiceDialog] = React.useState<
+    "unused" | "open" | "closed"
+  >("unused");
+  const [phrase, setPhrase] = React.useState<HTMLSpanElement | null>(null);
+  const [cards] = React.useState(() => `conv_${crypto.randomUUID()}`);
+  const cardScope = React.useMemo(
+    () => ({ session: voice.session, conversationId: cards }),
+    [voice.session, cards],
+  );
+
   React.useEffect(() => {
     syncDialog(dialog, true);
     return () => syncDialog(dialog, false);
@@ -85,7 +109,31 @@ export function KitchenMode(
     seen.current = new Set(operations.map(({ id }) => id));
   }, [operations, chime]);
 
+  const asked = voice.asked?.id ?? null;
+  const [before, setBefore] = React.useState<
+    Readonly<{ turn: number | null; ids: ReadonlySet<string> }>
+  >({ turn: null, ids: new Set() });
+  if (before.turn !== asked)
+    setBefore({
+      turn: asked,
+      ids: new Set((operations ?? []).map(({ id }) => id)),
+    });
   const queue = decisionQueue(operations ?? [], later);
+  const current =
+    asked === null
+      ? queue.current
+      : decisionQueue(
+          (operations ?? []).filter(({ id }) => !before.ids.has(id)),
+          later,
+        ).current;
+  const view =
+    outcome !== null
+      ? "outcome"
+      : current !== null
+        ? "decision"
+        : voice.asked !== null
+          ? "spoken"
+          : "quiet";
   const closeOutcome = React.useCallback(() => setOutcome(null), []);
   const answered = async (
     card: PendingOperation,
@@ -106,62 +154,91 @@ export function KitchenMode(
         : null;
 
   return (
-    <dialog
-      ref={dialog}
-      className="wall-dialog"
-      aria-label={text.name}
-      onCancel={cancelDialog.bind(null, props.close)}
-      onPointerDown={device.touched}
-    >
-      <div
-        ref={screen}
-        className="kitchen-mode"
-        data-view={
-          outcome !== null
-            ? "outcome"
-            : queue.current !== null
-              ? "decision"
-              : "quiet"
-        }
+    <VoiceApprovalContext.Provider value={cardScope}>
+      <dialog
+        ref={dialog}
+        className="wall-dialog"
+        aria-label={text.name}
+        onCancel={cancelDialog.bind(null, props.close)}
+        onPointerDown={device.touched}
       >
-        {outcome !== null ? (
-          <OutcomeScreen
-            outcome={outcome}
-            memberName={props.memberName}
-            more={queue.current !== null}
-            status={waitingWords(queue, text)}
-            close={props.close}
-            next={closeOutcome}
-          />
-        ) : queue.current !== null ? (
-          <DecisionScreen
-            key={`${queue.current.id}:${queue.current.digest}`}
+        <div ref={screen} className="kitchen-mode" data-view={view}>
+          {outcome !== null ? (
+            <OutcomeScreen
+              outcome={outcome}
+              memberName={props.memberName}
+              more={current !== null}
+              status={waitingWords(queue, text)}
+              close={props.close}
+              next={closeOutcome}
+            />
+          ) : current !== null ? (
+            <DecisionScreen
+              key={`${current.id}:${current.digest}`}
+              organisationId={organisationId}
+              card={current}
+              phrase={phrase}
+              status={waitingWords(queue, text)}
+              problem={problem?.id === current.id ? problem.text : null}
+              close={props.close}
+              answered={answered}
+              later={(id) => {
+                setProblem(null);
+                setLater((before) => new Set(before).add(id));
+              }}
+            />
+          ) : voice.asked !== null ? (
+            <SpokenScreen
+              key={voice.asked.id}
+              turn={voice.asked}
+              busy={voice.working || voice.status.kind === "capturing"}
+              close={props.close}
+              done={voice.close}
+            />
+          ) : (
+            <QuietScreen
+              day={props.day}
+              blocks={props.blocks}
+              reading={read.kind === "loading"}
+              later={queue.later}
+              elsewhere={props.elsewhere}
+              problem={problem?.text ?? state}
+              close={props.close}
+              showLater={() => setLater(new Set())}
+            />
+          )}
+          {view === "outcome" || (view === "decision" && !voice.on) ? null : (
+            <VoiceBar
+              voice={voice}
+              openDialog={() => setVoiceDialog("open")}
+              phrase={setPhrase}
+            >
+              {view === "spoken" ? (
+                <Button
+                  className="kitchen-mode-done"
+                  onClick={voice.working ? voice.stop : voice.close}
+                >
+                  {voice.working ? text.stop : text.done}
+                </Button>
+              ) : view === "quiet" ? (
+                <span className="kitchen-mode-member">
+                  {text.signedIn(props.memberName)}
+                </span>
+              ) : null}
+            </VoiceBar>
+          )}
+        </div>
+      </dialog>
+      {voiceDialog === "unused" ? null : (
+        <React.Suspense fallback={null}>
+          <VoicePageDialog
             organisationId={organisationId}
-            card={queue.current}
-            status={waitingWords(queue, text)}
-            problem={problem?.id === queue.current.id ? problem.text : null}
-            close={props.close}
-            answered={answered}
-            later={(id) => {
-              setProblem(null);
-              setLater((before) => new Set(before).add(id));
-            }}
+            open={voiceDialog === "open"}
+            close={() => setVoiceDialog("closed")}
           />
-        ) : (
-          <QuietScreen
-            day={props.day}
-            memberName={props.memberName}
-            blocks={props.blocks}
-            reading={read.kind === "loading"}
-            later={queue.later}
-            elsewhere={props.elsewhere}
-            problem={problem?.text ?? state}
-            close={props.close}
-            showLater={() => setLater(new Set())}
-          />
-        )}
-      </div>
-    </dialog>
+        </React.Suspense>
+      )}
+    </VoiceApprovalContext.Provider>
   );
 }
 
@@ -176,26 +253,9 @@ function waitingWords(
   return parts.join(" · ");
 }
 
-function Header(
-  props: Readonly<{ status: string; close: () => void }>,
-): React.ReactNode {
-  const text = useMessages(KITCHEN_MODE_MESSAGES);
-  const now = useNow(15_000);
-  return (
-    <header className="kitchen-mode-header">
-      <span className="kitchen-mode-status" role="status">
-        {props.status}
-      </span>
-      <time className="kitchen-mode-clock">{formatClockTime(now)}</time>
-      <Button onClick={props.close}>{text.exit}</Button>
-    </header>
-  );
-}
-
 function QuietScreen(
   props: Readonly<{
     day: string;
-    memberName: string;
     blocks: KitchenModeBlocks;
     reading: boolean;
     later: number;
@@ -208,10 +268,7 @@ function QuietScreen(
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   return (
     <>
-      <Header
-        status={`${props.day} ${text.signedIn(props.memberName)}`}
-        close={props.close}
-      />
+      <Header status={props.day} close={props.close} />
       <div className="kitchen-mode-headline">
         <h1>
           {props.reading
@@ -248,6 +305,7 @@ function DecisionScreen(
   props: Readonly<{
     organisationId: string;
     card: PendingOperation;
+    phrase: HTMLElement | null;
     status: string;
     problem: string | null;
     close: () => void;
@@ -321,6 +379,15 @@ function DecisionScreen(
           {text.later}
         </Button>
       </div>
+      {answers && settled && props.phrase !== null
+        ? createPortal(
+            <VoiceApprovalLine
+              target={{ kind: "operation", id: `${card.id}.${card.digest}` }}
+              approve={() => answer("allow", true)}
+            />,
+            props.phrase,
+          )
+        : null}
     </>
   );
 }

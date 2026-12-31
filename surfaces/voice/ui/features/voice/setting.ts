@@ -1,6 +1,9 @@
 import type { ChatTranscriptionPath } from "@kiji-kinetics/control-api";
 import { isLanguage, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import React from "react";
+
+const watchers = new Set<() => void>();
 
 function onKey(organisationId: string): string {
   return `pantry.voice.on.${organisationId}`;
@@ -38,6 +41,17 @@ export function rememberVoiceControl(
   on: boolean,
 ): void {
   writeStored(onKey(organisationId), on ? "on" : null);
+  for (const watcher of watchers) watcher();
+}
+
+function watchVoiceControl(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => watchers.delete(watcher);
+}
+
+export function useVoiceControlOn(organisationId: string): boolean {
+  const read = (): boolean => voiceControlIsOn(organisationId);
+  return React.useSyncExternalStore(watchVoiceControl, read, read);
 }
 
 export function voiceHostChoice(organisationId: string): ChatTranscriptionPath {

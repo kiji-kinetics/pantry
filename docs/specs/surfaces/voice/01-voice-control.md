@@ -1,7 +1,7 @@
 # VOX-01 — Voice control
 
 Voice control lets a baker give the Sous Chef agent in the Kiji Pantry Portal a command
-with no hands. A person says the wake phrase or holds a key, and then speaks. A small
+with no hands. A person says the wake phrase, or holds a key or a button, and then speaks. A small
 model in the browser hears the wake phrase, and no audio leaves the device before it. The
 Portal sends the command to a Mac in the shop. If the Mac does not answer, the Portal
 sends the audio to the Platform, which uses Workers AI. The transcript enters the chat
@@ -90,6 +90,9 @@ the oldest chunk, so a capture can lose audio with no message to the person.
 - **Held key.** While the page has focus, a person holds Right Option (Right Alt on other
   systems), speaks and releases. The code also accepts Fn on a browser that reports it.
   The capture keeps 160 ms from before the press and runs 240 ms after the release.
+- **Held button.** Kitchen mode has a microphone button for a screen with no keyboard
+  (PRT-01). A press starts the capture of the held key and a release ends it
+  (`startTalk`, `endTalk`, `giveUpTalk` of `VoiceSession`). Space and Enter hold it too.
 - A press under 180 ms is silent. A press with Control, Command or Shift does not start.
   Another key or a lost focus gives up the command, and no audio leaves the device.
 - A high tone (880 Hz) marks the start and a middle tone (660 Hz) the end. Two low tones
@@ -129,6 +132,14 @@ microphone mark. A spoken command leaves the person's draft and attached files a
 are. If the chat is closed, the command opens it beside the page, in the chat of the last
 spoken command. If the chat is not ready in 10 s, the Portal speaks a refusal and sends
 nothing.
+
+**The answer in place.** On kitchen mode no chat opens. `SpokenChat`
+(`surfaces/portal/ui/features/chat/spoken-chat.ts`) takes the command, sends it to the chat
+of the last spoken command and follows the answer. It starts a new chat if that chat is
+archived, not readable, or waits for a permission. The session keeps the last command and
+what the Portal said to it (`VoiceSession.turn()`), and the screen shows both. While the
+turn runs, `SpokenChat` reads the state of the chat every 5 s. When the person leaves
+kitchen mode, the turn goes on and its answer is in the chat.
 
 On the shop Mac host, the Portal checks the Mac every 30 s while voice is on, and every
 3 s while its model loads, for each command language. The chat composer shows **Cloud**
@@ -286,7 +297,8 @@ words five times. A Japanese text with no spaces is dropped if it repeats a piec
 ### Spoken answers
 
 The Portal speaks the first two sentences of the answer as they arrive, and "More on
-screen." for a longer answer. A wake phrase or a held key stops the speech. "Stop" or
+screen." for a longer answer. On kitchen mode it says "The rest is in the chat." The marks
+of a list ("-", "1.") and of bold text are not a part of a sentence. A wake phrase or a held key stops the speech. "Stop" or
 "cancel" leaves the rest unspoken. If an answer changes after its start, the Portal speaks
 the first two sentences of the new text. If the turn waits for a permission, the Portal
 says "This needs your approval on the screen." A sentence of the answer ends at ".", "!"
@@ -316,7 +328,10 @@ gets no phrase, and its approval is a click.
 | `email_draft`         | "send email" and three digits     |
 | `operation`           | "confirm change" and three digits |
 
-- The digits are three, five, six, seven and nine. The Portal shows and speaks the phrase.
+- The digits are three, five, six, seven and nine. The Portal shows and speaks the phrase,
+  and it speaks each phrase one time. When a page shows the card of a short command
+  (`showVoiceCards`), that card gives the phrase, and the short command says only the
+  values.
 - The Platform compares the words after `normalizeVoicePhrase`, which ignores case and
   punctuation and joins digits. Only an exact match passes.
 - A match spends the phrase. The Portal then runs the card's own click, so the card's
@@ -537,6 +552,8 @@ to the Platform. A grant has no authority at the Platform.
 | Device settings: voice on, host, language     | `surfaces/voice/ui/features/voice/setting.ts`                                              |
 | Listening worker and its files                | `surfaces/voice/ui/features/voice/wake-worker.ts`, `apps/portal/public/voice/`             |
 | Chat send of a spoken command                 | `acceptVoiceCommand` in `surfaces/portal/ui/features/chat/route.tsx`                       |
+| The answer with no chat page                  | `surfaces/portal/ui/features/chat/spoken-chat.ts`, `spoken-command.ts`                     |
+| The bar and the answer of kitchen mode        | `surfaces/portal/ui/features/kitchen-mode/`                                                |
 | Mac service and engines                       | `services/shop-voice/shop_voice/`, `shop_voice/engines/`                                   |
 | Journeys, benches, wake model tools           | `scripts/shop-voice/`, `scripts/plan-82-g04/`                                              |
 
@@ -662,6 +679,9 @@ The talk key works only while the page is in front.
     `VOICE_DNS_*` setting is missing. After five such answers, an enrolled Mac deletes
     its files and needs a new enrollment.
 
+- **Held button.** No finger on a real tablet has held it. The journey of Plan 220 uses a
+  mouse and a macOS voice.
+
 ## Sources
 
 - Plan 82, Plan
@@ -675,3 +695,4 @@ The talk key works only while the page is in front.
   (Chrome) and `run-safari-journey.py` (the iOS Simulator). Benches:
   `confidence-bench.py`, `phrase-bench.py`, `speech-gate.py`, and
   `scripts/plan-82-g04/compare.py`.
+- The held button and the answer in place: `scripts/plan-220/run-browser.py`.

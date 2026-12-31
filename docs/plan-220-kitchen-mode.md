@@ -1,10 +1,10 @@
 # Plan 220 — Kitchen mode: one decision at a time on a wall screen
 
 Status: proposed, 30 December 2026. The owner saw the mocks and the prototype the same day
-and asked for this plan. Phases 1 and 2 are built (31 December 2026) and on `dev`. They
-are not released. The build changed four points of
-the design, and each is marked "Built:" below. Phases 3 to 6 are not built. The facts are
-from `dev` `bef0a4cc2`.
+and asked for this plan. Phases 1, 2 and 3 are built (31 December 2026) and on `dev`.
+None of them is released. Where the
+build changed the design, the text says "Built:". Phases 4 to 6 are not built. The facts
+are from `dev` `bef0a4cc2`.
 
 Owner: the Portal surface (`surfaces/portal`) owns the screen. The foundation
 (`foundation/operations`, `foundation/ui`) owns the decision, its signal and the shared
@@ -96,15 +96,16 @@ The mock shows each rule. The frame is 1194 × 834.
 3. **Quiet.** The tiles of Today, the counter with a photo for each product, and one bar
    with the microphone button and the name of the signed-in member. A figure is about
    1.3 times the size of its label. No figure is a hero number. Built: the tiles and the
-   counter card of Today, 1.12 times larger on a tablet. The name of the member is in the
-   top line until phase 3 adds the bar.
+   counter card of Today, 1.12 times larger on a tablet. The bar stays in view on a
+   phone too.
 4. **A decision takes the screen** with one sound. The headline is the title of the
    decision. The facts are lines under it. The photo is that of its record, when the
    record has one.
 5. **Three buttons.** The first names the change. The second is **Don't change it**. The
    third is **Later**. Each is 124 px high. With voice on, the phrase stands under them.
    Built: the first button is **Change it**, because the title of the decision is the
-   headline above it. A new decision takes no tap for 0.7 seconds. The phrase is phase 3.
+   headline above it. A new decision takes no tap for 0.7 seconds. The phrase stands in
+   the bar, beside the microphone button. With voice off, a decision shows no bar.
 6. **The order.** The decision that ends first shows first. The top line says how many
    wait.
 7. **After an allow**, the screen says the outcome in one sentence, with who approved it
@@ -185,6 +186,24 @@ them.
 - No ambient voice: the wake phrase or the button starts each command (Plan 200,
   section 7).
 
+Built, with these points that the design did not name:
+
+- **One bar for each screen.** The button stays the same element when a decision arrives,
+  so a person who speaks at that moment is not cut off.
+- **A decision and an answer.** A decision that arrives after the question covers the
+  answer, and the answer comes back after it. A decision that waited before the question
+  stays behind the answer.
+- **The bar gives the reason** when nothing was heard, when the hold was too short, or
+  when a phrase did not match.
+- **The screen does not name the speaker.** It says "You said", because voice control does
+  not know who spoke.
+- **A command that opens a page** ("open the bakes") leaves kitchen mode, because the
+  answer is that page. Today brings kitchen mode back.
+- **A chat that waits for a permission** gets no new question. The question starts a new
+  chat, and the old one waits at the desk.
+- **The answer has no list marks.** Voice control removes "-" and "1." from an answer. It
+  counted "1." as one of the two sentences, also at the desk.
+
 ### The shared screen
 
 A tablet on a wall has one signed-in member, and each person in the kitchen can touch it.
@@ -202,14 +221,16 @@ Plan 200. Each size is a first estimate, not a measurement.
 | ----- | ------------------------------------------------------------------------------------------------- | ----- | ----------------- |
 | 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built             |
 | 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built             |
-| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 700   | Phase 1           |
+| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built             |
 | 4     | The subject and the picture: the contract field, the photo, the facts of a bake proposal          | 500   | Phase 1           |
 | 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 900   | An owner decision |
 | 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1           |
 
 The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estimate was
-2,100. The rest is about 2,300 lines. Phases 3, 4 and 6 are one session each and do not
-depend on each other. Phase 5 is two sessions.
+2,100. The size of phase 3 is measured too: 1,448 lines, about twice its estimate. The chat turn with
+no chat page (300 lines) and the states of the bar were not in the estimate. The rest is
+about 1,600 lines. Phases 4 and 6 are one session each and do not depend on each other.
+Phase 5 is two sessions.
 
 The spec changes go with each phase: PRT-01 (Today, kitchen mode), FND-12 (the signal,
 the subject), VOX-01 (the hold button, the answer in place).
@@ -235,12 +256,16 @@ the subject), VOX-01 (the hold button, the answer in place).
   about half.
 - **A signal** is one message to each open page of the Organisation, and one call of the
   Organisation Actor. A shop with 200 decisions in a month sends about 400 signals.
+- **Voice adds nothing while nobody speaks.** It has no alarm, no cron trigger and no
+  timed read of its own. While an answer runs, the screen reads the state of that chat
+  every 5 seconds, as the chat page does. A spoken question costs what the same question
+  costs in the chat.
 - **The total for one wall screen** is about USD 0.2 in a month, and less when the screen
   is off at night.
 
 ## Proof
 
-Phases 1 and 2 have two journeys.
+Phases 1 and 2 have two journeys, and phase 3 has one.
 
 **The server**, `workers/platform/tests/e2e/kitchen-mode.test.ts` (artifact
 `output/kitchen-mode/decision-signal.json`). The wall of the owner and the Today of an
@@ -272,8 +297,26 @@ preview, and the browser answers the decisions and the socket.
 6. At 320 px the answers are one column, and nothing is cut.
 7. **Exit** goes back to Today, where the decision is a card.
 
-Not proved yet: a member with the role of a viewer on the wall, the screen in Japanese,
-and the boundary of phase 5. The first real check is one shift in a kitchen: count the
+**The voice**, the same command (`kitchen-voice-results.json`). The listening worker, its
+models and the tones are the real ones, and a macOS voice speaks into the microphone
+stream. The transcript, the phrase and the answer of the chat are example data.
+
+1. With voice off, the bar says so. A tap opens the voice dialog, and voice turns on.
+2. A short tap sends no audio, and the bar says to hold the button.
+3. A person holds the button, speaks and releases. The screen shows the words, then the
+   first two sentences of the answer. The Portal says the same words. No chat opens.
+4. **Done** goes back to the shop. With no touch and no voice, the answer goes away after
+   20 seconds.
+5. The phrase of a decision stands under its buttons. A wrong phrase changes nothing. The
+   right phrase sends the allow with the digest of that card.
+6. A decision that arrives while a person speaks does not end the speech.
+7. At 320 px nothing is cut, and the button is in view with no scroll.
+
+The server side of the phrase and the transcript is in `voice-control.test.ts`.
+
+Not proved yet: the button on a real tablet with a finger, a real voice with a mixer on,
+the wake phrase on this screen, a member with the role of a viewer on the wall, the screen
+in Japanese, and the boundary of phase 5. The first real check is one shift in a kitchen: count the
 touches and the walks.
 
 ## Not in this plan

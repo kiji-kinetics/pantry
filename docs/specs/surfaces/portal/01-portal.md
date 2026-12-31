@@ -425,12 +425,12 @@ fills the window (`KitchenMode`, `surfaces/portal/ui/features/kitchen-mode/`). T
 touch gives the full screen, the sound and a screen that does not sleep (`useWallScreen`
 of `foundation/ui/wall-screen.ts`, which the kitchen order screen uses too).
 
-Its unit is one decision, not a list. It has three screens.
+Its unit is one decision, not a list. It has four screens.
 
 - **Quiet.** With no decision, it says "Nothing needs you now." and shows the tiles of
   Today and the counter card. A tile opens no page there (`GlanceStrip` with
-  `links={false}`), so a touch does not leave the screen. The top line names the day and
-  the signed-in member. One line counts the work that waits on other pages, from
+  `links={false}`), so a touch does not leave the screen. The top line names the day. The
+  bar at the foot has the microphone button and the signed-in member. One line counts the work that waits on other pages, from
   `needs_me.read`: each kind but `operation` that the person may act on.
 - **One decision.** An operation that waits for the person takes the screen, with one
   sound: the title, each fact as one line, and three buttons, **Change it**,
@@ -440,8 +440,22 @@ Its unit is one decision, not a list. It has three screens.
 - **The outcome.** After an allow, the screen says the sentence of the outcome, with the
   member and the time. The next decision follows after a tap or after 8 seconds. After
   **Don't change it** or **Later**, the next decision shows at once.
+- **A spoken question.** The screen shows what voice control heard and the first two
+  sentences of the answer, and no chat opens (VOX-01). **Stop** ends a turn that runs.
+  **Done** goes back, and so does the screen after 20 seconds with no touch and no voice.
+  A decision that arrives after the question covers the answer until the person answers
+  it. A decision that waited before the question stays behind the answer.
 
 Rules:
+
+- **The bar.** A person holds the microphone button, speaks and releases. With voice off,
+  the bar is on the quiet screen only, and a tap opens the voice dialog. Each step of
+  kitchen mode has a tap, so it works with voice off. The bar also says why a command did
+  not go.
+- **The phrase** of a decision of level 1 or 2 stands in the bar, under the buttons, while
+  voice listens for English commands.
+- **Kitchen mode loads when a person opens it.** The code of the chat is not a part of
+  Today.
 
 - **Later is local.** The screen keeps the decision aside in its memory, and a reload
   forgets that. The quiet screen then says how many wait for later, with a button that
@@ -456,8 +470,7 @@ Rules:
 - **Old numbers and failed reads say so**, as on Today.
 - At 640 px and below, the buttons are one column, for a phone.
 
-It has no voice button, no picture of the record and no undo yet (Plan 220, phases 3 and
-4). The phrase of voice control does not show on this screen.
+It has no picture of the record and no undo yet (Plan 220, phase 4).
 
 ### Bakes
 
@@ -875,7 +888,7 @@ role, and the server checks each request.
 
 | Action                                                                                          | Viewer | Operator | Admin | Owner |
 | ----------------------------------------------------------------------------------------------- | ------ | -------- | ----- | ----- |
-| Use Ask on Register, Order queue and Production requests                                       | No     | Yes      | Yes   | Yes   |
+| Use Ask on Register, Order queue and Production requests                                        | No     | Yes      | Yes   | Yes   |
 | Open a page, read Today, change own preferences                                                 | Yes    | Yes      | Yes   | Yes   |
 | Edit recipes and costs, receive stock, operate production requests (`canOperateCommerce`)       | No     | Yes      | Yes   | Yes   |
 | Manage settings and integrations, decide a commerce action (`canManageOrganisation`)            | No     | No       | Yes   | Yes   |
