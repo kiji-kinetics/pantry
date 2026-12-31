@@ -725,7 +725,7 @@ function commerceContext(): CommerceCommandAuthorityContext {
         merchantId: "merchant_alpha",
         principalId: "principal_alpha",
         sensitivityCeiling: "restricted",
-        expiresAt: "2026-12-31T00:00:00Z",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
         causation: { kind: "command", commandId: "command_context" },
       },
       scope: {
