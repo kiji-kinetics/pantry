@@ -15,7 +15,6 @@
         "workers/platform/vitest.config.ts",
         "workers/platform/vitest.e2e.config.ts",
         "workers/platform/tests/commerce-fixture-worker-setup.ts",
-        "workers/platform/tests/media-wasm-module.ts",
         "workers/platform/tests/cloudflare-workers-module.ts",
         "apps/docs/src/.vitepress/config.ts",
         "apps/docs/src/.vitepress/theme/index.ts"
