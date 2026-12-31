@@ -17,19 +17,8 @@ import {
 } from "./store";
 import { readKitchenDeviceViews, type KitchenDeviceViews } from "./views";
 
-/**
- * What each gateway and kitchen device did in the last 24 hours, and one
- * measure of its last hour: the charts of the Devices page. The read changes
- * nothing, and it runs only while a person or an agent asks.
- *
- * The spans come from the recorded state changes. A device's state now is the
- * end of its line; each change before it gives the state of the span before.
- * The spans of a device start at its record: before it, there is no fact.
- */
-
 const HISTORY_MS = 24 * 60 * 60_000;
 const READING_MS = 60 * 60_000;
-/** One sample a minute for each measure: 80 measures for one hour. */
 const READING_SAMPLES = 4_800;
 
 const HEALTH_KINDS = [
@@ -50,9 +39,7 @@ const STATE_KINDS: readonly string[] = [
   ...CONNECTION_KINDS,
 ];
 
-/** One fact of a device through the period: true while it holds. */
 type Line = Readonly<{
-  /** The fact before the first change of the period. */
   start: boolean;
   changes: readonly Readonly<{ at: number; value: boolean }>[];
 }>;
@@ -68,11 +55,6 @@ function valueAt(line: Line, at: number): boolean {
   return value;
 }
 
-/**
- * The line of one fact. `now` is the fact at the end of the period. With no
- * change in the period, the fact held for all of it. `before` gives the fact
- * before the first change, for a change that does not say it.
- */
 function lineOf(
   events: readonly DeviceEventRecord[],
   holds: (kind: string) => boolean | null,
@@ -88,10 +70,6 @@ function lineOf(
   return { start: before ?? !first.value, changes };
 }
 
-/**
- * True in an outage of the gateway from which the gateway told what the
- * device did. An older gateway tells only the state at the reconnect.
- */
 function outageIsKnown(offline: Line, health: Line, at: number): boolean {
   const start = offline.changes.findLast((change) => change.at <= at)?.at ?? 0;
   const end =
@@ -100,10 +78,6 @@ function outageIsKnown(offline: Line, health: Line, at: number): boolean {
   return health.changes.some((change) => change.at > start && change.at < end);
 }
 
-/**
- * The spans of a device from its three facts. The worst fact names a span: an
- * offline gateway hides a fault, unless the gateway told of it later.
- */
 function historySpans(
   input: Readonly<{
     from: number;
@@ -142,17 +116,9 @@ function historySpans(
 
 type DeviceReading = NonNullable<DeviceHistoryEntry["reading"]>;
 
-/**
- * Each measure of one device's samples. The first one is the measure that
- * the gateway names first in its newest message: a gateway names a device's
- * most important measure first. Among equals (an older gateway gives each
- * measure its own message), the measure with the most samples comes first,
- * then the first name.
- */
 function readingsOf(
   samples: readonly DeviceSourceSample[],
 ): readonly DeviceReading[] {
-  // A gateway sends the name and the unit. The contract takes 1 to 255 letters.
   const fits = (text: string): boolean => text.length > 0 && text.length <= 255;
   const byName = new Map<string, DeviceSourceSample[]>();
   for (const sample of samples)
@@ -181,10 +147,8 @@ function readingsOf(
     });
 }
 
-/** The last 24 hours, and each measure of each device in the last hour. */
 type DeviceDays = Readonly<{
   history: DeviceHistory;
-  /** By device id, the most important measure first. */
   readings: ReadonlyMap<string, readonly DeviceReading[]>;
 }>;
 
@@ -193,23 +157,17 @@ export async function readDeviceHistory(
   scope: OrganisationExecutionScope,
   input: Readonly<{
     now: number;
-    /** The views of `now`, from a caller that read them already. */
     views?: KitchenDeviceViews;
   }>,
 ): Promise<DeviceHistory> {
   return (await readDeviceDays(env, scope, input)).history;
 }
 
-/**
- * The history of the Devices page, with every measure of each device: the
- * page shows one measure on a device's row, and the agent reads each one.
- */
 export async function readDeviceDays(
   env: Env,
   scope: OrganisationExecutionScope,
   input: Readonly<{
     now: number;
-    /** The views of `now`, from a caller that read them already. */
     views?: KitchenDeviceViews;
   }>,
 ): Promise<DeviceDays> {
@@ -228,7 +186,6 @@ export async function readDeviceDays(
   const gatewayRecords = new Map(
     views.records.gateways.map((gateway) => [gateway.gatewayId, gateway]),
   );
-  /** The start of a subject's spans: its record, or the period's start. */
   const startOf = (createdAt: number | undefined): number =>
     Math.min(now, Math.max(from, createdAt ?? from));
   const subjectIds = [
@@ -299,7 +256,6 @@ export async function readDeviceDays(
           ? false
           : null;
     const firstHealth = own.find((event) => isFault(event.kind) !== null);
-    // A report with no fault does not say if a fault ended with it.
     const faultBefore =
       firstHealth === undefined || firstHealth.kind === "health_fault"
         ? null

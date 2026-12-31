@@ -537,8 +537,6 @@ it(
     const total = left.quote?.amount.amountMinor ?? 0;
     expect(total).toBeGreaterThan(0);
 
-    // The sale that took its cash is an order now. The other one waits, and
-    // it is the only sale of the list.
     const waiting = {
       sales: [
         {
@@ -594,9 +592,6 @@ it(
     });
     expect(await unfinished()).toEqual({ sales: [], more: false });
 
-    // The agent wants the state of the step after its card. The read of a
-    // commerce proposal does not have it and names the read that does, and
-    // the activity gives the line of the step from the id of its decision.
     const decisionId = cashCard?.id ?? "";
     const reads = installScriptedModel({
       READASACTION: {

@@ -85,8 +85,6 @@ export const storefrontOrderViews = {
       {
         eyebrow: copy.pickupEyebrow,
         codeLabel: copy.pickupCodeLabel,
-        // A buyer at the shop's own device, or with the order in hand, does
-        // not look for the shop.
         place:
           this.kioskMode ||
           order.state === "completed" ||
@@ -250,10 +248,6 @@ export const storefrontOrderViews = {
     );
   },
 
-  /**
-   * The lines of a placed order. This device's own receipt has the names and
-   * the pictures that the guest saw; another device reads them from the shop.
-   */
   renderPlacedOrder(this: StorefrontApp, state: OrderState): React.ReactNode {
     const { order } = state;
     return (

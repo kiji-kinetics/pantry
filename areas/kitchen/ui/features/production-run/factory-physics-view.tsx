@@ -40,10 +40,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { stationName } from "./factory-places";
 
-/*
- * The words of the shared factory view (Plan 101). The utility readouts of
- * the appliance strip are evidence for engineers and stay in English.
- */
 const MESSAGES = defineMessages({
   en: {
     floorPlan: "Floor plan",
@@ -108,7 +104,6 @@ type Cell = Readonly<{
 }>;
 type Props = Readonly<{
   cells: readonly Cell[];
-  /** Equipment stations of a factory without robot cells, or alongside cobot cells. */
   stations: readonly FactoryStationSource[] | null;
   appliances?: readonly SynchronizedApplianceState[] | null;
   cobotTransfers?: readonly SynchronizedCobotTransferState[] | null;
@@ -127,7 +122,6 @@ type PaneProps = Readonly<{
   select(cell: string): void;
 }>;
 
-/** Each pane renders the same accepted state. Neither pane advances physics. */
 class FactoryPane extends React.Component<
   PaneProps,
   Readonly<{ status: SceneLife }>
@@ -836,7 +830,6 @@ function factorySource(props: Props): FactorySceneSource {
     cobotTransfers: props.cobotTransfers ?? null,
   };
 }
-/** An assigned worker stands at its station or walks between stations along the aisle. */
 function parseWorkerRoute(position: string): Readonly<{
   from: string | null;
   to: string | null;

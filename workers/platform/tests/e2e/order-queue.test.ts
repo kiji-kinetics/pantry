@@ -96,14 +96,6 @@ it(
   failedPaymentsJourney,
 );
 
-/**
- * Plan 40B phase 3. The milk runs out. Staff mark the taro milk tea as sold out
- * from the queue page: the paired screen hears it at once and shows it, and the
- * QR order page refuses it, with no change to the stock count. A viewer cannot
- * do this. Staff put it back. The owner then gives the menu serving hours: the
- * screen and the order page have no menu outside them, and they return when
- * the owner widens the hours. A later publish with no hours keeps them.
- */
 async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`hours-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`hours-staff-${crypto.randomUUID()}`);
@@ -175,7 +167,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
       ]),
     );
   };
-  // Plan 40B's target: a screen shows a change within 5 seconds.
   const screenShows = (wanted: Record<string, string>): Promise<void> =>
     expect
       .poll(screenAvailability, { timeout: 5_000, interval: 250 })
@@ -205,7 +196,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   if (taro === undefined) throw new Error("No taro item");
   expect(taro.soldOutUntil).toBeNull();
 
-  /** The mark of the order queue page: the operation `sold_out.mark`. */
   const markSoldOut = (
     person: Readonly<{ session: IssuedControlSession }>,
     variantId: string,
@@ -217,7 +207,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
       deviceTimeZone: "Asia/Tokyo",
     });
 
-  // A viewer cannot mark an item, and an item off the menu is refused.
   const viewerMark = await markSoldOut(viewer, taro.variantId, true);
   expect(viewerMark.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -228,7 +217,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
     body: { error: "sold_out_item_not_on_menu" },
   });
 
-  // Staff mark it. The screen hears it, and the order page refuses it.
   const stockBefore = await required(admin.readStockSnapshot(merchantId));
   const signal = nextSignal(socket);
   const mark = await markSoldOut(staff, taro.variantId, true);
@@ -236,7 +224,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
     status: 200,
     body: { outcome: { soldOut: true, changed: true } },
   });
-  // A second press of the same mark changes nothing.
   expect(await markSoldOut(staff, taro.variantId, true)).toMatchObject({
     status: 200,
     body: { outcome: { soldOut: true, changed: false } },
@@ -257,14 +244,12 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
     Date.now() + 24 * 3_600_000,
   );
 
-  // Staff put it back, and a customer pays.
   const cleared = await markSoldOut(staff, taro.variantId, false);
   expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
   await screenShows({ [TARO]: "available", [COOKIE]: "available" });
   expect(await tryBuy("back-on-sale")).toBe("paid");
   await closeSocket(socket);
 
-  // The owner's hours exclude this moment, whenever the journey runs.
   const hour = new Date().getUTCHours();
   const elsewhere = hour < 12 ? "13" : "01";
   const closedHours = {
@@ -286,8 +271,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
     send(`${base}/operations/cafe_menu.publish`, session, "POST", {
       input: { documentRevision, hours },
     });
-  // Staff ask for the publication: an owner or an admin gets its card, and
-  // the menu of the shop stays as it is.
   const staffHours = await publish(staff.session, {
     kind: "schedule",
     ...closedHours,
@@ -314,7 +297,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   const refusedClosed = await tryBuy("closed");
   expect(refusedClosed).not.toBe("paid");
 
-  // A publish that keeps the hours changes none.
   const kept = await publish(owner.session, { kind: "keep" });
   expect(kept.status, JSON.stringify(kept.body)).toBe(200);
   await waitPastSnapshot();
@@ -322,7 +304,6 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   const options = await send(publication, owner.session, "GET");
   expect(options.body).toMatchObject({ hours: closedHours });
 
-  // The owner widens the hours, and the menu returns.
   const open = await publish(owner.session, {
     kind: "schedule",
     timeZone: "UTC",
@@ -368,14 +349,6 @@ async function draftRevision(
   return draft.body.value.revision;
 }
 
-/**
- * Plan 40B phase 3, journey 3 ("Pickup"). A customer scans the QR code and
- * pays for a taro milk tea, which staff make to order, and another pays for a
- * sesame cookie from the case. Both codes show under "Preparing" on the pickup
- * board, with no name. Staff work through them in the queue, one action each,
- * while another customer pays: the code moves to "Ready", and it leaves the
- * board when staff hand the order over.
- */
 async function orderQueueJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`queue-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`queue-staff-${crypto.randomUUID()}`);
@@ -414,11 +387,8 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   const base = `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}`;
   const queuePath = `${base}/commerce/order-queue`;
 
-  // 1. The owner publishes a taro milk tea, which staff make to order, and a
-  //    taro cookie from the case.
   await publishMenu(base, owner.session, admin, merchantId);
 
-  // 2. Staff make a pickup board, publish it, and pair a TV with it.
   const created = await createBoard(base, staff.session, {
     title: "Pickup",
     layout: "pickup_board",
@@ -452,7 +422,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   const socket = await openScreenSocket(token);
   await expectPong(socket);
 
-  // 3. Two customers pay. The board shows both codes with no signal lost.
   const signalled = nextSignal(socket);
   const paidAt = Date.now();
   const taro = await placeOrder(merchantId, "taro", {
@@ -474,8 +443,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   const cookieCode = commercePickupCode(cookie.orderId);
   await waitForBoard(token, { preparing: [taroCode, cookieCode], ready: [] });
 
-  // 4. A viewer sees no queue, and neither the queue nor the board names a
-  //    buyer. Staff see what to make, oldest first.
   const refused = await send(queuePath, viewer.session, "GET");
   expect(refused.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -498,7 +465,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
     lines: [expect.objectContaining({ quantity: 2 })],
   });
 
-  // 5. Staff may not hand over an order before it is ready.
   const early = await advance(
     base,
     staff.session,
@@ -508,8 +474,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   expect(early.status).toBe(409);
   expect(early.body).toMatchObject({ error: "order_queue_changed" });
 
-  // 6. A viewer may not move an order. Staff start the drink; its code stays
-  //    under "Preparing". The same click again changes nothing.
   const viewerMove = await advance(
     base,
     viewer.session,
@@ -540,8 +504,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
     entryFor(await readQueue(queuePath, staff.session), taroCode).preparation,
   ).toBe("preparing");
 
-  // 7. Staff mark the drink ready while a third customer pays. The sale moves
-  //    the merchant's revision, and the staff action still lands.
   const [ready, third] = await Promise.all([
     advance(base, staff.session, taroEntry.fulfillmentId, "ready"),
     placeOrder(merchantId, "third", {
@@ -559,7 +521,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
     ready: [taroCode],
   });
 
-  // 8. The cookie needs no making: one action marks it ready.
   const cookieReady = await advance(
     base,
     staff.session,
@@ -568,8 +529,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   );
   expect(cookieReady.status, JSON.stringify(cookieReady.body)).toBe(200);
 
-  // 9. Staff hand the drink over. It leaves the queue and the board, its
-  //    order is fulfilled, and a second tablet's late click is refused.
   const handed = await advance(
     base,
     staff.session,
@@ -593,7 +552,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   const order = await required(admin.readOrderRecord(merchantId, taro.orderId));
   expect(JSON.stringify(order)).toContain("fulfilled");
 
-  // 10. A wrong token reads no codes.
   const forged = `${token.slice(0, -4)}AAAA`;
   expect((await screenRead("pickup", forged)).status).toBe(401);
   await closeSocket(socket);
@@ -614,11 +572,6 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * A buyer's card is declined on the QR order page, and the same buyer pays on a
- * new checkout. Only the provider's answer is a stand-in: the Portal's read goes
- * through the control route to Commerce's attempts.
- */
 async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`failed-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`failed-staff-${crypto.randomUUID()}`);
@@ -683,7 +636,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   const now = Date.now();
   const path = `${base}/commerce/failed-payments?from=${String(now - 3_600_000)}&to=${String(now + 3_600_000)}`;
 
-  // A viewer sees no list, and a window longer than a month is refused.
   const refused = await send(path, viewer.session, "GET");
   expect(refused.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -695,7 +647,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   );
   expect(tooLong.status).toBe(422);
 
-  // Staff read a month as they read a day.
   const month = await send(
     `${base}/commerce/failed-payments?from=${String(now - 31 * 86_400_000)}&to=${String(now + 3_600_000)}`,
     staff.session,
@@ -703,8 +654,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   );
   expect(parseFailedPaymentsDay(month.body)?.steps.length).toBeGreaterThan(0);
 
-  // How long the order took: staff read it, with no buyer named, and a viewer
-  // and a window longer than a month are refused.
   const timesPath = `${base}/commerce/order-times?from=${String(now - 3_600_000)}&to=${String(now + 3_600_000)}`;
   const times = await send(timesPath, staff.session, "GET");
   expect(times.status, JSON.stringify(times.body)).toBe(200);
@@ -724,8 +673,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   );
   expect(timesTooLong.status).toBe(422);
 
-  // The money that reaches the bank: staff read it, and a viewer and a window
-  // longer than a month are refused. This shop has connected no provider.
   const today = new Date(now).toISOString().slice(0, 10);
   const nextDay = new Date(now + 86_400_000).toISOString().slice(0, 10);
   const payoutsPath = `${base}/commerce/bank-payouts?from=${today}&to=${nextDay}`;
@@ -746,7 +693,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   );
   expect(payoutsTooLong.status).toBe(422);
 
-  // Staff see what was bought, why the card failed and that the buyer paid.
   const read = await send(path, staff.session, "GET");
   expect(read.status, JSON.stringify(read.body)).toBe(200);
   const day = parseFailedPaymentsDay(read.body);
@@ -777,9 +723,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   ]);
   expect(JSON.stringify(read.body)).not.toContain(BUYER_EMAIL);
 
-  // The Payments page reads the same attempts, and a payment that no decline
-  // came before shows as paid on its own. A viewer and a window longer than a
-  // month are refused here too.
   const paymentsPath = `${base}/commerce/payments?from=${String(now - 3_600_000)}&to=${String(now + 3_600_000)}`;
   const payments = await send(paymentsPath, staff.session, "GET");
   expect(payments.status, JSON.stringify(payments.body)).toBe(200);
@@ -823,7 +766,6 @@ async function failedPaymentsJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The buyer starts a card payment, and the provider declines it. */
 async function declineOrder(
   buyer: CommerceStorefrontClient,
   admin: CommerceAdminClient,
@@ -926,7 +868,6 @@ async function send(
   return { status: response.status, body: await response.json() };
 }
 
-/** One step of an order, as the order queue page sends it (FND-12). */
 function advance(
   base: string,
   session: IssuedControlSession,
@@ -1049,7 +990,6 @@ async function pairedScreen(
   return state.token;
 }
 
-/** One customer on the QR order page: a cart, a checkout and a payment. */
 async function placeOrder(
   merchantId: string,
   key: string,
@@ -1118,7 +1058,6 @@ async function placeOrder(
   return { orderId: placed.orderId };
 }
 
-/** The owner puts a drink and a cookie on the menu, through the shared draft. */
 async function publishMenu(
   base: string,
   session: IssuedControlSession,

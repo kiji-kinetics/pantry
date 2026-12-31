@@ -89,7 +89,6 @@ const PREVIEW_TARGETS: Readonly<Record<string, TargetKind>> = {
   "counter_terminal.pair": "paired_physical",
 };
 
-/** The operations of a counter terminal, on the counters of the preview. */
 export function terminalPreviewOperate(
   _organisationId: string,
   operation: string,

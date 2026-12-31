@@ -10,12 +10,8 @@ import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isRecord } from "@kiji-kinetics/std";
 
-/** The calls of the shop location to the Platform (Plan 170 phase 4). */
-
 export type ShopLocationSetting = Readonly<{
-  /** 0: the shop never gave a location. */
   revision: number;
-  /** Null: buyers see no location. */
   location: ShopLocation | null;
 }>;
 
@@ -23,7 +19,6 @@ function locationPath(organisationId: string): string {
   return controlPath(organisationId, "commerce/shop-location");
 }
 
-/** Null: the workspace has no shop yet. */
 export async function readShopLocation(
   organisationId: string,
   signal: AbortSignal,
@@ -48,10 +43,6 @@ export async function readShopLocation(
   };
 }
 
-/**
- * Sets the whole location, or removes it with `location: null`, through the
- * operation `shop_location.set` (FND-12).
- */
 export async function saveShopLocation(
   organisationId: string,
   {
@@ -68,7 +59,6 @@ export async function saveShopLocation(
     organisationId,
     "shop_location.set",
     {
-      // A form with no pin clears the pin that the shop had.
       change:
         location === null
           ? "remove"

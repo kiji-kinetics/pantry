@@ -19,7 +19,6 @@ import {
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** A storefront's shop name: read it, or take a new one. */
 export async function handleShopName(
   ctx: HttpRouteContext,
   request: Request,
@@ -50,11 +49,9 @@ export async function handleShopName(
     route.storefrontId,
     input.value.name,
   );
-  // A refused name is an answer for the caller to show, not an error.
   return jsonResponse(200, change);
 }
 
-/** The pages that may embed a storefront's payment frame: Kiji's own. */
 export async function handleFrameAncestors(
   ctx: HttpRouteContext,
   route: Variant<CommerceRoute, "read_frame_ancestors">,
@@ -67,7 +64,6 @@ export async function handleFrameAncestors(
   return jsonResponse(200, { origins: ctx.firstPartyOrigins });
 }
 
-/** The order-ahead policy of a pickup storefront: read or set it (Plan 104). */
 export function handlePickupAhead(
   ctx: HttpRouteContext,
   request: Request,
@@ -91,7 +87,6 @@ export function handlePickupAhead(
   });
 }
 
-/** The delivery schedule of a shipping storefront: read or set it (Plan 190). */
 export function handleDeliverySchedule(
   ctx: HttpRouteContext,
   request: Request,
@@ -115,7 +110,6 @@ export function handleDeliverySchedule(
   });
 }
 
-/** A policy beside the storefront record: read it, or take a new one. */
 async function handleStorefrontPolicy<Input>(
   ctx: HttpRouteContext,
   request: Request,
@@ -143,14 +137,9 @@ async function handleStorefrontPolicy<Input>(
   const input = policy.parse(body.value);
   if (!input.ok || storefront.fulfillment.kind !== policy.fulfillment)
     return jsonResponse(400, policy.invalid);
-  // A stale policy is an answer for the caller to show, not an error.
   return jsonResponse(200, policy.set(input.value));
 }
 
-/**
- * The location of a shop, where a buyer picks an order up (Plan 170 phase 4):
- * read it, or take a new one. A body of the wrong form names its wrong field.
- */
 export async function handleShopLocation(
   ctx: HttpRouteContext,
   request: Request,
@@ -169,7 +158,6 @@ export async function handleShopLocation(
       code: "shop_location_invalid",
       ...input.error,
     });
-  // A stale location is an answer for the caller to show, not an error.
   return jsonResponse(
     200,
     ctx.authority.setShopLocation(route.merchantId, input.value),

@@ -1,20 +1,4 @@
 async (page) => {
-  // The Images panel of the board editor (Plan 40B, the image element), in
-  // two real browsers on one board, against a local Worker with its own D1
-  // (the Plan 74 harness).
-  //
-  // The owner uploads an image in the Images tab, drags it onto a free
-  // canvas and sets it to fit inside its rect with its own alt text; the
-  // admin's browser shows the same image. The owner publishes, and a paired
-  // TV loads the image from the address that the release names.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-images.js \
-  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-images
-  //
-  // The harness Worker has no shop, so this browser answers the shop's
-  // image list, the upload and the image bytes, and records the upload. The
-  // E2E journey workers/platform/tests/e2e/pi-menu-board-image.test.ts
-  // proves those routes, the release address and the public screen route.
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -78,7 +62,6 @@ async (page) => {
   await start.waitFor({ state: "detached", timeout: 15_000 });
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
 
-  // 1. The Images tab lists the shop's images; an upload adds one.
   await page.getByRole("tab", { name: "Images", exact: true }).click();
   const panel = page.getByRole("region", { name: "Images" });
   const tiles = panel.locator(".menu-board-image-tile");
@@ -89,7 +72,6 @@ async (page) => {
   check("the panel shows the uploaded image", await until("the tile image loads", () => imageLoaded(tiles.nth(1).locator("img")), Boolean));
   await capture(page, "01-images");
 
-  // 2. A drag onto the canvas places the image.
   const images = (target) => target.locator(".menu-board-canvas-element.menu-board-element-image img.menu-board-image");
   const frame = await page.locator(".menu-board-stage .menu-board-frame").boundingBox();
   const viewport = await page.locator(".menu-board-viewport").boundingBox();
@@ -101,14 +83,10 @@ async (page) => {
   const drawer = page.getByRole("complementary", { name: "Selected image" });
   await drawer.waitFor();
 
-  // 3. The inspector sets the fit and the alt text; the admin sees both.
   await drawer.getByRole("group", { name: "Fit" }).getByRole("button", { name: "Fit inside", exact: true }).click();
   await drawer.getByLabel("What the image shows").fill("Morning bake on the counter");
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
 
-  // 3b. The image is half see-through with round corners. A second image
-  // starts in front; "Send to back" and "Bring to front" change the order.
-  // "Use as background" fills the menu with the image, behind the other.
   const look = (target) => target.evaluate((node) => {
     const style = getComputedStyle(node);
     return `${style.opacity} ${style.borderTopLeftRadius}`;
@@ -139,7 +117,6 @@ async (page) => {
   check("the background image is behind the first image", (await layer(secondId)) < (await layer(firstId)));
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   await capture(page, "02b-background");
-  // The second image goes again; the first one is the selection as before.
   await drawer.getByRole("button", { name: "Remove this element", exact: true }).click();
   await until("one image stays on the menu", () => placed.count(), (count) => count === 1);
   await page.locator(".menu-canvas-hit").first().click();
@@ -163,11 +140,8 @@ async (page) => {
   check("the admin sees the new alt text", (await images(other).first().getAttribute("alt")) === "Morning bake on the counter");
   await capture(page, "02-placed");
 
-  // 4. A paired TV loads the image from the address that the release names;
-  // an edit after the publish turns Publish on again.
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByText("Published revision 1.", { exact: false }).first().waitFor({ timeout: 15_000 });
-  // An edit after the publish turns Publish on again, with no reload.
   const publishButton = page.getByRole("button", { name: "Publish", exact: true });
   await until("Publish waits for a change", () => publishButton.isDisabled(), Boolean);
   await drawer.getByLabel("What the image shows").fill("Morning bake on the counter, fresh");

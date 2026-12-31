@@ -4,11 +4,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 
 import { readShopDeliverySchedule } from "../../delivery-schedule";
 
-/**
- * The delivery schedule on the Orders page (Plan 190 phase 1). Staff read it
- * here. An admin changes it with the operation `delivery_schedule.set`
- * (FND-12). A shop that does not ship has `schedule: null`.
- */
 export type DeliveryScheduleControlRoute = Readonly<{
   kind: "deliverySchedule";
   organisationIdRaw: string;

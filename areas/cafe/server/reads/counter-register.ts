@@ -37,7 +37,6 @@ import {
 const ORDERS = 40;
 const LINES = 30;
 
-/** A sale that staff opened and did not finish. A paid or expired sale is none. */
 const UNFINISHED = [
   "awaiting_collection",
   "collecting",
@@ -46,7 +45,6 @@ const UNFINISHED = [
   "captured_unplaced",
 ] as const;
 type Unfinished = (typeof UNFINISHED)[number];
-/** The newest sales of the counter that the read looks at, and how far back. */
 const SALES_CHECKED = 10;
 const SALES_OPENED = 50;
 const SALES_SINCE_MS = 12 * 60 * 60 * 1_000;
@@ -230,13 +228,6 @@ type UnfinishedSales = {
   more: boolean;
 };
 
-/**
- * The sales that somebody rang up at this counter and did not finish. Commerce
- * lists no sale that is not an order yet, so the read takes the sales from the
- * activity of the Organisation: each `counter_sale.open` of the last hours,
- * without the sales that took their cash. It then asks Commerce for the state
- * of the newest of them. Null: Commerce did not answer for a sale.
- */
 async function readUnfinishedSales(
   context: ReadContext<Env>,
   deps: CounterRegisterDeps,
@@ -273,7 +264,6 @@ async function readUnfinishedSales(
   const sales: UnfinishedSales["sales"] = [];
   for (const { openedAt, sale } of read) {
     if (!sale.ok) {
-      // A card that waits has a line and no sale yet.
       if (sale.failure.kind === "error" && sale.failure.status === 404)
         continue;
       return null;

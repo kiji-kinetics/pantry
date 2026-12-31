@@ -132,10 +132,8 @@ export type BuyerCheckoutAuthorityOptions = Readonly<{
   ) => CommerceFoodServiceResourcesV1;
   checkoutCommands: BuyerCheckoutCommands;
   paymentGateway: PaymentGateway;
-  /** The merchant's regional shipping, or undefined when it has none. */
   shipping: (merchantId: string) => RegionalShipping | undefined;
   foodService: FoodServiceExtension | undefined;
-  /** The key of the map that shows a shop location, when the engine has one. */
   shopMapKey: string | undefined;
   checkoutCapabilityHealthProvider: CheckoutProviderCapabilityHealthProvider;
   commitPickupCheckout: (
@@ -148,15 +146,12 @@ export type BuyerCheckoutAuthorityOptions = Readonly<{
     merchant: BuyerMerchantRow,
     plan: PickupCheckoutPlan,
   ) => CommerceMutationResultV1;
-  /** Links a new checkout to its buyer's customer record. */
   recordCheckoutBuyer: (
     merchantId: string,
     checkoutId: string,
     buyer: CheckoutBuyer,
   ) => void;
-  /** The merchant's customer for a guest email, if there is one. */
   findCustomerId: (merchantId: string, email: string) => string | null;
-  /** The customer that a checkout belongs to, if there is one. */
   customerIdOfCheckout: (
     merchantId: string,
     checkoutId: string,

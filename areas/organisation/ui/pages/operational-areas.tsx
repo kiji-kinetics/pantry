@@ -25,11 +25,6 @@ import {
   type ChoiceItem,
 } from "./agent-console-parts";
 
-/*
- * The operational areas section of Workspace settings: the areas of the
- * workspace and the responsibility scopes that each one holds.
- */
-
 const MESSAGES = defineMessages({
   en: {
     title: "Operational areas",
@@ -51,7 +46,6 @@ const MESSAGES = defineMessages({
     commerceLists: "Commerce Lists",
     savedViews: "Saved views",
     noScopes: "No scopes",
-    /** Between the scopes of one area. */
     scopeSeparator: ", ",
     archivedScope: (scope: string) => `${scope} (archived)`,
     scope: {
@@ -109,10 +103,6 @@ type AreasDrawer = "none" | "area" | "scope";
 const AREA_CREATE_FORM_KEY = "area-create";
 const SCOPE_PUBLISH_FORM_KEY = "responsibility-scope-publish";
 
-/**
- * The operational areas of the workspace, each with the responsibility
- * scopes that it holds. Workspace settings shows it to an owner or admin.
- */
 export function OperationalAreasSection(
   props: OperationalAreasProps,
 ): React.ReactNode {
@@ -419,7 +409,6 @@ function hasAuthorablePublishedResource(
   );
 }
 
-/** A published scope is its label; an archived one says so. */
 function responsibilityScopeText(
   messages: AreasMessages,
   record: AgentOperationsSnapshot["responsibilityScopes"][number],
@@ -458,7 +447,6 @@ function responsibilityScopeLabel(
   }
 }
 
-/** An area is one row: its name, its purpose and its scopes. */
 function renderArea(
   messages: AreasMessages,
   scopes: AgentOperationsSnapshot["responsibilityScopes"],

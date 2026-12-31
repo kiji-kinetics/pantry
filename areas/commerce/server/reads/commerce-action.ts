@@ -60,7 +60,6 @@ export const commerceActionRead = defineRead({
     settled: Type.Boolean(),
   }),
   run: async ({ env, scope, now }: ReadContext<Env>, { actionId }) => {
-    // A step of an operation has its line in the activity, not an action here.
     if (/^(?:dec|act)_/u.test(actionId))
       return {
         kind: "invalid",

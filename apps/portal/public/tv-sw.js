@@ -1,11 +1,5 @@
-// The shop screen's service worker (Plan 40B). It keeps the /tv page and
-// its hashed assets, so that a screen that restarts without a network still
-// opens the player, which then shows its saved copy of the board. It never
-// keeps a /v1 answer: the player keeps its own saved feed.
 const CACHE = "pantry-tv-v1";
 
-// The page and every asset that it names: the first load of the page runs
-// before this worker controls it, so the worker keeps them itself.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -36,8 +30,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/v1/")) return;
   if (request.mode === "navigate") {
-    // The page itself: the network first, so that a new release of the
-    // player arrives; the kept page when the network is down.
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -60,10 +52,6 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/fonts/") ||
     url.pathname === "/tv.webmanifest"
   ) {
-    // Hashed assets and the fonts of a board never change: the kept copy
-    // first. A server may answer with `Vary: Origin`, and a module script's
-    // request carries an Origin that the kept request lacks, so the lookup
-    // ignores Vary.
     event.respondWith(
       caches.match(request, { ignoreVary: true }).then(
         (kept) =>

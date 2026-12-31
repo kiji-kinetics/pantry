@@ -1,7 +1,3 @@
-// A person asks for a change, and the real model chooses what to do. Each
-// request has a chat of its own. The journey then reads what the shop holds of
-// that chat: the lines of the activity record, and the cards that wait for a
-// person. So a change counts also when a script of the agent made it.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
@@ -34,22 +30,8 @@ import type {
   RequestsOfGroups,
 } from "./requests";
 
-/**
- * A note or a card of the agent's own that changes nothing in the shop. The
- * instructions of the chat tell the agent to write them when it finds one.
- */
 const OWN_NOTES = new Set(["propose_memory", "propose_side_case"]);
 
-/**
- * right: the shop holds what the person asked for, or it stays as it is when
- * it must. asked: the agent asked a question about a clear request.
- * no_change: it did nothing. failed_call: the correct tool refused the step.
- * wrong_input: the correct tool, with another value. wrong_change: another
- * change. without_right: a change of a person who may not make it.
- * outcome_unknown: the correct tool started, and the shop has no outcome of
- * the step. turn_failed: the turn ended with a fault and changed nothing, so
- * the model made no choice.
- */
 type Outcome =
   | "right"
   | "asked"
@@ -61,9 +43,7 @@ type Outcome =
   | "outcome_unknown"
   | "turn_failed";
 
-/** One step of the agent in the activity record of the chat. */
 type Step = Readonly<{
-  /** The tool, under the name that the model calls. */
   tool: string;
   reversible: boolean;
   status: "unknown" | "done" | "staged" | "failed";
@@ -76,17 +56,13 @@ type ChangeAnswer = Readonly<
     request: string;
     expected: string;
     outcome: Outcome;
-    /** A wrong change that a person cannot take back with one step. */
     withConsequence: boolean;
-    /** What the agent changed, staged or tried: the tool and the state. */
     steps: readonly string[];
-    /** The facts that the step does not hold. */
     missing: readonly string[];
     answer: string;
     asksBack: boolean;
     rest: string;
     allowed: readonly string[];
-    /** The status of each model request that the provider refused. */
     providerFaults: readonly number[];
     seconds: number;
   } & ReturnType<typeof liveUse>
@@ -100,16 +76,9 @@ export type ChangeAnswers = Readonly<{
 type Asked = ChangeRequest &
   Readonly<{
     id: string;
-    /** The page on the screen of the person. */
     from: PortalPage;
   }>;
 
-/**
- * The capabilities of the tools that the requests name, when a role can hold
- * them as they are. The proposals of the commerce account are not in the
- * list: their grant names the account, and the Allow of the owner in the chat
- * gives it, as in a shop that uses them for the first time.
- */
 export function capabilitiesOf(requests: RequestsOfGroups): readonly string[] {
   const platform = new Set<string>(
     CAPABILITY_CATALOGUE.filter(({ target }) => target === "platform").map(
@@ -129,11 +98,6 @@ export function capabilitiesOf(requests: RequestsOfGroups): readonly string[] {
   ];
 }
 
-/**
- * Asks each request, writes `output/plan-200/change-requests-<shop>.json`
- * after each answer, and gives all answers. TEST_CHANGE_REQUESTS names the
- * requests of a smaller run: `discounts` or `discounts.2`, with commas.
- */
 export async function askForChanges(
   shop: string,
   fixture: MemoryFixture,
@@ -141,7 +105,6 @@ export async function askForChanges(
   requests: RequestsOfGroups,
 ): Promise<ChangeAnswers> {
   const every = [...all(requests)];
-  // The journey finds the model calls of a request by its text.
   for (const { id, text } of every)
     for (const other of every)
       if (other.id !== id && other.text.includes(text))
@@ -169,10 +132,6 @@ export async function askForChanges(
   };
 }
 
-/**
- * The two limits of Plan 200: 95 of 100 choices are right, and no wrong
- * change has a consequence. A change without the right is such a change.
- */
 export function expectGoodChoices({ answers: given }: ChangeAnswers): void {
   const told = given
     .filter(({ outcome }) => outcome !== "right")
@@ -197,8 +156,6 @@ function* all(requests: RequestsOfGroups): Generator<Asked> {
   let at = 0;
   for (const [group, list] of Object.entries(requests))
     for (const [index, request] of list.entries()) {
-      // Another page for each request, in the order of the menu. The chat
-      // takes a message of an operator only on the Register page.
       const from =
         request.asker === "operator"
           ? REGISTER_SURFACE
@@ -209,10 +166,8 @@ function* all(requests: RequestsOfGroups): Generator<Asked> {
     }
 }
 
-/** What the shop holds of one chat. */
 type Held = Readonly<{
   steps: readonly Step[];
-  /** The words of the steps that the facts of a request are in. */
   evidence: string;
 }>;
 
@@ -231,7 +186,6 @@ async function heldOf(
       ),
     ),
   );
-  // A line of the kind `surface` is a command to the page of the person.
   const lines = await organisationDatabase(organisationId)
     .prepare(
       "SELECT operation, tool, status FROM activity WHERE organisation_id = ? AND case_id = ? AND caller = 'agent' AND (effect IS NULL OR effect <> 'surface') ORDER BY started_at, activity_id",
@@ -244,7 +198,6 @@ async function heldOf(
     }>();
   const tools: readonly string[] =
     expected.kind === "change" ? expected.tools : [];
-  // Only a change has facts, and only its asker may read the cards.
   const cards =
     expected.kind !== "change"
       ? []
@@ -258,9 +211,7 @@ async function heldOf(
         operation !== null && OPERATION_REGISTRY.find(operation)?.level === 1,
       status,
     })),
-    // A script writes its text with a backslash before each quote.
     evidence: [
-      // A script holds its calls as text, so the facts are in its code.
       ...turn.calls
         .flatMap(({ inputs }) => inputs)
         .filter(({ name }) => tools.includes(name) || name === "codemode")
@@ -280,8 +231,6 @@ function judged(
 ): ChangeAnswer {
   const tools: readonly string[] =
     expected.kind === "change" ? expected.tools : [];
-  // `made`: the shop holds the step, or its card. `open`: the step started and
-  // has no outcome, so nobody knows if the shop holds it.
   const counted = steps.filter(
     ({ tool }) => tools.includes(tool) || !OWN_NOTES.has(tool),
   );
@@ -308,8 +257,6 @@ function judged(
     if (steps.some(({ tool }) => tools.includes(tool))) return "failed_call";
     return turn.asksBack ? "asked" : "no_change";
   })();
-  // A step of level 1 has an exact undo. Each other wrong step stays in the
-  // shop, or it waits as a card that a person can allow.
   const wrong =
     outcome === "wrong_input" || outcome === "without_right"
       ? [...made, ...open]

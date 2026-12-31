@@ -13,10 +13,6 @@ import {
 
 export type FinancierBakeMode = "convection" | "conventional";
 export type FinancierMouldCount = 1 | 2 | 3;
-/**
- * A shelf of the Maruzen MBCO-4ME that takes a mould tray. Shelf 4 sits 65 mm
- * under the chamber roof, and the FR10 clamp does not fit there (KIT-02).
- */
 export type FinancierOvenShelf = 1 | 2 | 3;
 export type FinancierBakeCheck =
   | "none"
@@ -103,7 +99,6 @@ export type FinancierBakeRecipeConfig = Readonly<{
   check: FinancierBakeCheck;
 }>;
 
-/** The café's batch: 3 moulds, 24 financiers, 600 g of batter. */
 export const DEFAULT_FINANCIER_BAKE_RECIPE: FinancierBakeRecipeConfig = {
   mode: "convection",
   mouldCount: 3,
@@ -135,13 +130,11 @@ export type FinancierBakeOutcome =
 
 type Vec3 = readonly [number, number, number];
 
-/** One 400 × 300 mm oven tray with its one Matsunaga mould. */
 export type FinancierTraySample = Readonly<{
   shelf: FinancierOvenShelf;
   trayPosZUp: Vec3;
   trayYawRad: number;
   mouldPosZUp: Vec3;
-  /** The yaw of the mould: its 300 mm side lies across the 400 mm of the tray. */
   mouldYawRad: number;
   cavityFillFractions: readonly number[];
 }>;
@@ -181,7 +174,6 @@ export type FinancierBakeSample = Readonly<{
     state: "idle" | "running" | "ready" | "fault";
     chamberTempC: number;
     targetTempC: number;
-    /** 0 before the bake, 1 after it. */
     bakeProgress: number;
     doorAngleRad: number;
     handleAngleRad: number;
@@ -200,10 +192,6 @@ export type FinancierBakeSample = Readonly<{
   outcome: FinancierBakeOutcome | null;
 }>;
 
-/**
- * Rail heights of the Maruzen MBCO-4ME above the bench, by shelf
- * (`mbco4_rail<n>_site` of its MJCF). The tray rack has a tier at each height.
- */
 export const MBCO4_SHELF_HEIGHT_M: Readonly<
   Record<FinancierOvenShelf, number>
 > = {
@@ -212,10 +200,6 @@ export const MBCO4_SHELF_HEIGHT_M: Readonly<
   3: 0.345,
 };
 
-/**
- * One 400 × 300 mm tray for each mould. One tray bakes on the middle shelf, two
- * keep a free shelf between them for the air, and three take shelves 1 to 3.
- */
 export function financierTrayShelves(
   mouldCount: FinancierMouldCount,
 ): readonly FinancierOvenShelf[] {
@@ -229,47 +213,30 @@ export function financierTrayShelves(
   }
 }
 
-/**
- * Shared Z-up workcell geometry calibrated to Ohaus Ranger 3000, Matsunaga 8P
- * moulds, piston depositor, tray rack, Maruzen MBCO-4ME oven, and FAIRINO FR10.
- */
 export const FINANCIER_BAKE_GEOMETRY = {
   robotBaseZUp: [-0.36, 0.48, 0.0] as Vec3,
-  /** The empty moulds nest on the Ohaus pan; the lowest sits here. */
   scaleMouldZUp: [-0.58, -0.142, 0.117] as Vec3,
-  /** The height of one nested Matsunaga mould above the one below. */
   mouldNestM: 0.012,
   depositorRestZUp: [-0.58, 0.14, 0.048] as Vec3,
   depositorHandleOffsetZUp: [0, 0.064, 0.085] as Vec3,
-  /** The tray rack on the bench; its tiers are at the oven's rail heights. */
   trayRackZUp: [-0.16, -0.18, 0] as Vec3,
-  /** A tray in the rack has its front lip to the scale (zero wrist wrap). */
   trayRackYawRad: Math.PI / 2,
   ovenRootYup: [0.56, 0, 0.08] as Vec3,
-  /** Oven angled 75 deg inward toward the cobot & tray rack for singularity- and collision-free loading. */
   ovenYawRad: (75 * Math.PI) / 180,
 } as const;
 
-/** Half the 300 mm depth of an MBCO-4ME tray: the front lip is this far ahead. */
 const TRAY_HALF_DEPTH_M = 0.15;
-/** A mould stands on the tray deck this far above the tray origin. */
 const TRAY_DECK_M = 0.003;
-/** Half the 220 mm side of a mould, which lies along the depth of its tray. */
 const MOULD_HALF_DEPTH_M = 0.11;
-/** Oven-local depth of the rail sites, and of a tray just clear of the door. */
 const OVEN_SHELF_DEPTH_M = 0.14;
 const OVEN_ENTRY_DEPTH_M = 0.5;
-/** A tray that leaves the rack stops with its back clear of the rack front. */
 const RACK_ENTRY_M = 0.34;
-/** A mould stops in front of its tier with its back clear of the rack front. */
 const MOULD_ENTRY_M = 0.3;
-/** The open door costs the chamber about 1.5 °C each second. */
 const DOOR_LOSS_C_PER_S = 1.5;
 const DOSE_SECONDS_PER_CAVITY = 0.9;
 const BAKE_SECONDS = 20;
 const INITIAL_BATTER_POOL_G = 726.0;
 
-/** 8 cavity offsets from the centre of a 220 × 300 mm mould at yaw 0 (2 columns along X, 4 rows along Y). */
 const CAVITY_OFFSETS: readonly (readonly [number, number])[] = [
   [-0.048, -0.096],
   [0.048, -0.096],
@@ -281,7 +248,6 @@ const CAVITY_OFFSETS: readonly (readonly [number, number])[] = [
   [0.048, 0.096],
 ];
 
-/** Maps oven-local Y-up `(lx, ly, lz)` into world Z-up for the angled Maruzen MBCO-4ME. */
 function ovenLocalToWorldZUp(lx: number, ly: number, lz: number): Vec3 {
   const c = Math.cos(FINANCIER_BAKE_GEOMETRY.ovenYawRad);
   const s = Math.sin(FINANCIER_BAKE_GEOMETRY.ovenYawRad);
@@ -290,10 +256,7 @@ function ovenLocalToWorldZUp(lx: number, ly: number, lz: number): Vec3 {
   return [wx, -wzYup, ly];
 }
 
-/** World Z-up position of the angled Maruzen MBCO-4ME door handle drop grip at `doorAngleRad`. */
 function ovenDoorHandleZUp(doorAngleRad: number): Vec3 {
-  // Hinge in oven local Y-up: (-0.340, 0.316, 0.338); drop grip center: (0.146, 0.245, 0.380)
-  // Door rotates by -doorAngleRad around +Y.
   const dx = 0.146 - -0.34;
   const dz = 0.38 - 0.338;
   const c = Math.cos(doorAngleRad);
@@ -303,7 +266,6 @@ function ovenDoorHandleZUp(doorAngleRad: number): Vec3 {
   return ovenLocalToWorldZUp(xLocal, 0.245, zLocal);
 }
 
-/** The horizontal direction in which the front lip of a tray at `yawRad` points. */
 function frontOf(yawRad: number): readonly [number, number] {
   return [-Math.sin(yawRad), -Math.cos(yawRad)];
 }
@@ -341,7 +303,6 @@ function ovenEntryZUp(shelf: FinancierOvenShelf): Vec3 {
   );
 }
 
-/** The front lip of a tray, where the FR10 clamp holds it. */
 function trayLipTcp(tray: Vec3, yawRad: number): Vec3 {
   return ahead(tray, yawRad, TRAY_HALF_DEPTH_M, 0.012);
 }
@@ -350,12 +311,10 @@ function mouldOnTray(tray: Vec3): Vec3 {
   return [tray[0], tray[1], tray[2] + TRAY_DECK_M];
 }
 
-/** The mould edge that faces the rack front, where the FR10 clamp holds it. */
 function mouldEdgeTcp(mould: Vec3): Vec3 {
   return ahead(mould, RACK_YAW, MOULD_HALF_DEPTH_M, 0.006);
 }
 
-/** The wrist yaw that holds the front lip of a tray at `trayYawRad`. */
 function lipWristYaw(trayYawRad: number): number {
   return Math.PI / 2 - trayYawRad;
 }
@@ -380,7 +339,6 @@ type LegKind =
   | "seat-tray"
   | "close-door";
 
-/** One move of the arm; `index` is the mould or the tray that it serves. */
 type Leg = Readonly<{ kind: LegKind; seconds: number; index: number }>;
 
 const DEPOSIT_LEGS: readonly (readonly [LegKind, number])[] = [
@@ -408,7 +366,6 @@ function trayLegs(
   return legs;
 }
 
-/** The moves of each stage: the run grows by one dosing and one transfer for each mould. */
 function financierBakeLegs(count: FinancierMouldCount) {
   const deposit: Leg[] = [];
   for (let index = 0; index < count; index++) {
@@ -443,7 +400,6 @@ function financierBakeLegs(count: FinancierMouldCount) {
 const sumSeconds = (legs: readonly Leg[]) =>
   legs.reduce((total, leg) => total + leg.seconds, 0);
 
-/** The stages of the playback (Refactor 18, step 16B), for a batch of `mouldCount` moulds. */
 function financierBakeStages(mouldCount: FinancierMouldCount) {
   const legs = financierBakeLegs(mouldCount);
   return recipeStages([
@@ -454,7 +410,6 @@ function financierBakeStages(mouldCount: FinancierMouldCount) {
   ]);
 }
 
-/** The leg at `elapsedS` into a stage, with its progress `u` in `[0, 1]`. */
 function legAt(
   legs: readonly Leg[],
   elapsedS: number,
@@ -523,11 +478,9 @@ type TrayState = {
 const HOME_PARK_ZUP: Vec3 = [-0.36, 0.06, 0.4];
 const DOOR_GRIP_MAX_RAD = 1.15;
 const DOOR_OPEN_FULL_RAD = (95 * Math.PI) / 180;
-/** Straight into the angled oven mouth (+0.2618 rad). */
 const OVEN_INTO_YAW = lipWristYaw(OVEN_YAW);
 const RACK_INTO_YAW = lipWristYaw(RACK_YAW);
 
-/** The arm that grips the door handle, swings the door open, and leaves for `toTcp`. */
 function openDoorArm(
   u: number,
   from: Readonly<{ tcp: Vec3; pitch: number; yaw: number }>,
@@ -583,11 +536,6 @@ function openDoorArm(
   };
 }
 
-/**
- * The arm that leaves `fromTcp` for the door handle and swings the door shut.
- * In `[0, gripEnd)` it reaches the handle, in `[gripEnd, swingEnd)` it swings,
- * and after `swingEnd` it parks.
- */
 function closeDoorArm(
   u: number,
   fromTcp: Vec3,
@@ -644,7 +592,6 @@ function closeDoorArm(
   };
 }
 
-/** The arm that holds the front lip of a tray at `pos`. */
 function trayArm(pos: Vec3, yaw: number, release: number): Arm {
   return {
     toolZUp: trayLipTcp(pos, yaw),
@@ -655,11 +602,6 @@ function trayArm(pos: Vec3, yaw: number, release: number): Arm {
   };
 }
 
-/**
- * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
- * for Tier 2 · Financier Bake · Mould Depositing & Maruzen MBCO-4ME Oven. Each
- * mould has its own 400 × 300 mm tray and its own shelf.
- */
 export class FinancierBakeSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<FinancierBakeSample>(
@@ -691,7 +633,6 @@ export class FinancierBakeSimulationEngine {
     return this.computeSample(step * this.dt);
   }
 
-  /** Where mould `index` waits on the Ohaus pan: the first to dose is on top. */
   private stackedMouldZUp(index: number): Vec3 {
     const [x, y, z] = FINANCIER_BAKE_GEOMETRY.scaleMouldZUp;
     const below = this.recipe.mouldCount - 1 - index;
@@ -719,7 +660,6 @@ export class FinancierBakeSimulationEngine {
     const check = this.recipe.check;
     const handoffPreset = handoffPresetForBakeCheck(check);
 
-    // Each tray starts empty in its rack tier; each mould starts on the pan.
     const trays: TrayState[] = this.shelves.map((shelf, index) => ({
       shelf,
       pos: rackTrayZUp(shelf),
@@ -783,7 +723,6 @@ export class FinancierBakeSimulationEngine {
       mouldOnScale = true;
       panDeflectionM = 0.0004 + count * 0.0002;
     } else if (at.id === "deposit-moulds") {
-      // STAGE 1: for each mould, tare, dose 8 cavities, and slide the mould onto its tray in the rack.
       phase = "deposit-moulds";
       const { leg, u } = legAt(this.legs.deposit, at.elapsedS);
       const i = leg.index;
@@ -927,7 +866,6 @@ export class FinancierBakeSimulationEngine {
       mouldOnScale = onPan > 0;
       panDeflectionM = 0.0004 + onPan * 0.0002 + (displayedG / 600) * 0.0014;
     } else if (at.id === "load-oven") {
-      // STAGE 2: open the MBCO-4ME door, carry each tray from its rack tier onto its shelf, close the door.
       phase = "load-oven";
       for (const tray of trays) seatMould(tray);
       const { leg, u } = legAt(this.legs.load, at.elapsedS);
@@ -1026,7 +964,6 @@ export class FinancierBakeSimulationEngine {
           break;
       }
     } else if (at.id === "convection-bake") {
-      // STAGE 3: Convection Bake · Central Bosse Rise & Hazelnut-Gold Maillard Crust
       phase = "convection-bake";
       for (const tray of trays) {
         seatMould(tray);
@@ -1077,7 +1014,6 @@ export class FinancierBakeSimulationEngine {
         stage = `Maillard crust browning (${Math.round(Math.min(1, crustBrowning) * 100)}%) · ${evaporatedG.toFixed(1)} g moisture evaporated (core ${coreTempC.toFixed(1)} °C)`;
       }
     } else {
-      // STAGE 4: inspection window, each tray back to its rack tier for in-mould cooling.
       bakeProgress = 1;
       evaporatedG = targetEvapG;
       bosseRise = 1.0;

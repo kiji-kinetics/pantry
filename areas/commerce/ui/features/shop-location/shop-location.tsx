@@ -38,7 +38,6 @@ import {
 import "./shop-location.css";
 
 const SAVE = "save";
-/** The count shows when the address comes near its limit. */
 const COUNT_FROM = SHOP_ADDRESS_MAX_CHARACTERS - 40;
 
 type LocationSave = Readonly<{
@@ -46,12 +45,6 @@ type LocationSave = Readonly<{
   location: ShopLocation | null;
 }>;
 
-/**
- * The location of the shop on the Hours & roster page (Plan 170 phase 4):
- * where a buyer picks an order up. Each member reads it. An admin changes it
- * in a drawer, apart from the hours and the roster that the page saves
- * together. Commerce owns the rule.
- */
 export function ShopLocationCard(
   props: Readonly<{ organisationId: string; canManage: boolean }>,
 ): React.ReactNode {
@@ -65,7 +58,6 @@ export function ShopLocationCard(
       [organisationId],
     ),
   );
-  // A workspace with no shop has no location.
   if (read.kind === "loading") return null;
   if (read.kind === "ready" && read.value === null) return null;
   return (
@@ -117,7 +109,6 @@ function SavedLocation(
   );
 }
 
-/** A plain link: Google gets the address only when the person selects it. */
 function CheckOnMap(
   props: Readonly<{ text: LocationText; location: ShopLocation }>,
 ): React.ReactNode {
@@ -128,7 +119,6 @@ function CheckOnMap(
   );
 }
 
-/** The button of the card, and the form that it opens. */
 function LocationEditor(
   props: Readonly<{
     organisationId: string;
@@ -139,8 +129,6 @@ function LocationEditor(
 ): React.ReactNode {
   const { organisationId, text, saved } = props;
   const [open, setOpen] = React.useState(false);
-  // The form keeps its text and the revision that it opened with, also after
-  // a refused save: a second save cannot undo another person's change.
   const [draft, setDraft] = React.useState<LocationDraft>(() => draftOf(saved));
   const [problem, setProblem] = React.useState<LocationProblem | null>(null);
   const [pinOpen, setPinOpen] = React.useState(false);
@@ -237,7 +225,6 @@ function LocationEditor(
   );
 }
 
-/** The location that another person saved, beside the text of this person. */
 function ChangedByAnother(
   props: Readonly<{
     text: LocationText;
@@ -282,15 +269,12 @@ function LocationDrawer(
     draft: LocationDraft;
     problem: LocationProblem | null;
     busy: boolean;
-    /** The part with the position is open. */
     pinOpen: boolean;
     setPinOpen: (open: boolean) => void;
     change: (part: Partial<LocationDraft>) => void;
     submit: () => void;
     close: () => void;
-    /** Null: the shop has no location to remove. */
     remove: (() => Promise<void>) | null;
-    /** Why the save did not happen, when no field is wrong. */
     children: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -298,7 +282,6 @@ function LocationDrawer(
   const formId = React.useId();
   const form = React.useRef<HTMLFormElement>(null);
   const checked = locationOf(draft);
-  // The person goes to the refused field, also when its part was closed.
   React.useEffect(() => {
     if (problem === null) return;
     form.current
@@ -411,7 +394,6 @@ function AddressField(
   );
 }
 
-/** Latitude or longitude. A pasted pair of numbers fills both fields. */
 function CoordinateField(
   props: Readonly<{
     name: "latitude" | "longitude";
@@ -432,7 +414,6 @@ function CoordinateField(
         id={fieldId}
         name={name}
         type="text"
-        // The number pad of a phone has no minus sign and no comma.
         inputMode="text"
         autoComplete="off"
         spellCheck={false}
@@ -446,7 +427,6 @@ function CoordinateField(
           change(pair);
         }}
         onBlur={() => {
-          // A pair that a person typed, or that a phone pasted as typed text.
           const other = name === "latitude" ? "longitude" : "latitude";
           const pair = splitPosition(draft[name]);
           if (pair !== null && draft[other].trim() === "") change(pair);
@@ -462,7 +442,6 @@ function CoordinateField(
   );
 }
 
-/** What is wrong with one field, in words, or null when it is right. */
 function fieldProblem(
   problem: LocationProblem | null,
   field: LocationProblem["field"],

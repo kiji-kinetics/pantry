@@ -27,12 +27,6 @@ import { turnOperationFlow } from "./operation-flow";
 import { showOperationCard, type StagedCardPlace } from "./operation-outcome";
 import { liveDeviceMember } from "./session-support";
 
-/**
- * The gate for a turn of an agent (FND-12): it resolves for whom the agent
- * acts, gives the exit check of the turn to the gate, and says the answer in
- * words for the agent. A turn of a workflow has no person, so its steps wait
- * for one.
- */
 export async function runOperationForEmbeddedHarness(
   registry: OperationRegistry<Env>,
   context: SessionToolContext,
@@ -82,13 +76,11 @@ export async function runOperationForEmbeddedHarness(
     answer.kind === "staged" && answer.state === "waiting"
       ? await showOperationCard(context, answer.decisionId, "waiting")
       : "portal";
-  // The card in the thread says "not known" until now.
   if (answer.kind === "done" && answer.recovered !== undefined)
     await showOperationCard(context, answer.recovered, "done");
   return toolValue(operation, answer, place);
 }
 
-/** For whom the turn acts. Null: a person who is no member now. */
 async function turnActor(
   context: SessionToolContext,
 ): Promise<OperationActor | null> {
@@ -135,7 +127,6 @@ function toolValue(
         activityId: answer.activityId,
         operation: operation.id,
         decisionId: answer.decisionId,
-        // Text that a person wrote stays on the card.
         facts: factsForAgent(answer.facts).map(({ label, before, after }) => ({
           label: label.en,
           before: english(before),
@@ -193,10 +184,6 @@ function toolValue(
   }
 }
 
-/**
- * For a step with a decide role: the person who asked has no button that runs
- * it, so the agent must not tell them to press one.
- */
 function whoDecides(
   operation: Operation<Env>,
   answer: Extract<GateAnswer, Readonly<{ kind: "staged" }>>,

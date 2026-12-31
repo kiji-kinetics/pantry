@@ -32,7 +32,6 @@ import {
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/** The audience of an effect that every member of the Organisation reads. */
 const EVERY_ROLE: readonly FlowAudience[] = [
   { kind: "organisation_role", role: "owner" },
   { kind: "organisation_role", role: "admin" },
@@ -40,7 +39,6 @@ const EVERY_ROLE: readonly FlowAudience[] = [
   { kind: "organisation_role", role: "viewer" },
 ];
 
-/** A sink that can never be a tool effect, so no capability rule meets it. */
 type SinkWithoutToolEffect =
   | Exclude<FlowSink, { kind: "native_chat" | "tool_effect" }>
   | Readonly<{
@@ -52,11 +50,6 @@ type SinkWithoutToolEffect =
       >;
     }>;
 
-/**
- * A sink check. A sink that can be a tool effect carries the organisation's
- * current capability rules, and every tool effect meets them whatever the
- * label holds. See `organisation-authz.ts`.
- */
 export type FlowSinkCheck =
   | Readonly<{
       readonly flowLabel: FlowLabel;
@@ -69,11 +62,6 @@ export type FlowSinkCheck =
       readonly organisationAuthz: null;
     }>;
 
-/**
- * Builds a sink check from the current policy of the organisation that the
- * effect's authority belongs to. It reads the policy only for a sink that can
- * be a tool effect.
- */
 export async function currentFlowSinkCheck(
   input: Readonly<{
     readonly db: OrganisationDatabase;
@@ -155,8 +143,6 @@ export function evaluateFlowLabelSink(input: FlowSinkCheck): FlowLabelDecision {
       reason: audienceNotPermittedReason(),
     };
   }
-  // A model call keeps its own reader rule. Each other sink is an exit, and
-  // meets the levels (Plan 27C).
   if (sink.kind === "typesafe_system_one") {
     if (
       !labelAllowsAudiences(input.flowLabel, audiences) ||
@@ -178,7 +164,6 @@ export function evaluateFlowLabelSink(input: FlowSinkCheck): FlowLabelDecision {
   );
   if (exit.kind !== "allow") return exit;
   if (sink.kind !== "tool_effect") return { kind: "allow" };
-  // The check type gives every tool effect the current rules.
   if (input.organisationAuthz === null)
     return {
       kind: "deny",
@@ -189,13 +174,6 @@ export function evaluateFlowLabelSink(input: FlowSinkCheck): FlowLabelDecision {
   return decideWriter(input.flowLabel, sink);
 }
 
-/**
- * The writer rule of a tool effect (Plan 89). A Session that read free text of
- * a person outside the Organisation may hold an instruction that no member
- * gave. So an effect with a consequence asks a person, who sees the action.
- * It runs after the reader rule and the Organisation's rules, so a block of
- * those wins.
- */
 function decideWriter(
   label: FlowLabel,
   sink: ToolEffectSink,
@@ -255,11 +233,6 @@ export async function decideFlowSink(
   }
 }
 
-/**
- * The digests of a delivery that a person approved after the exit check
- * stopped it. The receipt names the request, so that it can be traced to the
- * person's decision.
- */
 export async function approvedOutputDecision(
   binding: FlowBinding,
   requestId: string,
@@ -275,19 +248,6 @@ export async function approvedOutputDecision(
   };
 }
 
-/**
- * The level rule of an exit. Content that names the destination as a reader
- * goes there, so an answer may always return to its own conversation, mailbox
- * or WhatsApp line. Other private content goes nowhere. Other internal content
- * goes everywhere inside the Organisation, and needs approval to go outside.
- *
- * `audiences` names one reader in each of its ways: a person, their role and
- * the conversations that they open. An effect that every member reads has
- * many readers instead, so `sharedWithEveryMember` gives the conversations
- * that an owner or admin shared with it, and a private policy passes only
- * when one of those reads it or each role does. A record of the owner and
- * the admins thus stays out of a draft that an operator reads.
- */
 function decideExit(
   label: FlowLabel,
   audiences: readonly FlowAudience[],
@@ -354,24 +314,13 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,
   CAPABILITY_KEYS.kitchenPhysicsRun,
-  // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
-  // The books stay in the Organisation's own ledger (Plan 110); an admin or
-  // the owner confirms a staged expense on the Books page. Private content
-  // of the turn stays out of the books.
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.messageLinkRead,
-  // A person reads the proposed Slack message before it posts in the
-  // Organisation's own workspace.
   CAPABILITY_KEYS.slackMessagePropose,
   "commerce.action.propose",
 ]);
 
-/**
- * Whether the writer rule asks for this effect. A caller that let an effect
- * pass a reader block with a person's approval uses it, because that approval
- * did not show the action.
- */
 export function toolEffectAsksAfterOutsideText(
   label: FlowLabel,
   sink: ToolEffectSink,
@@ -383,55 +332,30 @@ export function toolEffectAsksAfterOutsideText(
   );
 }
 
-/**
- * The capabilities whose effect passes in a Session that read outside-written
- * text (Plan 89): a read, or a step that waits for a person's own review of
- * the exact content before anything changes. Each other capability asks, so a
- * new capability asks until a person adds it here.
- */
 const PASSES_AFTER_OUTSIDE_TEXT: ReadonlySet<string> = new Set([
-  // A person reads each email and each Slack message before it leaves.
   CAPABILITY_KEYS.emailReplyPropose,
   CAPABILITY_KEYS.emailOperationalPropose,
   CAPABILITY_KEYS.slackMessagePropose,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
-  // A person confirms a proposal on its card.
   "commerce.action.propose",
-  // Reads. A link read fetches only a link that the person's message holds.
   CAPABILITY_KEYS.messageLinkRead,
 ]);
 
-/**
- * A capability that sends to one verified recipient, as a person approved. A
- * person reads each email before it leaves, so a label bound to a recipient
- * is the only rule that it meets here.
- */
 const RECIPIENT_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.emailReplyPropose,
   CAPABILITY_KEYS.emailOperationalPropose,
   CAPABILITY_KEYS.whatsappSupportReplySend,
-  // The person who asked reads the reply on the card of its operation before
-  // it leaves (FND-12, `mail_reply.send`).
   CAPABILITY_KEYS.inboxMailReplySend,
 ]);
 
-/** A capability that shows its content outside the Organisation. */
 const OUTSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.whatsappSupportReplySend,
   CAPABILITY_KEYS.commerceCatalogPublish,
   CAPABILITY_KEYS.commerceCatalogUpdateDescription,
 ]);
 
-/**
- * A capability that writes to another company's service. The person who acts
- * does not read it there, so their role passes no internal content to it. A
- * person's own words and their conversation's words still go with the request.
- * Refactor 19 removed the two capabilities of this class: the Airtable write
- * and the custom connector write.
- */
 const OTHER_SERVICE_CAPABILITIES: ReadonlySet<string> = new Set([]);
 
-/** Whether an effect of the capability leaves the Organisation. */
 export function capabilityReachesOutside(capabilityId: string): boolean {
   return [
     RECIPIENT_CAPABILITIES,
@@ -440,7 +364,6 @@ export function capabilityReachesOutside(capabilityId: string): boolean {
   ].some((outside) => outside.has(capabilityId));
 }
 
-/** Content that the effect's own resource holds does not leave it. */
 function cameFromDestination(
   policy: CanonicalFlowPolicy,
   sink: ConversationDeliverySink | ToolEffectSink,
@@ -544,10 +467,6 @@ async function computeDecisionDigest(
   return digestCanonical({ effect, flowBindingDigest, sink, reason });
 }
 
-/**
- * Why a flow may not reach the conversation of a channel. The Connector, the
- * Session and the commerce delivery ask for this decision.
- */
 export type CaseConversationSinkRefusal = {
   readonly code:
     | "case_flow_authority_partition_changed"
@@ -556,11 +475,6 @@ export type CaseConversationSinkRefusal = {
     | `case_flow_sink_${Exclude<FlowDecision["kind"], "allow">}`;
 };
 
-/**
- * The refusals that a person can answer (Plan 27C). The level rule stopped
- * the output, so it waits for approval. Other refusals, such as a changed
- * authority, stay final.
- */
 export function sinkRefusalAsksPerson(code: string): boolean {
   return (
     code === "case_flow_sink_deny" ||

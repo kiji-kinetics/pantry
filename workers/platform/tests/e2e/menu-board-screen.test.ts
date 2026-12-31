@@ -72,16 +72,6 @@ it(
   menuBoardScreenJourney,
 );
 
-/**
- * Plan 40B phase 1, journey 1 ("Live board"). The owner publishes the café's
- * drinks menu. A member of staff makes a drinks board from the three-column
- * layout, changes it in the shared draft, and publishes it. A TV opens the
- * screen page, shows a code, and staff pair it with the board; a viewer may
- * not. The TV plays the board with live prices. Staff then count the taro
- * powder as gone: Commerce's event reaches Pantry, the TV gets a signal, its
- * next read shows Taro Milk Tea sold out, and the order page refuses it at
- * checkout. Last, staff remove the TV: its socket closes and its token stops.
- */
 async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`board-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`board-staff-${crypto.randomUUID()}`);
@@ -116,7 +106,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
       createdAt: new Date().toISOString(),
     }),
   );
-  // The one-minute run subscribes Pantry to the merchant's webhooks.
   await runScheduledCommerceOutboxReconciliation(env, Date.now());
   const stock = await required(admin.readStockSnapshot(merchantId));
   const productIds = DRINKS.map((title) => {
@@ -128,7 +117,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   });
   const base = `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}`;
 
-  // 1. The owner puts three drinks in a "Drinks" section and publishes them.
   const menuSocket = await openSocket(
     `${base}/collaboration/menu-draft/socket`,
     owner.session,
@@ -181,8 +169,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   );
   expect(menuPublished.status, JSON.stringify(menuPublished.body)).toBe(200);
 
-  // 1b. The owner names the shop, so its QR order page has its own address.
-  //     Staff may not rename the shop, and a reserved name is refused.
   const staffName = await send(
     `${base}/commerce/shop-name`,
     staff.session,
@@ -213,8 +199,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     shopUrl: "https://menu.test/nuki-board/",
   });
 
-  // 2. Staff make a drinks board from the three-column layout. A viewer may
-  //    see the boards but not make one.
   const viewerBoard = await createBoard(base, viewer.session, {
     title: "Drinks",
     layout: "three_columns",
@@ -229,8 +213,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   expect(created.status, JSON.stringify(created.body)).toBe(200);
   const boardId = boardIdOf(created.body);
 
-  // 3. In the shared draft, staff drop the empty "Menu" section, move the
-  //    drinks to the first column, and feature the taro milk tea.
   const boardSocket = await openSocket(
     `${base}/menu-boards/${boardId}/socket`,
     staff.session,
@@ -298,8 +280,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     await closeSocket(boardSocket);
   }
 
-  // 4. Staff publish the revision they saw. The same click again answers the
-  //    same release; a click on an older view is refused.
   const release = await operate({ organisationId }, staff, "menu_board.publish", {
     boardId,
     documentRevision: boardRevision,
@@ -321,10 +301,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   expect(stale.status).toBe(409);
   expect(stale.body).toMatchObject({ error: "menu_board_changed" });
 
-  // 5. A TV opens the screen page and shows its code. A viewer cannot pair
-  //    it; staff pair it with the drinks board, and the code cannot pair a
-  //    second screen. Only the TV's own secret collects the token, one
-  //    time: after the TV took it, Pantry's database no longer holds it.
   const started = await exports.default.fetch(
     `${PUBLIC_ORIGIN}/v1/screens/pairings`,
     { method: "POST" },
@@ -383,9 +359,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     .first<{ count: number }>();
   expect(keptTokens?.count, "pairing rows that keep the token").toBe(0);
 
-  //    One client cannot hold the codes of every shop: an address holds at
-  //    most 50 open codes, the hosts of one IPv6 /64 count as one address,
-  //    and another address still gets a code.
   for (let index = 0; index < 50; index += 1) {
     const host =
       index % 2 === 0 ? "2001:db8:40b:1::7" : "2001:db8:40b:1:ffff::9";
@@ -397,8 +370,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   const otherAddress = await askPairing("203.0.113.7");
   expect(otherAddress.status).toBe(201);
 
-  // 6. The TV plays the board: the drinks in the first column with the
-  //    shop's prices, the taro milk tea featured, and the order page's link.
   const playing = await screenFeed(token);
   expect(playing.status).toBe(200);
   const first = requireFeed(playing.feed);
@@ -422,16 +393,12 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
       itemIds: DRINKS.map(itemId),
     },
   ]);
-  // The board's QR code opens the shop's order page under its new name.
   expect(first.facts?.orderUrl).toBe("https://menu.test/nuki-board/");
   expect(availability(first, "Taro Milk Tea")).toEqual({
     availability: "available",
     price: { amountMinor: 700, currency: "JPY" },
   });
 
-  // 7. The TV keeps its signal socket open; the Screens list shows it live.
-  //    While the socket is open, the TV's reads of its feed write nothing:
-  //    an idle TV reads every minute all day.
   const screenSocket = await openScreenSocket(token);
   await expectPong(screenSocket);
   const listed = await screenList(base, owner.session);
@@ -455,8 +422,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     }),
   ]);
 
-  // 8. Staff count the taro powder as gone. The TV gets a signal from
-  //    Commerce's event alone, and its next read shows the drink sold out.
   const signalled = nextSignal(screenSocket);
   const countedAt = Date.now();
   await countToZero(organisationId, merchantId, staff.session, admin);
@@ -479,14 +444,10 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     availability: "available",
   });
 
-  // 9. The order page refuses the drink in its cart, and still takes a
-  //    drink that needs no taro.
   const refusal = await cartRefusal(merchantId, itemId("Taro Milk Tea"));
   expect(refusal).toMatchObject({ error: { field: "cart.lines.menu" } });
   expect(await cartRefusal(merchantId, itemId("Ginger Milk Tea"))).toBeNull();
 
-  //    The TV goes off: its socket ends after its last ping, and the
-  //    Screens list says that it is offline since that ping.
   const lastPingAt = Date.now();
   await expectPong(screenSocket);
   await closeSocket(screenSocket);
@@ -500,8 +461,6 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     (await screenList(base, owner.session))?.[0]?.lastSeenAt ?? 0;
   expect(offlineSince).toBeGreaterThanOrEqual(lastPingAt);
 
-  // 10. Staff remove the TV: its socket closes as removed, and its token
-  //     stops, so the player goes back to pairing.
   const screenId = listed?.[0]?.screenId ?? "";
   const reopened = await openScreenSocket(token);
   await expectPong(reopened);
@@ -689,7 +648,6 @@ function availability(feed: MenuScreenFeed, title: string) {
     : { availability: entry.availability, price: entry.price };
 }
 
-/** Staff count each lot of the café's taro powder as empty. */
 async function countToZero(
   organisationId: string,
   merchantId: string,
@@ -736,11 +694,6 @@ async function countToZero(
   throw new Error("The taro powder count did not finish");
 }
 
-/**
- * The order page's cart for one menu entry: the refusal that Commerce
- * answers, or null when it takes the line. The journey stops at the cart, so
- * that it leaves no quoted checkout that holds stock.
- */
 async function cartRefusal(
   merchantId: string,
   menuEntryId: string,

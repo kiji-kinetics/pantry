@@ -35,14 +35,7 @@ import { readShopLocation, setShopLocation } from "../../shop-location.ts";
 import { readPickupAhead, setPickupAhead } from "../../pickup-ahead.ts";
 import { PromotionFamily } from "./promotions.ts";
 
-/**
- * Plugins and webhook subscriptions.
- */
 export abstract class IntegrationFamily extends PromotionFamily {
-  /**
-   * Closes a merchant whose Organisation ended: its credentials, webhook
-   * subscriptions and provider links end (Refactor 15, refactor 11).
-   */
   closeMerchant(
     merchantId: string,
     access: ApiAccess,
@@ -74,7 +67,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return this.plugins.configurePlugin(rawCommand);
   }
 
-  /** The paused plugin that owns a route, so that the route answers 404. */
   inactivePluginOfRoute(
     merchantId: string,
     routeKind: string,
@@ -88,7 +80,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return this.webhooks.createSubscription(rawCommand);
   }
 
-  /** Restarts a failing subscription, or deletes a subscription. */
   changeWebhookSubscription(rawCommand: unknown): CommerceMutationResultV1 {
     return this.webhooks.changeSubscription(rawCommand);
   }
@@ -105,7 +96,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return this.webhooks.listSubscriptions(merchantId);
   }
 
-  /** The order-ahead policy of a pickup storefront (Plan 104). */
   readPickupAhead(
     merchantId: string,
     storefrontId: string,
@@ -127,7 +117,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     );
   }
 
-  /** The delivery schedule of a shipping storefront (Plan 190). */
   readDeliverySchedule(
     merchantId: string,
     storefrontId: string,
@@ -149,7 +138,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     );
   }
 
-  /** The location of the shop, where a buyer picks an order up (Plan 170). */
   readShopLocation(merchantId: string): CommerceShopLocationV1 {
     return readShopLocation(this.database, merchantId);
   }
@@ -161,7 +149,6 @@ export abstract class IntegrationFamily extends PromotionFamily {
     return setShopLocation(this.database, merchantId, input, this.now());
   }
 
-  /** Posts due webhook deliveries; run after commands and from the alarm. */
   dispatchWebhooks(
     sender: WebhookSender,
   ): ReturnType<WebhookAuthority["dispatch"]> {

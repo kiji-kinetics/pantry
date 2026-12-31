@@ -1,5 +1,3 @@
-/* Settings → Vault (Plan 79): one quiet list, the item in a side drawer. */
-
 .vault-page {
   display: grid;
   gap: var(--pantry-space-3);
@@ -54,7 +52,6 @@
   gap: 8px;
 }
 
-/* Two links that look like buttons. Each button is the shared Button. */
 :is(.vault-page, .vault-drawer, .vault-integration)
   a:is(.vault-primary, .vault-secondary) {
   display: inline-flex;
@@ -76,7 +73,6 @@
   background: var(--pantry-primary-hover);
 }
 
-/* An open question takes the full row, under the other buttons. */
 .vault-actions > .pantry-confirm {
   flex-basis: 100%;
 }
@@ -117,7 +113,6 @@
   border-block-start: 1px solid var(--border);
 }
 
-/* The list clips its rows, so the focus ring stays inside the row. */
 .vault-page .vault-row:focus-visible {
   outline-offset: -2px;
 }
@@ -176,10 +171,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Drawer ---------- */
-
-/* The drawer frame is the shared SideDrawer (ui/side-drawer.css). */
-
 .vault-details {
   display: grid;
   gap: 14px;
@@ -215,7 +206,6 @@
   list-style: none;
 }
 
-/* A plain note, not a box. */
 .vault-secret-note {
   margin: 0;
   color: var(--ink-2);
@@ -227,8 +217,6 @@
   color: var(--danger-text);
   font-size: 14px;
 }
-
-/* ---------- Forms ---------- */
 
 .vault-form-fields {
   display: grid;
@@ -311,7 +299,6 @@
   cursor: pointer;
 }
 
-/* The label is the target, so the box takes no field height of its own. */
 .vault-check input {
   min-block-size: 0;
   block-size: 16px;
@@ -379,7 +366,6 @@
   }
 }
 
-/* A link that leaves the Vault looks like the quiet pill it stands beside. */
 :is(.vault-drawer, .vault-integration) a.vault-secondary {
   border-radius: 9999px;
   color: var(--ink);
@@ -392,8 +378,6 @@
 :is(.vault-drawer, .vault-integration) a.vault-secondary:hover {
   background: var(--surface);
 }
-
-/* ---------- Store ---------- */
 
 .vault-store-line {
   display: flex;
@@ -482,8 +466,6 @@
   color: var(--ink-3);
 }
 
-/* ---------- 1Password card on Integrations ---------- */
-
 .vault-integration {
   display: grid;
   gap: var(--pantry-space-3);
@@ -539,7 +521,6 @@
   background: var(--ground);
 }
 
-/* A failure takes the row above the buttons. */
 .vault-form-footer > .vault-failure {
   flex-basis: 100%;
 }

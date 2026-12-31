@@ -1,6 +1,3 @@
-// Paths and decoders of the admin client that need nothing of the client
-// class. They live here so that admin-client.ts stays under the file size
-// limit.
 import {
   parseCommerceAppInstallationV1Record,
   parseCommerceMerchantClosureV1Record,
@@ -37,7 +34,6 @@ export function parseMigrationInventory(
   return decodeRecord(parseMigrationInventoryRecord, value);
 }
 
-/** The path of a record that a merchant has one of. */
 function merchantRecordPath(merchantId: string, record: string): string {
   return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/${record}`;
 }

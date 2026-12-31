@@ -27,11 +27,6 @@ type CafeMenuValidity = Extract<
   { kind: "ready" }
 >["menu"]["validity"];
 
-/**
- * The café menu of a demo shop, published so that a buyer can order from it.
- * `validity` gives the menu serving hours; without it the menu serves all day.
- */
-/** The browser of a buyer: a client of the shop's public pages. */
 export function guestBuyer(): CommerceStorefrontClient {
   return new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
@@ -39,7 +34,6 @@ export function guestBuyer(): CommerceStorefrontClient {
   });
 }
 
-/** The two items of the journeys' café menu, by product title. */
 const CAFE_MENU_ITEMS = [
   { id: "item_taro", title: "Taro Milk Tea" },
   { id: "item_cookie", title: "Taro Cookie" },
@@ -99,7 +93,6 @@ export async function publishCafeMenu(
     throw new Error(`Menu refused: ${JSON.stringify(published)}`);
 }
 
-/** One paid pickup order of a guest buyer, as the QR order page places it. */
 export async function placeCafeOrder(
   merchantId: string,
   menuEntryIds: readonly string[] = ["item_taro", "item_cookie"],
@@ -129,12 +122,6 @@ type PickupOrderLine =
     }>
   | Readonly<{ kind: "catalog"; variantId: string; quantity: number }>;
 
-/**
- * One paid pickup order of a guest buyer through a storefront's buyer API,
- * from the cart to the reconciled payment. Its checkout holds the stock.
- * `key` names the order's idempotency keys, and `pickupAt` is a time that the
- * buyer chose.
- */
 export async function placePickupOrder(
   merchantId: string,
   storefrontId: string,
@@ -144,7 +131,6 @@ export async function placePickupOrder(
     email: string;
     pickupAt?: string;
     discountCodes?: readonly string[];
-    /** A gift with a card message and a noshi (Plan 190 phase 2). */
     orderDetails?: OrderDetails;
   }>,
 ) {
@@ -171,7 +157,6 @@ export async function placePickupOrder(
   return payCheckout(visit, checkout);
 }
 
-/** One paid order of a guest buyer that ships inside Japan, for a chosen date. */
 export async function placeParcelOrder(
   merchantId: string,
   storefrontId: string,
@@ -228,10 +213,6 @@ export async function placeParcelOrder(
   return payCheckout(visit, checkout);
 }
 
-/**
- * The owner publishes a checkout design that offers `gift` and makes it the
- * live design of the storefront, as the Checkout tab does after its approval.
- */
 export async function offerGift(
   merchantId: string,
   storefrontId: string,
@@ -286,7 +267,6 @@ export async function offerGift(
   );
 }
 
-/** A guest buyer's session with a filled cart. */
 async function startVisit(
   merchantId: string,
   storefrontId: string,
@@ -314,7 +294,6 @@ async function startVisit(
   return { buyer, token, cart, merchantId, storefrontId, key };
 }
 
-/** The buyer pays the quote, and the order is placed. */
 async function payCheckout(
   visit: Awaited<ReturnType<typeof startVisit>>,
   checkout: Readonly<{
@@ -359,7 +338,6 @@ async function payCheckout(
   return placed;
 }
 
-/** A guest buyer's card payment that the provider declines: no order is placed. */
 export async function declineCafeOrder(
   merchantId: string,
   key = "declined",
@@ -434,7 +412,6 @@ export async function declineCafeOrder(
   return payment.paymentAttemptId;
 }
 
-/** Runs a named seed of the Commerce fixture Worker for one shop. */
 export async function commerceScenario(
   merchantId: string,
   name: string,
@@ -464,7 +441,6 @@ export async function required<T>(
   return answered.value;
 }
 
-/** Staff take every pickup of one order from the queue to the hand-over. */
 export async function handOverOrder(
   owner: Member,
   organisationPath: string,
@@ -516,7 +492,6 @@ async function orderQueue(
   return entries;
 }
 
-/** One step of an order, as the order queue page sends it (FND-12). */
 function advanceOrder(
   owner: Member,
   organisationPath: string,

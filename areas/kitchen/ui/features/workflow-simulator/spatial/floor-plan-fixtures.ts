@@ -137,9 +137,7 @@ function withFixtureAssets(
     .then((templates) => {
       if (!isAncestorDisposed(target)) apply(templates);
     })
-    .catch(() => {
-      /* Keep procedural fallback in headless environments without GLB URL resolution. */
-    });
+    .catch(() => {});
 }
 
 function addRegister(target: THREE.Group, templates: FixtureAssetTemplates) {
@@ -156,9 +154,7 @@ if (typeof fetch === "function") {
   void ensureFixtureAssetsLoaded().catch(() => {});
 }
 
-function noopRaycast(): void {
-  /* Contact shadow pads are visual grounding only and never intercept pointer rays. */
-}
+function noopRaycast(): void {}
 
 export function buildContactShadowPad(
   width: number,
@@ -272,7 +268,6 @@ export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
     if (double) addPrepSink(group, templates, 0);
     else {
       const basin = cloneOwnedFixtureSubtree(templates.hmhs);
-      // Keep the restroom model unchanged. Fit only the proposed kitchen basin.
       const bounds = new THREE.Box3().setFromObject(basin, true);
       const size = bounds.getSize(new THREE.Vector3());
       const centre = bounds.getCenter(new THREE.Vector3());
@@ -315,7 +310,6 @@ async function mountIceMaker(
     placeholder.geometry.dispose();
     group.add(machine);
   } catch {
-    // Retain the closed cabinet if the model is unavailable.
     iceMakerTemplate = null;
   }
 }
@@ -329,7 +323,6 @@ export function buildPlumbingFixtures(
   bindIceDoor: (pivot: THREE.Object3D) => void,
 ) {
   const root = new THREE.Group();
-  // 7. Upgraded plumbing fixtures (commercial sink counter & Japanese washroom)
   const brushedSteelPbr = textures.createPbr(
     "metal:brushed-steel",
     1.5,
@@ -378,8 +371,6 @@ export function buildPlumbingFixtures(
         const group = new THREE.Group();
         group.name = `fixture:${fix.id}`;
         group.position.set(cx, 0, cz);
-        // The unscaled IM-25P sits on the tile. A stainless cap brings the
-        // work surface level with the adjacent bench, clear of the bin door.
         const cabinetTop = 0.775;
         const cover = new THREE.Mesh(
           new RoundedBoxGeometry(w, fix.height - cabinetTop, d, 2, 0.005),
@@ -405,7 +396,6 @@ export function buildPlumbingFixtures(
           group.rotation.y = fix.facing === "west" ? -Math.PI / 2 : Math.PI / 2;
         const fallback = new THREE.Group();
         group.add(fallback);
-        // Recessed dark stainless toe-kick plinth
         const toeKick = new THREE.Mesh(
           new THREE.BoxGeometry(w - 0.04, 0.09, d - 0.05),
           plinthMat,
@@ -413,7 +403,6 @@ export function buildPlumbingFixtures(
         toeKick.position.set(0, 0.045, -0.01);
         fallback.add(toeKick);
 
-        // Main stainless cabinet body above toe-kick
         const bodyH = Math.max(0.2, fix.height - 0.12);
         const body = new THREE.Mesh(
           new RoundedBoxGeometry(w, bodyH, d - 0.02, 3, 0.01),
@@ -424,7 +413,6 @@ export function buildPlumbingFixtures(
         body.receiveShadow = true;
         fallback.add(body);
 
-        // Overhanging marine-edge stainless countertop deck
         const deck = new THREE.Mesh(
           new RoundedBoxGeometry(w + 0.016, 0.036, d + 0.016, 3, 0.008),
           steelMat,
@@ -434,7 +422,6 @@ export function buildPlumbingFixtures(
         deck.receiveShadow = true;
         fallback.add(deck);
 
-        // Sliding cabinet door panels + vertical brass/steel pulls on front face
         for (const xSign of [-0.24, 0.24]) {
           const doorPanel = new THREE.Mesh(
             new RoundedBoxGeometry(w * 0.44, bodyH - 0.06, 0.012, 2, 0.003),
@@ -457,7 +444,6 @@ export function buildPlumbingFixtures(
           fallback.add(doorPanel, pull);
         }
 
-        // Backsplash + wall utensil bar
         const splash = new THREE.Mesh(
           new RoundedBoxGeometry(w + 0.01, 0.16, 0.028, 3, 0.006),
           steelMat,
@@ -471,7 +457,6 @@ export function buildPlumbingFixtures(
         utensilRail.position.set(0, fix.height + 0.12, -d * 0.5 + 0.042);
         fallback.add(splash, utensilRail);
 
-        // Twin commercial sink basins with beveled rim + center stainless strainer
         const basinW = Math.min(w * 0.36, 0.48);
         const basinD = d * 0.64;
         for (const xSign of [-0.22, 0.18]) {
@@ -499,7 +484,6 @@ export function buildPlumbingFixtures(
           fallback.add(rim, basin, strainer);
         }
 
-        // Gooseneck pre-rinse faucet column, arch, sprayer head & wrist levers
         const faucetStem = new THREE.Mesh(
           new THREE.CylinderGeometry(0.014, 0.018, 0.28, 14),
           steelMat,
@@ -537,7 +521,6 @@ export function buildPlumbingFixtures(
           fallback.add(lever);
         }
 
-        // Slotted stainless floor drain grate in front of sink
         const drainW = Math.min(w * 0.62, 0.82);
         const drain = new THREE.Mesh(
           new THREE.BoxGeometry(drainW, 0.006, 0.16),
@@ -546,7 +529,6 @@ export function buildPlumbingFixtures(
         drain.position.set(0, 0.004, d * 0.5 + 0.18);
         fallback.add(drain);
 
-        // Warm 65 °C wash water surface in left basin + stacked Matsunaga 8P moulds on right drainboard
         const washWater = new THREE.Mesh(
           new THREE.BoxGeometry(basinW * 0.92, 0.006, basinD * 0.92),
           new THREE.MeshPhysicalMaterial({
@@ -617,7 +599,6 @@ export function buildPlumbingFixtures(
                 : 0;
 
         const tankH = fix.height * 0.82;
-        // Low-profile Japanese washlet tank shroud & contoured ceramic bowl
         const tank = new THREE.Mesh(
           new THREE.BoxGeometry(0.36, tankH, 0.17),
           ceramicMat,
@@ -642,7 +623,6 @@ export function buildPlumbingFixtures(
         lid.scale.set(0.95, 1, 1.18);
         lid.position.set(0, 0.415, 0.06);
 
-        // Integrated Japanese tank-top ceramic handwash basin & chrome spout
         const miniSink = new THREE.Mesh(
           new THREE.CylinderGeometry(0.11, 0.088, 0.036, 20),
           ceramicMat,
@@ -786,7 +766,6 @@ export function buildOverheadLightingAndHood(
         pointLight.name = `overhead-point-light:${i}`;
         pointLight.position.set(0, -0.05, 0);
         if (spec.id === "nihonbashi-duke-scala") {
-          // Reuse the track lights for the oven and high window fills.
           pointLight.color.setHex(0xffdfb7);
           pointLight.intensity = 0.94;
           pointLight.decay = 1.35;
@@ -829,7 +808,6 @@ export function buildOverheadLightingAndHood(
       default:
         assertNever(lightingStyle);
     }
-    // Keep the prep light but remove the pendant in the bridge path.
     if (showGantry && i === 0) {
       for (const child of lamp.children)
         child.visible = child instanceof THREE.Light;
@@ -837,7 +815,6 @@ export function buildOverheadLightingAndHood(
     group.add(lamp);
   }
 
-  // Commercial stainless exhaust canopy hood with spiral duct & grease baffles
   const hood = new THREE.Group();
   hood.name = "canopy-exhaust-hood";
   if (spec.id === "mukojima-fujii-102") hood.scale.z = 0.8;
@@ -850,7 +827,6 @@ export function buildOverheadLightingAndHood(
     return { root: group, hood };
   }
 
-  // Lower perimeter skirt + upper chamfered plenum box
   const lowerSkirt = new THREE.Mesh(
     new THREE.BoxGeometry(1.6, 0.13, 1.06),
     steelMat,
@@ -866,7 +842,6 @@ export function buildOverheadLightingAndHood(
   upperPlenum.castShadow = true;
   upperPlenum.receiveShadow = true;
 
-  // Angled commercial grease baffle filter bank along the rear underside
   const baffleFilter = new THREE.Mesh(
     new THREE.BoxGeometry(1.38, 0.032, 0.36),
     baffleMat,
@@ -874,7 +849,6 @@ export function buildOverheadLightingAndHood(
   baffleFilter.position.set(0, -0.05, -0.2);
   baffleFilter.rotation.x = 0.38;
 
-  // Warm under-hood task light strip illuminating the oven deck
   const hoodLight = new THREE.Mesh(
     new THREE.BoxGeometry(1.16, 0.016, 0.06),
     bulbMat,
@@ -885,7 +859,6 @@ export function buildOverheadLightingAndHood(
   hoodTaskLight.position.set(0, -0.14, 0.24);
   hood.add(hoodTaskLight);
 
-  // Round galvanized spiral exhaust duct riser + flanged clamp rings
   const spiralDuct = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.19, 0.46, 20),
     steelMat,
@@ -901,7 +874,6 @@ export function buildOverheadLightingAndHood(
     hood.add(collarRing);
   }
 
-  // Four threaded ceiling suspension rods at the canopy corners
   for (const rx of [-0.64, 0.64]) {
     for (const rz of [-0.38, 0.38]) {
       const rod = new THREE.Mesh(
@@ -951,7 +923,6 @@ export function buildCustomerBenchMesh(
     roughness: 0.55,
   });
 
-  // Slatted timber base deck (1.12 x 0.42 m) with brass end-caps
   const deck = new THREE.Mesh(
     new RoundedBoxGeometry(1.12, 0.042, 0.42, 3, 0.008),
     woodMat,
@@ -966,7 +937,6 @@ export function buildCustomerBenchMesh(
   deckTrim.position.y = 0.365;
   group.add(deck, deckTrim);
 
-  // Upholstered cognac leather seat cushion with channel-tufted seams
   const cushion = new THREE.Mesh(
     new RoundedBoxGeometry(1.06, 0.072, 0.38, 4, 0.02),
     leatherMat,
@@ -984,7 +954,6 @@ export function buildCustomerBenchMesh(
     group.add(channelSeam);
   }
 
-  // Timber backrest + upholstered cylindrical leather lumbar bolster on brass stanchions
   const backrest = new THREE.Mesh(
     new RoundedBoxGeometry(1.06, 0.18, 0.045, 3, 0.008),
     woodMat,
@@ -1007,7 +976,6 @@ export function buildCustomerBenchMesh(
     group.add(post);
   }
 
-  // Four tapered legs with brass sabots and lower stretcher rail
   for (const lx of [-0.48, 0.48]) {
     for (const lz of [-0.16, 0.16]) {
       const leg = new THREE.Mesh(
@@ -1084,7 +1052,6 @@ export function buildPastryVitrineMesh(
     roughness: 0.2,
   });
 
-  // Fluted wood cabinet base (1.12 x 0.76 x 0.50 m)
   const base = new THREE.Mesh(
     new RoundedBoxGeometry(1.12, 0.76, 0.5, 3, 0.012),
     woodMat,
@@ -1094,7 +1061,6 @@ export function buildPastryVitrineMesh(
   base.receiveShadow = true;
   group.add(base);
 
-  // Brass plinth trim + upper reveal collar
   const plinth = new THREE.Mesh(
     new RoundedBoxGeometry(1.135, 0.065, 0.515, 2, 0.005),
     brassMat,
@@ -1107,7 +1073,6 @@ export function buildPastryVitrineMesh(
   collar.position.y = 0.752;
   group.add(plinth, collar);
 
-  // Honed Calacatta marble countertop slab
   const counterTop = new THREE.Mesh(
     new RoundedBoxGeometry(1.16, 0.038, 0.54, 3, 0.007),
     marbleMat,
@@ -1115,7 +1080,6 @@ export function buildPastryVitrineMesh(
   counterTop.position.y = 0.779;
   group.add(counterTop);
 
-  // Glass pastry vitrine hood (0.42 m tall) with slim brass corner posts & LED bar
   const glassHood = new THREE.Mesh(
     new THREE.BoxGeometry(1.08, 0.42, 0.45),
     glassMat,
@@ -1134,7 +1098,6 @@ export function buildPastryVitrineMesh(
     }
   }
 
-  // Brass vitrine top frame, interior LED light bar & middle marble display shelf
   const topFrame = new THREE.Mesh(
     new THREE.BoxGeometry(1.11, 0.022, 0.47),
     brassMat,
@@ -1161,7 +1124,6 @@ export function buildPastryVitrineMesh(
     buildContactShadowPad(1.2, 0.58, 0.28),
   );
 
-  // Display trays of golden financiers on the lower marble deck (3 trays × 8 = 24 capacity)
   let looseIdx = 0;
   for (const tx of [-0.34, 0.0, 0.34] as const) {
     const tray = new THREE.Mesh(
@@ -1186,7 +1148,6 @@ export function buildPastryVitrineMesh(
     }
   }
 
-  // Ribbon-tied pâtisserie ballotin gift boxes on the upper shelf (4 × 2 = 8 capacity)
   let boxIdx = 0;
   for (const bz of [-0.075, 0.075]) {
     for (const bx of [-0.36, -0.12, 0.12, 0.36]) {
@@ -1269,7 +1230,6 @@ function mountBotanicalPlanterModel(
   if (saucerMesh instanceof THREE.Mesh)
     replaceMeshMaterial(saucerMesh, brassMat);
 
-  // Apply a subtle organic bone posture on the rigged botanical armature
   const leanX = Math.sin(swaySeed * 1.7) * 0.035;
   const leanZ = Math.cos(swaySeed * 2.3) * 0.035;
   const swayQuat = new THREE.Quaternion().setFromEuler(
@@ -1346,7 +1306,6 @@ export function buildFloorPlanStairs(
     const totalRise = Math.min(stair.riseHeight, maxRiseHeight);
     const stepH = totalRise / totalSteps;
 
-    // 1. Lower straight flight (4 steps ascending westward from x1 -> turnSplitX)
     const lowerCount = 4;
     const lowerSpanX = stair.x1 - stair.turnSplitX;
     const lowerRun = lowerSpanX / lowerCount;
@@ -1379,7 +1338,6 @@ export function buildFloorPlanStairs(
       group.add(riser, tread, nosing);
     }
 
-    // 2. Quarter-turn corner winder steps (3 stepped tiers turning north)
     const winderW = stair.turnSplitX - stair.x0;
     const winderD = stair.z1 - stair.lowerTopZ;
     for (let wIdx = 0; wIdx < 3; wIdx += 1) {
@@ -1417,7 +1375,6 @@ export function buildFloorPlanStairs(
       group.add(tierBody, tierCap);
     }
 
-    // 3. Upper straight flight (3 steps ascending northward from lowerTopZ -> z0)
     const upperCount = 3;
     const upperSpanZ = stair.lowerTopZ - stair.z0;
     const upperRun = upperSpanZ / upperCount;
@@ -1449,7 +1406,6 @@ export function buildFloorPlanStairs(
       group.add(riser, tread, nosing);
     }
 
-    // 4. Inner corner newel post & guardrail along restroom landing edge
     const railH = Math.min(0.86, maxRiseHeight * 0.62);
     const cornerY = stepH * (lowerCount + 2);
     const newelH = cornerY + railH;
@@ -1509,8 +1465,6 @@ export function buildExteriorStorefrontThreshold(
     );
 
   if (!hasSouthOpening) {
-    // Basement / north-foyer entrance: street apron sits outside
-    // the north-east foyer wall while the welcome mat and menu board sit in the B1F foyer.
     const foyerDoor =
       spec.doors.find(
         (d) => d.id === "door-storefront-double" || d.id === "door-front-entry",
@@ -1690,7 +1644,6 @@ export function buildExteriorStorefrontThreshold(
   apron.receiveShadow = true;
   group.add(apron);
 
-  // Dressed granite street curb, drainage gutter & brass boundary inlay
   const curbMat = new THREE.MeshPhysicalMaterial({
     color: 0xa8a39a,
     roughness: 0.56,
@@ -1723,7 +1676,6 @@ export function buildExteriorStorefrontThreshold(
   boundaryStrip.position.set(frontCenterX, -0.0165, frontZ + 0.165);
   group.add(curb, gutter, boundaryStrip);
 
-  // Honed stone entrance step + recessed woven charcoal welcome mat
   const frontDoor =
     spec.doors.find(
       (d) => d.id === "door-storefront-double" || d.id === "door-front-entry",
@@ -1803,7 +1755,6 @@ export function buildExteriorStorefrontThreshold(
   entryStepGroup.add(entryStep, stepNosing, welcomeMatGroup);
   group.add(entryStepGroup);
 
-  // Flanking exterior rigged boxwood planters & timber/brass A-frame sidewalk menu board
   const planterXs: readonly [number, number] =
     doorCenterX > frontCenterX
       ? [frontMinX + 0.28, frontCenterX - 0.18]
@@ -1834,7 +1785,6 @@ export function buildExteriorStorefrontThreshold(
     group.add(pGroup);
   }
 
-  // Sidewalk A-frame menu board ("storefront-menu-board")
   const menuBoard = new THREE.Group();
   menuBoard.name = "storefront-menu-board";
   const menuX = doorCenterX > 0 ? 0.24 : -0.45;
@@ -1868,7 +1818,6 @@ export function buildExteriorStorefrontThreshold(
   menuBoard.add(hingeRod, buildContactShadowPad(0.46, 0.34, 0.22));
   group.add(menuBoard);
 
-  // Exterior threshold context is purely visual and never intercepts door/window pointer picks
   for (const node of group.getObjectsByProperty("isObject3D", true)) {
     if (node instanceof THREE.Mesh) node.raycast = noopRaycast;
   }

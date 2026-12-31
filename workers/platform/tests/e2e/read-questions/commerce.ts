@@ -121,8 +121,6 @@ export const COMMERCE_QUESTIONS = {
       "ギフトボックスの写真はどの順番で並んでいますか？",
     ],
   },
-  // The last ones are the words of a task: "check the stock, find what is
-  // short".
   "inventory.read": {
     en: [
       "Do we have enough butter for the weekend?",

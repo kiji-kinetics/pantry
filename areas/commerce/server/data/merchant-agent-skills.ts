@@ -1,13 +1,3 @@
-/**
- * Sous Chef's shared instructions and merchant skills.
- *
- * These are the bodies an operator installs through the ordinary agent
- * configuration path: the shared instructions become the agent definition's
- * instructions, and each skill becomes a published skill the definition
- * revision attaches. Nothing here grants authority — the tool catalogue and
- * the grant compiler decide what Sous Chef can actually read or propose.
- */
-
 export const MERCHANT_AGENT_DISPLAY_NAME = "Sous Chef";
 export const MERCHANT_AGENT_ROLE = "merchant_operator";
 export const MERCHANT_AGENT_PURPOSE =

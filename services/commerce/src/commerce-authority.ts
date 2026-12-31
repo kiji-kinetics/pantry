@@ -50,9 +50,6 @@ export type {
   BuyerStorefrontContext,
 } from "./commerce-authority/buyer-checkout/types.ts";
 
-/**
- * The commerce authority of one merchant database. This class holds the state and wires the command authorities; each layer in commerce-authority/families/ holds one command family (Refactor 14).
- */
 export class CommerceAuthority extends BuyerFamily {
   protected readonly database: CommerceDatabase;
   protected readonly signer: CommerceSigner;
@@ -203,7 +200,6 @@ export class CommerceAuthority extends BuyerFamily {
       commit: this.commitInventoryMutation.bind(this),
       checkReceiptPurchase: purchasingExtension.checkReceiptPurchase,
     });
-    // A merchant who paused Japan export shipping ships nothing.
     const regionalShipping = (merchantId: string) =>
       options.shipping !== undefined &&
       pluginActive(this.database, merchantId, "japan_export")

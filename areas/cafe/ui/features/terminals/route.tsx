@@ -71,7 +71,6 @@ const MESSAGES = defineMessages({
     configurationOutOfDate: "Configuration out of date",
     stopTakingPayments: "Stop taking payments",
     stopQuestion: (counter: string) => `Stop card payments at ${counter}?`,
-    /** A paired Terminal needs a new pairing to take payments again. */
     stopConsequence: (paired: boolean) =>
       `Payments that it took stay as they are.${paired ? " To use it again, pair the Terminal again." : ""}`,
     stopped: (counter: string) => `${counter} no longer takes card payments.`,
@@ -212,7 +211,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component: the toasts and form failures. */
 function terminalMessages(): Messages {
   return MESSAGES[portalLanguage()];
 }
@@ -226,19 +224,9 @@ type TerminalOperationsPanelProps = Readonly<{
   organisationId: string;
   canManage: boolean;
   mutate: TerminalMutationTransport;
-  /** A preview answers the operations of a counter itself. */
   operate?: CounterSaleOperationTransport;
 }>;
 
-/**
- * The counters this merchant takes card-present payments on.
- *
- * The panel states what Pantry knows and nothing more. A counter is shown as
- * blocked only for a recorded reason — a retired assignment — never because
- * a device has been quiet, and a counter whose location Commerce has not
- * linked for payments is labelled rather than hidden. An admin adds or
- * replaces a counter in one drawer.
- */
 export function TerminalOperationsPanel(
   props: TerminalOperationsPanelProps,
 ): React.ReactNode {
@@ -360,7 +348,6 @@ export function TerminalOperationsPanel(
   );
 }
 
-/** Why an admin cannot add a counter yet, or null when they can. */
 function addCounterBlock(
   configuration: TerminalConfiguration,
   messages: Messages,
@@ -467,7 +454,6 @@ function statusLabel(
   counter: TerminalCounterReadback,
   messages: Messages,
 ): string {
-  // The lines beside the chip say why: the connection or the missing link.
   switch (counterCardBlock(counter)) {
     case null:
       return CAFE_MESSAGES[portalLanguage()].ready;
@@ -530,10 +516,8 @@ function readCounterSaleFromLocation(): string | null {
   return checkoutId === null || checkoutId.length === 0 ? null : checkoutId;
 }
 
-/** What takes the payments of a new counter. */
 type CounterKind = "terminal" | "ipad" | "sandbox";
 
-/** The kinds that production offers; development uses the sandbox. */
 const COUNTER_KINDS = ["terminal", "ipad"] as const;
 
 type AddCounterProps = Readonly<{
@@ -557,25 +541,14 @@ type AddCounterControls = Readonly<{
   setBusy: (busy: boolean) => void;
   setFailure: (failure: string | null) => void;
   setProgress: (progress: PairingInProgress | null) => void;
-  /** Closes the panel, which starts again on a free counter next time. */
   close: () => void;
 }>;
 
-/**
- * The drawer that gives a counter its card payments, or replaces what it has.
- * Production pairs a Square Terminal or uses the Square app on an iPad;
- * development uses a Square Sandbox test device. While a pairing waits, a
- * modal with its code takes the place of the drawer. The pairing stays open
- * while the modal is closed: Pantry checks the code every five seconds, and
- * once Square names the device, the counter takes it.
- */
 function AddCounter(props: AddCounterProps): React.ReactNode {
   const production = props.configuration.environment === "production";
   const [kind, setKind] = React.useState<CounterKind>(
     production ? "terminal" : "sandbox",
   );
-  // Null until the admin chooses: then the drawer starts on the first counter
-  // that takes no payments yet.
   const [counterId, setCounterId] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [failure, setFailure] = React.useState<string | null>(null);
@@ -724,7 +697,6 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
   );
 }
 
-/** The code that a Square Terminal waits for: one short step, so a modal. */
 function PairingDialog(
   props: Readonly<{
     open: boolean;
@@ -732,7 +704,6 @@ function PairingDialog(
     busy: boolean;
     failure: string | null;
     close: () => void;
-    /** Stops the wait and goes back to the form. */
     cancel: () => void;
     renew: (request: TerminalPairingRequest, replacing: boolean) => void;
   }>,
@@ -810,7 +781,6 @@ function closeAddCounter(
   close();
 }
 
-/** The chosen counter, or the first one that takes no payments yet. */
 function chooseCounter(
   props: AddCounterProps,
   counterId: string | null,
@@ -929,7 +899,6 @@ async function submitAddCounter(
   }
 }
 
-/** Asks Square for a code that pairs a physical Terminal (production). */
 async function requestPairingCode(
   props: AddCounterProps,
   controls: AddCounterControls,
@@ -993,7 +962,6 @@ function watchTerminalPairing(
       );
     } catch (cause) {
       if (stopped) return;
-      // The check stops here; Cancel goes back to the form for a new code.
       controls.setFailure(
         cause instanceof Error
           ? cause.message
@@ -1039,10 +1007,6 @@ function squareLocationValue(
 
 type TerminalSelectItem = Readonly<{ value: string; label: string }>;
 
-/**
- * A form Select. Without `value` it starts on its first item, as a native
- * select does.
- */
 function TerminalSelect(
   props: Readonly<{
     name: string;
@@ -1103,7 +1067,6 @@ function testDeviceItem(
   return { value: device.testDeviceId, label: device.label };
 }
 
-/** The counter and the Square location that a new assignment binds. */
 function parseCounterPlace(form: FormData): Readonly<{
   pantryLocationId: string;
   integrationAccountId: string;

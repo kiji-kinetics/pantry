@@ -1,30 +1,16 @@
-/* The pâtisserie site, split from styles.css because of its size. main.tsx
-   imports this file right after styles.css, so the cascade order is the same
-   as in one file. The skeleton blocks and the language menu stay here at
-   their place in that order. */
-
-/* The shop's own pages: the pâtisserie site (shop.kiji.sh), an editorial
-   menu with a flavour chart of financiers, an arched hotcake band and pie
-   cross-sections, and the QR order pages (order-menu.css). Both share this
-   ground, the section bar, the cart drawer and the checkout. */
 .storefront-shop {
   --pat-ground: #f8f5ef;
   --pat-band: #efe9df;
   --pat-ink: #2a211c;
   --pat-muted: #6c6258;
   --pat-rule: #dfd8cc;
-  /* A line that must stand out from the ground: 3.5:1 on it (WCAG 1.4.11
-     asks 3:1 for the edge of a field). */
   --pat-edge: #91867b;
   --pat-sage: #5c725b;
   --pat-amber: #a87654;
   --pat-serif: "Cormorant Garamond", Georgia, serif;
   --pat-japanese: "Noto Serif JP", serif;
-  /* Two small text steps: tracked capitals and notes, and running text. */
   --pat-label: 0.75rem;
   --pat-small: 0.875rem;
-  /* The shared storefront tokens in the site's warm ink and cream, so the
-     header line, the footer and the cart drawer match the menu. */
   --ink: var(--pat-ink);
   --muted: var(--pat-muted);
   --cocoa: var(--pat-ink);
@@ -46,9 +32,6 @@
   justify-content: flex-end;
   padding-block: 0.35rem;
 }
-/* The header holds only the language list. A narrow screen stacks a header
-   and puts its actions in two columns (styles.css, 22rem): here the list
-   stays at the end of its row. */
 .storefront-patisserie-menu .site-actions {
   display: flex;
   justify-content: flex-end;
@@ -126,19 +109,10 @@
 .patisserie-hours-pill[data-open="false"] .patisserie-hours-dot {
   background: var(--pat-amber);
 }
-/* The one column is as wide as the page column, never as wide as its
-   content. The section bar and the bands reach the screen edges with
-   `margin-inline: calc(50% - 50vw)`, a margin that grows with the column. On
-   a screen narrower than the section bar (320 px: an iPhone in Display Zoom),
-   a column that takes its width from its content grew at each layout, and
-   each photograph grew with it. The order menu (order-menu.css) has the same
-   column for the same reason. */
 .patisserie-menu {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-/* The section bar runs the full width of the screen and stays at the top
-   once the masthead scrolls away; the header above it scrolls away. */
 .storefront-shop {
   overflow-x: clip;
 }
@@ -198,8 +172,6 @@
   text-underline-offset: 4px;
 }
 @media (max-width: 47rem) {
-  /* A phone keeps the cart cleanly anchored on the right without colliding
-     with scrolled category tabs. */
   .patisserie-sections {
     display: flex;
   }
@@ -310,7 +282,6 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
-/* Each item's allergens, under its name or its description. */
 .storefront-shop .patisserie-allergens {
   margin: 0;
   color: var(--pat-muted);
@@ -319,7 +290,6 @@
   text-wrap: pretty;
 }
 
-/* Flavour chart */
 .patisserie-chart {
   display: grid;
   justify-items: center;
@@ -342,8 +312,6 @@
   font-size: clamp(2.1rem, 4.8vw, 3.4rem);
   line-height: 0.98;
 }
-/* Each financier shows its oak-bench photograph above an italic serif title,
-   Japanese subtitle, quiet allergen note and price row. */
 .patisserie-chart-grid {
   display: grid;
   width: 100%;
@@ -429,7 +397,6 @@
   font-style: italic;
 }
 
-/* Add controls */
 .patisserie-add {
   min-height: 2.35rem;
   border: 1px solid color-mix(in srgb, var(--pat-ink), transparent 25%);
@@ -448,7 +415,6 @@
   background: var(--pat-ink);
   color: var(--pat-ground);
 }
-/* A touch screen keeps :hover after a tap, so only a mouse fills the pill. */
 @media (hover: hover) {
   .patisserie-add:hover {
     border-color: var(--pat-ink);
@@ -492,7 +458,6 @@
   letter-spacing: 0.02em;
 }
 
-/* Hotcake band */
 .patisserie-hotcake {
   margin-inline: calc(50% - 50vw);
   padding: clamp(2.5rem, 5vw, 4.25rem) clamp(1.25rem, 4vw, 2.5rem);
@@ -544,7 +509,6 @@
   line-height: 1.6;
 }
 
-/* Pies */
 .patisserie-pies {
   padding-block: clamp(2.75rem, 5vw, 4.25rem);
 }
@@ -670,7 +634,6 @@
   text-transform: uppercase;
 }
 
-/* Pastries: warm linen band with arched triptych frames echoing the hotcake arch. */
 .patisserie-pastries {
   margin-inline: calc(50% - 50vw);
   padding: clamp(2.75rem, 5vw, 4.25rem) clamp(1.25rem, 4vw, 2.5rem);
@@ -731,8 +694,6 @@
   margin-block-start: 0.25rem;
 }
 
-/* Drinks: a café board of two ruled lists, the coffees beside the milk
-   drinks, with the pastries' titles and the chart's Add links. */
 .patisserie-drinks {
   padding-block: clamp(2.5rem, 5vw, 4rem);
 }
@@ -763,7 +724,6 @@
   padding-block: 1.1rem;
   border-block-end: 1px solid var(--pat-rule);
 }
-/* The flavour chart's tile, at the size of a board row. */
 .patisserie-drink-art {
   width: 6rem;
   flex: none;
@@ -811,8 +771,6 @@
   .patisserie-drink-art {
     width: 4.75rem;
   }
-  /* A phone has no room for the Add pill beside the name, so the price
-     and the pill go under the description. */
   .patisserie-drink {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -883,8 +841,6 @@
   .patisserie-pie-japanese {
     font-size: 0.95rem;
   }
-  /* The pie name shares its row with the photograph, so it scales with
-     its column: "Taiwanese braised beef" fits a 320px screen. */
   .patisserie-pie-copy {
     container-type: inline-size;
   }
@@ -912,7 +868,6 @@
   .patisserie-cross-section-labels li::before {
     width: 0.65rem;
   }
-  /* A phone lists the pastries as clean horizontal rows with soft-arch thumbnails. */
   .patisserie-pastry-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -941,8 +896,6 @@
   }
 }
 
-/* Header controls on the pâtisserie site: quiet text controls and a cart
-   button in place of the grey pills. */
 .storefront-shop .site-header {
   max-width: none;
   padding-block: 0.85rem;
@@ -985,8 +938,6 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* Cart drawer (after shadcn/ui's Drawer): a shade and a panel from the
-   right; on a phone the panel comes up from the bottom. */
 .patisserie-drawer {
   position: fixed;
   z-index: 40;
@@ -1029,7 +980,6 @@
   transform: translateX(calc(100% + 1rem));
   transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* Out of view, the panel's shadow would still reach the edge of the page. */
 .patisserie-drawer[data-state="closed"] .patisserie-drawer-panel {
   box-shadow: none;
 }
@@ -1073,7 +1023,6 @@
   display: none;
 }
 
-/* The basket, its fields and buttons in the site's cream and ink. */
 .storefront-shop .cafe-basket .eyebrow {
   color: var(--pat-muted);
   font-size: var(--pat-label);
@@ -1173,8 +1122,6 @@
   color: var(--pat-ink);
 }
 
-/* The checkout review in the same style. */
-
 @media (max-width: 47rem) {
   .storefront-shop .store-nav {
     gap: 0.75rem;
@@ -1211,7 +1158,6 @@
   margin: 0;
 }
 
-/* Item photographs: each fills its frame cleanly with subtle hover zoom. */
 .patisserie-photo {
   display: block;
   width: 100%;
@@ -1242,8 +1188,6 @@
   transform: none;
 }
 
-/* Skeleton blocks: the page's own layout with grey bones in place of the
-   content, and one soft light that moves across them. */
 .skeleton {
   --skeleton-base: var(--surface);
   --skeleton-light: color-mix(in oklab, var(--surface), white 55%);
@@ -1355,11 +1299,7 @@
   aspect-ratio: 4 / 3;
   border-radius: 12px;
 }
-/* A skeleton shows at once; the real card fades in when it replaces it. */
 
-/* The language menu of the pâtisserie site: a quiet pill in the header,
-   and where the browser allows it (appearance: base-select), a cream list
-   in place of the system menu. */
 .storefront-shop .language-select select {
   border-radius: 999px;
   padding-inline: 0.9rem 1.9rem;
@@ -1377,13 +1317,6 @@
   outline: 1.5px solid var(--pat-ink);
   outline-offset: 3px;
 }
-/* An iPhone zooms the page when a list with text under 16 px takes the
-   focus. So on a phone the list has 16 px text, and the page draws it at
-   three quarters of its size: it looks as it did. A transform does not change
-   the layout, so the name of the language, which nobody sees, gives the pill
-   its size, and the list lies on it. A browser that draws the cream list
-   below (appearance: base-select) opens no system list, and keeps the list
-   as it is. */
 @media (pointer: coarse) {
   @supports not (appearance: base-select) {
     .storefront-shop .language-select[data-language-name]::before {

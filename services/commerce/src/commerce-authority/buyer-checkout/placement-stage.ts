@@ -54,14 +54,7 @@ import type {
 } from "./types.ts";
 import { BuyerPaymentStage } from "./payment-stage.ts";
 
-/**
- * Stage 7 of a buyer checkout: the placed order, the balance and the stored-value checkout.
- */
 export abstract class BuyerPlacementStage extends BuyerPaymentStage {
-  /**
-   * Places a quoted checkout that gift cards and store credit pay in full.
-   * A repeated request answers with the same placement.
-   */
   placeBuyerStoredValueCheckout(
     input: Readonly<{
       claims: BuyerCheckoutProfileClaims;
@@ -135,7 +128,6 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
     return { kind: "resolved", result: placement };
   }
 
-  /** The result of a paid balance checkout: its payment joined the order. */
   readBuyerBalancePlacement(
     merchantId: string,
     checkoutId: string,
@@ -318,7 +310,6 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
     };
   }
 
-  /** The lines and totals of the quote that the order accepted. */
   readBuyerOrderSummary(
     merchantId: string,
     checkoutId: string,

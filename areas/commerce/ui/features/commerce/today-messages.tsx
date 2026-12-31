@@ -2,12 +2,6 @@ import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { OrdersByChannel } from "@kiji-kinetics/control-api";
 
-/*
- * The text of the commerce cards and rows of the Today page (Plan 101): the
- * sales, the busy hours, the stock, the open orders, what sold and the
- * money. Dates, times and amounts come from `Intl` in the Portal's language.
- */
-
 function ordersEnglish(count: number): string {
   return count === 1 ? "1 order" : `${count} orders`;
 }
@@ -16,7 +10,6 @@ function piecesEnglish(count: number): string {
   return count === 1 ? "1 piece" : `${count} pieces`;
 }
 
-/** The orders of each channel; a channel with no order is not named. */
 function channelParts(
   orders: OrdersByChannel,
   name: Readonly<Record<keyof OrdersByChannel, (count: number) => string>>,
@@ -310,7 +303,6 @@ export const TODAY_MESSAGES = defineMessages({
       sales: {
         title: "今日の売上",
         orders: (count) => `注文 ${count}件`,
-        // The weekday is the same one, so the line does not name it.
         against: (percent) => <>先週比 {percent}</>,
         none: "まだ売上がありません",
       },

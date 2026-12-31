@@ -78,7 +78,6 @@ it(
     );
     const model = new ChatSteps();
     model.install();
-    /** What the order queue page lists. */
     const queue = async (
       person: Member = operator,
     ): Promise<readonly OrderQueueEntry[]> => {
@@ -116,9 +115,6 @@ it(
     expect(open).toHaveLength(2);
     expect(cookie.stage).toBe("preparing");
 
-    // 1. The page. A hand-over before the order is ready is refused with
-    //    words, and a viewer changes nothing. The operator starts the order
-    //    and marks it ready. The same step again moves nothing.
     const step = (action: string) => ({
       fulfillmentId: cookie.fulfillmentId,
       action,
@@ -170,7 +166,6 @@ it(
       [cookieOrderId]: expect.stringMatching(/^ready\//u),
       [teaOrderId]: before[teaOrderId],
     });
-    // 2. The hand-over on the page: the order leaves the queue.
     const handed = await operate(
       fixture,
       operator,
@@ -467,8 +462,6 @@ it(
     });
     results.agent = { read, card: agentCard, answer: allowed.body, repeated };
 
-    // 4. One line of the activity for each step, whoever asked. A step that
-    //    the queue refused has a line that says so.
     expect(await waitingOperations(fixture, admin)).toEqual([]);
     const lines = {
       page: await activityCounts(fixture, "page"),

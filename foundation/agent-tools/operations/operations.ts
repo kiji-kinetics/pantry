@@ -10,13 +10,6 @@ import {
 import { ProposalArgumentError } from "../errors";
 import type { HarnessCapabilityName } from "../catalog/types";
 
-/**
- * The agent tools of the operations (FND-12). One function makes each tool
- * from the definition of its operation, so an operation has an agent path
- * when its area defines it. Nobody writes such a tool by hand.
- */
-
-/** What a turn gives to the operation tools: the gate for this turn. */
 type OperationToolServices = {
   readonly runOperation: (
     operationId: string,
@@ -25,19 +18,15 @@ type OperationToolServices = {
   ) => Promise<OperationToolValue>;
 };
 
-/** What the agent gets back. A refusal is an error in words instead. */
 export type OperationToolValue =
   | Readonly<{
       kind: "operation_done";
       activityId: string;
       operation: string;
-      /** The facts after the change. */
       outcome: unknown;
       summary: string;
       readWith: string;
-      /** What still waits after this step, and the tool that continues. */
       next: string | null;
-      /** The tool and the input that take the change back, or null. */
       undo: Readonly<{ tool: string; input: unknown }> | null;
     }>
   | Readonly<{
@@ -45,7 +34,6 @@ export type OperationToolValue =
       activityId: string;
       operation: string;
       decisionId: string;
-      /** The values that the card shows, before and after. */
       facts: readonly Readonly<{
         label: string;
         before: string | null;
@@ -80,7 +68,6 @@ const WHO_DECIDES = {
   4: "A person confirms it with a new sign-in. Nothing changes before that.",
 } as const;
 
-/** The tool of one operation. */
 function operationTool<Bindings, const Id extends string>(
   operation: Operation<Bindings, Id>,
 ): RegisteredTool<ToolNameOf<Id>, "operations", OperationToolServices> {
@@ -92,7 +79,6 @@ function operationTool<Bindings, const Id extends string>(
     name: operationToolName(operation.id),
     description: `${operation.description} ${decision} The result holds the facts after the change.`,
     input: operation.input,
-    // The operation checks its own input, with its own words.
     decodeOnly: true,
     decode: (input): unknown => {
       const admitted = operation.admit(input);
@@ -112,7 +98,6 @@ function operationTool<Bindings, const Id extends string>(
       }
     },
     effect: "operation",
-    // The key of the call gives one change, whoever repeats the call.
     rerun: {
       kind: "any_caller",
       reason: "The gate gives a repeated call its first outcome.",
@@ -121,9 +106,6 @@ function operationTool<Bindings, const Id extends string>(
       kind: "capability",
       capability: agentCapability(operation) as HarnessCapabilityName,
     },
-    // A search in either language finds the step by its title and by the
-    // words that a person says for it. They are `words`, not `search`: the
-    // first request of a turn still holds the tool of a step.
     words: {
       en: `${operation.title.en} ${operation.words?.en ?? ""}`.trim(),
       ja: `${operation.title.ja} ${operation.words?.ja ?? ""}`.trim(),
@@ -145,7 +127,6 @@ type OperationTools<List extends readonly Operation[]> = {
   >;
 };
 
-/** The tools of a list of operations, in its order. */
 export function operationTools<const List extends readonly Operation[]>(
   operations: List,
 ): OperationTools<List> {

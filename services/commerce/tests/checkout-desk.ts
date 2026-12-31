@@ -1,8 +1,3 @@
-// What the payment frame journeys share (Plan 98): a café whose cards go to
-// its own KOMOJU account or to a Square location, and whose other methods go
-// to KOMOJU. Each request goes through the Worker's own code, on
-// the API's origin or on the checkout origin, and the fake providers only
-// record calls and answer them.
 import type {
   CommerceBuyerCheckoutPaymentV1,
   CommerceBuyerPaymentRefreshV1,
@@ -37,9 +32,7 @@ import {
 import { postalCodesFromDisk } from "./postal-codes.ts";
 
 export const CHECKOUT_ORIGIN = "https://checkout.test";
-/** A page of Kiji, which every storefront may be on. */
 export const KIJI_PAGE = "https://shop.kiji.test";
-/** A page that is not Kiji's. */
 export const STRANGER = "https://stranger.test";
 
 const SQUARE_BINDING = "payment_binding_square";
@@ -51,16 +44,11 @@ const CARD_BINDINGS = {
 type CheckoutCafe = KomojuCafe &
   Readonly<{
     square: FakeSquare;
-    /** Any request, as the Worker answers it on its two hosts. */
     worker: (request: Request) => Promise<Response>;
   }>;
 
 export type { CheckoutCafe };
 
-/**
- * A café that takes cards through `card`, and every other method of the list
- * through KOMOJU. The frame's built script is `script`.
- */
 export async function startCheckoutCafe(
   options: Readonly<{
     card?: "komoju" | "square";
@@ -162,7 +150,6 @@ export async function startCheckoutCafe(
   return cafe;
 }
 
-/** A buyer's quoted checkout, as a site gives it to the frame. */
 export async function buyerCheckout(
   cafe: CheckoutCafe,
   name: string,
@@ -180,7 +167,6 @@ export async function buyerCheckout(
   };
 }
 
-/** The page, or another tab, gives the checkout another number of tins. */
 type RefreshCheckout = (quantity: number) => Promise<void>;
 
 type BuyerCheckout = Readonly<{ checkoutId: string; token: string }>;
@@ -215,7 +201,6 @@ export function refreshPayment(
   );
 }
 
-/** Starts a method as the frame does: on the quote that it read. */
 export async function startMethod(
   cafe: CheckoutCafe,
   checkout: BuyerCheckout,
@@ -241,7 +226,6 @@ export async function startMethod(
   );
 }
 
-/** The payment of a method that started. */
 export async function startedMethod(...args: Parameters<typeof startMethod>) {
   const session = await required(startMethod(...args));
   if (session.state !== "ready") throw new Error("The payment is not ready");
@@ -251,7 +235,6 @@ export async function startedMethod(...args: Parameters<typeof startMethod>) {
   };
 }
 
-/** The buyer ends a payment to pay another way. */
 export function endPayment(
   cafe: CheckoutCafe,
   checkout: BuyerCheckout,
@@ -267,7 +250,6 @@ export function endPayment(
   );
 }
 
-/** KOMOJU's signed notification that a payment was captured. */
 export async function notifyKomoju(
   cafe: CheckoutCafe,
   paymentId: string,

@@ -65,11 +65,6 @@ const WAKE_NOTICE: Record<WatchEventKind, string> = {
   ),
 };
 
-/**
- * The line that a chat shows in place of the input of a turn that Pantry
- * started. The person did not write that input, so the chat shows what happened
- * to the card, or which event came. Null for the request of any other turn.
- */
 export function pantryTurnNotice(requestId: string): string | null {
   const outcome = approvalFollowUpOutcome(requestId);
   if (outcome !== null) return NOTICE[outcome];
@@ -77,10 +72,6 @@ export function pantryTurnNotice(requestId: string): string | null {
   return kind === null ? null : WAKE_NOTICE[kind];
 }
 
-/**
- * Tell the agent of a Portal chat what happened to the approval card of a
- * change that it proposed there. Only a chat at rest takes the turn.
- */
 export function startConversationApprovalFollowUp(
   env: Env,
   placement: OrganisationExecutionScope,
@@ -94,11 +85,6 @@ export function startConversationApprovalFollowUp(
   });
 }
 
-/**
- * Tell the agent of a Portal chat that an event happened which the chat
- * watches (FND-12). The agent of a chat that works does not know of the event,
- * so the turn comes after the turn that runs.
- */
 export function startConversationEventWake(
   env: Env,
   placement: OrganisationExecutionScope,
@@ -112,30 +98,17 @@ export function startConversationEventWake(
   });
 }
 
-/** The messages that a chat holds for later turns, as its composer limits them. */
 const MAX_QUEUED_INPUTS = 8;
 
-/**
- * Starts one turn that Pantry writes. The chat of the turn that asked gets one
- * queued input for the person who asked, under that person's sign-in, and runs
- * it at once. A chat that waits for the person after a failed turn or for a
- * permission gets no turn, so that no turn waits behind a state that the person
- * must end first. A sign-in that ended, or a person who may no longer run this
- * chat, gets none, so the chat does not show a failed turn that nobody asked
- * for. `none` then, and when the turn that asked was no Portal chat turn or its
- * chat is gone.
- */
 async function startPantryTurn(
   env: Env,
   placement: OrganisationExecutionScope,
   input: Readonly<{
-    /** 32 hexadecimal digits: one key gives one turn. */
     turnKey: string;
     requestId: string;
     text: string;
     sessionId: string;
     turnId: string;
-    /** True: a chat that works takes the turn next. False: it takes none. */
     afterRunningTurn: boolean;
   }>,
 ): Promise<"started" | "none"> {
@@ -151,7 +124,6 @@ async function startPantryTurn(
     userId: turn.userId,
   };
   const { requestId } = input;
-  // A save meets another writer of the chat at most a few times.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const stored = await readConversation(
       placement.database,
@@ -206,7 +178,6 @@ async function startPantryTurn(
   throw new Error("pantry_turn_conflict");
 }
 
-/** One key gives one turn, whatever outcome a repeated call names. */
 function holdsPantryTurn(conversation: Conversation, turnKey: string): boolean {
   const suffix = `_${turnKey}`;
   const isTurn = (requestId: string) =>

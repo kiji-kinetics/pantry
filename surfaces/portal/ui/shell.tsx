@@ -108,20 +108,17 @@ type PortalFrameProps =
       readonly organisation: OrganisationShellContext;
       readonly workspace: WorkspaceShellContext;
       readonly chat?: WorkspaceChat;
-      /** The voice button beside Ask, or null while the chat has the voice. */
       readonly voice?: React.ReactNode;
       readonly sidebar: {
         readonly activePage: WorkspaceDetailPage | null;
         readonly mayChat?: boolean;
         readonly chatOpen: boolean;
         readonly footer: React.ReactNode;
-        /** What waits behind a page, shown on its entry of the navigation. */
         readonly attention?: NavigationAttention;
       };
       readonly children: React.ReactNode;
     };
 
-/** The width of a Portal toast. Sonner reads it from the toaster style. */
 const TOASTER_WIDTH = { "--width": "400px" } as React.CSSProperties;
 
 export function PortalFrame(props: PortalFrameProps): React.ReactNode {
@@ -136,14 +133,12 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   );
   useSurfaceOnScreen();
   const workspacePath = React.useRef<string | null>(null);
-  // With the chat open, the page beside it decides the scroll reset.
   const pagePathname = pageAddress(location).pathname;
   useEffect(
     resetWorkspaceScroll.bind(null, shell, workspacePath, pagePathname),
     [pagePathname],
   );
   const openPage = useOpenPage(props.sidebar?.chatOpen ?? false);
-  // The agent opens a page as the person's click on the navigation does.
   useAgentNavigation(
     props.workspace === undefined
       ? null
@@ -154,8 +149,6 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
         },
   );
   const [chatFullscreen, setChatFullscreen] = React.useState(false);
-  // Full-screen chat starts with the rail collapsed. Expanding it there does
-  // not change the stored sidebar preference.
   const [fullscreenRailExpanded, setFullscreenRailExpanded] =
     React.useState(false);
   useEffect(
@@ -190,7 +183,6 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   const railCollapsed =
     sidebarController.state.mode === "rail" &&
     sidebarController.state.visibility === "collapsed";
-  // A page that the search opens closes the drawer, as a page link does.
   const openPageFromSearch = (href: string): void => {
     openPage(href);
     sidebarController.onNavigate();
@@ -256,9 +248,6 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
     dockConsole.bind(null, setDockCount),
     [],
   );
-  // A canvas page (the board editor) draws its own menu and the console
-  // tools, so the shell draws neither the rail nor the top bar. Full-screen
-  // chat keeps the rail, because the chat stands beside it.
   const [canvasCount, setCanvasCount] = React.useState(0);
   const canvasConsoleTools = React.useCallback(
     dockConsole.bind(null, setCanvasCount),
@@ -407,7 +396,6 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
           offset={16}
           mobileOffset={16}
           gap={10}
-          // Room for a title, an action and the close button on one line.
           style={TOASTER_WIDTH}
           toastOptions={{
             style: {
@@ -441,7 +429,6 @@ export function PortalFrame(props: PortalFrameProps): React.ReactNode {
   );
 }
 
-/** A page docks the console tools; the result undocks them. */
 function dockConsole(
   setDockCount: React.Dispatch<React.SetStateAction<number>>,
 ): () => void {
@@ -457,11 +444,6 @@ function takeOne(count: number): number {
   return count - 1;
 }
 
-/**
- * The console tools of a canvas page, which has no rail, in the order that
- * they collapse: search first, the account never.
- */
-/** The voice button as a tool of a row. It never moves behind an ellipsis. */
 function voiceItem(voice: React.ReactNode): readonly ToolbarItem[] {
   return voice === null ? [] : [{ key: "voice", node: voice, pinned: true }];
 }
@@ -490,7 +472,6 @@ function consoleToolItems(
 
 export function WorkspaceLayout(props: {
   readonly organisationId: string;
-  /** The member's role has the chat. Without it, voice takes the short commands only. */
   readonly mayChat: boolean;
   readonly loadCodexUsage: (organisationId: string) => Promise<number | null>;
   readonly usagePercent?: number;
@@ -510,17 +491,13 @@ export function WorkspaceLayout(props: {
   readonly chatOpen: boolean;
   readonly chat: WorkspaceChat;
   readonly sidebarFooter: React.ReactNode;
-  /** The record that the page shows, if it shows one. */
   readonly resourceId: string | null;
-  /** The second page of that record, such as a packing slip. */
   readonly resourceView?: ResourceView | null;
-  /** In place of the heading that the page has. */
   readonly heading?: WorkspaceHeadingKind;
   readonly status: React.ReactNode;
   readonly access: Pick<AccessRouteTransport, "read" | "mutate">;
 }): React.ReactNode {
   const [requestsOpen, setRequestsOpen] = React.useState(false);
-  // The account menu opens the voice dialog. It stays mounted while it closes.
   const [voiceDialog, setVoiceDialog] = React.useState<
     "unused" | "open" | "closed"
   >("unused");
@@ -545,8 +522,6 @@ export function WorkspaceLayout(props: {
   const brainToReview = useBrainItemsToReview(props.organisationId);
   const requestsToDecide = useRequestsToDecide(props.organisationId);
   const language = useLanguage();
-  // A page change titles the tab (`portal.tsx`); a language change titles it
-  // again in the new language.
   const titledLanguage = React.useRef(language);
   useEffect(
     retitleInLanguage.bind(null, titledLanguage, language, {
@@ -628,7 +603,6 @@ export function WorkspaceLayout(props: {
         {props.status}
         <Outlet />
       </PageHeadingActionsScope>
-      {/* The timers of the bench run on each page (`bench-timers.ts`). */}
       <BenchTimerStrip organisationId={props.organisationId} />
       {props.chatOpen || voiceControlIsOn(props.organisationId) ? (
         <React.Suspense fallback={null}>
@@ -702,9 +676,7 @@ async function refreshCodexUsage(
   let percent: number | null = null;
   try {
     percent = await subscription.load(subscription.organisationId);
-  } catch {
-    // Usage is supplementary; unavailable accounts must not block navigation.
-  }
+  } catch {}
   if (subscription.active)
     subscription.update({
       organisationId: subscription.organisationId,
@@ -751,8 +723,6 @@ function PortalSidebarHeader(props: {
             : "portal-sidebar-brand-row"
         }
       >
-        {/* One brand element in both states, so the wordmark can collapse
-            smoothly; the rail toggle covers it while collapsed. */}
         <PortalBrand className="portal-sidebar-brand" inert={props.collapsed} />
         <ConsoleSidebarTooltip
           label={messages.expandSidebar}
@@ -775,10 +745,6 @@ function PortalSidebarHeader(props: {
   );
 }
 
-/**
- * The foot of the sidebar: the account and the appearance. It stays in view
- * while the pages scroll.
- */
 function PortalSidebarFoot(props: {
   readonly identity: PortalFrameIdentity;
   readonly collapsed: boolean;
@@ -814,7 +780,6 @@ function PortalBrand(props: {
   );
 }
 
-/** A Kitchen page draws in the Kitchen appearance. */
 function kitchenPage(page: WorkspaceDetailPage | null): boolean {
   return page !== null && workspacePageDescriptor(page).group === "kitchen";
 }

@@ -78,7 +78,6 @@ import {
 } from "@kiji-kinetics/conversation/chat/conversation-machine";
 import { nextTimelineSequence } from "./turn/timeline";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
 export type ConversationExecutionFailure =
@@ -215,7 +214,6 @@ async function prepareScheduledConversationSession(
   conversationId: ConversationId,
   sessionId: SessionId,
 ): Promise<void> {
-  // Session preparation must not delay the Case wake or prevent its recovery.
   try {
     const prepared = await resolveActiveSessionActorAtScope({
       scope: placement,
@@ -225,7 +223,6 @@ async function prepareScheduledConversationSession(
     });
     if (prepared.ok) return;
   } catch {
-    // The Case retains responsibility for retrying Session admission.
   }
   console.warn(
     JSON.stringify({
@@ -334,8 +331,6 @@ export async function resumeConversationExecution(
     !workspaceModel.ok ||
     !conversationUsesInferenceSource(stored.conversation, workspaceModel.value)
   ) {
-    // The person sees the failure now, with a retry, instead of a queue
-    // that waits for good (Refactor 15, refactor 9).
     const work = stored.conversation.work;
     const failed =
       work.kind === "running" || work.kind === "cancelling"
@@ -374,7 +369,6 @@ export async function resumeConversationExecution(
       break;
     case "failed":
     case "awaiting_permission":
-      // At rest, so the read above returned.
       break;
     default:
       assertNever(stored.conversation.work);
@@ -385,12 +379,6 @@ export async function resumeConversationExecution(
     : "pending";
 }
 
-/**
- * The model route is unavailable while a message waits in the queue. The
- * message becomes the conversation's turn, failed with the reason, so the
- * person sees it at once and retries it once the route works. The other
- * queued messages wait behind it. Null when the conversation moved.
- */
 async function blockQueuedConversation(
   placement: OrganisationExecutionScope,
   input: ConversationExecution,

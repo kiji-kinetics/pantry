@@ -42,15 +42,6 @@ import type {
   StaffPageWork,
 } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
-/**
- * Records one commerce read as trusted observation evidence for this turn, so
- * a later proposal can only target a resource this session actually observed.
- *
- * A commerce read names no buyer, so its label states no writer. A read that
- * returns text that a buyer wrote gives this function
- * `outsideWrittenFlowLabel(prepared.label)` as its label (Plan 89): the order
- * read does so for the card message and the noshi name of a gift (Plan 190).
- */
 export async function admitCommerceReadObservation(
   storage: DurableObjectStorage,
   lease: HarnessTurnLease,
@@ -100,7 +91,6 @@ export async function admitCommerceReadObservation(
     );
   }
   await requireSessionExecution(prepared.execution, lease);
-  // Only records returned by a committed observation become proposable.
   recordCommerceObservationEntities({
     sql: storage.sql,
     organisationId: String(organisationId),
@@ -111,10 +101,6 @@ export async function admitCommerceReadObservation(
   });
 }
 
-/**
- * A merchant report reads one record type. When no grant admits that read, a
- * permission request may ask for that grant.
- */
 export function requestableReportRead(typeId: unknown, error: unknown): never {
   if (
     error instanceof CommerceReadRequestError &&
@@ -131,8 +117,6 @@ export async function prepareSharedCommerceObservation(
 ): Promise<PreparedCommerceRead> {
   const { execution } = prepared;
   const organisationId = execution.scope.organisationId;
-  // Admission uses the caller's grant. The new observation retains all current
-  // readers of this exact source, using the existing policy-owned matcher.
   const label = await createCurrentObservedSourceFlowLabel(
     execution.scope.database,
     {
@@ -159,15 +143,6 @@ export async function prepareSharedCommerceObservation(
   };
 }
 
-/**
- * The staff page tools (the order queue, sold out today, recipes and suppliers)
- * do what the person's own page does, so they ask what the page asks: a current
- * member with the operator role or higher. A turn with no
- * person cannot use them. Under that, the turn must hold the read of the
- * records that the page shows. When no grant admits it, a direct call raises the
- * person's Allow prompt. The Commerce receipts name the person, as the page's
- * do.
- */
 export async function prepareStaffPageWork(
   env: Env,
   execution: SessionExecutionAdmission,
@@ -175,10 +150,6 @@ export async function prepareStaffPageWork(
   assignment: CaseAssignment,
   read: "order" | "product" | "recipe_revision" | "supplier_directory",
   label: string,
-  /**
-   * The role that the page asks for: a viewer reads what the page shows a
-   * viewer, and a configuration change needs an admin.
-   */
   role: "viewer" | "operator" | "admin" = "operator",
 ): Promise<StaffPageWork> {
   await requireSessionExecution(execution, lease);
@@ -231,11 +202,6 @@ export async function prepareStaffPageWork(
   };
 }
 
-/**
- * Reads one setting of the shop, such as its discounts or its location, and
- * records the read as evidence of the turn. `read` gives null when Commerce
- * gives no answer.
- */
 export async function readShopSetting<Setting>(
   { storage, execution, lease }: SessionToolContext,
   work: StaffPageWork,
@@ -260,7 +226,6 @@ export async function readShopSetting<Setting>(
   return setting;
 }
 
-/** The person's role now, as the page reads it, and not as the turn began. */
 async function liveStaffMember(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -291,10 +256,6 @@ function anyRole(): boolean {
   return true;
 }
 
-/**
- * Selects the grant of the turn for one commerce graph query, at the
- * internal level. An invalid query comes back as it is.
- */
 export function selectInternalQuerySourceGrant(
   lease: HarnessTurnLease,
   query: ReturnType<typeof parseCommerceGraphQuery>,

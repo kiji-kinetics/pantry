@@ -1,17 +1,3 @@
-// The location of the shop (Plan 170 phase 4) on the production Worker and
-// Commerce. A café in Kagurazaka takes pickup orders, and its owner writes the
-// address on the Hours & roster page. The page of a buyer then shows it. A
-// wrong position is refused at its field, an admin with an old page changes
-// nothing, staff and a viewer read the address and cannot change it. The map
-// puts the pin in the wrong street, so the owner tells the Portal chat agent
-// the position: after one prompt the agent asks for it on a card, the owner
-// allows the card, and the pin is set with the address kept. The shop moves,
-// and the agent of an admin writes the new address with no pin on a card that
-// shows the address to that admin only. When that admin becomes an operator
-// while the agent works, the agent changes nothing for them. A removal takes
-// the place off the buyer's page. The page and the agent run the same
-// operation (FND-12). Only the model answers from a script.
-// The artifact is `output/plan-170/shop-location.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -101,7 +87,6 @@ it(
   shopLocationJourney,
 );
 
-/** The role of a person who was an admin until now. */
 async function makeOperator(person: Member): Promise<void> {
   await fixtureDatabase()
     .prepare(
@@ -133,8 +118,6 @@ async function shopLocationJourney(): Promise<void> {
   network.use(
     http.post("https://openrouter.ai/api/v1/chat/completions", async (sent) => {
       const reply = await replyToModel(journey, SCRIPTS, sent);
-      // The admin loses the role after the model chose the call of DEMOTED
-      // and before the agent runs it.
       if ((await reply.clone().text()).includes(String(OTHER_PIN.latitude)))
         await makeOperator(admin);
       return reply;
@@ -143,7 +126,6 @@ async function shopLocationJourney(): Promise<void> {
   const route = `${paths.organisation}/commerce/shop-location`;
   const read = async (person: Member) =>
     (await send(`${ORIGIN}${route}`, person.session, "GET")).body;
-  /** A save of the form on the Hours & roster page, or its Remove button. */
   const save = (
     person: Member,
     expectedRevision: number,
@@ -163,14 +145,11 @@ async function shopLocationJourney(): Promise<void> {
       expectedRevision,
     });
   };
-  /** The place that the café's page shows a buyer, or null. */
   const buyerSees = async (): Promise<ShopLocation | null> => {
     await catalogSnapshotExpires();
     return (await guestCafeCatalog(MERCHANT_ID)).shopLocation ?? null;
   };
 
-  // 1. The shop has no location. The owner writes the address as they paste
-  //    it, and the page of a buyer shows it.
   expect(await read(viewer)).toMatchObject({
     shopLocation: { revision: 0, location: null },
   });
@@ -191,9 +170,6 @@ async function shopLocationJourney(): Promise<void> {
   const afterAddress = await buyerSees();
   expect(afterAddress).toEqual({ address: ADDRESS, position: null });
 
-  // 2. A wrong field is refused with its name. An admin whose page read the
-  //    shop before the owner's save is told so. Staff and a viewer read the
-  //    address and cannot change it. Nothing changes.
   const swapped = { latitude: PIN.longitude, longitude: PIN.latitude };
   expect(
     await save(owner, 1, { address: ADDRESS, position: swapped }),
@@ -210,7 +186,6 @@ async function shopLocationJourney(): Promise<void> {
     status: 422,
     body: { error: "shop_location_invalid", detail: { field: "address" } },
   });
-  // The same address again writes nothing: the revision stays.
   expect(
     await save(owner, 1, { address: ADDRESS, position: null }),
   ).toMatchObject({
@@ -234,11 +209,6 @@ async function shopLocationJourney(): Promise<void> {
   expect(await read(staff)).toMatchObject(unchanged);
   expect(await read(viewer)).toMatchObject(unchanged);
 
-  // 3. The agent has no right to change the location: it asks once, and the
-  //    owner allows it. The pin then waits on one card: the agent reads the
-  //    pin of the card, and not the address, which a person wrote. The owner
-  //    allows the card, and the address stays. Half a position is refused
-  //    before the shop gets it, and no card waits for it.
   await chatThrough(fixture, owner, "GETREADY");
   const pinChat = await chatThrough(
     fixture,
@@ -276,18 +246,14 @@ async function shopLocationJourney(): Promise<void> {
   const afterPin = await buyerSees();
   expect(afterPin).toEqual({ address: ADDRESS, position: PIN });
 
-  // 4. The shop moves. The admin asks the agent, which needs this person's own
-  //    permission. The new address clears the old pin.
   await chatThrough(fixture, admin, "GETREADY");
   const movedChat = await chatThrough(fixture, admin, "WEMOVED");
   expect(toolValue(journey.outputs.WEMOVED ?? "")).toMatchObject({
     kind: "operation_staged",
     operation: "shop_location.set",
   });
-  // The card waits for the admin who asked, and not for the owner.
   expect(await waitingOperations(fixture, owner)).toEqual([]);
   const movedCard = await allowWaitingOperation(fixture, admin, movedChat);
-  // The answer names the revision that the page reads below.
   expect(movedCard.body).toMatchObject({
     outcome: { changed: true, revision: 3, hasLocation: true },
   });
@@ -299,10 +265,6 @@ async function shopLocationJourney(): Promise<void> {
   };
   expect(await read(staff)).toMatchObject(moved);
 
-  // 5. The admin asks for another pin and becomes an operator while the agent
-  //    works. The work ends without the change, no card waits, and the page
-  //    refuses this person too. An order that a buyer places now shows the
-  //    new place.
   const refusedChat = await startChat(fixture, admin, "DEMOTED");
   await expect
     .poll(() => workKind(admin, refusedChat), { timeout: 60_000 })
@@ -337,8 +299,6 @@ async function shopLocationJourney(): Promise<void> {
   const onOrder = orderPage.shopLocation;
   expect(onOrder).toEqual({ address: NEW_ADDRESS, position: null });
 
-  // 6. The owner removes the location. The buyer's page shows none, and a page
-  //    that still shows the old location is refused.
   expect(await save(owner, 3, null)).toMatchObject({
     status: 200,
     body: { outcome: { changed: true, revision: 4, hasLocation: false } },

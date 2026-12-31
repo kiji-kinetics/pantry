@@ -1,7 +1,3 @@
-// Plan 78 step 2: the mutation, receipt and delivery records that
-// packages/commerce-client reads in src/mutations.ts. Each schema
-// follows its hand-written reader; these readers keep the fields they know and
-// drop the rest.
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { isRecord } from "@kiji-kinetics/std";
@@ -49,8 +45,6 @@ import {
 
 const text = normalizedTextSchema;
 
-// The commerce resources of an aggregate observation, each with the rules of
-// its resource reader in commerce-resources.ts.
 const commerceAggregateObservationV1Schema = Type.Union([
   aggregateObservation("location", wireLocationSchema),
   aggregateObservation("sales_channel", wireSalesChannelSchema),
@@ -81,7 +75,6 @@ export type CommerceAggregateObservationV1 = Static<
   typeof commerceAggregateObservationV1Schema
 >;
 
-/** `parseQuantity` of a count shortage: `each` has scale 0, others up to 6. */
 function hasQuantityScale(error: {
   readonly scale: number;
   readonly unit: string;
@@ -93,7 +86,6 @@ function quantityScaleError(): string {
   return "the scale is invalid for the unit";
 }
 
-/** `readCommerceInvalidTransition`: a transition that Commerce has. */
 const invalidTransitionSchema = Type.Unsafe<CommerceInvalidTransition>(
   Type.Codec(
     Type.Refine(
@@ -145,7 +137,6 @@ function fromInvalidTransition(
   return value;
 }
 
-/** Why a product stays: its history or an open record still needs it. */
 const productDeleteRefusalSchema = Type.Union([
   Type.Literal("sold"),
   Type.Literal("on_menu"),
@@ -175,7 +166,6 @@ export const commerceMutationErrorV1Schema = Type.Union([
     expected: NonNegativeInteger,
     actual: NonNegativeInteger,
   }),
-  // Revision 0 names a list that does not exist yet, such as a product's media.
   ReadonlyOpenObject({
     code: Type.Literal("stale_resource_revision"),
     kind: text,
@@ -262,15 +252,11 @@ export const commerceMutationErrorV1Schema = Type.Union([
     code: Type.Literal("idempotency_conflict"),
     idempotencyKey: text,
   }),
-  // The shop is closed now (Plan 102); null: no opening in the next 60 days.
   ReadonlyOpenObject({
     code: Type.Literal("shop_closed"),
     nextOpening: Type.Union([shopOpeningSchema, Type.Null()]),
   }),
-  // A day close needs the shop's time zone, which the shop hours give
-  // (Plan 110 phase 2).
   ReadonlyOpenObject({ code: Type.Literal("shop_hours_not_set") }),
-  // The shop closed this business date already.
   ReadonlyOpenObject({
     code: Type.Literal("day_already_closed"),
     businessDate: text,
@@ -297,9 +283,7 @@ const commerceClientErrorSchema = Type.Union([
     kind: Type.Readonly(Type.Literal("http")),
     status: Type.Readonly(SafeInteger),
     message: Type.Readonly(Type.String()),
-    /** The engine's code of a read that it refused, such as `shop_hours_not_set`. */
     code: Type.Readonly(Type.Optional(Type.String())),
-    /** What the request got wrong, such as `position.latitude` of a shop location. */
     field: Type.Readonly(Type.Optional(Type.String())),
   }),
   OpenObject({
@@ -309,7 +293,6 @@ const commerceClientErrorSchema = Type.Union([
 ]);
 export type CommerceClientError = Static<typeof commerceClientErrorSchema>;
 
-/** `parseEntityPlaneObservation`: the contracts parser decides and rewrites. */
 const entityPlaneObservationSchema =
   Type.Unsafe<CommerceEntityPlaneObservationV1>(
     Type.Codec(
@@ -366,11 +349,6 @@ const deliveryFields = {
   signer: signerSchema,
 };
 
-/**
- * A signed delivery. Version 2 (Plan 80 step 2) names the merchant only;
- * version 1, which also named its owner as `organisationId`, stays readable
- * as it was signed.
- */
 export const commerceDeliveryV1Schema = Type.Union([
   ReadonlyOpenObject({
     schemaVersion: Type.Literal("commerce.commerce-delivery.v2"),
@@ -387,10 +365,6 @@ export type CommerceDeliveryV1 = Static<typeof commerceDeliveryV1Schema>;
 export type CommerceReceivedDeliveryV1 = CommerceDeliveryV1 &
   Readonly<{ signedObservations: readonly unknown[] }>;
 
-/**
- * `parseReceivedDelivery`: the parsed delivery and its observations exactly as
- * Commerce signed them, since parsed observations can hold defaults.
- */
 export const commerceReceivedDeliveryV1Schema =
   Type.Unsafe<CommerceReceivedDeliveryV1>(
     Type.Codec(
@@ -532,12 +506,6 @@ export type CommerceMigrationInventoryV2 = Static<
   typeof commerceMigrationInventoryV2Schema
 >;
 
-/**
- * Who sent the request that committed a command (Plan 80 step 3): the
- * operator or an installed app. An app may name the person it acts for with
- * an opaque reference of its own. `api_key` stays for the receipts of the API
- * keys that Refactor 19 step 8 removed.
- */
 export const commerceMutationActorV1Schema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("operator") }),
   ReadonlyOpenObject({ kind: Type.Literal("api_key"), credentialId: text }),
@@ -551,7 +519,6 @@ export type CommerceMutationActorV1 = Static<
   typeof commerceMutationActorV1Schema
 >;
 
-/** The core's command kinds; each built-in plugin adds its own. */
 const CORE_COMMAND_KINDS = [
   "create_location",
   "prepare_catalog_listing",
@@ -616,7 +583,6 @@ const COMMAND_KINDS: readonly CommandKind[] = [
   ),
 ];
 
-/** One of the command kinds; a set check, since a long literal union is slow to clean. */
 function isOneOf(values: ReadonlySet<string>, value: string): boolean {
   return values.has(value);
 }
@@ -633,7 +599,6 @@ const commandKindSchema = Type.Unsafe<CommandKind>(
   ),
 );
 
-/** The core's receipt resource kinds; each built-in plugin adds its own. */
 const CORE_RECEIPT_RESOURCE_KINDS = [
   "merchant",
   "location",
@@ -666,7 +631,6 @@ const RECEIPT_RESOURCE_KINDS: readonly ReceiptResourceKind[] = [
   ),
 ];
 
-/** One of the receipt resource kinds; a set check, since a long literal union is slow to clean. */
 const receiptResourceKindSchema = Type.Unsafe<ReceiptResourceKind>(
   Type.Refine(
     Type.String(),
@@ -693,11 +657,6 @@ const receiptFields = {
   signer: signerSchema,
 };
 
-/**
- * A signed receipt. Version 2 (Plan 80 step 2) names the merchant and the
- * idempotency key only; version 1, which also named the owner as
- * `organisationId` and an `actionNonce`, stays readable as it was signed.
- */
 export const commerceMutationReceiptV1Schema = Type.Union([
   ReadonlyOpenObject({
     schemaVersion: Type.Literal("commerce.mutation-receipt.v2"),
@@ -733,7 +692,6 @@ export type CommerceMutationResultV1 = Static<
   typeof commerceMutationResultV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseAcknowledgeCommerceDeliveryV1 = wireRecordParser(
   acknowledgeCommerceDeliveryV1Schema,
 );
@@ -760,10 +718,6 @@ const ENTITY_PLANE_OBSERVATION_KINDS: ReadonlySet<unknown> = new Set([
   "commerce_list_entry_changed",
 ]);
 
-/**
- * The delivery readers read the observations in order, and the first entity
- * plane observation that fails refuses the delivery with its own error.
- */
 function deliveryParser<T>(
   parse: (input: unknown) => ContractDecodeResult<T>,
 ): (input: unknown) => ContractDecodeResult<T> {

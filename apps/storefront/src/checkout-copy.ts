@@ -1,6 +1,5 @@
 import type { Language } from "@kiji-kinetics/std/language";
 
-/** The words of the checkout page and the order page (Plan 170). */
 export type CheckoutPageCopy = Readonly<{
   title: string;
   backToMenu: string;
@@ -20,7 +19,6 @@ export type CheckoutPageCopy = Readonly<{
   continueToPayment: string;
   preparing: string;
   oneMoment: string;
-  /** `{label}`: what the button changes. */
   change: string;
   changeLabel: string;
   order: string;
@@ -240,7 +238,6 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
     },
   };
 
-/** The labels, the hints and the refusals of the checkout fields. */
 export type CheckoutFieldCopy = Readonly<{
   email: string;
   phone: string;
@@ -266,7 +263,6 @@ export type CheckoutFieldCopy = Readonly<{
   addressStillChecked: string;
   localityError: string;
   areaError: string;
-  /** Null: the hint of the country says it. */
   postalError: string | null;
 }>;
 
@@ -334,16 +330,13 @@ export const CHECKOUT_FIELD_COPY: Readonly<
   },
 };
 
-/** The words of the gift of an order (Plan 190 phase 2). */
 export type GiftCopy = Readonly<{
   heading: string;
   choice: string;
-  /** The gift wrap is free, and with a noshi the noshi too. */
   free: string;
   freeWithNoshi: string;
   message: string;
   messageHint: string;
-  /** `{count}`, `{limit}`, `{lines}` and `{lineLimit}`. */
   messageCount: string;
   cardPreview: string;
   card: string;
@@ -353,23 +346,18 @@ export type GiftCopy = Readonly<{
   noshiPreview: string;
   name: string;
   nameHint: string;
-  /** `{count}` and `{limit}`. */
   nameCount: string;
-  /** What the shop writes on an order page: `{name}`. */
   nameOnNoshi: string;
-  /** Where the shop puts the noshi, as a sentence and in a few words. */
   noshiInside: string;
   noshiOutside: string;
   inside: string;
   outside: string;
   wrapOnly: string;
-  /** `{limit}`: the most characters or lines. */
   messageLong: string;
   messageLines: string;
   messageCharacter: string;
   nameLong: string;
   nameCharacter: string;
-  /** `{count}`: the characters that are left, or that are too many. */
   charactersLeft: string;
   charactersOver: string;
   noshiRefused: string;

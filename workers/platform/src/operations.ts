@@ -248,10 +248,6 @@ import {
   outsideAppsAllow,
 } from "@kiji-kinetics/surface-outside-apps/server/operations/outside-apps";
 
-/**
- * The operations of Pantry that an agent may ask for (FND-12): each one is a
- * tool. A new operation goes at the end of its area.
- */
 export const AGENT_OPERATIONS = [
   discountCreate,
   discountTurnOff,
@@ -405,10 +401,8 @@ export const AGENT_OPERATIONS = [
   deviceSnapshotTake,
 ] as const satisfies readonly Operation<Env>[];
 
-/** The one list for the control route, the activity and the decisions. */
 export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   ...AGENT_OPERATIONS,
-  // These are for people only.
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,

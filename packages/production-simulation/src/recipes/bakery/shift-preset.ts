@@ -10,31 +10,17 @@ export type BakeryShiftInput = Readonly<{
 }>;
 
 export type BakeryShiftOptions = Readonly<{
-  /** 8-cavity loads of each of the four financier flavours. */
   financierLoads: number;
-  /** Pies of each type (steak and pepper, beef and carotte, curry chicken), trays of three. */
   piesPerType: 0 | 3 | 6;
   financierWaves: 1 | 2 | 3;
   waveIntervalMinutes: number;
-  /**
-   * Minimum shelf units per financier flavour at a replenishment boundary
-   * before a stock-driven controller suppresses the next wave.
-   */
   reorderThresholdUnits?: number;
-  /**
-   * Verified refrigerated lots and completion timestamps carried over from the
-   * previous afternoon prep run.
-   */
   carryoverMiseEnPlace?: readonly CarryoverMiseEnPlaceLot[];
   mouldCount: 2 | 3;
   coolingGridSlots: 2 | 3 | 4;
   demandPreset: "steady" | "rush" | "gift-box-surge";
   shiftBreakPolicy: "staggered-relief" | "fixed-window" | "continuous-no-break";
   walkSpeedPreset: "standard" | "brisk" | "congested-aisle";
-  /**
-   * Optional floor-plan walk routes computed from the 3D shop layout at shift
-   * preparation time. Must cover the exact location pair set of the shift.
-   */
   customTravel?: readonly TravelRoute[];
   sesameBatches: number;
   sesameRoast: "skip" | "refresh";
@@ -49,34 +35,13 @@ export type BakeryShiftOptions = Readonly<{
   hobZones: 1 | 2;
   panCount: 2 | 3 | 4;
   nativeColdHandling: boolean;
-  /**
-   * "day-before": the sesame concentrate, shortcrust and pie fillings come
-   * from the previous afternoon's run and are on hand in the refrigerator.
-   * "same-morning": the morning makes them too.
-   */
   miseEnPlace: "day-before" | "same-morning";
-  /**
-   * With two workers: a barista on the bar takes every customer order, and a
-   * baker runs production. Without roles, both workers take any task.
-   */
   stationRoles: boolean;
-  /** With station roles: the barista may take production work when free. */
   baristaHelpsProduction: boolean;
-  /** Customer-order tasks dispatch before production at task boundaries. */
   orderPriority: boolean;
-  /** Milk jugs for the sesame drinks. */
   milkJugs: 1 | 2 | 3;
-  /** Tea strainers for ginger milk tea. */
   strainers: 1 | 2;
-  /**
-   * The bar weighs on its own scale and heats on its own two-zone induction
-   * unit, not on the kitchen scale and hob.
-   */
   barScale: boolean;
-  /**
-   * "espresso-tap": milk tea cups warm with the espresso machine's hot water
-   * during the simmer. "pan": pan A is washed and boils the cup water.
-   */
   cupWarming: "espresso-tap" | "pan";
 }>;
 
@@ -136,12 +101,6 @@ export function morningShiftRecipeInput(
   };
 }
 
-/**
- * Full 6-hour (21,600 s) multi-wave bakery and café shift preset: two
- * financier waves across all four flavours, three pie varieties, customer drinks
- * across all six hours, scheduled batch replenishment, and staggered
- * worker relief breaks.
- */
 export function sixHourShiftRecipeInput(
   overrides: Partial<BakeryShiftOptions> = {},
 ): BakeryServiceShiftInput {

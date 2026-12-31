@@ -70,7 +70,6 @@ import {
   type CommerceGiftCardBalanceV1,
 } from "./stored-value.ts";
 
-/** Places a quoted checkout that stored value pays in full. */
 export type PlaceCommerceBuyerStoredValueCheckoutV1 =
   WireStorefront.PlaceCommerceBuyerStoredValueCheckoutV1;
 
@@ -161,7 +160,6 @@ export type CommerceBuyerCatalogListingV1 = Readonly<{
   availability: "available" | "unavailable";
 }>;
 
-/** The listings that match a storefront search, best first. */
 export type CommerceBuyerCatalogSearchV1 = Readonly<{
   schemaVersion: "commerce.buyer-catalog-search.v1";
   query: string;
@@ -185,22 +183,11 @@ export type CommerceBuyerShippingServiceV1 = Readonly<{
       }>;
 }>;
 
-/**
- * Where a buyer picks an order up (Plan 170 phase 4), in the catalog of a
- * pickup storefront and in a pickup order.
- */
 export type CommerceBuyerShopPlaceV1 = Readonly<{
-  /** Absent until the shop gives its location. */
   shopLocation?: ShopLocation;
-  /**
-   * The Google Maps Embed API key of the platform, which is made for a
-   * browser. Absent with no location, and when the engine has no key: the
-   * page then shows the address with no map.
-   */
   shopMapKey?: string;
 }>;
 
-/** A parcel does not need the place of the shop. */
 type CommerceBuyerNoShopPlaceV1 = Readonly<{
   shopLocation?: never;
   shopMapKey?: never;
@@ -222,11 +209,6 @@ export type CommerceBuyerCatalogV1 = CommerceBuyerShopPlaceV1 &
           }>);
     listings: readonly CommerceBuyerCatalogListingV1[];
     menus: readonly CommerceBuyerMenuV1[];
-    /**
-     * The shop's opening hours (Plan 102), with the special days from the
-     * shop's today on. Absent until the shop sets them; a pickup checkout
-     * outside them is refused with `shop_closed`.
-     */
     shopHours?: ShopHours;
   }>;
 
@@ -234,7 +216,6 @@ export type CommerceBuyerMenuV1 = Readonly<{
   menuId: string;
   revision: number;
   name: string;
-  /** `later`: the menu does not serve now; the buyer chooses a pickup time. */
   serving?: "now" | "later";
   sections: readonly Readonly<{
     sectionId: string;
@@ -243,7 +224,6 @@ export type CommerceBuyerMenuV1 = Readonly<{
     translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
   entries: readonly CommerceBuyerMenuEntryV1[];
-  /** Plan 103: absent for a menu in one language. */
   sourceLanguage?: MenuLanguage;
   languages?: readonly MenuLanguage[];
   translations?: readonly CommerceMenuNameTranslationV1[];
@@ -258,16 +238,11 @@ export type CommerceBuyerMenuEntryV1 = Readonly<{
   offerId: string;
   offerRevision: number;
   price: Readonly<{ amountMinor: number; currency: string }>;
-  /** The price before a deal, higher than `price`; null with no deal. */
   compareAtPrice: Readonly<{ amountMinor: number; currency: string }> | null;
   availability: "available" | "unavailable";
   consumptionPlanId: string;
   consumptionPlanRevision: number;
   modifierGroups: readonly CommerceBuyerModifierGroupV1[];
-  /**
-   * Plan 103: the menu's name and description of the item; absent for a
-   * menu published before Plan 103, where a buyer sees the product title.
-   */
   name?: string;
   description?: string;
   translations?: readonly CommerceMenuEntryTranslationV1[];
@@ -283,10 +258,8 @@ export type CommerceBuyerModifierGroupV1 = Readonly<{
     modifierOptionId: string;
     name: string;
     priceDelta: Readonly<{ amountMinor: number; currency: string }>;
-    /** Plan 103: the option's name in other languages. */
     translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
-  /** Plan 103: the group's name in other languages. */
   translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
@@ -409,14 +382,11 @@ export type CommerceBuyerQuotedCheckoutV1 = Readonly<{
       shipping: Readonly<{ amountMinor: number; currency: string }>;
       total: Readonly<{ amountMinor: number; currency: string }>;
       discount?: Readonly<{ amountMinor: number; currency: string }>;
-      /** The listed prices include the tax, so the total does not add it. */
       taxIncluded?: true;
     }>;
     pickup: Readonly<{ locationId: string; readyAt: CommerceEngineTimestamp }>;
     expiresAt: CommerceEngineTimestamp;
-    /** Gift cards and store credit that pay; `due` is left for the card. */
     storedValue?: CheckoutStoredValue;
-    /** The gift of the checkout (Plan 190); absent: not a gift. */
     orderDetails?: OrderDetails;
   }>;
 }>;
@@ -461,7 +431,6 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
       shipping: Readonly<{ amountMinor: number; currency: string }>;
       total: Readonly<{ amountMinor: number; currency: string }>;
       discount?: Readonly<{ amountMinor: number; currency: string }>;
-      /** The listed prices include the tax, so the total does not add it. */
       taxIncluded?: true;
     }>;
     shipping: Readonly<{
@@ -476,28 +445,16 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
         earliest: CommerceEngineTimestamp;
         latest: CommerceEngineTimestamp;
       }>;
-      /** The ship day and the chosen date, while the shop plans them. */
       deliveryPlan?: DeliveryPlan;
       carrierQuote: CommerceBuyerCarrierQuoteV1;
-      /**
-       * The carrier's price, in the shop currency, when a discount gives free
-       * shipping. The buyer does not pay it.
-       */
       waivedShipping?: Readonly<{ amountMinor: number; currency: string }>;
       taxQuote: CommerceBuyerTaxQuoteV1;
       dutyQuote: CommerceBuyerDutyQuoteV1;
       packagePlan: ShippingQuoteSnapshot["packagePlan"];
     }>;
     expiresAt: CommerceEngineTimestamp;
-    /** Gift cards and store credit that pay; `due` is left for the card. */
     storedValue?: CheckoutStoredValue;
-    /**
-     * The buyer's market. The totals are in its currency; the carrier, tax
-     * and duty quotes stay in the shop currency, and each total is its quote
-     * converted at the rate with the market's rounding.
-     */
     market?: CommerceBuyerShippingMarketV1;
-    /** The gift of the checkout (Plan 190); absent: not a gift. */
     orderDetails?: OrderDetails;
   }>;
 }>;
@@ -541,7 +498,6 @@ export type CommerceBuyerCheckoutRecoveryV1 = Readonly<{
         state: "payment_pending";
         payment: CommerceBuyerCheckoutPaymentProgressV1;
       }>;
-  /** The methods that the buyer can pay with now (Plan 98). */
   paymentMethods?: readonly CommercePaymentMethodV1[];
 }>;
 
@@ -553,7 +509,6 @@ export type CommerceBuyerQuotedCheckoutLineV1 =
       quantity: number;
       unitPrice: Readonly<{ amountMinor: number; currency: string }>;
       lineTotal: Readonly<{ amountMinor: number; currency: string }>;
-      /** Discounts taken from this line; the line total is net of them. */
       discount?: Readonly<{ amountMinor: number; currency: string }>;
     }>
   | Readonly<{
@@ -569,7 +524,6 @@ export type CommerceBuyerQuotedCheckoutLineV1 =
       discount?: Readonly<{ amountMinor: number; currency: string }>;
     }>
   | Readonly<{
-      /** The amount that an edited order still owes. */
       kind: "order_balance";
       checkoutLineId: string;
       orderId: string;
@@ -583,7 +537,6 @@ type CommerceBuyerOrderRecoveryV1 = Readonly<{
   expiresAt: CommerceEngineTimestamp;
 }>;
 
-/** The destination and the delivery that a buyer sees of a shipment. */
 type CommerceBuyerShippingV1 = Readonly<{
   destinationCountry: CountryCode;
   estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
@@ -602,7 +555,6 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
-      /** The gift of the order (Plan 190); absent: not a gift. */
       orderDetails?: OrderDetails;
       pickup: Readonly<{
         locationId: string;
@@ -646,7 +598,6 @@ export type CommerceBuyerPaymentResultV1 =
       reconcileAfter: CommerceEngineTimestamp;
     }>;
 
-/** `summary`: also the lines and the totals that the buyer ordered. */
 type CommerceBuyerOrderReadOptions = Readonly<{ include?: "summary" }>;
 
 type CommerceBuyerOrderBaseV1 = Readonly<{
@@ -658,9 +609,7 @@ type CommerceBuyerOrderBaseV1 = Readonly<{
   placedAt: CommerceEngineTimestamp;
   total: Readonly<{ amountMinor: number; currency: string }>;
   paymentDisputes: readonly CommerceBuyerPaymentDisputeStatusV1[];
-  /** Only in an answer to a read with `include: "summary"`. */
   summary?: CommerceBuyerOrderSummaryV1;
-  /** The gift of the order (Plan 190); absent: not a gift. */
   orderDetails?: OrderDetails;
 }>;
 
@@ -730,7 +679,6 @@ type CommerceBuyerUncancelledOrderV1 = Readonly<{
   refund?: never;
 }>;
 
-/** What each state of a pickup order carries. */
 type CommerceBuyerPickupOrderV1 = CommerceBuyerOrderBaseV1 &
   CommerceBuyerShopPlaceV1 &
   Readonly<{
@@ -743,7 +691,6 @@ type CommerceBuyerPickupOrderV1 = CommerceBuyerOrderBaseV1 &
     shipmentId?: never;
   }>;
 
-/** What each state of a parcel order carries. */
 type CommerceBuyerParcelOrderV1 = CommerceBuyerOrderBaseV1 &
   CommerceBuyerUncancelledOrderV1 &
   CommerceBuyerNoShopPlaceV1 &
@@ -827,7 +774,6 @@ export class CommerceStorefrontClient {
     this.#fetch = (config.fetch ?? globalThis.fetch).bind(globalThis);
   }
 
-  /** The storefront that a shop name opens (Plan 40B phase 2). */
   async readShopName(
     name: string,
   ): Promise<CommerceClientResult<CommerceShopNameV1>> {
@@ -868,7 +814,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** One page of a collection's products, in the collection's order. */
   async readCollection(
     merchantId: string,
     storefrontId: string,
@@ -900,7 +845,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** Sends a one-time sign-in code to the email address. */
   async requestCustomerSignIn(
     merchantId: string,
     storefrontId: string,
@@ -983,7 +927,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** The pickup times that the buyer can choose now (Plan 104). */
   async readPickupTimes(
     merchantId: string,
     storefrontId: string,
@@ -999,7 +942,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** The delivery dates that a carrier service offers now (Plan 190). */
   async readDeliveryDates(
     merchantId: string,
     storefrontId: string,
@@ -1139,7 +1081,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** Asks to return fulfilled lines of an order, with its recovery token. */
   async requestReturn(
     merchantId: string,
     storefrontId: string,
@@ -1162,10 +1103,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /**
-   * Opens a checkout for what an edited order still owes, with the order's
-   * recovery token. The session it returns pays that checkout.
-   */
   async openOrderBalance(
     merchantId: string,
     storefrontId: string,
@@ -1223,7 +1160,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** The prefecture, the city and the towns of a postal code of Japan. */
   async readPostalCode(
     merchantId: string,
     storefrontId: string,
@@ -1306,10 +1242,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /**
-   * Where the payment of a checkout stands (Plan 98), in each state of the
-   * checkout. The payment frame reads it.
-   */
   async readCheckoutPayment(
     merchantId: string,
     storefrontId: string,
@@ -1330,10 +1262,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /**
-   * Asks the provider about the payment that a checkout waits for. A captured
-   * payment places the order; nothing that the buyer sends decides it.
-   */
   async refreshPayment(
     merchantId: string,
     storefrontId: string,
@@ -1356,11 +1284,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /**
-   * Ends a payment that is not paid, so the buyer can pay another way
-   * (Plan 98). A payment that the buyer already made places the order
-   * instead.
-   */
   async cancelPayment(
     merchantId: string,
     storefrontId: string,
@@ -1383,7 +1306,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /** The balance of a gift card; the code goes in the body, never the URL. */
   async readGiftCardBalance(
     merchantId: string,
     storefrontId: string,
@@ -1401,10 +1323,6 @@ export class CommerceStorefrontClient {
     );
   }
 
-  /**
-   * Places a checkout that gift cards and store credit pay in full; one with
-   * an amount due pays through a payment session instead.
-   */
   async placeStoredValueCheckout(
     merchantId: string,
     storefrontId: string,

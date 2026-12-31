@@ -1,6 +1,3 @@
-// The end of an approval sign-in in a popup: tell the page that opened it,
-// on this origin only, and close. Google's page can cut the link to the
-// opener, so a broadcast channel carries the message too.
 (function () {
   var action = new URLSearchParams(window.location.search).get("action") || "";
   var message = { kind: "pantry:approval-signed-in", action: action };

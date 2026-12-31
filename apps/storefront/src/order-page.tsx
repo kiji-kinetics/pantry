@@ -1,5 +1,3 @@
-// The order page (Plan 170): the thank-you page after a payment, and the
-// status page that the private link opens later.
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
 import type { CheckoutPageCopy } from "./checkout-copy.ts";
@@ -16,7 +14,6 @@ export type OrderStatusPresentation = Readonly<{
   complete: boolean;
 }>;
 
-/** One fact of the order: each line of it is a line on the page. */
 export type OrderFact = Readonly<{
   label: string;
   lines: readonly string[];
@@ -44,12 +41,9 @@ export function OrderPage(
     orderCode: Readonly<{ label: string; value: string }>;
     lastUpdated: string;
     paymentReview?: PaymentReviewPresentation;
-    /** Where the buyer picks the order up. */
     place?: React.ReactNode;
     facts: readonly OrderFact[];
-    /** The gift of the order, under its own heading. */
     gift?: Readonly<{ heading: string; details: React.ReactNode }> | undefined;
-    /** The carrier's page of this parcel. */
     trackingUrl?: string;
     returnUrl: string;
     homeHref: string;

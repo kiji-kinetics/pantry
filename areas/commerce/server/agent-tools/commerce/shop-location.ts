@@ -3,10 +3,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 
 import { defineCommerceTool } from "./services";
 
-/**
- * The location of the shop (Plan 170 phase 4). The agent reads it here, and
- * sets or removes it with the operation `shop_location.set` (FND-12).
- */
 export const shopLocationRead = defineCommerceTool({
   name: "shop_location_read",
   description:

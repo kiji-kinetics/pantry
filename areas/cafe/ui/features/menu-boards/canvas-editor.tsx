@@ -68,15 +68,6 @@ import {
 } from "./canvas-geometry";
 import "./canvas-editor.css";
 
-/**
- * The free canvas editor of a menu board (Plan 40B phase 5). A person
- * selects, moves and resizes elements with snapping and smart guides,
- * nudges them with the arrow keys, aligns and distributes a selection,
- * restacks it in the layers list, and undoes their own changes. Other
- * people's cursors and selections show live. Every change goes to the
- * board's shared draft; screens change only when a person publishes.
- */
-
 const MESSAGES = defineMessages({
   en: {
     shapes: {
@@ -84,7 +75,6 @@ const MESSAGES = defineMessages({
       portrait: "Portrait TV",
       tablet: "Tablet",
     } satisfies Record<MenuBoardScreenShape, string>,
-    /** The short name of the landscape TV in the screen switch. */
     tv: "TV",
     canvas:
       "Menu canvas. Drag on the menu to select an area. Arrow keys move the selection; Shift moves it further. Drag the empty area or hold Space to pan; Ctrl and the wheel zooms.",
@@ -112,7 +102,6 @@ const MESSAGES = defineMessages({
     toBack: "To back",
     wider: "On a wider or narrower screen",
     taller: "On a taller or shorter screen",
-    /** What an element keeps when its screen has another shape. */
     constraints: {
       left: "Keep the left edge",
       right: "Keep the right edge",
@@ -175,10 +164,8 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The screen shapes, in the order of the screen switch and the guides. */
 const SHAPES: readonly MenuBoardScreenShape[] = ["landscape", "portrait", "tablet"];
 
-/** The name of a shape in the screen switch: the landscape TV is the TV. */
 function switchName(messages: Messages, shape: MenuBoardScreenShape): string {
   return shape === "landscape" ? messages.tv : messages.shapes[shape];
 }
@@ -213,20 +200,16 @@ type Drag =
       current: ReadonlyMap<string, MenuBoardRect>;
       guides: readonly Guide[];
       moved: boolean;
-      /** The element under the pointer, for a click that keeps one of several. */
       target: string;
     }>;
 
-/** A marquee drag on the empty canvas (Plan 40B phase 5, slice 4). */
 type Marquee = Readonly<{
   pointerId: number;
   origin: Readonly<{ x: number; y: number }>;
   current: Readonly<{ x: number; y: number }>;
-  /** The selection that a Shift marquee adds to. */
   base: readonly string[];
 }>;
 
-/** A marquee smaller than this is a click that clears the selection. */
 const MARQUEE_CLICK = 3;
 
 export function CanvasEditor(props: Readonly<{
@@ -236,25 +219,17 @@ export function CanvasEditor(props: Readonly<{
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
   participants: readonly MenuBoardPresenceView[];
-  /** The agents that edit the board now (Plan 40B phase 7). */
   agents: readonly CollaborationAgentActivity[];
-  /** The agent request of this person, from the side chat; null for none. */
   agentRequest?: CanvasAgentRequest | null;
   selection: readonly string[];
   onSelect: (elementIds: readonly string[]) => void;
-  /** The board editor's toolbar, where the tools for a selection go. */
   toolsHost: HTMLElement | null;
-  /** The side panel, where the layers list goes. */
   layersHost: HTMLElement | null;
-  /** The board editor's toolbar, where the screen switch goes. */
   shapeHost: HTMLElement | null;
-  /** The rulers, guides, size badges, alignment tools and layer order show. */
   designTools: boolean;
-  /** Drawn on the board's stage (comment pins). */
   stageChildren?: React.ReactNode;
   stageRef?: React.RefObject<HTMLDivElement | null>;
   fitKey: string;
-  /** A product dropped on the canvas (the Products panel). */
   drop?: React.ComponentProps<typeof BoardViewport>["drop"];
 }>): React.ReactNode {
   const language = useLanguage();
@@ -263,8 +238,6 @@ export function CanvasEditor(props: Readonly<{
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [marquee, setMarquee] = React.useState<Marquee | null>(null);
   const [previewShape, setPreviewShape] = React.useState<MenuBoardScreenShape | null>(null);
-  // Screen guides (Plan 40B, the start screen's canvas): where a screen of
-  // another shape cuts this board. All other shapes show at first.
   const [hiddenGuides, setHiddenGuides] = React.useState<ReadonlySet<MenuBoardScreenShape>>(new Set());
   const root = React.useRef<HTMLDivElement>(null);
   const surface = React.useRef<HTMLDivElement>(null);
@@ -277,17 +250,13 @@ export function CanvasEditor(props: Readonly<{
     return () => props.client.current?.setPointerSurface(null);
   }, [props.client]);
   const remote = props.participants.filter((participant) => !participant.isSelf);
-  // Every element's place, with the elements of each stack (slice 8).
   const drafted = menuBoardCanvasRects(elements, design, design);
-  // Other people's drags in progress (slice 5), then this person's own: a
-  // drag shows on the board at once; the shared draft changes on release.
   const moving = remoteMoving(remote, drafted);
   const local = drag === null || !drag.moved ? new Map<string, MenuBoardRect>() : drag.current;
   const moved = new Map<string, MenuBoardRect>([...[...moving].map(([id, entry]) => [id, entry.rect] as const), ...local]);
   const shown: BoardContent = moved.size === 0
     ? props.content
     : { ...props.content, elements: props.content.elements.map(withRect.bind(null, moved)) };
-  // A stack in motion carries its elements with it.
   const rects = moved.size === 0 ? drafted : menuBoardCanvasRects(shown.elements, design, design);
   const place = (next: ReadonlyMap<string, MenuBoardRect>): void => {
     props.client.current?.placeElements(placementsFor(elements, next));
@@ -295,15 +264,11 @@ export function CanvasEditor(props: Readonly<{
   const selectedRects = new Map([...rects].filter(([id]) => selected.has(id)));
   const agentMarks = canvasAgentMarks(props.agents, elements, rects, language);
   useAgentMotion(root, agentMarks, rects, local);
-  // Slice 5 of phase 7: each actor's selection on the rulers, and the size
-  // and spacing of each box that moves now.
   const rulerRanges = canvasRulerRanges(selectedRects, remote, rects, agentMarks);
   const measured = measuredBoxes(drag, moving, remote, agentMarks);
-  // Slice 6: Follow is off until the person turns it on.
   const [follow, setFollow] = React.useState(false);
   const agentChanges = useAgentChanges(props.agents);
   const followed = follow ? followTarget(agentMarks) : null;
-  /** Any input of the person on the canvas turns Follow off. */
   const personInput = (event: React.SyntheticEvent): void => {
     if (!follow) return;
     if (event.target instanceof Element && event.target.closest(".menu-presence-bar") !== null) return;
@@ -312,7 +277,6 @@ export function CanvasEditor(props: Readonly<{
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (!props.editable || isTyping(event.target)) return;
     const mod = event.metaKey || event.ctrlKey;
-    // Undo and redo belong to the board editor, which has them in every layout.
     if (mod && event.key.toLowerCase() === "a") {
       event.preventDefault();
       props.onSelect(elements.map((element) => element.id));
@@ -373,8 +337,6 @@ export function CanvasEditor(props: Readonly<{
         props.onSelect(ids);
       }
     }
-    // A drag of an element in a stack moves the stack (slice 8); the
-    // drawer reorders it or takes it out.
     const moving = new Set(ids.map((id) => stackOf(elements, id) ?? id));
     const start = new Map([...rects].filter(([id]) => moving.has(id) && onCanvas(elements, id)));
     if (start.size === 0) return;
@@ -426,7 +388,6 @@ export function CanvasEditor(props: Readonly<{
         rect: null,
       });
   };
-  /** After a drag, other people see this person's selection again. */
   const endMoving = (): void => {
     props.client.current?.select(presenceOf(props.selection));
   };
@@ -540,7 +501,6 @@ export function CanvasEditor(props: Readonly<{
     </div>])}
   </div>;
   const multiple = selectedRects.size;
-  /** Puts the selected canvas elements in a new stack, in their order on the board. */
   const stack = (direction: "vertical" | "horizontal"): void => {
     const made = stackFor(stackable(elements, selected), rects, direction);
     if (made === null) return;
@@ -559,8 +519,6 @@ export function CanvasEditor(props: Readonly<{
     <Icon size={16} aria-hidden="true" />
   </button>;
   const canStack = stackable(elements, selected).length >= 2;
-  // The tools for a selection sit at the top of the inspector, as in Figma;
-  // they need two or more elements.
   const tools = props.editable && props.designTools && props.toolsHost !== null ? createPortal(<span
     className="menu-canvas-toolbar"
     role="group"
@@ -593,8 +551,6 @@ export function CanvasEditor(props: Readonly<{
       : [id])}
     onRestack={(direction) => props.client.current?.placeElements(restack(elements, selected, direction))}
   />, props.layersHost);
-  // The screen switch: the board on its own screen, where a person edits
-  // it, or as another screen shows it.
   const shownShape = previewShape ?? layout.shape;
   const shapeSwitch = props.shapeHost === null ? null : createPortal(<span
     className="menu-canvas-shape-switch"
@@ -692,19 +648,12 @@ const GUIDE_COLORS: Readonly<Record<MenuBoardScreenShape, string>> = {
   tablet: "#8a5cd6",
 };
 
-/** The aspects that a canvas board stretches to on a screen (board-view). */
 const GUIDE_ASPECT = { min: 0.4, max: 3 } as const;
 
 function otherShapes(shape: MenuBoardScreenShape): MenuBoardScreenShape[] {
   return SHAPES.filter((other) => other !== shape);
 }
 
-/**
- * Dashed outlines of the other screen shapes on the board: a screen draws a
- * free canvas at the board's height and its own width, so each guide is a
- * band of that width, centred. An element outside a band moves by its
- * constraints on that screen; "Show on" draws the exact result.
- */
 function screenGuides(
   shape: MenuBoardScreenShape,
   design: BoardSize,
@@ -746,7 +695,6 @@ function LayersPanel(props: Readonly<{
   participants: readonly MenuBoardPresenceView[];
   agents: readonly CanvasAgentMark[];
   design: BoardSize;
-  /** The menu copy of the board, for the names of sections and products. */
   content: BoardContent;
   designTools: boolean;
   onSelect: (elementId: string, extend: boolean) => void;
@@ -759,12 +707,10 @@ function LayersPanel(props: Readonly<{
     .sort((first, second) => second.placement.order - first.placement.order || second.id.localeCompare(first.id))
     .flatMap((element) => [
       element,
-      // The elements of a stack follow it, in their order (slice 8).
       ...props.elements
         .filter((child) => child.placement.frameId === "stack" && child.placement.stackId === element.id)
         .sort((first, second) => first.placement.order - second.placement.order || first.id.localeCompare(second.id)),
     ]);
-  // The Layers tab above names the list; the front element is at the top.
   return <aside className="menu-canvas-layers" aria-label={shared.layers}>
     <ol>
       {layers.map((element) => {
@@ -807,7 +753,6 @@ function LayersPanel(props: Readonly<{
   </aside>;
 }
 
-/** The position, size and constraints of one canvas element, as fields. */
 export function CanvasPlacementFields(props: Readonly<{
   element: MenuBoardElement;
   placement: MenuBoardCanvasPlacement;
@@ -873,7 +818,6 @@ export function CanvasPlacementFields(props: Readonly<{
   </div>;
 }
 
-/** The elements that a person has selected or is moving. */
 function selectedIds(selection: MenuBoardPresenceSelection | null): readonly string[] {
   if (selection === null) return [];
   switch (selection.kind) {
@@ -893,13 +837,6 @@ function presenceOf(selection: readonly string[]): MenuBoardPresenceSelection | 
   return first === undefined ? null : { kind: "element", elementId: first };
 }
 
-/**
- * Where other people's drags in progress show the elements (Plan 40B
- * phase 5, slice 5). A move adds its offset while the elements are still
- * where the drag began; once the drag's edit arrives, they are not, and the
- * draft shows the new place.
- */
-/** The selections of this person, the other people and the agents. */
 function canvasRulerRanges(
   own: ReadonlyMap<string, MenuBoardRect>,
   remote: readonly MenuBoardPresenceView[],
@@ -931,10 +868,8 @@ function canvasRulerRanges(
   return ranges;
 }
 
-/** This person's selection outline colour (canvas-editor.css). */
 const SELF_COLOR = "#f29e4c";
 
-/** The boxes that move or change size now: a person's drag, or an agent's pending edit. */
 function measuredBoxes(
   drag: Drag | null,
   moving: ReadonlyMap<string, Readonly<{ rect: MenuBoardRect; sessionId: string }>>,
@@ -960,7 +895,6 @@ function measuredBoxes(
     const action = mark.action;
     if (action.state !== "pending" || action.rect === null) continue;
     if (action.kind !== "create" && action.kind !== "move" && action.kind !== "resize") continue;
-    // The agent's tag shows the size already.
     boxes.push({ key: `agent:${mark.key}`, who: mark.name, rect: action.rect, elementIds: new Set(action.elementIds), size: false });
   }
   return boxes;
@@ -993,28 +927,20 @@ function remoteMoving(
   return moving;
 }
 
-/** Whether an element sits on the canvas itself, not in a stack. */
 function onCanvas(elements: readonly MenuBoardElement[], id: string): boolean {
   return elements.some((element) => element.id === id && element.placement.frameId === "canvas");
 }
 
-/** The stack that holds an element, or null. */
 function stackOf(elements: readonly MenuBoardElement[], id: string): string | null {
   const placement = elements.find((element) => element.id === id)?.placement;
   return placement?.frameId === "stack" ? placement.stackId : null;
 }
 
-/** The selected elements that a new stack can hold: canvas elements, not stacks. */
 function stackable(elements: readonly MenuBoardElement[], selected: ReadonlySet<string>): MenuBoardElement[] {
   return elements.filter((element) =>
     selected.has(element.id) && element.kind !== "stack" && element.placement.frameId === "canvas");
 }
 
-/**
- * A new stack around `members` (Plan 40B phase 5, slice 8): its rect is
- * their bounds, its gap the mean space between them, and each keeps its
- * size, in its order along the stack's direction.
- */
 function stackFor(
   members: readonly MenuBoardElement[],
   rects: ReadonlyMap<string, MenuBoardRect>,
@@ -1056,7 +982,6 @@ function stackFor(
   };
 }
 
-/** Canvas places for the elements of a stack, where the stack shows them now. */
 export function unstackPlacements(
   elements: readonly MenuBoardElement[],
   stackId: string,
@@ -1081,7 +1006,6 @@ function withRect(rects: ReadonlyMap<string, MenuBoardRect>, element: MenuBoardE
     : { ...element, placement: { ...element.placement, rect } };
 }
 
-/** Copies of the selected elements, a little lower and to the right. */
 function duplicate(
   client: MenuBoardClient | null,
   elements: readonly MenuBoardElement[],
@@ -1138,7 +1062,6 @@ function rectStyle(rect: MenuBoardRect): React.CSSProperties {
   return { left: rect.x, top: rect.y, width: rect.width, height: rect.height };
 }
 
-/** A handle keeps the same size on screen at every zoom. */
 function handleStyle(rect: MenuBoardRect, handle: Handle, scale: number): React.CSSProperties {
   const size = 10 / (scale === 0 ? 1 : scale);
   const x = handle.includes("w") ? rect.x : handle.includes("e") ? rect.x + rect.width : rect.x + rect.width / 2;
@@ -1146,7 +1069,6 @@ function handleStyle(rect: MenuBoardRect, handle: Handle, scale: number): React.
   return { left: x - size / 2, top: y - size / 2, width: size, height: size };
 }
 
-/** What a layer shows, in the words of the menu: its section, its product, its text. */
 function layerDetail(
   element: MenuBoardElement,
   content: BoardContent,

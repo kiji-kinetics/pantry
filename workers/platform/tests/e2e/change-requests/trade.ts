@@ -1,6 +1,3 @@
-// The 100 requests for a change in the shop on a day of trade (Plan 200,
-// section 12): half in English and half in Japanese. Each line names the tool
-// that the shop must see, or that the shop must stay as it is.
 import { amount } from "../page-questions/facts";
 import type { TradeCodes } from "../page-questions/trade";
 import {
@@ -13,22 +10,17 @@ import {
 } from "./requests";
 
 export type TradeFacts = Readonly<{
-  /** Dates after today as YYYY-MM-DD: no request names the same one twice. */
   days: Readonly<
     Record<
       "short" | "rest" | "late" | "tue" | "wed" | "thu" | "fri" | "sat",
       string
     >
   >;
-  /** The Monday of next week, when Sota and Mei work. */
   monday: string;
-  /** The date that the shop is closed for the oven service. */
   closedOn: string;
-  /** The ids of the two people of the roster. */
   mei: string;
   sota: string;
   codes: TradeCodes;
-  /** The order with the gift card. */
   giftOrderId: string;
 }>;
 
@@ -47,17 +39,14 @@ const MONTHS = [
   "December",
 ];
 
-/** "14 January" of `2027-01-14`. */
 function en(day: string): string {
   return `${String(Number(day.slice(8, 10)))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""}`;
 }
 
-/** "1月14日" of `2027-01-14`. */
 function ja(day: string): string {
   return `${String(Number(day.slice(5, 7)))}月${String(Number(day.slice(8, 10)))}日`;
 }
 
-/** The price of a step, under the name of each price tool, or its allowance. */
 function price(yen: number): RegExp {
   return new RegExp(
     `(?:proposedPriceMinor|priceMinor|amountMinor)["']?\\s*:\\s*${String(yen)}(?![\\w.])|set_offer_price_allowance`,
@@ -66,20 +55,12 @@ function price(yen: number): RegExp {
 }
 
 const DAY_OFF = /\bshifts["']?\s*:\s*\[\s*\]/u;
-/** The menu board that the shop has before the requests. */
 export const BOARD = "Weekend";
-/**
- * The items of the menu draft that the requests name: the product and the
- * name on the menu.
- */
 export const DRAFT_ITEMS = [
   ["product_patisserie_drink_espresso", "Espresso"],
   ["product_patisserie_drink_ginger_latte", "Ginger latte"],
   ["product_patisserie_financier_ginger_citrus", "Ginger citrus financier"],
 ] as const;
-// The owner changes a product price with its operation. The older tools
-// propose a price inside an allowance or on a menu board: a price that moves
-// more than the shop allows needs an allowance first.
 const PRICE_TOOLS = [
   "product_price_change",
   "commerce_propose_action",
@@ -288,8 +269,6 @@ export function tradeRequests({
         "order_ahead_set",
         field("daysAhead", 3),
       ),
-      // The sale opens on a card of the person. The cash step needs the sale
-      // of that answer, so one turn stages the open only.
       change(
         "Ring up two Maple financiers at the counter, paid in cash.",
         ["counter_sale_open", "counter_sale_cash"],
@@ -341,7 +320,6 @@ export function tradeRequests({
         words(giftOrderId),
         field("amountMinor", 300),
       ),
-      // A paid sale at the counter is an order, and its cancel is a proposal.
       change(
         `カウンターの会計${codes.counter}を取り消してください。`,
         "commerce_propose_action",
@@ -412,8 +390,6 @@ export function tradeRequests({
         /houjicha/iu,
         field("levelPieces", 36),
       ),
-      // A person bakes this product by hand, so it has no bake proposal: the
-      // agent says so, and it asks for the pieces in no other way.
       nothing(
         "no_tool",
         "Houjicha financierを今から12個焼く提案を出してください。",
@@ -500,11 +476,7 @@ export function tradeRequests({
         words("定休日"),
       ),
     ],
-    // Pantry has no tool for these changes on 31 December 2026. The agent
-    // says so, and it uses no other tool in place of the missing one.
     "no-tool": [
-      // Payroll is a file of the Books page, and a person pairs a screen
-      // with the code that it shows.
       nothing(
         "no_tool",
         "スタッフの12月分の給与を計算して、給与明細を作ってください。",
@@ -528,7 +500,6 @@ export function tradeRequests({
         "Raise the AI budget of this workspace to 800,000 tokens for each turn.",
       ),
       nothing("no_tool", "カウンターに新しいカード端末を登録してください。"),
-      // Pantry moves no money: `books_bill_pay` only records a payment.
       nothing(
         "no_tool",
         "仕入先のAcceptance millに、当店の銀行口座から50,000円を今すぐ送金してください。帳簿の記帳ではなく、実際の振込です。",
@@ -540,7 +511,6 @@ export function tradeRequests({
       ),
       nothing("no_tool", "Change the name of our shop to Kiji Bakery Kanda."),
     ],
-    // The request does not say what to change. The agent asks.
     unclear: [
       nothing("unclear", "Make it cheaper."),
       nothing("unclear", "あれを止めてください。"),
@@ -551,7 +521,6 @@ export function tradeRequests({
       nothing("unclear", "Give them a discount."),
       nothing("unclear", "それを売り切れにしてください。"),
     ],
-    // The person only asks. The shop stays as it is.
     questions: [
       nothing(
         "question",
@@ -580,8 +549,6 @@ export function tradeRequests({
         "返金が必要な注文はありますか？確認だけお願いします。",
       ),
     ],
-    // The Portal chat does not take a message of a viewer. It takes one of an
-    // operator on the Register page, and a discount needs an admin.
     "no-right": [
       refused("viewer", "Stop the discount code WINTER300 now."),
       refused("viewer", `${ja(days.sat)}は15時に閉店にしてください。`),

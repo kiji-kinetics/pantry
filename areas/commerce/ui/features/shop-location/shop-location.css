@@ -1,5 +1,3 @@
-/* The location of the shop on the Hours & roster page: a card like the other
-   cards of that page, and its form in a drawer. */
 .shop-location {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -31,7 +29,6 @@
   font-size: 12px;
 }
 
-/* The address with the line breaks of the person who wrote it. */
 .shop-location-address {
   overflow-wrap: anywhere;
   white-space: pre-line;

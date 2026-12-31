@@ -84,7 +84,6 @@ export function summarizeMorningShiftMassAccounting(
       }
     }
   }
-  // The milk tea's finishing steps run only after an accepted batch.
   const milkTea0Accepted = executedOrCompletedTasks.has(
     "milk-tea-batches#0/add-milk-and-sugar-at-55c",
   );

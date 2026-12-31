@@ -1,8 +1,3 @@
-// Where a buyer picks the order up (Plan 170 phase 4): the address that the
-// shop wrote, the map of Google, and a link that opens the place in the map
-// app. The map is a frame of the Maps Embed API: the page runs no script of
-// Google and sends it no fact of the order. A shop with no location shows
-// nothing, and an engine with no map key shows the address and the link.
 import React from "react";
 import type {
   CommerceBuyerShopPlaceV1,
@@ -11,7 +6,6 @@ import type {
 import type { Language } from "@kiji-kinetics/std/language";
 import { SHOP_PLACE_COPY } from "./checkout-copy.ts";
 
-/** The place of the shop on the order page, under its own heading. */
 export function ShopPlace(
   props: Readonly<{
     place: CommerceBuyerShopPlaceV1;
@@ -30,8 +24,6 @@ export function ShopPlace(
           className="shop-place-map"
           title={copy.map}
           src={mapFrameUrl(location, key, props.language)}
-          // Google checks the key against the site that shows the map. It
-          // gets the origin of the page, and never the private order link.
           referrerPolicy="strict-origin-when-cross-origin"
           loading="lazy"
           allowFullScreen
@@ -82,13 +74,7 @@ function addressLine(location: ShopLocation): string {
 
 const PLUS_CODE_DIGITS = "23456789CFGHJMPQRVWX";
 
-/**
- * The plus code (Open Location Code, 11 digits, about 3 m) of a position. The
- * frame takes an address, a place name or a plus code, but no coordinates.
- * A stored coordinate has six decimal places, so the sums are whole numbers.
- */
 function plusCode(position: NonNullable<ShopLocation["position"]>): string {
-  // One step is 1/40,000 degree of latitude and 1/32,000 of longitude.
   const north = Math.min(
     Math.floor((Math.round(position.latitude * 1e6) + 90e6) / 25),
     180 * 40_000 - 1,

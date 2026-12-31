@@ -1,9 +1,3 @@
-/* Plan 40B phase 5: the free canvas editor. The overlay sits in the board's
-   scaled box, so its children use board units. */
-
-/* The canvas editor sits in the Boards workspace (board-workspace.css):
-   the viewport draws the board, the toolbar and the layers list float. */
-
 .menu-canvas-overlay {
   position: absolute;
   top: 0;
@@ -33,7 +27,6 @@
   outline-offset: 2px;
 }
 
-/* Plan 40B phase 5, slice 4: the marquee of an area select. */
 .menu-canvas-marquee {
   position: absolute;
   box-sizing: border-box;
@@ -196,12 +189,10 @@
   gap: 8px;
 }
 
-/* Plan 40B phase 5, slice 8: the elements of a stack sit under it. */
 .menu-canvas-layers li[data-in-stack="true"] {
   padding-left: 16px;
 }
 
-/* The screen switch in the toolbar: the board on its own screen or another. */
 .menu-canvas-shape-switch {
   display: inline-flex;
   gap: 2px;

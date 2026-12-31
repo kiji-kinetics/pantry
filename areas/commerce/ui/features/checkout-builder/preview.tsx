@@ -1,5 +1,3 @@
-// The preview of the checkout builder: the shop's own page in a frame, with a
-// design that no profile has yet (`checkout-preview.tsx` of the storefront).
 import React from "react";
 import type { CheckoutDesign } from "@kiji-kinetics/commerce-contracts/checkout-design";
 import { isRecord } from "@kiji-kinetics/std";
@@ -11,7 +9,6 @@ import { BUILDER_MESSAGES } from "./builder-messages";
 type PreviewView = "checkout" | "order";
 type PreviewSize = "desktop" | "phone";
 
-/** The page has its real size, and the frame is drawn smaller. */
 const FRAME_SIZE: Readonly<
   Record<PreviewSize, Readonly<{ width: number; height: number }>>
 > = {
@@ -44,7 +41,6 @@ export function CheckoutPreview(
         { type: "kiji.checkout-preview", view, design },
         address.origin,
       );
-    // The page says when it can take a design; a later change goes at once.
     const receive = (event: MessageEvent<unknown>): void => {
       if (
         event.source === frame.current?.contentWindow &&

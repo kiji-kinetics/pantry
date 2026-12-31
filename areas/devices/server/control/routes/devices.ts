@@ -32,24 +32,6 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The Devices page's routes (Plan 85):
- *
- *   GET  …/devices                      every device (viewer)
- *   GET  …/devices/alert-settings       the offline delay (viewer)
- *   POST …/devices/gateways             start a gateway enrollment (admin)
- *   GET  …/devices/:id/snapshots        a camera's images (with access)
- *   GET  …/devices/snapshots/:id        one image (with access)
- *   GET  …/devices/history              the last 24 hours of each device (operator)
- *   GET  …/devices/:id/activity         state changes and samples (operator)
- *
- * Each change of a device, of the alert times and of the cameras is an
- * operation (`../../operations/`, FND-12). The start of an enrollment stays a
- * route: its answer holds a one-time code, which only the page of the admin
- * shows. Menu screens, shop Macs and payment terminals keep their own routes
- * for changes. When one kind cannot be read, the others still answer and the
- * list names the kind that is missing.
- */
 export type DeviceControlRoute = Readonly<{
   kind: "devices";
   organisationIdRaw: string;

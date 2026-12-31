@@ -1,18 +1,3 @@
-// Plan 170 phase 4: the location of a shop. A café in Kagurazaka sells tea
-// for pickup and ships cookies abroad. Yui pays for a tea before the café
-// says where it is, and Mei pays for a parcel. The owner then writes the
-// address, after attempts that the engine refuses with the wrong field
-// named. Yui's order page, which she opens by its private link, now shows the
-// address, and so does the café's own page; the cookie store and Mei's parcel
-// show none. The map puts the pin in the wrong street, so the owner adds a
-// position, which the engine keeps with six decimal places. A second Portal
-// page that read the old location changes nothing. No order and no price
-// changes. The owner removes the location, and each page is as it was. When
-// the Organisation ends, its address goes.
-// The second journey runs in workerd with the Worker variable of the map key:
-// the café's page and a pickup order carry the key, and nothing else does.
-// Set SHOP_LOCATION_ARTIFACT_DIR to keep the evidence of the first journey;
-// the file repeats byte for byte for the same commit.
 import {
   CommerceAdminClient,
   type CommerceBuyerShopPlaceV1,
@@ -41,11 +26,9 @@ import { PARCEL_SHOP, ParcelBuyer, quotedParcel } from "./parcel-buyer.ts";
 import { startWorkerdBackend } from "./workerd-backend.ts";
 
 const ADDRESS = "東京都新宿区神楽坂1-2-3\nきじビル 1F";
-// As the owner pastes it: a Windows line end, and spaces at the ends.
 const ADDRESS_AS_TYPED = `  東京都新宿区神楽坂1-2-3 \r\nきじビル 1F  `;
 const NO_PIN: ShopLocation = { address: ADDRESS, position: null };
 const PIN = { latitude: 35.701618, longitude: 139.740004 };
-// Not a key of Google: the journey only follows the text.
 const MAP_KEY = "journey-map-embed-key";
 
 type OrderLink = Readonly<{ checkoutId: string; recoveryToken: string }>;
@@ -62,7 +45,6 @@ it(
   mapKey,
 );
 
-/** What the page of a shop reads before a buyer orders: its catalog. */
 async function shopPage(client: CommerceStorefrontClient, shop: string) {
   const session = await required(
     client.createSession(merchantId, shop, {
@@ -73,7 +55,6 @@ async function shopPage(client: CommerceStorefrontClient, shop: string) {
   return required(client.readCatalog(merchantId, shop, session.token));
 }
 
-/** The order page that a buyer opens by its private link, on any device. */
 function orderPage(
   client: CommerceStorefrontClient,
   shop: string,
@@ -84,20 +65,17 @@ function orderPage(
   );
 }
 
-/** What a page can draw of the shop's place; undefined: the page has none. */
 function placeOn(page: CommerceBuyerShopPlaceV1) {
   return { shopLocation: page.shopLocation, shopMapKey: page.shopMapKey };
 }
 
 const NO_PLACE = { shopLocation: undefined, shopMapKey: undefined };
 
-/** A page with no place has no field of it, so an older page reads it too. */
 function expectNoPlace(page: object): void {
   expect(page).not.toHaveProperty("shopLocation");
   expect(page).not.toHaveProperty("shopMapKey");
 }
 
-/** A buyer pays for a tea to pick up, and keeps the order link. */
 async function pickupTea(client: CommerceStorefrontClient, name: string) {
   const buyer = await Buyer.start(client, name);
   const orderId = await buyer.buyLines([catalogLine(SMALL_SENCHA)]);
@@ -106,7 +84,6 @@ async function pickupTea(client: CommerceStorefrontClient, name: string) {
   return { buyer, orderId, link: buyer.lastPlacement };
 }
 
-/** A buyer pays for a parcel of cookies, and keeps the order link. */
 async function parcelOfCookies(
   client: CommerceStorefrontClient,
   name: string,
@@ -125,7 +102,6 @@ async function shopLocation(): Promise<void> {
   const backend = await startBackend({ now: () => clock });
   const { admin, buyer } = backend;
   const evidence: Evidence = { merchantId };
-  /** What the engine answers to a body, as a tool of the owner sees it. */
   const put = async (
     body: unknown,
     token: string | undefined,
@@ -167,7 +143,6 @@ async function shopLocation(): Promise<void> {
     const desk = new OrderDesk(admin, "shop_location");
     await desk.createTea();
 
-    // The café never said where it is: no reader has a location.
     expect(await required(admin.readShopLocation(merchantId))).toEqual(
       record(0, null, null),
     );
@@ -180,7 +155,6 @@ async function shopLocation(): Promise<void> {
       yuiOrder: await desk.order(yui.orderId),
     };
 
-    // Only a caller with the right to change settings writes the location.
     const caller = (token: string) =>
       new CommerceAdminClient({
         baseUrl: BASE_URL,
@@ -213,7 +187,6 @@ async function shopLocation(): Promise<void> {
     ).toMatchObject(noRight);
     expect(await put(change, undefined)).toMatchObject({ status: 401 });
 
-    // Each wrong location is refused with its field, and nothing is kept.
     const position = { latitude: 35.7016, longitude: 139.74 };
     const wrong: Readonly<Record<string, readonly [unknown, string, string]>> =
       {
@@ -283,7 +256,6 @@ async function shopLocation(): Promise<void> {
       status: 400,
       field: "expectedRevision",
     });
-    // The client gives the field to the form or the tool that sent it.
     expect(
       await admin.setShopLocation(merchantId, {
         expectedRevision: 0,
@@ -302,7 +274,6 @@ async function shopLocation(): Promise<void> {
       record(0, null, null),
     );
 
-    // The owner writes the address, with no position: the map finds it.
     clock = "2026-08-14T10:05:00.000Z";
     const addressSet = clock;
     const first = await required(
@@ -313,9 +284,6 @@ async function shopLocation(): Promise<void> {
     );
     expect(first).toEqual(changed(1, NO_PIN, addressSet));
 
-    // Yui's session is older than the address, and her page still reads the
-    // shop. Her order page shows the address, with no map: this engine has
-    // no key. The cookie store and Mei's parcel show no address.
     const cafePage = await required(
       buyer.readCatalog(merchantId, STOREFRONT, yui.buyer.token),
     );
@@ -327,8 +295,6 @@ async function shopLocation(): Promise<void> {
     expectNoPlace(await shopPage(buyer, PARCEL_SHOP));
     expectNoPlace(await orderPage(buyer, PARCEL_SHOP, mei));
 
-    // A second Portal page still has the empty form. Its other address is
-    // refused; the same address again is no change.
     clock = "2026-08-14T10:10:00.000Z";
     expect(await set(0, { address: "Somewhere else", position: null })).toEqual(
       {
@@ -339,7 +305,6 @@ async function shopLocation(): Promise<void> {
     );
     expect(await set(0, NO_PIN)).toEqual(first);
 
-    // The pin is in the wrong street, so the owner adds a position.
     clock = "2026-08-14T10:15:00.000Z";
     const pinned: ShopLocation = { address: ADDRESS, position: PIN };
     expect(
@@ -353,8 +318,6 @@ async function shopLocation(): Promise<void> {
       shopLocation: pinned,
     });
 
-    // The location is in no order and in no price: the books did not move,
-    // and Aki pays what Yui paid.
     expect({
       merchantRevision: await desk.merchantRevision(),
       yuiOrder: await desk.order(yui.orderId),
@@ -364,7 +327,6 @@ async function shopLocation(): Promise<void> {
     expect(akiPage.total).toEqual(yuiPage.total);
     expect(placeOn(akiPage)).toEqual({ ...NO_PLACE, shopLocation: pinned });
 
-    // The owner removes the location: each page is as it was.
     clock = "2026-08-14T10:20:00.000Z";
     const removed = await set(2, null);
     expect(removed).toEqual(changed(3, null, clock));
@@ -372,8 +334,6 @@ async function shopLocation(): Promise<void> {
     expectNoPlace(await orderPage(buyer, STOREFRONT, yui.link));
     expectNoPlace(await orderPage(buyer, STOREFRONT, aki.link));
 
-    // The Organisation ends with an address on its pages. The close takes
-    // the address away, and the closed merchant takes no new one.
     await set(3, pinned);
     await required(admin.closeMerchant(merchantId));
     expect(await required(admin.readShopLocation(merchantId))).toEqual(
@@ -400,7 +360,6 @@ async function shopLocation(): Promise<void> {
 }
 
 async function mapKey(): Promise<void> {
-  // A secret that was put from a file ends with a line feed.
   const backend = await startWorkerdBackend({
     variables: { GOOGLE_MAPS_EMBED_KEY: `${MAP_KEY}\n` },
   });
@@ -413,8 +372,6 @@ async function mapKey(): Promise<void> {
     );
     const place = { shopLocation: location, shopMapKey: MAP_KEY };
 
-    // The Worker answers the café's page from its snapshot, so the page has
-    // the location and the key when the snapshot is new again.
     await expect
       .poll(async () => placeOn(await shopPage(buyer, STOREFRONT)), {
         timeout: (CATALOG_SNAPSHOT_SECONDS + 3) * 1_000,
@@ -426,8 +383,6 @@ async function mapKey(): Promise<void> {
       place,
     );
 
-    // The key is for the map of a pickup: the cookie store, a parcel and the
-    // owner's own read do not have it.
     expectNoPlace(await shopPage(buyer, PARCEL_SHOP));
     expectNoPlace(
       await orderPage(buyer, PARCEL_SHOP, await parcelOfCookies(buyer, "mei")),
@@ -436,7 +391,6 @@ async function mapKey(): Promise<void> {
     expect(stored.location).toEqual(location);
     expect(JSON.stringify(stored)).not.toContain(MAP_KEY);
 
-    // With no location there is no map to draw, and no key.
     await required(
       admin.setShopLocation(merchantId, {
         expectedRevision: 1,

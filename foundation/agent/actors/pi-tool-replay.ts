@@ -21,7 +21,6 @@ export type PiToolRules = Readonly<{
   modelOnly: boolean;
   structuredOutput: TSchema | undefined;
   search: string | null;
-  /** Words for the tool search that do not defer the tool. */
   words: string | null;
 }>;
 

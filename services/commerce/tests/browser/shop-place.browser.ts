@@ -1,9 +1,3 @@
-// Plan 170 phase 4: where a buyer picks the order up, in Chromium and WebKit.
-// The café writes its address, and Ren reads it before the payment and finds
-// it on a map after it. The pin of the address is wrong, so the café sets the
-// position. Google learns the place of the shop and the site, and never the
-// private link of the order. A café whose platform has no map key still gives
-// the address and a way to the map app.
 import { expect, it } from "vitest";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
@@ -22,7 +16,6 @@ import {
 
 const ADDRESS = "東京都墨田区押上1-1-2\nスカイビル 1階";
 const MAP_KEY = "journey-map-key";
-/** The worked example of the Open Location Code project. */
 const POSITION = { latitude: 47.36559, longitude: 8.524997 };
 const PLUS_CODE = "8FVC9G8F+6XQ";
 
@@ -40,7 +33,6 @@ async function setPlace(
   expect(change.outcome).toBe("set");
 }
 
-/** Orders a financier, and reads the address at the pickup step. */
 async function order(shop: Shop, email: string): Promise<void> {
   const { page } = shop;
   await openStorefront(shop);
@@ -57,7 +49,6 @@ const place = (page: Page) => ({
   show: () => page.locator("#shop-place-heading").scrollIntoViewIfNeeded(),
 });
 
-/** The question that the page asks of Google. */
 function asked(shop: Shop): Readonly<Record<string, string>> {
   const url = new URL(shop.maps.at(-1)?.address ?? "https://none.test");
   expect(url.pathname).toBe("/maps/embed/v1/place");
@@ -76,7 +67,6 @@ inEachBrowser("The place of the shop", (browser, engine) => {
       await payByCard(page);
       await heading(page, ORDER);
 
-      // The address, the map and the way to the map app.
       await place(page).show();
       expect(await place(page).address.textContent()).toBe(ADDRESS);
       await until("Google draws the map", async () => shop.maps.length > 0);
@@ -96,7 +86,6 @@ inEachBrowser("The place of the shop", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "shop-place-390");
 
-      // The café moves the pin. The private link shows it on a computer.
       await setPlace(shop, 1, POSITION);
       const privateLink = await page.locator("#return-order-url").inputValue();
       await page.setViewportSize({ width: 1280, height: 860 });
@@ -116,13 +105,11 @@ inEachBrowser("The place of the shop", (browser, engine) => {
       await expectFits(page);
       await picture(page, engine, "shop-place-ja-1280");
 
-      // Google gets the site, which its key check needs, and no order.
       for (const { address, referer } of shop.maps) {
         expect(referer).toBe(`${KIJI_PAGE}/`);
         expect(address).not.toContain("checkout");
       }
 
-      // The café closes its counter: the page names no place.
       await required(
         shop.cafe.backend.admin.setShopLocation(merchantId, {
           expectedRevision: 2,

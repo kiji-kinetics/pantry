@@ -1,13 +1,7 @@
-// A policy that is kept beside the records, with its own revision: order
-// ahead (Plan 104) and the delivery schedule (Plan 190) of a storefront, and
-// the location of a shop (Plan 170 phase 4), which a merchant has one of. A
-// change of a storefront's policy does not end the sessions of the buyers who
-// are in the shop.
 import { sameJson } from "@kiji-kinetics/std";
 
 import type { CommerceDatabase } from "./database.ts";
 
-/** Each table, with the column that holds the policy as JSON. */
 const POLICY_COLUMN = {
   storefront_pickup_ahead: "policy_json",
   storefront_delivery_schedule: "policy_json",
@@ -17,21 +11,17 @@ const POLICY_COLUMN = {
 type PolicyTable = keyof typeof POLICY_COLUMN;
 type StorefrontPolicyTable = Exclude<PolicyTable, "shop_location">;
 
-/** Who keeps a policy: a storefront, or with no storefront the merchant. */
 type PolicyOwner = Readonly<{ merchantId: string; storefrontId?: string }>;
 
-/** A policy as it stands. Revision 0 and no time: nobody set it. */
 type PolicyState<Policy> = Readonly<{
   revision: number;
   policy: Policy;
   updatedAt: string | null;
 }>;
 
-/** What a storefront's policy record holds beside its schema version. */
 type StoredPolicy<Policy> = PolicyState<Policy> &
   Readonly<{ merchantId: string; storefrontId: string }>;
 
-/** The key of the owner's row: its columns and their values. */
 function ownerKey(
   owner: PolicyOwner,
 ): Readonly<{ columns: readonly string[]; values: readonly string[] }> {
@@ -43,7 +33,6 @@ function ownerKey(
       };
 }
 
-/** The stored policy, or the default one. The caller checks its shape. */
 export function readPolicy(
   database: CommerceDatabase,
   table: PolicyTable,
@@ -68,10 +57,6 @@ export function readPolicy(
   };
 }
 
-/**
- * Replaces the policy that the owner has now. The same policy again writes
- * nothing; one read at an older revision is refused.
- */
 export function writePolicy<Policy>(
   database: CommerceDatabase,
   table: PolicyTable,
@@ -103,7 +88,6 @@ export function writePolicy<Policy>(
   return "written";
 }
 
-/** The answer of a change: the record that now stands, or the stale revision. */
 export function policyChange<Stored extends Readonly<{ revision: number }>>(
   written: ReturnType<typeof writePolicy>,
   current: Stored,

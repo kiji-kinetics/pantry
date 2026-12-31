@@ -1,6 +1,3 @@
-/* Counters & payments: a toolbar, the counters as one framed list of rows,
-   the "Add a counter" drawer, and one counter sale in its own panel. */
-
 .terminal-page {
   display: grid;
   gap: 20px;
@@ -57,7 +54,6 @@
   gap: 8px 16px;
 }
 
-/* The drawer that adds a counter: one choice, then the fields it needs. */
 .terminal-drawer-form {
   gap: 20px;
 }
@@ -123,7 +119,6 @@
   line-height: 1.5;
 }
 
-/* The counters: one framed list. */
 .terminal-list {
   list-style: none;
   margin: 0;
@@ -164,7 +159,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The counter's state as words; a warning in the warning colour. */
 .terminal-row-state {
   display: flex;
   flex-wrap: wrap;
@@ -260,10 +254,6 @@
   flex-wrap: wrap;
 }
 
-/*
- * The receipt is what prints, not the portal around it. Everything else is
- * chrome the customer has no use for.
- */
 @media print {
   body:has([data-counter-receipt]) {
     background: white;
@@ -294,7 +284,6 @@
   }
 }
 
-/* The question of "Stop taking payments" takes the full row. */
 .terminal-row > .pantry-confirm {
   grid-column: 1 / -1;
 }
@@ -337,7 +326,6 @@
   }
 }
 
-/* The code that the owner types on a signed-out Square Terminal. */
 .terminal-pairing-code {
   margin: 0;
   font-size: 28px;

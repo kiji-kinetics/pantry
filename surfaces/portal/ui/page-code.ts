@@ -1,4 +1,3 @@
-// The code of each Portal page, loaded when the page first renders.
 import type { BooksArchiveSlotProps } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import React from "react";
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
@@ -14,7 +13,6 @@ export const InventoryProductionRequestsPage = React.lazy(
   loadInventoryProductionRequestsPage,
 );
 export const HomePage = React.lazy(loadHomePage);
-/** The blocks of Today that an area owns; `pages.tsx` gives them to the page. */
 export const TodayBakeBoard = React.lazy(async () => ({
   default: (await loadTodayBakes()).TodayBakeBoard,
 }));
@@ -80,10 +78,6 @@ export const RegisterReceipt = React.lazy(loadRegisterReceipt);
 export const RegisterCloseDay = React.lazy(loadRegisterCloseDay);
 const BooksArchivePanel = React.lazy(loadBooksArchivePanel);
 
-/**
- * The books in the delete dialog of an organisation (Plan 110 phase 4): the
- * slot of the Organisations page, filled with the Books part.
- */
 export function renderBooksArchive(
   props: BooksArchiveSlotProps,
 ): React.ReactNode {
@@ -112,10 +106,6 @@ export const AgentOperationsRoute = React.lazy(loadAgentOperationsRoute);
 export const AgentsRoute = React.lazy(loadAgentsRoute);
 export const AccessRoute = React.lazy(loadAccessRoute);
 
-/**
- * Starts the load of the code of a page that reads early, so that the page
- * mounts with the shell and takes its reads then.
- */
 export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
   switch (page) {
     case "overview":
@@ -156,7 +146,6 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
   }
 }
 
-/** The page loads its code again when it renders, and reports a failure then. */
 function ignoreFailedPageCode(): void {}
 
 function loadWorkflowSimulator() {

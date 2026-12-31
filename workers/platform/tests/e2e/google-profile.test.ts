@@ -456,7 +456,6 @@ it(
       ],
       profile: null,
     });
-    // The choice of the location is an operation (FND-12).
     const choose = (person: Member, location: string) =>
       operate(fixture, person, "google_profile.location_set", { location });
     expect(await choose(staff, "locations/222")).toMatchObject({
@@ -478,7 +477,6 @@ it(
       status: 200,
       body: { outcome: { location: "locations/222", changed: true } },
     });
-    // The same choice again writes nothing.
     expect(await choose(admin, "locations/222")).toMatchObject({
       status: 200,
       body: { outcome: { changed: false } },
@@ -618,9 +616,6 @@ it(
     expect((await readPage(admin)).state).toBe("reconnect");
     expect(google.requests).toHaveLength(requestsWhenRefused);
 
-    // The disconnect is an operation too. A person without the right changes
-    // nothing. The agent asks for it, and the connection stays until an owner
-    // or an admin answers the card.
     const disconnect = (person: Member) =>
       operate(fixture, person, "google_profile.disconnect", {});
     expect((await disconnect(staff)).body).toMatchObject({
@@ -671,7 +666,6 @@ it(
     expect(disconnected.status, JSON.stringify(disconnected.body)).toBe(200);
     await agentKnowsTheEnd(owner, disconnectChat);
     expect(google.revoked).toEqual(["refresh-of-shop-owner"]);
-    // A second disconnect finds no connection and asks Google nothing.
     expect((await disconnect(admin)).body).toMatchObject({
       outcome: { disconnected: false },
     });

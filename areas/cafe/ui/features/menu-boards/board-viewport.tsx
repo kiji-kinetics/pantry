@@ -4,19 +4,8 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { BoardSize } from "./board-view";
 
-/**
- * The work area of the board editor: an endless canvas behind the floating
- * panels, as in a design tool. The board sits on it at a zoom; the person
- * pans with a drag on the empty area, Space and a drag, or, once the board
- * is no longer fitted, the scroll wheel,
- * and zooms with Ctrl or Cmd and the wheel, a pinch, or the zoom buttons.
- * The board fits the space between the panels until the person zooms or
- * pans, and again when the board or its shape changes.
- */
-
 type View = Readonly<{ zoom: number; x: number; y: number; fit: boolean }>;
 
-/** The zoom buttons; each title adds its keys, as "Zoom in (Ctrl +)". */
 const MESSAGES = defineMessages({
   en: {
     zoom: "Zoom",
@@ -37,35 +26,18 @@ const MESSAGES = defineMessages({
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 4;
 const ZOOM_STEP = 1.25;
-/** A drag on the empty area shorter than this is a click. */
 const CLICK_DISTANCE = 3;
 
 export function BoardViewport(props: Readonly<{
-  /** The board's size in board units. */
   design: BoardSize;
-  /** A change fits the board again: another board, layout or shape. */
   fitKey: string;
-  /** Draws the board at a width in pixels. */
   children: (width: number) => React.ReactNode;
-  /**
-   * Drawn on the board's stage, in the stage's pixels (comment pins, screen
-   * guides); a function gets the board's width in pixels.
-   */
   stageChildren?: React.ReactNode | ((width: number) => React.ReactNode);
   stageRef?: React.RefObject<HTMLDivElement | null>;
-  /** Shown beside the zoom buttons. */
   footer?: React.ReactNode;
-  /** The board's name above it, as the frame name in a design tool. */
   label?: string;
-  /** A click on the empty area, not on the board. */
   onBackgroundClick?: () => void;
-  /**
-   * A rect in board units that the view keeps in its middle (Plan 40B phase
-   * 7, Follow). The view pans to it at once, with no motion, and keeps the
-   * zoom; null leaves the view where it is.
-   */
   follow?: Readonly<{ x: number; y: number; width: number; height: number }> | null;
-  /** A drop on the canvas (a product from the Products panel). */
   drop?: Readonly<{
     accepts: (event: React.DragEvent) => boolean;
     onDrop: (event: React.DragEvent) => void;
@@ -87,8 +59,6 @@ export function BoardViewport(props: Readonly<{
     const fitted = fittedView(element, { width, height });
     if (fitted !== null) setView(fitted);
   }, [width, height]);
-  // The board fits again when it, its shape or the window changes, until the
-  // person zooms or pans.
   React.useLayoutEffect(() => {
     fit();
   }, [fit, props.fitKey]);
@@ -114,7 +84,6 @@ export function BoardViewport(props: Readonly<{
       const y = element.clientHeight / 2 - (target.y + target.height / 2) * before.zoom;
       return before.x === x && before.y === y ? before : { ...before, x, y, fit: false };
     });
-    // The key names the rect; a new object with the same rect does not pan.
   }, [followKey]);
   const zoomAt = React.useCallback((factor: number, point: Readonly<{ x: number; y: number }> | null): void => {
     const element = root.current;
@@ -129,7 +98,6 @@ export function BoardViewport(props: Readonly<{
       return { zoom, x: localX - (localX - before.x) * ratio, y: localY - (localY - before.y) * ratio, fit: false };
     });
   }, []);
-  // React's wheel listener is passive, and a zoom must stop the page zoom.
   React.useEffect(() => {
     const element = root.current;
     if (element === null) return;
@@ -140,8 +108,6 @@ export function BoardViewport(props: Readonly<{
         zoomAt(Math.exp(-event.deltaY * scale * 0.002), { x: event.clientX, y: event.clientY });
         return;
       }
-      // A fitted board stays still: all of it is in view, so a scroll has
-      // nothing to show. After a zoom or a drag, a scroll pans.
       if (current.current.fit) return;
       const dx = (event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX) * scale;
       const dy = (event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY) * scale;
@@ -153,9 +119,6 @@ export function BoardViewport(props: Readonly<{
   const zoomTo = React.useCallback((zoom: number): void => {
     zoomAt(zoom / (current.current.zoom === 0 ? zoom : current.current.zoom), null);
   }, [zoomAt]);
-  // Space and a drag pans, as in a design tool; Shift 1 fits, Shift 0 is
-  // 100%, and Ctrl or Cmd with + or − zooms. The keys act anywhere in the
-  // workspace except in a field.
   React.useEffect(() => {
     const down = (event: KeyboardEvent): void => {
       if (!inside(root.current, event.target)) return;
@@ -234,7 +197,6 @@ export function BoardViewport(props: Readonly<{
       props.drop.onDrop(event);
     }}
     onPointerDown={(event) => {
-      // The middle button pans anywhere; the left button on the empty area.
       if (event.button === 1 || event.target === event.currentTarget) beginPan(event);
     }}
     onPointerMove={movePan}
@@ -275,13 +237,8 @@ export function BoardViewport(props: Readonly<{
   </div>;
 }
 
-/** The space that a fitted board keeps from a floating panel. */
 const FIT_MARGIN = 32;
 
-/**
- * The zoom and place that fit the board in the free space: the viewport
- * less the floating panels that cover it.
- */
 function fittedView(element: HTMLElement, design: BoardSize): View | null {
   const box = element.getBoundingClientRect();
   if (box.width === 0 || box.height === 0 || design.width === 0 || design.height === 0) return null;
@@ -326,7 +283,6 @@ function isField(target: EventTarget | null): boolean {
     target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
 }
 
-/** A field or a button: Space acts on it, not on the canvas. */
 function isControl(target: EventTarget | null): boolean {
   return isField(target) || target instanceof HTMLButtonElement;
 }

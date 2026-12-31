@@ -59,12 +59,10 @@ function responseText(
   return typeof text === "string" ? text : undefined;
 }
 
-/** The `code` of an engine answer that names one, as a refused read does. */
 export function responseCode(value: unknown): string | undefined {
   return responseText(value, "code");
 }
 
-/** The `field` of an engine answer that names what a request got wrong. */
 export function responseField(value: unknown): string | undefined {
   return responseText(value, "field");
 }

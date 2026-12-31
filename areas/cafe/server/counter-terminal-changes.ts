@@ -35,12 +35,6 @@ import {
 } from "./data/terminal-assignment-store";
 import { counterCollectionRefusal } from "./terminal-retirement";
 
-/**
- * What gives a counter its card payments: a Square Terminal, the Square app on
- * a tablet, or a test device of the Square sandbox. The Counters & payments
- * page and the operations of a counter terminal call these functions (FND-12).
- */
-
 const SQUARE_TERMINAL_ADAPTER_VERSION = "square_terminal@2026-08-19";
 const SQUARE_POS_APP_ADAPTER_VERSION = "square_pos_app@1.3";
 
@@ -50,7 +44,6 @@ type CounterTerminalScope = Readonly<{
   now: number;
 }>;
 
-/** Why a counter did not change. Nothing changed for each of them. */
 export type CounterTerminalRefusal =
   | "commerce_unavailable"
   | "commerce_system_missing"
@@ -70,12 +63,10 @@ export type CounterTerminalRefusal =
 
 type Refused = Readonly<{ code: CounterTerminalRefusal }>;
 
-/** The terminal of a counter after a step. */
 export type CounterTerminalAssigned = Readonly<{
   pantryLocationId: string;
   targetKind: TerminalAssignment["target"]["kind"];
   revision: number;
-  /** False: the counter had this terminal already, and nothing was written. */
   changed: boolean;
 }>;
 
@@ -90,7 +81,6 @@ type CounterAccount = Readonly<{
 const refuse = (code: CounterTerminalRefusal) =>
   ({ ok: false, error: { code } }) as const;
 
-/** A test device of the Square sandbox takes the cards of one counter. */
 export async function configureSandboxCounter(
   deps: CounterTerminalScope,
   selection: TerminalConfigurationRequest,
@@ -125,7 +115,6 @@ export async function configureSandboxCounter(
   });
 }
 
-/** The Square app on a tablet takes the cards of one counter. */
 export async function assignSquarePosAppCounter(
   deps: CounterTerminalScope,
   selection: Readonly<{
@@ -155,10 +144,6 @@ export async function assignSquarePosAppCounter(
   });
 }
 
-/**
- * Asks Square for the code that a person types on a Square Terminal. The
- * answer holds that code: only the page that shows it to this person gets it.
- */
 export async function startCounterPairing(
   deps: CounterTerminalScope,
   request: TerminalPairingRequest,
@@ -185,7 +170,6 @@ export async function startCounterPairing(
     : refuse(providerRefusal(created.error));
 }
 
-/** The state of one pairing code, for the page that shows the code. */
 export async function readCounterPairing(
   deps: CounterTerminalScope,
   pairing: Readonly<{ deviceCodeId: string; integrationAccountId: string }>,
@@ -198,7 +182,6 @@ export async function readCounterPairing(
     : read;
 }
 
-/** The Square Terminal that a person paired takes the cards of one counter. */
 export async function activateCounterPairing(
   deps: CounterTerminalScope,
   pairing: Readonly<{
@@ -236,7 +219,6 @@ export async function activateCounterPairing(
   });
 }
 
-/** The Square account of a counter, in the environment that the step is for. */
 async function counterAccount(
   { env, scope }: CounterTerminalScope,
   integrationAccountIdRaw: string,
@@ -285,7 +267,6 @@ type PairingAccount = CounterAccount &
     square: NonNullable<Awaited<ReturnType<typeof resolveCommerceMerchant>>>;
   }>;
 
-/** A pairing asks Square, so it needs the merchant of the Organisation too. */
 async function pairingAccount(
   deps: CounterTerminalScope,
   integrationAccountIdRaw: string,
@@ -341,11 +322,6 @@ type NextTarget = Readonly<{
   invalid: "terminal_configuration_invalid" | "terminal_pairing_invalid";
 }>;
 
-/**
- * Gives a counter its terminal. A counter that has this terminal already
- * stays as it is. A counter whose gateway terminal still collects a payment
- * keeps that terminal, so no payment loses its record.
- */
 async function assignCounterTarget(
   deps: CounterTerminalScope,
   base: CounterAccount,

@@ -122,8 +122,6 @@ function normalizeRetailStock(
   return out;
 }
 
-/** Only accepted packing receipts put saleable units on the shelf. Drinks
- * remain made-to-order workflows in the engine's production report. */
 export function reportShiftInventory(
   run: RunState,
   orders: readonly RetailOrder[],
@@ -216,14 +214,12 @@ export function reportShiftInventory(
   };
 }
 
-/** Ending retail shelf stock by SKU, ready to seed the next shift's opening stock. */
 export function carryoverRetailStock(
   inventory: ShiftInventory,
 ): RetailStockBySku {
   return { ...inventory.stockBySku };
 }
 
-/** Arrival sources that dispatch financier preparation and load waves. */
 export function financierArrivalSources(
   scenario: CompiledScenario,
 ): readonly ArrivalSourceId[] {
@@ -242,7 +238,6 @@ export function financierArrivalSources(
   return sources;
 }
 
-/** Scheduled arrival times (in seconds) of replenishment financier waves (`wave >= 1`). */
 export function financierReplenishmentWaveTimesSeconds(
   input: BakeryServiceShiftInput,
 ): readonly number[] {
@@ -253,12 +248,6 @@ export function financierReplenishmentWaveTimesSeconds(
   return times;
 }
 
-/**
- * Evaluates live shelf stock at a replenishment wave boundary. When any
- * financier flavour is below `reorderThresholdUnits`, the wave dispatches;
- * when every financier flavour meets or exceeds the threshold, the controller
- * returns the financier arrival sources to close via `close-arrivals`.
- */
 export function evaluateFinancierReplenishmentWave(
   run: RunState,
   orders: readonly RetailOrder[],

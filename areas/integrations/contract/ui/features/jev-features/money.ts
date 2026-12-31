@@ -1,6 +1,3 @@
-/** What Settings › Jev and Settings › Billing share: money, and one address. */
-
-/** The id of the Paid use section of Settings › Jev; `#jev-paid-use` opens it. */
 export const JEV_PAID_USE_ID = "jev-paid-use";
 
 export function microDollars(microusd: number): string {

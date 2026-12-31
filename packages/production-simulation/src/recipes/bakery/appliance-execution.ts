@@ -66,10 +66,6 @@ export type ApplianceCategory =
   | "dishwasher"
   | "pastry-bench";
 
-/**
- * Canonical appliance task kind shared by the recipe data rows and the
- * Plan 84 workflow canvas compiler.
- */
 export type ApplianceTaskKind =
   | "weigh"
   | "hob-power"
@@ -96,18 +92,13 @@ export type ApplianceWorkflowMatcher = Readonly<{
 export type ApplianceKeyMatcher = Readonly<{
   exact?: readonly string[];
   prefixes?: readonly string[];
-  /** Strips a leading `tray-N.` prefix before matching and sets `taskKey` to the stripped key. */
   stripTrayPrefix?: boolean;
 }>;
 
 export type ApplianceBatchRowSpec = Readonly<{
-  /** Suffix appended to `${instanceId}-` for batch identity; defaults to matched `taskKey`. */
   idSuffix?: string;
-  /** Default mass in kg when the task definition has no mass or `massSource === "fixed"`. */
   massKg: number;
-  /** `"definition"` reads task lot mass first (default); `"fixed"` always uses `massKg`. */
   massSource?: "definition" | "fixed";
-  /** Divides definition mass by the count of lot outputs with this product id (e.g. pie trays). */
   divideMassByOutputProduct?: string;
   temperatureC: number;
   specificHeat: number;
@@ -166,10 +157,6 @@ export type ApplianceActionRowSpec =
       durationSeconds: number;
     }>;
 
-/**
- * Pure data row mapping a recipe or canvas task kind to its MuJoCo appliance,
- * batch properties, and action sequence.
- */
 export type ApplianceTaskRow = Readonly<{
   recipe: string;
   taskKind: ApplianceTaskKind;
@@ -177,9 +164,7 @@ export type ApplianceTaskRow = Readonly<{
   keys: ApplianceKeyMatcher;
   category: ApplianceCategory;
   appliance: ApplianceName;
-  /** Uses the `espressoAppliance` option (`linea` / `eagle-one`) when set. */
   useEspressoOption?: boolean;
-  /** Label template supporting `{product}`, `{productLower}`, and `{key}`. */
   label: string;
   productSource?: "financier" | "pie";
   batch: ApplianceBatchRowSpec | null;
@@ -216,10 +201,8 @@ export type RecipeApplianceTaskBinding = Readonly<{
   buildActions(context: ApplianceTaskContext): readonly ApplianceAction[];
 }>;
 
-/** The controller's Wasm module; an appliance run is one host command. */
 type ApplianceWasmRuntime = CellModule;
 
-/** Async runner backed by a browser ExecutionWorker or headless host. */
 export type ApplianceAttemptRunner = Readonly<{
   runAttempt(
     request: ApplianceRequest,
@@ -339,7 +322,6 @@ export type ExecutedApplianceTaskRecord = Readonly<{
   faultRestore?: ExecutedApplianceFaultRestoreRecord;
 }>;
 
-/** Risk summary for a task whose appliance physics check failed or rejected. */
 export type ApplianceTaskRisk = Readonly<{
   taskId: string;
   appliance: ApplianceName;
@@ -369,11 +351,8 @@ type RecipeApplianceExecutionOptions = Readonly<{
   initialContinuations?: ReadonlyMap<ApplianceName, ApplianceContinuation>;
   faultInjections?: ReadonlyMap<string, ApplianceFaultInjectionSpec>;
   scheduledTasks?: readonly ScheduledTaskDescriptor[];
-  /** Keep executing remaining checks when an appliance rejects an action. */
   continueOnRejection?: boolean;
-  /** Optional cancellation token checked between appliance tasks. */
   signal?: Readonly<{ aborted: boolean }>;
-  /** Optional progress callback invoked after each task completes. */
   onProgress?: (
     completed: number,
     total: number,
@@ -381,11 +360,6 @@ type RecipeApplianceExecutionOptions = Readonly<{
   ) => void;
 }>;
 
-/**
- * Classifies one executed appliance task record as at risk if its MuJoCo
- * controller rejected an action or its coupled physics quality gate rejected.
- * Does not fail the schedule task (Refactor 16 D3).
- */
 export function applianceTaskRisk(
   record: ExecutedApplianceTaskRecord,
 ): ApplianceTaskRisk | null {
@@ -415,7 +389,6 @@ export function applianceTaskRisk(
   return null;
 }
 
-/** Collects every task marked at risk by failed appliance physics checks. */
 export function atRiskTasksFromApplianceReport(
   report: RecipeApplianceExecutionReport,
 ): ReadonlyMap<string, ApplianceTaskRisk> {
@@ -786,32 +759,22 @@ function ovenCheckpointState(checkpoint: Record<string, unknown> | null): {
   };
 }
 
-/** The convection ovens of `appliances.json`. */
 type OvenAppliance = Extract<
   ApplianceName,
   "maruzen-mbco-5e" | "maruzen-mbco-4me"
 >;
 
-/** The oven of a table row, or a programmer error for an oven action on another appliance. */
 export function ovenAppliance(appliance: ApplianceName): OvenAppliance {
   if (appliance === "maruzen-mbco-5e" || appliance === "maruzen-mbco-4me")
     return appliance;
   throw new Error(`${appliance} is not an oven.`);
 }
 
-/**
- * Seconds of preheat for each kelvin of rise, before a fixed 18 s. The thermal
- * model (`appliance_thermal.rs`) brings the MBCO-5E (9 kW, 18 kJ/K chamber)
- * from 22 °C to 55 °C and holds it for 10 s in about 73 s, and the MBCO-4ME
- * (3.1 kW, 12 kJ/K chamber) in about 138 s. Each rate leaves about a fifth
- * more time.
- */
 const PREHEAT_SECONDS_PER_KELVIN: Readonly<Record<OvenAppliance, number>> = {
   "maruzen-mbco-5e": 2.2,
   "maruzen-mbco-4me": 4.5,
 };
 
-/** The actions that bring `oven` to `targetC`: none when it is ready at that target. */
 function ovenPreheatSteps(
   oven: OvenAppliance,
   checkpoint: Record<string, unknown> | null,
@@ -1161,7 +1124,6 @@ function parseCheckpointObject(
   result: ApplianceResult,
 ): Record<string, unknown> | null {
   try {
-    // The continuation is a checkpoint envelope; its fields are the payload.
     const parsed: unknown = JSON.parse(result.file);
     return isRecord(parsed) ? checkpointBody(parsed.continuation) : null;
   } catch {
@@ -1202,20 +1164,12 @@ function linkedCellForScheduledTask(
   return null;
 }
 
-/** The last accepted attempt of an appliance: the next attempt resumes it. */
 type ChainHead = Readonly<{
   continuation: ApplianceContinuation;
   checkpoint: Record<string, unknown>;
   checkpointDigest: string;
 }>;
 
-/**
- * The attempt chain of one appliance. `fresh`: no attempt yet, with the
- * continuation that the caller gave, if any. `ready`: the last attempt was
- * accepted and is the head. `faulted`: the last attempt was rejected; the
- * chain resumes from the state before it, so a rejected attempt never becomes
- * the head.
- */
 type ApplianceChain =
   | Readonly<{ kind: "fresh"; continuation: ApplianceContinuation | null }>
   | Readonly<{ kind: "ready"; head: ChainHead }>
@@ -1276,10 +1230,6 @@ type AttemptTrackingMaps = Readonly<{
   workflowLatestStates: Map<string, BatchThermalState>;
 }>;
 
-/**
- * Shared finalization for both normal and checkpoint-restored appliance attempts.
- * Keeps continuation chains, thermal handoffs, and coupled physics identical.
- */
 async function finalizeApplianceAttempt(
   params: Readonly<{
     index: number;

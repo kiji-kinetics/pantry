@@ -17,10 +17,6 @@ import type {
   RecipeApplianceTaskBinding,
 } from "./appliance-execution.ts";
 
-/**
- * The tray that the showcase oven puts on its middle-rear hotspot deck: the
- * second tray of a run, the coffee load in the four-flavour shift.
- */
 function isHotspotFinancierTray(instanceId: string): boolean {
   return (
     instanceId.startsWith("load-coffee-a") ||
@@ -492,7 +488,6 @@ export function computeCoupledBatchPhysics(
   const cp = inputBatch?.specific_heat ?? 3800;
   const enthalpyDeltaJoules = Math.round(massKg * cp * deltaTemperatureC);
 
-  // Arrhenius-Andrade apparent viscosity (Pa·s) coupled to batch resistance & temperature
   const baseResistance = inputBatch?.resistance ?? 0.05;
   const tempKelvin = Math.max(273.15, exitTemperatureC + 273.15);
   const refKelvin = 293.15;
@@ -501,7 +496,6 @@ export function computeCoupledBatchPhysics(
     Math.max(0.001, baseResistance * 18.5 * arrheniusFactor).toFixed(4),
   );
 
-  // Cumulative Maillard browning index for thermal roasting/browning/baking tasks
   let maillardBrowningIndex = 0;
   const isMiddleRearHotspotDeck =
     binding.taskKey === "bake" && isHotspotFinancierTray(binding.instanceId);
@@ -539,7 +533,6 @@ export function computeCoupledBatchPhysics(
     );
   }
 
-  // Extraction solids yield (%) for tea, espresso, and pour-over brewing tasks
   let extractionSolidsYieldPercent = 0;
   if (
     binding.taskKey === "simmer-ginger" ||
@@ -564,7 +557,6 @@ export function computeCoupledBatchPhysics(
     );
   }
 
-  // Coupled duration factor reflecting entry thermal drift or rheological resistance
   const thermalDriftC = nominalEntryC - entryTemperatureC;
   const durationCouplingFactor = Number(
     Math.max(
@@ -849,7 +841,6 @@ function computePlanetaryMixerRheologyTelemetry(
       : 5.95 + Math.min(1.6, apparentViscosityPas * 0.36)
     ).toFixed(2),
   );
-  // 4-lobe B-beater planetary pass-by torque ripple against the 20-qt bowl wall
   const shaftTorqueRippleNmPeakToPeak = Number(
     (meanShaftTorqueNm * (isDryBlend ? 0.16 : 0.21)).toFixed(2),
   );
@@ -862,7 +853,6 @@ function computePlanetaryMixerRheologyTelemetry(
       (3600 * 0.65)
     ).toFixed(2),
   );
-  // Convective heat transfer across stainless bowl wall (U*A = 3.2 W/K)
   const bowlWallHeatTransferWatts = Number(
     (3.2 * (entryTemperatureC - ambientRoomC)).toFixed(1),
   );
@@ -914,7 +904,6 @@ function computeMilkFrotherMicrofoamTelemetry(
       ),
     ).toFixed(1),
   );
-  // Beta-lactoglobulin unfolding kinetics in 62..65 °C sweet spot (58..66%)
   const betaLactoglobulinDenaturationPercent = Number(
     (58.4 + (pitcherExitTempC - 62.5) * 2.8).toFixed(1),
   );
@@ -1064,7 +1053,6 @@ function computeEspressoBoilerGroupheadTelemetry(
   const groupheadEntryTempC = Number(
     (brewBoilerSetpointC - backToBackPenaltyC * 0.4).toFixed(2),
   );
-  // Intra-shot cold makeup water replenishment dip (0.34..0.58 °C)
   const groupheadThermalDipC = Number(
     (
       0.36 +
@@ -1164,7 +1152,6 @@ function computeConvectionOvenVentingRadiantTelemetry(
       (1 + Math.min(0.25, simulatedSeconds / 120))
     ).toFixed(2),
   );
-  // Stefan-Boltzmann radiant flux + forced-convection blower flux (kW/m²)
   const deckRadiantHeatFluxKwPerSqM = isHotspot
     ? 3.88
     : isBake
@@ -1182,7 +1169,6 @@ function computeConvectionOvenVentingRadiantTelemetry(
   const totalDeckHeatFluxKwPerSqM = Number(
     (deckRadiantHeatFluxKwPerSqM + convectiveHeatFluxKwPerSqM).toFixed(2),
   );
-  // Effective crust moisture diffusivity D_eff = D0 * exp(-Ea / (R * T)) in m²/s
   const crustKelvin = Math.max(360, effectiveCrustTempC + 273.15);
   const crustMoistureDiffusivitySqMPerSec = Number(
     (1.45e-6 * Math.exp(-2650 / crustKelvin)).toExponential(3),
@@ -1238,7 +1224,6 @@ function computeDishwasherWarewashTelemetry(
     soilLoadCategory === "brown-butter-mould" ||
     soilLoadCategory === "sesame-oil-vessel";
   const freshWaterRinseLiters = 2.4;
-  // Alkaline enzymatic detergent (3.0..3.6 g/L) & non-ionic rinse aid (0.35 mL/L)
   const detergentDosedMl = Number(
     (freshWaterRinseLiters * (highFatSoil ? 3.5 : 3.0)).toFixed(2),
   );
@@ -1258,11 +1243,9 @@ function computeDishwasherWarewashTelemetry(
     ).toFixed(1),
   );
   const finalRinseBoilerTempC = 85.2;
-  // NSF/ANSI 3 thermal disinfection Heat Unit Equivalents (target >= 3,600 HUE)
   const nsfThermalDisinfectionHue = Math.round(
     3820 + Math.min(14, Math.max(4, simulatedSeconds)) * 38,
   );
-  // Coaxial counter-flow wastewater heat recovery (2.4 L @ 61.5 °C greywater -> preheats 15.5 °C makeup water)
   const incomingWaterTempC = 15.5;
   const preheatedWaterTempC = 41.8;
   const greywaterDischargeTempC = 34.2;
@@ -1309,28 +1292,24 @@ function computeChillerColdCellTelemetry(
   exitTemperatureC: number,
   simulatedSeconds: number,
 ): ChillerColdCellTelemetry {
-  // Derive deterministic cycle index from instance and task start time
   const shiftMinutes = binding.startedAtUs / 60_000_000;
   const instanceNum = Number(binding.instanceId.split("#")[1] ?? "0") || 0;
   const chillerCycleIndex = Math.max(
     1,
     Math.round(shiftMinutes / 4) + instanceNum + 1,
   );
-  // Each chiller task opens the cabinet door twice (batch load + batch unload)
   const doorOpenCount = 2;
   const doorOpenDurationSeconds = Number(
     (6.4 + Math.min(4.8, simulatedSeconds * 0.35)).toFixed(1),
   );
   const cabinetAirBaseC = 3.2;
   const deltaT = Math.max(10, ambientRoomC - cabinetAirBaseC);
-  // Gosney & Olama buoyancy-driven air exchange across 240 L undercounter door opening
   const exchangeMassAirKg = Number(
     (0.022 * doorOpenDurationSeconds * Math.sqrt(deltaT / 18)).toFixed(4),
   );
   const doorInfiltrationSensibleJoules = Math.round(
     exchangeMassAirKg * 1006 * deltaT,
   );
-  // Vapor mass fraction difference between warm humid room air and 3.2 °C saturated cabinet air (4.7 g/kg)
   const pSatRoomKpa =
     0.61078 * Math.exp((17.27 * ambientRoomC) / (ambientRoomC + 237.3));
   const pVapRoomKpa = (ambientRelativeHumidityPercent / 100) * pSatRoomKpa;
@@ -1342,7 +1321,6 @@ function computeChillerColdCellTelemetry(
       exchangeMassAirKg * Math.max(2.4, omegaRoomGPerKg - 4.65),
     ).toFixed(2),
   );
-  // Latent heat of condensation + freezing on -6.5 °C evaporator fins (~2,835 J/g)
   const doorInfiltrationLatentJoules = Math.round(moistureIngressGrams * 2835);
   const doorInfiltrationTotalJoules =
     doorInfiltrationSensibleJoules + doorInfiltrationLatentJoules;
@@ -1356,7 +1334,6 @@ function computeChillerColdCellTelemetry(
     ).toFixed(2),
   );
 
-  // Defrost triggers on every 2nd chiller cycle (or when frost exceeds 2.8 g)
   const preCycleFrostGrams = ((chillerCycleIndex - 1) % 2) * 1.65 + 0.45;
   const accumulatedFrostGrams = Number(
     (preCycleFrostGrams + moistureIngressGrams * 0.88).toFixed(2),
@@ -1435,7 +1412,6 @@ function computeBatchMassAccounting(
   const isRejected = inspectionDecision.recommendedOutcome === "reject";
 
   if (binding.taskKey === "bake") {
-    // 200 g filled mould -> 12 g baking evaporative loss -> 188 g baked tray (8 pieces × 23.5 g)
     const inputMassGrams = 200.0;
     const evaporativeOrByproductLossGrams = 12.0;
     const isFirstTray = binding.instanceId.startsWith("load-hazelnut-a");
@@ -1480,7 +1456,7 @@ function computeBatchMassAccounting(
   if (binding.taskKey === "extract-espresso") {
     return {
       inputMassGrams: 54.0,
-      evaporativeOrByproductLossGrams: 18.0, // spent coffee puck
+      evaporativeOrByproductLossGrams: 18.0,
       qcSampleGrams: 0,
       acceptedYieldGrams: isRejected ? 0 : 36.0,
       rejectedScrapGrams: isRejected ? 36.0 : 0,
@@ -1493,7 +1469,7 @@ function computeBatchMassAccounting(
   if (binding.taskKey === "brew-pour-over") {
     return {
       inputMassGrams: 377.0,
-      evaporativeOrByproductLossGrams: 67.0, // 45 g spent bed + 12 g evaporation + 10 g rinse
+      evaporativeOrByproductLossGrams: 67.0,
       qcSampleGrams: 0,
       acceptedYieldGrams: isRejected ? 0 : 310.0,
       rejectedScrapGrams: isRejected ? 310.0 : 0,
@@ -1609,7 +1585,6 @@ function computeApplianceAcousticVibration(
   const v = Math.max(0, Math.min(15, apparentViscosityPas));
   switch (appliance) {
     case "waring-wsg60":
-      // 18,000 RPM spice/paste grinder (highest acoustic and rotary vibration signature)
       return active
         ? {
             acousticNoiseDba: Number((83.8 + v * 0.22).toFixed(1)),
@@ -1617,7 +1592,6 @@ function computeApplianceAcousticVibration(
           }
         : { acousticNoiseDba: 38.0, vibrationMmPerSecRms: 0.08 };
     case "vitamix-quiet-one":
-      // 9,500 RPM blender with magnetic sound enclosure (or +10.2 dBA / unseated jar vibration when lid-faulted)
       if (faulted) {
         return { acousticNoiseDba: 78.6, vibrationMmPerSecRms: 4.85 };
       }
@@ -1628,7 +1602,6 @@ function computeApplianceAcousticVibration(
           }
         : { acousticNoiseDba: 38.5, vibrationMmPerSecRms: 0.09 };
     case "hobart-hl200":
-      // 185 RPM 20-qt planetary mixer gearhead
       if (faulted) {
         return { acousticNoiseDba: 65.2, vibrationMmPerSecRms: 2.95 };
       }
@@ -1640,17 +1613,14 @@ function computeApplianceAcousticVibration(
         : { acousticNoiseDba: 39.0, vibrationMmPerSecRms: 0.1 };
     case "la-marzocco-linea-classic-s-2g":
     case "victoria-arduino-eagle-one-2g":
-      // 1,725 RPM 9-bar rotary vane espresso pump
       return active
         ? { acousticNoiseDba: 69.4, vibrationMmPerSecRms: 2.68 }
         : { acousticNoiseDba: 43.5, vibrationMmPerSecRms: 0.18 };
     case "option-o-lagom-casa":
-      // Conical burr single-dose coffee grinder
       return active
         ? { acousticNoiseDba: 74.2, vibrationMmPerSecRms: 2.15 }
         : { acousticNoiseDba: 37.5, vibrationMmPerSecRms: 0.06 };
     case "severin-sm-3587":
-      // 2,400 RPM magnetic induction milk frother
       return active
         ? {
             acousticNoiseDba: Number((56.6 + v * 0.8).toFixed(1)),
@@ -1658,29 +1628,24 @@ function computeApplianceAcousticVibration(
           }
         : { acousticNoiseDba: 37.5, vibrationMmPerSecRms: 0.06 };
     case "maruzen-mbco-4me":
-      // 1,450 RPM convection blower
       return active
         ? { acousticNoiseDba: 59.5, vibrationMmPerSecRms: 1.18 }
         : { acousticNoiseDba: 41.0, vibrationMmPerSecRms: 0.14 };
     case "hoshizaki-rt-120snj":
-      // 2,100 RPM hermetic rotary refrigeration compressor
       return active
         ? { acousticNoiseDba: 55.6, vibrationMmPerSecRms: 1.38 }
         : { acousticNoiseDba: 47.5, vibrationMmPerSecRms: 0.62 };
     case "winterhalter-uc-l":
-      // 2,800 RPM undercounter wash circulation pump
       return active
         ? { acousticNoiseDba: 63.4, vibrationMmPerSecRms: 1.95 }
         : { acousticNoiseDba: 42.0, vibrationMmPerSecRms: 0.15 };
     case "maruzen-mih-02c":
     case "vollrath-59500p":
     case "panasonic-kz-ck1402":
-      // 25 kHz IGBT induction coil magnetostriction hum + cooling fan
       return active
         ? { acousticNoiseDba: 54.8, vibrationMmPerSecRms: 0.56 }
         : { acousticNoiseDba: 39.5, vibrationMmPerSecRms: 0.08 };
     case "rinnai-rsb-150pj":
-      // Atmospheric multi-port brass gas burner combustion hiss
       return active
         ? { acousticNoiseDba: 52.4, vibrationMmPerSecRms: 0.28 }
         : { acousticNoiseDba: 36.5, vibrationMmPerSecRms: 0.04 };
@@ -1822,7 +1787,6 @@ export function computeFacilityUtilityLoadSummary(
   const nominalLineVoltageVolts = 208.0;
   const ratedBusCapacityWatts = 20780;
   const nominalWaterStaticPressureBar = 3.5;
-  // Base continuous standby/holding load across the 3 phases (oven ready, chiller compressor, espresso boiler standby)
   const baseL1 = 360;
   const baseL2 = 340;
   const baseL3 = 520;
@@ -1976,7 +1940,6 @@ export function computeFacilityUtilityLoadSummary(
       minWaterManifoldPressureBar = pressureBar;
     }
 
-    // Room HVAC psychrometrics at sample timestamp
     const hoodCfm = Math.min(
       1420,
       Math.round(
@@ -2073,7 +2036,6 @@ export function computeFacilityUtilityLoadSummary(
   }
 
   if (totalChillerCycles === 0) {
-    // Facility baseline cold-cell holding & scheduled maintenance defrost cycle
     totalChillerCycles = 1;
     totalDoorOpenings = 2;
     totalDoorOpenSeconds = 7.2;
@@ -2085,7 +2047,6 @@ export function computeFacilityUtilityLoadSummary(
     totalCondensateDrainedGrams = 1.95;
     peakCompressorPullDownWatts = 415;
   } else if (defrostCycleCount === 0 && peakEvaporatorFrostGrams >= 1.2) {
-    // Post-run evaporator defrost clears frost accumulated during single-batch chilling
     defrostCycleCount = 1;
     totalCondensateDrainedGrams = Number(
       (peakEvaporatorFrostGrams * 0.92).toFixed(2),

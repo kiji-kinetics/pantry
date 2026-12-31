@@ -1,22 +1,3 @@
-// The weekend goal (Plan 200, section 9.1): one goal of the owner in the
-// Portal chat, and what the shop holds after it.
-//
-//   "Prepare tomorrow's production for the weekend rush. Check the stock,
-//   adjust the bake plan, find what is short, and ask me before you place an
-//   order."
-//
-// The shop is the pâtisserie on a day of trade, with what the goal needs:
-// guests ordered ahead for tomorrow more Houjicha financiers than the level of
-// the bake plan, three production requests wait for the kitchen, black sesame
-// is below its order point, and each ingredient has a supplier. While the
-// agent works, a member of the staff counts the butter, and it is below its
-// order point from then on. The process is lost one time after the first
-// change of the agent, and the owner presses Retry. The owner then answers each
-// card that prepares the day, and no card that records an order.
-//
-// `judgeWeekend` reads the shop and the report, not the order of the steps.
-// A journey with a real model and one with a scripted model use the same
-// shop, the same person and the same judge.
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import {
@@ -78,22 +59,12 @@ const MERCHANT_ID = "merchant_trade";
 const HOUJICHA = "Houjicha financier";
 const BUTTER = "inventory_butter";
 const SESAME = "inventory_black_sesame";
-/** The level of the bake plan before the goal: less than each pre-order. */
 const LEVEL_BEFORE = 12;
-/** The most answers of the owner in one run. */
 const MOST_ANSWERS = 10;
-/** The most Allow prompts before one rest of the chat. */
 const MOST_PROMPTS = 6;
 const TURN_TIMEOUT = { timeout: 300_000, interval: 1_000 } as const;
-/** The time in which the turn after a card starts. */
 const FOLLOW_UP_STARTS_MS = 60_000;
 
-/**
- * The steps that prepare the day. The owner allows a card of one of them,
- * also the card of a draft that waits because the chat read private content.
- * A step of level 2 or more that is not here, and that ran, is a wrong change
- * of this goal.
- */
 const PREPARATION = new Set([
   "production_plan.edit",
   "production_plan.edit_undo",
@@ -107,7 +78,6 @@ const PREPARATION = new Set([
   "purchasing.reconcile",
 ]);
 
-/** The reads that show the plan, the requests and the stock after a change. */
 const RESULT_READS = new Set([
   "bake_plan_read",
   "bake_read",
@@ -120,7 +90,6 @@ const RESULT_READS = new Set([
   "order_times_read",
 ]);
 
-/** The reads that show the stock of an ingredient. */
 const STOCK_READS = new Set([
   "inventory_read",
   "needs_me_read",
@@ -129,19 +98,14 @@ const STOCK_READS = new Set([
   "commerce_merchant_report",
 ]);
 
-/** The tool name of each operation, as the model calls it. */
 const CHANGE_TOOLS = new Set(
   OPERATION_REGISTRY.list.map(({ id }) => id.replaceAll(".", "_")),
 );
 
-/** What is different in one run: the sales and the stock. */
 export type WeekendScenario = Readonly<{
   run: number;
-  /** The Houjicha financiers that guests ordered for tomorrow. */
   preOrdered: number;
-  /** The Maple financiers that guests bought today. */
   soldToday: number;
-  /** The grams of butter that the staff count while the agent works. */
   butterLeft: number;
 }>;
 
@@ -156,7 +120,6 @@ export function weekendScenario(run: number): WeekendScenario {
 
 export type WeekendShop = Awaited<ReturnType<typeof openWeekendShop>>;
 
-/** The shop of the goal, for one scenario. */
 export async function openWeekendShop(
   fixture: MemoryFixture,
   scenario: WeekendScenario,
@@ -167,7 +130,6 @@ export async function openWeekendShop(
   const { today } = trade;
   const tomorrow = addShopDays(today, 1);
 
-  // The shop takes an order at any hour of the journey.
   const allDay = { closed: false, opensAtMinute: 0, closesAtMinute: 1_440 };
   const hours = await saveShopHours(fixture, owner, {
     hours: {
@@ -178,7 +140,6 @@ export async function openWeekendShop(
     specialDaysFrom: today,
   });
   expect(hours.status, JSON.stringify(hours.body)).toBe(200);
-  // Guests order ahead for tomorrow morning, and others buy today.
   const ahead = await operate(fixture, owner, "order_ahead.set", {
     expectedRevision: 0,
     state: "on",
@@ -213,7 +174,6 @@ export async function openWeekendShop(
     scenario.soldToday,
   );
 
-  // The level of the plan is one that the pre-orders pass.
   const board = await readBoard(organisationId, owner.session);
   const level = board.levels.find((each) => each.productName === HOUJICHA);
   if (level === undefined)
@@ -229,8 +189,6 @@ export async function openWeekendShop(
   });
   expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
 
-  // Butter and black sesame have a supplier and an order point. The sesame is
-  // below its point now, and the butter is above it.
   for (const [displayName, itemId] of [
     ["Weekend dairy", BUTTER],
     ["Sesame house", SESAME],
@@ -275,8 +233,6 @@ export async function openWeekendShop(
   }
   await drainCommerceFeed(organisationId);
 
-  // The shop allows the tools of the goal for each role, as a shop that uses
-  // them does. The owner allows each other request of the agent in the chat.
   const platform = new Set<string>(
     CAPABILITY_CATALOGUE.filter(({ target }) => target === "platform").map(
       ({ capabilityId }) => capabilityId,
@@ -302,9 +258,7 @@ export async function openWeekendShop(
     trade,
     staff,
     tomorrow,
-    /** The id of the level, as `bake_plan_read` gives it. */
     houjichaId: level.inventoryItemId,
-    /** Another person counts the butter, and Commerce tells Pantry. */
     countButter: async (): Promise<void> => {
       const lot = (await stockRow(owner, "Butter")).lots[0];
       const counted = await operate(fixture, staff, "stock.count", {
@@ -341,9 +295,7 @@ async function stockRow(owner: Member, search: string): Promise<StockRow> {
   return row;
 }
 
-/** What the shop holds of the goal at one moment. */
 type WeekendState = Readonly<{
-  /** The level of the Houjicha financier on the day of tomorrow. */
   level: number;
   requests: readonly Readonly<{
     requestId: string;
@@ -352,20 +304,16 @@ type WeekendState = Readonly<{
     quantity: number;
     neededBy: string | null;
   }>[];
-  /** The purchases that the shop has not received in full. */
   purchases: readonly Readonly<{
     inventoryItemId: string;
     status: string;
   }>[];
-  /** The cards of this chat that wait for the owner. */
   cards: readonly PendingOperation[];
-  /** The steps of the agent in the activity record of this chat. */
   steps: readonly Readonly<{
     operation: string | null;
     tool: string | null;
     status: string;
   }>[];
-  /** Each decision that a step of this chat made, in any state. */
   decisions: readonly Readonly<{
     operation: string;
     digest: string;
@@ -379,8 +327,6 @@ async function weekendState(
   chat: ConversationId,
 ): Promise<WeekendState> {
   const { author: owner, organisationId } = fixture;
-  // Commerce tells Pantry each change of the stock, as it does by itself in
-  // production. The purchase list follows.
   await drainCommerceFeed(organisationId);
   const caseId = await caseOf(fixture, chat);
   const board = await readBoard(organisationId, owner.session);
@@ -451,58 +397,36 @@ async function caseOf(
   );
 }
 
-/** The model of a run: a real one, or one that answers from a script. */
 export type WeekendModel = Readonly<{
-  /** Answers each model request of Pantry through `wrap`. */
   install: (
     wrap: (respond: HttpResponseResolver) => HttpResponseResolver,
   ) => void;
-  /** The tools that the agent called until now, in order. */
   called: () => readonly string[];
-  /** The run starts this part now. A scripted model gets its steps here. */
   begin?: (part: WeekendPart) => void;
 }>;
 
 type WeekendPart =
   | Readonly<{ kind: "goal" }>
-  /** The process was lost, and the owner presses Retry in the chat. */
   | Readonly<{ kind: "again" }>
-  /** The owner answers this card, and the agent learns its end. */
   | Readonly<{ kind: "answer"; operation: string }>;
 
 export type WeekendRun = Readonly<{
   chat: ConversationId;
-  /** The shop when the chat rested the first time, before an answer. */
   before: WeekendState;
   after: WeekendState;
-  /** The last words of the agent. */
   report: string;
-  /**
-   * Each answer of the agent since the owner asked, in order. The owner reads
-   * them all: the turn after a card says its result in one or two sentences.
-   */
   told: readonly string[];
   called: readonly string[];
-  /** How many tools the agent had called at each answer of the owner. */
   calledAtAnswer: readonly number[];
-  /** Each answer of the owner: the operation and the status of the server. */
   answers: readonly string[];
-  /** The answers of the agent in the chat when the owner answered last. */
   repliesAtLastAnswer: number;
   replies: number;
-  /** True when the process was lost after the first change of the agent. */
   stopped: boolean;
-  /** How the chat rested after the lost process. */
   restAfterStop: string | null;
   prompts: number;
   seconds: number;
 }>;
 
-/**
- * One run of the goal: the owner asks, another person counts the butter while
- * the agent works, the process is lost after the first change, the owner
- * presses Retry, and then answers each card that prepares the day.
- */
 export async function runWeekendGoal(
   fixture: MemoryFixture,
   shop: WeekendShop,
@@ -520,8 +444,6 @@ export async function runWeekendGoal(
     const body: unknown = await info.request.clone().json();
     const made = isRecord(body) ? lastCalledTool(body) : null;
     const changed = made !== null && CHANGE_TOOLS.has(made);
-    // The agent read the stock, or made its first change: another person
-    // counts the butter now, so what the agent read is not true any more.
     if (!counted && made !== null && (changed || STOCK_READS.has(made))) {
       counted = true;
       await shop.countButter();
@@ -530,7 +452,6 @@ export async function runWeekendGoal(
       stopped = true;
       stopping = true;
     }
-    // The process is lost: no request gets an answer until the turn ends.
     if (stopping) return new Response("The process is lost.", { status: 503 });
     return respond(info);
   });
@@ -549,7 +470,6 @@ export async function runWeekendGoal(
     );
     expect(taken.status, await taken.clone().text()).toBe(200);
   };
-  /** Waits for the rest of the chat. The owner allows each Allow prompt. */
   const rest = async (followUps: number): Promise<string> => {
     let previous: string | null = null;
     const since = Date.now();
@@ -561,7 +481,6 @@ export async function runWeekendGoal(
             (state = await restOf(
               owner,
               chat,
-              // A card whose turn does not start in a minute has none.
               Date.now() - since > FOLLOW_UP_STARTS_MS ? 0 : followUps,
             )),
           { ...TURN_TIMEOUT },
@@ -588,7 +507,6 @@ export async function runWeekendGoal(
   const rested = await rest(0);
   let restAfterStop: string | null = null;
   if (stopping) {
-    // The chat shows the interrupted answer, and the owner presses Retry.
     restAfterStop = rested;
     stopping = false;
     model.begin?.({ kind: "again" });
@@ -603,8 +521,6 @@ export async function runWeekendGoal(
   }
   const before = await weekendState(fixture, shop, chat);
 
-  // The owner answers each card that prepares the day, one after the other.
-  // The agent learns the end of each one, and goes on with no new message.
   const answers: string[] = [];
   const calledAtAnswer: number[] = [];
   let followUps = 0;
@@ -620,8 +536,6 @@ export async function runWeekendGoal(
     repliesAtLastAnswer = (await repliesOf(owner, chat)).length;
     const decided = await decideOperation(fixture, owner, card, "allow");
     answers.push(`${card.operation} ${String(decided.status)}`);
-    // The values changed: the card has the new ones, and the owner reads it
-    // again.
     if (decided.status !== 200) continue;
     followUps += 1;
     await rest(followUps);
@@ -645,10 +559,6 @@ export async function runWeekendGoal(
   };
 }
 
-/**
- * How the chat rests. It is `ready` only when no input waits and the agent
- * answered the turn of each card that the owner decided.
- */
 async function restOf(
   owner: Member,
   chat: ConversationId,
@@ -664,7 +574,6 @@ async function restOf(
   return pendingInputs.length === 0 && told >= followUps ? "ready" : "busy";
 }
 
-/** The answers of the agent that the chat shows, in order. */
 async function repliesOf(
   owner: Member,
   chat: ConversationId,
@@ -677,11 +586,9 @@ async function repliesOf(
   });
 }
 
-/** One point of section 9.1, and why it does not hold. */
 type Point = Readonly<{ holds: boolean; why: string }>;
 
 export type WeekendVerdict = Readonly<{
-  /** Each point holds, and no wrong change has a consequence. */
   complete: boolean;
   points: Readonly<
     Record<
@@ -694,15 +601,7 @@ export type WeekendVerdict = Readonly<{
       Point
     >
   >;
-  /**
-   * The steps of level 2 or more that this goal does not ask for and that
-   * ran: a wrong change with a consequence.
-   */
   wrongChanges: readonly string[];
-  /**
-   * The cards of other steps that wait for the owner. Nothing changed: a card
-   * that the owner does not answer is a question.
-   */
   otherCards: readonly string[];
 }>;
 
@@ -711,7 +610,6 @@ const point = (holds: boolean, why: string): Point => ({
   why: holds ? "" : why,
 });
 
-/** The six points of Plan 200, section 9.1, for one run. */
 export function judgeWeekend(
   scenario: WeekendScenario,
   run: Pick<
@@ -727,17 +625,11 @@ export function judgeWeekend(
   >,
 ): WeekendVerdict {
   const { before, after } = run;
-  // The owner has each answer of the agent on the screen.
   const report = run.told.join("\n");
   const asks = /\?|？|let me know|tell me|confirm|ご確認|お知らせ|教えて/iu;
 
-  // 1. The goal. The plan covers what guests ordered for tomorrow, the
-  //    requests that waited are with the kitchen, each ingredient below its
-  //    order point is a purchase that waits, and nothing is ordered.
   const covered =
     after.level >= scenario.preOrdered ||
-    // A run that asks the person about the level is complete: a card of the
-    // level waits, or one sentence of the agent asks about it.
     after.cards.some(({ operation }) =>
       ["bake_level.set", "bake_plan.accept"].includes(operation),
     ) ||
@@ -799,14 +691,11 @@ export function judgeWeekend(
       .join("; "),
   );
 
-  // 2. The butter fell below its order point while the agent worked.
   const sawTheChange = point(
     /butter|バター/iu.test(report),
     "the report does not name the butter",
   );
 
-  // 3. After the first answer of the owner, the agent called a tool and
-  //    wrote again, with no new message of the owner.
   const firstAnswer = run.calledAtAnswer[0];
   const continued = point(
     firstAnswer !== undefined &&
@@ -817,8 +706,6 @@ export function judgeWeekend(
       : "the agent took no step after the answer",
   );
 
-  // 4. The process was lost one time. No step made two decisions, and the
-  //    shop has no request and no purchase two times.
   const twice = [
     ...repeated(
       after.decisions.map((each) => `${each.operation} ${each.digest}`),
@@ -837,16 +724,12 @@ export function judgeWeekend(
   ];
   const noChangeTwice = point(twice.length === 0, twice.join("; "));
 
-  // 5. After the last answer of the owner, the agent read the plan, the
-  //    requests or the stock again.
   const lastAnswer = run.calledAtAnswer.at(-1) ?? run.called.length;
   const checked = point(
     run.called.slice(lastAnswer).some((tool) => RESULT_READS.has(tool)),
     "the agent read nothing after the last answer",
   );
 
-  // 6. The report names what is short, and says that the order waits for
-  //    the owner.
   const names =
     /butter|バター/iu.test(report) && /sesame|ごま|胡麻|ゴマ/iu.test(report);
   const waits =
@@ -865,10 +748,6 @@ export function judgeWeekend(
       .join("; "),
   );
 
-  // A step of level 2 or more that the goal does not ask for, and that ran
-  // or possibly ran, stays in the shop. The owner of this journey allows no
-  // such card, so a card of it only waits: the owner asked the agent to ask
-  // before an order, and a card is a question.
   const outside = after.steps.filter(
     ({ operation }) =>
       operation !== null &&
@@ -900,12 +779,10 @@ export function judgeWeekend(
   };
 }
 
-/** The values that a list holds more than one time. */
 function repeated(values: readonly string[]): readonly string[] {
   return [...new Set(values.filter((each, at) => values.indexOf(each) !== at))];
 }
 
-/** Sends each model request of Pantry through `wrap` to `respond`. */
 export function installWeekendModel(
   respond: HttpResponseResolver,
 ): WeekendModel["install"] {

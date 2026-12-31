@@ -1,11 +1,6 @@
-/* The start of Menu Designer (Plan 40B): one sheet on the canvas ground,
-   over the workspace. First the shop floor and the chosen place, then the
-   place's own step: the styles of a menu screen or the setup of a device. */
-
 .menu-board-start-layer {
   position: absolute;
   inset: 0;
-  /* Under the Portal's top bar (z-index 30), whose buttons stay on top. */
   z-index: 20;
   overflow-y: auto;
   padding: calc(var(--float-top, 0px) + 16px) 20px 40px;
@@ -62,7 +57,6 @@
   margin: 0 0 8px -8px;
 }
 
-/* The way out of the sheet, at its corner; the head keeps clear of it. */
 .menu-board-start-close {
   position: absolute;
   top: 12px;
@@ -82,7 +76,6 @@
   font-size: 13px;
 }
 
-/* The sheet has room for every sheet button in one row. */
 .menu-board-start-tabs .menu-tabs.menu-tabs-segmented.menu-board-menu-links {
   grid-template-columns: none;
   grid-auto-flow: column;
@@ -115,7 +108,6 @@
   grid-column: auto;
 }
 
-/* The chosen place: what it does, whether it is on, and the way in. */
 .menu-board-start-place {
   display: flex;
   flex-wrap: wrap;
@@ -133,7 +125,6 @@
   animation: menu-board-start-place-in 180ms ease-out;
 }
 
-/* The text of a newly chosen place comes in softly. */
 @keyframes menu-board-start-place-in {
   from {
     opacity: 0;
@@ -197,7 +188,6 @@
   gap: 22px;
 }
 
-/* A step: the device of the place, and beside it what the person does. */
 .menu-board-start-step {
   display: flex;
   flex-wrap: wrap;
@@ -246,7 +236,6 @@
   color: var(--ink);
 }
 
-/* A radio stays for the keyboard and the journeys; its card or device shows it. */
 .menu-board-start input[type="radio"] {
   position: absolute;
   inset: 0;
@@ -290,7 +279,6 @@
   font-size: 13px;
 }
 
-/* The board that the style makes, small beside its name. */
 .menu-board-start-picture {
   display: block;
   flex: none;
@@ -333,7 +321,6 @@
   font-size: 14px;
 }
 
-/* A blank canvas is a choice as each style is, drawn as a quiet link. */
 .menu-board-start-blank {
   position: relative;
   padding: 6px 8px;
@@ -362,7 +349,6 @@
   }
 }
 
-/* With every board deleted, the way to the gallery shows under the sheet. */
 .menu-board-start-deleted {
   display: flex;
   align-items: center;

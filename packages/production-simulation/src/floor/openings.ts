@@ -112,7 +112,6 @@ export function openingId(opening: FloorPlanOpening): string {
   }
 }
 
-/** Converts DOM metadata into a known opening at the interaction boundary. */
 export function findFloorPlanOpening(
   planId: BakeryFloorPlanId,
   id: string,
@@ -134,14 +133,12 @@ function openingEase(progress: number): number {
   return progress * progress * (3 - 2 * progress);
 }
 
-// IM-25P bottom hinge. The upper edge tilts towards the front return, along +Z.
 export function iceBinAngle(progress: number): number {
   return ((52 * Math.PI) / 180) * openingEase(progress);
 }
 
 export function iceBinBounds(progress: number): Box2D {
   const { x0, x1, z1 } = dukeIceMaker;
-  // The face is 10 mm behind the worktop. Include the outer lip in the sweep.
   const edge = z1 - 0.01 + 0.382 * Math.sin(iceBinAngle(progress));
   return { x0, x1, z0: z1, z1: Math.max(z1, edge) };
 }
@@ -228,10 +225,6 @@ export function maxUnobstructedDoorProgress(
   return targetProgress;
 }
 
-/**
- * Physical obstacle boxes for a door leaf at `progress` (0 = closed across the
- * doorway threshold, 1 = swung open along the leaf edge).
- */
 export function doorObstacleBoxes(
   door: FloorPlanDoor,
   progress: number,
@@ -269,10 +262,6 @@ export function doorObstacleBoxes(
   return boxes;
 }
 
-/**
- * Threshold midpoint and approach waypoints on both sides of an open doorway,
- * centered in the clear gap between the hinged leaf and the opposite jamb.
- */
 export function doorThresholdWaypoints(
   door: FloorPlanDoor,
 ): readonly (readonly [number, number])[] {
@@ -298,7 +287,6 @@ export function doorThresholdWaypoints(
   ];
 }
 
-/** Rotation around the sash's local Y axis, shared by SVG and Three.js. */
 export function windowSashRotation(panel: number, progress: number): number {
   const hingeSide = panel % 2 === 0 ? -1 : 1;
   return hingeSide * 1.12 * openingEase(progress);

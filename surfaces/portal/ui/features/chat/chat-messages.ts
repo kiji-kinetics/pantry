@@ -2,12 +2,6 @@ import type { ProjectRole } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The text of the chat panel and the chat page (Plan 101): the frame, the
- * thread list, the composer and the messages. The words that several chat
- * files share are here too, so each one has one home. A card or a dialog
- * with text of its own keeps its catalogue in its own file.
- */
 export const CHAT_MESSAGES = defineMessages({
   en: {
     somethingWentWrong: "Something went wrong. Try again.",
@@ -635,7 +629,6 @@ export const CHAT_MESSAGES = defineMessages({
 
 export type ChatText = (typeof CHAT_MESSAGES)["en"];
 
-/** The chat text in the Portal's language, for code outside a component. */
 export function chatText(): ChatText {
   return CHAT_MESSAGES[portalLanguage()];
 }

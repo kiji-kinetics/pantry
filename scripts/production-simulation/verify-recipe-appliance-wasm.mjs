@@ -238,8 +238,6 @@ function verifyApplianceReport(planName, report, expectedCategories) {
         record.coupledPhysics.massAccounting.inputMassGrams > 0,
       `${planName}: ${record.taskId} missing coupledPhysics.inspectionDecision, acoustic/vibration, or massAccounting`,
     );
-    // The second tray sits on the oven's middle-rear hotspot deck: the
-    // second hazelnut tray alone, the coffee tray in the four-flavour shift.
     if (
       record.taskId === "load-hazelnut-b#0/bake" ||
       record.taskId === "load-coffee-a#0/bake"
@@ -574,7 +572,6 @@ function verifyApplianceReport(planName, report, expectedCategories) {
 
 const wasmApplianceModule = () => runtimeModule(runtimeDir);
 
-// 1. Plan 61A Financier
 const financierScenario = unwrap(
   await compileFinancierRecipe(financierRecipeInput(2, 2, 900), rackCell),
 );
@@ -601,7 +598,6 @@ console.log(
   `Plan 61A Financier: ${financierSummary.taskCount} tasks across ${financierSummary.applianceCount} appliances verified.`,
 );
 
-// 2. Plan 61B Black Sesame Milk (with roasting enabled so oven + chiller + grinder + hob + blender + frother + scale + dishwasher all run)
 const sesameInput = blackSesameRecipeInput();
 sesameInput.roast = "refresh";
 sesameInput.batchArrivalsSeconds = [0];
@@ -641,7 +637,6 @@ console.log(
   `Plan 61B Black Sesame Milk: ${sesameSummary.taskCount} tasks across ${sesameSummary.applianceCount} appliances verified.`,
 );
 
-// 3. Plan 61D Ginger Milk Tea
 const milkTeaScenario = unwrap(
   await compileGingerMilkTeaRecipe(gingerMilkTeaRecipeInput(), panCell),
 );
@@ -668,10 +663,6 @@ console.log(
   `Plan 61D Ginger Milk Tea: ${milkTeaSummary.taskCount} tasks across ${milkTeaSummary.applianceCount} appliances verified.`,
 );
 
-// 5. Plan 61E Full Six-Recipe Morning Shift (2 Continuous Production Waves with Closed-Loop Carrier Return)
-// The same-morning shift makes the sesame concentrate, ginger decoctions,
-// shortcrust and fillings too, so every recipe step meets its appliance. Two
-// production waves need the barista to help the baker to finish in 8 h.
 const shiftInput = morningShiftRecipeInput({
   miseEnPlace: "same-morning",
   baristaHelpsProduction: true,
@@ -795,7 +786,6 @@ console.log(
   `Plan 61E Morning Shift: ${shiftSummary.taskCount} tasks across ${shiftSummary.applianceCount} appliances verified.`,
 );
 
-// 6. Plan 61E Mid-Cycle Appliance Fault & Checkpoint-Restore Journey
 const faultRestoreReport = await executeRecipeApplianceTasks(
   recipeApplianceTasks(shiftRun),
   wasmApplianceModule,
@@ -899,15 +889,10 @@ console.log(
   `Plan 61E Fault & Checkpoint-Restore: ${faultRestoreReport.faultRestores.length} mid-cycle appliance faults injected, ${faultRestoreReport.faultCascades.length} multi-batch cascades recovered across ${[...cascadedCellsSeen].join(", ")} (${faultRestoreSummary.taskCount} shift tasks).`,
 );
 
-// 7. A rejected attempt never becomes the head of its appliance chain
-// (Refactor 18, F28). The Portal report runs with `continueOnRejection`: an
-// appliance that rejects an action keeps its last accepted checkpoint, and the
-// next task on it resumes from that checkpoint, not from the rejected state.
 const mixerFault = defaultMorningShiftFaultInjections().get(
   "hazelnut-preparation-batches#0/mix",
 );
 assert.ok(mixerFault, "The mixer guard fault is missing");
-// The chain is per appliance: the morning shift's mixer tasks alone show it.
 const mixer = recipeApplianceTasks(shiftRun).find(
   (binding) => binding.category === "mixer",
 )?.appliance;
@@ -919,7 +904,6 @@ assert.ok(
   mixerIndexes.length >= 2,
   `The morning shift needs two mixer tasks, not ${mixerIndexes.length}`,
 );
-// Reject the second mixer task when a third follows it; else the first.
 const rejectedPosition = mixerIndexes.length >= 3 ? 1 : 0;
 const rejectedIndex = mixerIndexes[rejectedPosition];
 const rejectedBinding = chainBindings[rejectedIndex];

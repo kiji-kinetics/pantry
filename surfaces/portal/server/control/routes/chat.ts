@@ -206,8 +206,6 @@ async function handlePortalChatRequest(
     const cursors = chatDirectoryCursors(new URL(request.url));
     if (cursors === null)
       return controlError("chat_directory_cursor_invalid", 422);
-    // One thread read asks the account each question one time. A write in this
-    // branch keeps `placement`, which asks each time.
     const readPlacement = placement.ofOneRead();
     const [model, firstStored, access] = await Promise.all([
       resolveOrganisationModelRoute({
@@ -261,13 +259,11 @@ async function handlePortalChatRequest(
         scope.userId,
         stored,
       );
-    // The expiry rule of the plan decides which chats are old (Plan 112).
     const readExpiry = chatListExpiry(
       env,
       placement.database,
       scope.organisationId,
     );
-    // Nothing below depends on another read, so they all share one wait.
     const readActiveRevision = readActiveOrganisationMembershipRevision({
       db: placement.database,
       organisationId: scope.organisationId,
@@ -323,7 +319,6 @@ async function handlePortalChatRequest(
           ),
       readOnboardingRow(placement.database, scope.organisationId),
       readActiveRevision,
-      // An operator reads this one chat, and no list of the workspace.
       operatorOnly
         ? OPERATOR_DIRECTORY
         : readExpiry.then((expiry) =>
@@ -350,7 +345,6 @@ async function handlePortalChatRequest(
             stored,
             readActiveRevision,
           ),
-      // Only a chat on the ChatGPT sign-in has a plan allowance to show.
       !operatorOnly &&
       model.ok &&
       model.value.keySource === "organisation_subscription"
@@ -648,7 +642,6 @@ async function handlePortalChatRequest(
       lifecycle: "active" as const,
       pinnedAt: null,
     };
-    // The message joins the running turn when the turn can take it (Plan 71).
     const joining = queuedInputAsSteering(stored, command);
     const joined =
       joining === null
@@ -714,7 +707,6 @@ async function handlePortalChatRequest(
       ),
     });
   }
-  // The off switch also stops a spoken command while a Mac grant is valid.
   if (
     command.kind !== "retry" &&
     command.inputMode !== undefined &&
@@ -742,7 +734,6 @@ async function handlePortalChatRequest(
       ),
       422,
     );
-  // A page that the chat's readers may not receive leaves the message (Plan 87).
   const admittedCommand = withAdmittedScreenObservation(
     stored,
     command.kind === "retry"
@@ -750,7 +741,6 @@ async function handlePortalChatRequest(
       : withChatAttachments(command, retained.value),
   );
   if (admittedCommand.kind === "steer") {
-    // The message joins the running turn when the turn can take it (Plan 71).
     const steered = await steerIntoRunningTurn(
       {
         env,
@@ -836,8 +826,6 @@ async function handlePortalChatRequest(
     });
   }
   if (admittedCommand.kind === "next") {
-    // A message sent while a turn runs joins that turn when the turn can
-    // take it (Plan 71). Otherwise it waits as the next turn, as before.
     const steered = await steerIntoRunningTurn(
       {
         env,
@@ -976,11 +964,6 @@ async function handlePortalChatRequest(
   });
 }
 
-/**
- * Joins the message to the running turn when the turn can take it, and
- * answers the conversation; null when the turn cannot take it.
- */
-/** An operator's read lists no chat of the workspace (Plan 90 D9). */
 const OPERATOR_DIRECTORY = {
   nextActiveCursor: null,
   nextArchivedCursor: null,
@@ -1085,7 +1068,6 @@ function chatDirectoryCursors(
   };
 }
 
-/** A `<time>.<chat id>` cursor of the chat list. */
 function timedCursor(raw: string): { at: number; id: string } | null {
   const match = /^(\d{1,16})\.([a-zA-Z0-9_-]{8,100})$/u.exec(raw);
   if (match?.[1] === undefined || match[2] === undefined) return null;
@@ -1097,7 +1079,6 @@ function summaryHasId(id: string, summary: { readonly id: string }): boolean {
   return summary.id === id;
 }
 
-/** The answer of a route for a chat that this person may not open now. */
 export async function authorizeStoredFork(
   env: Env,
   scope: ConversationScope,
@@ -1128,7 +1109,6 @@ export async function authorizeStoredFork(
   }
 }
 
-/** The cards of the operations that the agent asked for in this chat (FND-12). */
 async function readConversationOperations(
   placement: OrganisationExecutionScope,
   scope: ConversationScope,

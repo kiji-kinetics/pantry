@@ -328,11 +328,6 @@ import {
 } from "@kiji-kinetics/operations/read-page";
 import { READ_REGISTRY } from "./reads";
 
-/**
- * The families of the control routes, in the order in which the router
- * tries their paths. Each family pairs the matcher of its owner with the
- * handler of its owner, and the Worker gives each handler its parts.
- */
 const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchUserPreferencesRoute, handleUserPreferencesRoute),
   controlRouteFamily(matchProjectAccessRoute, handleProjectAccessRoute),
@@ -437,7 +432,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     matchInboxConversationsRoute,
     handleInboxConversationsRoute,
   ),
-  // The agent routes: the paths of these five families do not overlap.
   controlRouteFamily(matchAgentInferenceRoute, handleAgentInferenceRoute),
   controlRouteFamily(matchSlackReasoningEffortRoute, (request, env, route) =>
     handleOrganisationSlackReasoningEffort(
@@ -462,8 +456,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamilyWith(matchPortalChatControlRoute, (call, route) =>
     handlePortalChatControlRoute(call.request, call.env, route, call.execution),
   ),
-  // The routes under commerce/ of the Kitchen, the Café and Commerce: the
-  // paths of these sixteen families do not overlap.
   controlRouteFamily(matchKitchenCommerceRoute, handleKitchenCommerceRoute),
   controlRouteFamily(
     matchCheckoutProfileControlRoute,
@@ -521,7 +513,6 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     matchShopDiscountsControlRoute,
     handleShopDiscountsControlRoute,
   ),
-  // Every operation has one route, and one route takes each answer (FND-12).
   controlRouteFamily(matchOperationControlRoute, (request, env, route) =>
     handleOperationControlRoute(OPERATION_REGISTRY, request, env, route),
   ),

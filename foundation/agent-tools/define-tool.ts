@@ -81,10 +81,6 @@ type ToolSpec<Name extends string, Input extends TSchema, Request, Services> = {
   readonly directOnly?: true;
   readonly modelOnly?: true;
   readonly search?: Readonly<Record<Language, string>>;
-  /**
-   * Words of a person for the tool search. Unlike `search`, they do not keep
-   * the tool out of the first request of a turn.
-   */
   readonly words?: Readonly<Record<Language, string>>;
   readonly structuredOutput?: TSchema;
   readonly unavailable: string;
@@ -119,10 +115,6 @@ export type RegisteredTool<
   readonly directOnly: boolean;
   readonly modelOnly: boolean;
   readonly search?: Readonly<Record<Language, string>>;
-  /**
-   * Words of a person for the tool search. Unlike `search`, they do not keep
-   * the tool out of the first request of a turn.
-   */
   readonly words?: Readonly<Record<Language, string>>;
   readonly structuredOutput?: TSchema;
   readonly unavailable: string;

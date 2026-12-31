@@ -35,14 +35,8 @@ import {
 import { JevUsePrompt, PaidUseSection, resetDate } from "./paid-use";
 import "./styles.css";
 
-/**
- * Settings › Jev (Plan 88 section 2): one switch for each Pantry feature that
- * sends data to TypeSafe Jev. Every member reads the switches; an admin
- * changes them.
- */
 type LoadState =
   | Readonly<{ kind: "loading" }>
-  // The page words the refusal when it renders, in the person's language.
   | Readonly<{ kind: "failed"; error: unknown }>
   | Readonly<{ kind: "ready"; view: JevFeaturesView }>;
 
@@ -53,9 +47,7 @@ const CHOOSABLE_MODES: readonly ChoosableMode[] = ["metadata_only", "shadow"];
 export function JevFeaturesRoute(props: {
   readonly organisationId: string;
   readonly canManage: boolean;
-  /** Only the owner turns paid use on or off (Plan 88 section 4). */
   readonly isOwner: boolean;
-  /** The Integrations page, where an Organisation keeps its own TypeSafe key. */
   readonly integrationsHref: string | null;
 }): React.ReactNode {
   const { organisationId, canManage, isOwner } = props;
@@ -89,7 +81,6 @@ export function JevFeaturesRoute(props: {
     (control ?? section)?.focus({ preventScroll: true });
   }, []);
 
-  // Settings › Billing links to `#jev-paid-use`.
   const { hash } = useLocation();
   const ready = load.kind === "ready";
   React.useEffect(() => {
@@ -268,7 +259,6 @@ function FundingLine(props: {
           </p>
         )}
         {allowance?.reached !== true ? null : view.paidUse.enabled ? (
-          // The Paid use section says so when the payment or the limit stops it.
           <p className="pantry-settings-muted" role="status">
             {messages.freeUsedPaidUse(resetDate(allowance, language))}
           </p>
@@ -304,7 +294,6 @@ function FundingLine(props: {
   );
 }
 
-/** The free use of the month (Plan 88 section 3). */
 function allowanceFact(
   allowance: NonNullable<JevFeaturesView["allowance"]>,
   language: Language,
@@ -339,7 +328,6 @@ function FeatureRow(props: {
   readonly busy: boolean;
   readonly disabled: boolean;
   readonly error: string | null;
-  /** What the feature reads or how it works, below what it sends. */
   readonly fact?: SettingsFact | undefined;
 }): React.ReactNode {
   const { messages } = props;

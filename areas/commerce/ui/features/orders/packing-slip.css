@@ -1,6 +1,3 @@
-/* The packing slip of an order, and the card of a gift. On screen each paper
-   is a sheet on the page; in print only the marked paper is on the page. The
-   colours on screen are the Portal tokens; the paper prints black on white. */
 .packing-slip {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -18,8 +15,6 @@
   gap: 12px;
 }
 
-/* The way back has the place, the height and the ink of the way back on the
-   order's page (.commerce-back in record.css). */
 .packing-slip-back {
   display: inline-flex;
   align-items: center;
@@ -46,8 +41,6 @@
   gap: 8px;
 }
 
-/* The shadow of a card draws the edge of the paper. The border has no colour;
-   it is the edge where a system setting removes the shadow. */
 .packing-slip-paper {
   box-sizing: border-box;
   border: 1px solid transparent;
@@ -112,7 +105,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The card message keeps the line breaks that the buyer made. */
 .packing-slip-facts [data-prose] dd {
   white-space: pre-line;
 }
@@ -189,15 +181,12 @@
   font-weight: 600;
 }
 
-/* The box has the hairline of the rows: it is the one box of the slip, so
-   it stands out with no stronger line. */
 .packing-slip-gift {
   padding: 16px;
   border: 1px solid var(--hairline);
   border-radius: 4px;
 }
 
-/* A name of a part of the page, as the caption of the lines. */
 .packing-slip-gift h2,
 .packing-slip-card-preview h2 {
   margin: 0;
@@ -218,7 +207,6 @@
   font-size: 13px;
 }
 
-/* A note is 8px under its paper, and the card starts 24px under the note. */
 .packing-slip > .packing-slip-note {
   margin-block-start: -8px;
 }
@@ -231,7 +219,6 @@
   margin-block-start: 8px;
 }
 
-/* A Japanese postcard, 100 mm × 148 mm, with the message in its middle. */
 .packing-slip-card {
   display: grid;
   place-items: center;
@@ -256,14 +243,10 @@
   white-space: pre-line;
 }
 
-/* A Japanese message breaks between phrases, so no line of the card holds
-   the end of a word alone. */
 .packing-slip-card p:lang(ja) {
   word-break: auto-phrase;
 }
 
-/* On a phone each label of the gift stands above its value, so that a card
-   message keeps its lines. The paper has two columns at each width. */
 @media screen and (max-width: 560px) {
   .packing-slip-gift .packing-slip-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -290,8 +273,6 @@
 }
 
 @media print {
-  /* Only the marked paper prints: the Portal frame, the buttons and the
-     other paper leave the page, and each box around the paper is plain. */
   body:has(.packing-slip-paper[data-printed])
     :not(
       :has(.packing-slip-paper[data-printed]),

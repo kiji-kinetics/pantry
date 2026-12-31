@@ -51,8 +51,6 @@ function tracksMotion(view) {
   return view === "follow" || view === "loader" || view === "unloader";
 }
 
-// The tool frame rotates with the wrist. Keep the lens beside the jaws,
-// looking at the centre of the pad faces even as the fingers move apart.
 function followGrip(scene, arm) {
   const { camera, orbit } = scene.host;
   const head = arm.fingers[0].jaw.parent;
@@ -68,8 +66,6 @@ function followGrip(scene, arm) {
     .add(target);
 }
 
-// Camera cuts are keyed to the replay clock, never to the speed of the solver.
-// Follow the measured objects so a pause or seek always gives the same view.
 function followExchange(scene, time) {
   const { camera, orbit } = scene.host;
   const target = orbit.target;
@@ -95,7 +91,6 @@ function followExchange(scene, time) {
     target.y += 0.055;
     offset.set(0.31, 0.22, 1.14);
   } else if (time >= 16.55 && time < 19) {
-    // Keep both loads in frame while the arms travel in opposite directions.
     target.set(0, 1.34, 0.25);
     offset.set(0.22 - 0.44 * easeStep(time, 16.55, 19), 2.84, 3.18);
     fit = 1.73;
@@ -142,7 +137,6 @@ function rail(parent, ceiling, site) {
     block(beam, steel, 0.086, post, 0.09, x, 0.23 + post / 2, 0);
     block(beam, navy, 0.18, 0.018, 0.2, x, ceiling - height - 0.01, 0);
     if (!site) {
-      // Keep the ceiling open for inspection. Show the actual support joists.
       const span = z - wallZ;
       block(
         beam,
@@ -258,7 +252,6 @@ function tray(parent, baked) {
   gripper
     .addGripTab(pan)
     .position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
-  // The folded edge catches grazing light without extending the collision envelope.
   for (const side of [-1, 1]) {
     const lip = cylinder(pan, steel, 0.0019, 0.396, 0, 0.019, side * 0.148);
     lip.rotation.z = Math.PI / 2;
@@ -309,7 +302,6 @@ function station(parent, name, { x, z, parts }) {
 
 function fitOven(parent, model) {
   takeOvenTray(model)?.traverse(disposeObject);
-  // Mirror the oven for a right-hand hinge, then turn the display lettering back.
   model.scale.x = -1;
   for (const panel of model.getObjectsByProperty("isMesh", true)) {
     if (!panel.material.name.endsWith("_display")) continue;
@@ -320,7 +312,6 @@ function fitOven(parent, model) {
   }
   model.position.set(-0.09, 0.85, -0.14);
   parent.add(model);
-  // Put the lamp just inside the right-hand lens in the mirrored chamber.
   const lamp = new THREE.SpotLight(0xffa24a, 1.65, 0.62, 1.37, 0.6, 2);
   lamp.position.set(-0.262, 0.351, 0.235);
   lamp.target.position.set(-0.07, 0.3, 0.1);
@@ -421,7 +412,6 @@ export class OverheadScene extends SpannerStationScene {
   attach({ one, two, oven }) {
     this.loader = carriage(this.root, one, "Loader", 0x315bb0);
     this.unloader = carriage(this.root, two, "Unloader", 0x148979);
-    // Bolt the unloading arm to its carriage a half turn around its downward base axis.
     two.rotation.set(Math.PI, -Math.PI, 0, "YXZ");
     if (!this.site) {
       this.loader.chain = new CableCarrier(this.beam, 1);
@@ -446,7 +436,6 @@ export class OverheadScene extends SpannerStationScene {
     const [hinge, latch, adapter] = a.oven;
     const [nextHinge, nextLatch, nextAdapter] = b.oven;
     door.rotation.y = -THREE.MathUtils.lerp(hinge, nextHinge, u);
-    // A brief visible plume on the first opening, anchored to replay time.
     const opening = THREE.MathUtils.smoothstep(-door.rotation.y, 0.03, 0.45);
     const remaining = 1 - THREE.MathUtils.smoothstep(frame.time, 4, 10);
     updateSteamPlumeGroup(

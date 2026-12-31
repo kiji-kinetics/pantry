@@ -17,19 +17,6 @@ import {
   authorizeMenuBoardSocketRequest,
 } from "../admission/menu-boards";
 
-/**
- * The Portal's reads of the menu boards and the screens (Plan 40B phase 1).
- * Each member reads them. Each change of a board or a screen is an operation
- * (FND-12, `server/operations/`).
- *
- *   GET …/menu-boards                       the boards
- *   GET …/menu-boards/facts                 the menu's live facts
- *   GET …/menu-boards/:boardId/socket       the board's shared draft
- *   GET …/menu-boards/:boardId/picture      the draft, for the gallery
- *   GET …/menu-boards/:boardId/comments     comment threads
- *   GET …/menu-boards/:boardId/versions     saved versions
- *   GET …/menu-screens                      the screens
- */
 export type MenuBoardControlRoute = Readonly<{
   kind: "menuBoards";
   organisationIdRaw: string;
@@ -135,7 +122,6 @@ export async function handleMenuBoardControlRoute(
         ? controlJson({ ok: true, screens: listed.value.screens })
         : controlError(listed.error.code, 503);
     }
-    // The threads, with the comments that this reader may delete.
     case "board_comments": {
       const read = await command(env, authorized, {
         kind: "list_comments",
@@ -155,7 +141,6 @@ export async function handleMenuBoardControlRoute(
         ? controlJson({ ok: true, versions: read.value.versions })
         : controlError(read.error.code, boardReadStatus(read.error.code));
     }
-    // One board's draft for the gallery; an archived board answers too.
     case "board_picture": {
       const read = await command(env, authorized, {
         kind: "board_picture",
@@ -174,7 +159,6 @@ function boardReadStatus(code: string): number {
   return code === "menu_board_missing" ? 404 : 503;
 }
 
-/** The Organisation's screens for the Devices page, or null if unread. */
 export async function readMenuScreenList(
   env: Env,
   organisation: Pick<AuthorizedOrganisationRequest, "organisationId">,

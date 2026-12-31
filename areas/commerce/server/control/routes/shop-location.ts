@@ -4,12 +4,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 
 import { readShopLocationSetting } from "../../shop-location";
 
-/**
- * The location of the shop on the Hours & roster page (Plan 170 phase 4).
- * Each member reads it here, as each member reads the shop hours: buyers read
- * the same address. An admin sets or removes it with the operation
- * `shop_location.set` (FND-12).
- */
 export type ShopLocationControlRoute = Readonly<{
   kind: "shopLocation";
   organisationIdRaw: string;

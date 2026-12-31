@@ -47,13 +47,6 @@ const SCREEN_CHIP_MESSAGES = defineMessages({
   },
 });
 
-/**
- * The composer chip for the page on screen (Plan 87). Each message carries
- * the page, so the agent knows what the person looks at. One click takes the
- * page off that message, and the next message carries it again. A shared chat
- * carries only a page of the shared list. The first message of a new chat
- * also sets the chat's origin.
- */
 type ChipChat = Readonly<{
   conversationId: string | null;
   required: boolean;
@@ -84,7 +77,6 @@ function isUserMessage(message: Chat["messages"][number]): boolean {
   return message.kind === "user";
 }
 
-// A shared chat has other readers, so only a page on the shared list goes.
 function blockedInSharedChat(
   chat: ChipChat,
   screen: SurfaceOnScreenView,
@@ -109,10 +101,6 @@ type ScreenChipDecision = Readonly<{
   attached: boolean;
 }>;
 
-/**
- * Whether the message that the person sends now carries the page on screen.
- * A send ends the person's choice, so the next message starts from the rule.
- */
 export function takeScreenChipDecision(): ScreenChipDecision {
   const screen = surfaceOnScreenView();
   const attached = screen !== null && attaches(openChat, screen);
@@ -121,7 +109,6 @@ export function takeScreenChipDecision(): ScreenChipDecision {
   return { screen, attached };
 }
 
-/** What the chip shows for a chat now, for another part of the composer. */
 export function useScreenChipDecision(chat: Chat | null): ScreenChipDecision {
   const screen = useSurfaceOnScreenView();
   React.useSyncExternalStore(subscribe, readChoice);
@@ -133,10 +120,6 @@ export function useScreenChipDecision(chat: Chat | null): ScreenChipDecision {
   };
 }
 
-/**
- * Called on send. When Jev asked about this draft and the chip is off, the
- * composer shows the question once and holds the send (Plan 87 section 3A).
- */
 export function holdSendForScreenQuestion(text: string): boolean {
   const screen = surfaceOnScreenView();
   if (openChat === null || screen === null || attaches(openChat, screen))
@@ -210,7 +193,6 @@ export function ScreenChip({
   ]);
   const attached = screen !== null && attaches(current, screen);
   const blocked = screen !== null && blockedInSharedChat(current, screen);
-  // Jev checks only a draft whose page the person took off (section 3A).
   useScreenRelevanceCheck({
     organisationId,
     conversationId: current.conversationId,
@@ -236,8 +218,7 @@ export function ScreenChip({
     );
   const suggestion = attached
     ? null
-    : // Only for the draft that Jev checked: a sent or changed draft drops the tag.
-      currentSuggestion(current.conversationId, screen.surfaceSessionId, draft);
+    : currentSuggestion(current.conversationId, screen.surfaceSessionId, draft);
   const chip = (
     <button
       type="button"
@@ -299,7 +280,6 @@ function sendWithPage(
   event.currentTarget.form?.requestSubmit();
 }
 
-// The question showed once for this draft, so a send goes without the page.
 function submitComposer(event: React.MouseEvent<HTMLButtonElement>): void {
   event.currentTarget.form?.requestSubmit();
 }

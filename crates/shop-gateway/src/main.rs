@@ -1,27 +1,3 @@
-//! The Pantry shop gateway (Plan 85): a small program on a computer in the shop.
-//!
-//! It enrolls once with a one-time code, then dials out and holds one socket to
-//! the Platform. The shop opens no port, and the Platform never calls it. Only
-//! Plan 24's operations cross the socket: health, samples, a pause and its
-//! answer, and named cobot tasks. The protocol has no shell, no file transfer
-//! and no raw motion command. `packages/control-api/src/device-gateway.ts` owns
-//! the protocol.
-//!
-//! `--simulate` reads devices from a file, so that the whole path runs before
-//! any hardware. Plan 90 adds a LAN payment terminal (`terminal`) and a receipt
-//! printer with its cash drawer (`printer`). Plan 24 adds the cobot task
-//! adapter (`cobot`) for the cobot and oven controllers. The sensor adapter
-//! (`sensors`) reports the readings and the health of fridge probes, door
-//! contacts and room sensors, LoRaWAN or Wi-Fi, through the `iot-sensors`
-//! library.
-//!
-//! The sensors are read on every tick, also while the gateway has no
-//! connection: `backlog` keeps what they did, with its time, until Pantry has
-//! it.
-//!
-//! `relay` runs the same session as `run` with standard input and output in
-//! place of the socket, so that a journey can carry the messages.
-
 mod backlog;
 mod cobot;
 mod journal;
@@ -50,17 +26,12 @@ use tungstenite::{Message, WebSocket};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const HEARTBEAT: Duration = Duration::from_secs(30);
 const SAMPLE_EVERY: Duration = Duration::from_secs(60);
-/// The session reads the Platform and the device adapters this often.
 const READ_TICK: Duration = Duration::from_millis(100);
 const LONGEST_RETRY: Duration = Duration::from_secs(60);
-/// A dial with no answer for this long has failed.
 const LONGEST_DIAL: Duration = Duration::from_secs(60);
-/// A message that the network does not take for this long ends the connection.
 const LONGEST_WRITE: Duration = Duration::from_secs(20);
-/// The socket close code that says this gateway's access has ended.
 const REVOKED_CODE: u16 = 4403;
 
-/// Devices for a run with no hardware. Each entry holds the protocol's own shape.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Simulation {
@@ -70,26 +41,19 @@ struct Simulation {
     health: Vec<Value>,
     #[serde(default)]
     samples: Vec<Value>,
-    /// Health reports to send, each after this many seconds on the connection.
     #[serde(default)]
     events: Vec<ScheduledHealth>,
-    /// Seconds between heartbeats and between samples, for a short journey.
     heartbeat_seconds: Option<u64>,
     sample_seconds: Option<u64>,
-    /// A JPEG file that a simulated camera sends when Pantry asks for a snapshot.
     snapshot_file: Option<PathBuf>,
-    /// Simulated LAN payment terminal outcomes (Plan 90 Phase 4A).
     #[serde(default)]
     terminal_outcomes: Vec<terminal::SimulatedTerminalRule>,
-    /// Simulated receipt printers (Plan 90 Phase 5).
     #[serde(default)]
     printers: Vec<printer::SimulatedPrinter>,
-    /// Cobot and oven controllers, in the shape of `cobots.json` (Plan 24).
     #[serde(default)]
     cobots: Vec<cobot::ControllerAddress>,
 }
 
-/// The device adapters of this computer.
 struct Adapters {
     terminals: terminal::TerminalJournal,
     printers: printer::Printers,
@@ -108,10 +72,8 @@ impl Adapters {
     }
 }
 
-/// What a gateway does after a task message.
 enum TaskReply {
     Send(Vec<Value>),
-    /// The simulation drops the socket after the journal holds the outcome.
     Drop,
 }
 
@@ -123,48 +85,33 @@ struct ScheduledHealth {
 }
 
 enum RunEnd {
-    /// The Platform ended this gateway's access. It must not connect again.
     Revoked,
     Dropped(String),
-    /// The relay's input says the Platform side connected again.
     Reconnected,
-    /// The relay's input ended.
     InputClosed,
 }
 
-/// What the session hears from the Platform side.
 enum Heard {
-    /// One message.
     Message(String),
-    /// Everything that was sent before this mark got there.
     Reached(u64),
-    /// A quiet tick.
     Nothing,
 }
 
-/// Where the session reads the Platform's messages and sends its own.
 trait Platform {
     fn send(&mut self, message: &Value) -> Result<(), String>;
-    /// Asks the Platform side to say when it has everything sent before this
-    /// mark. The answer is `Heard::Reached`.
     fn ask(&mut self, mark: u64) -> Result<(), String>;
     fn receive(&mut self) -> Result<Heard, RunEnd>;
-    /// The Platform's address and this gateway's credential, for an upload.
     fn uploads(&self) -> Option<(&str, &str)>;
 }
 
 type WebSocketStream = WebSocket<MaybeTlsStream<TcpStream>>;
 
-/// The real socket to the Platform.
 struct Socket<'a> {
     socket: WebSocketStream,
     url: &'a str,
     credential: &'a str,
-    /// The answers to `ask` stop when the network is gone. The computer's own
-    /// socket stays open for many minutes then.
     silence: Duration,
     last_heard: Instant,
-    /// The Platform side answered one time, so a silence means something.
     answers: bool,
 }
 
@@ -175,8 +122,6 @@ impl Platform for Socket<'_> {
             .map_err(|error| error.to_string())
     }
 
-    /// A WebSocket ping. Cloudflare answers it without a call of Pantry's
-    /// code, and does not bill it.
     fn ask(&mut self, mark: u64) -> Result<(), String> {
         self.socket
             .send(Message::Ping(mark.to_be_bytes().to_vec().into()))
@@ -219,13 +164,9 @@ impl Platform for Socket<'_> {
     }
 }
 
-/// Standard input and output in place of the socket: each input line is one
-/// Platform message, or a local `{"relay":"connected"}` or
-/// `{"relay":"disconnected"}`. Each output line is one gateway message.
 struct Relay {
     lines: Receiver<String>,
     connected: bool,
-    /// What went to standard output is there.
     reached: Option<u64>,
 }
 
@@ -238,9 +179,6 @@ impl Relay {
             .map(str::to_string)
     }
 
-    /// Waits for `{"relay":"connected"}`, and watches the sensors. The
-    /// Platform's messages in between are lost, as they are on a dropped
-    /// socket.
     fn wait_for_connect(&mut self, adapters: &mut Adapters) -> bool {
         loop {
             adapters.sensors.watch();
@@ -328,7 +266,6 @@ fn required(args: &[String], name: &str) -> Result<String, String> {
     option(args, name).ok_or_else(|| format!("{name} is required"))
 }
 
-/// A text field of a message.
 fn str_field<'a>(value: &'a Value, name: &str) -> Result<&'a str, String> {
     value
         .get(name)
@@ -358,7 +295,6 @@ fn write_private(path: &Path, contents: &str) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// The code works one time. The credential stays in a file only this user reads.
 fn enroll(args: &[String]) -> Result<(), String> {
     let url = required(args, "--url")?;
     let organisation = required(args, "--organisation")?;
@@ -402,9 +338,6 @@ fn read_simulation(args: &[String]) -> Result<Simulation, String> {
     }
 }
 
-/// Answers one task message from standard input, with the same journals as
-/// `run`, and writes each answer on one line. A journey drives the real
-/// adapters with it, and a person can check a printer without a socket.
 fn answer_once(args: &[String]) -> Result<(), String> {
     let folder = home()?;
     let simulation = read_simulation(args)?;
@@ -427,8 +360,6 @@ fn answer_once(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// The answer to a task for a payment terminal, a receipt printer, a cobot or
-/// the oven. None for a message of another kind.
 fn answer_task(
     message: &Value,
     simulation: &Simulation,
@@ -461,8 +392,6 @@ fn answer_task(
     Some(reply)
 }
 
-/// Runs `work` in its own thread and watches the sensors until it ends. None
-/// when it takes longer than `longest`: its result is dropped then.
 fn watch_during<T: Send + 'static>(
     adapters: &mut Adapters,
     longest: Duration,
@@ -482,7 +411,6 @@ fn watch_during<T: Send + 'static>(
     None
 }
 
-/// Waits, and watches the sensors.
 fn watch_for(adapters: &mut Adapters, wait: Duration) {
     let started = Instant::now();
     while started.elapsed() < wait {
@@ -491,7 +419,6 @@ fn watch_for(adapters: &mut Adapters, wait: Duration) {
     }
 }
 
-/// The folder, the simulation and the adapters of a long session.
 fn start(args: &[String]) -> Result<(PathBuf, Simulation, Adapters), String> {
     let folder = home()?;
     let simulation = read_simulation(args)?;
@@ -516,7 +443,6 @@ fn run(args: &[String]) -> Result<(), String> {
             RunEnd::Dropped(reason) => eprintln!("The connection ended: {reason}"),
             RunEnd::Reconnected | RunEnd::InputClosed => {}
         }
-        // A connection that lasted resets the wait. A failing one backs off.
         if started.elapsed() > LONGEST_RETRY {
             wait = Duration::from_secs(1);
         }
@@ -525,7 +451,6 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-/// The session of `run` on standard input and output. It starts connected.
 fn relay(args: &[String]) -> Result<(), String> {
     let (_, simulation, mut adapters) = start(args)?;
     let (sender, lines) = channel();
@@ -606,8 +531,6 @@ fn connect_and_serve(
     serve(&mut platform, simulation, adapters)
 }
 
-/// A read returns after a tick, and a write that the network does not take
-/// ends the connection.
 fn set_timeouts(socket: &WebSocketStream) -> Result<(), String> {
     let stream: &TcpStream = match socket.get_ref() {
         MaybeTlsStream::Plain(stream) => stream,
@@ -626,8 +549,6 @@ fn heartbeat_of(simulation: &Simulation) -> Duration {
         .map_or(HEARTBEAT, Duration::from_secs)
 }
 
-/// The hello: the simulated devices and each device that an adapter found,
-/// with the health now of each sensor that has no change to tell.
 fn hello(simulation: &Simulation, adapters: &mut Adapters) -> Value {
     let mut devices = simulation.devices.clone();
     let found = adapters
@@ -654,7 +575,6 @@ fn hello(simulation: &Simulation, adapters: &mut Adapters) -> Value {
     })
 }
 
-/// One connection's session: the same for the socket and for the relay.
 fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Adapters) -> RunEnd {
     let heartbeat = heartbeat_of(simulation);
     let sample_every = simulation
@@ -665,17 +585,12 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
         return RunEnd::Dropped(error);
     }
     let connected = Instant::now();
-    // The first ask goes out at once, so that a silence counts from the start.
     let mut last_heartbeat: Option<Instant> = None;
     let mut last_sample: Option<Instant> = None;
     let mut sent_events = vec![false; simulation.events.len()];
-    // The Platform records a hello first, so a report waits for its welcome:
-    // each report for the first one, and the sensors' reports for the hello
-    // that names a sensor that the broker found.
     let mut hellos = 1u32;
     let mut welcomes = 0u32;
     let mut sensors_after = 1u32;
-    // The welcome says if this Pantry takes the age of a report.
     let mut late_reports = false;
     loop {
         adapters.sensors.watch();
@@ -715,8 +630,6 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
         }
         if welcomed {
             let mut messages = adapters.cobots.tick();
-            // A controller that reported a new device changes the hello, and
-            // so does a sensor that the broker found.
             let found = adapters.sensors.found_new();
             if adapters.cobots.take_devices_changed() || found {
                 messages.insert(0, hello(simulation, adapters));
@@ -751,7 +664,6 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
                     welcomes += 1;
                     late_reports = welcome.late_reports;
                     if welcomes == 1 {
-                        // Pantry may have missed reports while it was away.
                         adapters.cobots.reopen();
                     }
                 }
@@ -765,15 +677,10 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
     }
 }
 
-/// What the Platform's welcome says.
 struct Welcome {
-    /// Pantry takes `agoMs` in a health report and in a sample. A Pantry that
-    /// does not know the field closes the socket on it.
     late_reports: bool,
 }
 
-/// A pause stops work at the adapter. A simulated device only answers. Returns
-/// the welcome when this message is one.
 fn answer(
     platform: &mut dyn Platform,
     text: &str,
@@ -789,7 +696,6 @@ fn answer(
             return Ok(None);
         }
         Some(Ok(TaskReply::Drop)) => return Err("simulated mid-flight socket drop".to_string()),
-        // The connection ends, so the Platform marks the task's result unknown.
         Some(Err(error)) => return Err(format!("A device task failed: {error}")),
         None => {}
     }
@@ -822,8 +728,6 @@ fn answer(
             eprintln!("Kiji Pantry refused a report: {text}");
             Ok(None)
         }
-        // Pantry asks for the sensors' limits after its welcome. A Pantry
-        // that does not know this message never asks, so it never gets one.
         Some("sensor_limits_read") => {
             if let Some(report) = adapters.sensors.limits_now() {
                 platform.send(&report)?;
@@ -837,7 +741,6 @@ fn answer(
             }
             Ok(None)
         }
-        // A person removed a device on the Devices page.
         Some("sensor_forget") => {
             adapters.sensors.forget(&message);
             Ok(None)
@@ -846,7 +749,6 @@ fn answer(
     }
 }
 
-/// Sends one still image. The gateway keeps no copy and no video.
 fn send_snapshot(
     request: &str,
     simulation: &Simulation,

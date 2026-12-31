@@ -1,13 +1,3 @@
-// The shop of the 100 change requests (Plan 200, section 9.4), with no model.
-// The live journey `chat-change-requests-live` costs money, and a request can
-// only be right when the shop holds what it names. This journey opens the
-// same shop and proves that: each tool of a request is a tool of today, the
-// menu draft has the items that the requests rename, describe and remove, the
-// shop has the board that a request deletes, and the steps that the requests
-// of 31 December 2026 added work in this shop as a person makes them on the
-// page: a product goes off sale, a person joins the roster, a sale at the
-// counter is paid in cash, a board is made and one is deleted. The requests
-// stay 100, half in English and half in Japanese.
 import { expect, it } from "vitest";
 
 import { writeArtifact } from "./bake-support";
@@ -36,8 +26,6 @@ it(
       })),
     );
 
-    // 1. 100 requests, half in Japanese. Each tool of a request is a tool of
-    //    today.
     expect(all).toHaveLength(100);
     expect(all.filter(({ text }) => JAPANESE.test(text))).toHaveLength(50);
     const names = new Set(TOOLS.map((tool) => String(tool.name)));
@@ -50,7 +38,6 @@ it(
     ];
     expect(tools.filter((tool) => !names.has(tool))).toEqual([]);
 
-    // 2. The menu draft has the items of the four draft requests.
     const base = controlBase(organisationId);
     const draft = (await readMenuDraftAs(base, owner.session)).draft;
     const item = (name: string) => {
@@ -67,7 +54,6 @@ it(
     const sold = JSON.stringify(products.body);
     for (const [productId] of DRAFT_ITEMS) expect(sold).toContain(productId);
 
-    // 3. The steps of the newest requests, as the owner makes them on a page.
     const done: Record<string, unknown> = {};
     const step = async (
       operation: string,
@@ -84,7 +70,6 @@ it(
       done[operation] = outcome;
       return outcome;
     };
-    // The four draft requests in one list, as one press of the page.
     const edited = await step("menu_draft.edit", {
       edits: [
         {
@@ -109,7 +94,6 @@ it(
     ]);
     expect(after.sections.map((each) => each.title)).toContain("季節限定");
 
-    // A product goes off sale, and comes back.
     const espresso = DRAFT_ITEMS[0][0];
     expect(
       await step("product.status_set", {
@@ -124,7 +108,6 @@ it(
       expectedProductRevision: null,
     });
 
-    // A new person of the roster.
     await step("roster.people_set", {
       people: [
         {
@@ -135,8 +118,6 @@ it(
       ],
     });
 
-    // Two Maple financiers at the counter, paid in cash: the server reads
-    // the total and gives the change.
     const checkoutId = `checkout_counter_${crypto.randomUUID().slice(0, 12)}`;
     const opened = await step("counter_sale.open", {
       pantryLocationId: null,
@@ -165,7 +146,6 @@ it(
     });
     expect(JSON.stringify(paid)).toContain('"changeDueMinor":500');
 
-    // A new board, and the board of the shop goes away.
     await step("menu_board.create", {
       title: "Winter specials",
       layout: "three_columns",

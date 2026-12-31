@@ -1,21 +1,3 @@
-// The requests of a café through the gate (FND-12): a production request,
-// its next step and the order of a purchase request are operations, and the
-// Stock pages and the chat agent are two of their callers.
-//
-// An operator asks the kitchen for 24 sesame cookies on the page. The same
-// request a second time makes no second one, an ingredient is refused, and a
-// viewer changes nothing. An administrator then tells the agent to move the
-// request. The agent reads the requests, asks for a step that the request
-// cannot take, hears why, and asks for the right one. The request keeps its
-// status until she allows the card. She then tells the agent that the flour
-// is ordered. The agent names the purchase request alone: the server keeps
-// its number and reads each revision. The same order from the page changes
-// nothing, and a page that looked before the order is refused.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code finds the position, the recipe and the lists, makes the card, asks the
-// person and runs the change in the commerce engine of the test.
-// The artifact is `output/operations/requests.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -70,7 +52,6 @@ it(
     const model = new ChatSteps();
     model.install();
     const base = `${controlBase(organisationId)}/commerce`;
-    /** What the Production requests page lists. */
     const requests = async (person: Member = operator) => {
       const read = await send(
         `${base}/inventory/production-requests`,
@@ -105,9 +86,6 @@ it(
     );
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // 1. The page. The operator asks for 24 cookies. The server finds the
-    //    position and the recipe. An ingredient and a viewer are refused, and
-    //    the same request a second time makes no second one.
     const wanted = {
       inventoryItemId: shop.cookieItemId,
       locationId: LOCATION,
@@ -167,10 +145,6 @@ it(
     if (request === undefined) throw new Error("No production request");
     results.page = { created: created.body };
 
-    // 2. The chat agent. The administrator wants the request in the plan of
-    //    the kitchen. The agent reads the requests, asks to schedule one that
-    //    is not accepted, hears why, and asks to accept it. The request keeps
-    //    its status until she allows the card.
     const chat = newConversationId();
     await createConversation(admin, chat, fixture.route);
     const step = { requestId: request.id, expectedRevision: null };
@@ -207,7 +181,6 @@ it(
       ],
     });
     expect(await requests()).toMatchObject([{ status: "requested" }]);
-    // The card is for the person who asked.
     expect(
       (await decideOperation(fixture, operator, acceptCard, "allow")).status,
     ).toBe(404);
@@ -230,8 +203,6 @@ it(
       outcome: { requestId: request.id, status: "accepted", changed: false },
     });
     expect(await waitingOperations(fixture, admin)).toEqual([]);
-    // The page of a person who saw the request before that step: the same
-    // step is made already, and the next step names the request that she saw.
     const sameStep = await operate(
       fixture,
       operator,
@@ -331,9 +302,6 @@ it(
     };
     results.advance = { card: acceptCard, answer: accepted.body };
 
-    // 3. The order. The flour is under its reorder point, so Purchasing has
-    //    a request for it. The administrator tells the agent that she ordered
-    //    it. A wrong id gets words that the agent can act on.
     const purchase = await openPurchase(owner, operator, shop);
     const expectedDeliveryAt = new Date(Date.now() + 3 * DAY).toISOString();
     const order = {
@@ -390,8 +358,6 @@ it(
       outcome: { requestId: purchase.id, status: "expected", changed: false },
     });
     expect(await waitingOperations(fixture, admin)).toEqual([]);
-    // The same order from the page changes nothing. A page that looked
-    // before the order, with other notes, is refused.
     const sameOrder = await operate(
       fixture,
       operator,
@@ -414,8 +380,6 @@ it(
     });
     results.order = { card: orderCard, answer: ordered.body };
 
-    // 4. The agent reads what the shop expects: the delivery has the day of
-    //    the order, and its id is the id of the purchase request.
     await model.turn(fixture, admin, chat, "When does the flour come?", [
       model.find("stock_deliveries_read"),
       model.call("stock_deliveries_read", { of: "open" }),
@@ -433,8 +397,6 @@ it(
       }),
     );
 
-    // 5. One line of the activity for each step, whoever asked. A step that
-    //    the shop refused has a line that says so.
     expect(await waitingOperations(fixture, admin)).toEqual([]);
     const lines = {
       page: await activityCounts(fixture, "page"),
@@ -484,7 +446,6 @@ type Shop = Readonly<{
   flourPositionId: string;
 }>;
 
-/** The cookie that the café makes, and the flour that goes into it. */
 async function cookieAndFlour(): Promise<Shop> {
   const stock = await providerClient().readStockSnapshot(MERCHANT);
   if (!stock.ok) throw new Error(JSON.stringify(stock.error));
@@ -509,11 +470,6 @@ async function cookieAndFlour(): Promise<Shop> {
   };
 }
 
-/**
- * Opens one purchase request as the purchasing of a shop does: the flour gets
- * a reorder point above its stock, an administrator turns purchasing on, and
- * the flour gets a supplier.
- */
 async function openPurchase(
   owner: Member,
   operator: Member,
@@ -531,8 +487,6 @@ async function openPurchase(
       ).body,
     );
   const context = await shelf();
-  // Before purchasing is on, the Receive dialog has no purchase to link, and
-  // it does not say that a read failed.
   expect(context.purchases).toEqual({
     kind: "ready",
     purchasing: false,

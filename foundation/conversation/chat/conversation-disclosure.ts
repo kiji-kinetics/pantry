@@ -122,16 +122,6 @@ function sourceNeedsNoCaseGrant(
   }
 }
 
-/**
- * Whether every current reader of a conversation may be shown content under
- * a label: the destination check of one turn step. A turn's reply reaches
- * that whole audience, so optional context (Memory, and a search result from
- * another Case or from a file) is offered to the turn only when this allows
- * it. `unavailable` means a lookup could not decide, which is not a denial.
- * The completed step still passes `checkConversationDisclosure` with its
- * cumulative binding. A step offers many items under the same label, so the
- * check decides each label once.
- */
 export function conversationAudienceGate(
   db: OrganisationDatabase,
   accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
@@ -316,7 +306,6 @@ export async function checkConversationDisclosure(
           ? readSideCaseOriginForCase(placement, identity.value.caseId)
           : null,
       ]);
-    // A side Case's brief carries its proposing turn's restrictions (Plan 74).
     if (
       conversation.lineage.kind === "side_case" &&
       sideCase?.proposalId !== conversation.lineage.proposalId
@@ -484,7 +473,6 @@ export async function checkConversationDisclosure(
           sessionId: stream.sessionId,
           turnId: stream.turnId,
         });
-        // A turn that the Actor has not recorded yet has no output to disclose.
         if (
           !serialized.ok &&
           (serialized.error.code === "session_turn_not_found" ||
@@ -613,12 +601,6 @@ export function workspaceCanvasLabelAllowsReaders(
   return true;
 }
 
-/**
- * How a reader may read the history of a chat without a grant of the Case
- * context read. The earlier turns of a cold chat are the chat itself, which
- * each reader read while it was warm (Plan 112): a reader needs no more
- * grant than before the move. A fork reads another chat and needs the grant.
- */
 function historyCaseRead(
   source: InheritedChatHistory["source"],
   ownPrivateChat: boolean,

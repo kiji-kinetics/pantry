@@ -28,17 +28,6 @@ import {
   localizeBoardContent,
 } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
 
-/**
- * The shop screen's player at /tv (Plan 40B phase 1). A new screen shows a
- * pairing code until a member pairs it in the Portal. A paired screen plays
- * its board: it reads its feed, keeps a signal socket open, and reads again
- * on each signal and once a minute. It saves the last feed it read, and
- * when the shop cannot be reached it keeps showing that copy with the
- * prices and sold-out marks marked as not verified. A board with order codes
- * also reads the shop's pickups, and never saves them across a restart. A
- * screen that the shop removed goes back to a new code.
- */
-
 const STORAGE_KEY = "pantry.tv.v1";
 const POLL_PAIRING_MS = 3_000;
 const READ_EVERY_MS = 60_000;
@@ -49,7 +38,6 @@ type Stored = Readonly<{
   saved: MenuScreenFeed | null;
 }>;
 
-/** "limit": too many open codes from this address; "network": no answer. */
 type PairingFailure = "limit" | "network";
 
 type PlayerState =
@@ -62,15 +50,10 @@ type PlayerState =
   | Readonly<{
       kind: "playing";
       feed: MenuScreenFeed | null;
-      /** False while the shop cannot be reached and the saved copy shows. */
       verified: boolean;
       pickup: MenuScreenPickup | null;
     }>;
 
-/**
- * The words of the player itself. A screen has no person, so they follow the
- * language of its device. A board keeps the languages of its screen (Plan 103).
- */
 const TV_MESSAGES = defineMessages({
   en: {
     starting: "Starting…",
@@ -113,7 +96,6 @@ export function TvPlayer(): React.ReactNode {
   const messages = TV_MESSAGES[deviceLanguage()];
   const [state, setState] = React.useState<PlayerState>({ kind: "starting" });
   React.useEffect(() => {
-    // A board sets the `lang` of its own texts.
     document.documentElement.lang = deviceLanguage();
   }, []);
   React.useEffect(() => {
@@ -145,7 +127,6 @@ export function TvPlayer(): React.ReactNode {
           content={localizeBoardContent(release, state.feed.screen.languages)}
           facts={{
             facts: state.feed.facts,
-            // A pickup board shows no menu facts, so only its codes count.
             verified:
               state.verified &&
               (state.feed.facts !== null ||
@@ -252,7 +233,6 @@ class Player {
           ? parseMenuScreenPairing(await response.json().catch(() => null))
           : null;
       if (pairing === null) {
-        // A refusal for this address waits longer than a lost network.
         const failure = response?.status === 429 ? "limit" : "network";
         this.#notify({ kind: "pairing", pairing: null, failure });
         this.#later(
@@ -268,7 +248,6 @@ class Player {
       headers: { Authorization: `Bearer ${pairing.secret}` },
     }).catch(() => null);
     if (response?.status === 404) {
-      // The code expired; the next round asks for a new one.
       this.#save({ ...this.#stored, pairing: null });
       this.#later(this.#pair.bind(this), 0);
       return;
@@ -324,7 +303,6 @@ class Player {
       });
       return;
     }
-    // A feed without facts keeps the saved facts, which are then not verified.
     const facts = feed.facts ?? this.#stored.saved?.facts ?? null;
     const shown: MenuScreenFeed = { ...feed, facts };
     this.#verified = feed.facts !== null;
@@ -377,7 +355,6 @@ class Player {
           socket.send(COLLABORATION_PING);
         }
       }, COLLABORATION_PING_INTERVAL_MS);
-      // A signal may have come while the socket was closed.
       void this.#read();
     });
     socket.addEventListener("message", (event) => {
@@ -453,9 +430,7 @@ class Player {
     this.#stored = stored;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    } catch {
-      // A screen without storage still plays; it loses its copy on restart.
-    }
+    } catch {}
   }
 }
 

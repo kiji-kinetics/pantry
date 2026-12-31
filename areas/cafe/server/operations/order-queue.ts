@@ -25,13 +25,6 @@ import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { signalShopScreens } from "../menu-screen-signal";
 
-/**
- * The step of an order in the shop's order queue, as an operation (FND-12):
- * staff start an order, mark it ready and hand it over. The page, with its
- * short voice commands (VOX-01), and the agent run the same commands of the
- * queue (CAFE-01).
- */
-
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const ACTIONS = ["start", "ready", "hand_over"] as const;
 
@@ -92,7 +85,6 @@ export const orderQueueAdvance = defineOperation({
     {
       fulfillmentId: Type.String({ pattern: RECORD_ID }),
       action: Type.Unsafe<OrderQueueAction>({ type: "string", enum: ACTIONS }),
-      /** False: the order was at the step or past it already. */
       moved: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -150,7 +142,6 @@ export const orderQueueAdvance = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // An id and a step: the input holds no text.
   content: {
     scope: "order-queue:cafe",
     reaches: "organisation",
@@ -217,8 +208,6 @@ export const orderQueueAdvance = defineOperation({
       action,
       `queue_${(await sha256Hex(context.key)).slice(0, 32)}`,
     );
-    // The pickup board and the open pages read the queue again: a step that
-    // nobody confirmed possibly moved the order too.
     if (moved.ok ? moved.moved : moved.code !== "order_queue_changed")
       await signalShopScreens(
         context.env,
@@ -233,7 +222,6 @@ export const orderQueueAdvance = defineOperation({
     switch (moved.code) {
       case "commerce_unavailable":
         if (moved.nothingChanged) return { kind: "unavailable" };
-        // The gate records "not known", and the agent reads the queue.
         throw new Error("Commerce did not confirm the step of the order");
       case "order_queue_refused":
         return moved.field === "pickupCompletion.lotAvailability"
@@ -253,7 +241,6 @@ type Queue = Readonly<{
   entries: readonly CommercePickupQueueEntryV2[];
 }>;
 
-/** The open pickups of now. An error: a card with no read shows nothing. */
 async function openQueue(context: OperationCardContext<Env>): Promise<Queue> {
   const merchant = await operationMerchant(context);
   const queue =

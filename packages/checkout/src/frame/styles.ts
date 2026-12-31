@@ -1,7 +1,3 @@
-/**
- * The styles of the frame. The document adopts them as a stylesheet object, so
- * it needs no style file and no inline style of its own.
- */
 export const FRAME_CSS = `
 :root { color-scheme: light; }
 * { box-sizing: border-box; }

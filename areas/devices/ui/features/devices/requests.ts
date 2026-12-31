@@ -25,13 +25,6 @@ import {
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/**
- * The Devices page's calls to the Platform. A read for `useLatestRead` and a
- * write for `useMutation` fail with an error. The other writes give their
- * outcome as a value. Each change is an operation (FND-12), except the start
- * of a gateway enrollment, whose answer holds a one-time code.
- */
-
 export async function readDevices(
   organisationId: string,
   signal: AbortSignal,
@@ -43,7 +36,6 @@ export async function readDevices(
   return list;
 }
 
-/** A command for one device or gateway, such as `rename`. It fails when refused. */
 export async function sendDeviceCommand(
   organisationId: string,
   subjectId: string,
@@ -59,16 +51,11 @@ export async function sendDeviceCommand(
   );
 }
 
-/** A gateway start: the code, a refusal with its error code, or no answer. */
 export type GatewayStartResult =
   | Readonly<{ kind: "started"; start: DeviceGatewayStart }>
   | Readonly<{ kind: "refused"; error: string | null }>
   | Readonly<{ kind: "unanswered" }>;
 
-/**
- * Starts a gateway enrollment. The caller keeps `idempotencyKey` for one
- * attempt, so that a retry after a lost answer sends the same key.
- */
 export async function startGateway(
   organisationId: string,
   name: string,
@@ -99,7 +86,6 @@ export async function startGateway(
     : { kind: "started", start };
 }
 
-/** The last 24 hours of each gateway and kitchen device, for the charts. */
 export async function readDeviceHistory(
   organisationId: string,
   signal: AbortSignal,
@@ -129,7 +115,6 @@ export async function readDeviceActivity(
   return activity;
 }
 
-/** The saved alert times, or null when the workspace has saved none. */
 export async function readAlertSetting(
   organisationId: string,
   signal: AbortSignal,

@@ -1,8 +1,3 @@
-/**
- * What staff say when something happened in the shop, and the step that
- * records it. A statement is a request to record the fact: the search must
- * find the step from these words, in English and in Japanese.
- */
 export const STATEMENTS: Readonly<
   Record<string, Readonly<{ en: readonly string[]; ja: readonly string[] }>>
 > = {

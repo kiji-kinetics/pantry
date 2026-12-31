@@ -1,7 +1,3 @@
-// Shared harness for Commerce journeys: the real HTTP API and SQLite store,
-// seeded by seed-local-commerce.ts at a fixed clock, with the deterministic
-// payment gateway as the only provider fake. Staff use the admin client and
-// buyers the storefront client, both through the HTTP API.
 import type { OnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
 import type {
   GiftOption,
@@ -85,16 +81,11 @@ export const STOREFRONT = "storefront_cafe";
 export const CHANNEL = "sales_channel_cafe";
 export const LOCATION = "location_cafe";
 export const PRODUCT = "product_loose_leaf_tea";
-/**
- * The seeded café's opening lots expire then, so the alarm's `lot_expiry`
- * pass is the last work that stays due.
- */
 export const CAFE_LOTS_EXPIRE = "2036-08-21T00:00:00.000Z";
 export const { organisationId, merchantId } = LOCAL_COMMERCE_MERCHANT;
 
 export type Evidence = Record<string, unknown>;
 
-/** Staff actions shared by journeys: unique keys, receipts, the tea setup. */
 export class StaffDesk {
   readonly receipts: Evidence[] = [];
   protected readonly admin: CommerceAdminClient;
@@ -283,19 +274,12 @@ export class Buyer {
   readonly #token: string;
   readonly #signedIn: boolean;
   #cart: Readonly<{ cartId: string; revision: number }> | undefined;
-  /** Discount codes this buyer enters at checkout. */
   discountCodes: readonly string[] = [];
-  /** The market this buyer shops in, if not the shop's own currency. */
   marketId: string | undefined;
-  /** Gift card codes this buyer enters at checkout. */
   giftCardCodes: readonly string[] = [];
-  /** Whether a signed-in buyer pays with store credit. */
   storeCredit = false;
-  /** The pickup time this buyer chooses; the lead time applies without one. */
   pickupAt: string | undefined;
-  /** The gift that this buyer makes of the order (Plan 190). */
   orderDetails: OrderDetails | undefined;
-  /** The order this buyer placed last, with its recovery token. */
   lastPlacement:
     | Readonly<{ orderId: string; checkoutId: string; recoveryToken: string }>
     | undefined;
@@ -313,12 +297,10 @@ export class Buyer {
     this.#signedIn = signedIn;
   }
 
-  /** The buyer session's bearer token, for calls the helpers do not make. */
   get token(): string {
     return this.#token;
   }
 
-  /** A buyer session made from a signed-in customer's access token. */
   static async signedIn(
     client: CommerceStorefrontClient,
     name: string,
@@ -394,7 +376,6 @@ export class Buyer {
     return result.ok ? undefined : rejectionOf(result);
   }
 
-  /** The quoted checkout, or the refusal of the cart or the checkout. */
   async tryQuote(lines: readonly CommerceBuyerCartLineV1[]) {
     const cart = await this.#client.createCart(
       merchantId,
@@ -427,7 +408,6 @@ export class Buyer {
     return this.pay(await this.quote(lines));
   }
 
-  /** Starts the payment only, as a buyer who is still on the payment page. */
   async startPayment(checkout: Quoted): Promise<void> {
     const session = await required(this.#paymentSession(checkout));
     if (session.state !== "ready")
@@ -446,7 +426,6 @@ export class Buyer {
     return this.pay(await this.refresh(checkout, lines));
   }
 
-  /** `pickupAt`: a new pickup time; null: as soon as possible. */
   async refresh(
     checkout: Quoted,
     lines: readonly CommerceBuyerCartLineV1[],
@@ -461,7 +440,6 @@ export class Buyer {
     );
   }
 
-  /** A refresh that names the codes of the new quote: the quote, or why not. */
   async refreshCodes(
     checkout: Quoted,
     lines: readonly CommerceBuyerCartLineV1[],
@@ -470,7 +448,6 @@ export class Buyer {
     return this.refreshWith(checkout, lines, { discountCodes });
   }
 
-  /** A refresh that names what changes: the quote, or why not. */
   async refreshWith(
     checkout: Quoted,
     lines: readonly CommerceBuyerCartLineV1[],
@@ -563,7 +540,6 @@ export class Buyer {
     );
   }
 
-  /** Places a checkout that gift cards and store credit pay in full. */
   async placeStoredValue(checkout: Quoted) {
     return this.#client.placeStoredValueCheckout(
       merchantId,
@@ -606,14 +582,12 @@ export class Buyer {
 
 export type Quoted = Awaited<ReturnType<Buyer["quote"]>>;
 
-/** What a refresh can name; a field that it does not name stays. */
 type QuoteChange = Readonly<{
   pickupAt?: string | null;
   discountCodes?: readonly string[];
   orderDetails?: OrderDetails | null;
 }>;
 
-/** A fake email provider: it only records what Commerce sends. */
 export class EmailOutbox implements NotificationGateway {
   readonly sent: NotificationMessage[] = [];
 
@@ -632,40 +606,21 @@ type LabelPurchase = Parameters<
 export async function startBackend(
   options: Readonly<{
     customers?: boolean;
-    /** A clock the journey can move; the default stays at NOW. */
     now?: () => string;
     webhooks?: WebhookSender;
     archive?: ArchiveStore;
-    /** The storefront's payment account; the default is a card in JPY. */
     paymentBinding?: OnlinePaymentBinding;
-    /**
-     * Square online inside Commerce: payments of a connected Square
-     * location run here, and any other payment fails, as with Platform
-     * stopped. `fetch` stands in for Square's API.
-     */
     square?: Readonly<{
       fetch?: typeof fetch;
       oauth?: Readonly<{ clientId: string; clientSecret: string }>;
     }>;
-    /**
-     * KOMOJU inside Commerce: payments of a merchant's own KOMOJU account run
-     * here, and any other payment fails, as with Platform stopped. `fetch`
-     * stands in for KOMOJU's API.
-     */
     komoju?: Readonly<{
       fetch: typeof fetch;
-      /**
-       * Cards go to the deterministic test gateway, under its own binding,
-       * so one checkout can route a card there and konbini to KOMOJU.
-       */
       testCard?: boolean;
     }>;
     media?: MediaStore;
-    /** Kiji's own pages, which may embed the payment frame of every shop. */
     firstPartyOrigins?: readonly string[];
-    /** The Google Maps Embed API key of the platform. */
     shopMapKey?: string;
-    /** Records each label that the shop buys from the carrier. */
     labels?: LabelPurchase[];
   }> = {},
 ) {
@@ -703,8 +658,6 @@ export async function startBackend(
           api: new KomojuApi({ fetch: options.komoju.fetch }),
           now,
         });
-  // The Worker's chain: each gateway claims only its own bindings, and the
-  // journeys with no provider take the test gateway.
   const endGateway =
     squareAccounts !== undefined ||
     (komojuAccounts !== undefined && options.komoju?.testCard !== true)
@@ -796,7 +749,6 @@ export async function startBackend(
       ? {}
       : { firstPartyOrigins: options.firstPartyOrigins }),
   });
-  // The Worker sends queued email after each response; so does this fetch.
   const databasePath = join(directory, "commerce.sqlite3");
   const fetch: typeof api.fetch = async (input, init) => {
     const response = await api.handle(new Request(input, init));
@@ -817,16 +769,12 @@ export async function startBackend(
   return {
     admin,
     buyer,
-    /** Raw HTTP, for what a browser fetches without a client (images). */
     fetch,
     emails,
     database,
     databasePath,
-    /** What the Worker's alarm does: post the webhooks that are due. */
     dispatchWebhooks: () => api.deliverWebhooks(),
-    /** What the Worker's alarm does: read due pending refunds again. */
     reconcileRefunds: () => api.reconcileRefunds(),
-    /** What the Worker's alarm does: refunds again, and lapsed holds. */
     runDueWork: () => api.runDueWork(),
     close: () => {
       authority.close();
@@ -835,7 +783,6 @@ export async function startBackend(
   };
 }
 
-/** The pickup times that a new buyer session is offered (Plan 104). */
 export async function pickupTimes(buyer: CommerceStorefrontClient) {
   const session = await required(
     buyer.createSession(merchantId, STOREFRONT, {
@@ -860,7 +807,6 @@ export type CafeMenuValidity = Parameters<
   CommerceAdminClient["publishMenu"]
 >[0]["menu"]["validity"];
 
-/** Publishes the café menu again, with other serving hours. */
 export async function republishCafeMenu(
   admin: CommerceAdminClient,
   idempotencyKey: string,
@@ -1005,7 +951,6 @@ export async function required<T>(
   return result.value;
 }
 
-/** The token of an app that the operator installs on the café. */
 export async function installApp(
   admin: CommerceAdminClient,
   appId: string,
@@ -1020,10 +965,6 @@ export async function installApp(
   return installed.token;
 }
 
-/**
- * The owner publishes a checkout design that offers `gift`, and makes it the
- * live design of the storefront. A buyer session from before it ends.
- */
 export async function offerGift(
   admin: CommerceAdminClient,
   storefrontId: string,
@@ -1076,10 +1017,6 @@ export async function offerGift(
   );
 }
 
-/**
- * The attributes of each order whose name matches, as the Orders page reads
- * them from the entity plane.
- */
 export async function orderAttributes(
   fetcher: typeof fetch,
   names: RegExp,
@@ -1138,7 +1075,6 @@ export function journeySigningKey(keyId: string): Buffer {
   ]);
 }
 
-/** A fixed Ed25519 key, so receipts and signatures repeat. */
 export class JourneySigner implements CommerceSigner {
   readonly keyId = "key_catalog_editing";
   readonly publicKeyB64: string;

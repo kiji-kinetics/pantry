@@ -1,24 +1,4 @@
 async (page) => {
-  // The Products panel of the board editor (Plan 40B), in two real
-  // browsers on one board, against a local Worker with its own D1 (the
-  // Plan 74 harness).
-  //
-  // The owner drags a product that is not on the menu onto a free canvas:
-  // it goes into the menu draft and shows on the board as a card. The
-  // inspector changes its look to a tile and to a big price; the admin's
-  // browser shows each look. The product's + button adds it again at the
-  // board's centre, and the Items tab lists it in the menu draft. The
-  // product has a photo in the shop: the Products panel shows it, and a
-  // paired TV shows it on the product's card.
-  //
-  // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-board-products.js \
-  //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-products
-  //
-  // The harness Worker has no shop, so this browser answers the product
-  // list read, the photo's bytes and the TV feed's shop facts, as
-  // browser-sold-out.js does; it records no write. The E2E journey
-  // workers/platform/tests/e2e/pi-menu-board-products.test.ts proves that
-  // the server gives the photo in those reads.
   const WORKER = "http://127.0.0.1:8874";
   const PORTAL = "http://127.0.0.1:3174";
   const fixtures = JOURNEY_FIXTURES;
@@ -83,7 +63,6 @@ async (page) => {
   await start.waitFor({ state: "detached", timeout: 15_000 });
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
 
-  // 1. The Products tab lists the shop's products that are not on the menu.
   await page.getByRole("tab", { name: "Products", exact: true }).click();
   const panel = page.getByRole("region", { name: "Products" });
   const row = panel.locator(".menu-board-product", { hasText: PRODUCT });
@@ -95,7 +74,6 @@ async (page) => {
   check("the product without a photo keeps its letter", (await panel.locator(".menu-board-product", { hasText: "Oat Latte" }).locator("span.menu-board-product-mark").textContent()) === "O");
   await capture(page, "01-products");
 
-  // 2. A drag onto the canvas adds it to the menu draft and the board.
   const frame = await page.locator(".menu-board-stage .menu-board-frame").boundingBox();
   const viewport = await page.locator(".menu-board-viewport").boundingBox();
   await row.dragTo(page.locator(".menu-board-viewport"), {
@@ -110,7 +88,6 @@ async (page) => {
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   await capture(page, "02-dropped");
 
-  // 3. The admin opens the board; the looks change in both browsers.
   const otherContext = await page.context().browser().newContext();
   const other = await otherContext.newPage();
   await other.setViewportSize({ width: 1440, height: 1000 });
@@ -124,15 +101,12 @@ async (page) => {
   await until("the admin sees the big price", () => products(other).locator(".menu-board-product-price").count(), (count) => count === 1);
   await capture(other, "03-admin-big-price");
 
-  // 4. The + button adds it again at the board's centre.
   await panel.getByRole("button", { name: `Add ${PRODUCT} to the menu`, exact: true }).first().click();
   await until("two products on the board", () => products(page).count(), (count) => count === 2);
   await until("the admin sees both", () => products(other).count(), (count) => count === 2);
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   await capture(page, "04-two");
 
-  // 5. A paired TV shows the photo on the card, and none on the big price.
-  // The browser answers the feed's shop facts with the photo.
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByText("Published revision 1.", { exact: false }).first().waitFor({ timeout: 15_000 });
   const tv = await page.context().newPage();
@@ -172,8 +146,6 @@ async (page) => {
   check("the big price shows no photo", (await tv.locator(".menu-board-product-price").count()) === 1);
   await capture(tv, "05-tv-photo");
 
-  // 6. The Menu items sheet lists the product in the menu draft. The
-  // Screens drawer is modal, so it closes first.
   await page.getByRole("dialog", { name: "Screens" }).getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Menu items", exact: true }).click();
   await page.getByRole("dialog", { name: "Menu items" }).waitFor({ timeout: 15_000 });

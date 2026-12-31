@@ -31,10 +31,6 @@ export async function readTerminalOperations(
   );
 }
 
-/**
- * Sends one operation of a counter terminal (FND-12), then reads the counters
- * again: the answer of an operation holds the change, and not the page.
- */
 async function changeCounter(
   organisationId: string,
   operation: string,

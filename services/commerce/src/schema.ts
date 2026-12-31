@@ -15,10 +15,6 @@ import { indexAllEventResources } from "./event-resources.ts";
 
 const SCHEMA_VERSION = 108;
 
-// Schema 93: every refund waits for a merchant approval. A checkout profile
-// revision or a counter policy that let refunds up to a threshold run without
-// one now names `approval_required`. The rule only narrows what a revision
-// allows, so each revision keeps its number. Frozen data step.
 const REFUND_APPROVAL_ONLY_V93 = `
 UPDATE checkout_profile_revision
 SET configuration_json = json_set(
@@ -38,9 +34,6 @@ WHERE json_extract(configuration_json, '$.afterSalePolicy.refundGovernance.kind'
   = 'automatic_up_to';
 `;
 
-// Schema 86: a delivery whose event was archived is `gone` (Refactor 15).
-// SQLite cannot change a CHECK, so the delivery table is rebuilt with its
-// rows; nothing refers to it. The DDL is frozen here.
 const WEBHOOK_DELIVERY_GONE_SCHEMA_V86 = `ALTER TABLE webhook_delivery RENAME TO webhook_delivery_v85;
 DROP INDEX IF EXISTS webhook_delivery_due;
 CREATE TABLE webhook_delivery (
@@ -69,16 +62,11 @@ DROP TABLE webhook_delivery_v85;
 CREATE INDEX webhook_delivery_due
   ON webhook_delivery (next_attempt_at) WHERE status = 'pending';`;
 
-// Schema 87: a Square connection keeps the scopes that Square granted and why
-// it stopped working (Refactor 15). A connection made before has no known
-// scopes and stays connected until Square answers otherwise.
 const SQUARE_CONNECTION_STATE_V87 = `ALTER TABLE square_connection ADD COLUMN state TEXT NOT NULL DEFAULT 'connected'
   CHECK (state IN ('connected', 'scope_missing', 'refresh_failed', 'revoked'));
 ALTER TABLE square_connection ADD COLUMN scopes_json TEXT
   CHECK (scopes_json IS NULL OR json_valid(scopes_json));`;
 
-// A capture with no order is a staff item (Refactor 15, refactor 10), and the
-// payment pass reads the checkouts that wait for their payment.
 const CAPTURE_UNPLACED_SCHEMA = `CREATE TABLE checkout_capture_unplaced (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
   payment_attempt_id TEXT NOT NULL,
@@ -94,8 +82,6 @@ CREATE INDEX buyer_checkout_payment_pending
 ON buyer_checkout (merchant_id, checkout_id)
 WHERE lifecycle_state = 'payment_pending';`;
 
-// Schema 88: the same tables for a database at schema 87. The DDL is frozen
-// here.
 const CAPTURE_UNPLACED_SCHEMA_V88 = `CREATE TABLE checkout_capture_unplaced (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
   payment_attempt_id TEXT NOT NULL,
@@ -111,10 +97,6 @@ CREATE INDEX buyer_checkout_payment_pending
 ON buyer_checkout (merchant_id, checkout_id)
 WHERE lifecycle_state = 'payment_pending';`;
 
-// Schema 89: a credential has one state and knows the credential that issued
-// it, an app installed again after a revoke gets a new token, and a merchant
-// whose Organisation ended is closed (Refactor 15, refactor 11). A credential
-// that was revoked before is `revoked`. The DDL is frozen here.
 const CREDENTIAL_LIFECYCLE_V89 = `ALTER TABLE api_credential ADD COLUMN state TEXT NOT NULL DEFAULT 'active'
   CHECK (state IN ('active', 'revoked', 'expired'));
 ALTER TABLE api_credential ADD COLUMN revoked_by TEXT;
@@ -159,14 +141,11 @@ CREATE INDEX buyer_checkout_session
 ON buyer_checkout (merchant_id, buyer_session_digest)
 WHERE buyer_session_digest IS NOT NULL;`;
 
-// The alarm's lot_expiry pass reads the lots whose expiry passed while they
-// still count on hand (Refactor 15, refactor 7).
 const STOCK_LOT_EXPIRY_INDEX = `CREATE INDEX stock_lot_expiry
 ON stock_lot (expires_at)
 WHERE expiry_kind = 'expires' AND remaining_amount > 0
   AND lifecycle IN ('available', 'expired');`;
 
-// Schema 90's own copy, frozen when it shipped.
 const STOCK_LOT_EXPIRY_INDEX_V90 = `CREATE INDEX stock_lot_expiry
 ON stock_lot (expires_at)
 WHERE expiry_kind = 'expires' AND remaining_amount > 0
@@ -617,7 +596,6 @@ BEGIN
 END;
 `;
 
-// Schema 51 adds the editable product fields and the offer compare-at price.
 const PRODUCT_DETAIL_COLUMNS = `handle TEXT CHECK (handle IS NULL OR length(handle) > 0),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('draft', 'active', 'archived')),
   details_json TEXT NOT NULL DEFAULT '{"productType":"","vendor":"","tags":[]}' CHECK (json_valid(details_json))`;
@@ -625,9 +603,6 @@ const PRODUCT_HANDLE_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS product_handle_u
   ON product (merchant_id, handle) WHERE handle IS NOT NULL;`;
 const OFFER_COMPARE_AT_COLUMN = `compare_at_amount_minor INTEGER CHECK (compare_at_amount_minor IS NULL OR compare_at_amount_minor > 0)`;
 
-// An order change: an edit, or a payment that a balance checkout added. The
-// order record is the current order; these rows say how it got there.
-// An order change: an edit, an exchange or a later payment.
 function orderChangeTable(name: string): string {
   return `
 CREATE TABLE IF NOT EXISTS ${name} (
@@ -659,8 +634,6 @@ const NOTIFICATION_OUTBOX_INDEX = `
 CREATE INDEX IF NOT EXISTS notification_outbox_pending
   ON notification_outbox (status, created_at) WHERE status = 'pending';`;
 
-// The buyer email outbox: one row for each message to send. The baseline
-// builds it right after the customer plugin's tables.
 const NOTIFICATION_OUTBOX_SCHEMA = `${notificationOutboxTable("notification_outbox")}${NOTIFICATION_OUTBOX_INDEX}`;
 
 function notificationOutboxTable(name: string): string {
@@ -687,10 +660,6 @@ CREATE TABLE IF NOT EXISTS ${name} (
 ) STRICT;`;
 }
 
-// Webhook subscriptions and their deliveries. Each subscription reads the
-// event feed with its own cursor; a delivery row tracks one event's posts.
-// After a secret rotation the previous secret also signs posts until it
-// expires (schema 72). No code reads `secret_unshown` since schema 101.
 const WEBHOOK_SCHEMA = `
 CREATE TABLE IF NOT EXISTS webhook_subscription (
   merchant_id TEXT NOT NULL,
@@ -730,8 +699,6 @@ CREATE INDEX IF NOT EXISTS observation_outbox_feed
 CREATE INDEX IF NOT EXISTS command_receipt_delivery
   ON command_receipt (merchant_id, json_extract(receipt_json, '$.deliveryId'));`;
 
-// The archive in R2. A file never changes once written; an entry says where
-// one archived record lives in it. Archived records never come back.
 const ARCHIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS archive_file (
   merchant_id TEXT NOT NULL,
@@ -763,10 +730,6 @@ CREATE TABLE IF NOT EXISTS archive_entry (
 CREATE INDEX IF NOT EXISTS archive_entry_events
   ON archive_entry (merchant_id, kind, merchant_revision, record_id);`;
 
-// Admin API credentials (Plan 76 phase 2): app installations, each for this
-// merchant only. Only a SHA-256 of the secret is kept. Schema 101 deleted the
-// API keys; the `kind`, `expires_at` and `parent_credential_id` columns stay
-// from them.
 const API_CREDENTIAL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS api_credential (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -795,9 +758,6 @@ CREATE TABLE IF NOT EXISTS merchant_closure (
   closure_json TEXT NOT NULL CHECK (json_valid(closure_json))
 ) STRICT;`;
 
-// Payments that Commerce runs itself (Plan 76 phase 3): the buyer that a
-// payment's order is for, so a provider notification can place the order
-// without the buyer's session.
 const PAYMENT_PROVIDER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS checkout_payment_settlement (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -808,12 +768,6 @@ CREATE TABLE IF NOT EXISTS checkout_payment_settlement (
   PRIMARY KEY (merchant_id, payment_attempt_id)
 ) STRICT;`;
 
-// Square payments that Commerce runs itself (Plan 77 step 8): each
-// merchant's connected Square location with its sealed tokens, the online
-// payment of each payment attempt, and the Terminal checkout of each counter
-// payment attempt. An online payment keeps the buyer's one-time source token
-// until Square answers, so a lost answer is asked for again under the same
-// idempotency key.
 const SQUARE_PAYMENT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS square_connection (
   merchant_id TEXT PRIMARY KEY REFERENCES merchant (merchant_id),
@@ -867,10 +821,6 @@ CREATE TABLE IF NOT EXISTS square_terminal_checkout (
   PRIMARY KEY (merchant_id, payment_attempt_id)
 ) STRICT;`;
 
-// Schema 75 as it was made. Migration 75 must keep creating these tables, and
-// migration 81 then rebuilds them. A migration that used the current text
-// would create the tables of schema 81 first and fail at step 81 on a
-// database older than 75.
 const SQUARE_PAYMENT_SCHEMA_V75 = `
 CREATE TABLE IF NOT EXISTS square_payment_account (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -909,10 +859,6 @@ CREATE TABLE IF NOT EXISTS square_terminal_checkout (
   PRIMARY KEY (merchant_id, payment_attempt_id)
 ) STRICT;`;
 
-// Square Point of Sale app handoffs (Plan 90 Phase 3B): the first answer of
-// the app for a counter payment attempt, and the Square payment that the
-// readback verified. A transaction or payment settles one attempt only.
-// Migration 92 creates this text as it is; a later change needs a new step.
 const SQUARE_POS_HANDOFF_SCHEMA_V92 = `
 CREATE TABLE IF NOT EXISTS square_pos_handoff (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -939,7 +885,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS square_pos_handoff_payment
   ON square_pos_handoff (merchant_id, payment_id)
   WHERE payment_id IS NOT NULL;`;
 
-// Event feed readers and their cursors (Plan 76 phase 4).
 const FEED_CONSUMER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS feed_consumer (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -1527,9 +1472,6 @@ CREATE TABLE offer_price_policy (
 ) STRICT;
 `;
 
-// The command that reserved a refund attempt, as its caller sent it.
-// Commerce replays it to read a pending refund again, so the receipt is the
-// one that the caller's own retry would get (schema 67).
 const REFUND_COMMAND_SCHEMA = `
 CREATE TABLE IF NOT EXISTS refund_command (
   merchant_id TEXT NOT NULL,
@@ -1541,10 +1483,6 @@ CREATE TABLE IF NOT EXISTS refund_command (
 ) STRICT;
 `;
 
-// Money that staff took outside a payment provider (Plan 77 step 2, schema
-// 69; extended with counter cash tendered/change in Plan 90, schema 91): cash,
-// or a bank transfer with its reference. Each row is the tender of one
-// captured payment; a refund of that payment needs no provider.
 const MANUAL_TENDER_SCHEMA_V69 = `
 CREATE TABLE IF NOT EXISTS manual_tender (
   merchant_id TEXT NOT NULL,
@@ -1602,8 +1540,6 @@ CREATE INDEX IF NOT EXISTS manual_cash_refund_order
   ON manual_cash_refund (merchant_id, order_id);
 `;
 
-// A merchant's state of each plugin that it changed (Plan 77 step 3, schema
-// 70). A plugin with no row is active at revision 1.
 const PLUGIN_STATE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS plugin_state (
   merchant_id TEXT NOT NULL,
@@ -1616,13 +1552,6 @@ CREATE TABLE IF NOT EXISTS plugin_state (
 ) STRICT;
 `;
 
-// The merchant plugin tables below serve only the upgrade steps before schema
-// 99, which drops them.
-//
-// Merchant plugins (Plan 77 step 4, schema 71). A version keeps the
-// definition an agent wrote; it never changes. The installation names the
-// version that runs, its settings, and the failures in a row that pause it.
-// The state and revision live in plugin_state, as for built-in plugins.
 const MERCHANT_PLUGIN_SCHEMA = `
 CREATE TABLE IF NOT EXISTS merchant_plugin_version (
   merchant_id TEXT NOT NULL,
@@ -1645,9 +1574,6 @@ CREATE TABLE IF NOT EXISTS merchant_plugin_installation (
 ) STRICT;
 `;
 
-// A merchant plugin function that failed and was skipped (Plan 77 step 4,
-// schema 73), on a checkout or a guarded move (its subject). A system commit
-// after it reports it as a plugin.function_failed event and sets reported_at.
 const PLUGIN_FAILURE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS plugin_failure (
   merchant_id TEXT NOT NULL,
@@ -1673,9 +1599,6 @@ CREATE INDEX IF NOT EXISTS plugin_failure_plugin
   ON plugin_failure (merchant_id, plugin_id, occurred_at);
 `;
 
-// The fields that a merchant plugin adds to products, variants and (schema 78)
-// customers, and their values on one record (schema 73). Only the plugin's
-// own functions read them.
 const PLUGIN_FIELD_SCHEMA = `
 CREATE TABLE IF NOT EXISTS merchant_plugin_field (
   merchant_id TEXT NOT NULL,
@@ -1702,9 +1625,6 @@ CREATE TABLE IF NOT EXISTS merchant_plugin_field_values (
 ) STRICT;
 `;
 
-// The entity plane types that a merchant plugin added (Plan 77 step 4,
-// schema 74). The row stays when the plugin is removed, so the type keeps its
-// owner and no other plugin or staff edit takes it over.
 const PLUGIN_ENTITY_TYPE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS merchant_plugin_entity_type (
   merchant_id TEXT NOT NULL,
@@ -1714,9 +1634,6 @@ CREATE TABLE IF NOT EXISTS merchant_plugin_entity_type (
 ) STRICT;
 `;
 
-// The event handlers and actions of a merchant plugin (Plan 77 step 5,
-// schema 73). A handler keeps the cursor of the last event that it read; a
-// new handler starts after the newest event at its installation.
 const PLUGIN_HANDLER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS merchant_plugin_handler (
   merchant_id TEXT NOT NULL,
@@ -1740,8 +1657,6 @@ CREATE TABLE IF NOT EXISTS merchant_plugin_action (
 ) STRICT;
 `;
 
-// The pickup time that a buyer chose for a checkout (schema 73). A refresh
-// keeps it; a time that a plugin set is not a choice.
 const CHECKOUT_PICKUP_CHOICE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS checkout_pickup_choice (
   merchant_id TEXT NOT NULL,
@@ -1751,8 +1666,6 @@ CREATE TABLE IF NOT EXISTS checkout_pickup_choice (
 ) STRICT;
 `;
 
-// Schema 72 adds the previous secret of a rotation to existing databases;
-// the baseline creates the columns in WEBHOOK_SCHEMA.
 const WEBHOOK_SECRET_ROTATION_SCHEMA = `
 ALTER TABLE webhook_subscription ADD COLUMN previous_secret TEXT;
 ALTER TABLE webhook_subscription ADD COLUMN previous_secret_expires_at TEXT;
@@ -1760,16 +1673,6 @@ ALTER TABLE webhook_subscription ADD COLUMN previous_secret_expires_at TEXT;
 
 type SchemaVersionRow = Readonly<{ version: number | null }>;
 
-/**
- * Creates the current schema on a new merchant database, upgrades a database
- * at schema 66 or later to the current one, and accepts a database that
- * already holds the current schema.
- *
- * Schema 66 is the baseline: every production merchant held it when the
- * earlier upgrade steps were removed (Plan 76 phase 5,
- * docs/evidence/plan-76-phase-5/schema-baseline.json). Each later version adds
- * one step from there. Any other stored version is refused.
- */
 export function initializeCommerceSchema(
   database: CommerceDatabase,
   appliedAt: string,
@@ -1784,10 +1687,6 @@ export function initializeCommerceSchema(
       applySchemaBaseline.bind(undefined, database, appliedAt),
     );
   } else if (row.version >= 66 && row.version < SCHEMA_VERSION) {
-    // Foreign keys stay on. A SQLite Durable Object ignores
-    // `PRAGMA foreign_keys = OFF`, so each step must hold with them on, and
-    // the Node suite runs the steps as a merchant object does. Rehearse a new
-    // step with scripts/schema-upgrade-rehearsal.ts.
     const from = row.version;
     database.transaction(() => {
       if (from < 67) applySchemaV67(database, appliedAt);
@@ -1890,15 +1789,6 @@ function applySchemaV87(database: CommerceDatabase, appliedAt: string): void {
     .run(87, appliedAt);
 }
 
-// Schema 91 (Plan 90 Phase 1): cash-enabled counters can open a point_of_sale
-// checkout with terminal_assignment_revision IS NULL, and manual_tender records
-// cash_received_minor / change_due_minor for counter cash sales. Frozen DDL.
-//
-// checkout_payment_attempt references buyer_checkout ON DELETE RESTRICT. The
-// RENAME below would move that reference to buyer_checkout_v90, and its DROP
-// would then fail for every checkout with a payment attempt, because foreign
-// keys stay on in a Durable Object. So the payment attempts move first to a
-// copy without constraints, and their own rebuild below reads that copy.
 const SCHEMA_V91_MIGRATION = `
 CREATE TABLE checkout_payment_attempt_v90 AS
   SELECT * FROM checkout_payment_attempt ORDER BY rowid;
@@ -2120,10 +2010,6 @@ CREATE INDEX checkout_payment_attempt_state
   ON checkout_payment_attempt (merchant_id, lifecycle_state);
 `;
 
-// Schema 94 (Plan 98 Slice 2): KOMOJU accounts and payments, and the
-// provider `komoju_online` in the payment attempt's CHECK. No table refers to
-// checkout_payment_attempt, so its rows move to a copy without constraints,
-// and the table is made again with the DDL of a new database. Frozen DDL.
 const KOMOJU_SCHEMA_V94 = `
 CREATE TABLE IF NOT EXISTS komoju_payment_account (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -2185,9 +2071,6 @@ function applySchemaV94(database: CommerceDatabase, appliedAt: string): void {
     .run(94, appliedAt);
 }
 
-// Schema 95 (Plan 98) only adds the sites that may embed a storefront's
-// payment frame, and whether a webhook secret still waits to be shown (the
-// baseline has it in WEBHOOK_SCHEMA), so no row moves. Frozen DDL.
 const SITE_ORIGIN_SCHEMA_V95 = `
 CREATE TABLE IF NOT EXISTS storefront_site_origin (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -2210,8 +2093,6 @@ function applySchemaV95(database: CommerceDatabase, appliedAt: string): void {
     .run(95, appliedAt);
 }
 
-// Schema 96 (Plan 104) only adds the order-ahead policy of a storefront, so
-// no row moves. Frozen DDL.
 const PICKUP_AHEAD_SCHEMA_V96 = `
 CREATE TABLE IF NOT EXISTS storefront_pickup_ahead (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -2229,10 +2110,6 @@ function applySchemaV96(database: CommerceDatabase, appliedAt: string): void {
     .run(96, appliedAt);
 }
 
-// Schema 97 (Plan 106) only adds the sell-out records of the food service
-// plugin (src/plugins/food-service/schema.ts): the periods of the "sold out
-// today" marks and the customers who asked for a product off sale. No row
-// moves. Frozen DDL.
 const SELL_OUT_SCHEMA_V97 = `
 CREATE TABLE sold_out_mark_period (
   merchant_id TEXT NOT NULL,
@@ -2262,9 +2139,6 @@ function applySchemaV97(database: CommerceDatabase, appliedAt: string): void {
     .run(97, appliedAt);
 }
 
-// Schema 98 (Plan 102) only adds the opening hours of a shop, which the food
-// service plugin keeps (src/plugins/food-service/schema.ts), so no row moves.
-// Frozen DDL.
 const SHOP_HOURS_SCHEMA_V98 = `
 CREATE TABLE food_service_shop_hours (
   merchant_id TEXT NOT NULL PRIMARY KEY,
@@ -2281,11 +2155,6 @@ function applySchemaV98(database: CommerceDatabase, appliedAt: string): void {
     .run(98, appliedAt);
 }
 
-// Schema 99 (Refactor 19 step 6) drops the merchant plugins that agents wrote
-// at run time: their versions, installations, function failures, fields,
-// entity type owners, handlers and actions. The entity types that they added
-// stay in the entity plane with their records. A plugin state row of a plugin
-// that is not built in goes too. Frozen DDL.
 const MERCHANT_PLUGIN_REMOVAL_V99 = `
 DROP TABLE merchant_plugin_installation;
 DROP TABLE merchant_plugin_version;
@@ -2310,10 +2179,6 @@ function applySchemaV99(database: CommerceDatabase, appliedAt: string): void {
     .run(99, appliedAt);
 }
 
-// Schema 100 (Refactor 19 step 7) drops the draft orders and the B2B
-// companies with their members and invoices, and the plugin state rows of
-// both plugins. A manual tender of a draft that staff marked as paid stays
-// with its payment. Frozen DDL.
 const DRAFT_ORDER_AND_COMPANY_REMOVAL_V100 = `
 DROP TABLE draft_order;
 DROP INDEX IF EXISTS company_invoice_due;
@@ -2329,10 +2194,6 @@ function applySchemaV100(database: CommerceDatabase, appliedAt: string): void {
     .run(100, appliedAt);
 }
 
-// Schema 101 (Refactor 19 step 8) removes the API for outside operators: the
-// API keys with the index of the keys that an app issued, the sites that a
-// storefront listed for the payment frame, and every webhook subscription
-// but Pantry's own, with its deliveries. App installations stay. Frozen DDL.
 const OUTSIDE_OPERATOR_API_REMOVAL_V101 = `
 DELETE FROM api_credential WHERE kind = 'api_key';
 DROP INDEX IF EXISTS api_credential_children;
@@ -2347,11 +2208,6 @@ function applySchemaV101(database: CommerceDatabase, appliedAt: string): void {
     .run(101, appliedAt);
 }
 
-// Schema 102 (Refactor 19, step 9): Stripe is no longer a payment provider of
-// a shop. Its account and PaymentIntent tables go, with the Stripe payouts
-// that a read kept. The CHECK lists of `bank_payout` and of the payment
-// attempt tables still name Stripe: a rebuild of those tables for a CHECK
-// list is not worth it. Frozen DDL.
 const STRIPE_REMOVAL_V102 = `
 DELETE FROM bank_payout WHERE provider = 'stripe';
 DROP TABLE stripe_payment_intent;
@@ -2364,11 +2220,6 @@ function applySchemaV102(database: CommerceDatabase, appliedAt: string): void {
     .run(102, appliedAt);
 }
 
-// Schema 103 (Refactor 19 step 4) indexes each live event by the records
-// that its delivery observed, so that the history of one record is one
-// indexed read (`readResourceEvents` in src/event-feed.ts). A row goes with
-// its delivery when the archive moves it. The step indexes the live events
-// that exist with the rows that a new event gets. Frozen DDL.
 const EVENT_RESOURCE_SCHEMA_V103 = `
 CREATE TABLE IF NOT EXISTS event_resource (
   merchant_id TEXT NOT NULL,
@@ -2391,12 +2242,6 @@ function applySchemaV103(database: CommerceDatabase, appliedAt: string): void {
     .run(103, appliedAt);
 }
 
-// Schema 104 (Plan 110 phase 2) indexes each payment by its capture time,
-// so that the day close reads the payments of one day and not every payment
-// of the merchant, and adds the closed shop days, which the food service
-// plugin keeps (src/plugins/food-service/schema.ts). No row moves. A payment
-// with no capture time (pending, failed, or refunded before the refund kept
-// it) is indexed under NULL. Frozen DDL.
 const PAYMENT_CAPTURE_INDEX_V104 = `
 CREATE INDEX IF NOT EXISTS payment_captured_at
   ON payment (merchant_id, json_extract(payment_snapshot_json, '$.lifecycle.capturedAt'));`;
@@ -2440,14 +2285,6 @@ function applySchemaV104(database: CommerceDatabase, appliedAt: string): void {
     .run(104, appliedAt);
 }
 
-// Schema 105 (Plan 110 phase 2) gives each payment dispute the time that it
-// opened (its first observation) and the time that it was won or lost, so
-// that the day close reads the disputes of one day by an index. No table
-// refers to payment_dispute, so its rows move to a copy without constraints,
-// and the table is made again with the new columns. The backfill reads
-// `dispute_json`: `observedAt`, else `resolvedAt` for the opening (the JSON
-// keeps only the newest state), and `resolvedAt` of a won or lost dispute.
-// Each time is UTC with milliseconds, as the writer stores it. Frozen DDL.
 const PAYMENT_DISPUTE_TIMES_V105 = `
 CREATE TABLE payment_dispute_v104 AS
   SELECT * FROM payment_dispute ORDER BY rowid;
@@ -2507,13 +2344,6 @@ function applySchemaV105(database: CommerceDatabase, appliedAt: string): void {
     .run(105, appliedAt);
 }
 
-// Schema 106 (Plan 110 phase 3) keeps the sums of the entries of each kept
-// payout: for each entry type of the provider, the count, the gross, the fee
-// and the net, in the minor unit of the payout. `bank_payout.sales_read` now
-// says that every entry of the payout is read. A payout that an earlier
-// schema read has only its sales window, so the data step marks each payout
-// as not read, and the next reads read its entries once (at most 32 payouts
-// in one read). Frozen DDL.
 const BANK_PAYOUT_ENTRY_SCHEMA_V106 = `
 CREATE TABLE bank_payout_entry_type (
   merchant_id TEXT NOT NULL,
@@ -2541,8 +2371,6 @@ function applySchemaV106(database: CommerceDatabase, appliedAt: string): void {
     .run(106, appliedAt);
 }
 
-// Schema 107 (Plan 190) only adds the delivery schedule of a storefront, so
-// no row moves. Frozen DDL.
 const DELIVERY_SCHEDULE_SCHEMA_V107 = `
 CREATE TABLE IF NOT EXISTS storefront_delivery_schedule (
   merchant_id TEXT NOT NULL REFERENCES merchant (merchant_id),
@@ -2560,8 +2388,6 @@ function applySchemaV107(database: CommerceDatabase, appliedAt: string): void {
     .run(107, appliedAt);
 }
 
-// Schema 108 (Plan 170 phase 4) only adds the location of a shop, which a
-// merchant has one of, so no row moves. Frozen DDL.
 const SHOP_LOCATION_SCHEMA_V108 = `
 CREATE TABLE IF NOT EXISTS shop_location (
   merchant_id TEXT NOT NULL PRIMARY KEY REFERENCES merchant (merchant_id),
@@ -2577,8 +2403,6 @@ function applySchemaV108(database: CommerceDatabase, appliedAt: string): void {
     .run(108, appliedAt);
 }
 
-// Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no
-// existing row moves.
 function applySchemaV93(database: CommerceDatabase, appliedAt: string): void {
   database.exec(REFUND_APPROVAL_ONLY_V93);
   database
@@ -2708,10 +2532,6 @@ function applySchemaV75(database: CommerceDatabase, appliedAt: string): void {
     .run(75, appliedAt);
 }
 
-// One merchant revision can hold several entity plane changes (Plan 77 step
-// 4). The table is rebuilt without its rule of one change for each revision;
-// it has no child table, so dropping the old one deletes nothing else. A
-// database that has no entity plane table yet gets the new one later.
 function applySchemaV76(database: CommerceDatabase, appliedAt: string): void {
   const existing = database
     .prepare(
@@ -2735,8 +2555,6 @@ DROP TABLE entity_plane_change_v75;`);
     .run(76, appliedAt);
 }
 
-// Schema 77: the B2B companies plugin's tables (Plan 76 phase 8 slice 2).
-// Schema 100 drops them. Frozen DDL.
 const COMPANY_SCHEMA_V77 = `
 CREATE TABLE IF NOT EXISTS company (
   merchant_id TEXT NOT NULL,
@@ -2778,8 +2596,6 @@ function applySchemaV77(database: CommerceDatabase, appliedAt: string): void {
     .run(77, appliedAt);
 }
 
-// Schema 78: plugin fields on customers. SQLite cannot change a CHECK, so
-// both field tables are rebuilt with their rows; nothing refers to them.
 function applySchemaV78(database: CommerceDatabase, appliedAt: string): void {
   database.exec(`ALTER TABLE merchant_plugin_field RENAME TO merchant_plugin_field_v77;
 ALTER TABLE merchant_plugin_field_values RENAME TO merchant_plugin_field_values_v77;
@@ -2805,14 +2621,6 @@ DROP TABLE merchant_plugin_field_values_v77;`);
     .run(78, appliedAt);
 }
 
-// Schema 79: settings of built-in plugins (Plan 77 step 3). The plugin state
-// table is rebuilt with its rows, so that it matches a new database.
-// Plan 80 step 2: the merchant's owner is an external reference of the
-// operator that provisions it, not a Pantry organisation.
-// Plan 80 step 4: one Square connection holds a merchant's tokens, and a
-// location only names the account it belongs to. Locations linked with
-// their own token before are dropped; Platform links them again from the
-// connection after it hands its tokens over.
 function applySchemaV81(database: CommerceDatabase, appliedAt: string): void {
   database.exec(`DROP INDEX IF EXISTS square_payment_account_by_location;
 DROP TABLE square_payment_account;

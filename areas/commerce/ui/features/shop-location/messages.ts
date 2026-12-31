@@ -4,7 +4,6 @@ import {
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The text of the shop location, in English and Japanese. */
 export const LOCATION_MESSAGES = defineMessages({
   en: {
     title: "Shop location",

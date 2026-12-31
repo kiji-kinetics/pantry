@@ -40,30 +40,8 @@ import {
   readScreenPairingState,
 } from "../../data/screen-pairing";
 
-/**
- * The routes of a shop screen (Plan 40B phase 1), with no Portal session:
- *
- *   POST /v1/screens/pairings              a new code for a screen to show
- *   GET  /v1/screens/pairings/:pairingId   the screen's token, one time, once a
- *                                          member paired it (Bearer: the secret)
- *   GET  /v1/screens/feed                  the board release and the live
- *                                          menu facts (Bearer: the token)
- *   GET  /v1/screens/pickup                the order codes of a pickup board
- *                                          (Bearer: the token)
- *   GET  /v1/screens/socket                the signal socket (the token is
- *                                          the second subprotocol)
- *
- * The feed reads the shop's published menu as the order page reads it, so
- * that a board and the order page agree on availability and prices.
- */
-
 const PAIRING_MS = 10 * 60_000;
-/** Open pairings across every shop; a burst beyond it waits for expiry. */
 const OPEN_PAIRING_LIMIT = 5_000;
-/**
- * Open pairings from one address, so that one client cannot hold the codes
- * of every shop. A shop network that pairs many TVs at once stays below it.
- */
 const ADDRESS_PAIRING_LIMIT = 50;
 
 export async function handleMenuScreenRequest(
@@ -101,12 +79,6 @@ export async function handleMenuScreenRequest(
   return controlError("not_found", 404);
 }
 
-/**
- * A board's image for a TV (Plan 40B, the image element). A TV loads it as
- * an <img> with no session, so the image is public only while the newest
- * release of a board of that Organisation names it; any other image of the
- * library, or a draft's image, answers 404.
- */
 async function readScreenMedia(
   env: Env,
   organisationIdRaw: string,
@@ -140,7 +112,6 @@ async function readScreenMedia(
     status: 200,
     headers: {
       "content-type": content.contentType,
-      // A short cache: an image that a new release drops stops in minutes.
       "cache-control": "public, max-age=300",
       ...(content.etag === null ? {} : { etag: content.etag }),
       "x-content-type-options": "nosniff",
@@ -161,7 +132,6 @@ async function startPairing(request: Request, env: Env): Promise<Response> {
   const secret = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const secretHash = await sha256Hex(secret);
   const expiresAt = now + PAIRING_MS;
-  // A code that another screen shows now is taken; try a few others.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const pairingId = `pairing_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
     const code = pairingCode();
@@ -181,12 +151,6 @@ async function startPairing(request: Request, env: Env): Promise<Response> {
   return controlError("menu_screen_pairing_busy", 429);
 }
 
-/**
- * The hash of the address that asks for a code. Cloudflare sets
- * CF-Connecting-IP and replaces a value that the client sends. One client
- * often holds a whole IPv6 /64, so the prefix counts as one address. Only
- * the hash is stored, and it goes with its row when the code expires.
- */
 async function pairingClientKey(request: Request): Promise<string> {
   const address = (request.headers.get("CF-Connecting-IP") ?? "").trim();
   const client = address.includes(".")
@@ -236,7 +200,6 @@ async function readPairing(
     };
     return controlJson(waiting);
   }
-  // The screen takes its token one time; the row and the token go with it.
   if (!(await deleteCollectedScreenPairing(env.DB, pairingId)))
     return controlError("menu_screen_pairing_expired", 404);
   const paired: MenuScreenPairingState = {
@@ -252,7 +215,6 @@ type ScreenFeedCommand = Readonly<{
   secret: string;
 }>;
 
-/** The paired screen of the bearer token, as the Organisation Actor reads it. */
 async function readPairedScreen(
   request: Request,
   env: Env,
@@ -306,11 +268,6 @@ async function readFeed(request: Request, env: Env): Promise<Response> {
   return controlJson(feed);
 }
 
-/**
- * The codes of the shop's open pickups. A board that shows no codes never
- * reads them, so a menu screen costs Commerce nothing more. The codes name
- * no buyer, so any paired screen of the shop may show them.
- */
 async function readPickup(request: Request, env: Env): Promise<Response> {
   const screen = await readPairedScreen(request, env);
   if (screen instanceof Response) return screen;
@@ -380,11 +337,6 @@ async function openSocket(request: Request, env: Env): Promise<Response> {
   }
 }
 
-/**
- * The shop's merchant and a storefront client. `no_merchant` when the
- * Organisation has no Commerce merchant, or this Worker has no Commerce; null
- * when the read fails.
- */
 export async function resolveCafeBuyer(
   env: Env,
   organisationId: OrganisationId,
@@ -419,12 +371,6 @@ export async function resolveCafeBuyer(
   }
 }
 
-/**
- * The shop's published café menu as a guest of its order page sees it:
- * Commerce's storefront snapshot, which can lag a sale by a few seconds.
- * Null when the shop has no Commerce merchant or Commerce does not
- * answer; the screen then keeps its saved facts as not verified.
- */
 export async function readMenuScreenFacts(
   env: Env,
   organisationId: OrganisationId,
@@ -432,7 +378,6 @@ export async function readMenuScreenFacts(
   return (await readPublishedCafeMenu(env, organisationId))?.facts ?? null;
 }
 
-/** One entry of the published café menu, with the names that a buyer sees. */
 type PublishedMenuEntryName = Readonly<{
   menuEntryId: string;
   name: string;
@@ -440,11 +385,6 @@ type PublishedMenuEntryName = Readonly<{
   sectionName: string;
 }>;
 
-/**
- * The published café menu as a guest sees it: the screen facts, and each
- * entry's name and section (Plan 40B phase 5), so that an agent can name an
- * item that the Portal's menu draft does not hold. Null as for the facts.
- */
 export async function readPublishedCafeMenu(
   env: Env,
   organisationId: OrganisationId,
@@ -456,8 +396,6 @@ export async function readPublishedCafeMenu(
     const shop = await resolveCafeBuyer(env, organisationId);
     if (shop === null || shop === "no_merchant") return null;
     const { merchantId, buyer } = shop;
-    // The QR code opens the shop's order page; the shop name read runs
-    // beside the guest session, and a failed read keeps the hosted page.
     const admin = createCommerceClient(env, undefined, {
       kind: "organisation",
       organisationId: String(organisationId),
@@ -487,7 +425,6 @@ export async function readPublishedCafeMenu(
         listing.title,
       ]),
     );
-    // A board shows the product's first photo, as the shop page does.
     const photos = new Map(
       catalog.value.listings.flatMap((listing) => {
         const photo = listing.media.find((item) => item.kind === "image");
@@ -516,9 +453,6 @@ export async function readPublishedCafeMenu(
           amountMinor: entry.price.amountMinor,
           currency: entry.price.currency,
         },
-        // A compare-at price at or below the price is no deal to show. The
-        // key goes only with a deal, so that a player from before phase 4,
-        // which reads exact keys, still reads every other entry.
         ...(entry.compareAtPrice !== null &&
         entry.compareAtPrice.amountMinor > entry.price.amountMinor
           ? {
@@ -529,7 +463,6 @@ export async function readPublishedCafeMenu(
             }
           : {}),
         availability: entry.availability,
-        // The key goes only with a photo, as with the deal above.
         ...(photos.has(entry.variantId)
           ? { image: photos.get(entry.variantId) }
           : {}),
@@ -549,7 +482,6 @@ export async function readPublishedCafeMenu(
 function pairingCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   let code = "";
-  // 32 letters: each byte keeps its low five bits, so no letter is likelier.
   for (const byte of bytes)
     code += MENU_SCREEN_CODE_ALPHABET[byte % MENU_SCREEN_CODE_ALPHABET.length];
   return code;

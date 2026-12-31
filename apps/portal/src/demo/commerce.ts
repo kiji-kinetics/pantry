@@ -34,8 +34,6 @@ import { salesBetween, salesTimeline } from "./sales";
 import { DEMO_BAKER, DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
 import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
-/* Orders, payments, payouts and the commerce graph of the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: { order: (code: string) => `Order ${code}` },
@@ -43,7 +41,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The order reads give the 200 newest orders, as the engine does. */
 const ORDER_LIMIT = 200;
 const YEN = "JPY";
 
@@ -91,7 +88,6 @@ function paymentLines(sale: Sale): PaymentStep["lines"] {
   }));
 }
 
-/** One online payment in 24 is declined, and the buyer pays a minute later. */
 function paymentSteps(sale: Sale, index: number): readonly PaymentStep[] {
   if (sale.method === "cash") return [];
   const base = {
@@ -140,7 +136,6 @@ function paymentsDay(request: DemoRequest): PaymentsDay {
   };
 }
 
-/** What the card sales of a day pay out, after the provider's fee. */
 function cardTakings(dayStart: number): number {
   const total = salesBetween(dayStart, dayStart + DAY, [])
     .filter((sale) => sale.method !== "cash")
@@ -148,7 +143,6 @@ function cardTakings(dayStart: number): number {
   return Math.round(total * 0.964);
 }
 
-/** The discounts of the demo: a seasonal code, an offer and an old code. */
 function demoDiscounts(now: number): readonly ShopDiscount[] {
   const DAY = 86_400_000;
   const discount = {
@@ -200,7 +194,6 @@ function demoDiscounts(now: number): readonly ShopDiscount[] {
 function bankPayouts(query: URLSearchParams): BankPayoutsWindow {
   const today = startOfLocalDay(Date.now());
   const payouts: BankPayoutsWindow["payouts"][number][] = [];
-  // Each day's sales arrive three days later at Square.
   for (let back = 45; back >= 1; back -= 1) {
     const day = startOfLocalDay(today - back * DAY + 12 * HOUR);
     const arrival = startOfLocalDay(day + 3 * DAY + 12 * HOUR);
@@ -260,7 +253,6 @@ function entity(
   };
 }
 
-/** The gift of an order as the engine's order record has it (Plan 190). */
 function giftAttributes(gift: OrderGiftView | undefined): readonly Attribute[] {
   if (gift === undefined) return [];
   const text = (attributeId: string, value: string | null | undefined) =>
@@ -428,7 +420,6 @@ function orderPayments(shop: DemoShop, orderId: string): object | null {
       };
 }
 
-/** What goes into the box of one order; a gift has no price (Plan 190). */
 function orderPackingSlip(
   shop: DemoShop,
   orderId: string,
@@ -464,7 +455,6 @@ function orderPackingSlip(
             subtotal: yen(sale.amountMinor),
             discount: yen(0),
             shipping: yen(0),
-            // The prices of the demo include 8% tax.
             tax: yen(Math.floor((sale.amountMinor * 8) / 108)),
             total: yen(sale.amountMinor),
             taxIncluded: true,
@@ -474,7 +464,6 @@ function orderPackingSlip(
   };
 }
 
-/** What happened to one record: its changes, newest first. */
 function activity(body: unknown): object {
   const resource = isRecord(body) ? body.resource : null;
   if (!isRecord(resource)) return { events: [], unsupportedSources: [] };
@@ -534,7 +523,6 @@ function activity(body: unknown): object {
 export const commerceArea: DemoArea = (request) => {
   const { path, query, shop } = request;
   if (path === "/commerce/graph") return ok(graph(request));
-  // The page sends the record of the activity in the body of a POST.
   if (path === "/commerce/graph/activity") return ok(activity(request.body));
   if (!isRead(request)) return null;
   switch (path) {
@@ -580,7 +568,6 @@ export const commerceArea: DemoArea = (request) => {
         shopLocation: {
           revision: 1,
           location: {
-            // No town has this name: the address is an example.
             address: localText(
               "Demo Pâtisserie\n1-2-3 Mihon-cho, Reino City\nMihon Building 1F",
               "例野市見本町1-2-3\n見本ビル 1階",

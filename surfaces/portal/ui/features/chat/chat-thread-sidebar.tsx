@@ -60,7 +60,6 @@ export const chatThreadSidebar = {
     void this.selectThread(id, true);
   },
 
-  /** The read starts when the pointer rests on a row, before the click. */
   previewThread(this: ChatPage, id: ConversationId): void {
     this.endThreadPreviewWait();
     if (
@@ -95,7 +94,6 @@ export const chatThreadSidebar = {
     this.threadPreview = preview;
   },
 
-  /** Null when the click must read: an old answer, or a chat with open work. */
   takeThreadPreview(
     this: ChatPage,
     id: ConversationId | null,
@@ -118,7 +116,6 @@ export const chatThreadSidebar = {
     id: ConversationId | null,
     pushHistory: boolean,
   ): Promise<void> {
-    // A second click on the row that is opening must not restart its read.
     if (id !== null && id === this.state.openingConversationId) return;
     this.setState({ selectedProject: null, openingConversationId: null });
     const navigationVersion = ++this.navigationVersion;
@@ -128,7 +125,6 @@ export const chatThreadSidebar = {
       return;
     }
     this.setState({ openingConversationId: id, error: null });
-    // The chat view changes at the click. The read can wait for a cold Actor.
     if (id !== null) this.closeHistory();
     const scrollTop = this.transcript.current?.scrollPosition();
     if (this.conversationId !== null && scrollTop !== undefined)
@@ -146,8 +142,6 @@ export const chatThreadSidebar = {
       this.stopStream();
       this.cancelDraftSave();
       this.cancelDirectorySearch();
-      // A draft that could not be saved must not hold the person in this chat.
-      // Its text waits here and returns when they open this chat again.
       if (this.draftDirty && this.conversationId !== null)
         this.threadDrafts.set(this.conversationId, this.state.draft);
       const keptDraft = id === null ? undefined : this.threadDrafts.get(id);
@@ -192,12 +186,10 @@ export const chatThreadSidebar = {
     this.setState({ history: "open" });
   },
 
-  /** The drawer keeps its list while it fades out (`syncDialog`). */
   closeHistory(this: ChatPage): void {
     if (this.state.history === "open") this.setState({ history: "closing" });
   },
 
-  /** The drawer has closed, so its list can go. */
   finishHistoryClose(this: ChatPage): void {
     if (this.mounted && this.state.history === "closing")
       this.setState({ history: "closed" });
@@ -226,7 +218,6 @@ export const chatThreadSidebar = {
       ?.focus({ preventScroll: true });
   },
 
-  // Fullscreen chat opens with the thread list showing.
   expandThreads(this: ChatPage): void {
     this.setState({ threadsExpanded: true });
   },

@@ -329,7 +329,6 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
 import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 
-/** The Portal pages that keep a signal socket in this Actor. */
 const SIGNAL_SOCKETS = [
   CHAT_SIGNAL_SOCKETS,
   ORDER_QUEUE_SOCKETS,
@@ -366,21 +365,10 @@ export class OrganisationDO
     OrganisationChatSignalRpc,
     OrganisationScreenRelevanceRpc
 {
-  // Commerce (`actors/organisation/organisation-commerce.ts`): the actions,
-  // the cues, the counter stock, the Code Mode leases and the workspace
-  // executor allocation.
-
-  protected readonly commerce = new OrganisationCommerce(
-    this.moduleHost,
-    // Plan 24 S1: a fall of the counter stock can open a bake proposal.
-    {
-      afterStockPositions: (scope, positions) =>
-        this.afterCommerceStockPositions(scope, positions),
-    },
-  );
-
-  // Activation (`actors/organisation/activation.ts`): the onboarding
-  // activation and its acceptance fault.
+  protected readonly commerce = new OrganisationCommerce(this.moduleHost, {
+    afterStockPositions: (scope, positions) =>
+      this.afterCommerceStockPositions(scope, positions),
+  });
 
   protected readonly activation = new OrganisationActivation(this.moduleHost, {
     ensureOrganisation: (input) => this.ensureOrganisation(input),
@@ -641,11 +629,6 @@ export class OrganisationDO
     return this.commerce.reconcileCodeModeBudget(...input);
   }
 
-  // The policy of the Organisation (`actors/organisation/organisation-policy.ts`):
-  // the policy activation, the TypeSafe connection and the Case context
-  // discovery configuration. The Inbox gives the source of a collection, and
-  // the integrations area gives the Jev parts.
-
   #policyHost(): OrganisationPolicyHost {
     return {
       env: this.env,
@@ -752,9 +735,6 @@ export class OrganisationDO
   > {
     return activateOrganisationPolicy(this.#policyHost(), input);
   }
-
-  // The Case context collection of the Inbox
-  // (`actors/organisation/case-context-collection-commands.ts`).
 
   #collectionHost(): OrganisationCollectionHost {
     return {
@@ -894,8 +874,6 @@ export class OrganisationDO
     );
   }
 
-  // The Jev settings of the integrations area (`jev-features/`).
-
   #jevHost(): OrganisationJevHost {
     return {
       env: this.env,
@@ -946,7 +924,6 @@ export class OrganisationDO
     );
   }
 
-  /** State counts of this Actor's machines, for the census (Refactor 15, S5). */
   machineCensus(): Promise<readonly MachineCensus[]> {
     return actorMachineCensus(this.ctx.storage, ACTOR_MACHINES);
   }
@@ -1009,17 +986,10 @@ export class OrganisationDO
     (await this.#socketHandler(socket))?.closed(socket);
   }
 
-  /**
-   * Sends a chat signal after a committed write. A lost signal costs a later
-   * read, so the signal never fails its writer. The recipient query reads the
-   * regional database that this Actor's activation pins; a signal changes
-   * nothing, so it needs no admission.
-   */
   async signalChat(
     input: Readonly<{
       organisationId: OrganisationId;
       target: ChatSignalTarget;
-      /** Absent from a caller of an earlier build: the chat changed. */
       kind?: ChatSignal["kind"];
     }>,
   ): Promise<void> {
@@ -1041,7 +1011,6 @@ export class OrganisationDO
     );
   }
 
-  /** What handles an accepted socket's events: its chat page or its room. */
   async #socketHandler(
     socket: WebSocket,
   ): Promise<Pick<CollaborationSocketRoom, "receive" | "closed"> | null> {
@@ -1051,10 +1020,6 @@ export class OrganisationDO
     return this.#socketRoom(socket);
   }
 
-  /**
-   * The shared document rooms. Each area gives its routes and its socket
-   * rooms. This class sets the order in which the dispatch tries the routes.
-   */
   #collaborationRooms(): Readonly<{
     routes: readonly CollaborationRoomRoute[];
     sockets: CollaborationSocketRooms;
@@ -1097,7 +1062,6 @@ export class OrganisationDO
     };
   }
 
-  /** The room of an accepted socket, built again after a wake. */
   async #socketRoom(
     socket: WebSocket,
   ): Promise<CollaborationSocketRoom | null> {
@@ -1114,12 +1078,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Runs the chat sweep and each room's sweep once, then sets the next sweep
-   * while a socket stays open. A sweep that fails leaves the others, and the
-   * next sweep, to run. A room that cannot be built now closes its sockets,
-   * so that their clients open them again instead of staying unswept.
-   */
   async #sweepSockets(scope: OrganisationExecutionScope): Promise<void> {
     for (const signals of SIGNAL_SOCKETS)
       await sweepSafely("signals", () =>
@@ -1206,7 +1164,6 @@ export class OrganisationDO
           );
         await this.rearm();
       } catch (error) {
-        // A socket without its sweep would never be checked again.
         closeAcceptedSocket(response, "Socket sweep unavailable");
         throw error;
       }
@@ -1449,17 +1406,11 @@ export class OrganisationDO
     });
   }
 
-  /**
-   * Plan 111: a change for the open pages of a presence room. No admission
-   * here: with no page open this reads nothing, and the room checks the
-   * placement and each socket's access before it sends.
-   */
   async #pageChange(send: () => Promise<void>) {
     await this.trackExecution(send);
     return { ok: true as const, value: null };
   }
 
-  /** Plan 111: the books changed in `month`; each open Books page reads it. */
   booksChanged(
     input: Readonly<{ organisationId: OrganisationId; month: string | null }>,
   ) {
@@ -1468,27 +1419,16 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * A value that the Costs page shows was saved outside the sheet: the lot
-   * cost of a confirmed bill, a recipe revision or a price. Each open Costs
-   * page reads its costs again.
-   */
   costsSheetChanged(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.#pageChange(() =>
       this.#costsSheets.changed(input.organisationId),
     );
   }
 
-  /** Plan 111: new revisions of recipes; each open Recipes page offers them. */
   recipeSheetChanged(input: RecipeSheetChange) {
     return this.#pageChange(() => this.#pageRooms.recipesChanged(input));
   }
 
-  /**
-   * Plan 110: starts the one-time read of a receipt photo of the books and
-   * answers at once. The read runs as tracked work of the actor; when it
-   * fails, or the actor stops, the row waits for a person as it was.
-   */
   async startBooksReceiptRead(input: BooksReceiptReadInput) {
     void this.command(input.organisationId, (scope) =>
       readBooksReceipt(
@@ -1513,7 +1453,6 @@ export class OrganisationDO
     );
   }
 
-  /** A change of the shared costs sheet by an operation, or its undo. */
   async changeCostsSheetDraft(
     input: CostsSheetChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -1528,7 +1467,6 @@ export class OrganisationDO
     );
   }
 
-  /** KIT-04: the Google Sheet that a person linked to Costs & margins. */
   async readCostsGoogleSheetLink(
     input: Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -1538,7 +1476,6 @@ export class OrganisationDO
     }));
   }
 
-  /** KIT-04: replaces the linked Google Sheet, or removes it with null. */
   async writeCostsGoogleSheetLink(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1551,7 +1488,6 @@ export class OrganisationDO
     });
   }
 
-  /** Plan 40D: an agent's read of an Inbox reply's shared draft. */
   async readMailReplyDraft(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1570,7 +1506,6 @@ export class OrganisationDO
     );
   }
 
-  /** The draft's text for a reviewed save, read by the reply route. */
   async mailReplyDraftForSave(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1600,7 +1535,6 @@ export class OrganisationDO
     );
   }
 
-  /** Whether a send of `version` sends what the shared draft shows. */
   async mailReplyDraftApproval(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1634,8 +1568,6 @@ export class OrganisationDO
     );
   }
 
-  /** Plan 40D: a location plan's draft quantities, for an agent read. */
-  /** A person applied a workflow revision. Open draft pages read it again. */
   bakeryWorkflowApplied(workflowId: string): void {
     this.#workflowDrafts.revisionApplied(workflowId);
   }
@@ -1646,7 +1578,6 @@ export class OrganisationDO
     return this.#workflowDrafts.snapshot(input.workflowId);
   }
 
-  /** Plan 84: an approved proposal reaches the shared draft and its open pages. */
   async bakeryWorkflowMergeProposal(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1675,7 +1606,6 @@ export class OrganisationDO
     );
   }
 
-  /** A change of a location's plan by an operation, or its undo (FND-12). */
   async changeProductionPlan(
     input: ProductionPlanChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -1684,7 +1614,6 @@ export class OrganisationDO
     );
   }
 
-  /** Plan 40D: removes settled requests from a location's shared plan. */
   async clearProductionPlanLines(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1705,7 +1634,6 @@ export class OrganisationDO
     );
   }
 
-  /** Deletes the draft's text after the reply was sent, rejected or closed. */
   async closeMailReplyDraft(
     input: Readonly<{ organisationId: OrganisationId; proposalId: string }>,
   ) {
@@ -1864,7 +1792,6 @@ export class OrganisationDO
     );
   }
 
-  /** The daily pass of the Organisation deletes its old relevance records. */
   async deleteOldScreenRelevanceRecords(
     input: Readonly<{ organisationId: OrganisationId; now: number }>,
   ) {
@@ -1892,11 +1819,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Every Memory with its labels, for the authorized reader to filter. The
-   * caller decides what a viewer or a turn may see; nothing here is released
-   * to either without that check.
-   */
   async readMemories(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(
       input.organisationId,
@@ -1904,7 +1826,6 @@ export class OrganisationDO
     );
   }
 
-  /** One Memory with its labels, or null, for the authorized reader. */
   async readMemory(
     input: Readonly<{ organisationId: OrganisationId; memoryId: string }>,
   ) {
@@ -1914,7 +1835,6 @@ export class OrganisationDO
     );
   }
 
-  /** The receipt one applied Memory command left, or null. */
   async readMemoryCommandReceipt(
     input: Readonly<{ organisationId: OrganisationId; commandId: string }>,
   ) {
@@ -1924,10 +1844,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * One page of the accepted revisions scoped to one of `applicabilityKeys`,
-   * with their labels, for the turn reader to filter.
-   */
   async readAcceptedMemories(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1942,7 +1858,6 @@ export class OrganisationDO
     );
   }
 
-  /** The Cases of `caseIds` that a Memory or an Eval cites (Plan 112). */
   async readBrainCitedCases(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1955,7 +1870,6 @@ export class OrganisationDO
     );
   }
 
-  /** The accepted revision of each named Memory that has one. */
   async readAcceptedMemoryRevisions(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1968,10 +1882,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Applies one Memory command for a principal the caller authenticated. A
-   * proposal carries the label the caller joined from its evidence and author.
-   */
   async commandMemory(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -1986,11 +1896,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Every Eval with its labels, for the authorized reader to filter. The
-   * caller decides what a viewer may see; nothing here is released without
-   * that check.
-   */
   async readEvals(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(
       input.organisationId,
@@ -1998,7 +1903,6 @@ export class OrganisationDO
     );
   }
 
-  /** One Eval with its labels, or null, for the authorized reader. */
   async readEval(
     input: Readonly<{ organisationId: OrganisationId; evalId: string }>,
   ) {
@@ -2008,7 +1912,6 @@ export class OrganisationDO
     );
   }
 
-  /** The receipt one applied Eval command left, or null. */
   async readEvalCommandReceipt(
     input: Readonly<{ organisationId: OrganisationId; commandId: string }>,
   ) {
@@ -2018,10 +1921,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Applies one Eval command for a principal the caller authenticated. A
-   * proposal or a revision carries the label the caller joined for it.
-   */
   async commandEval(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -2036,10 +1935,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Records the settled result of one eval run. Run execution stays with the
-   * run's Case and Sessions; this Actor receives only the result.
-   */
   async settleEvalRun(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -2053,10 +1948,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * The governed actions the ledger holds for one Case, for the Case
-   * execution projection. The read changes nothing.
-   */
   async readCaseExecutionEffects(
     input: Readonly<{ organisationId: OrganisationId; caseId: string }>,
   ): Promise<CaseExecutionEffectRecords | null> {
@@ -2073,7 +1964,6 @@ export class OrganisationDO
       : null;
   }
 
-  /** The settled runs of one Eval with their labels, for the authorized reader. */
   async readEvalRunResults(
     input: Readonly<{ organisationId: OrganisationId; evalId: string }>,
   ) {
@@ -2083,7 +1973,6 @@ export class OrganisationDO
     );
   }
 
-  /** A change of a description draft by an operation, or its undo (FND-12). */
   async changeProductDescriptionDraft(
     input: ProductDescriptionChange &
       Readonly<{ organisationId: OrganisationId }>,
@@ -2118,7 +2007,6 @@ export class OrganisationDO
     };
   }
 
-  /** Plan 40B: a board or screen command of the menu board routes. */
   async menuBoardCommand(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -2146,8 +2034,6 @@ export class OrganisationDO
         boards: this.#menuBoards,
         screens: this.#menuScreens,
         drafts: this.#menuDrafts,
-        // A release names the Platform's screen media route: it serves an
-        // image only while a published board names it.
         mediaBase: () => Promise.resolve(screenMediaBase(scope.organisationId)),
       },
       command,
@@ -2156,11 +2042,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Plan 24 S1: the one entry to the bake proposals. The Portal, Slack, the
-   * agent and the bake run (S4: `{ kind: "end" }`) change a proposal through
-   * it, so every decision passes the same policy check.
-   */
   async runBakeCommand(
     input: Readonly<{ organisationId: OrganisationId; command: BakeCommand }>,
   ) {
@@ -2175,10 +2056,6 @@ export class OrganisationDO
     );
   }
 
-  /**
-   * Plan 24 S1: the approved proposal that a bake run starts from (S4), or
-   * null when the proposal is not approved.
-   */
   async readApprovedBakeProposal(
     input: Readonly<{ organisationId: OrganisationId; proposalId: string }>,
   ) {
@@ -2192,10 +2069,6 @@ export class OrganisationDO
     }));
   }
 
-  /**
-   * Plan 24 S4: the one read of a proposal's bake run, which the canvas, the
-   * timeline and the 3D kitchen show. Null when the proposal has no run.
-   */
   async readBakeRun(
     input: Readonly<{ organisationId: OrganisationId; proposalId: string }>,
   ) {
@@ -2205,7 +2078,6 @@ export class OrganisationDO
     }));
   }
 
-  /** Plan 24 S1: the stock levels, the proposals and what a level may name. */
   async readBakeBoard(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.command(input.organisationId, async (scope) => ({
       ok: true as const,
@@ -2238,12 +2110,6 @@ export class OrganisationDO
     }
   }
 
-  /**
-   * Plan 40B: tells the shop's screens to read their feed again, after the
-   * menu or its stock changed, and the order queue pages what changed. A
-   * signal changes nothing, so it needs no admission, and it never fails its
-   * caller.
-   */
   async signalMenuScreens(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -2259,7 +2125,6 @@ export class OrganisationDO
     return this.#menuScreens.signal({ kind: "all" });
   }
 
-  /** Plan 97: tells the order queue pages to read the changed list again. */
   async signalOrderQueue(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -2281,16 +2146,11 @@ export class OrganisationDO
       DECISION_SOCKETS.signalAll(this.ctx, encodeDecisionSignal());
   }
 
-  /** Whether this Actor holds the Organisation; a signal needs no more. */
   #serves(organisationId: OrganisationId): boolean {
     const row = readOrganisationMetaRow(this.ctx.storage.sql);
     return row !== undefined && row.organisation_id === organisationId;
   }
 
-  /**
-   * Plan 40B phase 4: the shop's boards for an agent, each with its draft
-   * and its newest release, and the menu copy that they name.
-   */
   async readMenuBoards(
     input: Readonly<{ organisationId: OrganisationId; boardId: string | null }>,
   ) {
@@ -2323,7 +2183,6 @@ export class OrganisationDO
     });
   }
 
-  /** FND-12: the edits of an operation in one board's draft, or their undo. */
   async changeMenuBoard(
     input: MenuBoardChangeRequest &
       Readonly<{ organisationId: OrganisationId }>,
@@ -2338,7 +2197,6 @@ export class OrganisationDO
     );
   }
 
-  /** Plan 40B phase 7: an agent's board edit while its model writes it. */
   async previewMenuBoardEdit(
     input: MenuBoardAgentPreview & Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -2347,7 +2205,6 @@ export class OrganisationDO
     );
   }
 
-  /** FND-12: a change of the shared menu by an operation, or its undo. */
   async changeMenuDraft(
     input: MenuDraftChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -2356,7 +2213,6 @@ export class OrganisationDO
     );
   }
 
-  /** FND-12: what a list of edits reads in a draft of today, with no write. */
   async planDraftChange(
     input: Readonly<{ organisationId: OrganisationId; draft: CafeDraftPlan }>,
   ) {
@@ -2397,7 +2253,6 @@ export class OrganisationDO
     return this.#emailDrafts.read();
   }
 
-  /** A change of the email draft by an operation, or its undo (FND-12). */
   async changeEmailDraft(
     input: EmailDraftChange & Readonly<{ organisationId: OrganisationId }>,
   ) {
@@ -2488,7 +2343,6 @@ export class OrganisationDO
   }
 
   protected override async prepareErasure(): Promise<() => Promise<void>> {
-    // The Organisation's clients reconnect to the Actor that serves it next.
     closeAllSockets(this.ctx);
     return async () => {};
   }
@@ -2497,17 +2351,11 @@ export class OrganisationDO
     return this.quiesceArchiveCleanup({ expectedFenceToken });
   }
 
-  /**
-   * The Organisation keeps its own export frame: the export captures the
-   * Organisation's data archive and deletes its pages after the copy.
-   */
   override async exportPlacementState(
     input: ActorExportRequest,
   ): Promise<Result<ActorExportRef, ActorExportError>> {
     const organisation = await this.quiesceForExport(input.expectedFenceToken);
     if (!organisation.ok) return organisation;
-    // The Organisation moves: each client reconnects to the Actor that
-    // serves it next.
     closeAllSockets(this.ctx);
     const database = await resolveOrganisationActorDatabase(
       this.env,
@@ -2802,13 +2650,9 @@ export class OrganisationDO
         admission.scope,
       ))
     ) {
-      // Another Actor serves the Organisation now. The runtime still answers
-      // these sockets' pings, so their clients would never notice.
       closeAllSockets(this.ctx);
       return;
     }
-    // Without an identity no reconciler can read the Organisation's rows,
-    // so the alarm stops.
     const organisation = readOrganisationMetaRow(this.ctx.storage.sql);
     if (organisation === undefined) {
       await this.ctx.storage.deleteAlarm();
@@ -2820,8 +2664,6 @@ export class OrganisationDO
       return;
     }
     const now = Date.now();
-    // Each step runs on its own (Refactor 15, S3): a failed step does not
-    // stop the others, and the alarm comes back for it after a backoff.
     const failed = await runAlarmSteps("organisation", [
       {
         name: "leases",
@@ -2844,8 +2686,6 @@ export class OrganisationDO
         },
       },
       {
-        // Candidate credentials belong to admitted mutations until those
-        // executions settle.
         name: "typesafe_credentials",
         run: async () => {
           if (this.executions.size > 0) return;
@@ -2859,8 +2699,6 @@ export class OrganisationDO
         },
       },
       {
-        // Plan 88: each closed hour of Jev use on Pantry's key is sealed.
-        // Plan 95: a paid hour then goes to the Stripe meter.
         name: "jev_usage",
         run: async () => {
           this.ctx.storage.transactionSync(
@@ -2880,8 +2718,6 @@ export class OrganisationDO
         },
       },
       {
-        // Plan 88: a move of the mail switch to a new TypeSafe key that
-        // failed runs again when it is due.
         name: "jev_mail_repin",
         run: async () => {
           if (!mailSwitchMoveDue(this.ctx.storage.sql, now)) return;
@@ -2912,7 +2748,6 @@ export class OrganisationDO
     await armAlarmAfterFailedSteps(this.ctx.storage, this.alarmRetries, failed);
   }
 
-  /** Runs in a row with a failed alarm step; the backoff grows with it. */
   private readonly alarmRetries = { failures: 0 };
 }
 

@@ -64,12 +64,6 @@ import {
 } from "./status";
 import type { DevicePagePaths, MemberRole } from "./route";
 
-/**
- * A device's facts and actions, in a side drawer beside the list. From the
- * top: the state, the one action that the state asks for, the facts, the
- * name and station, the activity, and access (restrict and revoke).
- */
-
 const ROLE_RANK: Readonly<Record<MemberRole, number>> = {
   viewer: 1,
   operator: 2,
@@ -86,7 +80,6 @@ type Command = Readonly<{
 
 type DrawerProps = Readonly<{
   device: DeviceView | null;
-  /** The device's last 24 hours; null when the person cannot read it. */
   history: DeviceDay | null;
   organisationId: string;
   role: MemberRole;
@@ -97,16 +90,12 @@ type DrawerProps = Readonly<{
   askRole: (action: RoleAction, need: NeededRole) => void;
 }>;
 
-/** What the parts of the drawer need to send a command for one device. */
 export type DeviceTools = Readonly<{
   device: DeviceView;
   busy: boolean;
-  /** The text of the drawer, in the Portal's language. */
   words: DevicesWords;
-  /** Runs `then` if the person has the role, or names the role it needs. */
   gate: (action: RoleAction, need: NeededRole, then: () => void) => () => void;
   allowed: (need: NeededRole) => boolean;
-  /** Sends one command. It is true when the command saved. */
   send: (
     command: DeviceCommandName,
     body: Readonly<Record<string, unknown>>,
@@ -136,7 +125,6 @@ function DrawerBody(
   const { device, organisationId, role } = props;
   const language = useLanguage();
   const words = DEVICES_MESSAGES[language];
-  // One command for this device at a time.
   const command = useMutation((sent: Command, idempotencyKey: string) =>
     sendDeviceCommand(
       organisationId,
@@ -296,7 +284,6 @@ function stationOf(device: DeviceView): DeviceStationId | null {
   return device.kind === "kitchen_device" ? device.stationId : null;
 }
 
-/** Sends a command, and on success tells the page what changed. */
 async function run(
   tools: DeviceTools,
   command: DeviceCommandName,
@@ -308,10 +295,6 @@ async function run(
   return saved;
 }
 
-/**
- * A confirm in place for a person with the role. For a person without it,
- * the same button names the role that the action needs.
- */
 function GatedConfirm(
   props: ConfirmInPlaceProps &
     Readonly<{ tools: DeviceTools; action: RoleAction; need: NeededRole }>,
@@ -329,11 +312,6 @@ function GatedConfirm(
   );
 }
 
-/**
- * The one action that the state of a kitchen device asks for: check an
- * unknown task result, confirm a new device, resume after a pause, or
- * request a pause. A person can pause a device with an unknown result too.
- */
 function MainAction(
   props: Readonly<{ tools: DeviceTools; device: KitchenDeviceView }>,
 ): React.ReactNode {
@@ -379,7 +357,6 @@ function MainAction(
         }}
       />,
     );
-  // A device with no capability takes no task, so a pause stops nothing.
   else if (device.enrollment !== "revoked" && device.capabilities.length > 0)
     actions.push(
       <Button
@@ -450,7 +427,6 @@ function NameField(
   );
 }
 
-/** A new device: check its serial number, then name it and give a station. */
 function ConfirmDeviceForm(
   props: Readonly<{ tools: DeviceTools; device: KitchenDeviceView }>,
 ): React.ReactNode {
@@ -491,7 +467,6 @@ function ConfirmDeviceForm(
   );
 }
 
-/** The name, and the station of a kitchen device, saved with one press. */
 function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
   const { tools } = props;
   const { device } = tools;
@@ -544,7 +519,6 @@ function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
   );
 }
 
-/** Restrict or lift, and revoke: the actions that change access. */
 function AccessSection(
   props: Readonly<{ tools: DeviceTools }>,
 ): React.ReactNode {
@@ -797,11 +771,9 @@ type Measure = Readonly<{
   name: string;
   unit: string;
   latest: Sample;
-  /** In the order of time. */
   points: readonly Sample[];
 }>;
 
-/** The samples of each name, as one line. The samples come newest first. */
 function measuresOf(samples: readonly Sample[]): readonly Measure[] {
   const byName = new Map<string, Sample[]>();
   for (const sample of samples)
@@ -819,7 +791,6 @@ type ActivityRead =
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "ready"; value: DeviceActivity }>;
 
-/** The activity of a device that the person may read; `null` reads nothing. */
 function useActivity(
   organisationId: string,
   device: DeviceView | null,
@@ -832,7 +803,6 @@ function useActivity(
         : readDeviceActivity(organisationId, subjectId, signal),
     [organisationId, subjectId],
   );
-  // The activity can change when the device does, so it reads again then.
   const { read } = useLatestRead(readActivity, {
     reloadOn: JSON.stringify(device),
   });
@@ -843,13 +813,11 @@ function useActivity(
     : { kind: "loading" };
 }
 
-/** Each measure of the device as a chart, with the device's faults on it. */
 function Readings(
   props: Readonly<{ activity: DeviceActivity }>,
 ): React.ReactNode {
   const { activity } = props;
   const { history } = useMessages(DEVICES_MESSAGES);
-  // The events come newest first, and a chart names its newest mark.
   const faults = activity.events
     .filter((event) => event.kind === "health_fault")
     .map((event) => ({

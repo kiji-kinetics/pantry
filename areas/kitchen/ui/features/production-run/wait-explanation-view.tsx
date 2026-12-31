@@ -28,10 +28,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The words of the wait and station panels (Plan 101). The telemetry tables
- * of the appliances are evidence for engineers and stay in English.
- */
 const MESSAGES = defineMessages({
   en: {
     why: "Why this waits",
@@ -138,7 +134,6 @@ function linkItem(
   );
 }
 
-/** What the task lacks, who holds it, and the constraint behind them. */
 export function WaitExplanationView(
   props: Readonly<{
     scenario: CompiledScenario;
@@ -1376,7 +1371,6 @@ function faultCascadeSection(
   );
 }
 
-/** A selected station or cobot cell: its stores, who holds them, and the work waiting here. */
 export function StationDetails(
   props: Readonly<{
     id: string;

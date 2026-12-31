@@ -41,7 +41,6 @@ export class ChatAccessError extends Error {
   }
 }
 
-/** The turn ended before this request arrived. The message can start a new turn. */
 export class ChatNotRunningError extends Error {
   constructor(message: string) {
     super(message);
@@ -73,7 +72,6 @@ type ListedChat<L extends ChatConversationSummary["lifecycle"]> = Extract<
   { readonly lifecycle: L }
 >;
 
-/** One chat list of the page; each chat must have the list's lifecycle. */
 function parseListedChats<L extends ChatConversationSummary["lifecycle"]>(
   items: readonly unknown[],
   lifecycle: L,
@@ -95,7 +93,6 @@ function hasLifecycle<L extends ChatConversationSummary["lifecycle"]>(
   return summary.lifecycle === lifecycle;
 }
 
-/** The next page of each chat list; null asks for the first page. */
 export type ChatListCursors = Readonly<{
   active: string | null;
   archived: string | null;
@@ -326,7 +323,6 @@ export async function cancelChat(
   return parseChat(raw.conversation);
 }
 
-/** Resumes or stops a run that paused for a permission. */
 export async function decideChatPermission(
   organisationId: string,
   conversationId: ConversationId,
@@ -345,7 +341,6 @@ export async function decideChatPermission(
   return parseChat(raw.conversation);
 }
 
-/** A command that the chat composer sends. */
 export type ChatCommand =
   | {
       readonly kind: "message";
@@ -401,11 +396,6 @@ export type ChatCommand =
       readonly effort?: ChatEffort;
     };
 
-/**
- * Posts a chat command as it is. `sendChat` in `./send` adds the page on the
- * screen first; this module reads no browser state, so the Platform tests can
- * compile it without the DOM.
- */
 export async function postChatCommand(
   organisationId: string,
   body: ChatCommand & { readonly surfaceObservation?: SurfaceObservationV2 },
@@ -447,7 +437,6 @@ function chatCancelPath(organisationId: string): string {
   return `${chatPath(organisationId)}/cancel`;
 }
 
-/** A chat request: a read without a method, a JSON write, or a message with files. */
 type ChatRequestInit = Readonly<{
   method?: "DELETE" | "PATCH" | "POST" | "PUT";
   json?: unknown;
@@ -505,7 +494,6 @@ async function chatRequest(
   return raw;
 }
 
-/** The sentence of a refused chat request, in the Portal's language. */
 function refusalMessage(raw: Readonly<Record<string, unknown>>): string | null {
   return typeof raw.message === "string"
     ? CHAT_REQUEST_TEXTS.in(portalLanguage(), raw.message)
@@ -533,7 +521,6 @@ export async function readChatStatus(
   return { revision: raw.revision, work: parseChatWork(raw.work) };
 }
 
-// The member's own sidebar: Project order and where their chats sit.
 export async function mutateChatDirectory(
   organisationId: string,
   command: ChatDirectoryCommand,
@@ -557,8 +544,6 @@ function projectsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/projects`;
 }
 
-// A general Project or Case command. A refusal comes back as a result, so
-// the caller can say why.
 async function projectCommand(
   path: string,
   command: unknown,
@@ -573,7 +558,6 @@ async function projectCommand(
     if (!(error instanceof ControlApiError)) throw error;
     raw = error.details;
     status = error.status ?? 200;
-    // A 409 that rejects the command is its answer; any other refusal is not.
     if (!(status === 409 && isRecord(raw) && raw.kind === "rejected"))
       raw = null;
   }
@@ -581,7 +565,6 @@ async function projectCommand(
   throw new Error(chatText().request.projectRequestFailed(status));
 }
 
-// Project content, deletion and the default Project, for every surface.
 export async function mutateProject(
   organisationId: string,
   command: ProjectCommand,
@@ -591,7 +574,6 @@ export async function mutateProject(
     throw new Error(projectRejectionMessage(result.code));
 }
 
-// Later work with no named Project goes to this one. Nothing already filed moves.
 export async function makeDefaultProject(
   organisationId: string,
   projectId: ProjectId,
@@ -609,7 +591,6 @@ export async function makeDefaultProject(
   });
 }
 
-// The work filed in a Project that this reader may know of.
 export async function readProjectCases(
   organisationId: string,
   projectId: ProjectId,

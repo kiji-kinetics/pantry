@@ -31,16 +31,10 @@ import {
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import type * as contracts from "@kiji-kinetics/commerce-contracts/records/api-mutations";
 
-/** Who sent the request of a receipt (Plan 80 step 3). */
 export type CommerceMutationActorV1 = contracts.CommerceMutationActorV1;
 
-/**
- * A signed receipt: version 2 (Plan 80 step 2), or version 1, which also
- * named the owner and an action nonce, as it was signed.
- */
 export type CommerceMutationReceiptV1 = contracts.CommerceMutationReceiptV1;
 
-/** Why a product stays: its history or an open record still needs it. */
 export type ProductDeleteRefusal =
   | "sold"
   | "on_menu"
@@ -117,15 +111,11 @@ export type CommerceMutationErrorV1 =
     }>
   | Readonly<{ code: "idempotency_conflict"; idempotencyKey: string }>
   | Readonly<{
-      /** The shop is closed now (Plan 102). */
       code: "shop_closed";
-      /** On the shop's clock; null when it opens in none of the next 60 days. */
       nextOpening: Readonly<{ date: string; minute: number }> | null;
     }>
-  /** A day close needs the shop hours' time zone (Plan 110 phase 2). */
   | Readonly<{ code: "shop_hours_not_set" }>
   | Readonly<{
-      /** The shop closed this business date already. */
       code: "day_already_closed";
       businessDate: string;
       closeId: string;
@@ -162,17 +152,8 @@ export type CommerceAggregateObservationV1 =
 export type CommerceObservationV1 =
   CommerceAggregateObservationV1 | CommerceEntityPlaneObservationV1;
 
-/**
- * A signed delivery: version 2 (Plan 80 step 2), or version 1, which also
- * named the owner, as it was signed.
- */
 export type CommerceDeliveryV1 = contracts.CommerceDeliveryV1;
 
-/**
- * A delivery read from Commerce. `signedObservations` keeps the observations
- * exactly as Commerce signed them: the parsed observations can hold defaults
- * that an older Commerce never sent, so they cannot reproduce the signature.
- */
 export type CommerceReceivedDeliveryV1 = CommerceDeliveryV1 &
   Readonly<{ signedObservations: readonly unknown[] }>;
 
@@ -181,11 +162,6 @@ export type AcknowledgeCommerceDeliveryV1 = Readonly<{
   merchantId: string;
   deliveryId: string;
   acknowledgedAt: CommerceEngineTimestamp;
-  /**
-   * Absent: the delivery applied downstream. Present: the consumer determined
-   * it can never apply, and the delivery is retired from the pending set with
-   * this reason instead of resurfacing forever.
-   */
   rejection?: Readonly<{ reason: string }>;
 }>;
 
@@ -210,9 +186,7 @@ export type CommerceClientError =
       kind: "http";
       status: number;
       message: string;
-      /** The engine's code of a read that it refused, such as `shop_hours_not_set`. */
       code?: string;
-      /** What the request got wrong, such as `position.latitude` of a shop location. */
       field?: string;
     }>
   | Readonly<{ kind: "invalid_response"; message: string }>;
@@ -303,7 +277,6 @@ export function parseDeliveryAcknowledgement(
   return decodeRecord(parseCommerceDeliveryAcknowledgementV1Record, value);
 }
 
-/** A delivery of either version with observations of any form. */
 type DeliveryWithObservations<TObservation> =
   CommerceDeliveryV1 extends infer Delivery
     ? Delivery extends unknown
@@ -315,7 +288,6 @@ type DeliveryWithObservations<TObservation> =
 export function commerceDeliverySignaturePayload<TObservation>(
   delivery: DeliveryWithObservations<TObservation>,
 ): Uint8Array {
-  // Version 1 also signed its owner (Plan 80 step 2).
   const payload = {
     schemaVersion: delivery.schemaVersion,
     deliveryId: delivery.deliveryId,
@@ -330,7 +302,6 @@ export function commerceDeliverySignaturePayload<TObservation>(
   return new TextEncoder().encode(JSON.stringify(payload));
 }
 
-/** The signed bytes of a delivery; a received delivery uses its observations as sent. */
 export function commerceReceivedDeliverySignaturePayload(
   delivery: CommerceDeliveryV1 | CommerceReceivedDeliveryV1,
 ): Uint8Array {

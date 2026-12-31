@@ -33,7 +33,6 @@ type CommerceActionProposal = (
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
-/** The window of a payments read: two UTC instants, the start first. */
 export type PaymentsReadRequest = Readonly<{ start: string; end: string }>;
 
 type PaymentsReadTool = (
@@ -72,7 +71,6 @@ type EntityContextRead = (
   request: CommerceContextRequest,
 ) => Promise<CommerceGraphQueryResult>;
 
-/** One proposed configuration change for operator confirmation. */
 export type HarnessConfigurationProposalRequest = Readonly<{
   command: unknown;
 }>;
@@ -81,7 +79,6 @@ type ConfigurationPropose = (
   request: HarnessConfigurationProposalRequest,
 ) => Promise<unknown>;
 
-/** One named merchant report; the agent selects a name, never a query. */
 export type HarnessMerchantReportRequest = Readonly<{
   name: MerchantReportName;
 }>;
@@ -94,13 +91,8 @@ type ProductDescriptionDraftRead = (
   request: DraftAgentReadArgs,
 ) => Promise<DraftAgentSnapshot>;
 
-/**
- * A description draft request that the model can correct, such as a product
- * id that names no product. Its message reaches the model.
- */
 export class DescriptionDraftRequestError extends ToolRequestError {}
 
-/** What a turn gives to the commerce tools. */
 export type CommerceToolServices = {
   readonly readEntityContext: EntityContextRead;
   readonly readMerchantReport: MerchantReportRead;
@@ -120,15 +112,9 @@ export type CommerceToolServices = {
   readonly proposeProviderRefund: ProviderRefundProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
   readonly proposeCheckoutDesign: CheckoutDesignProposal;
-  /**
-   * The staging tool. Required on purpose: it shipped advertised to the
-   * model but never wired, because an optional field lets a host omit it
-   * with no error.
-   */
   readonly proposeConfiguration: ConfigurationPropose;
 };
 
-/** What each tool that records a governed proposal shares, beside its effect. */
 export const COMMERCE_PROPOSAL = {
   rerun: {
     kind: "script",

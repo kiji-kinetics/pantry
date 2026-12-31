@@ -21,12 +21,6 @@ import {
   type GoogleProfileLink,
 } from "../google-profile/store";
 
-/**
- * The connection to the Google Business Profile of the shop (Plan 105), as
- * operations (FND-12). The sign-in with Google stays a step of a person on
- * the page: no operation starts a connection.
- */
-
 const LABELS = {
   location: { en: "Location on Google", ja: "Google上の店舗" },
   connection: { en: "Google profile", ja: "Googleプロフィール" },
@@ -43,7 +37,6 @@ const PROFILE_STEP = {
     role: "admin",
     readRole: "operator",
   },
-  // The card names a location and an account of Google: text from outside.
   content: {
     scope: "integrations:google-profile",
     reaches: "organisation",
@@ -68,7 +61,6 @@ type LocationRefusal = "google_profile_location_unknown";
 
 type LocationSet = Readonly<{ location: string; changed: boolean }>;
 
-/** The resource name of a location, as Google gives it. */
 const locationName = Type.String({ pattern: "^locations/[0-9]{1,40}$" });
 
 export const googleProfileLocationSet = defineOperation({
@@ -87,7 +79,6 @@ export const googleProfileLocationSet = defineOperation({
   outcome: Type.Object(
     {
       location: locationName,
-      /** False: the shop had this location already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -104,7 +95,6 @@ export const googleProfileLocationSet = defineOperation({
     },
   },
   ...PROFILE_STEP,
-  // The location of before is not a choice again without a new sign-in.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -121,7 +111,6 @@ export const googleProfileLocationSet = defineOperation({
     return {
       kind: "card",
       facts: [
-        // The title of a location is text from Google, so it is a value.
         {
           label: LABELS.location,
           before: null,
@@ -145,7 +134,6 @@ export const googleProfileLocationSet = defineOperation({
     context: OperationContext<Env>,
     { location },
   ): Promise<OperationRun<LocationSet, LocationRefusal>> => {
-    // The shop has this location already: a second run writes nothing.
     const link = await readLink(context);
     if (link?.answer.locationName === location)
       return { kind: "done", outcome: { location, changed: false } };
@@ -173,15 +161,12 @@ export const googleProfileDisconnect = defineOperation({
   input: Type.Object({}, { additionalProperties: false }),
   outcome: Type.Object(
     {
-      /** False: the shop had no connection. */
       disconnected: Type.Boolean(),
     },
     { additionalProperties: false },
   ),
   refusals: {},
   ...PROFILE_STEP,
-  // The access of the shop is gone for good: only a new sign-in of a person
-  // at Google gives one again.
   level: 3,
   repeat: "value",
   undo: { kind: "final" },
@@ -194,7 +179,6 @@ export const googleProfileDisconnect = defineOperation({
         after: NOT_CONNECTED,
       },
     ];
-    // The name of an account is text from Google, so it is a value.
     if (link !== null && link.answer.accountName !== null)
       facts.push({
         label: LABELS.account,

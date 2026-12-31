@@ -62,31 +62,13 @@ import { WeekGrid } from "./week-grid";
 import { OpenStatus } from "./open-status";
 import "./shop-hours.css";
 
-/**
- * The Hours & roster page (Plan 102): when the shop is open and who works,
- * one week at a time. The week is a grid, the people down and the days
- * across, with the shop hours as its first row and a dashed mark where the
- * shop is open and nobody works. A click on a cell opens its editor under
- * it. The Day view shows one day as time lines, with bars that a person
- * drags. A change of one date is a special day, such as a holiday; a change
- * of each weekday changes the week. Each change has an Undo, and one Save
- * saves the hours and the roster. A viewer sees the hours only (D5).
- */
-
 const SAVE = "save";
-/** The steps that Undo keeps. */
 const UNDO_STEPS = 100;
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-/**
- * Why a save failed. A person without the right gets the page's own text, and
- * a roster that changed after the read says so. Any other refusal (the
- * example shop, hours that the server refuses) gives the server's text,
- * because "try again" does not help there.
- */
 function saveRefusal(messages: Messages, error: unknown): string {
   if (error instanceof ControlApiError && error.status === 409)
     return refusalMessage(error) ?? messages.rosterChanged;
@@ -101,9 +83,7 @@ function saveRefusal(messages: Messages, error: unknown): string {
 export function ShopHoursRoute(
   props: Readonly<{
     organisationId: string;
-    /** An operator, an admin or the owner: the person reads the roster. */
     canReadRoster: boolean;
-    /** Where the shop is: a card of the Commerce area, which saves it. */
     location?: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -133,21 +113,17 @@ export function ShopHoursRoute(
   );
 }
 
-/** What one Save sends: the hours, the roster, or both. */
 type PageSave = Readonly<{
   hours: ShopHours | null;
   roster: StaffRosterSave | null;
 }>;
 
-/** The changes of the page before a save: the hours (null for none) and the roster. */
 type Edits = Readonly<{ hours: ShopHours | null; roster: RosterDraft }>;
 
-/** The changes now, and the steps before and after them for Undo and Redo. */
 type History = Readonly<{
   now: Edits;
   past: readonly Edits[];
   future: readonly Edits[];
-  /** The typed field of the last step; a next step of it joins that step. */
   tag: string | null;
 }>;
 
@@ -192,7 +168,6 @@ function redo(history: History): History {
   };
 }
 
-/** A line under the bar; `undo` adds the way back. */
 type Notice = Readonly<{ text: string; undo: boolean }>;
 
 function typesText(target: EventTarget | null): boolean {
@@ -226,12 +201,9 @@ function ShopHoursEditor(
   const { date: today, minute: nowMinute } = shopLocalTime(hours.timeZone, now);
   const thisWeek = shopWeekStart(today);
   const [weekStart, setWeekStart] = React.useState(thisWeek);
-  // The day that is open alone; null shows the week.
   const [dayShown, setDayShown] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<Editing>(null);
   const [notice, setNotice] = React.useState<Notice | null>(null);
-  // The hours saved, but the QR order page did not get them: a save again
-  // sends them, also with no change.
   const [orderPageFailed, setOrderPageFailed] = React.useState(false);
   const readWeek = React.useCallback(
     (signal: AbortSignal): Promise<StaffRosterView | null> =>
@@ -250,7 +222,6 @@ function ShopHoursEditor(
   const reloadAll = (): Promise<void> =>
     Promise.all([props.reload(), reloadRoster()]).then(() => undefined);
   const save = useMutation(async (input: PageSave, idempotencyKey: string) => {
-    // The roster first: when it changed after the read, nothing saves.
     if (input.roster !== null)
       await writeRoster(
         organisationId,
@@ -338,8 +309,6 @@ function ShopHoursEditor(
   const browserZone = browserTimeZone();
   const rosterValid = rosterDraftValid(rosterDraft);
   const savable = (hoursChanged || rosterChanged) && rosterValid;
-  // Leaving loses only what the person changed: suggested hours that nobody
-  // edited are not a change.
   const unsaved =
     (draft !== null && !sameHours(draft, stored)) || rosterChanged;
   const page: PageEdit = {
@@ -441,7 +410,6 @@ function ShopHoursEditor(
                 if (outcome.kind !== "done") return;
                 if (input.hours !== null)
                   setOrderPageFailed(outcome.value?.orderPage === "failed");
-                // The saved changes are the read now: Undo has no step to them.
                 setHistory(NO_EDIT);
                 setNotice({ text: messages.saved, undo: false });
               });
@@ -550,18 +518,11 @@ function ShopHoursEditor(
   );
 }
 
-/**
- * Under the week: the hours of the roster, what the dashed marks mean,
- * **Copy last week** when the week before fills an empty cell, and the past
- * staff, each with a way back to the roster.
- */
 function RosterFooter(
   props: Readonly<{
     page: PageEdit;
     roster: ShownRoster;
-    /** The gaps of the days that show. */
     gaps: readonly RosterGap[];
-    /** True when the shop is open on a day that shows. */
     open: boolean;
   }>,
 ): React.ReactNode {

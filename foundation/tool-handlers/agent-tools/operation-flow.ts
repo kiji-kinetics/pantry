@@ -17,23 +17,13 @@ import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { evaluateHarnessFlowSink, turnFlowLabel } from "./session-support";
 
-/**
- * The exit check of an operation (FND-07, FND-12). It asks nobody and uses no
- * pass: the gate makes the decision, which freezes the input, so an allow
- * covers that exact step. A decision keeps the context of the check, and the
- * gate makes the same check again after the allow, with the rules of then.
- */
-
-/** Where the input of an operation goes, and who reads it there. */
 type FlowEffect = Readonly<{
   capabilityId: string;
-  /** The account that a send goes through, or the platform itself. */
   integrationAccountId: string;
   resourceScope: string;
   readers: "every_member" | "asker";
 }>;
 
-/** The turn that asked: its authority, its execution and its label. */
 type TurnFlow = Readonly<{
   authority: RequestAuthority;
   sessionId: string;
@@ -51,7 +41,6 @@ type FlowOperation = Pick<
   "id" | "authority" | "content" | "destination"
 >;
 
-/** The platform is the account of a step that stays in the Organisation. */
 const PLATFORM_ACCOUNT = "platform";
 
 function operationFlowEffect(
@@ -67,11 +56,6 @@ function operationFlowEffect(
   };
 }
 
-/**
- * Whether the turn holds the right for the one account that the step sends
- * through: its authority names the capability for that account and resource,
- * and the grants of now still give it.
- */
 async function turnHoldsAccount(
   { execution, lease, assignment }: TurnContext,
   operation: FlowOperation,
@@ -112,7 +96,6 @@ type TurnContext = Pick<
   "storage" | "execution" | "lease" | "assignment"
 >;
 
-/** The check for the turn that asks now, with its context for a decision. */
 export async function turnOperationFlow(
   context: TurnContext,
   operation: FlowOperation,
@@ -140,7 +123,6 @@ export async function turnOperationFlow(
   };
 }
 
-/** The same check again, for a decision that a person allows now. */
 export async function storedOperationFlow(
   scope: AuthorityBoundary,
   operation: FlowOperation,
@@ -153,7 +135,6 @@ export async function storedOperationFlow(
     : flowAnswer(scope, turn, operationFlowEffect(operation, input));
 }
 
-/** The turn of a kept context, without its label. */
 function parseTurn(value: unknown): Omit<TurnFlow, "label"> | null {
   if (
     !isRecord(value) ||
@@ -179,10 +160,6 @@ async function parseTurnFlow(stored: string): Promise<TurnFlow | null> {
   return label.ok ? { ...turn, label: label.value } : null;
 }
 
-/**
- * The turn that asked, and the Connector of its thread. Null for a run of a
- * workflow: it has no chat that learns the end.
- */
 export function turnOfStoredFlow(stored: string): Readonly<{
   sessionId: string;
   turnId: string;
@@ -224,7 +201,6 @@ async function flowAnswer(
       acceptedExecutionAuthority(sessionId, turnId),
       { flowLabel, sink },
     );
-  // The rules of the Organisation hold with no content at all.
   const rules = await evaluate(await emptyFlowLabel());
   if (rules.kind !== "allow" && rules.kind !== "approval_required")
     return "refused";

@@ -1,5 +1,3 @@
-// Shared steps of the Plan 40B board journeys: open board editors on the
-// board room, publish a board, pair a TV and read its feed.
 import { fixtureDatabase } from "./organisation-database";
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
@@ -56,15 +54,10 @@ import { toolAnswer } from "./tool-answer-support";
 
 export const ORIGIN = "https://localhost";
 export const BASE = `${ORIGIN}/v1/control/organisations/${ORGANISATION_ID}`;
-/** The Organisation of the board journeys, for its operations. */
 export const BOARD_SHOP = {
   organisationId: ORGANISATION_ID,
 };
 
-/**
- * One open board editor: a replica that applies every broadcast, as the
- * Portal's client does, and submits one update at a time.
- */
 export class BoardPeer {
   readonly doc = MenuBoardDoc.createReplica();
   access: "read" | "edit" = "read";
@@ -123,7 +116,6 @@ export class BoardPeer {
     );
   }
 
-  /** An edit made on a copy of the replica, which the room must refuse. */
   submitRefused(
     edit:
       string | ((copy: MenuBoardDoc) => MenuBoardCrdtResult<MenuBoardUpdate>),
@@ -206,7 +198,6 @@ export function dropFromDraft(
   );
 }
 
-/** Adds sections to the shared menu draft, as a person does on Menu items. */
 export function addDraftSections(
   session: IssuedControlSession,
   titles: readonly string[],
@@ -225,10 +216,6 @@ export function addDraftSections(
   });
 }
 
-/**
- * One change of the shared menu draft through its socket, as a person's
- * editor sends it. The change reads the synced draft and returns its update.
- */
 export async function changeDraft(
   session: IssuedControlSession,
   updateId: string,
@@ -257,7 +244,6 @@ export async function changeDraft(
     if (!before.ok) throw new Error(before.error.code);
     const changed = change(draft);
     if (!changed.ok) throw new Error(changed.error.code);
-    // Every change since the sync, as one update.
     const update = draft.syncUpdate(before.value);
     if (!update.ok) throw new Error(update.error.code);
     await nextDraftMessage(socket, "update_accepted", () =>
@@ -340,21 +326,12 @@ function member(
   ];
 }
 
-/**
- * The arguments of a `menu_draft_edit` call with one change. A change holds
- * its kind and the fields of that kind.
- */
 export function menuDraftEditArgs(
   fields: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   return { edits: [{ kind: "add_item", ...fields }] };
 }
 
-/**
- * The arguments of a model's menu_board_edit call: the board and the changes
- * of one request. A change names its kind and the fields of that kind, so a
- * field that a journey gives as null is left out.
- */
 export function menuBoardEditArgs(
   boardId: string,
   ...changes: readonly Readonly<Record<string, unknown>>[]
@@ -371,10 +348,6 @@ export function menuBoardEditArgs(
   };
 }
 
-/**
- * What a menu_board_edit call answered: the element of each change of its
- * list, in order. The board itself is in the room and in menu_board_read.
- */
 export function boardEditElements(toolText: string): readonly (string | null)[] {
   const parsed: unknown = JSON.parse(toolText);
   if (
@@ -387,20 +360,14 @@ export function boardEditElements(toolText: string): readonly (string | null)[] 
   return parsed.outcome.elements as (string | null)[];
 }
 
-/**
- * A model's read of the menu draft. An edit answers with its record, so the
- * model reads the draft for the ids of the sections and the items.
- */
 export function menuDraftReadCall(callId: string): Response {
   return openRouterToolCall("menu_draft_read", { stockItems: null }, callId);
 }
 
-/** The text that the tool returned, without the model request's wrapper. */
 export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (!messages.some((item) => isRecord(item) && item.role === "tool"))
     return "";
-  // A refused call answers in words, not JSON.
   const value = toolAnswer(lastListingToolText(body));
   return typeof value === "string" ? value : JSON.stringify(value);
 }
@@ -471,7 +438,6 @@ export async function menuRevision(
   return read.body.value.revision;
 }
 
-/** The board of an answer of `createBoard`. */
 export function boardIdOf(body: unknown): string {
   if (
     !isRecord(body) ||
@@ -482,11 +448,6 @@ export function boardIdOf(body: unknown): string {
   return body.outcome.boardId;
 }
 
-/**
- * Makes a board as New menu does: the operation `menu_board.create`. `base` is
- * the control path of the Organisation. A board with no start has the template
- * of its layout.
- */
 export function createBoard(
   base: string,
   session: IssuedControlSession,
@@ -497,7 +458,6 @@ export function createBoard(
   });
 }
 
-/** One operation of a board or a screen for a person, by the control path. */
 export function boardOperation(
   base: string,
   session: IssuedControlSession,
@@ -601,7 +561,6 @@ export async function offer(itemId: string) {
   return found;
 }
 
-/** Slack's answer to a click on a card, at its response URL. */
 type ClickAnswer = Readonly<{
   ephemeral: boolean;
   replaceOriginal: boolean;
@@ -613,16 +572,10 @@ export type BoardJourney = Readonly<{
   staff: IssuedControlSession;
   viewer: IssuedControlSession;
   slack: ReturnType<typeof slackSimulator>;
-  /** The Slack answers to card clicks, in order. */
   answers: ClickAnswer[];
   products: ReadonlyMap<string, string>;
 }>;
 
-/**
- * An Organisation with an owner, a member of staff and a viewer, Slack, the
- * board capabilities, and the café demo shop. `respond` answers each model
- * request, as a deterministic model would.
- */
 export async function installBoardJourney(
   name: string,
   respond: (body: Record<string, unknown>) => Response | Promise<Response>,
@@ -666,7 +619,6 @@ export async function installBoardJourney(
   );
   await givePortalHandles(ORGANISATION_ID);
   await discoverSlackChannel("public_channel", Date.now() - 60_000);
-  // The boards show the prices of the menu, so the agent may ask for one.
   for (const capabilityId of [
     "commerce.menu_draft.read",
     "commerce.menu_draft.edit",
@@ -716,7 +668,6 @@ export function openScreenSocketResponse(token: string): Promise<Response> {
   });
 }
 
-/** The socket of a paired screen, as the screen page opens it. */
 export async function openScreenSocket(token: string): Promise<WebSocket> {
   const response = await openScreenSocketResponse(token);
   expect(response.status).toBe(101);
@@ -728,7 +679,6 @@ export async function openScreenSocket(token: string): Promise<WebSocket> {
   return response.webSocket;
 }
 
-/** Resolves with the time of the next screen signal on a TV's socket. */
 export function nextSignal(socket: WebSocket): Promise<number> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -745,7 +695,6 @@ export function nextSignal(socket: WebSocket): Promise<number> {
   });
 }
 
-/** The raw feed JSON, to check which keys a TV player from before receives. */
 export async function rawFeed(token: string): Promise<Record<string, unknown>> {
   const response = await exports.default.fetch(`${ORIGIN}/v1/screens/feed`, {
     headers: { Authorization: `Bearer ${token}` },

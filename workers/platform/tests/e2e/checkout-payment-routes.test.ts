@@ -162,7 +162,6 @@ it(
       error: "checkout_payment_route_invalid",
       detail: { reason: wrongDetail },
     });
-    // A draft from before this rule can hold such a route. It stays a draft.
     await required(
       engine.createCheckoutProfileDraft({
         schemaVersion: "commerce.create-checkout-profile-draft.v1",

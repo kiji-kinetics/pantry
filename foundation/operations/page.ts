@@ -38,18 +38,12 @@ import type {
 import type { OperationRegistry } from "./registry";
 import { matchSpokenOperation, spokenQuestion } from "./spoken";
 
-/**
- * The gate for a person (FND-12). One route runs every operation:
- *
- *   POST …/organisations/:id/operations/:operation   { input }
- */
 type OperationControlRoute = Readonly<{
   kind: "operation";
   organisationIdRaw: string;
   operationId: string;
 }>;
 
-/** `POST …/organisations/:id/spoken-operations` { text }: a spoken command. */
 type SpokenOperationControlRoute = Readonly<{
   kind: "spokenOperation";
   organisationIdRaw: string;
@@ -101,7 +95,6 @@ export async function handleOperationControlRoute<Bindings extends Env>(
     route.organisationIdRaw,
     operation.authority.role,
     true,
-    // A viewer changes nothing of the shop: only a thing of their own.
     operation.authority.role === "viewer" ? "disclose" : "execute",
   );
   if (!authorized.ok) return authorized.response;
@@ -121,12 +114,6 @@ export async function handleOperationControlRoute<Bindings extends Env>(
 
 const MAX_SENTENCE_CHARS = 500;
 
-/**
- * A sentence of voice control. `heard: false` when no operation has these
- * words: the sentence is then a message for the agent. A press is a decision,
- * and a sentence that a microphone heard is not: a step above level 1 waits
- * for a phrase or a press.
- */
 export async function handleSpokenOperationControlRoute<Bindings extends Env>(
   registry: OperationRegistry<Bindings>,
   request: Request,
@@ -161,7 +148,6 @@ export async function handleSpokenOperationControlRoute<Bindings extends Env>(
     member: memberOf(authorized),
     through: "voice",
   };
-  // Before the read: the answer to the words can name a record.
   if (!roleReaches(actor.member.role, operation.authority.role))
     return controlError("organisation_role_insufficient", 403);
   const asked = await spoken.read({ ...context, actor }, heard);
@@ -175,7 +161,6 @@ export async function handleSpokenOperationControlRoute<Bindings extends Env>(
 
 type PersonContext<Bindings> = GateCall<Bindings>["context"];
 
-/** Null when the request has no key for its one change. */
 function personContext<Bindings extends Env>(
   request: Request,
   env: Bindings,
@@ -209,12 +194,6 @@ function runForPerson<Bindings>(
   });
 }
 
-/**
- * The answer of a person to an operation that waits: the `operation` kind of
- * the one decide call (FND-06). The body holds the digest of what the person
- * saw, and `phrase: true` after a spoken phrase. An allow runs the frozen
- * input here, on the server.
- */
 export async function decideOperation(
   env: Env,
   proof: PendingDecisionProof,
@@ -256,10 +235,6 @@ export async function decideOperation(
   }
 }
 
-/**
- *   POST …/organisations/:id/operation-decisions/:decision/(allow|refuse)
- *   { digest }
- */
 type OperationDecisionControlRoute = Readonly<{
   kind: "operationDecision";
   organisationIdRaw: string;
@@ -283,10 +258,8 @@ export function matchOperationDecisionControlRoute(
   };
 }
 
-/** The most decisions that one read gives. */
 const DECISION_READ_LIMIT = 50;
 
-/** The operations that wait for this reader: a part of the one read (FND-06). */
 export async function pendingOperations(
   reader: MemberReader,
 ): Promise<readonly PendingOperation[]> {
@@ -306,7 +279,6 @@ export async function pendingOperations(
   });
 }
 
-/** The operations that the agent asked for in one chat: its cards. */
 export async function chatOperations(
   reader: Pick<MemberReader, "executionScope" | "organisationId"> &
     Readonly<{ membership: Pick<OperationMember, "personId" | "role"> }>,
@@ -327,8 +299,6 @@ export async function chatOperations(
     return [
       {
         ...pendingOperation(operation, decision),
-        // A chat can have a reader who may not read the record. The card
-        // of a send shows content of one account: only its person reads it.
         facts: (
           operation.destination === null
             ? roleReaches(role, operation.authority.readRole)
@@ -383,7 +353,6 @@ export const VALUES_CHANGED: Words = {
   ja: "カードの作成後に値が変わったため、まだ実行していません。新しい値を確認してください。",
 };
 
-/** What the person who asked reads after the allow of a step with a decide role. */
 export const PASSED_ON: Words = {
   en: "You allowed the content of this chat for the step. An owner or an admin decides the step now. Nothing changed yet.",
   ja: "このチャットの内容の利用を許可しました。この操作はオーナーまたは管理者が決定します。まだ何も変更していません。",
@@ -435,7 +404,6 @@ function operationResponse<Bindings>(
             level: answer.level,
             expiresAt: answer.expiresAt,
           },
-          // What voice control asks before the person says the phrase.
           asked: spokenQuestion(operation, answer.facts),
         },
         202,
@@ -502,7 +470,6 @@ function operationResponse<Bindings>(
         409,
       );
     case "unknown":
-      // Not a 503: a page reads that as "nothing changed".
       return controlJson(
         {
           ok: false,

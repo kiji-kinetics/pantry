@@ -6,27 +6,13 @@ import {
   capabilityDefinitionById,
 } from "./capability-catalogue";
 
-// Each name and description of a read has its Japanese in `CAPABILITY_TEXTS`
-// (Plan 101).
 const capabilityText = CAPABILITY_TEXTS.text;
 
 type RequestWords = Readonly<{
-  /** The start of a sentence, for example "When the work adds a supplier". */
   when: string;
-  /** What follows the name of the capability. */
   note?: string;
 }>;
 
-/**
- * The capabilities that an agent may ask an owner or admin to allow. Each one
- * reads Pantry records, edits a Pantry draft, proposes a commerce change or takes
- * a step that staff take on the shop's pages: the order queue, recipes and the
- * supplier directory. None moves money. A proposed change waits for an owner or admin to approve it, every
- * time. An agent cannot ask for anything outside this list.
- *
- * Each one has the words that tell the agent when to ask for it. Null: its
- * name, or the text of the permission tool, says it.
- */
 const REQUESTABLE = {
   [CAPABILITY_KEYS.commerceActionPropose]: null,
   [CAPABILITY_KEYS.commerceEntityPlaneContext]: null,
@@ -237,7 +223,6 @@ export const PERMISSION_REQUESTABLE = Object.keys(
   REQUESTABLE,
 ) as readonly RequestableCapability[];
 
-/** One sentence for the agent: when it asks for this capability. */
 export function requestSentence(capability: RequestableCapability): string {
   const words: RequestWords | null = REQUESTABLE[capability];
   return words === null
@@ -255,16 +240,6 @@ export function isRequestableCapability(
   return typeof value === "string" && REQUESTABLE_CAPABILITIES.has(value);
 }
 
-/**
- * The reads that a permission request may include: every record of a system
- * type ("product") or every entry of one commerce list
- * ("production_requests"). A draft tool reads its source under a
- * `commerce.entity.read` grant for that scope. The agent may name one of
- * these reads, and Pantry adds the read that a denied read or a draft edit
- * needs. A request keeps only the reads that the requester lacks, and a
- * person allows each one. The stored field keeps its first name,
- * `entityTypeReads`.
- */
 export const REQUESTABLE_ENTITY_TYPE_READS = [
   "product",
   "offer",
@@ -279,14 +254,6 @@ export const REQUESTABLE_ENTITY_TYPE_READS = [
   "supplier_directory",
 ] as const satisfies readonly AgentPermissionEntityTypeRead[];
 
-/**
- * Orders, payments and shipments hold customer data, and a stock policy reads
- * beside them in the same reports. An agent asks for one of these reads only
- * in a Portal chat or a direct message, so that one click never opens them to
- * a shared channel (owner's decision, 2026-11-02). Recipes are the shop's trade
- * secret, and the supplier directory holds people's names, emails and phone
- * numbers, so they follow the same rule.
- */
 const PRIVATE_CHAT_READS: ReadonlySet<string> = new Set([
   "order",
   "payment",
@@ -300,7 +267,6 @@ export function readNeedsPrivateChat(read: RequestableEntityTypeRead): boolean {
   return PRIVATE_CHAT_READS.has(read);
 }
 
-/** The commerce read scope that a requestable read's grant covers. */
 type RequestableReadScope =
   | Readonly<{
       kind: "entity_type";
@@ -343,7 +309,6 @@ export function requestableReadScope(
 export type RequestableEntityTypeRead =
   (typeof REQUESTABLE_ENTITY_TYPE_READS)[number];
 
-/** The capability that a record-type read grant gives. */
 export const ENTITY_TYPE_READ_CAPABILITY = CAPABILITY_KEYS.commerceEntityRead;
 
 const REQUESTABLE_READS: ReadonlySet<string> = new Set(
@@ -356,7 +321,6 @@ export function isRequestableEntityTypeRead(
   return typeof value === "string" && REQUESTABLE_READS.has(value);
 }
 
-/** The record type that a requested capability cannot work without. */
 const IMPLIED_ENTITY_TYPE_READS: Readonly<
   Partial<Record<RequestableCapability, RequestableEntityTypeRead>>
 > = {
@@ -476,10 +440,6 @@ export function entityTypeReadDescription(
   }
 }
 
-/**
- * The labels of the requested items, joined for one English sentence. A
- * screen in another language joins the labels of its language itself.
- */
 export function permissionLabels(
   capabilityIds: readonly RequestableCapability[],
   entityTypeReads: readonly RequestableEntityTypeRead[],

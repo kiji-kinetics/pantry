@@ -1,4 +1,3 @@
-/* Each system is one row button; its access opens in a side drawer. */
 .access35-page button:not(:where(.pantry-select-trigger)).access35-system-row {
   display: flex;
   align-items: center;
@@ -18,7 +17,6 @@
 .access35-page button:not(:where(.pantry-select-trigger)).access35-system-row:focus-visible {
   outline-offset: -2px;
 }
-/* The hover fill follows the rounded corners of the list. */
 .access35-system:first-child > .access35-system-row {
   border-start-start-radius: calc(var(--pantry-radius-card) - 1px);
   border-start-end-radius: calc(var(--pantry-radius-card) - 1px);
@@ -52,7 +50,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* A removal asks in the permission row: the question takes the full row. */
 .access35-system-drawer .access35-permission {
   flex-wrap: wrap;
 }

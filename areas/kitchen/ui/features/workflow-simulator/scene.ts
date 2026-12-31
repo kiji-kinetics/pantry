@@ -176,15 +176,11 @@ export type SceneFrame = {
   readonly time: number;
   readonly selection: Selection;
   readonly top: boolean;
-  /** Label detail; frames without it use the automatic level. */
   readonly labels?: SceneLabelMode;
-  /** Present when the host shell, not the pane, opens the floor plan. */
   readonly floorPlan?: Readonly<{ open: boolean; minimap: boolean }>;
-  /** The Portal's language: a new one writes the labels again. */
   readonly language: Language;
 };
 
-/** View changes that start inside the scene but belong to the host shell. */
 export type SceneViewChange =
   | Readonly<{ kind: "floorPlan"; open: boolean }>
   | Readonly<{ kind: "minimap"; visible: boolean }>
@@ -194,7 +190,6 @@ export type SceneViewChange =
 export type SceneViewListener = (change: SceneViewChange) => void;
 
 const floorPlanPanelId = "workflow-dock-floorPlan";
-/** Home views that Recenter and the top-view toggle return to. */
 const cameraTarget = new THREE.Vector3(0, 0.9, 0);
 const standardCamera = new THREE.Vector3(9.6, 9.6, 11.5);
 const windowCamera = new THREE.Vector3(5.3, 13.2, 11.6);
@@ -206,7 +201,6 @@ function homeCamera(): THREE.Vector3 {
 }
 const topCamera = new THREE.Vector3(0, 17.8, 0.01);
 const CAMERA_FOV = 25;
-/** Batches closer than this share one label. */
 const batchGroupRadius = 0.4;
 const colors = [
   "#c99346",
@@ -217,19 +211,12 @@ const colors = [
   "#9b9860",
 ] as const;
 
-/** Batches and workers take palette colors in turn, wrapping past the end. */
 function paletteColor(index: number): string {
   return colors[index % colors.length] ?? colors[0];
 }
 
-/** The floor fills the width of a viewport of this aspect. */
 const FLOOR_ASPECT = 1.6;
 
-/**
- * The vertical field of view for a viewport. A panel beside the scene, or a
- * phone, makes the viewport narrow: the view then keeps its width, so the
- * whole floor stays in it.
- */
 function fittedFov(aspect: number): number {
   if (aspect >= FLOOR_ASPECT) return CAMERA_FOV;
   const half =
@@ -242,7 +229,6 @@ export class BakeryScene {
   private layoutPreview:
     import("./duke-layout-preview").DukeLayoutPreview | null = null;
   private readonly scene = new THREE.Scene();
-  /** The one owner of the renderer, its frames and its size. */
   private readonly host: SceneHost;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera = new THREE.PerspectiveCamera(
@@ -306,7 +292,6 @@ export class BakeryScene {
   private frame: SceneFrame;
   private pointer: { x: number; y: number } | null = null;
   private hovered: Selection | null = null;
-  /** The object that each scene label selects when it is clicked. */
   private labelTargets = new WeakMap<HTMLElement, Selection>();
   private hoverPoint: { x: number; y: number } | null = null;
   private hoverFrame = 0;
@@ -315,11 +300,6 @@ export class BakeryScene {
   private stationDeselected = false;
   private readonly onWindowKeyDown: (event: KeyboardEvent) => void;
 
-  /**
-   * `details` hosts the floor plan's selection and fit details for the shell.
-   * `unavailable` tells the page that the browser took the WebGL context, so
-   * the page shows the scene as unavailable and does not keep a stopped view.
-   */
   constructor(
     host: HTMLElement,
     frame: SceneFrame,
@@ -416,9 +396,7 @@ export class BakeryScene {
             this.controls.enabled = false;
             try {
               this.renderer.domElement.setPointerCapture(event.pointerId);
-            } catch {
-              /* ignore synthetic events without active pointer id */
-            }
+            } catch {}
             this.host.requestFrame();
             return;
           }
@@ -445,9 +423,7 @@ export class BakeryScene {
             this.controls.enabled = false;
             try {
               this.renderer.domElement.setPointerCapture(event.pointerId);
-            } catch {
-              /* ignore synthetic events without active pointer id */
-            }
+            } catch {}
             return;
           }
         }
@@ -1253,7 +1229,6 @@ export class BakeryScene {
     }
     this.floorPlan.setActors(actors);
   }
-  /** A click on a label selects its object, as a click on the object does. */
   private readonly pickLabel = (event: MouseEvent): void => {
     if (!(event.target instanceof Element)) return;
     const label = event.target.closest<HTMLElement>(".workflow-scene-label");
@@ -1263,12 +1238,6 @@ export class BakeryScene {
     this.stationDeselected = false;
     this.select(target, "unchanged");
   };
-  /**
-   * Labels stay one short line. A click on a label selects its object, and
-   * the selected label opens to a few details; the objects that belong to
-   * the selection keep their full name. "All" opens every label; "Off" hides
-   * every floating label in the 3D scene.
-   */
   private updateLabels(): void {
     const { run, time } = this.frame;
     const mode = this.frame.labels ?? "auto";
@@ -1621,7 +1590,6 @@ export class BakeryScene {
       model.localToWorld(localPosition),
     );
   }
-  /** Tells the shell whether the camera still sits at its home view. */
   private cameraSettled(): void {
     const home = this.frame.top ? topCamera : homeCamera();
     const moved =
@@ -1694,7 +1662,6 @@ export class BakeryScene {
       requestFrame: () => this.host.requestFrame(),
     };
   }
-  /** Moves the camera to a station inside the visible canvas area. */
   focusStation(id: StationId): void {
     this.equipmentPreviews.onFocusStation(id, this.previewHost());
     const model = this.stationModels.get(id);
@@ -1709,7 +1676,6 @@ export class BakeryScene {
       this.focusBounds(new THREE.Box3().setFromObject(model), true);
     }
   }
-  /** Live-previews equipment options on the matching 3D kitchen station. */
   previewEquipment(preview: StationEquipmentPreview): void {
     this.equipmentPreviews.apply(preview, this.previewHost());
   }
@@ -2130,7 +2096,6 @@ export class BakeryScene {
       this.host.requestFrame();
       return;
     }
-    // Hover previews follow a resting pointer, not a pan or rotate drag.
     if (event.buttons !== 0 || event.pointerType === "touch") return;
     this.hoverPoint = { x: event.clientX, y: event.clientY };
     if (this.hoverFrame === 0)
@@ -2183,20 +2148,14 @@ export class BakeryScene {
     this.host.requestFrame();
   }
   private layoutMotionChanged(): void {
-    // The views are hidden while the layout moves (the host holds the size);
-    // once it settles, allocate the final buffer and finish the GPU work now,
-    // not during the fade-in.
     if (this.host.resize() && layoutMotionResizing()) {
       this.host.flushResize();
       this.host.drawNow();
       this.renderer.getContext().finish();
     }
-    // The views fade in on this phase: place the labels against the settled
-    // layout first, so they do not shift as the fade begins.
     if (document.documentElement.getAttribute(LAYOUT_MOTION_ATTRIBUTE) === "in")
       this.host.drawNow();
   }
-  /** The camera fits the floor at each new size of the view. */
   private resized(width: number, height: number): void {
     this.labels.setSize(width, height);
     this.camera.fov = fittedFov(width / height);
@@ -2339,7 +2298,6 @@ export class BakeryScene {
     this.customFloorShell?.dispose();
     this.customFloorShell = null;
     this.lighting.dispose();
-    // The host frees the scene content, the renderer and its context.
     this.host.dispose();
     this.labels.domElement.remove();
   }
@@ -2381,7 +2339,6 @@ function buildBatchTrayVisual(accentColor: string): BatchTrayVisual {
     metalness: 0.02,
   });
 
-  // 600x400 mm brushed aluminium carrier sheet
   const carrierBase = new THREE.Mesh(
     new RoundedBoxGeometry(0.45, 0.016, 0.3, 3, 0.005),
     carrierMat,
@@ -2391,7 +2348,6 @@ function buildBatchTrayVisual(accentColor: string): BatchTrayVisual {
   carrierBase.receiveShadow = true;
   root.add(carrierBase);
 
-  // Batch-colored rim rails around the carrier perimeter
   const fbRailGeo = new RoundedBoxGeometry(0.456, 0.028, 0.024, 2, 0.005);
   for (const zSign of [-1, 1] as const) {
     const rail = new THREE.Mesh(fbRailGeo, accentMat);
@@ -2407,7 +2363,6 @@ function buildBatchTrayVisual(accentColor: string): BatchTrayVisual {
     root.add(rail);
   }
 
-  // Matsunaga 8P silicone-coated silver steel mould plate
   const mouldPlate = new THREE.Mesh(
     new RoundedBoxGeometry(0.36, 0.012, 0.23, 3, 0.004),
     mouldMat,
@@ -2512,12 +2467,6 @@ function workerObstacles(planId: BakeryFloorPlanId): readonly ApplianceId[] {
   return ["stage", "portion", "bake", "cool", "pack", ...storeDecorIds(planId)];
 }
 
-/**
- * Two seat bays along the 1.06 m `decor-bench` cognac leather cushion (0.51 m
- * center-to-center keeps two seated guests clear of shoulder overlap and avoids
- * lateral shifts when a second visitor sits down). `BENCH_SEAT_LOCAL_Z = -0.045`
- * clears both the `+0.087 m` lumbar bolster behind and the `-0.21 m` deck front.
- */
 const BENCH_SEAT_LATERAL_OFFSETS: readonly [number, number] = [-0.255, 0.255];
 const BENCH_SEAT_LOCAL_Z = -0.045;
 
@@ -2781,7 +2730,6 @@ type BatchLabelGroup = {
   readonly z: number;
   readonly swatches: LabelSwatch[];
 };
-/** Batches sitting together share one label instead of stacking. */
 function near(position: THREE.Vector3, group: BatchLabelGroup): boolean {
   return (
     Math.hypot(group.x - position.x, group.z - position.z) < batchGroupRadius
@@ -2797,7 +2745,6 @@ function labelPriority(
   if (hovered) return 1;
   return attention ? 2 : base;
 }
-/** "Baker 2" becomes "B2"; numbers stay whole so workers stay distinct. */
 function initials(name: string): string {
   let result = "";
   for (const word of name.trim().split(/\s+/)) {
@@ -2886,7 +2833,6 @@ function atStation(
     pose.z + 0.1 * Math.cos(pose.rotY),
   ];
 }
-/** An open batch label: its step, its size and when it finishes. */
 function batchLines(
   run: Run,
   batch: Batch,
@@ -2900,7 +2846,6 @@ function batchLines(
   return lines;
 }
 
-/** An open worker label: the task in hand, or that the worker is free. */
 function workerLines(run: Run, resource: string, time: number): string[] {
   const task = run.intervals.find(
     (iv): iv is Process =>

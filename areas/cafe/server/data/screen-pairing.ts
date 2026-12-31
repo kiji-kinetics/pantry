@@ -1,8 +1,5 @@
-// The pairing codes that a menu screen shows before an operator claims it.
-
 type Database = Pick<D1Database, "prepare">;
 
-/** The unexpired pairing for the code, or null. */
 export function readOpenScreenPairing(
   db: Database,
   code: string,
@@ -17,7 +14,6 @@ export function readOpenScreenPairing(
     .first<{ pairing_id: string; claimed_at: number | null }>();
 }
 
-/** Claims the pairing for the organisation; false when another claim won. */
 export async function claimScreenPairing(
   db: Database,
   input: Readonly<{
@@ -44,11 +40,6 @@ export async function claimScreenPairing(
   return claimed.meta.changes !== 0;
 }
 
-/**
- * Removes a claimed pairing as its screen collects the token, so that the
- * token leaves the database at its first read. False when another read
- * took it first.
- */
 export async function deleteCollectedScreenPairing(
   db: Database,
   pairingId: string,
@@ -63,7 +54,6 @@ export async function deleteCollectedScreenPairing(
   return deleted.meta.changes === 1;
 }
 
-/** Removes the pairings whose codes have expired. */
 export async function deleteExpiredScreenPairings(
   db: Database,
   now: number,
@@ -74,7 +64,6 @@ export async function deleteExpiredScreenPairings(
     .run();
 }
 
-/** How many codes are open, and how many of them the client asked for. */
 export function countOpenScreenPairings(
   db: Database,
   clientKey: string,
@@ -88,7 +77,6 @@ export function countOpenScreenPairings(
     .first<{ total: number; mine: number }>();
 }
 
-/** Stores a new code; false when another screen shows the same code now. */
 export async function insertScreenPairing(
   db: Database,
   input: Readonly<{
@@ -117,7 +105,6 @@ export async function insertScreenPairing(
   return inserted.meta.changes === 1;
 }
 
-/** The secret hash, expiry and token of a pairing, or null. */
 export function readScreenPairingState(
   db: Database,
   pairingId: string,

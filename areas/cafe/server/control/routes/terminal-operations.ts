@@ -18,12 +18,6 @@ import {
   readTerminalConfiguration,
 } from "../../counter-terminals";
 
-/**
- * The reads of Counters & payments, and the start of a pairing. Each other
- * change of a counter terminal is an operation (FND-12, CAFE-01). The start
- * of a pairing stays here: its answer holds the code that a person types on
- * the Square Terminal, and the answer of an operation goes into a record.
- */
 export type TerminalOperationsControlRoute =
   | Readonly<{ kind: "terminalOperations"; organisationIdRaw: string }>
   | Readonly<{ kind: "terminalPairings"; organisationIdRaw: string }>

@@ -1,12 +1,3 @@
-/* ---------------------------------------------------------------------------
- * Plan 31 commerce: views, boards, and purchasing.
- *
- * Views are destinations, so they get a tab row rather than a form control.
- * Boards read left to right as a pipeline. Everything reuses the console's
- * existing tokens; the dialogs reuse the .access35-dialog sheet.
- * ------------------------------------------------------------------------ */
-
-/* Display options recede until asked for; the view itself is the content. */
 .commerce-display-options {
   margin-block: 4px;
 }
@@ -39,7 +30,6 @@
   font-size: 12px;
 }
 
-/* Purchasing actions sit above the directory they act on. */
 .commerce-actions {
   display: grid;
   gap: 12px;
@@ -112,13 +102,10 @@
   font-size: 12px;
 }
 
-/* The exception panel's own notice needs to clear the fieldset below it. */
 .commerce-exception-workbench > .notice {
   margin-block-end: 14px;
 }
 
-/* A table needs room the 920px reading column does not have, so it spans the
-   page under its tab row; the Display options form stays measured. */
 .commerce-purchasing,
 .commerce-collection {
   max-width: none;
@@ -128,7 +115,6 @@
   max-width: 920px;
 }
 
-/* Commerce overview keeps operational counts and pricing controls easy to scan. */
 .commerce-panel:has(> .commerce-allowances) > .commerce-count-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -235,7 +221,6 @@
   gap: 10px;
 }
 
-/* Access content reflows within the space left by the workspace navigation. */
 .access35-page {
   max-width: 1120px;
   width: 100%;
@@ -431,7 +416,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* The answer to an inline check stays under its question. */
 .access35-check-result:empty {
   display: none;
 }
@@ -476,7 +460,6 @@
   margin: 0;
   list-style: none;
 }
-/* One surface holds every system; hairlines separate the rows. */
 .access35-system-list {
   border: 1px solid var(--border);
   border-radius: var(--pantry-radius-card);
@@ -500,7 +483,6 @@
   color: var(--ink-2);
   background: var(--surface);
 }
-/* In the list of systems, the workspace tile has the size of an app tile. */
 .access35-system-row > .access35-system-tile {
   width: 40px;
   height: 40px;
@@ -633,7 +615,6 @@
     flex-direction: column;
   }
 }
-/* One soft card per group: the action leads, its mode trails on the same row. */
 .access35-capability-group {
   display: grid;
   gap: 8px;
@@ -692,7 +673,6 @@
   min-width: 150px;
 }
 
-/* Dialogs take initial focus on open; the container itself needs no ring. */
 dialog[tabindex="-1"]:focus {
   outline: none;
 }

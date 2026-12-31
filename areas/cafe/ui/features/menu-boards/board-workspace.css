@@ -1,12 +1,5 @@
-/* The Boards workspace (Plan 40B): a canvas that fills the page below the
-   Portal's top bar, with floating panels over it, as in a design tool. On a
-   narrow screen the panels stay in the page flow above and below the
-   canvas. */
-
 .menu-board-workspace {
   --panel-gap: 8px;
-  /* The floating panels sit below the Portal's top bar, over the canvas
-     that runs under it. */
   --float-top: var(--panel-gap);
   --panel-start-width: 248px;
   --panel-end-width: 304px;
@@ -22,21 +15,17 @@
   container: menu-board-workspace / inline-size;
 }
 
-/* The body carries the layout, because a container query styles only the
-   container's descendants. */
 .menu-board-workspace-body {
   position: absolute;
   inset: 0;
 }
 
-/* On a phone the workspace stays in the page flow and scrolls with it. */
 @media (max-width: 900px) {
   .menu-board-workspace-body {
     position: static;
   }
 }
 
-/* Over 900 px wide, the workspace takes the whole Portal pane. */
 @media (min-width: 901px) {
   .portal-main:has(.menu-board-workspace) {
     position: relative;
@@ -50,8 +39,6 @@
   .portal-main-inner:has(.menu-board-workspace) > .portal-heading {
     display: none;
   }
-  /* The canvas runs under the Portal's top bar to the top of the screen;
-     the bar's buttons float over it, as the panels do. */
   .menu-board-workspace {
     --float-top: calc(var(--portal-header-top, 0px) + var(--panel-gap));
     position: absolute;
@@ -79,8 +66,6 @@
   pointer-events: none;
   outline: none;
 }
-
-/* ── The canvas ─────────────────────────────────────────────────────── */
 
 .menu-board-viewport {
   position: absolute;
@@ -129,14 +114,11 @@
   white-space: nowrap;
 }
 
-/* While Space is held, a drag anywhere pans, also over the board. */
 .menu-board-pan-shield {
   position: absolute;
   inset: 0;
   z-index: 4;
 }
-
-/* ── Floating chrome ────────────────────────────────────────────────── */
 
 .menu-board-float,
 .menu-board-panel {
@@ -150,7 +132,6 @@
 
 .menu-board-panel {
   position: absolute;
-  /* On a canvas page the panels start below the board editor's top row. */
   top: var(--panel-top, var(--float-top));
   bottom: var(--panel-gap);
   z-index: 10;
@@ -240,7 +221,6 @@
   color: var(--ink);
 }
 
-/* The Menu Designer sheet buttons as a segmented control at the top of the left panel. */
 .menu-tabs.menu-tabs-segmented {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -264,7 +244,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* An odd last sheet takes the whole row, so that no half row stays empty. */
 .menu-tabs.menu-tabs-segmented.menu-board-menu-links > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -275,7 +254,6 @@
   box-shadow: 0 1px 2px color-mix(in oklch, var(--ink) 14%, transparent);
 }
 
-/* The board list, as the pages list of a design tool. */
 .menu-boards-list .menu-boards-chips {
   display: flex;
   flex-direction: column;
@@ -320,7 +298,6 @@
   display: none;
 }
 
-/* The layers list fills the rest of the left panel. */
 .menu-board-layers-host .menu-canvas-layers {
   flex: 1;
   min-height: 0;
@@ -367,12 +344,10 @@
   font-size: 12px;
 }
 
-/* The toolbar floats at the top, between the panels. */
 .menu-board-toolbar {
   position: absolute;
   top: var(--float-top);
   left: calc(var(--panel-start-width) + var(--panel-gap) * 2);
-  /* Room on the right for the zoom bar. */
   right: calc(var(--panel-end-width) + var(--panel-gap) * 3 + 168px);
   z-index: 9;
   width: fit-content;
@@ -452,8 +427,6 @@
   border-left: 1px solid var(--border);
 }
 
-/* Zoom, top right of the canvas, beside the inspector, as in Figma; the
-   screen guides of the design tools sit at the bottom left. */
 .menu-board-zoom,
 .menu-board-view-footer {
   position: absolute;
@@ -507,7 +480,6 @@
   text-align: center;
 }
 
-/* Notices float at the bottom centre. */
 .menu-board-notices {
   position: absolute;
   bottom: var(--panel-gap);
@@ -531,8 +503,6 @@
 .menu-board-notices:empty {
   display: none;
 }
-
-/* ── The inspector (right panel) ────────────────────────────────────── */
 
 .menu-board-panel-actions {
   display: flex;
@@ -596,7 +566,6 @@
   overscroll-behavior: contain;
 }
 
-/* The drawers become flat sections of the panel. */
 .menu-board-panel-body .menu-boards-side {
   max-width: none;
   gap: 0;
@@ -643,8 +612,6 @@
   padding: 0 10px;
   font-size: 12px;
 }
-
-/* ── A narrow pane: the panels stay in the page flow. ──────────────── */
 
 @container menu-board-workspace (max-width: 760px) {
   .menu-board-workspace-body {
@@ -701,8 +668,6 @@
   }
 }
 
-/* A pane of middle width, as when the chat is open: narrower panels and
-   one row of tools. */
 @container menu-board-workspace (min-width: 761px) and (max-width: 1180px) {
   .menu-board-workspace-body {
     --panel-start-width: 208px;
@@ -714,8 +679,6 @@
   }
 }
 
-/* Each colour is one row: swatch, name, value. The drawer's column labels
-   would stack them. */
 .menu-boards-drawer .menu-board-style-colors label {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
@@ -731,7 +694,6 @@
   padding: 0;
 }
 
-/* Screen guides: where a screen of another shape cuts the board. */
 .menu-canvas-screen-guide {
   position: absolute;
   top: 0;
@@ -789,8 +751,6 @@
   border-radius: 50%;
 }
 
-/* The Select in the board editor: full width in a drawer field,
-   its own width in the toolbar. */
 .menu-board-panel-body label > .pantry-select-trigger,
 .menu-canvas-fields label > .pantry-select-trigger {
   width: 100%;
@@ -800,7 +760,6 @@
   max-width: 230px;
 }
 
-/* The align row at the top of the inspector (Figma's Design panel). */
 .menu-board-align-row {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
@@ -819,7 +778,6 @@
   padding-left: 4px;
 }
 
-/* X, Y, W and H in a compact grid, each label inside its field. */
 .menu-board-panel-body .menu-canvas-fields-grid label {
   position: relative;
   display: block;
@@ -856,15 +814,10 @@
   height: 28px;
 }
 
-/* A Menu Designer sheet (Plan 40B): the menu items, with the shop's publication
-   and serving hours, or the screens, in the Portal's side drawer. The menu
-   editor needs a wider drawer than the default. */
 .side-drawer.menu-board-sheet-drawer[open] {
   inline-size: min(760px, 100vw);
 }
 
-/* The screens and the Google profile are lists to read, so they are narrower
-   than the menu items, which a person edits. */
 .side-drawer.menu-board-sheet-drawer:is(
     .menu-board-sheet-screens,
     .menu-board-sheet-google-maps
@@ -872,7 +825,6 @@
   inline-size: min(600px, 100vw);
 }
 
-/* The checkout builder has its settings beside a preview of the page. */
 .side-drawer.menu-board-sheet-drawer.menu-board-sheet-checkout[open] {
   inline-size: min(1180px, 100vw);
 }
@@ -881,7 +833,6 @@
   font-size: 14px;
 }
 
-/* A grid item takes its content's width; the sheets wrap to the drawer. */
 .menu-board-sheet-body > * {
   min-width: 0;
 }

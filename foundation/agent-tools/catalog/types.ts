@@ -11,7 +11,6 @@ import type { RequestableCapability } from "@kiji-kinetics/authority/authorizati
 import type { JsonSchema } from "./selection";
 import type { ToolCallSummary } from "../action-record";
 
-/** The file that a file tool names: its account, its provider and its id. */
 export type CanonicalFileReference = Readonly<{
   readonly integrationAccountId: IntegrationAccountId;
   readonly provider: FileContextProvider;
@@ -56,10 +55,6 @@ export type HarnessCodeModeSandbox = (executionId: string) => CodemodeRemote;
 export type HarnessNativeCodeMode =
   | {
       readonly kind: "enabled";
-      /**
-       * `null` when this deployment has no sandbox Worker. Admission then
-       * fails before any reservation, and no other executor takes its place.
-       */
       readonly sandbox: HarnessCodeModeSandbox | null;
       readonly admission: HarnessCodeModeAdmission;
       executeTool(
@@ -68,23 +63,8 @@ export type HarnessNativeCodeMode =
         inputJson: string,
         callId: string,
       ): Promise<AuthorizedHarnessToolResult>;
-      /**
-       * The capabilities that the nested call `callId` claimed. They are the
-       * sources of its result, and they are stored with that result.
-       */
       claimedCapabilities(callId: string): readonly string[];
-      /**
-       * The outcome of the nested call `callId`, in the words of the action
-       * record, when its handler ran in this process. Null for a call that
-       * was refused before its handler.
-       */
       callSummary(callId: string): ToolCallSummary | null;
-      /**
-       * Whether a result with these sources may reach generated code now. It
-       * reads current authority, and it spends no allowance. A replay asks
-       * this for every recorded result, because a recorded result is not
-       * current authorization.
-       */
       authorizeSources(
         capabilities: readonly string[],
       ): Promise<Result<null, { readonly detail: string }>>;
@@ -122,34 +102,14 @@ export type HarnessCodeModeAuthority = {
 
 export type HarnessCatalogSelection = {
   readonly allowedCapabilities: readonly HarnessCapabilityName[];
-  /**
-   * The page commands that the turn offers (Plan 87). A surface tool is
-   * offered when its command is in this list. The field keeps its first
-   * name: the first page with commands was the Kitchen workspace.
-   */
   readonly bakerySurfaceCommands?: readonly string[];
-  /** True for a turn that may propose a Memory from a person's message. */
   readonly memoryProposal?: boolean;
-  /** True for a Slack thread turn, which may schedule a follow-up turn. */
   readonly followUp?: boolean;
-  /**
-   * True for a Portal chat turn or a Slack thread turn, which may propose a
-   * side Case (Plan 74).
-   */
   readonly sideCaseProposal?: boolean;
-  /**
-   * True for a Portal chat step that a person's message started, which may
-   * keep its chat from the expiry (Plan 112).
-   */
   readonly chatKeep?: boolean;
-  /**
-   * True for a Slack thread or Portal chat turn, which may ask a person for
-   * a capability it lacks.
-   */
   readonly permissionRequest?: boolean;
 };
 
-/** What the agent states when it proposes a Memory from a chat message. */
 export type HarnessMemoryProposalRequest = Readonly<{
   statement: string;
   memoryKind: "fact" | "preference";
@@ -173,7 +133,6 @@ export type HarnessMemoryProposal = (
   request: HarnessMemoryProposalRequest,
 ) => Promise<HarnessMemoryProposalResult>;
 
-/** When to come back to a Slack thread, and what to do then. */
 export type HarnessFollowUpRequest = Readonly<{
   afterMinutes: number;
   note: string;
@@ -199,7 +158,6 @@ export type HarnessFollowUpSchedule = (
   request: HarnessFollowUpRequest,
 ) => Promise<HarnessFollowUpResult>;
 
-/** Separate work that the agent proposes as a side Case (Plan 74). */
 export type HarnessSideCaseProposalRequest = Readonly<{
   title: string;
   brief: string;
@@ -221,7 +179,6 @@ export type HarnessSideCaseProposal = (
   request: HarnessSideCaseProposalRequest,
 ) => Promise<HarnessSideCaseProposalResult>;
 
-/** The tools that a turn offers by its origin, each on or off. */
 export type TurnToolFlags = Required<
   Pick<
     HarnessCatalogSelection,
@@ -233,7 +190,6 @@ export type TurnToolFlags = Required<
   >
 >;
 
-/** A turn that offers no tool by its origin. */
 export const NO_TURN_TOOLS: TurnToolFlags = {
   memoryProposal: false,
   followUp: false,
@@ -242,10 +198,6 @@ export const NO_TURN_TOOLS: TurnToolFlags = {
   chatKeep: false,
 };
 
-/**
- * What the keep of a chat did (Plan 112). The receipt names the chat whose
- * pin the call set. A refusal throws with its reason.
- */
 export type HarnessChatKeepResult = Readonly<{
   kind: "chat_kept";
   receiptId: string;
@@ -254,7 +206,6 @@ export type HarnessChatKeepResult = Readonly<{
 
 export type HarnessChatKeep = () => Promise<HarnessChatKeepResult>;
 
-/** What a turn can hold: what an agent asks for, and what a turn gets. */
 export type HarnessCapabilityName =
   | RequestableCapability
   | typeof CAPABILITY_KEYS.integrationDiscoveryRead
@@ -269,14 +220,8 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.messageLinkRead
   | typeof CAPABILITY_KEYS.workspaceQuery;
 
-/** The tool call a proposal comes from, as the accepted history names it. */
 export type CommerceActionProposalOrigin = Readonly<{ toolCallId: string }>;
 
-/**
- * What one step changed, in values that a later call needs: ids, revisions,
- * states, counts and times. It holds no text of a record and nothing that the
- * step only read, because such content needs the check of a read.
- */
 export type StaffPageChange = Readonly<
   Record<string, string | number | boolean | null>
 >;
@@ -284,7 +229,6 @@ export type StaffPageChange = Readonly<
 export type StaffPageToolReceipt = Readonly<{
   receiptId: string;
   result: string;
-  /** Absent for a step that gives no value of its own. */
   changed?: StaffPageChange;
 }>;
 
@@ -320,32 +264,17 @@ export type HarnessCodeModeExecutionLease = {
   readonly leaseId: string;
 };
 
-/** An execution that the admission holds for the current runtime lease. */
 export type HarnessCodeModeAdmittedExecution = HarnessCodeModeExecutionLease & {
-  /** The deadline of the first admission. A resumed execution keeps it. */
   readonly executionDeadlineAt: number;
-  /**
-   * `false` when an earlier process admitted the execution under another
-   * catalog or policy. The reservation settles, and no VM starts.
-   */
   readonly runnable: boolean;
 };
 
-/**
- * Decides whether results with these sources may be read now. It validates
- * current authority for every capability, and it claims no budget.
- */
 export type HarnessSourceAuthorization = (
   capabilities: readonly HarnessCapabilityName[],
 ) => Promise<Result<null, { readonly detail: string }>>;
 
 export type HarnessCodeModeExecutionOutcome = CodeModeExecutionOutcome;
 
-/**
- * A capability claim that a global admission freeze refused. The script that
- * made the call stops: it must not continue on a value that the freeze kept
- * from it.
- */
 export class CodeModeAdmissionFrozenError extends Error {
   constructor() {
     super("Code Mode capability claim failed: code_mode_platform_disabled");
@@ -358,7 +287,6 @@ export type HarnessCodeModeAdmission = {
     source: string,
     callId: string,
   ): Promise<HarnessCodeModeAdmittedExecution>;
-  /** Rejects with `CodeModeAdmissionFrozenError` during an admission freeze. */
   claim(
     lease: HarnessCodeModeExecutionLease,
     callId: string,
@@ -369,12 +297,6 @@ export type HarnessCodeModeAdmission = {
     callId: string,
     outputBytes: number,
   ): Promise<void>;
-  /**
-   * Ends the capability calls that an earlier process of this execution left
-   * in flight, or that a failed claim or completion left in flight, and takes
-   * the counts of the Organisation. It runs only after the calls of this
-   * process ended.
-   */
   abandon(lease: HarnessCodeModeExecutionLease): Promise<void>;
   settle(
     lease: HarnessCodeModeExecutionLease,

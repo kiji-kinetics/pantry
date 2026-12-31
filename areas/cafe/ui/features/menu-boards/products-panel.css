@@ -1,6 +1,3 @@
-/* The left panel's Layers, Products and Images tabs, and the Products
-   list (Plan 40B). */
-
 .menu-board-left {
   flex: 1;
   min-height: 0;
@@ -172,7 +169,6 @@ img.menu-board-product-mark {
   font-size: 12px;
 }
 
-/* A product drag over the canvas. */
 .menu-board-viewport[data-dropping="true"]::after {
   content: "";
   position: absolute;
@@ -183,7 +179,6 @@ img.menu-board-product-mark {
   pointer-events: none;
 }
 
-/* The look buttons of a product in the inspector. */
 .menu-board-looks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

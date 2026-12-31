@@ -82,7 +82,6 @@ type FactoryStationModel =
   | "dishwasher-sink-station"
   | "beverage-frother-station";
 
-/** A station of a factory without robot cells: equipment and its stores. */
 export type FactoryStationSource = Readonly<{
   id: string;
   label: string;
@@ -90,13 +89,9 @@ export type FactoryStationSource = Readonly<{
   x: number;
   z: number;
   rotY?: number;
-  /** Carrier stores drawn on this station, in placement order. */
   stores: readonly string[];
-  /** The store whose occupancy the station label shows. */
   primary: string;
-  /** Equipment resources whose queues belong to this station. */
   resources: readonly string[];
-  /** Worker locations that stand at this station. */
   locations: readonly string[];
 }>;
 
@@ -109,7 +104,6 @@ export type FactoryWorker = Readonly<{
   taskId?: string | null;
 }>;
 
-// The countertop equipment stands on a commercial steel table of this height (850 mm JIS standard).
 const COUNTER = 0.85;
 const TABLE_SCALE = [0.787, 0.942, 0.853] as const;
 const OVEN_STAND_SCALE = [0.72, 0.942, 1.12] as const;
@@ -244,7 +238,6 @@ function parts(model: FactoryStationModel): readonly PartPlacement[] {
     case "beverage-frother-station":
       return [
         { url: mapleUrl, scale: BAR_TABLE_SCALE },
-        // The two-group Linea is 693 mm wide: it takes the left half of the bar.
         { url: lineaUrl, dx: -0.32, y: COUNTER, dz: -0.02 },
         { url: df64Url, dx: 0.11, y: COUNTER, dz: 0.04 },
         { url: lagomCasaUrl, dx: 0.28, y: COUNTER, dz: 0.04 },
@@ -263,10 +256,6 @@ const OVEN_PHASE = {
   fault: "fault",
 } as const;
 
-/**
- * Equipment models and the accepted store contents. The models come from the
- * existing bakery asset set; the contents follow the engine's store view.
- */
 export class FactoryStations {
   readonly root = new THREE.Group();
   private oven: OvenVisual | null = null;
@@ -366,7 +355,6 @@ export class FactoryStations {
       ? APPLIANCE_FOOTPRINTS[station.id]
       : undefined;
     if (station.model === "maruzen-mbco-4me") {
-      // The exported studio tray would overlap the scheduled carriers.
       takeOvenTray(group)?.traverse(disposeObject);
       this.oven = bindOvenVisual(group);
     }
@@ -376,7 +364,6 @@ export class FactoryStations {
     return group;
   }
 
-  /** The loaded equipment of one station, for selection. */
   station(id: string): THREE.Object3D | null {
     for (const child of this.root.children)
       if (
@@ -389,7 +376,6 @@ export class FactoryStations {
     return null;
   }
 
-  /** Where a station's label sits above its equipment. */
   anchor(station: FactoryStationSource): THREE.Vector3 {
     const current = this.stations.find((s) => s.id === station.id) ?? station;
     const isTall =
@@ -463,7 +449,6 @@ export class FactoryStations {
         worker.destination !== undefined && worker.destination !== null
           ? this.stations.find(standsAt.bind(null, worker.destination))
           : undefined;
-      // Only offset along the counter when multiple workers share the same station
       const peersAtSameStation = workers.filter(
         (w) => w.location === worker.location,
       );
@@ -895,7 +880,6 @@ function canopyExhaustHoodVisual(
       (hvac.canopyHoodExhaustCfm * 0.04 + idx * 1.1) % (Math.PI * 2);
     hood.add(impeller);
 
-    // Upward convective capture draft ring into the canopy hood
     const draftRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.18 + cfmRatio * 0.08, 0.008, 10, 24),
       emissiveMaterial(statusColor, statusColor, 0.45, 0.32 * cfmRatio),
@@ -917,7 +901,6 @@ function buildDoorOrInterlockOverlay(
   const r = state.doorOpenRatio;
   switch (state.appliance) {
     case "hobart-hl200": {
-      // Swung-open planetary safety wire cage arc
       const guard = new THREE.Mesh(
         new THREE.CylinderGeometry(
           0.145,
@@ -937,7 +920,6 @@ function buildDoorOrInterlockOverlay(
       return overlay;
     }
     case "vitamix-quiet-one": {
-      // Tilted polycarbonate sound enclosure hood
       const hood = new THREE.Mesh(
         new THREE.BoxGeometry(0.19, 0.24, 0.19),
         emissiveMaterial(0x94a3b8, 0xd9483b, 0.55, 0.42),
@@ -948,7 +930,6 @@ function buildDoorOrInterlockOverlay(
       return overlay;
     }
     case "winterhalter-uc-l": {
-      // Drop-down undercounter dishwasher door hinged at bottom
       const pivot = new THREE.Group();
       pivot.position.set(0, -0.14, 0.14);
       const door = new THREE.Mesh(
@@ -1146,7 +1127,6 @@ function applianceStateVisual(
         break;
       }
       case "maruzen-mbco-4me":
-        // The articulated GLB already has a chamber lamp and readouts.
         break;
       case "hoshizaki-rt-120snj": {
         const isDefrost = state.programSummary.includes("Defrost");
@@ -1229,7 +1209,6 @@ function applianceStateVisual(
   return group;
 }
 
-/** A financier tray, a 3-tin deformed-shell pie tray, a cooling grid or a preparation vessel. */
 function carrierItem(
   carrier: string,
   store: string,
@@ -1295,7 +1274,6 @@ function carrierItem(
   base.castShadow = true;
   base.receiveShadow = true;
   item.add(base);
-  // Filled trays and loaded grids carry eight financiers.
   if (store !== "clean-trays" && store !== "empty-grids") {
     for (let cavity = 0; cavity < 8; cavity++) {
       const piece = new THREE.Mesh(
@@ -1314,7 +1292,6 @@ function carrierItem(
   return item;
 }
 
-/** The display offsets use the unrotated station frame. */
 function orientStationObject(
   object: THREE.Object3D,
   station: FactoryStationSource,
@@ -1336,7 +1313,6 @@ function placeItem(
 ): void {
   switch (station.model) {
     case "cooling-rack": {
-      // Loaded grids fill shelves from the top; empty grids wait at the bottom.
       const shelf =
         store === "empty-grids" ? 0.12 + slot * 0.1 : 1.62 - slot * 0.1;
       item.position.set(station.x, shelf, station.z);

@@ -2,11 +2,6 @@ import React from "react";
 import { Search } from "lucide-react";
 import "./search-field.css";
 
-/*
- * The Portal search field: the search icon and one text input in a field of
- * the Portal look. The page gives the width through `className`. The label
- * is the name for a screen reader, and the hint when no `placeholder` is set.
- */
 export function SearchField({
   label,
   className,
@@ -20,7 +15,6 @@ export function SearchField({
   Readonly<{
     label: string;
     className?: string;
-    /** `lg` is the main search of a page, over its list. */
     size?: "md" | "lg";
   }>): React.ReactElement {
   return (

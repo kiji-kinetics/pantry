@@ -1,5 +1,3 @@
-// The menu draft socket of a person and the café menu that a guest reads,
-// which the café menu journeys share (Plans 81, 103 and 108).
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { type CommerceBuyerMenuV1 } from "@kiji-kinetics/commerce-client";
@@ -24,7 +22,6 @@ import { applied } from "./menu-board-journey-support";
 
 const CAFE_MENU_ID = "menu_cafe_main";
 
-/** The replica gets the room's document, as an opened editor does. */
 export async function syncMenuDraft(
   socket: WebSocket,
   draft: MenuDraftDoc,
@@ -43,7 +40,6 @@ export async function syncMenuDraft(
   applied(draft.apply(message.missingUpdate));
 }
 
-/** A person's change of the draft, which the room accepts. */
 export async function submitMenuDraft(
   socket: WebSocket,
   updateId: string,
@@ -62,7 +58,6 @@ export async function submitMenuDraft(
   expect(accepted).toMatchObject({ kind: "update_accepted", updateId });
 }
 
-/** The next server message of a kind; a failure frame fails the wait. */
 function nextMenuMessage(
   socket: WebSocket,
   kind: MenuDraftServerMessage["kind"],
@@ -92,7 +87,6 @@ function nextMenuMessage(
   });
 }
 
-/** What the café's page reads for a guest before an order: its catalog. */
 export async function guestCafeCatalog(merchantId: string) {
   const buyer = guestBuyer();
   const session = await buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
@@ -109,7 +103,6 @@ export async function guestCafeCatalog(merchantId: string) {
   return catalog.value;
 }
 
-/** The café menu that a guest's catalog read gives. */
 export async function guestCafeMenu(
   merchantId: string,
 ): Promise<CommerceBuyerMenuV1> {
@@ -121,12 +114,10 @@ export async function guestCafeMenu(
   return menu;
 }
 
-/** Commerce serves a buyer catalog from a snapshot for a few seconds. */
 export function catalogSnapshotExpires(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 6_000));
 }
 
-/** The saved draft as the Portal reads it: its revision and its menu. */
 export async function readMenuDraftAs(
   base: string,
   session: IssuedControlSession,
@@ -144,10 +135,6 @@ export async function readMenuDraftAs(
   return { revision: body.value.revision, draft };
 }
 
-/**
- * The option price changes of a publication. Its answer names each option by
- * id, and the draft that the person published has the names, as on the page.
- */
 export function publicationPriceChanges(
   body: unknown,
   draft: MenuDraftSnapshot,
@@ -173,7 +160,6 @@ export function publicationPriceChanges(
   );
 }
 
-/** A person's publication of a saved draft revision from the Menu Designer page. */
 export async function publishMenuDraftAs(
   base: string,
   session: IssuedControlSession,

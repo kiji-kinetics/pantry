@@ -7,8 +7,6 @@ import { block, finish } from "./spatial/furniture-parts";
 import { disposeObject } from "../scene/dispose";
 import fridgeUrl from "../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
 
-// RT-120SNJ-S drawing D38193 gives 440 mm leaves and 350/351 mm clear openings.
-// The reused cabinet and the two track depths are visual approximations.
 const tracks = {
   fujii: {
     width: 0.43,

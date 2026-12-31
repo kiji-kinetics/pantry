@@ -1,7 +1,3 @@
-// The preview of the checkout builder (Plan 170 phase 3): the shop's own
-// checkout page in a frame of the Portal, with the design that the owner
-// edits. It reads the shop's real menu, and the buyer's controls are off: it
-// makes no cart, no checkout and no payment.
 import React from "react";
 import {
   DEFAULT_CHECKOUT_DESIGN,
@@ -35,7 +31,6 @@ export class CheckoutPreview extends StorefrontApp {
     return this.#design;
   }
 
-  /** Nobody can type here, so the owner sees a gift that is filled in. */
   override giftDraft(): GiftDraft | undefined {
     return offeredGift(this.giftOffer(), sampleGift(this.cafeLanguage));
   }
@@ -43,7 +38,6 @@ export class CheckoutPreview extends StorefrontApp {
   override componentDidMount(): void {
     super.componentDidMount();
     window.addEventListener("message", this.#receive);
-    // The design holds no secret, and the Portal checks the sender.
     window.parent.postMessage({ type: "kiji.checkout-preview.ready" }, "*");
   }
 
@@ -58,8 +52,6 @@ export class CheckoutPreview extends StorefrontApp {
   ): void {
     super.componentDidUpdate(props, state);
     if (this.state.kind !== "catalog") return;
-    // Two products of the menu, as a buyer's order. Each start of the page
-    // gives a new, empty basket, so the basket itself says what to do.
     const { config } = this.props;
     const selection =
       config.kind === "cafe"

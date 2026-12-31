@@ -5,7 +5,6 @@ import type { ShopLocation } from "@kiji-kinetics/commerce-client";
 import { readShopLocationSetting } from "../../shop-location";
 import { prepareStaffPageWork, readShopSetting } from "./read-support";
 
-/** The location of the shop for the Portal chat agent (Plan 170 phase 4). */
 export async function readShopLocationForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ location: ShopLocation | null }>> {
@@ -16,7 +15,6 @@ export async function readShopLocationForEmbeddedHarness(
   });
 }
 
-/** Buyers read the location with the catalog, so the product read admits it. */
 function locationWork({
   env,
   execution,

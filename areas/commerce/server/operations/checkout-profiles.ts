@@ -39,12 +39,6 @@ import {
   type CheckoutProfileRecords,
 } from "../checkout-profile-records";
 
-/**
- * The checkout profiles of the Checkout page (COM-04), as operations
- * (FND-12). A profile is a draft until a person publishes it, and buyers get
- * it only after its activation for a storefront.
- */
-
 const NAME_MAX = 255;
 const CHANGES_MAX = 20;
 
@@ -172,12 +166,6 @@ const AUTHORITY = {
   readRole: "viewer",
 } as const;
 
-/**
- * A publication and an activation decide how the shop takes money, so only a
- * press of an owner or an admin on a page runs them. An agent changes the live
- * checkout through a proposal of the action ledger, which a person approves
- * with a strong sign-in (COM-05).
- */
 const PEOPLE_ONLY = {
   authority: { capability: null, role: "admin", readRole: "viewer" },
   humanOnly: "approval",
@@ -228,7 +216,6 @@ type Shop = Readonly<{
   records: CheckoutProfileRecords;
 }>;
 
-/** The profiles of the shop now. Null: Commerce gave no records. */
 async function openShop(context: StepContext): Promise<Shop | null> {
   const merchant = await operationMerchant(context);
   if (merchant === null) return null;
@@ -245,7 +232,6 @@ async function openShop(context: StepContext): Promise<Shop | null> {
     : null;
 }
 
-/** The shop for a card. An error: a card with no read shows nothing. */
 async function cardShop(context: StepContext): Promise<Shop> {
   const shop = await openShop(context);
   if (shop === null) throw new Error("Commerce gave no checkout profiles");
@@ -284,10 +270,6 @@ function routingRefusal(
     : refused(refusal.error, { reason: refusal.detail });
 }
 
-/**
- * What a refused engine command means. A command that got no clear answer
- * throws: the gate records "not known", and the next run reads the profile.
- */
 function engineRefusal(
   error: CommerceClientError,
   what: string,
@@ -343,7 +325,6 @@ const createOutcome = Type.Object(
   {
     checkoutProfileId: PROFILE_ID,
     revision: REVISION,
-    /** False: the shop had this draft already. */
     created: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -359,7 +340,6 @@ type CreatePlan =
     }>
   | OperationRefused<Refusal>;
 
-/** The draft that a creation makes, from the profile that it copies. */
 function createPlan(
   shop: Shop,
   input: Static<typeof createInput>,
@@ -440,9 +420,7 @@ export const checkoutProfileCreate = defineOperation({
     id: outcome?.checkoutProfileId ?? input.checkoutProfileId,
   }),
   authority: AUTHORITY,
-  // The name of a profile is text that each member reads on the Checkout page.
   content: { scope: SCOPE, reaches: "organisation", readers: "every_member" },
-  // No step takes a draft away again.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -496,9 +474,6 @@ export const checkoutProfileCreate = defineOperation({
     if (plan.kind !== "plan") return plan;
     const { checkoutProfileId, existing, draft } = plan;
     if (existing !== null)
-      // The same call again finds its own profile: it had these values at its
-      // first revision, also when a person published it since. Another
-      // profile with this id is a conflict.
       return existing.revision === 1 && sameCheckoutDraft(existing, draft)
         ? {
             kind: "done",
@@ -571,7 +546,6 @@ const draftChange = Type.Union([
     { field: Type.Literal("design"), design: designChange },
     { additionalProperties: false },
   ),
-  // The whole draft of the Checkout page.
   Type.Object(
     {
       field: Type.Literal("configuration"),
@@ -595,9 +569,7 @@ const editOutcome = Type.Object(
   {
     checkoutProfileId: PROFILE_ID,
     revision: REVISION,
-    /** The revision that the edit replaced: the undo gives it back. */
     replacedRevision: REVISION,
-    /** False: the draft had these values already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -614,7 +586,6 @@ type EditPlan =
     }>
   | OperationRefused<Refusal>;
 
-/** The draft after the changes of one call, with the checks of the page. */
 function editPlan(
   shop: Shop,
   input: EditInput,
@@ -627,7 +598,6 @@ function editPlan(
     return refused("checkout_profile_not_draft");
   const invalid = (index: number, field: string) =>
     refused("checkout_profile_request_invalid", { index, field });
-  // The whole configuration is the form of the page. An agent names fields.
   const whole = input.changes.findIndex(
     (change) => change.field === "configuration",
   );
@@ -642,7 +612,6 @@ function editPlan(
   return draftPlan(shop, profile, changed.value);
 }
 
-/** Whether the draft changes, and whether its new payment routes can take a payment. */
 function draftPlan(
   shop: Shop,
   profile: CheckoutProfile,
@@ -654,8 +623,6 @@ function draftPlan(
   );
   if (sameCheckoutDraft(draft, { name: profile.name, configuration: current }))
     return { kind: "plan", profile, draft, changed: false };
-  // New payment routes must go to accounts that take them. A draft with the
-  // routes of before keeps them: the publication checks them.
   const routing = sameJson(
     draft.configuration.paymentPolicy,
     current.paymentPolicy,
@@ -665,7 +632,6 @@ function draftPlan(
   return routing ?? { kind: "plan", profile, draft, changed: true };
 }
 
-/** Saves the draft of a plan as a new revision, or says that nothing changed. */
 async function saveDraft(
   context: OperationContext<Env>,
   shop: Shop,
@@ -704,7 +670,6 @@ function cartText({ cartPolicy }: CheckoutProfile["configuration"]): Words {
   };
 }
 
-/** One line for each value of the draft that differs, before and after. */
 function editFacts(
   shop: Shop,
   profile: CheckoutProfile,
@@ -791,11 +756,7 @@ export const checkoutProfileEdit = defineOperation({
     id: checkoutProfileId,
   }),
   authority: AUTHORITY,
-  // A name, a shop name and a support contact are text that each member reads
-  // on the Checkout page.
   content: { scope: SCOPE, reaches: "organisation", readers: "every_member" },
-  // A draft has no effect on a buyer, and the undo gives the draft back as it
-  // was before the call.
   level: 1,
   repeat: "value",
   undo: {
@@ -847,18 +808,12 @@ export const checkoutProfileEdit = defineOperation({
 const undoInput = Type.Object(
   {
     checkoutProfileId: PROFILE_ID,
-    /** The revision that the edit made, and the one that it replaced. */
     revision: REVISION,
     replacedRevision: REVISION,
   },
   { additionalProperties: false },
 );
 
-/**
- * The draft as it was before an edit. The undo runs only while the draft is
- * at the revision that the edit made, so a later change of a person stays. A
- * draft that has the values of before already changes nothing.
- */
 async function undoPlan(
   shop: Shop,
   input: Static<typeof undoInput>,
@@ -908,11 +863,9 @@ export const checkoutProfileEditUndo = defineOperation({
     id: checkoutProfileId,
   }),
   authority: AUTHORITY,
-  // Two revision numbers: the input holds no text.
   content: { scope: SCOPE, reaches: "organisation", readers: "asker" },
   level: 1,
   repeat: "value",
-  // The undo of an undo is the edit again.
   undo: {
     kind: "operation",
     id: "checkout_profile.edit_undo",
@@ -966,7 +919,6 @@ const lifecycleOutcome = Type.Object(
   {
     checkoutProfileId: PROFILE_ID,
     revision: REVISION,
-    /** False: the profile had this state already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -992,7 +944,6 @@ type LifecycleRead =
   | Readonly<{ kind: "profile"; profile: CheckoutProfile }>
   | OperationRefused<Refusal>;
 
-/** The profile of a publication or a retirement, or what stops the step. */
 function lifecycleProfile(
   shop: Shop,
   input: Static<typeof lifecycleInput>,
@@ -1002,7 +953,6 @@ function lifecycleProfile(
   return read.kind === "profile" ? (stop(read.profile) ?? read) : read;
 }
 
-/** A draft that can go public, or what stops it today. */
 function publishable(
   shop: Shop,
   input: Static<typeof lifecycleInput>,
@@ -1016,7 +966,6 @@ function publishable(
   );
 }
 
-/** A published profile that no storefront uses, or what stops its end. */
 function retirable(
   shop: Shop,
   input: Static<typeof lifecycleInput>,
@@ -1034,13 +983,6 @@ function retirable(
   });
 }
 
-/**
- * What a publication and a retirement share. Neither comes back: a published
- * profile never is a draft again, and a retired one stays retired. A
- * publication is a step of people only (`PEOPLE_ONLY`). A retirement leaves
- * the live checkout as it is, because the shop refuses a profile that a
- * storefront uses: an owner or an admin decides it when an agent asks.
- */
 const LIFECYCLE_STEP = {
   input: lifecycleInput,
   outcome: lifecycleOutcome,
@@ -1057,7 +999,6 @@ const LIFECYCLE_STEP = {
   readBack: READ_BACK,
 } as const;
 
-/** The step of the engine for a profile that is ready, or the state as it is. */
 async function changeLifecycle(
   context: OperationContext<Env>,
   input: Static<typeof lifecycleInput>,
@@ -1216,10 +1157,8 @@ const activateOutcome = Type.Object(
     storefrontId: PROFILE_ID,
     checkoutProfileId: PROFILE_ID,
     revision: REVISION,
-    /** The profile that the storefront used before, for the undo. */
     replacedCheckoutProfileId: orNull(PROFILE_ID),
     replacedRevision: orNull(REVISION),
-    /** False: the storefront used this profile already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -1234,7 +1173,6 @@ type Activation =
     }>
   | OperationRefused<Refusal>;
 
-/** The profile that a storefront gets, with the one that it has now. */
 function activationOf(
   shop: Shop,
   input: Static<typeof activateInput>,
@@ -1291,13 +1229,11 @@ export const checkoutProfileActivate = defineOperation({
   }),
   ...PEOPLE_ONLY,
   content: { scope: SCOPE, reaches: "organisation", readers: "asker" },
-  // Buyers pay by the live profile.
   level: 3,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "checkout_profile.activate",
-    // The profile of before. A storefront that had none keeps the new one.
     input: (
       _,
       {

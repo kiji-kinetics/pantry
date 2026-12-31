@@ -106,8 +106,6 @@ export function OrderCancellationControl(
           {words.proposalReady}
         </Notice>
       ) : null}
-      {/* The dialog's children render unconditionally so the sheet's content is
-          part of the document before it is shown. */}
       <dialog
         className="access35-dialog"
         ref={dialog}
@@ -309,7 +307,6 @@ function submitOrderCancellationForm(
   );
 }
 
-/** Sends the same cancellation again after the permission was allowed. */
 function retryOrderCancellation(
   input: Parameters<typeof proposeOrderCancellation>[0],
   onActionProposed: (action: CommerceActionRecord) => void,
@@ -333,8 +330,6 @@ async function submitOrderCancellation(
     setOpen(false);
     toast.success(ORDERS_MESSAGES[portalLanguage()].cancellation.sent);
   } catch (error) {
-    // The dialog stays open so the operator can retry without re-entering the
-    // reason they already chose.
     const permission = permissionRequiredOf(error);
     const words = ORDERS_MESSAGES[portalLanguage()].cancellation;
     setState({
@@ -351,11 +346,6 @@ async function submitOrderCancellation(
   }
 }
 
-/**
- * The words of a refusal that names a state of the order: it was handed
- * over, it is cancelled, or its refund is not complete. Null for another
- * failure.
- */
 function orderCancellationRefusal(
   error: unknown,
   refused: OrdersText["cancellation"]["refused"],
@@ -419,7 +409,6 @@ function isCancellableOrderEntity(
   );
 }
 
-/** A fulfilled or cancelled order has nothing left to cancel. */
 function isClosedOrderEntity(entity: CommerceEntity): boolean {
   const lifecycle = findEntityAttribute(entity, "lifecycle");
   return (

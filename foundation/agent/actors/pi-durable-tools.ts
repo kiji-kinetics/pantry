@@ -145,7 +145,6 @@ export function isSearchedTool({ search }: Pick<PiToolRules, "search">) {
   return search !== null;
 }
 
-/** Each word that the tool search reads for a tool, beside its name. */
 function searchWordsOf({
   search,
   words,

@@ -1,5 +1,3 @@
-// Portal voice control (Plan 82): hands 80 ms of microphone audio at a time to the worker.
-// The page's AudioContext runs at 16 kHz, so one chunk is 1280 samples.
 const CHUNK = 1280;
 
 class VoiceCapture extends AudioWorkletProcessor {

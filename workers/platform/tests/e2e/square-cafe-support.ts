@@ -508,8 +508,6 @@ export async function pairTerminal(
   const pairing = record(record(started.body).pairing);
   expect(pairing).toMatchObject({ providerLocationId: CAFE, status: "open" });
   square.pair();
-  // A person at the Terminal typed the code. The page then gives the counter
-  // its Terminal with an operation for people only (FND-12).
   const activated = await operate(
     { organisationId },
     { session },
@@ -524,8 +522,6 @@ export async function pairTerminal(
   expect(activated.body).toMatchObject({
     outcome: { targetKind: "paired_physical", changed: true },
   });
-  // The answer names the counter and its terminal, and it holds no code. The
-  // activity line of the step holds none either.
   expect(JSON.stringify(activated.body)).not.toContain(String(pairing.code));
   const lines = await organisationDatabase(organisationId)
     .prepare(

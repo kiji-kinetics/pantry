@@ -1,21 +1,3 @@
-// The draft of a menu board through the gate (FND-12): the changes of one
-// request are one operation, and so is the undo of one such call. People edit
-// the same draft in the board editor through the socket of its room (FND-10).
-//
-// An operator makes two texts and a style with one press. The same list a
-// second time writes nothing, and a list with one wrong change makes none of
-// its changes. She then changes one text by hand in the open editor. An
-// administrator asks the agent for two changes, which it sends in one call:
-// a new text for the first element, and the second element off the board.
-// In her private chat she allows one card for both, and the open editor shows
-// them. The operator adds a text by hand. The administrator asks the agent to
-// take its call back: both changes go back as one, the element comes back
-// with the text that the operator wrote, and the new text of the operator
-// stays. The undo of an undo makes the call again.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code makes the changes in the room, keeps the record and takes them back.
-// The artifact is `output/operations/menu-board.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -53,7 +35,6 @@ type Changed = Readonly<{
 }>;
 type Answer = Readonly<{ kind: string; outcome?: Changed }>;
 
-/** A text at a rect of a free canvas, as one change of a list. */
 function addText(text: string, y: number): Record<string, unknown> {
   return {
     kind: "add_text",
@@ -93,7 +74,6 @@ it(
     const boardId = boardIdOf(created.body);
     const results: Record<string, unknown> = {};
 
-    // The board editor of the operator stays open: it gets each change.
     const editor = await BoardPeer.open(
       `${base}/menu-boards/${boardId}/socket`,
       operator.session,
@@ -113,9 +93,6 @@ it(
         );
     const start = texts();
     try {
-      // 1. A press with three changes: either each is made, or none. The
-      //    same list again writes nothing. A list with a wrong change makes
-      //    none of its changes, and a viewer changes nothing.
       const list = {
         boardId,
         edits: [
@@ -179,18 +156,14 @@ it(
       const [coffeeId, teaId] = first.elements;
       if (typeof coffeeId !== "string" || typeof teaId !== "string")
         throw new Error("The call named no new elements");
-      // Nothing of the wrong lists is on the board.
       expect(texts()).toEqual([...start, "Coffee", "Tea"].sort());
       results.press = { made: made.body, again: again.body, wrong: wrong.body };
 
-      // 2. The operator changes the second text by hand.
       await editor.submit(
         "hand-tea",
         editor.doc.updateElement(teaId, { text: "Green tea" }),
       );
 
-      // 3. The chat agent, in the private chat of the administrator: two
-      //    changes in one call, and one card for both.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -262,7 +235,6 @@ it(
       await expect.poll(texts).toEqual([...start, "Espresso"].sort());
       expect(before).toEqual([...start, "Coffee", "Green tea"].sort());
 
-      // 4. The operator adds a text by hand, after the call of the agent.
       await editor.submit(
         "hand-open",
         editor.doc.addElement({
@@ -278,8 +250,6 @@ it(
         }),
       );
 
-      // 5. The agent takes its call back: both changes as one. The element
-      //    comes back with the text of the operator, and her new text stays.
       const undone = await ask(
         "Undo your last change of the drinks board.",
         "menu_board_edit_undo",
@@ -294,7 +264,6 @@ it(
         id: teaId,
         placement: { rect: { x: 80, y: 260, width: 600, height: 120 } },
       });
-      // The same undo a second time writes nothing.
       const twice = await operate(fixture, admin, "menu_board.edit_undo", {
         boardId,
         edit: called.edit,
@@ -303,7 +272,6 @@ it(
         outcome: { changed: false, edit: undone.edit },
       });
 
-      // 6. The undo of an undo makes the call again, with a press.
       const redone = await operate(fixture, operator, "menu_board.edit_undo", {
         boardId,
         edit: undone.edit,
@@ -354,7 +322,6 @@ it(
       await closeSocket(editor.socket);
     }
 
-    // 7. One line of the activity for each call, whoever asked.
     const lines = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),

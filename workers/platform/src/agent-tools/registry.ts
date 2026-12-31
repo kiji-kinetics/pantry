@@ -116,18 +116,7 @@ import {
 } from "@kiji-kinetics/agent-tools/turn/turn";
 import { AGENT_OPERATIONS } from "../operations";
 
-/**
- * The one list of the agent tools: each family gives its tools, and this list
- * gives them their place. The order is the order of the model definitions.
- * The session pins a digest of them, so a tool keeps its place: add a new
- * tool at the end of its group, and move none.
- *
- * A turn offers the tools in three passes over this list: the tools that a
- * capability selects, then the tools that a page command selects, then the
- * tools of the turn's origin.
- */
 export const TOOLS = [
-  // The tools that a capability selects.
   savedBakeryRunRead,
   integrationList,
   emailMailboxSearch,
@@ -193,28 +182,21 @@ export const TOOLS = [
   booksMonthExport,
   booksYearRead,
   marketIndicatorsSearch,
-  // The tools that a page command selects (Plan 87): the Kitchen workspace,
-  // Costs & margins, the Pastry Bench, Café › Register and the navigation of
-  // the Portal frame.
   ...SURFACE_TOOL_LIST,
   ...COSTS_VIEW_TOOLS,
   ...PASTRY_BENCH_VIEW_TOOLS,
   ...REGISTER_VIEW_TOOLS,
   portalOpenPage,
   portalScreenRead,
-  // The tools that a turn offers by its origin.
   memoryProposal,
   followUp,
   sideCaseProposal,
   chatKeep,
-  // The reads of the pages (FND-12): each tool comes from its read, and a
-  // turn finds them with `tool_search`.
   ...readTools(READS),
   pageRead,
   activityRead,
   eventWatch,
   eventWatchStop,
-  // The operations (FND-12): each one of the list has its tool.
   ...operationTools(AGENT_OPERATIONS),
 ] as const;
 
@@ -222,10 +204,8 @@ export const TOOL_REGISTRY = createToolRegistry(TOOLS);
 
 type Tool = (typeof TOOLS)[number];
 
-/** The name of a tool that the Worker has. */
 export type ToolName = Tool["name"];
 
-/** The capability that a tool needs. Null: the turn gives the tool itself. */
 export function toolPermission(name: string): string | null {
   const selection = TOOLS.find((tool) => tool.name === name)?.selection;
   return selection?.kind === "capability" ? selection.capability : null;
@@ -234,18 +214,12 @@ export function toolPermission(name: string): string | null {
 type ServicesOf<T> =
   T extends RegisteredTool<string, string, infer Services> ? Services : never;
 
-/**
- * What a turn gives to the tools: the services of each family, under the
- * family's name. Each family's area declares the type of its services. The
- * Session gives the whole set, so a tool that the model sees has a handler.
- */
 export type ToolServices = {
   readonly [Family in Tool["family"]]: ServicesOf<
     Extract<Tool, { readonly family: Family }>
   >;
 };
 
-/** The services of a host that runs a part of the tools, for example a check. */
 export type PartialToolServices = {
   readonly [Family in keyof ToolServices]?: Partial<ToolServices[Family]>;
 };

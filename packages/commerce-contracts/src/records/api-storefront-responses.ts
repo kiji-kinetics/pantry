@@ -1,9 +1,3 @@
-// Plan 78 step 2: the buyer storefront responses that
-// packages/commerce-client reads in storefront-client.ts: the
-// catalog, carts, quoted checkouts, address validation, checkout recovery,
-// payment results and orders. Each schema follows its hand-written reader:
-// exact keys where the reader requires them, and each cross-field rule of the
-// reader as a refinement.
 import { checkoutDesignSchema } from "./checkout-profile.ts";
 import { Type, type Static } from "typebox";
 import {
@@ -64,15 +58,11 @@ import {
 } from "./wire-objects.ts";
 
 const text = normalizedTextSchema;
-// A buyer page shows names and descriptions as written. Product descriptions
-// are free text, so white space at an end, or an empty description, must not
-// refuse the whole catalog; identifiers keep the strict rule.
 const displayText = Type.String();
 const money = wireMoneySchema;
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/** `parseBuyerListing`: older servers send no compare-at price, handle, options or media. */
 const buyerCatalogListingSchema = Type.Refine(
   ReadonlyOpenObject({
     productId: text,
@@ -120,7 +110,6 @@ const buyerShippingServiceSchema = ReadonlyStrictObject({
   ]),
 });
 
-/** At least one service, unique by destination and code. */
 const buyerShippingServicesSchema = Type.Refine(
   ImmutableArray(buyerShippingServiceSchema, { minItems: 1 }),
   hasUniqueShippingServices,
@@ -153,7 +142,6 @@ const buyerMenuEntrySchema = ReadonlyOpenObject({
   offerId: text,
   offerRevision: PositiveInteger,
   price: money,
-  /** The offer's compare-at price, for a deal; older servers send none. */
   compareAtPrice: commerceCompareAtPriceV1Schema,
   availability: Type.Union([
     Type.Literal("available"),
@@ -162,21 +150,12 @@ const buyerMenuEntrySchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroups: ImmutableArray(buyerModifierGroupSchema),
-  /**
-   * Plan 103: the menu's name and description of the item, with their
-   * translations. An engine before Plan 103, or a menu published before it,
-   * sends none; a buyer then sees the product's title.
-   */
   name: Type.Optional(displayText),
   description: Type.Optional(displayText),
   translations: Type.Optional(menuEntryTranslationsSchema),
 });
 
 const buyerMenuSchema = ReadonlyOpenObject({
-  /**
-   * `later`: the menu does not serve now, and the shop takes an order for a
-   * chosen time (Plan 104). An engine before Plan 104 sends no field.
-   */
   serving: Type.Optional(
     Type.Union([Type.Literal("now"), Type.Literal("later")]),
   ),
@@ -192,7 +171,6 @@ const buyerMenuSchema = ReadonlyOpenObject({
     }),
   ),
   entries: ImmutableArray(buyerMenuEntrySchema),
-  /** Plan 103: absent for a menu in one language. */
   sourceLanguage: Type.Optional(menuLanguageSchema),
   languages: Type.Optional(menuLanguagesSchema),
   translations: Type.Optional(menuNameTranslationsSchema),
@@ -204,14 +182,8 @@ const catalogStorefront = {
   name: displayText,
 };
 
-/**
- * Where a buyer picks an order up (Plan 170 phase 4): the location that the
- * shop gave, and the key of the map that shows it. Both are absent until the
- * shop gives its location; the key is also absent when the engine has none.
- */
 const buyerShopPlace = {
   shopLocation: Type.Optional(shopLocationSchema),
-  /** The Google Maps Embed API key of the platform, made for a browser. */
   shopMapKey: Type.Optional(text),
 };
 
@@ -231,9 +203,7 @@ const commerceBuyerCatalogV1Schema = ReadonlyStrictObject({
   ]),
   listings: ImmutableArray(buyerCatalogListingSchema),
   menus: ImmutableArray(buyerMenuSchema),
-  /** The shop's opening hours (Plan 102); absent until the shop sets them. */
   shopHours: Type.Optional(commerceShopHoursSchema),
-  /** Only in the catalog of a pickup storefront. */
   ...buyerShopPlace,
 });
 
@@ -266,7 +236,6 @@ const quotedLineAmounts = {
   lineTotal: money,
 };
 
-/** `parseBuyerQuotedCheckoutLine`: the line total is net of its discount. */
 const buyerQuotedCatalogLineSchema = Type.Refine(
   ReadonlyStrictObject({
     kind: Type.Literal("catalog"),
@@ -304,12 +273,10 @@ const buyerQuotedLineSchema = Type.Union([
   ),
 ]);
 
-/** `parseCheckoutQuoteTotals` with the exact keys that the buyer readers require. */
 const buyerQuoteTotalsSchema = ReadonlyStrictObject(
   parsedQuoteTotalsSchema.properties,
 );
 
-/** `parseCheckoutStoredValue`; the quote checks it against its total. */
 const buyerStoredValueSchema = Type.Unsafe<CheckoutStoredValue>(
   wireCheckoutStoredValueSchema,
 );
@@ -320,7 +287,6 @@ const quotedCheckout = {
   state: Type.Literal("quoted"),
 };
 
-/** The gift of a buyer checkout and of its order (Plan 190); absent: none. */
 const buyerOrderDetails = { orderDetails: Type.Optional(orderDetailsSchema) };
 
 const commerceBuyerQuotedCheckoutV1Schema = ReadonlyStrictObject({
@@ -382,7 +348,6 @@ const buyerShippingQuoteSchema = ReadonlyStrictObject({
 });
 type BuyerShippingQuote = Static<typeof buyerShippingQuoteSchema>;
 
-/** `parseBuyerShippingMarket`. */
 const buyerShippingMarketSchema = ReadonlyStrictObject({
   marketId: text,
   currency: marketCurrencySchema,
@@ -416,7 +381,6 @@ const checkoutSession = ReadonlyOpenObject({
   expiresAt: utcTimestampSchema,
 });
 
-/** The buyer checkout of an order balance (`parseOrderBalanceCheckout`). */
 const commerceOrderBalanceCheckoutV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.order-balance-checkout.v1"),
   session: checkoutSession,
@@ -455,7 +419,6 @@ const commerceBuyerShippingAddressValidationV1Schema = Type.Union([
   }),
 ]);
 
-/** The places of a postal code; none for a code that the list does not have. */
 const commercePostalCodeV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.postal-code.v1"),
   countryCode: Type.Literal("JP"),
@@ -464,7 +427,6 @@ const commercePostalCodeV1Schema = ReadonlyStrictObject({
     ReadonlyStrictObject({
       administrativeArea: text,
       locality: text,
-      /** None for a code of the rest of a city, or of a floor of a tower. */
       towns: Type.Array(text),
     }),
   ),
@@ -504,11 +466,6 @@ const commerceBuyerCheckoutRecoveryV1Schema = ReadonlyStrictObject({
       payment: buyerCheckoutPaymentProgressSchema,
     }),
   ]),
-  /**
-   * The methods that the buyer can pay with now (Plan 98): each method that
-   * the checkout's profile routes to a binding that can charge and takes it.
-   * An offline method that cannot be due before the pickup is not listed.
-   */
   paymentMethods: Type.Optional(
     ImmutableArray(commercePaymentMethodSchema, { uniqueItems: true }),
   ),
@@ -535,14 +492,12 @@ const placedPaymentResult = {
   ...buyerOrderDetails,
 };
 
-/** The destination and delivery estimate that a buyer sees of a shipment. */
 const buyerShipping = {
   destinationCountry: countryCodeTextSchema,
   estimatedDelivery: estimatedDeliverySnapshotSchema,
   deliveryPlan: Type.Optional(deliveryPlanSchema),
 };
 
-/** `parseBuyerPaymentResult`: the reader keeps its own fields and drops the rest. */
 const commerceBuyerPaymentResultV1Schema = Type.Union([
   ReadonlyOpenObject({
     ...placedPaymentResult,
@@ -604,23 +559,18 @@ const buyerRefundStatusSchema = Type.Union([
   }),
 ]);
 
-/** What the buyer ordered, as the accepted quote froze it. */
 const buyerOrderSummarySchema = ReadonlyOpenObject({
   lines: ImmutableArray(
     ReadonlyOpenObject({
-      /** Null: the line is older than the titles that a quote keeps. */
       title: Type.Union([displayText, Type.Null()]),
       modifiers: ImmutableArray(displayText),
       quantity: PositiveInteger,
-      /** Before the discount, which the totals hold. */
       total: money,
       imageUrl: Type.Union([text, Type.Null()]),
     }),
   ),
   totals: parsedQuoteTotalsSchema,
-  /** Null: the buyer picks the order up. */
   deliveryService: Type.Union([carrierServiceRecordSchema, Type.Null()]),
-  /** The design of the checkout that placed the order; null: the default. */
   design: Type.Union([checkoutDesignSchema, Type.Null()]),
 });
 export type CommerceBuyerOrderSummaryV1 = Static<
@@ -640,7 +590,6 @@ const buyerOrder = {
     hasDistinctDisputes,
     disputesError,
   ),
-  /** Only when the page asks for it (`?include=summary`). */
   summary: Type.Optional(buyerOrderSummarySchema),
   ...buyerOrderDetails,
 };
@@ -655,10 +604,6 @@ const pickupOrder = {
   ...buyerShopPlace,
 };
 
-/**
- * A buyer never sees the protected shipping fields. A parcel does not need
- * the place of the shop.
- */
 const shippingOrder = {
   ...buyerOrder,
   fulfillment: Type.Literal("shipping"),
@@ -723,7 +668,6 @@ function compareAtUsesPriceCurrency(
     compareAtPrice: Money | null;
   }>,
 ): boolean {
-  // The defaults are filled before the check; an older server sends none.
   const compareAt = listing.compareAtPrice ?? null;
   return compareAt === null || compareAt.currency === listing.price.currency;
 }
@@ -748,7 +692,6 @@ function shippingServicesError(): string {
   return "shippingServices must be unique by destination and code";
 }
 
-/** `validateQuotedLineAmounts`. */
 function quotedLineAmountsMatch(
   line: Readonly<{
     quantity: number;
@@ -782,7 +725,6 @@ type Quote = Readonly<{
   storedValue?: unknown;
 }>;
 
-/** `validateQuoteTotals` and the stored value of the quote total. */
 function quoteMatchesTotals(quote: Quote): boolean {
   const { lines, totals } = quote;
   const currency = totals.subtotal.currency;
@@ -817,12 +759,6 @@ function quoteTotalsError(): string {
   return "the quote totals must match its lines and stored value";
 }
 
-/**
- * The shipping checkout rules of `parseBuyerQuotedShippingCheckout`: the quote
- * totals, the duty terms of the destination, and quote evidence that covers
- * the quoted lines. The reader's checks for repeated checkout line IDs never
- * refuse (`Set.add` returns the set), so a repeated ID passes here too.
- */
 function shippingQuoteMatches(
   quote: Quote &
     Readonly<{
@@ -873,10 +809,6 @@ function shippingQuoteMatches(
   );
 }
 
-/**
- * `buyerPaysOfQuote`: the total is the quote's amount, or in a market, the
- * amount converted from the shop currency.
- */
 function buyerPays(
   quoted: Money,
   total: Money,
@@ -906,7 +838,6 @@ type Allocations = readonly Readonly<{
   amount: Money;
 }>[];
 
-/** `parseBuyerShippingChargeAllocations`: the component currency and total. */
 function allocationsSumTo(allocations: Allocations, total: Money): boolean {
   let allocatedMinor = 0n;
   for (const allocation of allocations) {
@@ -916,7 +847,6 @@ function allocationsSumTo(allocations: Allocations, total: Money): boolean {
   return allocatedMinor === BigInt(total.amountMinor);
 }
 
-/** Each allocation names a quoted line, and every quoted line has one. */
 function allocationsCover(
   allocations: Allocations,
   quotedLineIds: ReadonlySet<string>,
@@ -956,7 +886,6 @@ function disputesError(): string {
   return "paymentDisputes must have distinct disputeId values";
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCommerceBuyerCatalogV1 = wireRecordParser(
   commerceBuyerCatalogV1Schema,
 );

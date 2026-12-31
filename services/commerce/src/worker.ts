@@ -75,10 +75,6 @@ import {
 const SHOP_NAME_OWNER_KEY = "owner";
 
 export class CommerceShopNameDO extends DurableObject {
-  /**
-   * Takes the name for a storefront, or moves its pointer to the
-   * storefront's current name. Another storefront's name stays taken.
-   */
   async claim(owner: ShopNameOwner): Promise<"claimed" | "taken"> {
     const stored = parseShopNameOwner(
       await this.ctx.storage.get(SHOP_NAME_OWNER_KEY),
@@ -112,55 +108,21 @@ const PASSES_PER_RUN = 10;
 
 export type Env = Readonly<{
   COMMERCE_MERCHANT: DurableObjectNamespace<CommerceMerchantDO>;
-  /** One object for each shop name (Plan 40B phase 2). */
   COMMERCE_SHOP_NAME?: DurableObjectNamespace<CommerceShopNameDO>;
   COMMERCE_SERVICE_TOKEN: string;
   COMMERCE_BUYER_SESSION_SECRET: string;
   COMMERCE_SIGNING_KEY_ID: string;
   COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64: string;
   JAPAN_CARRIER_SIGNING_KEY: string;
-  /**
-   * The standalone shop site that took over the pages Commerce served
-   * before; a page request here moves there.
-   */
   SHOP_SITE_ORIGIN?: string;
-  /**
-   * The origin of the payment frame (Plan 98), such as
-   * https://checkout.kiji.sh. It serves the frame and the buyer routes, and
-   * nothing else. Without it the engine serves no frame.
-   */
   CHECKOUT_ORIGIN?: string;
-  /** The built script of the frame (`packages/checkout`, `build:frame`). */
   CHECKOUT_ASSETS?: Readonly<{ fetch(request: Request): Promise<Response> }>;
-  /**
-   * Kiji's own pages, which may embed the frame of every storefront:
-   * origins with a space between them.
-   */
   KIJI_SITE_ORIGINS?: string;
-  /** Cloudflare Email Service binding and sender for buyer email. */
   NOTIFICATION_EMAIL?: CloudflareEmailBinding;
   NOTIFICATION_FROM?: string;
-  /**
-   * The one R2 bucket (APAC location hint) for archived orders and events
-   * and for product image bytes, under separate prefixes.
-   */
   BUCKET?: R2BucketLike & R2MediaBucket;
-  /**
-   * Plan 78: `typescript` makes the TypeScript entity-plane parsers decide.
-   * Unset or `rust` keeps the Rust result; both run and are compared.
-   */
-  /**
-   * The Square application that issues merchants' OAuth tokens (Plan 77
-   * step 8). Without it a connected Square token is used until it expires.
-   */
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
-  /**
-   * The Google Maps Embed API key of the platform (Plan 170 phase 4). Google
-   * makes this key for a browser, and its owner limits it to Kiji's pages.
-   * The page of a pickup order draws the map of the shop with it. Without
-   * it, or with an empty one, the page shows the address with no map.
-   */
   GOOGLE_MAPS_EMBED_KEY?: string;
 }>;
 
@@ -184,8 +146,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     });
   }
 
-  // The routes this object answers before the HTTP API: an API key or an
-  // app installation needs `access`, the operator token opens them all.
   #refused(
     request: Request,
     merchantId: string,
@@ -200,8 +160,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         });
   }
 
-  // The client fixture Worker (tests/fixture-worker) overrides the clock and
-  // the payment gateways; production uses these.
   protected now(): string {
     return new Date(this.sources().nowMs()).toISOString();
   }
@@ -210,7 +168,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     return SYSTEM_SOURCES;
   }
 
-  /** The addresses that webhooks may post to. */
   protected webhookAddressAllowed(url: string): boolean {
     return publicHttpsAddress(url);
   }
@@ -222,7 +179,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   }
 
   async #migrateOutboxSignatures(signer: CommerceSigner): Promise<void> {
-    // v2 runs again for deliveries that a newer receiver parse refused.
     const key = "entity_plane_outbox_signing_migration_v2";
     const stored = await this.ctx.storage.get<unknown>(key);
     if (stored === "complete") return;
@@ -265,23 +221,16 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     }
     const api = await this.#initializedApi();
     const response = await api.handle(request);
-    // Email and webhooks go out after the command committed; a failure
-    // leaves them queued for the alarm.
     this.ctx.waitUntil(api.deliverNotifications().catch(() => 0));
     this.ctx.waitUntil(this.#webhookPass.run(() => this.#deliverWebhooks(api)));
     this.ctx.waitUntil(this.#dueWorkPass.run(() => this.#runDueWork(api)));
     return response;
   }
 
-  // Pantry learns of new events from the merchant's webhook posts and reads
-  // the feed every five minutes as a backstop (Plan 77 step 8), so the alarm
-  // only runs the merchant's own queued work.
   async alarm(): Promise<void> {
     await this.#deliverQueuedWork();
   }
 
-  // Email, webhooks, due work and the daily archive. A failure is logged and
-  // waits for the next alarm.
   async #deliverQueuedWork(): Promise<void> {
     try {
       const api = await this.#initializedApi();
@@ -294,10 +243,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     }
   }
 
-  // Moves finished orders and old events to R2 when the oldest one is due,
-  // at most once a day, and wakes the object again when the next one is
-  // due. A merchant with nothing due writes nothing; one with nothing left
-  // keeps no alarm for the archive, and its next alarm of any kind arms it.
   async #archiveDue(api: CommerceHttpApi): Promise<void> {
     if (this.#env.BUCKET === undefined) return;
     const merchantIds = this.#database
@@ -320,17 +265,11 @@ export class CommerceMerchantDO extends DurableObject<Env> {
         await this.ctx.storage.put(ARCHIVE_LAST_RUN_KEY, last);
         due = api.nextArchiveDueAt(merchantIds);
       }
-      // A record that stays due waits a day: a run that failed, one that
-      // its delivery holds, or one whose bound came early.
       if (due !== null) due = Math.max(due, last + ARCHIVE_INTERVAL_MS);
     }
     if (due !== null) await this.#wakeBy(due);
   }
 
-  // Reads due pending refunds again and releases the stock of lapsed
-  // checkouts, then wakes the object when the next item is due. An item that
-  // stays due waits at least a minute, so a failing step cannot spin the
-  // alarm.
   async #runDueWork(api: CommerceHttpApi): Promise<void> {
     let next: string | null;
     try {
@@ -345,10 +284,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     );
   }
 
-  // Posts due webhooks, then wakes the object again for the next retry
-  // unless an earlier alarm is already set. A retry that stays due waits at
-  // least a second, so a delivery that a pass cannot settle cannot spin the
-  // alarm.
   async #deliverWebhooks(api: CommerceHttpApi): Promise<void> {
     let next: string | null;
     try {
@@ -403,9 +338,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     return this.#api;
   }
 
-  // Each merchant object makes its own root key for customer data on first
-  // use and keeps it in its storage. Erasure still works: it deletes the
-  // customer's own key, which this root only wraps.
   async #customerDataRoot(): Promise<string> {
     const stored = await this.ctx.storage.get<string>(CUSTOMER_DATA_ROOT_KEY);
     if (stored !== undefined) return stored;
@@ -453,8 +385,6 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     });
     const gateways = this.paymentGateways();
     const shopMapKey = this.#env.GOOGLE_MAPS_EMBED_KEY?.trim() ?? "";
-    // Each gateway claims only its own bindings: KOMOJU, then Square, and
-    // the end of the chain refuses the rest as unavailable.
     const authority = new CommerceAuthority({
       database: this.#database,
       signer,
@@ -557,7 +487,6 @@ export default {
       request.method === "OPTIONS" && url.pathname.startsWith("/v1/public/");
     if (checkoutHost && !isBuyerRequest(request) && !buyerPreflight)
       return checkoutFrame(request, url, env);
-    // Commerce serves no pages. An old shop link opens the shop site.
     if (
       !url.pathname.startsWith("/v1/") &&
       request.method === "GET" &&
@@ -576,12 +505,9 @@ export default {
     const shopName = /^\/v1\/public\/shop-names\/([^/]+)$/u.exec(url.pathname);
     if (shopName !== null && request.method === "GET")
       return readShopName(env, shopName[1] ?? "");
-    // Catalog reads and guest sessions come from the storefront snapshot. The
-    // merchant object decides on a request of another site (Plan 98).
     const buyerRoute = parseRoute(url.pathname, request.method);
     if (buyerPreflight || namesASite(request, url))
       return merchantObjectAnswer(request, url, env);
-    // Public data of the Worker: the merchant object does not wake for it.
     if (buyerRoute?.kind === "read_postal_code")
       return postalCodeRoute(assetPostalCodes(env.CHECKOUT_ASSETS), buyerRoute);
     if (
@@ -600,9 +526,6 @@ export default {
         ? createSessionThroughSnapshot(request, buyerRoute, options)
         : readCatalogThroughSnapshot(request, buyerRoute, options);
     }
-    // The merchant object checks the credential of an admin request: the
-    // operator token, or an API key or app installation kept in that
-    // merchant's own database.
     if (
       !isBuyerRequest(request) &&
       (url.pathname.startsWith("/v1/public/") ||
@@ -627,12 +550,6 @@ async function merchantObjectAnswer(
       );
 }
 
-/**
- * The checkout origin of the engine (Plan 98): the document of the payment
- * frame, its script and the theme of KOMOJU's card fields. The policy of the
- * document names the sites that may embed it, read from the merchant's object
- * for each document, so a site that an admin removes is refused at once.
- */
 export async function checkoutFrame(
   request: Request,
   url: URL,
@@ -676,7 +593,6 @@ export async function checkoutFrame(
   }
 }
 
-/** A buyer request that a browser sent from a page of another host. */
 function namesASite(request: Request, url: URL): boolean {
   if (!isBuyerRequest(request)) return false;
   if (request.headers.has(CHECKOUT_PARENT_HEADER)) return true;
@@ -689,8 +605,6 @@ function namesASite(request: Request, url: URL): boolean {
   }
 }
 
-// A shop site asks which storefront a name opens. A name that no shop holds
-// answers 404, as an unknown name of any form does.
 async function readShopName(env: Env, raw: string): Promise<Response> {
   if (env.COMMERCE_SHOP_NAME === undefined)
     return jsonResponse(503, { message: "Shop names are unavailable" });
@@ -747,10 +661,6 @@ class Ed25519WorkerSigner implements CommerceSigner {
   }
 }
 
-// KOMOJU's webhook of one merchant's binding (Plan 98). Each merchant has its
-// own KOMOJU account and webhook secret, so the path names the merchant and
-// the binding, and the merchant's object checks the signature with that
-// binding's secret. The Worker forwards the raw body and the signature.
 export async function komojuWebhook(
   request: Request,
   env: Pick<Env, "COMMERCE_MERCHANT" | "COMMERCE_SERVICE_TOKEN">,
@@ -789,8 +699,6 @@ export async function komojuWebhook(
   }
 }
 
-// Generation 2 starts empty: storage written before the Organisation rename
-// is never read.
 function merchantObjectName(merchantId: string): string {
   return `${merchantId}:g2`;
 }
@@ -841,8 +749,6 @@ function parsePathSegment(value: string): string | undefined {
   }
 }
 
-// A buyer route of the route table. The merchant object checks the buyer's
-// session where the route needs one; every other public path is refused here.
 function isBuyerRequest(request: Request): boolean {
   const route = parseRoute(new URL(request.url).pathname, request.method);
   return route !== undefined && isBuyerRoute(route);

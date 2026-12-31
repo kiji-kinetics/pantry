@@ -56,10 +56,6 @@ import {
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/*
- * The names of the prepared runs, which the workspace shows as its title,
- * and the reasons that a person reads when a recipe cannot run (Plan 101).
- */
 const MESSAGES = defineMessages({
   en: {
     tooLarge: "This run file exceeds the import size limit.",
@@ -109,7 +105,6 @@ function text(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/** A file contains either the shared definition or the host's saved reply. */
 export async function readOvenRunFile(
   file: File,
 ): Promise<Result<OvenRunSource, string>> {
@@ -257,7 +252,6 @@ export async function prepareNativeRecipe(
   }
 }
 
-/** One brew on a prepared FR10 pour-over station, defined by this runtime. */
 export async function preparePourOverRecipe(
   input: unknown,
 ): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {

@@ -54,17 +54,12 @@ type SquareCardPaymentState = Readonly<{
   message: string | null;
 }>;
 
-/**
- * Square's card fields on the shop's page. The payment frame takes cards of
- * KOMOJU only: its policy names no other company's script.
- */
 export class SquareCardPayment extends React.Component<
   SquareCardPaymentProps,
   SquareCardPaymentState
 > {
   state: SquareCardPaymentState = { kind: "loading", message: null };
   #card: SquareCard | undefined;
-  /** Counts the mounts: what an old one loads is not shown. */
   #mount = 0;
 
   componentDidMount(): void {
@@ -117,13 +112,10 @@ export class SquareCardPayment extends React.Component<
         amount: decimalAmount(total),
         currencyCode: total.currency,
         intent: "CHARGE",
-        // Square refuses a call without these three. The page gives it no
-        // fact of the buyer that the card fields did not ask for.
         billingContact: {},
         customerInitiated: true,
         sellerKeyedIn: false,
       });
-      // The buyer left these fields, so this answer pays nothing.
       if (mount !== this.#mount) return;
       if (answer.status === "OK" && "token" in answer)
         return this.props.onToken(answer.token);

@@ -103,7 +103,6 @@ export const chatIdentityViews = {
     );
   },
 
-  /** The directory already holds the title of the chat that is opening. */
   openingTitle(this: ChatPage): string | null {
     const id = this.state.openingConversationId;
     if (id === null || this.state.page.kind !== "ready") return null;

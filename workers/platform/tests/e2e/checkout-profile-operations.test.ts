@@ -1,7 +1,3 @@
-// The checkout profiles of the Checkout page, as operations (FND-12): the
-// agent makes a draft, changes three of its values in one call and takes them
-// back. Only a person publishes and activates a profile, on the Checkout
-// page, and a buyer gets the new checkout only after the activation.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -83,7 +79,6 @@ async function checkoutProfileJourney(): Promise<void> {
   );
   await openDemoShop(owner, MERCHANT_ID);
   await publishCafeMenu(MERCHANT_ID);
-  // The shop takes cards and konbini payments through a KOMOJU test account.
   const komoju = await send(
     `${controlBase(fixture.organisationId)}/commerce/payment-accounts/komoju`,
     owner.session,
@@ -170,8 +165,6 @@ async function checkoutProfileJourney(): Promise<void> {
       )
     ).checkoutProfile.checkoutProfileId;
   let carts = 0;
-  // The payment methods that a buyer of that many pieces gets, or null when
-  // the checkout does not take the order.
   const buyerCheckout = async (quantity: number): Promise<unknown> => {
     carts += 1;
     const session = await required(
@@ -236,7 +229,6 @@ async function checkoutProfileJourney(): Promise<void> {
   const methodsBefore = await buyerCheckout(3);
   expect(methodsBefore).not.toBeNull();
 
-  // A person without the role of an admin changes nothing.
   for (const person of [staff, viewer]) {
     const refusals = [
       await change(person, "create", {
@@ -266,7 +258,6 @@ async function checkoutProfileJourney(): Promise<void> {
   }
   const profilesBefore = (await page(owner)).profiles.length;
 
-  // 1. The agent reads the profiles, and makes a draft on one card.
   scripts.LOOK = {
     tool: "checkout_profiles_read",
     args: { checkoutProfileId: live.checkoutProfileId },
@@ -334,8 +325,6 @@ async function checkoutProfileJourney(): Promise<void> {
     cart: live.cart,
   });
 
-  // 2. Three changes in one call. The chat is private and the draft is a
-  //    record of each member, so the person allows one card with each value.
   const editArgs = {
     checkoutProfileId: draftId,
     expectedRevision: null,
@@ -380,8 +369,6 @@ async function checkoutProfileJourney(): Promise<void> {
   });
   expect(await buyerCheckout(3)).toEqual(methodsBefore);
 
-  // 3. "Undo that" names the call and no text, so it runs at once and gives
-  //    the draft of revision 1 back. A later change of a person stops an undo.
   const undoArgs = {
     checkoutProfileId: draftId,
     revision: 2,
@@ -429,7 +416,6 @@ async function checkoutProfileJourney(): Promise<void> {
     status: 409,
     body: { error: "checkout_profile_conflict", detail: { revision: 4 } },
   });
-  // The agent names fields. The whole configuration is the form of the page.
   scripts.WHOLE = {
     tool: "checkout_profile_edit",
     args: {
@@ -452,8 +438,6 @@ async function checkoutProfileJourney(): Promise<void> {
     outcome: { revision: 5, changed: false },
   });
 
-  // 4. The agent has no tool that publishes or activates a profile: an owner
-  //    or an admin does both on the Checkout page.
   const agentTools = TOOLS.map((tool) => String(tool.name));
   expect(agentTools).toEqual(
     expect.arrayContaining([
@@ -484,14 +468,11 @@ async function checkoutProfileJourney(): Promise<void> {
     outcome: { changed: false },
   });
   expect(await profile(draftId)).toMatchObject({ state: "published" });
-  // A published profile is not live: the buyer still gets the old limit.
   expect(await buyerCheckout(3)).toEqual(methodsBefore);
   expect((await change(owner, "edit", editArgs)).body).toMatchObject({
     error: "checkout_profile_not_draft",
   });
 
-  // 5. The owner activates it on the page. Then a buyer gets the new limit
-  //    and the new payment methods.
   const activation = {
     storefrontId: CAFE_STOREFRONT_ID,
     checkoutProfileId: draftId,
@@ -520,7 +501,6 @@ async function checkoutProfileJourney(): Promise<void> {
     revision: 5,
     cart: { maximumLines: 2, maximumTotalQuantity: 2 },
   });
-  // A new visitor gets the live profile from a snapshot of two seconds.
   await expect.poll(visitorProfile, { timeout: 20_000 }).toBe(draftId);
   const buyerAfter = {
     threePieces: await buyerCheckout(3),
@@ -531,8 +511,6 @@ async function checkoutProfileJourney(): Promise<void> {
     twoPieces: ["card", "konbini"],
   });
 
-  // 6. A live profile does not retire. The profile of before comes back with
-  //    one press, and then the new one retires.
   const liveRetire = await change(owner, "retire", {
     checkoutProfileId: draftId,
     expectedRevision: null,

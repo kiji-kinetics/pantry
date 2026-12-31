@@ -1,10 +1,7 @@
-// Run with playwright-cli run-code against the Portal Vite server.
 async function mountMailInbox(page) {
   await page.goto(new URL("/theme-preview.html", page.url()).href);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async function mount() {
-    // The Portal loads more files than the 250 that a browser lists by default,
-    // and the router below comes from that list.
     performance.setResourceTimingBufferSize(5_000);
     const { sourceUrl } = await import("/source-url.js");
     let reactUrl = null;
@@ -22,11 +19,9 @@ async function mountMailInbox(page) {
     const { MailInboxRoute } = await import(
       sourceUrl("areas/inbox/ui/features/mail-inbox/route.tsx")
     );
-    // The Inbox renders in the Portal's own frame, as on the real page.
     const { PortalFrame } = await import(
       sourceUrl("surfaces/portal/ui/shell.tsx")
     );
-    // The frame's router context must come from the same module instance.
     const router = performance
       .getEntriesByType("resource")
       .map(function name(entry) {
@@ -46,8 +41,6 @@ async function mountMailInbox(page) {
       { supplierId: "supplier_flour", name: "Hokkaido Flour Mill" },
       { supplierId: "supplier_packaging", name: "Packaging supplier" },
     ];
-    // With `window.mailFixtureDrafts = "three"`, two more drafts wait: the
-    // queue names each one, and each thread holds its mail and its draft.
     const EXTRA_DRAFTS = [
       {
         proposalId: "proposal_peita_reply",
@@ -59,7 +52,6 @@ async function mountMailInbox(page) {
         body: "Hello, when can I expect delivery of the 60 ginger financiers we purchased last weekend?",
         draft:
           "Hi Peita,\n\nThank you for your order of 60 ginger financiers. We ship online orders on Tuesdays and Fridays, and your box leaves our kitchen on Friday. We include a free handwritten card with every box.\n\nNini Patisserie order desk",
-        // Sample sources. Each names the words of the draft it supports.
         sources: [
           {
             record: { kind: "order", orderId: "order_1042" },
@@ -104,7 +96,6 @@ async function mountMailInbox(page) {
           "Hi Ken,\n\nWe can do 120 croissants on Tuesday, on the usual 07:10 van.\n\nNini Patisserie",
       },
     ];
-    /** The wire sources of a draft: each cited one numbered, with its spans. */
     function wireSources(draft) {
       let number = 0;
       return (draft.sources ?? []).map(function wire(source) {
@@ -143,7 +134,6 @@ async function mountMailInbox(page) {
       budgetPaused: 0,
       classifications: [],
     };
-    /** The WhatsApp routes of a journey that sets `mailFixtureWhatsApp`. */
     function whatsappFixtureAnswer(url, init) {
       const state = window.mailFixtureWhatsAppState;
       if (state === undefined) return null;
@@ -153,8 +143,6 @@ async function mountMailInbox(page) {
           return entry.caseId === caseId ? { ...entry, ...change } : entry;
         });
       };
-      // Who answers a conversation is an operation (FND-12). The fixture
-      // keeps the action names of the journey.
       const step = url.pathname.match(
         /\/operations\/whatsapp_case\.(take_over|return_to_agent|close)$/,
       );
@@ -228,8 +216,6 @@ async function mountMailInbox(page) {
           proposal.version += 1;
           return Response.json({ ok: true, result: { kind: "versioned" } });
         }
-        // A journey sets `answer` for a send that Pantry stops: the Worker's
-        // answer of the send ladder, such as `service_window_closed`.
         if (action === "approve" && proposal.answer !== undefined)
           return Response.json({ ok: true, result: proposal.answer });
         if (action === "approve") {
@@ -263,7 +249,6 @@ async function mountMailInbox(page) {
       return null;
     }
     window.fetch = async function transport(input, given) {
-      // The Portal's reads send no method: fetch then uses GET.
       const init = { method: "GET", ...given };
       const url = new URL(String(input), window.location.origin);
       if (url.pathname.endsWith("/assistant")) {
@@ -300,8 +285,6 @@ async function mountMailInbox(page) {
           evidence: "current",
         });
       }
-      // A pause, a resume and a correction of the rules are operations
-      // (FND-12). The fixture keeps the command list of the journey.
       const ruleStep = url.pathname.match(
         /\/operations\/(?:mail_rules\.(pause|resume)|mail_classification\.(correct))$/,
       );
@@ -378,7 +361,6 @@ async function mountMailInbox(page) {
             activatedAt: Date.now(),
           };
         if (command.kind === "classify")
-          // Seed a second existing projection outside the loaded Gmail page.
           organization.classifications = organization.rules.rules.flatMap(
             function result(rule) {
               const current = {
@@ -577,10 +559,8 @@ async function mountMailInbox(page) {
               : window.mailReplyState,
         });
       }
-      // Plan 83: the WhatsApp reads and actions, on a journey's own state.
       const whatsappAnswer = whatsappFixtureAnswer(url, init);
       if (whatsappAnswer !== null) return whatsappAnswer;
-      // A person's reply is the operation `mail_reply.send` (FND-12).
       if (url.pathname.endsWith("/operations/mail_reply.send")) {
         const sent = JSON.parse(init.body).input;
         window.mailPersonReplies = [...(window.mailPersonReplies ?? []), sent];
@@ -599,8 +579,6 @@ async function mountMailInbox(page) {
           },
         });
       }
-      // The one Inbox reads both sources from one route. Email is the same
-      // queue, and a journey sets `window.mailFixtureWhatsApp` for WhatsApp.
       if (url.pathname.endsWith("/inbox-conversations")) {
         const queue = await window.fetch(
           url.href.replace("/inbox-conversations", "/email-reviews"),
@@ -620,8 +598,6 @@ async function mountMailInbox(page) {
         });
       }
       if (url.pathname.endsWith("/email-reviews")) {
-        // The queue names the proposal, its thread and, while it waits, the
-        // mail that it answers. It stores no content.
         const waits =
           (window.mailReplyState ?? "awaiting_approval") ===
           "awaiting_approval";
@@ -676,8 +652,6 @@ async function mountMailInbox(page) {
           ],
         });
       }
-      // The Inbox turn-on sheet reads the mailbox's setup. Everything is in
-      // place, so its one action turns the mailbox on.
       if (url.pathname.endsWith("/setup") && (init?.method ?? "GET") === "GET")
         return Response.json({
           ok: true,
@@ -703,7 +677,6 @@ async function mountMailInbox(page) {
             model: { kind: "approved" },
           },
         });
-      // The supplier that a sender of the mailbox is linked to.
       if (url.pathname.endsWith("/sender-links/read")) {
         window.mailSenderLinkReads = [
           ...(window.mailSenderLinkReads ?? []),
@@ -748,7 +721,6 @@ async function mountMailInbox(page) {
         };
         return Response.json({ ok: true, link: window.mailSenderLink });
       }
-      // The Suppliers page's directory, read for the supplier choice.
       if (url.pathname.endsWith("/commerce/graph")) {
         window.mailSupplierReads = (window.mailSupplierReads ?? 0) + 1;
         if (window.mailSupplierReadDelay)
@@ -760,7 +732,6 @@ async function mountMailInbox(page) {
             { ok: false, error: "supplier_read_unavailable" },
             { status: 503 },
           );
-        // A workspace without purchasing has no supplier directory to read.
         if (window.mailPurchasingOff)
           return Response.json(
             { ok: false, error: "commerce_query_surface_unsupported" },
@@ -821,7 +792,6 @@ async function mountMailInbox(page) {
           },
         });
       }
-      // Refresh asks Gmail for new mail while the agent is on.
       if (url.pathname.endsWith("/check") && init?.method === "POST") {
         window.mailChecks = (window.mailChecks ?? 0) + 1;
         return Response.json({ kind: "scheduled", at: Date.now() + 30_000 });
@@ -1047,7 +1017,6 @@ async function mountMailInbox(page) {
       }
       if (command.integrationAccountId === "mailbox-b")
         return Response.json({ kind: "page", messages: [], nextCursor: null });
-      // Gmail's Spam holds one order that Gmail took for spam.
       if (command.kind === "spamPage") {
         window.mailSpamReads = (window.mailSpamReads ?? 0) + 1;
         return Response.json({
@@ -1134,8 +1103,6 @@ async function mountMailInbox(page) {
           },
         });
       }
-      // With `window.mailFixtureOtherMail`, more mail is on the first page.
-      // Each message holds its own body and opens as a thread of one.
       const otherMail = window.mailFixtureOtherMail ?? [];
       const otherThread = otherMail.find(function isThread(other) {
         return other.threadId === command.threadId;
@@ -1159,8 +1126,6 @@ async function mountMailInbox(page) {
             messages: [received],
           });
         window.mailThreadReads = (window.mailThreadReads ?? 0) + 1;
-        // Gmail lists the mailbox's own mail in a thread, and its draft too.
-        // The read carries no label that tells them apart.
         const own = {
           ...message,
           from: "Café purchasing <purchasing@cafeos.example>",
@@ -1211,8 +1176,6 @@ async function mountMailInbox(page) {
     const host = document.createElement("div");
     document.body.append(host);
     window.mailInboxFixtureRoot = ReactDOM.createRoot(host);
-    // Mounts the Inbox again, for another person or another fixture. A new
-    // key starts it fresh.
     window.mailInboxRender = function render(options) {
       window.mailInboxFixtureRoot.render(
         React.createElement(
@@ -1243,8 +1206,6 @@ async function mountMailInbox(page) {
               key: options?.key ?? "inbox",
               organisationId: "inbox-fixture",
               integrationsPath: "/integrations",
-              // The Portal's settings page needs the Integrations route; this
-              // stand-in shows where the Inbox puts it and its way back.
               mailboxSettings: function mailboxSettings(accountId, backHref) {
                 return React.createElement(
                   "section",

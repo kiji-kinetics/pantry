@@ -1,7 +1,3 @@
-// The built fixture Worker (tests/fixture-worker/worker.ts) in workerd through
-// Miniflare: the production Worker and merchant Durable Object, so requests
-// queue on the object as they do in production. Journeys that measure
-// concurrency use it; the in-process backend runs requests one at a time.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,15 +16,8 @@ import {
 import { seedLocalCommerce } from "../scripts/seed-local-commerce.ts";
 import { BASE_URL, merchantId } from "./journey-support.ts";
 
-// One key for the process, so a merchant reopened after an eviction signs
-// with the key it had.
 const SIGNING_KEY = fixtureSigningKey();
 
-/**
- * `persistDirectory` keeps the merchant objects' storage in a folder, so a
- * second start on the same folder is the same merchant after an eviction; it
- * is not seeded again. `variables` are optional variables of the Worker.
- */
 export async function startWorkerdBackend(
   options: Readonly<{
     persistDirectory?: string;
@@ -77,7 +66,6 @@ export async function startWorkerdBackend(
     options.persistDirectory !== undefined &&
     (await admin.readSnapshot(merchantId)).ok;
   if (!reopened) await seedLocalCommerce(admin, buyer);
-  /** Requests that reached the merchant object by route kind; resets them. */
   const takeRequestCounts = async (): Promise<Record<string, number>> => {
     const response = await fetch(
       `${BASE_URL}/v1/admin/merchants/${encodeURIComponent(merchantId)}/test-request-counts`,

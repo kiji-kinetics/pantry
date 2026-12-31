@@ -12,10 +12,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { readCheckoutProfileRecords } from "../../checkout-profile-records";
 
-/**
- * The reads of the Checkout page. Each change of a checkout profile is an
- * operation (FND-12, `areas/commerce/server/operations/checkout-profiles.ts`).
- */
 export type CheckoutProfileControlRoute =
   | Readonly<{ kind: "checkoutProfiles"; organisationIdRaw: string }>
   | Readonly<{

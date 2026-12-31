@@ -849,8 +849,6 @@ function compile(
           key: taskKey("preheat"),
         },
       });
-      // A mould is prepared once its own flavour's batter is stored, so a
-      // later flavour never holds a shared mould while it waits for batter.
       dependencies.push({
         task: { source, sequence, key: taskKey("prepare-mould") },
         prerequisite: {
@@ -909,12 +907,6 @@ function compile(
   };
 }
 
-/**
- * Merges the flavours' preparations into one fragment. Each flavour keeps its
- * own workflow and batter; the scale, hob, sink, pan, bowl and the base
- * ingredient stock are shared. One batch at a time uses the pan and bowl, in
- * the order given, and the bowl is cleaned before the next flavour.
- */
 function mergePreparations(
   fragments: readonly CompiledScenario[],
   flavours: readonly FinancierFlavour[],
@@ -964,8 +956,6 @@ function mergePreparations(
       },
       cell: null,
     });
-  // Batches run wave by wave, flavour by flavour. Each starts after the
-  // previous batch puts the cleaned pan and bowl away.
   const order: {
     source: ReturnType<typeof authoredId<"arrival-source">>;
     sequence: number;
@@ -1014,7 +1004,6 @@ function mergePreparations(
   };
 }
 
-/** Compile assumed process inputs with run-bound operator inspection gates. */
 export async function compileFinancierRecipe(
   raw: unknown,
   rawCell?: unknown,
@@ -1059,7 +1048,6 @@ export async function compileFinancierRecipe(
           return err({ code: "bake_mass_balance" });
         if (load.flavour === flavour) needed += load.filledMass.amount;
       }
-      // Each batch of a flavour fills that flavour's loads once.
       let available = 0;
       for (const workflow of preparation.workflows)
         for (const task of workflow.tasks)
@@ -1096,17 +1084,9 @@ type FinancierRecipeWaveOptions = Readonly<{
   waves?: number;
   waveIntervalSeconds?: number;
   mouldCount?: number;
-  /**
-   * Flavours to make, in batch order. Each flavour is its own batter batch
-   * sized for its loads. The default is the hazelnut financier.
-   */
   flavours?: readonly FinancierFlavour[];
 }>;
 
-/**
- * Working formula with visibly assumed process values for operator rehearsal.
- * `loadCount` is the number of 8-cavity loads for each flavour.
- */
 export function financierRecipeInput(
   loadCount: number,
   gridSlots: number,

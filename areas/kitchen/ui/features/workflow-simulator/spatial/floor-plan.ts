@@ -65,17 +65,14 @@ import "./floor-plan.css";
 
 type PlanControl<Selection> = Readonly<{
   item: FloorPlanItem<Selection>;
-  /** Physical outline in world metres; its size is never set by CSS. */
   shape: SVGGElement;
   edge: SVGPathElement;
   fill: SVGPathElement;
   tooltip: SVGTitleElement;
   envelope: SVGRectElement;
-  /** False when the outline fills its envelope, so drawing both adds nothing. */
   envelopeAddsSpace: boolean;
   ghost: SVGRectElement;
   sweep: SVGRectElement;
-  /** Fixed-size screen target for keyboard, touch and assistive technology. */
   button: HTMLButtonElement;
   name: HTMLSpanElement;
   sweepLabel: HTMLSpanElement;
@@ -86,15 +83,8 @@ type PlanControl<Selection> = Readonly<{
 type FloorPlanOptions<Selection> = Readonly<{
   layoutControls?: HTMLElement;
   pane?: SpatialPaneOptions;
-  /**
-   * A host panel, which lists equipment itself, for selection and fit details
-   * while the plan is closed; while it is open they open beside the scale bar.
-   * Without one, the details float over the scene with their own list.
-   */
   details?: HTMLElement;
-  /** Hovering or focusing equipment in the plan previews it in 3D. */
   hover?: (selection: Selection | null) => void;
-  /** Synchronizes the active rotation gizmo target with the 3D scene. */
   gizmoChange?: (id: string | null) => void;
   inspectEvent?: (event: RecordedFitEvent) => void;
   closed?: () => void;
@@ -111,12 +101,9 @@ type CameraView = Readonly<{
 }>;
 
 const svgNamespace = "http://www.w3.org/2000/svg";
-/** One hosted plan per page: the production workspace's. */
 const detailsPanelId = "spatial-plan-details";
-/** Room for the width dimension above and the depth dimension beside the room. */
 const panelInsets: PlanInsets = { top: 28, right: 32, bottom: 10, left: 10 };
 const minimapInsets: PlanInsets = { top: 6, right: 6, bottom: 6, left: 6 };
-/** Half the marker's minimum size in CSS pixels. */
 const markerRadius = 10;
 const MAX_WATER_HOOKUP_REACH_M = 3.1;
 const WATER_UTILITY_EQUIPMENT_IDS = new Set([
@@ -134,7 +121,6 @@ type ScreenBox = Readonly<{
   bottom: number;
 }>;
 
-/** A room view that sends placement commands to the shared workspace. */
 export class FloorPlan<Selection> {
   private readonly pane: SpatialPane;
   private readonly panel: HTMLElement;
@@ -217,11 +203,9 @@ export class FloorPlan<Selection> {
   private recordedFindings: readonly FitFinding[] = [];
   private signature = "";
   private hovered: string | null = null;
-  /** Selection and hover that last ordered the map names. */
   private namesKey = "";
   private readonly drawingSlot = document.createElement("div");
   private readonly inspectorContent = document.createElement("div");
-  /** With a host panel, the details show here beside the open plan. */
   private readonly detailsToggle = document.createElement("button");
   private readonly detailsPanel = document.createElement("section");
   private readonly observer: ResizeObserver;
@@ -271,7 +255,6 @@ export class FloorPlan<Selection> {
     reset.type = "button";
     reset.textContent = text.wholeScene;
     reset.addEventListener("click", this.resetScene.bind(this));
-    // A host panel sits beside a 3D view with its own camera controls.
     if (options.details === undefined)
       this.toolbar.append(this.focusButton, this.toolbarRotateButton, reset);
     else this.toolbar.append(this.toolbarRotateButton);
@@ -400,10 +383,6 @@ export class FloorPlan<Selection> {
     });
   }
 
-  /**
-   * The host panel may not share the screen with the plan, so while the plan
-   * is open its details open over the drawing from beside the scale bar.
-   */
   private buildDetailsPanel(): void {
     this.detailsToggle.type = "button";
     this.detailsToggle.className = "spatial-plan-details-toggle";
@@ -447,7 +426,6 @@ export class FloorPlan<Selection> {
     if (closing) this.options.closed?.();
   }
 
-  /** Escape closes the details before it would close the plan. */
   private detailsKeyDown(event: KeyboardEvent): void {
     if (event.key !== "Escape") return;
     event.stopPropagation();
@@ -455,7 +433,6 @@ export class FloorPlan<Selection> {
     this.detailsToggle.focus();
   }
 
-  /** The room drawing: SVG in world metres beneath an HTML control overlay. */
   private buildMap(): void {
     const text = floorPlanText();
     this.map.className = "spatial-floor-map";
@@ -809,7 +786,6 @@ export class FloorPlan<Selection> {
     return isApplianceId(cleanId);
   }
 
-  /** Frames the named equipment until the viewer navigates. */
   frame(ids: readonly string[]): void {
     const bounds = new THREE.Box3();
     for (const id of ids) {
@@ -837,7 +813,6 @@ export class FloorPlan<Selection> {
     return this.pane.occluders();
   }
 
-  /** Mirrors a hover that started in the 3D view; it does not call back. */
   setHovered(id: string | null): void {
     if (this.hovered === id) return;
     this.hovered = id;
@@ -885,7 +860,6 @@ export class FloorPlan<Selection> {
     return bounds.isEmpty() ? null : boxRect(bounds);
   }
 
-  /** Starts moving or rotating equipment when the pointer lands on an item or its circular gizmo. */
   private grab(
     target: EventTarget | null,
     startPoint?: PlanPoint,
@@ -1077,7 +1051,6 @@ export class FloorPlan<Selection> {
     this.renderView();
   }
 
-  /** Places world geometry and the screen-sized controls for one view. */
   private renderView(): void {
     const view = this.navigation.current();
     const size = this.size;
@@ -1097,7 +1070,6 @@ export class FloorPlan<Selection> {
         (bounds.min.x + bounds.max.x) / 2,
         (bounds.min.z + bounds.max.z) / 2,
       );
-      // Names sit just in front of the footprint, clear of the marker.
       const front = toScreen(view, size, 0, bounds.max.z).y;
       control.button.style.left = `${center.x}px`;
       control.button.style.top = `${center.y}px`;
@@ -1321,10 +1293,6 @@ export class FloorPlan<Selection> {
     this.rotateKnob.hidden = false;
   }
 
-  /**
-   * Hides names that would cover a marker or a more important name. Selected
-   * and hovered equipment win, then modeled equipment over assumed context.
-   */
   private arrangeNames(): void {
     if (this.map.dataset.labels !== "true") return;
     const taken: ScreenBox[] = [];
@@ -1396,7 +1364,6 @@ export class FloorPlan<Selection> {
       this.signature = signature;
       this.updateGeometry();
     }
-    // Live state changes every frame without changing geometry.
     for (const item of this.items) {
       const control = this.controls.get(item.id);
       if (control !== undefined && control.item !== item)
@@ -1471,7 +1438,6 @@ export class FloorPlan<Selection> {
       control.button.title = dimensions;
       control.tooltip.textContent = dimensions;
       control.button.dataset.resource = item.id;
-      // Only the marker is the resource control; the outline names its item.
       control.shape.dataset.footprint = item.id;
       control.envelope.dataset.envelope = item.id;
       control.shape.dataset.context = String(item.context === true);
@@ -1515,8 +1481,6 @@ export class FloorPlan<Selection> {
     const id = item.id;
     const shape = svgElement("g", "spatial-footprint");
     const tooltip = svgElement("title");
-    // The wide edge sits under an opaque fill, so only the union's outer
-    // boundary shows and internal part edges stay hidden, as in a top view.
     const edge = svgElement("path", "spatial-footprint-edge");
     const fill = svgElement("path", "spatial-footprint-fill");
     shape.append(tooltip, edge, fill);
@@ -1583,7 +1547,6 @@ export class FloorPlan<Selection> {
     return control;
   }
 
-  /** Assumed context stays visible for orientation but is not fit-checked. */
   private checkedItems(): readonly FloorPlanItem<Selection>[] {
     return this.items.filter(isEquipment);
   }
@@ -1942,7 +1905,6 @@ function boxPolygon(bounds: THREE.Box3): PlanPolygon {
   ];
 }
 
-/** One path per item keeps several hundred parts to a single SVG node. */
 function footprintPath(polygons: readonly PlanPolygon[]): string {
   let path = "";
   for (const polygon of polygons) {
@@ -1953,7 +1915,6 @@ function footprintPath(polygons: readonly PlanPolygon[]): string {
   return path;
 }
 
-/** Grid lines across the room at multiples of `step` from the world origin. */
 function roomGrid(
   step: number,
   skip: number,
@@ -2156,10 +2117,6 @@ function outlineMaterials(
 
 const themeColors = new Map<string, THREE.Color>();
 
-/**
- * A theme colour for the 3D lines, so that the outline matches the labels
- * and the plan. A canvas pixel converts any CSS colour, oklch included.
- */
 function themeColor(
   element: Element,
   property: string,

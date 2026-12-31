@@ -10,12 +10,6 @@ import {
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { StoredConversation } from "@kiji-kinetics/conversation/chat/store";
 
-/**
- * Who reads the answer of a chat turn, for the page that its message carries
- * (Plan 87). A private chat passes, because only the sender reads it and the
- * sender saw the page. A shared chat passes only for a page that every member
- * of the Organisation may open (`sharedChatMayCarry`).
- */
 type ScreenAudience =
   | Readonly<{ kind: "private" }>
   | Readonly<{ kind: "shared" }>
@@ -41,7 +35,6 @@ export function admitScreenObservation(
   }
 }
 
-/** The audience of a stored chat; a new chat is private to its sender. */
 function storedScreenAudience(
   stored: StoredConversation | null,
 ): ScreenAudience {
@@ -50,10 +43,6 @@ function storedScreenAudience(
     : { kind: "shared" };
 }
 
-/**
- * The command as it is stored: a page that the chat's readers may not
- * receive leaves the message, so the message keeps only its text.
- */
 export function withAdmittedScreenObservation<Command extends ChatCommand>(
   stored: StoredConversation | null,
   command: Command,
@@ -70,17 +59,10 @@ export function withAdmittedScreenObservation<Command extends ChatCommand>(
     command.surfaceObservation,
   );
   if (admission.kind === "admitted") return command;
-  // The Kitchen view is the observation's state (phase 2), so it goes
-  // with the observation.
   const { surfaceObservation: _withheld, ...rest } = command;
   return { ...rest, surfaceContext: null } as Command;
 }
 
-/**
- * Whether the page that the current request carries reaches the model. The
- * check runs again at turn time, because a chat can be shared after a
- * message was sent.
- */
 export function screenObservationReachesModel(
   audience: ScreenAudience,
   conversation: Conversation,
@@ -92,7 +74,6 @@ export function screenObservationReachesModel(
   );
 }
 
-/** Whether the person's latest message carries the page of an operator. */
 export function latestRequestCarriesOperatorPage(
   conversation: Conversation,
 ): boolean {

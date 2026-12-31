@@ -1,4 +1,3 @@
-// Plan 78 step 2: parseInPersonCheckoutPaymentCollection is compared here.
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import type { CommerceCommandInput } from "./command-input.ts";
 import {
@@ -317,20 +316,11 @@ import {
 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import type * as WireAdmin from "@kiji-kinetics/commerce-contracts/records/api-admin";
 
-/**
- * Lets a location of the merchant's connected Square account take payments
- * under a payment binding id. Commerce reads the location first.
- */
 type LinkCommerceSquareAccountV1 = Readonly<{
   paymentProviderBindingId: string;
   locationId: string;
 }>;
 
-/**
- * Connects a merchant's Square account (Plan 80 step 4): Commerce exchanges
- * an authorization code of its Square application, or keeps tokens that the
- * same application issued.
- */
 type ConnectCommerceSquareV1 = Readonly<{
   environment: "development" | "production";
   grant:
@@ -348,14 +338,12 @@ type ConnectCommerceSquareV1 = Readonly<{
 }>;
 
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
-/** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
 export type ConnectCommerceKomojuAccountV1 = Readonly<{
   paymentProviderBindingId: string;
   publishableKey: string;
   secretKey: string;
   webhookSecret: string;
   methods: readonly WireAdmin.CommerceKomojuPaymentAccountV1["methods"][number][];
-  /** Whole days, 1 to 30, that a voucher or a bank transfer waits; default 3. */
   offlinePaymentDays?: number;
 }>;
 export type CommerceSquareConnectionV1 = WireAdmin.CommerceSquareConnectionV1;
@@ -409,17 +397,9 @@ export type ConfigureCommerceShippingStorefrontV1 =
 
 export type AdjustCommerceOfferPriceV1 = WireAdmin.AdjustCommerceOfferPriceV1;
 
-/**
- * Parses one approved price change.
- *
- * The same shape the governed action path mints, so a command that reaches
- * Commerce carries the revisions the approval was bound to rather than
- * whatever is current.
- */
 type SetCommerceOfferPricePolicyV1 = Readonly<{
   merchantId: string;
   offerId: string;
-  /** Null when no policy exists yet. */
   expectedRevision: number | null;
   maxMovementBps: number;
   occurredAt: string;
@@ -432,13 +412,6 @@ type DisableCommerceOfferPricePolicyV1 = Readonly<{
   occurredAt: string;
 }>;
 
-/**
- * What an Offer price call returns.
- *
- * A refusal names the reason rather than a generic failure, so a stale
- * approval and a change beyond the merchant's allowance are distinguishable
- * to whoever has to act on it.
- */
 export type CommerceOfferPriceResultV1 = WireAdmin.CommerceOfferPriceResultV1;
 
 export type PlaceCommerceChannelListingV1 =
@@ -453,37 +426,15 @@ export type CommercePickupCheckoutSelectionV1 =
 export type CreateCommercePickupCheckoutV1 =
   WireAdmin.CreateCommercePickupCheckoutV1;
 
-/**
- * Create a Checkout at a terminal.
- *
- * There is no storefront, cart, or buyer session here: an operator submits the
- * basket in one command. The terminal assignment revision is pinned so the
- * Checkout is bound to the exact assignment that was active when it was rung
- * up, and the buyer may be anonymous.
- */
 export type CreateCommerceInPersonCheckoutV1 =
   WireAdmin.CreateCommerceInPersonCheckoutV1;
 
-/**
- * One counter sale, read as the operator who rang it up.
- *
- * The payment attempt is present only once collection has begun, and its
- * absence is meaningful: a sale that was rung up but never presented on the
- * terminal has nothing to reconcile.
- */
 export type CommerceCounterSaleV1 = WireAdmin.CommerceCounterSaleV1;
 
 function parseCounterSale(value: unknown): CommerceCounterSaleV1 {
   return decodeRecord(parseCounterSaleRecord, value);
 }
 
-/**
- * Publish the policy a counter sells under.
- *
- * The revision and lifecycle are deliberately absent: Commerce assigns them,
- * so a caller cannot publish underneath a sale that has already pinned one.
- * `expectedRevision` is null when a counter has no published policy yet.
- */
 export type PublishCommercePointOfSaleConfigurationV1 =
   WireAdmin.PublishCommercePointOfSaleConfigurationV1;
 
@@ -558,14 +509,8 @@ export type { CommerceMerchantClosureV1 };
 
 type CommerceAdminClientConfig = Readonly<{
   baseUrl: string;
-  /** The operator token, or an app installation token for each merchant. */
   serviceToken: CommerceCredential;
   fetch?: CommerceFetch;
-  /**
-   * The person an app acts for, as the app names them (Plan 80 step 3).
-   * Sent as `Commerce-Actor`; each receipt keeps it. Only an app
-   * installation token may send it.
-   */
   actor?: string;
 }>;
 
@@ -595,10 +540,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Installs an app on a merchant, or changes its scopes (operator token
-   * only). The token is the one `commerceAppInstallationToken` derives.
-   */
   async installApp(
     merchantId: string,
     appId: string,
@@ -615,11 +556,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Closes a merchant whose Organisation ended (operator token only): every
-   * credential is revoked, every outbound webhook subscription is removed and
-   * the provider links end. A repeated call answers the first closure.
-   */
   async closeMerchant(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceMerchantClosureV1>> {
@@ -729,7 +665,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** One storefront: its sales channel, fulfillment and checkout. */
   async readStorefront(
     merchantId: string,
     storefrontId: string,
@@ -740,7 +675,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** A storefront's shop name and its earlier names (Plan 40B phase 2). */
   async readStorefrontShopName(
     merchantId: string,
     storefrontId: string,
@@ -751,7 +685,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The order-ahead policy of a pickup storefront (Plan 104). */
   async readStorefrontPickupAhead(
     merchantId: string,
     storefrontId: string,
@@ -762,7 +695,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Replaces the policy; one read at an older revision answers `stale`. */
   async setStorefrontPickupAhead(
     merchantId: string,
     storefrontId: string,
@@ -775,7 +707,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The delivery schedule of a shipping storefront (Plan 190). */
   async readStorefrontDeliverySchedule(
     merchantId: string,
     storefrontId: string,
@@ -786,7 +717,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Replaces the schedule; one read at an older revision answers `stale`. */
   async setStorefrontDeliverySchedule(
     merchantId: string,
     storefrontId: string,
@@ -799,17 +729,12 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Where a buyer picks an order up (Plan 170 phase 4); null: no location. */
   async readShopLocation(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceShopLocationV1>> {
     return this.#read(shopLocationPath(merchantId), parseShopLocation);
   }
 
-  /**
-   * Replaces the location, or removes it with `location: null`. One read at
-   * an older revision answers `stale`; a refusal names the wrong `field`.
-   */
   async setShopLocation(
     merchantId: string,
     input: SetCommerceShopLocationV1,
@@ -821,10 +746,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Takes a shop name for a storefront. A name of the wrong form, a reserved
-   * name, another shop's name or one name too many is refused in the answer.
-   */
   async setStorefrontShopName(
     merchantId: string,
     storefrontId: string,
@@ -1011,7 +932,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Records what an order still owes as paid in cash or by bank transfer. */
   async recordOrderManualPayment(
     command: CommerceCommandInput<RecordCommerceOrderManualPaymentV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1034,7 +954,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The order's edits and later payments, and what it owes now. */
   async readOrderChanges(
     merchantId: string,
     orderId: string,
@@ -1067,7 +986,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Erases a customer: their key is deleted, so no copy can be read. */
   async eraseCustomer(
     command: CommerceCommandInput<EraseCommerceCustomerV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1099,7 +1017,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Sent and waiting notifications, without their content. */
   async listNotifications(
     merchantId: string,
   ): Promise<CommerceClientResult<readonly CommerceNotificationV1[]>> {
@@ -1140,7 +1057,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Stores image bytes in R2 under their SHA-256; the same bytes give the same answer. */
   async uploadMedia(
     merchantId: string,
     bytes: Uint8Array,
@@ -1206,10 +1122,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The bytes of one library image, for the merchant's own app. The answer
-   * is never cached; the app decides who else may see the image.
-   */
   async readMediaContent(
     merchantId: string,
     mediaId: string,
@@ -1336,7 +1248,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Unused gift card and store credit balances at one moment. */
   async readStoredValueLiability(
     merchantId: string,
     at: string,
@@ -1389,7 +1300,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** One order with its payments and fulfilments, live or archived. */
   async readOrderRecord(
     merchantId: string,
     orderId: string,
@@ -1400,11 +1310,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The live orders that staff call by `code` (such as `F-062`), or the newest
-   * live orders when `code` is null: newest first, at most `limit` (1 to 20).
-   * Two orders can share a code, so a code can give more than one order.
-   */
   async listOrders(
     merchantId: string,
     query: Readonly<{ code: string | null; limit: number }>,
@@ -1417,7 +1322,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Runs the archive now; the Worker alarm also runs it each day. */
   async runArchive(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceArchiveRunV1>> {
@@ -1428,7 +1332,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Events after the cursor, in merchant revision order. */
   async readEvents(
     merchantId: string,
     page: Readonly<{ after?: string; limit?: number }> = {},
@@ -1443,7 +1346,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The live events that observed one record, newest first. */
   async readResourceEvents(
     merchantId: string,
     resource: Readonly<{ kind: string; id: string; limit: number }>,
@@ -1454,10 +1356,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * What people and apps changed in a window, newest first. The sales of the
-   * shop are not in it, unless the read names one record.
-   */
   async readChanges(
     merchantId: string,
     query: Readonly<{
@@ -1509,7 +1407,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The new secret is in the answer once; a replay answers null. */
   async rotateWebhookSecret(
     command: CommerceCommandInput<RotateCommerceWebhookSecretV1>,
   ): Promise<CommerceClientResult<CommerceWebhookSecretRotatedV1>> {
@@ -1554,7 +1451,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Connects or replaces a KOMOJU account; the answer holds no secret. */
   async connectKomojuAccount(
     merchantId: string,
     input: ConnectCommerceKomojuAccountV1,
@@ -1577,7 +1473,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The merchant's Square connection, or null when none exists. */
   async readSquareConnection(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceSquareConnectionV1 | null>> {
@@ -1706,13 +1601,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Read back one counter sale.
-   *
-   * A counter sale has no storefront and no buyer session, so the buyer-facing
-   * order read cannot reach it. This is how the till shows what it just sold,
-   * and what the payment is actually doing when it is not yet settled.
-   */
   async readCounterSale(
     merchantId: string,
     checkoutId: string,
@@ -1735,10 +1623,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Hand the Square Point of Sale app's answer for a counter payment to
-   * Commerce, which reads the payment from Square (Plan 90 Phase 3B).
-   */
   async recordCounterSaleHandoffResult(
     merchantId: string,
     checkoutId: string,
@@ -1762,12 +1646,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Publish the policy a counter sells under.
-   *
-   * Publishing retires the location's previous revision in the same step, so a
-   * counter never has two policies in force and never has none.
-   */
   async publishPointOfSaleConfiguration(
     command: PublishCommercePointOfSaleConfigurationV1,
   ): Promise<CommerceClientResult<PointOfSaleConfiguration>> {
@@ -1802,13 +1680,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Open a Checkout at the counter.
-   *
-   * Distinct from a pickup Checkout: the counter sells under its own published
-   * point-of-sale configuration, so no storefront, buyer session, or contact is
-   * a prerequisite.
-   */
   async createInPersonCheckout(
     command: CommerceCommandInput<CreateCommerceInPersonCheckoutV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1911,7 +1782,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The merchant's plugins with their states (Plan 77 step 3). */
   async listPlugins(
     merchantId: string,
   ): Promise<CommerceClientResult<CommercePluginListV1>> {
@@ -1921,7 +1791,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** What a pause or a resume would do; it changes nothing. */
   async previewPluginChange(
     merchantId: string,
     pluginId: string,
@@ -1951,7 +1820,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Sets all of a built-in plugin's settings (`settings:write`). */
   async configurePlugin(
     command: CommerceCommandInput<ConfigureCommercePluginV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -1974,7 +1842,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Splits one refund over the order's payments; see the command type. */
   async refundOrderTenders(
     command: CommerceCommandInput<RefundCommerceOrderTendersV1>,
   ): Promise<CommerceClientResult<CommerceTenderRefundV1>> {
@@ -2009,7 +1876,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Records a refund made on the provider's dashboard; calls no provider. */
   async recordProviderRefund(
     command: CommerceCommandInput<RecordCommerceProviderRefundV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -2021,7 +1887,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Captures that placed no order: the open ones first. */
   async listUnplacedCaptures(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceUnplacedCapturesV1>> {
@@ -2031,7 +1896,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** A stale `expectedRevision` answers HTTP 409. */
   async resolveUnplacedCapture(
     merchantId: string,
     paymentAttemptId: string,
@@ -2044,7 +1908,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The merchant's payment disputes: the open ones first. */
   async listPaymentDisputes(
     merchantId: string,
   ): Promise<CommerceClientResult<CommercePaymentDisputesV1>> {
@@ -2085,7 +1948,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The merchant revision for a command's `expectedMerchantRevision`. */
   async readMerchantRevision(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceMerchantRevisionV1>> {
@@ -2095,7 +1957,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The catalog of the snapshot, without the order history. */
   async readMerchantCatalog(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceMerchantCatalogV1>> {
@@ -2218,7 +2079,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** One customer asked for a product that is off sale, or the ask is taken back (Plan 106). */
   async recordSellOutAsk(
     command: CommerceCommandInput<RecordSellOutAskCommand>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -2230,11 +2090,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The sell-outs of one location for a window of local days, with the asks,
-   * the waste and the order curve of each weekday (Plan 106), and with
-   * `productCurves: true` the curve of each product (D6).
-   */
   async readSellOutReport(
     merchantId: string,
     query: SellOutReportQueryInput,
@@ -2251,17 +2106,12 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The shop's opening hours (Plan 102), with the special days from today on. */
   async readShopHours(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceShopHoursV1>> {
     return this.#read(shopHoursPath(merchantId), parseShopHours);
   }
 
-  /**
-   * Replaces the shop's opening hours. The same hours again write nothing
-   * and answer `unchanged`, so a repeat is safe.
-   */
   async setShopHours(
     merchantId: string,
     input: SetCommerceShopHoursV1,
@@ -2273,12 +2123,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Closes the shop day that is open now (Plan 110 phase 2): the engine
-   * computes the day and keeps it with the counted cash, the cash paid out
-   * and the next float. Refused with `shop_hours_not_set` or
-   * `day_already_closed`.
-   */
   async closeShopDay(
     command: CommerceCommandInput<CloseShopDayCommand>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -2290,7 +2134,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The shop day that is open now, with the cash that the drawer should hold. */
   async readShopDay(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceShopDayV1>> {
@@ -2304,7 +2147,6 @@ export class CommerceAdminClient {
     return this.#read(shopDayClosePath(merchantId, closeId), parseShopDayClose);
   }
 
-  /** The closes of the shop's local dates `from` to `to`, newest first, at most 100. */
   async listShopDayCloses(
     merchantId: string,
     input: ShopDayCloseListInput,
@@ -2367,13 +2209,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Applies one approved Offer price change.
-   *
-   * Commerce re-checks the policy, both revisions, the currency, the listing
-   * state, and the allowance against state read at execution, so an approval
-   * that has gone stale is refused here rather than applied.
-   */
   async adjustOfferPrice(
     command: CommerceCommandInput<AdjustCommerceOfferPriceV1>,
   ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
@@ -2385,7 +2220,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Reads the price allowance an Offer currently carries. */
   async readOfferPricePolicy(
     merchantId: string,
     offerId: string,
@@ -2397,7 +2231,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Enables a price allowance, or resets an enabled one to today's price. */
   async setOfferPricePolicy(
     command: SetCommerceOfferPricePolicyV1,
   ): Promise<CommerceClientResult<CommerceOfferPriceResultV1>> {
@@ -2408,7 +2241,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Withdraws all pricing authority for one Offer. */
   async disableOfferPricePolicy(
     command: DisableCommerceOfferPricePolicyV1,
   ): Promise<CommerceClientResult<CommerceOfferPriceResultV1>> {
@@ -2419,7 +2251,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The open pickups, oldest first: small enough to read on each signal. */
   async readFailedPayments(
     merchantId: string,
     window: ReportWindowInput,
@@ -2430,7 +2261,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Every payment that the provider answered in a window, paid or declined. */
   async readPayments(
     merchantId: string,
     window: ReportWindowInput,
@@ -2441,11 +2271,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The orders of a window with the channel of each: counter, online,
-   * marketplace or agent (`channels=1`, Plan 110 phase 2). An engine before it
-   * ignores the parameter and names a marketplace or agent order `counter`.
-   */
   async readOrderTimes(
     merchantId: string,
     window: ReportWindowInput,
@@ -2458,12 +2283,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The sales of a window as totals for each half hour, with the marketplace
-   * and the agent orders apart (`channels=1`, Plan 110 phase 2). An engine
-   * before it ignores the parameter and answers without the two counts. The
-   * read names no buyer.
-   */
   async readSalesTimeline(
     merchantId: string,
     window: ReportWindowInput,
@@ -2476,7 +2295,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Per-SKU demand timeline of one location (Plan 107 phase 1A); holds no orderId or buyer. */
   async readSkuDemandTimeline(
     merchantId: string,
     query: SkuDemandTimelineQueryInput,
@@ -2487,11 +2305,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** `start` and `end` are calendar days; `end` is not part of the window. */
-  /**
-   * The payouts of a window. With `entries`, each payout whose entries the
-   * engine read carries the sums of each entry type (Plan 110 phase 3).
-   */
   async readBankPayouts(
     merchantId: string,
     window: ReportWindowInput,
@@ -2508,7 +2321,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The pickup queue, with the four channels as `readOrderTimes` gives them. */
   async readPickupQueue(
     merchantId: string,
   ): Promise<CommerceClientResult<CommercePickupQueueV2>> {
@@ -2604,7 +2416,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** A feed reader's cursor; a new reader starts at the first unacknowledged delivery. */
   async readFeedConsumer(
     merchantId: string,
     consumerId: string,
@@ -2615,7 +2426,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /** Moves a feed reader's cursor to the last event it applied. */
   async advanceFeedConsumer(
     merchantId: string,
     consumerId: string,
@@ -2648,13 +2458,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * The Offer price boundary.
-   *
-   * Separate from #write because a price call returns an accepted/rejected
-   * result rather than a mutation receipt: a refusal here names why the change
-   * was not made, which the mutation shape has nowhere to carry.
-   */
   async #offerPriceRequest(
     path: string,
     method: "GET" | "POST" | "PUT" | "DELETE",
@@ -2672,11 +2475,6 @@ export class CommerceAdminClient {
     );
   }
 
-  /**
-   * Sends a command to a route that takes one (Plan 80 step 1): the path
-   * names the merchant and the other resources, the idempotency key goes in
-   * the `Idempotency-Key` header, and the body carries the rest.
-   */
   async #command<T = CommerceMutationResultV1>(
     path: string,
     method: "POST" | "PUT" | "DELETE",
@@ -2710,7 +2508,6 @@ export class CommerceAdminClient {
     init: Readonly<{
       method: "GET" | "POST" | "PUT" | "DELETE";
       body?: string | Uint8Array;
-      /** Raw bodies name their type; a string body is JSON. */
       contentType?: string;
       idempotencyKey?: string;
     }>,
@@ -2734,7 +2531,6 @@ export class CommerceAdminClient {
             ? {}
             : { "content-type": init.contentType ?? "application/json" }),
         },
-        // A copy gives fetch an ArrayBuffer-backed body.
         ...(init.body === undefined
           ? {}
           : {
@@ -2797,12 +2593,6 @@ function parseInPersonCheckoutPaymentCollection(
   );
 }
 
-/**
- * Decodes one Offer price response.
- *
- * An unrecognised shape throws rather than reading as accepted: a price change
- * reported as applied when it was not is the worst outcome available here.
- */
 function parseOfferPriceResult(body: unknown): CommerceOfferPriceResultV1 {
   return decodeRecord(parseOfferPriceResultRecord, body);
 }

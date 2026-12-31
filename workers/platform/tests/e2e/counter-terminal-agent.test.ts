@@ -71,7 +71,6 @@ it(
       },
     });
 
-    // 1. A person without the right changes nothing on the page.
     expect(
       (await operate(fixture, staff, "counter_terminal.sandbox_set", terminal))
         .body,
@@ -85,8 +84,6 @@ it(
     ).toMatchObject({ error: "organisation_role_insufficient" });
     expect(await counters()).toEqual([]);
 
-    // 2. The owner asks the agent for a terminal. Nothing changes before the
-    //    press of the owner, and no other person can answer the card.
     const setChat = await scriptedChat(fixture, owner, "SETTERMINAL");
     expect(toolValue(lastScriptedOutput(journey, "SETTERMINAL"))).toMatchObject(
       {
@@ -137,8 +134,6 @@ it(
       },
     ]);
 
-    // 3. The same step again on the page writes nothing: the counter keeps
-    //    the revision of its terminal.
     const again = await operate(
       fixture,
       owner,
@@ -151,9 +146,6 @@ it(
     });
     expect(await counters()).toMatchObject([{ assignment: { revision: 1 } }]);
 
-    // 4. The admin asks the agent to stop the terminal. The owner cannot
-    //    answer the card of the admin, and the counter keeps its terminal
-    //    until the admin presses.
     const stopChat = await scriptedChat(fixture, admin, "STOPTERMINAL");
     const [stopCard] = await waitingOperations(fixture, admin);
     expect(stopCard).toMatchObject({
@@ -178,8 +170,6 @@ it(
     expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
     expect(await counters()).toEqual([]);
 
-    // 5. A second stop finds no terminal: the agent gets the words, and no
-    //    card waits for anybody.
     await scriptedChat(fixture, admin, "STOPTERMINAL");
     expect(lastScriptedOutput(journey, "STOPTERMINAL")).toContain(
       "This counter has no terminal now.",
@@ -187,8 +177,6 @@ it(
     for (const person of [owner, admin, staff])
       expect(await waitingOperations(fixture, person)).toEqual([]);
 
-    // 6. The pairing of a Square Terminal is for people only: the agent has
-    //    no such tool.
     expect([...journey.offered]).not.toContain("counter_terminal_pair");
 
     const activity = await activityCounts(fixture, "agent");

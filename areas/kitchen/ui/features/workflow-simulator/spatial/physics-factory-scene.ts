@@ -98,7 +98,6 @@ export type FactorySceneSource = Readonly<{
     motion: PersistentPhysicsMotion | null;
   }>[];
   stores: Variant<LogisticsView, "available">["carrierStores"] | null;
-  /** Equipment of a factory without robot cells, or alongside cobot cells. Labels select by station id. */
   stations: readonly FactoryStationSource[] | null;
   workers: readonly FactoryWorker[];
   appliances?: readonly SynchronizedApplianceState[] | null;
@@ -138,7 +137,6 @@ type Life = StrictUnion<
   | Readonly<{ kind: "ready"; scene: Scene }>
 >;
 
-/** One renderer displays independent accepted worlds without merging their physics. */
 export class PhysicsFactoryScene {
   constructor(
     private readonly element: HTMLElement,
@@ -271,9 +269,7 @@ export class PhysicsFactoryScene {
               controls.enabled = false;
               try {
                 renderer.domElement.setPointerCapture(event.pointerId);
-              } catch {
-                /* ignore synthetic events without active pointer id */
-              }
+              } catch {}
               this.renderScene();
               return;
             }
@@ -300,9 +296,7 @@ export class PhysicsFactoryScene {
               controls.enabled = false;
               try {
                 renderer.domElement.setPointerCapture(event.pointerId);
-              } catch {
-                /* ignore synthetic events without active pointer id */
-              }
+              } catch {}
               return;
             }
           }
@@ -375,7 +369,6 @@ export class PhysicsFactoryScene {
         { signal: this.abort.signal },
       );
       controls.target.set(0, 0.7, 1);
-      // A bakery without cells spans two counters; centre on them.
       if (this.source.stations !== null && this.view === "perspective") {
         camera.position.set(2.4, 7.5, 11);
         controls.target.set(-0.3, 0.6, 0);
@@ -577,7 +570,6 @@ export class PhysicsFactoryScene {
     camera.updateProjectionMatrix();
     renderer.domElement.style.display = "block";
   };
-  /** Asks the host for one frame; changes before it join the same frame. */
   private renderScene = (): void => {
     if (this.life.kind === "ready") this.life.scene.host.requestFrame();
   };
@@ -669,7 +661,6 @@ export class PhysicsFactoryScene {
           : activeAppliance !== undefined
             ? "active"
             : "idle";
-      // From above, neighbouring labels alternate rows so they do not cover each other.
       this.placeLabel(
         label,
         stations.layer.anchor(station),
@@ -738,7 +729,6 @@ export class PhysicsFactoryScene {
     for (const [index, cell] of this.source.cells.entries()) {
       const motion = cell.motion;
       if (motion === null) continue;
-      // The first factory composition contains independent cold rack cells.
       if (motion.fixture.kind !== "rack") {
         this.unavailable();
         return;
@@ -1233,7 +1223,6 @@ export class PhysicsFactoryScene {
   }
 }
 
-/** The station name, how full its main store is, and any active appliance telemetry. */
 function stationText(
   station: FactoryStationSource,
   stores: FactorySceneSource["stores"],

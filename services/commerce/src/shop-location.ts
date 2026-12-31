@@ -1,7 +1,3 @@
-// The location of a shop (Plan 170 phase 4): where a buyer picks an order up.
-// One merchant is one shop: one row, with its own revision. The location is
-// public data of the shop. It is in no quote and no order: the page of a
-// pickup order shows the location that the shop has now.
 import {
   parseCommerceShopLocationV1,
   type CommerceShopLocationChangeV1,
@@ -29,7 +25,6 @@ export function readShopLocation(
   return read.value;
 }
 
-/** The location that a buyer's page shows; null: the shop gave none. */
 export function shopLocationOf(
   database: CommerceDatabase,
   merchantId: string,
@@ -37,10 +32,6 @@ export function shopLocationOf(
   return readShopLocation(database, merchantId).location;
 }
 
-/**
- * Replaces the location, or removes it with null. The row stays after a
- * removal, so the revision still refuses a page that read an older location.
- */
 export function setShopLocation(
   database: CommerceDatabase,
   merchantId: string,

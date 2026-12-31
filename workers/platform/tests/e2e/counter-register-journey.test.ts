@@ -658,7 +658,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     currency: "JPY",
   });
 
-  // Each change of the terminal of a counter is an operation (FND-12).
   const retire = () =>
     operate({ organisationId }, staff, "counter_terminal.retire", {
       pantryLocationId: locationId,

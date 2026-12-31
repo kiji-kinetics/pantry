@@ -64,14 +64,6 @@ import {
 } from "./status";
 import "./devices.css";
 
-/**
- * The Devices page (Plan 85): one list of the shop's screens, Macs, payment
- * terminals, gateways and the devices behind them. A row opens its facts in a
- * drawer. Gateways and kitchen devices are managed here. The other kinds link
- * to the page that manages them. The page has no motion control: emergency stop
- * stays on the machine.
- */
-
 export type DevicePagePaths = Readonly<{
   menus: string;
   terminals: string;
@@ -87,10 +79,8 @@ type RoleRequest = Readonly<{
 }>;
 
 const REFRESH_MS = 15_000;
-/** A gateway sends one sample a minute, so the charts read one time a minute. */
 const HISTORY_REFRESH_MS = 60_000;
 const WAITING_REFRESH_MS = 3_000;
-/** The kinds that the page groups by kind, after the stations. */
 const OTHER_KINDS = [
   "gateway",
   "menu_screen",
@@ -131,7 +121,6 @@ export function DevicesRoute(
     null,
   );
   const [message, setMessage] = React.useState<string | null>(null);
-  // While the Add gateway dialog waits for a gateway, the page reads more often.
   const [waiting, setWaiting] = React.useState(false);
   const readList = React.useCallback(
     (signal: AbortSignal) => readDevices(organisationId, signal),
@@ -148,7 +137,6 @@ export function DevicesRoute(
   const refresh = React.useCallback(() => {
     void reload();
   }, [reload]);
-  // The history is for an operator. A viewer gets the list with no chart.
   const mayReadHistory = role !== "viewer";
   const readHistory = React.useCallback(
     (signal: AbortSignal) =>
@@ -500,7 +488,6 @@ function groupsOf(
   return [...stations, ...others].filter((group) => group.rows.length > 0);
 }
 
-/** A kitchen device stands where its gateway stands. */
 function locationOf(
   device: DeviceView,
   devices: readonly DeviceView[],
@@ -529,12 +516,10 @@ function searchText(device: DeviceView): string {
   return `${device.name} ${kindLabel(device.kind)} ${detail}`.toLowerCase();
 }
 
-/** The devices by state, as the parts of the bar above the list. */
 function fleetParts(
   devices: readonly DeviceView[],
   words: DevicesWords,
 ): readonly SharePart[] {
-  // The attention part has the count of the Needs attention filter.
   const group = (device: DeviceView): "ok" | "busy" | "bad" | "muted" => {
     if (device.needsAttention) return "bad";
     const { tone } = deviceStatus(device);
@@ -555,11 +540,6 @@ function fleetParts(
   ];
 }
 
-/**
- * The charts of a row: the last hour of one measure with its latest value,
- * and the states of the last 24 hours. A device with no history shows when
- * Pantry last heard it.
- */
 function RowHistory(
   props: Readonly<{ device: DeviceView; day: DeviceDay | null }>,
 ): React.ReactNode {
@@ -610,7 +590,6 @@ function parseKind(value: string): DeviceKind | "all" {
     : "all";
 }
 
-/** Says which role an action needs, in place, where the person asked. */
 function RoleDialog(
   props: Readonly<{
     request: RoleRequest | null;
@@ -622,7 +601,6 @@ function RoleDialog(
   const language = useLanguage();
   const words = DEVICES_MESSAGES[language];
   const open = props.request !== null;
-  // The request stays in view while the dialog fades out.
   const request = useHeldWhileClosed(props.request, open);
   return (
     <DevicesDialog
@@ -654,7 +632,6 @@ function RoleDialog(
   );
 }
 
-/** Shop hours decide when an offline gateway with no task reaches Slack. */
 function AlertSettingsDialog(
   props: Readonly<{
     open: boolean;
@@ -680,7 +657,6 @@ function AlertSettingsDialog(
   );
 }
 
-/** The one write of the alert times form. */
 const SAVE = "save";
 
 function AlertSettingsForm(
@@ -698,7 +674,6 @@ function AlertSettingsForm(
   );
   const { read: saved } = useLatestRead(readSetting);
   const defaults: DeviceAlertSetting = { offlineDelayMinutes: 5 };
-  // The form shows the person's own change, then the saved times, then the defaults.
   const [edited, setSetting] = React.useState<DeviceAlertSetting | null>(null);
   const setting =
     edited ?? (saved.kind === "ready" ? saved.value : null) ?? defaults;

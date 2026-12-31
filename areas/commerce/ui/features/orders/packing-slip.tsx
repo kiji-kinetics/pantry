@@ -27,24 +27,11 @@ type SlipText = OrdersText["slip"];
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 type PrintTarget = "slip" | "card";
 
-/**
- * The packing slip of one order (Plan 190 phase 2), at
- * `/orders/:id/packing-slip`: the paper that goes into the box. It lists the
- * shop, the order, how the order reaches the buyer and the lines. The slip of
- * a gift order shows no price and no total, and it tells the packer which
- * noshi to put where. "Print card" prints the buyer's message alone, on a
- * card of 100 mm × 148 mm.
- *
- * The browser prints: the page marks the paper that goes to the printer
- * (`data-printed`), and the print styles leave only that paper on the page.
- */
 export function OrderPackingSlipRoute(
   props: Readonly<{
     organisationId: string;
     orderId: string;
-    /** The page of the order. */
     orderHref: string;
-    /** The name on the slip when the shop of the order has none. */
     shopName: string;
   }>,
 ): React.ReactNode {
@@ -165,22 +152,12 @@ export function OrderPackingSlipRoute(
   );
 }
 
-/**
- * The language of a card message with kana, whatever the language of the
- * Portal: the browser then breaks its lines between phrases.
- */
 function cardLanguage(message: string): "ja" | undefined {
   return /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(message)
     ? "ja"
     : undefined;
 }
 
-/**
- * Prints one paper of the page. The paper is marked before the browser opens
- * its print dialog, and the slip is the marked paper again after it, so that
- * the browser's own Print command prints the slip. Each click prints, also in
- * a browser that does not say when its dialog closed.
- */
 function usePrint(): readonly [
   PrintTarget | null,
   (target: PrintTarget) => void,
@@ -204,11 +181,6 @@ function usePrint(): readonly [
 
 type SlipFact = Readonly<{ label: string; value: string }>;
 
-/**
- * The order, its date, and how it reaches the buyer. The slip goes to the
- * buyer, so its number is the number on the buyer's order page, under the
- * name that the page gives it: a pickup code or an order number.
- */
 function slipFacts(slip: OrderPackingSlip, text: SlipText): SlipFact[] {
   const { handover } = slip;
   const facts: SlipFact[] = [
@@ -233,7 +205,6 @@ function slipFacts(slip: OrderPackingSlip, text: SlipText): SlipFact[] {
         label: text.shipOn,
         value: formatCommerceDate(handover.shipOn),
       });
-    // A shop with no delivery schedule asks the buyer for no date.
     if (handover.shipOn !== null || handover.date !== null)
       facts.push({ label: text.delivery, value: deliveryText(handover, text) });
   }
@@ -253,7 +224,6 @@ function deliveryText(
 
 type TotalRow = Readonly<{ label: string; value: string; total: boolean }>;
 
-/** The sums of the order; a part of zero is left out. */
 function slipTotals(
   totals: NonNullable<OrderPackingSlip["totals"]>,
   text: SlipText,

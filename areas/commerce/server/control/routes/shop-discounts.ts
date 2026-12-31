@@ -4,10 +4,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 
 import { readShopDiscounts } from "../../shop-discounts";
 
-/**
- * The Discounts page (Plan 190 phase 3). Staff read the discounts. The
- * operations `discount.create` and `discount.turn_off` change them (FND-12).
- */
 export type ShopDiscountsControlRoute = Readonly<{
   kind: "shopDiscounts";
   organisationIdRaw: string;

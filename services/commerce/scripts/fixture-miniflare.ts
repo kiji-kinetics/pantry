@@ -1,6 +1,3 @@
-// The built fixture Worker (tests/fixture-worker/worker.ts) in workerd through
-// Miniflare, with the merchant Durable Object on SQLite as in production. The
-// workerd journeys and the schema upgrade rehearsal start it here.
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -11,7 +8,6 @@ import { fileURLToPath } from "node:url";
 const SERVICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FIXTURE_SERVICE_TOKEN = "commerce-workerd-service-token";
-/** The fixture clock; journeys build their records at this time. */
 export const FIXTURE_NOW = "2026-08-14T10:00:00.000Z";
 
 type FixtureMiniflare = Readonly<{
@@ -20,7 +16,6 @@ type FixtureMiniflare = Readonly<{
   dispose: () => Promise<void>;
 }>;
 
-/** Builds the fixture Worker of this tree into `outdir`. */
 export function buildFixtureWorker(outdir: string): void {
   const built = spawnSync(
     process.execPath,
@@ -37,23 +32,12 @@ export function fixtureSigningKey(): KeyObject {
   return generateKeyPairSync("ed25519").privateKey;
 }
 
-/**
- * Starts a built fixture Worker. `persistDirectory` keeps the merchant
- * objects' storage in a folder, so a second start on the same folder opens the
- * same merchant, as after an eviction or a deploy.
- *
- * Miniflare derives the storage folder and every object id from the merchant
- * namespace key, which contains the fixture class name. `merchantStorageKey`
- * opens storage that an older fixture wrote under another class name, as the
- * production namespace stays the same across a deploy.
- */
 export async function startFixtureMiniflare(
   options: Readonly<{
     artifact: string;
     signingKey: KeyObject;
     persistDirectory?: string;
     merchantStorageKey?: string;
-    /** Optional variables of the Worker that a journey sets. */
     variables?: Readonly<Record<string, string>>;
   }>,
 ): Promise<FixtureMiniflare> {

@@ -2,21 +2,11 @@ import { capabilityDefinitionById } from "@kiji-kinetics/authority/authorization
 import { capabilityReachesOutside } from "@kiji-kinetics/authority/policy/information-flow/sinks";
 import type { Operation } from "./operation";
 
-/** The one list of the operations. The Worker makes it from the areas. */
 export type OperationRegistry<Bindings> = Readonly<{
   list: readonly Operation<Bindings>[];
   find: (id: string) => Operation<Bindings> | null;
 }>;
 
-/**
- * Programmer errors, with which the Worker does not start: two operations with
- * one id or one spoken sentence, an undo that names no operation, a step that
- * nobody decides and nothing takes back, a step that nobody decides and only
- * its key makes safe to repeat (the agent has a new key in each call, and only
- * a decision keeps the first one), a capability for which an
- * Organisation cannot ask for an approval, and a capability with another
- * destination in the exit check (FND-07) than the operation says.
- */
 export function createOperationRegistry<Bindings>(
   list: readonly Operation<Bindings>[],
 ): OperationRegistry<Bindings> {

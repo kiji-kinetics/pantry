@@ -11,9 +11,6 @@ import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import { DevicesRoute } from "@kiji-kinetics/area-devices/ui/features/devices/route";
 
-// The Devices page with a stand-in list. `?role=viewer` removes the network
-// facts, `?list=empty` shows no device, `?list=partial` leaves out a kind and
-// `?theme=dark` sets the dark appearance.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Devices preview is development-only.");
@@ -130,7 +127,6 @@ let devices: DeviceList["devices"] = [
     enrollment: "pending",
     readiness: { kind: "blocked", reason: "pending" },
   }),
-  // A Wi-Fi sensor that the gateway's broker found: no file names it.
   kitchen("dev_found_sensor", "Kiji fridge", null, {
     hardware: "other",
     model: "ESPHome (Wi-Fi)",
@@ -202,7 +198,6 @@ const activity: DeviceActivity = {
 };
 let snapshotsEnabled = false;
 let snapshots: DeviceSnapshotList["snapshots"] = [];
-// controlMutation reads the session's CSRF cookie before it sends.
 document.cookie = "pantry_csrf=preview";
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -244,7 +239,6 @@ window.fetch = async (input, init) => {
     return Response.json({ ok: true, setting: null });
   if (path.endsWith("/devices/gateways")) {
     const gatewayId = "dgw_new";
-    // The gateway connects a moment after the install command appears.
     setTimeout(() => {
       devices = devices.map((device) =>
         device.deviceId === gatewayId
@@ -355,7 +349,6 @@ window.fetch = async (input, init) => {
         return { ...device, stationId: body.stationId ?? null };
       if (verb === "result_check")
         return { ...device, work: { state: "idle" } };
-      // A task that runs at a revoke becomes result unknown, as on the server.
       if (verb === "revoke")
         return {
           ...device,

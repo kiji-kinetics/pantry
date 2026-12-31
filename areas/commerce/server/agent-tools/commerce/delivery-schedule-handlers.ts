@@ -7,7 +7,6 @@ import {
 } from "../../delivery-schedule";
 import { prepareStaffPageWork, readShopSetting } from "./read-support";
 
-/** The delivery schedule for the Portal chat agent (Plan 190 phase 1). */
 export async function readDeliveryScheduleForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ schedule: ShopDeliverySchedule | null }>> {

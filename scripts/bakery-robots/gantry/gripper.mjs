@@ -6,7 +6,6 @@ import {
 } from "./transfer.mjs";
 const { tabHeight, tabDistance } = gripInterface;
 
-// The host supplies its own Three.js instance and material and mesh helpers.
 export class ParallelGripper {
   constructor({ THREE, block, finish, lockingTab = true, grooved = false }) {
     this.THREE = THREE;
@@ -40,7 +39,6 @@ export class ParallelGripper {
           0,
           0.0002,
         );
-        // Two millimetres of straight bearing surface, then a flared entry.
         block(
           tab,
           copper,
@@ -116,7 +114,6 @@ export class ParallelGripper {
       bolt.position.set(side * 0.007, y, -0.002);
       tip.add(bolt);
     }
-    // The pad compresses towards the backing, which stays fixed to the jaw.
     const insert = new THREE.Group();
     insert.name = "Grip pad";
     insert.position.set(-side * 0.006, 0, 0.025);

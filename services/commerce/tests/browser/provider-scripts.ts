@@ -1,13 +1,7 @@
-// KOMOJU Fields and Square's card as the frame and the storefront see them.
-// Each one records what it was given and passes what the buyer did to the
-// journey's provider, which answers. It decides nothing.
-
-/** Test cards: the number decides what the bank answers. */
 export const CARD = {
   good: "4242424242424242",
   declined: "4000000000000002",
   challenge: "4000000000003220",
-  /** The bank charges it, and the browser loses the answer. */
   lost: "4000000000000119",
 } as const;
 

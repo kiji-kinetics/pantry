@@ -18,10 +18,6 @@ import {
 } from "../../google-profile/page";
 import { resolveProviderCallbackScope } from "../../provider-lifecycle/completion";
 
-/**
- * The read of the Google profile and the sign-in of a person with Google. The
- * choice of the location and the disconnect are operations (FND-12).
- */
 export type GoogleProfileControlRoute =
   | Readonly<{
       kind: "googleProfile" | "googleProfileStart";

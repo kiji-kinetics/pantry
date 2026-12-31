@@ -24,7 +24,6 @@ import { sameJson } from "@kiji-kinetics/std";
 
 import { readCheckoutPaymentBindings } from "./checkout-payment-routing";
 
-/** The checkout profiles of a shop, as the Checkout page reads them. */
 export type CheckoutProfileRecords = Readonly<{
   profiles: readonly CheckoutProfile[];
   activations: readonly CommerceCheckoutProfileActivationV1[];
@@ -66,7 +65,6 @@ export async function readCheckoutProfileRecords(
   };
 }
 
-/** A whole configuration that a draft can hold: its payment policy is routes. */
 function parseDraftConfiguration(
   raw: unknown,
 ): CheckoutProfileConfiguration | null {
@@ -82,7 +80,6 @@ export type CheckoutDraft = Readonly<{
   configuration: CheckoutProfileConfiguration;
 }>;
 
-/** One change of a draft that a person names in words. */
 type CheckoutDraftChange =
   | Readonly<{ field: "name" | "shop_name" | "support_contact"; value: string }>
   | Readonly<{
@@ -107,7 +104,6 @@ type CheckoutDraftChange =
 
 type DraftChangeProblem = Readonly<{ index: number; field: string }>;
 
-/** The draft after the changes, in their order. */
 export function changeCheckoutDraft(
   draft: CheckoutDraft,
   changes: readonly CheckoutDraftChange[],
@@ -231,7 +227,6 @@ export function sameCheckoutDraft(
   );
 }
 
-/** The payment methods of a profile in the order of the page: `card, konbini`. */
 export function checkoutMethodsText(
   configuration: CheckoutProfileConfiguration,
   bindings: readonly CheckoutPaymentBinding[],
@@ -243,7 +238,6 @@ export function checkoutMethodsText(
     .join(", ");
 }
 
-/** The profile that buyers of a storefront get now. */
 export function liveCheckoutProfile(
   records: CheckoutProfileRecords,
   storefrontId: string,

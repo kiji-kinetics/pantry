@@ -66,8 +66,6 @@ import {
 } from "./fujii-exterior";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
 
-// The two wall runs share a centre-line endpoint. Cut every layer on the
-// same bisector, including the cap and the interior trim.
 function joinFujiiWalls(
   group: THREE.Group,
   wall: BakeryFloorPlanSpec["walls"][number],
@@ -90,8 +88,6 @@ function joinFujiiWalls(
       const cross = ux * dz - uz * dx;
       if (Math.abs(cross) < 1e-6) continue;
       const slope = (ux * dx + uz * dz - side * Math.hypot(dx, dz)) / cross;
-      // The entrance has separate returns. The sink corner needs both ends
-      // cut on the same plane, including the plaster, trim and cap.
       const sinkCorner =
         (wall.id === "wall-ne-stairs" && other.id === "wall-east-upper") ||
         (wall.id === "wall-east-upper" && other.id === "wall-ne-stairs");
@@ -158,7 +154,6 @@ export function createFloorPlanShell(
   const wallPalette = resolveWallColors(design.wallMaterial);
   const fixturePalette = resolveFixtureColors(design.fixtureFinish);
 
-  // 1. Base architectural sub-slab with chamfered dark plinth border
   const slabMat = new THREE.MeshStandardMaterial({
     color: wallPalette.plinthColor,
     roughness: 0.85,
@@ -203,7 +198,6 @@ export function createFloorPlanShell(
     root.add(slab);
   }
 
-  // 2. Textured floor zones with brass threshold strips between zones
   const brassMat = new THREE.MeshStandardMaterial({
     color: fixturePalette.accentBrassColor,
     roughness: 0.25,
@@ -301,7 +295,6 @@ export function createFloorPlanShell(
     mesh.name = `zone:${zone.id}`;
     root.add(mesh);
 
-    // Brass transition threshold along the front edge of wet/corridor zones
     if (zone.kind === "wet" && !duke) {
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(w - 0.04, 0.006, 0.022),
@@ -312,7 +305,6 @@ export function createFloorPlanShell(
     }
   }
 
-  // 3. Walls with baseboard plinth, wainscot dado panel, and cutaway cap rail
   const wallPbr = textures.createPbr(
     `wall-surface:${design.wallMaterial}`,
     0.65,
@@ -466,8 +458,6 @@ export function createFloorPlanShell(
         outerMesh.receiveShadow = true;
         wallGroup.add(outerMesh);
 
-        // At the recessed entrance the two interior faces meet beyond the
-        // wall centre lines. Extend each finish to its matching outside edge.
         const across = wall.id === "wall-sw-notch-h";
         const back = wall.id === "wall-sw-notch-v";
         const joint = across || back;
@@ -568,7 +558,6 @@ export function createFloorPlanShell(
       mesh.receiveShadow = true;
       wallGroup.add(mesh);
 
-      // Baseboard plinth
       if (h >= 0.25) {
         const plinth = new THREE.Mesh(
           new THREE.BoxGeometry(len + 0.004, 0.08, wall.thickness + 0.014),
@@ -578,7 +567,6 @@ export function createFloorPlanShell(
         wallGroup.add(plinth);
       }
 
-      // Interior timber/boiserie wainscot on full wall sections (never over windows)
       if ((!sillOnly || duke) && h >= 0.95) {
         const base = duke ? 0.08 : 0.085;
         const wainscotHeight = Math.min((panelTop ?? 0.845) - base, h - 0.14);
@@ -591,7 +579,6 @@ export function createFloorPlanShell(
           wainscotMat,
         );
         if (diningWindow) {
-          // Use the same slat spacing on short returns and long walls.
           const uv = wainscot.geometry.getAttribute("uv");
           const repeats = len / (diningWindow.z1 - diningWindow.z0);
           for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeats);
@@ -613,7 +600,6 @@ export function createFloorPlanShell(
         }
       }
 
-      // Architectural top cap rail on cutaway walls and window sills
       if (
         !highWindow &&
         h >= 0.12 &&
@@ -648,7 +634,6 @@ export function createFloorPlanShell(
     );
   }
 
-  // 4. Structural RC columns & pilasters with timber/stone collar and plinth
   const columnMat = new THREE.MeshStandardMaterial({
     color: wallPalette.columnColor,
     roughness: 0.62,
@@ -708,7 +693,6 @@ export function createFloorPlanShell(
     root.add(colGroup);
   }
 
-  // 5. Glass storefronts and windows with transom bar & brass/steel mullions
   const frameMat = new THREE.MeshStandardMaterial({
     color: fixturePalette.frameColor,
     roughness: fixturePalette.frameRoughness,
@@ -756,7 +740,6 @@ export function createFloorPlanShell(
   );
   root.add(openings.root);
 
-  // Storefront natural daylight fill entering through the primary glazing
   const storefrontWindow = spec.windows[0];
   const daylightX =
     storefrontWindow !== undefined
@@ -817,7 +800,6 @@ export function createFloorPlanShell(
     );
   }
 
-  // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
   const effectiveWallHeightMode =
     options.fullHeightWalls === true ? "full" : design.wallHeightMode;
   if (dukeMats) {
@@ -857,7 +839,6 @@ export function createFloorPlanShell(
     );
   }
 
-  // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(
     spec,
     design.lightingStyle,
@@ -873,7 +854,6 @@ export function createFloorPlanShell(
   }
   root.add(overhead.root);
 
-  // 9. Draggable interior furnishings (customer bench, pastry vitrine, planter)
   const furnishings = new Map<ApplianceId, THREE.Group>();
   if (design.showFurnishings) {
     const decorGroup = new THREE.Group();

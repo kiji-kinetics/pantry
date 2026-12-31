@@ -103,8 +103,6 @@ export const kitchenNeedsMe: readonly NeedsMePart<Env>[] = [
       );
       if (!page.ok) return { kind: "unavailable" };
       const { listEntries } = page.value;
-      // The record of a purchase is its order rule, which has an id and no
-      // name. The stock names the item that the person orders.
       const names = new Map<string, string>();
       if (listEntries.length > 0) {
         const merchant = await openMemberMerchant(

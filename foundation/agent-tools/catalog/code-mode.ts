@@ -45,10 +45,6 @@ import type {
 
 export const MAX_CODE_MODE_SOURCE_BYTES = 64 * 1024;
 
-/**
- * The scopes of the capabilities that select no tool. The code that serves
- * the record checks the grant itself.
- */
 const SCOPES_WITH_NO_TOOL: ReadonlySet<string> = new Set([
   CONTEXT_CASE_READ_SCOPE,
   SUPPLIER_PAYOUT_READ_SCOPE,
@@ -113,26 +109,14 @@ export function harnessCapabilitiesFromCapabilityKeys(
 }
 
 export async function createCatalogHarnessCodeMode(input: {
-  /** The tools of the Worker, in catalog order. */
   readonly registry: ToolRegistry;
   readonly expectedCatalogDigest: string;
   readonly catalogSelection?: HarnessCatalogSelection;
-  /**
-   * Absent: this host has no native Code Mode. `null`: it has, and this
-   * deployment lacks the sandbox Worker.
-   */
   readonly nativeSandbox?: HarnessCodeModeSandbox | null;
-  /** Required for native Code Mode. Without it every replayed result is denied. */
   readonly authorizeSources?: HarnessSourceAuthorization;
-  /**
-   * The services of each tool family, by family name. A tool whose service
-   * is absent fails with its `unavailable` text.
-   */
   readonly services: ToolServiceSet;
   readonly requestPermission?: HarnessPermissionRequestTool;
-  /** Runs the exit checks of an effect tool. A Session gives it. */
   readonly settleEffect?: EffectSettle;
-  /** Writes the action record of each call that is not a read (FND-09). */
   readonly recordAction?: AgentActionRecorder;
   readonly admission: HarnessCodeModeAdmission;
   readonly claimCapability: HarnessCapabilityClaim;
@@ -156,8 +140,6 @@ export async function createCatalogHarnessCodeMode(input: {
       error: { code: "embedded_harness_tool_catalog_digest_mismatch" },
     };
   }
-  // A catalog that offers a surface tool with no handler would fail at each
-  // call, so the host refuses it here.
   const surfaceCommands = new Set(catalogSelection.bakerySurfaceCommands ?? []);
   if (
     input.registry.tools.some(
@@ -173,8 +155,6 @@ export async function createCatalogHarnessCodeMode(input: {
     };
   }
   const claimedCapabilities: ClaimedCapabilities = new Map();
-  // The outcome of each call of this host, by call ID, for the call list of
-  // a script.
   const callSummaries = new Map<string, ToolCallSummary>();
   const authority: CatalogToolAuthority = {
     registry: input.registry,
@@ -225,7 +205,6 @@ export async function createCatalogHarnessCodeMode(input: {
   };
 }
 
-/** The capabilities that each call of this host claimed, by call ID. */
 type ClaimedCapabilities = Map<string, Set<HarnessCapabilityName>>;
 
 async function recordCapabilityClaim(
@@ -249,10 +228,6 @@ function readClaimedCapabilities(
   return [...(claimed.get(callId) ?? [])].sort();
 }
 
-/**
- * A recorded source is a name from storage. It counts only when this turn's
- * catalog still allows the capability, and current authority still grants it.
- */
 async function authorizeRecordedSources(
   allowed: readonly HarnessCapabilityName[],
   authorizeSources: HarnessSourceAuthorization | undefined,
@@ -279,7 +254,6 @@ function sameCapability(
   return capability === name;
 }
 
-/** The platform capabilities that a turn gets and that no agent asks for. */
 const GIVEN_CAPABILITIES = [
   CAPABILITY_KEYS.integrationDiscoveryRead,
   CAPABILITY_KEYS.messageAttachmentInspect,

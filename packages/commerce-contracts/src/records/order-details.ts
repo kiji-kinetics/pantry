@@ -1,8 +1,3 @@
-// What a buyer says about an order beside its lines (Plan 190 phase 2): a
-// gift with a card message and a noshi (のし, the paper band of a Japanese
-// gift). The block rides on the quote, and placement copies it to the order.
-// The message and the name are text that the buyer wrote: a reader treats
-// them as data. The order note of Plan 170 joins this block later.
 import { codePointCount, hasOnlyKeys, isRecord } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 
@@ -15,7 +10,6 @@ import {
   type WrittenTextRule,
 } from "./written-text.ts";
 
-/** The words above the bow of a noshi (表書き), in the order of the page. */
 export const NOSHI_OMOTEGAKI = [
   "plain",
   "orei",
@@ -30,7 +24,6 @@ export const NOSHI_OMOTEGAKI = [
 const noshiOmotegakiSchema = Type.Enum(NOSHI_OMOTEGAKI);
 export type NoshiOmotegaki = Static<typeof noshiOmotegakiSchema>;
 
-/** The words as the shop prints them, with what they mean in English. */
 export const NOSHI_WORDS: Readonly<
   Record<NoshiOmotegaki, Readonly<{ ja: string; en: string }>>
 > = {
@@ -44,12 +37,10 @@ export const NOSHI_WORDS: Readonly<
   soshina: { ja: "粗品", en: "Small gift" },
 };
 
-/** Characters are Unicode code points, as a person counts them. */
 export const GIFT_MESSAGE_MAX_CHARACTERS = 200;
 export const GIFT_MESSAGE_MAX_LINES = 8;
 export const NOSHI_NAME_MAX_CHARACTERS = 20;
 
-/** What the checkout page of a shop offers for a gift (the design field). */
 export const giftOptionSchema = Type.Union([
   Type.Literal("off"),
   Type.Literal("message"),
@@ -76,7 +67,6 @@ function noshiNameError(): string {
 
 const noshiSchema = ReadonlyOpenObject({
   omotegaki: noshiOmotegakiSchema,
-  /** The name below the bow; null: none. */
   name: Type.Union([
     Type.Refine(
       Type.String(),
@@ -87,13 +77,7 @@ const noshiSchema = ReadonlyOpenObject({
   ]),
 });
 
-/**
- * A gift as a quote and an order keep it. Both fields null: a gift with
- * wrapping only. The objects are open, so a later field needs no release
- * order.
- */
 const orderGiftSchema = ReadonlyOpenObject({
-  /** The text of the card; null: no card. */
   message: Type.Union([
     Type.Refine(
       Type.String(),
@@ -102,12 +86,10 @@ const orderGiftSchema = ReadonlyOpenObject({
     ),
     Type.Null(),
   ]),
-  /** Null: no noshi. Each noshi has the bow for gifts that can repeat. */
   noshi: Type.Union([noshiSchema, Type.Null()]),
 });
 export type OrderGift = Static<typeof orderGiftSchema>;
 
-/** An absent `gift`: the order is not a gift. */
 export const orderDetailsSchema = ReadonlyOpenObject({
   gift: Type.Optional(orderGiftSchema),
 });
@@ -133,7 +115,6 @@ type GiftTextResult =
   | Readonly<{ ok: true; text: string | null }>
   | Readonly<{ ok: false; reason: OrderGiftProblem["reason"] }>;
 
-/** The stored form of one buyer text, null for an empty one, or its problem. */
 function storedGiftText(raw: unknown, rule: WrittenTextRule): GiftTextResult {
   if (raw === null) return { ok: true, text: null };
   if (typeof raw !== "string") return { ok: false, reason: "invalid" };
@@ -143,10 +124,6 @@ function storedGiftText(raw: unknown, rule: WrittenTextRule): GiftTextResult {
   return reason === undefined ? { ok: true, text } : { ok: false, reason };
 }
 
-/**
- * The gift that the engine stores for what a buyer sent, or the first field
- * that is wrong. The checkout page calls it too, so both use the same limits.
- */
 export function normalizeOrderGift(raw: unknown): OrderGiftResult {
   if (!isRecord(raw) || !hasOnlyKeys(raw, ["message", "noshi"]))
     return giftRefused("gift");
@@ -168,7 +145,6 @@ export function normalizeOrderGift(raw: unknown): OrderGiftResult {
     : giftRefused("noshi.name", name.reason);
 }
 
-/** The characters of a buyer text as the limits count them. */
 export function countGiftCharacters(text: string): number {
   return codePointCount(normalizeWrittenText(text));
 }
@@ -191,10 +167,6 @@ function storedOrderDetails(details: {
 
 const giftInputText = Type.Union([Type.String(), Type.Null()]);
 
-/**
- * `orderDetails` of a checkout command: the exact keys, and text as the buyer
- * typed it. The parser answers the stored form (`normalizeOrderGift`).
- */
 export const orderDetailsInputSchema = Type.Unsafe<OrderDetails>(
   Type.Codec(
     Type.Refine(
@@ -217,11 +189,9 @@ export const orderDetailsInputSchema = Type.Unsafe<OrderDetails>(
     ),
   )
     .Decode(storedOrderDetails)
-    // Encoding is never used; the schema only decodes what a buyer sends.
     .Encode((details) => details as never),
 );
 
-/** Whether a shop whose page offers `option` takes this gift. */
 export function shopTakesGift(option: GiftOption, gift: OrderGift): boolean {
   return (
     option === "message_and_noshi" ||
@@ -229,11 +199,6 @@ export function shopTakesGift(option: GiftOption, gift: OrderGift): boolean {
   );
 }
 
-/**
- * Where the shop puts the noshi: under the wrapping of a parcel (内のし), so
- * that the carrier does not harm it, and on the wrapping of a gift that the
- * buyer carries (外のし). Nobody stores it.
- */
 export function noshiPlacement(
   fulfillmentKind: "pickup" | "shipping",
 ): "inside" | "outside" {

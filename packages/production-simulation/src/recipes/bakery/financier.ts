@@ -114,8 +114,6 @@ type RecipePhysics =
       cells?: never;
     }>;
 
-// Settings are already validated. These conversions check adapter programming
-// errors; raw authoring values never enter this compiler.
 function compiled<Value, Problem>(result: Result<Value, Problem>): Value {
   if (!result.ok)
     throw new Error(
@@ -199,10 +197,6 @@ function attended(
   };
 }
 
-/**
- * The planner's baker choice on an edited floor plan, as engine policy: each
- * baker at each place where a baker can wait, best score first.
- */
 function bakerPreference(
   resources: readonly HumanResource[],
   target: StationId,
@@ -285,8 +279,6 @@ function recipeTransfer(
 ): CarrierStep {
   if (physics.kind === "station" || (from !== "bake" && to !== "bake"))
     return move(from, to, pickup, placement);
-  // The existing attended transfers stage the source table and clear the rack.
-  // Their worker assignments and authored task addresses remain available.
   return {
     kind: "move",
     role: GROUP,
@@ -472,7 +464,6 @@ function dependencies(
       const prerequisite = addresses.get(id);
       if (prerequisite === undefined)
         throw new Error("An authored prerequisite has no compiled address");
-      // The authoring UI can repeat a fixed material-order edge. Keep it once.
       if (!fixed.get(rule.bakeryTaskId)?.includes(id))
         result.push({ task, prerequisite });
     }
@@ -665,8 +656,6 @@ function workflow(
       });
     }
     if (step.operation === "pack") {
-      // Mirrors the finite recipe's production boundary: completed groups leave
-      // the packing station. This declares no empty-tray return route.
       const end = duration(input.settings.pack * 60);
       carriers.push(
         {
@@ -724,14 +713,12 @@ function workflow(
   };
 }
 
-/** Compile the existing finite, declared financier recipe without running a scheduler. */
 export async function compileFinancier(
   input: FinancierRunInput,
 ): Promise<CompiledScenario> {
   return compileRecipe(input, { kind: "station", cells: new Map() });
 }
 
-/** Explicit full route: worker staging, native loading/retrieval/racking, cooling, packing. */
 export async function compileOvenFinancier(
   input: FinancierRunInput,
   definition: unknown,
@@ -755,7 +742,6 @@ export async function compileOvenFinancier(
   return ok(await compileRecipe(input, { kind: "oven", cell: cell.value }));
 }
 
-/** Reopen the pinned route from shared authoring without replacing its fixture. */
 export async function compileSavedOvenFinancier(
   definition: VariantBy<ProductionScenario, "route", "oven-rack">,
 ): Promise<Result<CompiledScenario, NativeFinancierProblem>> {
@@ -820,8 +806,6 @@ async function compileRecipe(
       cell: null,
     },
   ];
-  // The authored recipe handles a whole batch together. One logical carrier
-  // represents its tray group; unused capacity cannot admit part of a batch.
   for (const resource of input.stationResources) {
     storages.push({
       id: authoredId("storage", resource.id),
@@ -867,7 +851,6 @@ async function compileRecipe(
     }
   }
   storages.push(...nativeStorages.values());
-  // Recovery removes rejected trays to this local shelf before cell reuse.
   if (cells.size > 0)
     storages.push({
       id: authoredId("storage", "rejected-tray-groups"),
@@ -984,7 +967,6 @@ const FINANCIER_WORKFLOWS = {
   suffixes: ["financier-preparation"],
 } as const;
 
-/** Declarative MuJoCo appliance task rows for financier recipes. */
 export const FINANCIER_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {
     recipe: "financier",

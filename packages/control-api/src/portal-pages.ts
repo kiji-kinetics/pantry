@@ -1,8 +1,3 @@
-/**
- * Every page of a Portal workspace, by its key, with the label of its
- * navigation entry. The Portal routes and the agent's navigation tool read
- * this one list, so each new page is a page that the agent can open.
- */
 export const PORTAL_PAGE_LABELS = {
   overview: "Today",
   chat: "Chat",
@@ -55,21 +50,17 @@ export function isOperatorChatPage(
   return OPERATOR_CHAT_PAGES.some((allowed) => allowed === page);
 }
 
-/** The pages that the agent may open beside the chat: all but the chat. */
 type PortalOpenPage = Exclude<PortalPage, "chat">;
 
 export const PORTAL_OPEN_PAGES: readonly PortalOpenPage[] = (
   Object.keys(PORTAL_PAGE_LABELS) as PortalPage[]
 ).filter(isPortalOpenPage);
 
-/** The pages whose record has an address of its own, such as one order. */
 const ADDRESS_RECORD_PAGES = ["products", "orders", "suppliers"] as const;
-/** The pages that open a record in place: the address stays. */
 const PLACE_RECORD_PAGES = ["recipes", "devices"] as const;
 export type AddressRecordPage = (typeof ADDRESS_RECORD_PAGES)[number];
 export type PlaceRecordPage = (typeof PLACE_RECORD_PAGES)[number];
 
-/** The pages that open one record by its id. */
 export const PORTAL_RECORD_PAGES = [
   ...ADDRESS_RECORD_PAGES,
   ...PLACE_RECORD_PAGES,
@@ -88,10 +79,6 @@ export function isAddressRecordPage(page: string): page is AddressRecordPage {
   return (ADDRESS_RECORD_PAGES as readonly string[]).includes(page);
 }
 
-/**
- * The addresses that stay for old links: each one opens a page that holds its
- * content now, on one of its tabs.
- */
 const PORTAL_MOVED_PAGES = {
   brain: { page: "knowledge", tab: "overview" },
   tests: { page: "knowledge", tab: "evals" },
@@ -100,7 +87,6 @@ const PORTAL_MOVED_PAGES = {
   Record<PortalPage, { page: PortalOpenPage; tab: string }>
 >;
 
-/** The tabs of Costs & margins. The page checks them against its sheets. */
 export const COSTS_TABS = [
   "supplies",
   "recipes",
@@ -111,12 +97,6 @@ export const COSTS_TABS = [
   "forecast",
 ] as const;
 
-/**
- * The tabs of each page that has some, or the views that a person switches
- * between, first the one that opens. The page, the place on the screen
- * (`SurfacePlace.tab`), the agent's navigation and the reads of a page use
- * these names. A page that is not here has no tabs.
- */
 export const PORTAL_PAGE_TABS = {
   overview: ["day", "kitchen"],
   inbox: ["inbox", "done", "all", "spam", "settings"],
@@ -152,13 +132,11 @@ export const PORTAL_PAGE_TABS = {
   Record<PortalPage, readonly [string, ...string[]]>
 >;
 
-/** The name of a tab of one page; `never` for a page with no tabs. */
 export type PortalPageTab<Page extends PortalPage> =
   Page extends keyof typeof PORTAL_PAGE_TABS
     ? (typeof PORTAL_PAGE_TABS)[Page][number]
     : never;
 
-/** The tabs of a page, or none. */
 export function portalPageTabs(page: PortalPage): readonly string[] {
   return hasTabs(page) ? PORTAL_PAGE_TABS[page] : [];
 }
@@ -168,10 +146,8 @@ function hasTabs(page: PortalPage): page is keyof typeof PORTAL_PAGE_TABS {
 }
 
 type MovedPage = keyof typeof PORTAL_MOVED_PAGES;
-/** A page with content of its own: all but the addresses for old links. */
 export type PortalHomePage = Exclude<PortalPage, MovedPage>;
 
-/** The page that opens for a name, and the tab that an old name stands for. */
 export function portalPageHome<Page extends PortalPage>(
   page: Page,
 ): Readonly<{

@@ -30,7 +30,6 @@ export type ScenarioTaskLookup = Readonly<{
   definitions: ReadonlyMap<string, TaskDefinition>;
 }>;
 
-/** Maps scenario arrival prefixes and `${workflow}/${taskKey}` definitions once. */
 export function buildScenarioTaskLookup(
   scenario: CompiledScenario,
 ): ScenarioTaskLookup {
@@ -48,7 +47,6 @@ export function buildScenarioTaskLookup(
   return { byArrivalPrefix, definitions };
 }
 
-/** Converts one host LogisticsView task into a ScheduledTaskDescriptor. */
 export function taskDescriptorFromView(
   task: TaskView,
   lookup: ScenarioTaskLookup,
@@ -96,7 +94,6 @@ function compareScheduledTasks(
   return a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0;
 }
 
-/** Extracts completed workflow tasks and their bound MuJoCo appliance checks. */
 export function applianceBindingsFromLogistics(
   scenario: CompiledScenario,
   logistics: LogisticsView,
@@ -124,7 +121,6 @@ export function applianceBindingsFromLogistics(
   return { scheduledTasks, bindings };
 }
 
-/** Infers the espresso machine variant from a scenario's cells/resources. */
 export function espressoVariantForScenario(
   scenario: CompiledScenario,
 ): "linea" | "eagle-one" {
@@ -137,12 +133,6 @@ export function espressoVariantForScenario(
   return "linea";
 }
 
-/**
- * Adapts a browser ExecutionWorker's `appliance-run` RPC into the shared
- * `ApplianceAttemptRunner` consumed by `executeRecipeApplianceTasks`.
- * Resets the worker's Wasm instance every `resetInterval` attempts without
- * re-fetching any model packs.
- */
 function createWorkerApplianceRunner(
   worker: ExecutionWorker,
   resetInterval = 15,
@@ -208,10 +198,6 @@ export type PortalApplianceReportResult = Readonly<{
   atRisk: ReadonlyMap<string, ApplianceTaskRisk>;
 }>;
 
-/**
- * Runs recipe appliance physics in a dedicated background ExecutionWorker so
- * the primary production worker stays responsive for save, history, and control.
- */
 export async function runPortalApplianceReport(
   params: Readonly<{
     runId: string;

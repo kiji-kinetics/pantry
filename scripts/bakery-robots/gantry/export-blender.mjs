@@ -2,8 +2,6 @@ import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { exchange, duration } from "./exchange.mjs";
 
-// Keep joint pivots, material maps and local coordinates. Bake the posed café
-// visitors once. Only the robot cell moves in this study.
 function exportMaterial(material) {
   const surface = new THREE.MeshStandardMaterial({
     color: material.color,

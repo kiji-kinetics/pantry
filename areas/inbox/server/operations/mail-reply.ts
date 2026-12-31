@@ -54,22 +54,9 @@ import {
 import { extractMailbox } from "../mail/gmail-adapter";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 
-/**
- * One email reply that a person writes (Plan 83), as an operation (FND-12).
- * The person is the author and the sender. In the Inbox, the press on Send is
- * the decision. When the chat agent asks, the person who asked reads the
- * whole reply on a card and confirms it, so no reply leaves by the decision of
- * an agent. The recipient comes from the thread, never from the caller.
- *
- * The step sends through one mailbox, so the exit check names that mailbox
- * (`destination`), and a turn asks only with the right to propose replies for
- * it. The step runs with the mailbox rights of the person, as on the page.
- */
-
 const ACCOUNT_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const THREAD_ID = "^[A-Za-z0-9_-]{1,256}$";
 const REVIEW_LIMIT = 100;
-/** The longest base64 text of the files of one reply. */
 const ATTACHMENT_TEXT_LIMIT = Math.ceil(MAIL_REPLY_ATTACHMENT_BYTES / 3) * 4;
 
 const LABELS = {
@@ -147,7 +134,6 @@ type Outcome = Readonly<{
   providerMessageId: string | null;
 }>;
 
-/** The text and the files of a reply, or the refusal of its input. */
 type Reply = Readonly<{
   text: string;
   html: string | undefined;
@@ -156,8 +142,6 @@ type Reply = Readonly<{
 }>;
 
 function replyOf(input: Input): Reply | OperationRefused<Refusal> {
-  // A formatted reply gives its document. Both parts come from it, so the
-  // text part says what the HTML part says.
   const document =
     input.document === null ? null : parseMailReplyDocument(input.document);
   if (input.document !== null && document === null)
@@ -204,10 +188,6 @@ type Open =
   | OperationRefused<Refusal>
   | Readonly<{ kind: "unavailable" }>;
 
-/**
- * The thread as it is now, for the person who acts: the mailbox, the access
- * to Gmail and the recipient that the thread gives. It sends nothing.
- */
 async function openThread(
   { env, scope, actor, now, guard }: StepContext,
   { accountId, threadId }: Pick<Input, "accountId" | "threadId">,
@@ -225,7 +205,6 @@ async function openThread(
     (await authorizeMailSource(env, member, id.value)) === null
   )
     return refused("mail_reply_mailbox_missing");
-  // A draft that waits answers this thread. Its review decides the reply.
   const reviews = await listEmailReviewProjections({
     db: scope.database,
     organisationId: scope.organisationId,
@@ -336,7 +315,6 @@ export const mailReplySend = defineOperation({
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
       threadId: Type.String({ pattern: THREAD_ID }),
-      /** `not_confirmed`: Gmail gave no answer, and its Sent mail has none. */
       state: oneOf(["sent", "not_confirmed"]),
       providerMessageId: Type.Union([
         Type.String({ pattern: "^[!-~]{1,256}$" }),
@@ -356,8 +334,6 @@ export const mailReplySend = defineOperation({
     role: "admin",
     readRole: "admin",
   },
-  // The reply leaves the Organisation for the sender of the thread. The card
-  // goes to the person who asked, who may read the mailbox.
   content: {
     scope: EMAIL_MAILBOX_RESOURCE_SCOPE,
     reaches: "outside",
@@ -367,7 +343,6 @@ export const mailReplySend = defineOperation({
     integrationAccountId: accountId,
     turnCapability: CAPABILITY_KEYS.emailReplyPropose,
   }),
-  // A message to a person outside the shop, and nothing takes it back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -382,7 +357,6 @@ export const mailReplySend = defineOperation({
     if (open.kind === "refused") return open;
     if (open.kind === "unavailable")
       throw new Error("The mail thread could not be read");
-    // An address, a subject and the reply are text of people: each is a value.
     return {
       kind: "card",
       facts: [
@@ -417,8 +391,6 @@ export const mailReplySend = defineOperation({
     const { accountId, threadId } = input;
     const { accessToken, fetcher } = open;
     const mail = GMAIL_MAILBOX;
-    // The Message-ID comes from the key of the call. A second run of the same
-    // call finds the reply of the first run and sends nothing.
     const rfcMessageId = dispatchRfcMessageId(
       `person_${(await sha256Hex(context.key)).slice(0, 32)}`,
       1,
@@ -454,8 +426,6 @@ export const mailReplySend = defineOperation({
       rfcMessageId,
       fetcher,
     });
-    // The receipt keeps `not_confirmed` for this key, so the same call never
-    // sends a second time.
     return found.ok && found.value !== null
       ? done("sent", found.value.messageId)
       : done("not_confirmed", null);

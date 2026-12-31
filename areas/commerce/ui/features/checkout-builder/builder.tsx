@@ -1,7 +1,3 @@
-// The checkout builder (Plan 170 phase 3): the owner sets the look and the
-// help of the checkout page beside a live preview, and publishes it. The
-// design is a part of the checkout profile, so a publish makes a new profile
-// from the live one, as the Checkout page does.
 import React from "react";
 import { toast } from "sonner";
 import {
@@ -37,7 +33,6 @@ type BuilderProps = Readonly<{
   organisationId: string;
   canManage: boolean;
   mutate: CheckoutProfileMutationTransport;
-  /** The shop's order page, which shows the preview; null: it has none. */
   shopUrl: string | null;
 }>;
 
@@ -116,7 +111,6 @@ function DesignEditor(
     live.profile.profile.configuration.presentationPolicy.design ??
     DEFAULT_CHECKOUT_DESIGN;
   const [design, setDesign] = React.useState<CheckoutDesign>(saved);
-  // One id for one design, so that a retry goes on from the last step.
   const attempt = React.useRef<Readonly<{ design: string; id: string }>>(null);
   const publish = useMutation<"design", CheckoutDesign, void>((next) => {
     const key = JSON.stringify(next);

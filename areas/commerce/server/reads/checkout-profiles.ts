@@ -61,7 +61,6 @@ const profileView = Type.Object({
       Type.Object({
         method: oneOf(PAYMENT_METHODS),
         paymentProviderBindingId: PROFILE_ID,
-        /** Why this route cannot take a payment now, or null. */
         problem: orNull(
           oneOf(["binding_missing", "binding_inactive", "method_not_taken"]),
         ),
@@ -82,7 +81,6 @@ const profileView = Type.Object({
   }),
 });
 
-/** The checkout profiles of the shop, as the Checkout page shows them. */
 export const checkoutProfilesRead = defineRead({
   id: "checkout_profiles.read",
   title: { en: "Checkout profiles", ja: "チェックアウトプロファイル" },

@@ -4,11 +4,6 @@ import {
 } from "@kiji-kinetics/control-api/portal/jev-features";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/**
- * The text of Settings › Jev: the feature switches, who pays, the free use and
- * paid use. The route, the Paid use section and the error messages share it.
- * A contract reads no Portal state, so each caller passes the language.
- */
 export const JEV_MESSAGES = defineMessages({
   en: {
     saving: "Saving…",
@@ -33,7 +28,6 @@ export const JEV_MESSAGES = defineMessages({
         does: "Finds the part of the screen that your chat question is about.",
       },
     },
-    /** What each feature sends to TypeSafe: the wording of the control API. */
     sends: JEV_FEATURE_SENDS,
     sendsLabel: "Sends",
     modes: {
@@ -209,7 +203,6 @@ export const JEV_MESSAGES = defineMessages({
 
 export type JevMessages = (typeof JEV_MESSAGES)["en"];
 
-/** The state beside a switch: "Saving…" while it changes, else On or Off. */
 export function jevSwitchState(
   messages: JevMessages,
   busy: boolean,

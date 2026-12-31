@@ -31,12 +31,6 @@ import {
 import { readActiveTerminalAssignment } from "../data/terminal-assignment-store";
 import { retireCounterTerminal } from "../terminal-retirement";
 
-/**
- * What takes the cards of a counter (Plan 90), as operations (FND-12). The
- * Counters & payments page and the agent run the same steps of the shop. The
- * start of a pairing stays a route: its answer holds a code.
- */
-
 type TargetKind = TerminalAssignment["target"]["kind"];
 
 const TARGET_KINDS = exhaustiveList<TargetKind>()([
@@ -82,7 +76,6 @@ const TEST_OUTCOMES: Readonly<
   timeout: { en: "the payment times out", ja: "決済がタイムアウトする" },
 };
 
-/** What a step of a counter terminal answers when it changes nothing. */
 type StepRefusal = Exclude<
   CounterTerminalRefusal,
   | "commerce_unavailable"
@@ -204,20 +197,16 @@ const TERMINAL_STEP = {
     type: "counter_terminal",
     id: pantryLocationId,
   }),
-  // The card names the counter and the Square location of the shop.
   content: {
     scope: "cafe:counter-terminals",
     reaches: "organisation",
     readers: "asker",
   },
-  // A counter keeps its new terminal: the terminal of before does not come
-  // back, and a person at the counter sees the change at the next sale.
   level: 2,
   undo: { kind: "final" },
   readBack: "terminals_read",
 } as const;
 
-/** An admin sets what takes the cards of a counter, as on the page. */
 const ASSIGN_STEP = {
   ...TERMINAL_STEP,
   authority: {
@@ -233,7 +222,6 @@ const assignedOutcome = Type.Object(
     pantryLocationId: RECORD_ID,
     targetKind: oneOf(TARGET_KINDS),
     revision: Type.Integer({ minimum: 1 }),
-    /** False: the counter had this terminal already. */
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -342,7 +330,6 @@ export const counterTerminalPair = defineOperation({
   outcome: assignedOutcome,
   refusals: REFUSALS,
   ...TERMINAL_STEP,
-  // The pairing is made with a code that only the person at the Terminal has.
   authority: { capability: null, role: "admin", readRole: "viewer" },
   humanOnly: "secret",
   repeat: "value",
@@ -400,7 +387,6 @@ export const counterTerminalRetire = defineOperation({
     terminal_collection_unresolved: REFUSALS.terminal_collection_unresolved,
   },
   ...TERMINAL_STEP,
-  // Staff stop a terminal at the counter, as on the page.
   authority: {
     capability: CAPABILITY_KEYS.commerceCounterTerminalChange,
     role: "operator",
@@ -468,7 +454,6 @@ function assignedRun(
 ): OperationRun<CounterTerminalAssigned, StepRefusal> {
   if (assigned.ok) return { kind: "done", outcome: assigned.value };
   switch (assigned.error.code) {
-    // Nothing changed: Commerce, Square or the gateway did not answer.
     case "commerce_unavailable":
     case "square_unavailable":
     case "terminal_collection_unverifiable":
@@ -482,7 +467,6 @@ type CounterNow =
   | Readonly<{ kind: "found"; fact: OperationFact; before: Words }>
   | Readonly<{ kind: "refused"; code: "terminal_assignment_corrupt" }>;
 
-/** The counter and what takes its cards today, for a card. */
 async function readCounter(
   context: StepContext,
   pantryLocationId: string,
@@ -500,13 +484,11 @@ async function readCounter(
     return refused("terminal_assignment_corrupt");
   return {
     kind: "found",
-    // The name of a place is text of a person, so it is the value of the line.
     fact: { label: LABELS.counter, before: null, after: place, written: true },
     before: current.ok ? KIND_WORDS[current.value.target.kind] : NONE,
   };
 }
 
-/** The name of the place of a counter. An unknown place keeps its id. */
 async function placeName(
   context: StepContext,
   pantryLocationId: string,
@@ -525,7 +507,6 @@ async function placeName(
   );
 }
 
-/** The lines of a card that gives a counter another terminal. */
 async function assignFacts(
   context: StepContext,
   selection: Readonly<{

@@ -29,9 +29,6 @@ import { BuyerCheckoutBase } from "./base.ts";
 import { pickupAheadIsOn, readPickupTimes } from "../../pickup-ahead.ts";
 import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 
-/**
- * Stage 1 of a buyer checkout: the storefront and its catalog.
- */
 export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
   readBuyerStorefrontContext(
     merchantId: string,
@@ -57,7 +54,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     return { organisationId: merchant.organisationId, storefront };
   }
 
-  /** The pickup times that the buyer can choose now (Plan 104). */
   readPickupTimes(
     merchantId: string,
     storefrontId: string,
@@ -79,7 +75,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     );
   }
 
-  /** The delivery dates that a carrier service offers now (Plan 190). */
   readDeliveryDates(
     merchantId: string,
     storefrontId: string,
@@ -113,10 +108,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
         );
   }
 
-  /**
-   * `mediaBaseUrl` is where this storefront serves uploaded images; without
-   * it the catalog lists only the variants' own image links.
-   */
   readBuyerCatalog(
     merchantId: string,
     storefrontId: string,
@@ -129,7 +120,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     const offers = listOffers(this.options.database, merchantId);
     const foodService = this.options.readFoodServiceResources(merchantId);
     const listings: CommerceBuyerCatalogListingV1[] = [];
-    // A paused food service plugin keeps no marks; one read for the whole list.
     const soldOut: ReadonlySet<string> = pluginActive(
       this.options.database,
       merchantId,
@@ -210,7 +200,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
           : "unavailable",
       });
     }
-    // A paused food service plugin shows no menus.
     const menus =
       context.storefront.fulfillment.kind === "pickup" &&
       pluginActive(this.options.database, merchantId, "food_service")
@@ -249,12 +238,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     };
   }
 
-  /**
-   * Where a buyer picks an order up (Plan 170 phase 4): the location that the
-   * shop has now, and the key of the map that shows it. Nothing until the
-   * shop gives its location, so an older page still reads the answer. A
-   * ship-to order does not need the place of the shop.
-   */
   protected pickupShopPlace(merchantId: string): CommerceBuyerShopPlaceV1 {
     const shopLocation = shopLocationOf(this.options.database, merchantId);
     if (shopLocation === null) return {};
@@ -264,11 +247,6 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       : { shopLocation, shopMapKey };
   }
 
-  /**
-   * The opening hours of the shop for a pickup (Plan 102): undefined when the
-   * shop never set them, or its food service plugin is paused. A ship-to
-   * order does not wait for the shop to open.
-   */
   protected pickupShopHours(merchantId: string): ShopHours | undefined {
     return pluginActive(this.options.database, merchantId, "food_service")
       ? this.options.foodService?.menus.shopHours(

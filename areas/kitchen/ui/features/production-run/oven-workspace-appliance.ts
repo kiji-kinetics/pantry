@@ -33,7 +33,6 @@ export type OvenApplianceReportHost = Readonly<{
   setReport(report: ApplianceReportState): void;
 }>;
 
-/** Runs background MuJoCo appliance checks after a run completes. */
 export class OvenApplianceReportController {
   private abort: { aborted: boolean } | null = null;
   private runKey: string | null = null;

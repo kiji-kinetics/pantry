@@ -252,7 +252,6 @@ function failCurrentCommand(
   });
 }
 
-/** What the shop says about a refused change, in the language of the page. */
 function refusalWords(error: unknown): string | null {
   const body = controlRefusal(error)?.body;
   return isRecord(body) && isRecord(body.words)

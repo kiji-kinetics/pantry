@@ -1,10 +1,3 @@
-/* Plan 40B phase 7, slice 2: agents on the free canvas. The overlay uses
-   board units; a cursor and its tag scale back to screen size. Agents have
-   their own colours, apart from the six colours of people. This file has the
-   one mapping of each agent colour, also for the presence bar: the line
-   (--agent), the fill of a tag and the ink of the text on that fill. The
-   values are theme variables (packages/frontend-themes/pastels.css). */
-
 .menu-canvas-agent,
 .menu-canvas-agent-mark,
 .menu-canvas-agent-outline,
@@ -40,7 +33,6 @@
   pointer-events: none;
 }
 
-/* One agent's mark. It has no size: its parts stand in board units. */
 .menu-canvas-agent-mark {
   position: absolute;
   top: 0;
@@ -50,7 +42,6 @@
   pointer-events: none;
 }
 
-/* A mark that went away while it was pending fades; nothing moves. */
 .menu-canvas-agent-mark[data-leaving="true"] {
   animation: menu-canvas-agent-leave 320ms ease-out forwards;
 }
@@ -61,13 +52,11 @@
   }
 }
 
-/* The colour halo of an accepted edit, for the 5 s hold. */
 .menu-canvas-agent-outline[data-state="applied"] {
   box-shadow: 0 0 calc(var(--agent-line, 3px) * 6) calc(var(--agent-line, 3px) * 2)
     color-mix(in srgb, var(--agent) 32%, transparent);
 }
 
-/* Slice 3: the ghost box at the rect that a pending edit proposes. */
 .menu-canvas-agent-ghost {
   position: absolute;
   z-index: 2;
@@ -103,7 +92,6 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
-/* Slice 4: the text that the model writes, over its element. */
 .menu-canvas-agent-draft {
   position: absolute;
   z-index: 2;
@@ -167,7 +155,6 @@
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 
-/* A crosshair and a text cursor stand with their middle on the point. */
 .menu-canvas-agent:is([data-kind="create"], [data-kind="resize"]) .menu-canvas-agent-pointer {
   top: -11px;
   left: -11px;
@@ -208,7 +195,6 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
-/* The AI mark: an agent's tag never reads as a person's name. */
 .menu-canvas-agent-ai {
   padding: 0 4px;
   border-radius: 4px;

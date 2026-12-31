@@ -27,11 +27,6 @@ import {
   cents,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
 
-/**
- * Paid Jev use above the free use, and the prompt at 80 % and 100 % of the
- * free use (Plan 88 section 4), for Settings › Jev.
- */
-
 export function resetDate(allowance: JevAllowance, language: Language): string {
   const deviceLocale =
     typeof navigator === "undefined" ? undefined : navigator.language;
@@ -41,7 +36,6 @@ export function resetDate(allowance: JevAllowance, language: Language): string {
   );
 }
 
-/** The prompt shows at 80 % of the free use while paid use is off. */
 function promptDue(view: JevFeaturesView): boolean {
   const { allowance } = view;
   if (allowance === null || view.paidUse.enabled) return false;
@@ -52,10 +46,6 @@ function promptDue(view: JevFeaturesView): boolean {
   );
 }
 
-/**
- * "$5" or "5.00" to US cents, or null when it is not a valid limit. The
- * highest limit comes from the Organisation's plan.
- */
 function parseLimit(text: string, highestMinor: number): number | null {
   const match = /^\s*\$?\s*(\d{1,4})(?:\.(\d{1,2}))?\s*$/.exec(text);
   if (match === null) return null;
@@ -64,14 +54,9 @@ function parseLimit(text: string, highestMinor: number): number | null {
   return minor >= 1 && minor <= highestMinor ? minor : null;
 }
 
-/**
- * One line at 80 % or 100 % of the free use. The owner gets "Turn on paid
- * use"; another member is told to ask the owner.
- */
 export function JevUsePrompt(props: {
   readonly view: JevFeaturesView;
   readonly isOwner: boolean;
-  /** Moves the owner to the Paid use switch. */
   readonly onTurnOn: () => void;
   readonly language: Language;
 }): React.ReactNode {
@@ -94,7 +79,6 @@ export function JevUsePrompt(props: {
   );
 }
 
-/** The stop at the spending limit, while paid use is on. */
 function SpendingLimitReached(props: {
   readonly view: JevFeaturesView;
   readonly language: Language;
@@ -110,10 +94,6 @@ function SpendingLimitReached(props: {
   );
 }
 
-/**
- * Settings › Jev › Paid use. The owner turns it on or off and sets the
- * monthly spending limit; other members see the state.
- */
 export function PaidUseSection(props: {
   readonly organisationId: string;
   readonly view: JevFeaturesView;
@@ -163,7 +143,6 @@ export function PaidUseSection(props: {
     }
   };
 
-  // A person can always turn paid use off; turning it on needs the price.
   const switchDisabled = !isOwner || (!paidUse.enabled && !paidUse.priced);
   const limitChanged =
     parseLimit(limit, paidUse.highestSpendingLimitMinor) !==
@@ -263,7 +242,6 @@ export function PaidUseSection(props: {
   );
 }
 
-/** The price, the way to pay, and the month's spend when paid use is on. */
 function paidUseFacts(
   view: JevFeaturesView,
   messages: JevMessages,
@@ -273,7 +251,6 @@ function paidUseFacts(
     { label: messages.price, value: messages.priceValue },
     {
       label: messages.howYouPay,
-      // Paid use waits for billing, as Settings › Billing says.
       value: paidUse.priced ? messages.payByInvoice : messages.notPriced,
     },
     ...(paidUse.enabled

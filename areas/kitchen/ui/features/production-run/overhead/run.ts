@@ -90,7 +90,6 @@ async function send(
   throw new Error("Invalid overhead exchange response");
 }
 
-/** A dedicated instance keeps this world independent of active production and saves. */
 export async function runExchange(
   scenario: Scenario,
   signal: AbortSignal,

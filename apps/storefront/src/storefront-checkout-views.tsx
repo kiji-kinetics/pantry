@@ -1,5 +1,3 @@
-// The checkout page (Plan 170): which steps and which order the state of the
-// storefront shows. checkout-page.tsx draws the parts.
 import React from "react";
 import { hasBlockNumber } from "@kiji-kinetics/checkout/postal-codes";
 import { assertNever } from "@kiji-kinetics/std";
@@ -77,7 +75,6 @@ import {
   StatusView,
 } from "./storefront-views.tsx";
 
-/** The states of a checkout that is open: they all have the buyer's basket. */
 type CheckoutState = Variant<
   StorefrontState,
   | "catalog"
@@ -95,7 +92,6 @@ type CheckoutState = Variant<
 >;
 
 export const storefrontCheckoutViews = {
-  /** The state of the open checkout, or undefined on the menu or an order. */
   checkoutState(this: StorefrontApp): CheckoutState | undefined {
     const { state } = this;
     switch (state.kind) {
@@ -123,10 +119,6 @@ export const storefrontCheckoutViews = {
     }
   },
 
-  /**
-   * The buyer must wait or act at this step, so no way back may end it: a
-   * voucher that waits for its money, or a payment that the shop looks at.
-   */
   checkoutHolds(this: StorefrontApp): boolean {
     const { state } = this;
     switch (state.kind) {
@@ -263,7 +255,6 @@ export const storefrontCheckoutViews = {
     }
   },
 
-  /** The contact and the delivery or pickup that the quote has. */
   renderCheckoutAnswers(
     this: StorefrontApp,
     context: BuyerContext,
@@ -280,7 +271,6 @@ export const storefrontCheckoutViews = {
         ...change,
       },
     ];
-    // The gift is where the form has it: after the contact or the address.
     const { gift } = quote.quote.orderDetails ?? {};
     const giftAnswer: readonly CheckoutAnswer[] =
       gift === undefined
@@ -344,7 +334,6 @@ export const storefrontCheckoutViews = {
     return <CheckoutAnswers copy={copy} answers={answers} />;
   },
 
-  /** The contact fields. A checkout that exists keeps the contact it has. */
   renderContactFields(
     this: StorefrontApp,
     state: CheckoutFormState,
@@ -430,7 +419,6 @@ export const storefrontCheckoutViews = {
       Date.now(),
       this.cafeLanguage,
     );
-    // Outside the shop's hours an order needs a later pickup time (Plan 104).
     const closed =
       hours?.open === false && this.heldPickupAt(context) === undefined;
     const choosesTime = this.pickupTimes?.state === "open";
@@ -665,7 +653,6 @@ export const storefrontCheckoutViews = {
     );
   },
 
-  /** A close match of the address check, below the fields that it changes. */
   renderAddressCorrection(
     this: StorefrontApp,
     state: Variant<StorefrontState, "shipping_address_correction">,
@@ -678,7 +665,6 @@ export const storefrontCheckoutViews = {
     );
     if (proposed === undefined) return null;
     const entered = normalizedShippingAddress(basket.address);
-    // A proposal that equals the address means: a problem, no correction.
     const corrected =
       shippingAddressSummary(proposed) !== shippingAddressSummary(entered);
     return (
@@ -744,7 +730,6 @@ export const storefrontCheckoutViews = {
     );
   },
 
-  /** "This is a gift" and its fields, where the shop offers a gift. */
   renderGift(this: StorefrontApp, state: CheckoutFormState): React.ReactNode {
     const offer = this.giftOffer();
     return offer === "off" ? null : (
@@ -758,7 +743,6 @@ export const storefrontCheckoutViews = {
     );
   },
 
-  /** The order beside the steps: the quote when there is one, else the basket. */
   renderCheckoutOrder(
     this: StorefrontApp,
     state: CheckoutState,
@@ -778,10 +762,6 @@ export const storefrontCheckoutViews = {
     );
   },
 
-  /**
-   * The field of a discount code, when the shop has it. It is in the order,
-   * and on a phone, where the order is closed, in the steps.
-   */
   renderDiscountCode(
     this: StorefrontApp,
     state: CheckoutState,

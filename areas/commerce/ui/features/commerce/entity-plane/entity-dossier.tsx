@@ -148,7 +148,6 @@ function CommerceEntityDossierView(
     organisationId: string;
     fetcher: CommerceGraphFetch | undefined;
     canPropose: boolean;
-    /** Staff who work the orders read an order's payments. */
     canOperate: boolean;
     mutate: CommerceMutationTransport | undefined;
     commerceOperations: CommerceOperationsTransport | undefined;
@@ -164,25 +163,20 @@ function CommerceEntityDossierView(
   useDossierSurface(props.page, props.model, label);
   const noAttributes = props.model.entity.attributes.length === 0;
   const labelIsDisplayName = label === props.model.entity.displayName;
-  // A supplier is a record of its own with no source; the first source would
-  // be that of a linked item.
   const supplier = props.page === "suppliers";
   const source = supplier ? null : commerceDossierSource(props.model);
   const from = source === null ? null : text.from(source);
   const relationships = seedIncidentRelationships(props.model);
-  // The order's own id in Commerce, for the reads of a Kiji Checkout order.
   const commerceOrderId =
     props.page === "orders" &&
     "provenance" in props.model.entity &&
     props.model.entity.provenance?.source === "commerce"
       ? props.model.entity.provenance.resourceId
       : null;
-  // The Gift section shows the gift of an order, so Details leaves it out.
   const facts =
     props.page === "orders"
       ? props.model.entity.attributes.filter(isNoGiftAttribute)
       : props.model.entity.attributes;
-  // A section with nothing in it is left out.
   const items =
     relationships.length === 0 ? null : (
       <section
@@ -252,7 +246,6 @@ function CommerceEntityDossierView(
       )}
     </section>
   );
-  // A record heads its own page: the record's name is the page title.
   return (
     <section
       className="portal-band commerce-panel commerce-dossier commerce-record"
@@ -269,7 +262,6 @@ function CommerceEntityDossierView(
         {from === null ? null : <p>{from}</p>}
       </div>
       <DossierFreshnessNotice entity={props.model.entity} />
-      {/* The actions of the record, in one row under its name. */}
       <div className="commerce-record-actions">
         {commerceOrderId !== null && props.canOperate ? (
           <ButtonLink
@@ -340,7 +332,6 @@ function CommerceEntityDossierView(
   );
 }
 
-/** One line when the record may be out of date; nothing when it is current. */
 function DossierFreshnessNotice(props: {
   readonly entity: CommerceEntity;
 }): React.ReactNode {
@@ -368,10 +359,6 @@ function DossierFreshnessNotice(props: {
   }
 }
 
-/**
- * A linked record; `showKind` adds what the link is, when no heading says it.
- * Without it, as under "Items they supply", a link row ends in a chevron.
- */
 function renderRelationship(
   entities: readonly CommerceEntity[],
   seed: CommerceEntityRef,
@@ -443,11 +430,6 @@ function renderContextualListAttribute(
   );
 }
 
-/**
- * One attribute as its label and its value. The attributes of a system record
- * and of a list entry arrive without their definitions, so the label comes
- * from the identifier and a status shows as a chip of its option.
- */
 function renderAttributeFact(
   key: string,
   attribute: Readonly<{ attributeId: string; value: AttributeValue }>,
@@ -493,11 +475,6 @@ function entityReferenceLabel(reference: CommerceEntityRef): string {
   return `${reference.typeId}:${reference.entityId}`;
 }
 
-/**
- * Only the records linked directly to this one. A two-hop traversal also
- * returns edges between two of those neighbours, which would list a neighbour a
- * second time under the label of a relationship this record is not part of.
- */
 function seedIncidentRelationships(
   model: CommerceEntityDossierModel,
 ): readonly CommerceRelationship[] {
@@ -509,7 +486,6 @@ function seedIncidentRelationships(
   );
 }
 
-/** Where the record's facts come from, or null when nothing says. */
 function commerceDossierSource(
   model: CommerceEntityDossierModel,
 ): string | null {

@@ -1,8 +1,3 @@
-/* Settings › Jev (Plan 88). The cards and their rows are the shared
-   `SettingsCard` (foundation/ui/settings-card.css). */
-
-/* Paid use and the prompt (Plan 88 section 4). */
-
 .jev-prompt {
   display: flex;
   flex-wrap: wrap;

@@ -92,8 +92,6 @@ export type {
   SetCommerceShopHoursV1,
   CommerceShopHoursChangeV1,
 } from "./food-service.ts";
-// The opening hours that a buyer catalog carries, and the clock that reads
-// them (Plan 102): the order page shows them as the engine applies them.
 export {
   addShopDays,
   shopMinuteText,
@@ -362,8 +360,6 @@ export {
   parseReceiveInventoryCommand,
   parseReconcileInventoryCommand,
 } from "./admin-commands.ts";
-// The online methods and what each needs from the buyer (Plan 98), for a
-// storefront that draws the method list.
 export {
   COMMERCE_PAYER_FIELDS,
   type CommercePaymentMethodV1,
@@ -676,8 +672,6 @@ export {
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
-// The shop day and its close (Plan 110 phase 2). The day records are in
-// @kiji-kinetics/commerce-contracts/records/api-shop-day.
 export {
   parseCloseShopDayCommand,
   type CloseShopDayCommand,
@@ -711,10 +705,6 @@ export {
   type DeliveryChoice,
   type DeliverySlot,
 } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
-/**
- * The gift of an order (Plan 190 phase 2): its words, its limits and its
- * text rule, for the checkout page and the order pages of the Portal.
- */
 export {
   GIFT_MESSAGE_MAX_CHARACTERS,
   GIFT_MESSAGE_MAX_LINES,

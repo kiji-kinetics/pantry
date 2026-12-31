@@ -12,10 +12,6 @@ import {
   pieTypeOf,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pie-products";
 
-/**
- * Operator names for the places, equipment and steps of the recurring
- * financier and morning shift routes. Unknown identities keep their engine names.
- */
 const PLACES = defineMessages({
   en: {
     "clean-trays": "Clean trays",
@@ -211,7 +207,6 @@ export function placeLabel(id: string): string {
     : `Baker ${baker[1] ?? ""}`;
 }
 
-/** The station names of the factory scenes in Japanese, by their English name. */
 const JA_STATIONS: Readonly<Record<string, string>> = {
   Preparation: "仕込み",
   Hob: "IH コンロ",
@@ -235,10 +230,6 @@ const JA_STATIONS: Readonly<Record<string, string>> = {
   "Coffee, Tea & Frother": "コーヒー・紅茶・フローサー",
 };
 
-/**
- * The name of a factory station in the Portal's language. A station keeps
- * its English `label` as data; a name that the catalogue lacks stays as it is.
- */
 export function stationName(label: string): string {
   return portalLanguage() === "ja" ? (JA_STATIONS[label] ?? label) : label;
 }
@@ -279,7 +270,6 @@ const INSTANCES = defineMessages({
   },
 });
 
-/** The kind of unit a store holds: a cooling grid, a vessel or a tray. */
 export function carrierKind(store: string): "grid" | "vessel" | "tray" {
   return store.includes("grid") || store === "loaded-grids"
     ? "grid"
@@ -293,7 +283,6 @@ export function carrierKind(store: string): "grid" | "vessel" | "tray" {
       : "tray";
 }
 
-/** The unit a store holds, for sentences such as "2 of 2 trays". */
 export function carrierNoun(store: string, count: number): string {
   const words = INSTANCES[portalLanguage()];
   return words.carriers(words.carrier[carrierKind(store)], count);
@@ -339,7 +328,6 @@ export function taskLabel(task: string): string {
   return `${instanceLabel(task.slice(0, separator))} · ${stepLabel(task.slice(separator + 1))}`;
 }
 
-/** Simulated clock time, h:mm:ss from the start of the shift. */
 export function clock(microseconds: number): string {
   const total = Math.round(microseconds / 1e6);
   const hours = Math.floor(total / 3600);
@@ -348,7 +336,6 @@ export function clock(microseconds: number): string {
   return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** The recurring financier bakery, along a back counter and a front counter. */
 const FINANCIER_STATIONS: readonly FactoryStationSource[] = [
   {
     id: "station-preparation",

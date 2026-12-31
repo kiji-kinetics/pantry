@@ -4,7 +4,6 @@ import type {
 } from "@kiji-kinetics/contracts";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 
-// Each name and description has its Japanese in `CAPABILITY_TEXTS` (Plan 101).
 const capabilityText = CAPABILITY_TEXTS.text;
 
 export const CAPABILITY_KEYS = {
@@ -114,7 +113,6 @@ export const CAPABILITY_KEYS = {
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
 export const EMAIL_MAILBOX_RESOURCE_SCOPE = "mailbox";
 export const EMAIL_OPERATIONAL_RESOURCE_SCOPE = "operational";
-/** The connected channels of one Slack workspace, as one grant target. */
 export const SLACK_MESSAGE_RESOURCE_SCOPE = "channel_message";
 
 export type ActiveCapabilityId =
@@ -126,7 +124,6 @@ type CapabilitySeed = Omit<
 >;
 
 const NONE: CapabilityProviderDependency = { kind: "none" };
-/** The built-in commerce engine (Kiji Checkout). */
 const BUILTIN_COMMERCE: CapabilityProviderDependency = {
   kind: "commerce_system",
   systems: ["builtin_commerce"],
@@ -1073,8 +1070,6 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "commerce_command",
     providerDependency: BUILTIN_COMMERCE,
-    // Money changes hands at this price, so it is never a standing permission:
-    // an approval is required whenever the capability is on at all.
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityPatch]: {
@@ -1176,21 +1171,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_disabled",
   },
-  /**
-   * Supplier payouts are money leaving the merchant, not money arriving. They
-   * are catalogued apart from customer payments because the blast radius
-   * differs: a wrong customer refund returns money to the person who paid it,
-   * while a wrong supplier transfer sends it to a third party under no
-   * obligation to give it back.
-   *
-   * Only the Pantry-native four are here. Submitting a transfer at GMO Aozora or
-   * Wise is a separate capability that cannot be catalogued until an adapter
-   * exists to execute it — a capability nothing can carry out is a promise the
-   * catalogue should not make.
-   *
-   * Payouts are Pantry's own records, not commerce graph records, so a payout
-   * read grant names the capability alone and no record type.
-   */
   [CAPABILITY_KEYS.commerceSupplierPayoutRead]: {
     label: capabilityText("Read supplier payouts"),
     description: capabilityText(
@@ -1202,10 +1182,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
-  /**
-   * Proposing is deliberately not executing. An agent may prepare a payout for
-   * a person to approve; nothing here submits one.
-   */
   [CAPABILITY_KEYS.commerceSupplierPayoutPropose]: {
     label: capabilityText("Propose a supplier payout"),
     description: capabilityText(
@@ -1217,17 +1193,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
-  /**
-   * Causing an approved payout to be sent.
-   *
-   * Distinct from proposing one, because they are different acts: a proposal
-   * asks a person to look at some economics, and this moves the money they
-   * looked at. Approval-required and disabled by default.
-   *
-   * Pantry-native even though a provider ultimately carries it out — what this
-   * authorizes is Pantry acting on an approval. The rail-specific execute
-   * capabilities stay uncatalogued until adapters exist to perform them.
-   */
   [CAPABILITY_KEYS.commerceSupplierPayoutSubmit]: {
     label: capabilityText("Submit an approved supplier payout"),
     description: capabilityText(
@@ -1250,12 +1215,6 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
-  /**
-   * Activation is the moment a bank account becomes payable to. Approval-
-   * required and disabled by default, because whoever proposed the details must
-   * not be the one who puts them into force — the maker-checker separation the
-   * schema enforces has to hold at the capability boundary too.
-   */
   [CAPABILITY_KEYS.commerceSupplierDestinationActivate]: {
     label: capabilityText("Activate supplier bank details"),
     description: capabilityText(

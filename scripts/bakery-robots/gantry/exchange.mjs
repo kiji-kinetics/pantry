@@ -6,7 +6,6 @@ import {
   blendWrist,
 } from "./transfer.mjs";
 
-// X follows the common beam. The right hinge opens toward the prep station.
 export const cell = {
   rail: { left: -1.92, right: 1.92, height: 2.23, z: 0.575 },
   targets: {
@@ -16,7 +15,6 @@ export const cell = {
   },
 };
 const { Oven, Prep, Rack } = cell.targets;
-// The renderer and the contact model use these same full-size boxes in Y-up metres.
 function station(name, [x, top, z], width, depth) {
   const parts = [];
   parts.push({
@@ -111,9 +109,6 @@ const unloader = [
   [25.5, park],
 ];
 
-// Integrate a smooth velocity ramp. A third waypoint value lets the incoming
-// and outgoing strokes overlap by that many seconds on each side of a corner.
-// Stops at the tab, shelf and rack keep zero velocity and acceleration.
 function ramp(x, width) {
   if (x <= 0) return 0;
   if (x >= width) return x - width / 2;

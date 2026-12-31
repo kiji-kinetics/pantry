@@ -67,10 +67,6 @@ function systemFilters(
   ];
 }
 
-/**
- * The access page's main list: one row for each connected system, with the
- * recipients that can use it and the strongest thing each recipient can do.
- */
 export function SystemAccessView(
   props: Readonly<{
     view: AccessControlView;
@@ -80,13 +76,10 @@ export function SystemAccessView(
     closeCheck: () => void;
     checkPanel: React.ReactNode;
     onOpenCheck: () => void;
-    /** Opens the page-level grant dialog, for any system. */
     onShareAny: (event: React.MouseEvent<HTMLButtonElement>) => void;
-    /** The grant form of one system, shown in that system's drawer. */
     grantForm: (system: AccessSystem) => React.ReactNode;
     onRevoke: (grant: AccessControlGrantView) => void;
     busy: boolean;
-    /** Clears the last error, so that a drawer opens without an old one. */
     clearProblem: () => void;
     onApplyDefaults: () => void;
     loadMore: () => void;
@@ -107,7 +100,6 @@ export function SystemAccessView(
   const terms = search.toLowerCase().split(/\s+/u).filter(isNotEmpty);
   const visible = systems.filter(matchesSystem.bind(null, terms, filter));
   const canManage = props.view.organisation.actions.kind === "manage";
-  // A system counts as closed only when every grant page is loaded.
   const complete = props.view.grants.nextCursor === null;
   const opened =
     openKey === null ? undefined : systems.find(hasKey.bind(null, openKey));
@@ -127,7 +119,6 @@ export function SystemAccessView(
       ? null
       : { kind: "access_system", id: opened.key, label: opened.label },
   );
-  // A system can leave the list after a revoke; its drawer then closes.
   const gone = openKey !== null && opened === undefined;
   React.useEffect(() => {
     if (gone) setOpenKey(null);
@@ -279,12 +270,6 @@ function SystemRow(
   );
 }
 
-/**
- * Everything about one system: the attention notice, the actions that always
- * ask first, each recipient with its permissions, the form that gives access,
- * and the revoked history. Nothing opens on top of the drawer: a grant and a
- * removal both happen in place.
- */
 function SystemDrawer(
   props: Readonly<{
     system: AccessSystem | undefined;
@@ -303,7 +288,6 @@ function SystemDrawer(
   const words = messages.systems;
   const dialog = React.useRef<HTMLDialogElement>(null);
   const grants = system === undefined ? 0 : countGrants(system);
-  // A removal takes away the row that held focus; focus stays in the drawer.
   React.useEffect(() => {
     window.requestAnimationFrame(keepFocusInDrawer.bind(null, dialog));
   }, [grants]);
@@ -398,10 +382,6 @@ function countGrants(system: AccessSystem): number {
   return count;
 }
 
-/**
- * Gives focus back to the drawer when the control that held it is gone, as
- * after a removal.
- */
 function keepFocusInDrawer(
   drawer: React.RefObject<HTMLDialogElement | null>,
 ): void {
@@ -471,7 +451,6 @@ function renderSystemTile(system: AccessSystem): React.ReactNode {
   }
 }
 
-/** One line for the row: the state of the system and who can use it. */
 function renderSystemSummary(
   system: AccessSystem,
   complete: boolean,
@@ -596,7 +575,6 @@ function renderSubjectIcon(
   }
 }
 
-/** The exact scope and origin of one grant, without repeating the action. */
 function permissionDetail(grant: AccessControlGrantView): string {
   const language = portalLanguage();
   const parts: string[] = [];

@@ -21,16 +21,6 @@ import {
   type GatewayRecord,
 } from "./store";
 
-/**
- * The routes of a shop gateway (Plan 85), with no Portal session:
- *
- *   POST /v1/device-gateways/enroll   the one-time code, for a credential
- *   GET  /v1/device-gateways/socket   the gateway's one outbound socket
- *   POST /v1/device-gateways/snapshots/:id   one image that Pantry asked for
- *
- * The credential can do only these things. The Platform never calls the
- * gateway. It answers on the socket that the gateway opened.
- */
 export async function handleDeviceGatewayRequest(
   request: Request,
   env: Env,
@@ -53,7 +43,6 @@ export async function handleDeviceGatewayRequest(
   return controlError("not_found", 404);
 }
 
-/** A JPEG starts with these bytes. Nothing else enters the store. */
 function isJpeg(bytes: Uint8Array): boolean {
   return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
@@ -67,7 +56,6 @@ async function receiveSnapshot(
   if (caller === null) return controlError("device_gateway_refused", 401);
   const { scope, gateway } = caller;
   const now = Date.now();
-  // Off also refuses an image that was on its way when an admin turned them off.
   const allowed = await snapshotsAreEnabled(
     scope.database,
     scope.organisationId,
@@ -82,7 +70,6 @@ async function receiveSnapshot(
         )
       : null;
   if (snapshot === null) return controlError("device_snapshot_not_found", 404);
-  // A gateway answers only for its own camera.
   const device = await readDevice(
     scope.database,
     scope.organisationId,

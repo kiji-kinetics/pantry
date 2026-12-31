@@ -1,9 +1,3 @@
-/* Home ------------------------------------------------------------------- */
-
-/*
- * The Today tiles are links, and nothing was styling the anchor itself, so
- * they rendered in default browser blue with underlines.
- */
 a.commerce-count {
   color: var(--ink);
   text-decoration: none;
@@ -13,7 +7,6 @@ a.commerce-count:hover {
   background: var(--surface);
 }
 
-/* Data freshness footer: one quiet line instead of a disclosure card. */
 .home-sources {
   display: flex;
   flex-wrap: wrap;
@@ -24,7 +17,6 @@ a.commerce-count:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* A long source wraps, so the line fits a phone of 320 pixels. */
 .home-source {
   display: inline-flex;
   align-items: center;
@@ -51,10 +43,6 @@ a.commerce-count:hover {
   background: var(--danger-text);
 }
 
-/* Integration catalogue ------------------------------------------------ */
-
-/* One page, top to bottom. Space groups the sections; only the lists draw a
-   surface. */
 .integrations-page {
   padding-top: 0;
   border-top: 0;
@@ -76,7 +64,6 @@ a.commerce-count:hover {
   gap: 16px;
 }
 
-/* These headings look as the section headings of the other Settings pages. */
 .integration-overview-section-heading h3 {
   margin: 0;
   color: var(--ink-strong);
@@ -203,7 +190,6 @@ a.commerce-count:hover {
     gap: 28px;
   }
 
-  /* The account name keeps the width: a status or a default tag goes under it. */
   .connected-app-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -232,8 +218,6 @@ a.commerce-count:hover {
   }
 }
 
-/* Connection cards ------------------------------------------------------ */
-
 .connection-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -243,8 +227,6 @@ a.commerce-count:hover {
   background: var(--paper);
 }
 
-/* Cards without a provider tile (mailboxes, reply queues) keep one column
-   instead of alternating their content across the tile grid. */
 .connection-card:not(:has(> .provider-tile)) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -289,8 +271,6 @@ a.commerce-count:hover {
   flex: none;
 }
 
-/* Mailbox and reply cards title with h4 + p; they read like the
-   strong + span identity on the account cards, not like document prose. */
 .connection-head h4 {
   margin: 0;
   font-size: 15px;
@@ -323,7 +303,6 @@ a.commerce-count:hover {
   font-weight: 500;
 }
 
-/* Action feedback on a card is an alert, not a bare red line. */
 .connection-body > .error-text,
 .connection-card > .error-text,
 .inference-choice-setup > .error-text,
@@ -359,14 +338,6 @@ a.commerce-count:hover {
   flex-wrap: wrap;
 }
 
-/* The filled primary treatment lives on one class; the rule itself sits
-   after the small in-card button overrides so it wins wherever it appears. */
-
-/*
- * Inside a connection card the disclosure is a quiet toggle, not a boxed
- * panel: it holds the least important content on the card and should not be
- * the heaviest thing on it.
- */
 .connection-card .support-details {
   width: 100%;
   margin: 0;
@@ -394,11 +365,6 @@ a.commerce-count:hover {
   padding: 14px 16px;
 }
 
-/*
- * The list clips to its own rounded corners with overflow:hidden, which also
- * clips a card's open action menu. Inside the integrations panel the corners
- * are rounded on the edge cards instead, so the menu can escape the list.
- */
 .integrations-panel .account-list {
   overflow: visible;
 }
@@ -415,7 +381,6 @@ a.commerce-count:hover {
   border-radius: 16px;
 }
 
-/* Setup controls, deliberately quieter than the live state above them. */
 .integration-setup {
   display: grid;
   gap: 14px;
@@ -430,8 +395,6 @@ a.commerce-count:hover {
   font-weight: 500;
 }
 
-/* Heading and state on one line. Without this the chip is a grid item and
-   stretches the full width of the card, reading as a banner. */
 .setup-heading {
   display: flex;
   align-items: center;
@@ -440,7 +403,6 @@ a.commerce-count:hover {
   flex-wrap: wrap;
 }
 
-/* Tile and title read as one identity, the way a connection card leads. */
 .setup-heading-identity {
   min-width: 0;
   display: flex;
@@ -452,20 +414,15 @@ a.commerce-count:hover {
   justify-self: start;
 }
 
-/* On a surface-coloured card the neutral chip would be the same colour as
-   its background, so it borrows the field treatment instead. */
 .integration-setup .status-chip-neutral {
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--border) inset;
 }
 
-/* Fields line up with the 520px stats and meter below them rather than
-   stretching the full width of the card. */
 .integration-setup .stacked-form label {
   max-width: 520px;
 }
 
-/* Guidance under a field is guidance, not a success banner. */
 .field-hint {
   max-width: 64ch;
   margin: -2px 0 0;
@@ -479,14 +436,6 @@ a.commerce-count:hover {
   margin: 0;
 }
 
-/* Email mailboxes -------------------------------------------------------- */
-
-/*
- * The Email dialog has two views. The list is one quiet row for each
- * mailbox. A row opens that mailbox's own view, where every control belongs
- * to that mailbox: a head with one switch, short setup rows, and plain
- * sections under them.
- */
 .mailbox-list {
   display: grid;
   overflow: hidden;
@@ -502,7 +451,6 @@ a.commerce-count:hover {
   border-top: 1px solid var(--border);
 }
 
-/* The list's heading carries the action that adds a mailbox. */
 .mailbox-list-heading {
   display: flex;
   flex-wrap: wrap;
@@ -518,12 +466,6 @@ a.commerce-count:hover {
   font-weight: 500;
 }
 
-/* The add sheet takes the place of the Email dialog that holds it, as every
-   sheet inside another sheet does (see .connection-dialog in
-   features/integrations/styles.css). */
-
-/* On a narrow screen the chip moves under the address instead of
-   squeezing it. */
 .mailbox-row {
   min-height: 64px;
   display: flex;
@@ -585,16 +527,12 @@ a.commerce-count:hover {
   color: var(--ink);
 }
 
-/* The list clips to its rounded corners, so a row draws its focus ring
-   inside its own box. */
 .mailbox-row:focus-visible,
 .mailbox-back:focus-visible {
   outline: 2px solid var(--pantry-focus);
   outline-offset: -2px;
 }
 
-/* Focus lands here when the dialog moves between its two views. That is a
-   reading position, not a control, so it draws no ring. */
 .mailbox-list[tabindex="-1"]:focus,
 .mailbox-detail-head h3[tabindex="-1"]:focus {
   outline: none;
@@ -629,8 +567,6 @@ a.commerce-count:hover {
   line-height: 1.5;
 }
 
-/* One mailbox's settings as a page of the Inbox: the dialog's sections at a
-   reading width, with room between them and a page heading. */
 .mailbox-settings-page {
   display: grid;
   gap: 18px;
@@ -666,7 +602,6 @@ a.commerce-count:hover {
   padding-block-start: 28px;
 }
 
-/* The switch, with the sentence that says what it does under it. */
 .mailbox-switch {
   display: grid;
   justify-items: start;
@@ -683,8 +618,6 @@ a.commerce-count:hover {
   margin: 0;
 }
 
-/* These labels carry a mailbox address, so on a narrow screen they wrap
-   instead of pushing the dialog sideways. */
 .mailbox-switch button.pantry-button,
 .mailbox-danger button.pantry-button {
   max-width: 100%;
@@ -702,8 +635,6 @@ a.commerce-count:hover {
   margin: 0;
 }
 
-/* The remove section of the mailbox view: a hairline above it and its one
-   action. Nothing folds. */
 .mailbox-section {
   display: grid;
   gap: 10px;
@@ -716,13 +647,6 @@ a.commerce-count:hover {
   margin: 0;
 }
 
-/* Provider onboarding (file storage, email, WhatsApp) ------------------- */
-
-/*
- * One card, one decision. The identity line and a status chip read as one
- * row, and the facts say what Pantry will be able to do before the consent
- * screen.
- */
 .provider-onboarding {
   gap: 16px;
   padding: 22px 24px;
@@ -779,8 +703,6 @@ a.commerce-count:hover {
   flex: 1 1 320px;
 }
 
-/* The live region narrates the wait; while it has nothing to say it stays in
-   the accessibility tree but out of the layout. */
 .provider-onboarding-status {
   max-width: 62ch;
   margin: 0;
@@ -875,9 +797,6 @@ a.commerce-count:hover {
   cursor: pointer;
 }
 
-/* Every choice shows what it costs, as a soft card. The chosen card takes a
-   dark outline. The radio sits at the end of the row. A card can hold the
-   setup of its choice under the row (.inference-choice). */
 .inference-choices {
   display: grid;
   gap: 8px;
@@ -926,8 +845,6 @@ label.inference-choice-row {
   box-shadow: 0 0 0 1.5px var(--ink) inset;
 }
 
-/* Painted here, because the browser fills an empty dark radio with a brown
-   grey of its own. */
 .inference-choices :is(label, .inference-choice-row) > input[type="radio"] {
   order: 1;
   display: grid;
@@ -1021,7 +938,6 @@ label.inference-choice-row {
   height: 20px;
 }
 
-/* The setup of the chosen account: in its card, flat, at the card's width. */
 .inference-choice-setup {
   display: grid;
   gap: 16px;
@@ -1046,7 +962,6 @@ label.inference-choice-row {
   margin: 0;
 }
 
-/* The account's state, such as its plan and its actions. */
 .ai-account-state {
   display: grid;
   gap: 16px;
@@ -1059,8 +974,6 @@ label.inference-choice-row {
   line-height: 1.5;
 }
 
-/* The device sign-in as numbered steps: the number carries the order, so
-   each step needs only a short title and one line. */
 .codex-sign-in-steps {
   display: grid;
   gap: 14px;
@@ -1107,7 +1020,6 @@ label.inference-choice-row {
   margin-top: 6px;
 }
 
-/* The pasted address is long; the field takes the full step width. */
 .codex-callback-form {
   display: grid;
   gap: 8px;
@@ -1115,14 +1027,6 @@ label.inference-choice-row {
   margin-top: 6px;
 }
 
-/* Claude account sign-in ------------------------------------------------ */
-
-/*
- * One stage at a time: sign in, paste the code, connected. A thin two-part
- * step bar, a display-face title with a short lead, a dark pill for the one
- * action of the stage, and text for the rest, as in the Portal's other
- * stepped dialogs.
- */
 .claude-sign-in-steps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1311,14 +1215,11 @@ label.inference-choice-row {
   gap: 8px;
 }
 
-/* The one filled action takes the width that the text beside it leaves. */
 .claude-sign-in-actions > .pantry-button[data-variant="primary"] {
   flex: 1;
   white-space: nowrap;
 }
 
-/* The link that opens Claude again steps back: text on the card, as high
-   as the button beside it, a surface on hover. */
 .claude-sign-in-actions a {
   display: inline-flex;
   min-height: 40px;
@@ -1336,8 +1237,6 @@ label.inference-choice-row {
   background: var(--surface);
 }
 
-/* On a phone the action of the stage takes the full width, and the text
-   actions sit centred under it. */
 @media (max-width: 520px) {
   .claude-sign-in-actions {
     justify-content: center;
@@ -1353,8 +1252,6 @@ label.inference-choice-row {
   }
 }
 
-/* Facts sit in a row of stats rather than a full-width two-column split,
-   which strands the right-hand pair halfway across a wide card. */
 .codex-connection-details {
   display: flex;
   gap: 12px 40px;
@@ -1408,8 +1305,6 @@ label.inference-choice-row {
   font-weight: 500;
 }
 
-/* A native progress bar picks up the platform's own chrome, which does not
-   match anything else on the page. Paint both halves instead. */
 .codex-allowance progress {
   width: 100%;
   height: 6px;
@@ -1440,7 +1335,6 @@ label.inference-choice-row {
   font-size: 12px;
 }
 
-/* Key management sits in the card's disclosure stack, not across its middle. */
 .connection-card .credential-recovery-actions {
   display: grid;
   gap: 12px;
@@ -1460,10 +1354,6 @@ label.inference-choice-row {
   font-size: 12px;
 }
 
-/*
- * Stacked provider forms: bare label/control siblings in source order
- * (agent assignment, ingress policy, reply editing, operator bootstrap).
- */
 .integration-form {
   display: grid;
   gap: 8px;
@@ -1522,7 +1412,6 @@ label.inference-choice-row {
   }
 }
 
-/* Slack channel selection, nested inside the Communication group. */
 .slack-setup {
   display: grid;
   gap: 18px;
@@ -1549,13 +1438,11 @@ label.inference-choice-row {
   font-size: 13px;
 }
 
-/* In the compact sheet the channel fields stack at the full width. */
 .slack-setup .setup-form {
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
 }
 
-/* The channels in use: one quiet row each, with a small status. */
 .slack-channel-section {
   display: grid;
   gap: 8px;
@@ -1621,8 +1508,6 @@ label.inference-choice-row {
   line-height: 1.5;
 }
 
-/* The thinking level of Slack answers: a setting that is rarely changed,
-   so one row under a rule, not a card of choices. */
 .integration-setup.slack-effort {
   gap: 8px;
   padding: 20px 0 0;
@@ -1655,7 +1540,6 @@ label.inference-choice-row {
   width: 168px;
 }
 
-/* Only a Slack workspace shared with another organisation shows this. */
 .slack-dm-section {
   display: grid;
   gap: 8px;
@@ -1673,7 +1557,6 @@ label.inference-choice-row {
   gap: 8px;
 }
 
-/* Adding a channel: the search field and its one action share a row. */
 .slack-add-channel {
   display: grid;
   gap: 8px;
@@ -1713,13 +1596,11 @@ label.inference-choice-row {
   gap: 0 6px;
 }
 
-/* In the channel menu the hint takes the menu's quiet type. */
 .pantry-select-footer > .slack-add-hint {
   color: inherit;
   font-size: inherit;
 }
 
-/* The text action sits in the line of the hint. */
 .slack-add-hint > button.pantry-button {
   min-height: 0;
 }
@@ -1760,7 +1641,6 @@ label.inference-choice-row {
   margin-top: 0;
 }
 
-/* The bot handle reads as a token to type, not prose. */
 .slack-setup-heading code {
   padding: 1px 6px;
   border-radius: 6px;
@@ -1793,8 +1673,6 @@ label.inference-choice-row {
   box-sizing: border-box;
 }
 
-/* A proposed email body is verbatim material: boxed, wrapped, never
-   allowed to push the card wider than the page. */
 .email-reply-body {
   max-width: 100%;
   margin: 0;
@@ -1807,7 +1685,6 @@ label.inference-choice-row {
   overflow-wrap: anywhere;
 }
 
-/* The accepted memories the agent was shown when it wrote a draft. */
 .email-reply-memory h6 {
   margin: 0 0 6px;
   font-size: 12.5px;
@@ -1830,8 +1707,6 @@ label.inference-choice-row {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* Provider tiles -------------------------------------------------------- */
 
 .provider-tile {
   --provider-tile-bg: var(--paper);
@@ -1902,8 +1777,6 @@ label.inference-choice-row {
   color: var(--ink);
 }
 
-/* The temporary active-Case transcript. It is rendered from a no-store read
-   and never persisted by the portal. */
 .case-transcript {
   display: flex;
   flex-direction: column;
@@ -1936,11 +1809,6 @@ label.inference-choice-row {
   color: var(--ink);
 }
 
-/*
- * One primary action per surface: the filled pill marks the action the panel
- * exists for (Save source, Add channel, Sign in with Google), everything else
- * stays a quiet outlined pill.
- */
 button:not(:where(.pantry-select-trigger)).connection-primary-action,
 .connection-actions a.connection-primary-action {
   color: var(--pantry-on-primary);
@@ -1955,8 +1823,6 @@ button:not(:where(.pantry-select-trigger)).connection-primary-action:hover:not(:
   background: var(--pantry-primary-hover);
 }
 
-/* The other action roles from the style guide, opt-in by class anywhere:
-   quiet outlined secondary, danger, and the ghost icon button. */
 button:not(:where(.pantry-select-trigger)).secondary {
   min-height: 40px;
   padding: 0 16px;
@@ -2030,7 +1896,6 @@ button:not(:where(.pantry-select-trigger)).icon-button:disabled {
   width: max-content;
 }
 
-/* The commit action and its utilities share one row beneath the fields. */
 .setup-form-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -2039,8 +1904,6 @@ button:not(:where(.pantry-select-trigger)).icon-button:disabled {
   flex-wrap: wrap;
 }
 
-/* The 44px control floor is for tap targets, not for stretching a
-   checkbox; box and label sit on one line. */
 label.checkbox-label {
   display: flex;
   align-items: center;

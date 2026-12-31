@@ -1,4 +1,3 @@
-// Loads here, before the other imports, so that the CSS order stays the same.
 import "./operation-events";
 import { ChatGoalControl } from "./goal";
 import { effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
@@ -46,7 +45,6 @@ import {
   X,
 } from "lucide-react";
 import { ChatDisplayContext, ChatFullscreenButton } from "./underlay";
-// Loads here so that the CSS order stays the same (see the first import).
 import "./organizer";
 import { chatSourceParts } from "./sources";
 import type { ChatWorkspaceContext } from "./context";
@@ -148,31 +146,24 @@ type Props = {
   readonly basePath: string;
   readonly integrationsPath: string;
   readonly accessPath: string;
-  /** Agents › Activity, where a turn's "Run details" open its Case. */
   readonly activityPath?: string;
-  /** The pages that an email draft's sources open. */
   readonly sourceLinks?: MailSourceLinks;
   readonly canManage: boolean;
   readonly access: Pick<AccessRouteTransport, "read" | "mutate">;
   readonly signedInAs: string | null;
 };
-/** The Portal's language comes as a prop, so a change of it renders the chat again. */
 type ChatPageProps = Props & { readonly language: Language };
 export type State = {
   readonly forking: boolean;
-  /** A Keep of the open old chat is under way (Plan 112). */
   readonly keeping: boolean;
   readonly forkConfirmation: {
     readonly sourceId: ConversationId;
     readonly messageId: string;
   } | null;
   readonly queued: readonly { readonly id: string; readonly text: string }[];
-  /** Whether the queue shows its messages, or only the next one in a line. */
   readonly queueOpen: boolean;
   readonly steering: boolean;
-  /** The queued message that is on its way into the running turn. */
   readonly steeringQueuedId: string | null;
-  /** The cancellation that has run long enough to offer Retry stop. */
   readonly stopRetryDueFor: string | null;
   readonly page: PageState;
   readonly selectedModel: string | null;
@@ -180,10 +171,6 @@ export type State = {
   readonly draft: string;
   readonly files: readonly File[];
   readonly sending: boolean;
-  /**
-   * The message that the person sent and the server has not accepted yet.
-   * The thread shows it at once; the accepted turn replaces it.
-   */
   readonly outgoing: {
     readonly conversationId: ConversationId;
     readonly text: string;
@@ -313,7 +300,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private directorySearchTimer: number | null = null;
   directorySearchVersion = 0;
   draftDirty = false;
-  /** A queued message is on its way back into the message box. */
   editingQueued = false;
   private readonly dismissComposerMenus =
     this.closeComposerMenusOutside.bind(this);
@@ -322,7 +308,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private detachVoice: (() => void) | null = null;
   private voiceAnswer: VoiceAnswerWait | null = null;
 
-  /** The chat text in the Portal's language. */
   get text(): ChatText {
     return CHAT_MESSAGES[this.props.language];
   }
@@ -345,7 +330,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     const connectorDraft = sessionStorage.getItem(draftKey);
     if (connectorDraft !== null) {
       sessionStorage.removeItem(draftKey);
-      // The first refresh must keep these words, as it keeps a person's typing.
       this.draftDirty = true;
       this.setState({ draft: connectorDraft });
     }
@@ -358,7 +342,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       );
     }
     document.addEventListener("visibilitychange", this.onVisibilityChange);
-    // The poll runs only while the signal socket is down.
     this.chatRefreshTimer = window.setInterval(
       this.refreshVisibleChatsWithoutSignals.bind(this),
       5000,
@@ -406,11 +389,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       this.state.stream,
     );
   }
-  /**
-   * The transcript of a spoken command takes the typed send path: a new message
-   * when the agent is idle and `next` or `steer` when it works. The person's
-   * draft and files stay as they are. Returns a sentence to speak on a failure.
-   */
   private async acceptVoiceCommand(
     command: Exclude<VoiceCommand, Readonly<{ kind: "empty" }>>,
     heard: VoiceHeard,
@@ -425,7 +403,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         chatWorkIsActive(conversation?.work) &&
         soundsLikeStop(command.text, heard.engine))
     ) {
-      // The person stopped the turn, so the rest of its answer stays unspoken.
       this.voiceAnswer = null;
       this.voice.releaseAnnouncements();
       await this.stop();
@@ -519,7 +496,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   }
   componentWillUnmount(): void {
     if (this.stopRetryTimer !== null) window.clearTimeout(this.stopRetryTimer);
-    // The microphone stays on while the chat is closed (voice/host.ts).
     this.detachVoice?.();
     this.endThreadPreviewWait();
     if (this.chatRefreshTimer !== null)
@@ -547,7 +523,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         void this.refresh("observe");
     }
   }
-  // The composer chip decides at send time if the Kitchen view goes too.
   async captureBakeryContext(): Promise<BakeryContextCapture> {
     if (this.conversationId === null)
       return {
@@ -657,10 +632,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       if (selectionVersion === this.selectionVersion) this.loading = false;
     }
   }
-  /**
-   * Polls while the signal socket is down. While it is live, the page still
-   * reads now and then, so a signal that never came costs at most that wait.
-   */
   private refreshVisibleChatsWithoutSignals(): void {
     if (!this.props.canManage) {
       const { page } = this.state;
@@ -676,11 +647,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     )
       this.refreshVisibleChats();
   }
-  /**
-   * A signal or a new socket connection means that the chats changed. Signals
-   * that arrive close together give one read, and a hidden page reads when it
-   * shows again.
-   */
   private acceptSignal(): void {
     this.signalPending = true;
     if (this.signalTimer === null)
@@ -692,8 +658,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   private readSignalledChange(): void {
     this.signalTimer = null;
     if (!this.signalPending || document.visibilityState !== "visible") return;
-    // A read that runs now may have started before the change: the signal
-    // waits for it and reads again.
     if (this.loading || this.state.page.kind !== "ready") {
       this.signalTimer = window.setTimeout(
         this.readSignalledChange.bind(this),
@@ -704,7 +668,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     this.signalPending = false;
     this.refreshVisibleChats();
   }
-  /** A page that shows again reads the signal that came while it was hidden. */
   private acceptVisibility(): void {
     if (this.signalTimer !== null) window.clearTimeout(this.signalTimer);
     this.readSignalledChange();
@@ -1073,7 +1036,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       conversation === null ||
       conversation.work.kind === "ready" ||
       conversation.work.kind === "failed" ||
-      // A run that waits for a person has no stream; the resume starts one.
       conversation.work.kind === "awaiting_permission"
     ) {
       this.stopStream();
@@ -1184,7 +1146,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     if (message.kind === "activity")
       return (
         <p className="chat-activity" key={message.id}>
-          {/* A note or a failure that the server words, in the reader's language. */}
           {CHAT_TEXTS.in(this.props.language, message.text)}
         </p>
       );
@@ -1269,7 +1230,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   ) {
     return chatMessageViews.revealSelectedFork.apply(this, args);
   }
-  /** The delete date and Keep of an open old chat (Plan 112). */
   private renderExpiryNotice(
     data: ChatPageData,
     conversation: Chat,
@@ -1724,7 +1684,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
             modelOptionHasId.bind(null, selectedModel ?? ""),
           )
         : undefined;
-    // A new chat with no message yet: the starter prompts, or the setup card.
     const startPage = conversation === null && this.outgoingText() === null;
     return (
       <>
@@ -1759,8 +1718,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                 onEndReached={this.markConversationRead.bind(this)}
               >
                 {data.model.kind === "unavailable" ? (
-                  // A new chat cannot start, so the setup card takes the place
-                  // of the starter prompts.
                   <EmptyState
                     className={
                       conversation === null
@@ -1932,7 +1889,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   sending={this.state.sending}
                 />
                 {this.renderStreamingMessage()}
-                {/* A failure that the server words, in the reader's language. */}
                 {conversation?.work.kind === "failed" ? (
                   <p role="alert">
                     {CHAT_TEXTS.in(
@@ -2093,9 +2049,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   accessPath={this.props.accessPath}
                   access={this.props.access}
                 />
-                {/* What goes with the message, above its text: the page on
-                  screen, then the files. The row keeps its height when the
-                  chip changes, so the text and the controls stay in place. */}
                 <div className="chat-composer-context">
                   <ScreenChip
                     chat={data.conversation}
@@ -2248,8 +2201,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       </div>
                     </details>
                   ) : null}
-                  {/* One shape for send, pending, stop and retry: the icon
-                    swaps inside it and the pill widens for the label. */}
                   <button
                     type={stopping ? "button" : "submit"}
                     className="primary-button chat-send-button"

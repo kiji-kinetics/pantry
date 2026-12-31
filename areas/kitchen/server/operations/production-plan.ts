@@ -38,24 +38,13 @@ import {
 } from "./requests";
 import { RECORD_ID } from "./stock-parts";
 
-/**
- * The shared production plan of a location (KIT-04), as operations (FND-12):
- * the draft quantities of a list of production requests, and the undo of one
- * such change. Both run in the room that people edit (FND-10), and each
- * change that writes has a record that its undo reads. The plan holds draft
- * quantities only: a person accepts it on the page.
- */
-
-/** One call holds at most this many quantities. */
 const PLAN_CHANGES_LIMIT = 20;
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceProductionPlanEdit,
-  // The page lets an operator write a quantity into the plan.
   role: "operator",
   readRole: "viewer",
 } as const;
 
-// The quantities go into a plan that each member reads.
 const CONTENT = {
   scope: "kitchen:production-plan",
   reaches: "organisation",
@@ -127,27 +116,19 @@ type EditRefusal = keyof typeof EDIT_REFUSALS;
 type UndoRefusal =
   "plan_edit_missing" | "plan_undo_blocked" | "plan_access_ended";
 
-/** One change of the list, with the request of now. */
 type PlannedLine = Readonly<{
   requestId: string;
   quantity: string;
   item: string;
   unit: ProductionRequestFields["quantity"]["unit"];
-  /** The quantity that the request asks for: the plan has it with no line. */
   requested: string;
-  /** The moment when the kitchen needs it. */
   neededBy: string;
 }>;
 
-/** The name of a line on a card: its item, and its day when two lines share the item. */
 function lineName(line: PlannedLine, withDay: boolean): string {
   return withDay ? `${line.item} (${line.neededBy.slice(0, 10)})` : line.item;
 }
 
-/**
- * The requests of the list as the shop has them now. Null: Commerce gave no
- * answer. A request that left "requested" has no line in the plan.
- */
 async function planLines(
   desk: Desk,
   input: EditInput,
@@ -215,17 +196,14 @@ async function changePlan(
   });
 }
 
-/** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
 ): OperationRefused<"plan_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
     case "access_revoked":
       return refused("plan_access_ended");
-    // The change is in the plan, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The production plan did not confirm the change");
-    // The room refused before a write.
     default:
       return { kind: "unavailable" };
   }
@@ -263,7 +241,6 @@ export const productionPlanEdit = defineOperation({
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: AUTHORITY,
   content: CONTENT,
-  // A draft: a person accepts the plan, and the undo gives each line back.
   level: 1,
   repeat: "value",
   undo: {
@@ -387,11 +364,9 @@ export const productionPlanEditUndo = defineOperation({
   },
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: AUTHORITY,
-  // Two ids. The undo writes only what the plan held before.
   content: { ...CONTENT, readers: "asker" },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first change again.
   undo: {
     kind: "operation",
     id: "production_plan.edit_undo",
@@ -434,7 +409,6 @@ export const productionPlanEditUndo = defineOperation({
     switch (changed.error.code) {
       case "edit_missing":
         return refused("plan_edit_missing");
-      // The plan of today with the change taken back breaks a rule.
       case "invalid_document_shape":
       case "collection_limit":
       case "state_too_large":

@@ -1,6 +1,3 @@
-/* One order as a ticket. The sizes here are those of the order queue page; the
-   full screen sets larger ones (kitchen-screen.css). Colours are the Portal
-   tokens. */
 .order-ticket {
   --ticket-pad: 14px;
   --ticket-gap: 8px;
@@ -54,8 +51,6 @@
   font-size: var(--ticket-label);
 }
 
-/* A gift: what staff wrap and write. The line has the ink of the items; the
-   card message is the buyer's text, with the line breaks that the buyer made. */
 .order-ticket-gift {
   display: grid;
   flex: none;
@@ -64,7 +59,6 @@
   border-radius: calc(var(--ticket-radius) - 6px);
   background: color-mix(in oklab, var(--pantry-ink) 6%, var(--pantry-paper));
   font-size: var(--ticket-label);
-  /* A card message has several lines. */
   line-height: 1.4;
 }
 
@@ -74,8 +68,6 @@
   overflow-wrap: anywhere;
 }
 
-/* No line of the note or of the card ends with one short word alone, and a
-   Japanese term in the note, such as 外のし, stays on one line. */
 .order-ticket-gift span {
   color: var(--pantry-ink-muted);
   overflow-wrap: anywhere;
@@ -96,7 +88,6 @@
   line-clamp: var(--ticket-gift-lines);
 }
 
-/* A Japanese card message breaks between phrases, as a heading does. */
 :root:lang(ja) .order-ticket-gift p {
   word-break: auto-phrase;
 }
@@ -110,8 +101,6 @@
   font-weight: 500;
 }
 
-/* A late ticket keeps the paper of the others. Its edge and the label "late"
-   take the theme's pastel warning colour: colour is never the only sign. */
 .order-ticket[data-late] {
   border-color: var(--pantry-state-warn-line);
 }
@@ -119,7 +108,6 @@
 .order-ticket[data-late] .order-ticket-head span {
   padding: 0.1em 0.6em;
   border-radius: var(--pantry-radius-pill);
-  /* oklab: a mix in oklch turns butter on a grey paper to blue. */
   background: color-mix(
     in oklab,
     var(--pantry-state-warn) 40%,
@@ -162,7 +150,6 @@
   font-weight: 500;
 }
 
-/* The photo of the line's product, between its count and its name. */
 .order-ticket-lines .product-thumb {
   align-self: center;
 }

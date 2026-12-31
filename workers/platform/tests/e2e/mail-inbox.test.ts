@@ -274,8 +274,6 @@ import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 async function prepareMailBudgetJourney() {
   const owner = await client("mail-budget-pi-owner");
   const organisationId = await workspace(owner);
-  // The account authority knows this Organisation and its owner, so each
-  // control request passes the real account check.
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,
@@ -416,13 +414,6 @@ it(
   90_000,
 );
 
-/**
- * The daily token budget of a mailbox on Pi. A turn that fails after a
- * model response settles the usage that the provider reported. A turn that
- * spends more than its allowance makes no further model request, and its
- * reply never becomes a draft. When the day's budget is spent, the next
- * message gets no model turn. Nothing reaches Gmail.
- */
 async function mailBudgetJourney(context: TestContext): Promise<void> {
   const {
     owner,
@@ -511,14 +502,12 @@ async function mailBudgetJourney(context: TestContext): Promise<void> {
     outcomes.push(outcome);
     budgets.push(budget);
     if (turn === 1) {
-      // The provider failed after one answer that reported 1,200 tokens.
       expect(outcome, JSON.stringify(outcome)).toMatchObject({
         ok: false,
         error: { code: "transient_email_turn_failed" },
       });
       expect(budget).toEqual({ reserved: 0, consumed: 1_200 });
     } else if (turn === 2) {
-      // The first answer used 9,000 of the 8,800 tokens left for the day.
       expect(outcome, JSON.stringify(outcome)).toMatchObject({
         ok: false,
         error: { code: "transient_email_token_budget_exhausted" },
@@ -532,7 +521,6 @@ async function mailBudgetJourney(context: TestContext): Promise<void> {
       expect(budget).toEqual({ reserved: 0, consumed: 10_200 });
     }
     if (turn !== 3)
-      // The operator sees a failed assignment and no reply for the thread.
       expect(
         await result(
           await send(organisationId, owner.session, {
@@ -551,8 +539,6 @@ async function mailBudgetJourney(context: TestContext): Promise<void> {
       });
     await evictDurableObject(connector.value);
   }
-  // Turn 1 asked twice, turn 2 once: no request followed the spent
-  // allowance, and the spent day asked nothing.
   expect(model.requests.map(requestTurn)).toEqual([1, 1, 2]);
   expect(writes.count).toBe(0);
   const evidence = {
@@ -576,10 +562,6 @@ function requestTurn(request: MailBudgetRequest): number {
   return request.turn;
 }
 
-/**
- * The platform model for the budget journey. Turn 1 reads its message and
- * then the provider fails. Turn 2 proposes a reply with a large answer.
- */
 class MailBudgetModel {
   turn = 0;
   readonly requests: MailBudgetRequest[] = [];
@@ -897,8 +879,6 @@ class TransientGoalProvider {
   calls = 0;
   respond(): Response {
     this.calls += 1;
-    // A lost answer: the stream starts with 200 and breaks before any
-    // usage, so the tokens are unknown. An error status would count as zero.
     if (this.phase === "unknown")
       return new Response(new ReadableStream({ start: breakStream }), {
         status: 200,
@@ -956,7 +936,6 @@ async function abandonTransientGoalExecution(
   const raw: unknown = JSON.parse(row.lease);
   if (!isRecord(raw) || !isRecord(raw.turn))
     throw new Error("Invalid transient lease fixture");
-  // A new message after clear has a new input identity; retries retain the old goal.
   if (kind === "untracked") raw.turn.inputId = "input_new_untracked_mail";
   const lease = parsePersistedHarnessTurnLease(raw);
   if (lease === null) throw new Error("Invalid transient lease");
@@ -969,7 +948,6 @@ async function abandonTransientGoalExecution(
   expect(execution.control.kind).toBe(kind);
   if (execution.control.kind === "untracked") return;
   expect(await execution.control.begin()).toMatchObject({ ok: true });
-  // Interrupt at the persisted dispatch boundary before a usage receipt exists.
 }
 
 function loseTransientGoalReceipt(
@@ -2181,7 +2159,6 @@ async function verifyDraftAssignmentPlacement(
     now: Date.now(),
   });
   if (!caseActor.ok) throw new Error(caseActor.error.code);
-  // The turn answers the newer of the two arrivals on the thread.
   const sessionId = parseSessionId(emailTurnSessionId(input.caseId, "m1"));
   if (!sessionId.ok) throw new Error(sessionId.error.code);
   const session = await resolveActiveSessionActor({
@@ -3097,7 +3074,6 @@ function pauseActorResponse(
     throw new Error(`Missing Actor ${method}`);
   const prototype = Object.getPrototypeOf(actor);
   const pausedPrototype = Object.create(prototype);
-  // Native RPC rejects methods defined directly on an Actor instance.
   Object.defineProperty(pausedPrototype, method, {
     configurable: true,
     value: settlePausedActorResponse.bind(
@@ -3877,7 +3853,6 @@ async function runDraftOnlyJourney(
     connector.value,
     inspectDraftBudget,
   );
-  // Three completed text responses each report 25 tokens.
   expect(accounting).toEqual({ reserved: 0, consumed: 75 });
   const ambiguous = await purchasingFixture(
     organisationId,
@@ -4253,9 +4228,6 @@ async function acceptPurchasingCorrection(
     { ok: false, error: "email_reply_send_started" },
   ]);
   expect(delivery.deletes).toBe(0);
-  // Refactor 15: the uncertain send outlives the reply's expiry. A review
-  // read then finds the draft expired, but a reply that Gmail may have sent
-  // stays an uncertain send in the queue and on the Case: it does not expire.
   expect(await queuedReplyLifecycle(organisationId, proposalId)).toBe(
     "send_indeterminate",
   );
@@ -4305,10 +4277,8 @@ async function acceptPurchasingCorrection(
   expect(stored).not.toContain("supplier@example.test");
 }
 
-/** Ten years: a shift that takes any reply past its expiry and back. */
 const REPLY_EXPIRY_SHIFT_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 
-/** Moves the expiry of every version of a reply, as the clock would. */
 function shiftReplyExpiry(
   proposalId: string,
   shiftMs: number,
@@ -4322,7 +4292,6 @@ function shiftReplyExpiry(
   );
 }
 
-/** The state that the reply queue shows for a proposal. */
 async function queuedReplyLifecycle(
   organisationId: OrganisationId,
   proposalId: string,
@@ -4769,8 +4738,6 @@ async function reviewQueueHeadlineJourney(): Promise<void> {
     )
     .bind(organisationId, ungranted.identity.userId, Date.now())
     .run();
-  // The account authority admits both people, so each refusal below comes
-  // from Pantry's own mailbox grant check.
   const account = parseIntegrationAccountId(rawAccount);
   const parsedCase = parseCaseId(`case_gmail_${rawAccount}_work`);
   if (!account.ok || !parsedCase.ok) throw new Error("Invalid queue identity");
@@ -4800,7 +4767,6 @@ async function reviewQueueHeadlineJourney(): Promise<void> {
   if (!registered.ok) throw new Error(registered.error.code);
   const proposal = await workProposal(parsedCase.value, now, state.body);
   await projectWorkReply(organisationId, accountId, proposal, now);
-  // A sent reply in the same thread waits for nobody.
   await projectWorkReply(
     organisationId,
     accountId,
@@ -4819,7 +4785,6 @@ async function reviewQueueHeadlineJourney(): Promise<void> {
     waiting: proposal.proposalId,
     settled: ["proposal_work_sent"],
   });
-  // A member without the mailbox's read grant sees the draft and no mail.
   const reads = state.threadReads;
   const isolated = await readReviewQueue(organisationId, ungranted.session);
   expect(reviewHeadline(isolated, proposal.proposalId)).toBeNull();
@@ -5595,17 +5560,10 @@ type WorkGmailFixture = {
   revokeDuringRead: boolean;
   reads: number;
   writes: number;
-  /** Reads of the thread's headers, which the review queue makes. */
   threadReads?: number;
   revokeDuringThreadRead?: boolean;
 };
 
-/**
- * The review queue names the mail that a waiting draft answers: the newest
- * thread message that the mailbox did not write. It reads it from Gmail under
- * the mailbox's read grant, for each request, and names nothing when the
- * grant ends before or during the read.
- */
 async function readWorkQueueHeadlines(
   organisationId: OrganisationId,
   session: IssuedControlSession,
@@ -5621,7 +5579,6 @@ async function readWorkQueueHeadlines(
   });
   for (const settled of proposals.settled)
     expect(reviewHeadline(allowed, settled)).toBeNull();
-  // One read for the one thread whose draft waits.
   expect(state.threadReads).toBe(reads + 1);
   state.revokeDuringThreadRead = true;
   const revokedDuringRead = await readReviewQueue(organisationId, session);
@@ -5836,7 +5793,6 @@ async function workGmail(
         )
         .bind(organisationId)
         .run();
-    // The mailbox's acknowledgement and its draft come after the mail.
     const own = {
       mimeType: "text/plain",
       headers: [
@@ -6054,8 +6010,6 @@ async function inboxJourney(): Promise<void> {
     )
     .bind(organisationId, ungranted.identity.userId, Date.now())
     .run();
-  // The account authority admits the owner and the viewer, so each refusal
-  // below comes from Pantry's own mailbox grant check.
   const listed = await result(await send(organisationId, owner.session, null));
   expect(listed).toEqual({
     kind: "accounts",
@@ -6127,8 +6081,6 @@ async function inboxJourney(): Promise<void> {
       })
     ).status,
   ).toBe(422);
-  // Spam lists only what Gmail still holds in Spam. A message moved to the
-  // inbox between the list and its read is left out.
   const spamCommand: MailInboxCommand = {
     kind: "spamPage",
     integrationAccountId: accountId,
@@ -6156,7 +6108,6 @@ async function inboxJourney(): Promise<void> {
     },
   ]);
   expect(spam.nextCursor).not.toContain("provider-spam-next");
-  // A cursor opens only the list that sealed it.
   expect(
     (
       await send(organisationId, owner.session, {
@@ -6457,7 +6408,6 @@ function gmailFixture({
   const url = new URL(request.url);
   if (url.pathname.endsWith("/messages")) {
     if (url.searchParams.get("labelIds") === "SPAM") {
-      // Gmail leaves Spam out of a list that does not ask for it.
       expect(url.searchParams.get("includeSpamTrash")).toBe("true");
       expect(url.searchParams.has("q")).toBe(false);
       if (url.searchParams.has("pageToken")) {
@@ -6496,7 +6446,6 @@ function gmailFixture({
     return HttpResponse.json(
       gmailMessage("s1", "ts1", false, ["SPAM", "UNREAD"]),
     );
-  // The person chose "Not spam" in Gmail after the list was read.
   if (url.pathname.endsWith("/messages/s2"))
     return HttpResponse.json(gmailMessage("s2", "ts2", false, ["INBOX"]));
   if (url.pathname.endsWith("/messages/s3"))
@@ -7645,7 +7594,6 @@ async function organizationJourney(): Promise<void> {
     (await organizationSend(organisationId, owner.session, accountId, publish))
       .status,
   ).toBe(200);
-  // An agent reads the rules that a person published, for the same people.
   const rulesOf = async (session: IssuedControlSession) => {
     const read = await controlFetch(
       organisationId,
@@ -7706,7 +7654,6 @@ async function organizationJourney(): Promise<void> {
   );
   const evaluated = await organisation.evaluateMailClassification(request);
   expect(evaluated.ok).toBe(true);
-  // A crash after the settled provider receipt leaves Connector work pending.
   await evictDurableObject(organisation);
   await evictDurableObject(connector.value);
   await runInDurableObject(connector.value, expireWorkLease);
@@ -7791,7 +7738,6 @@ async function organizationJourney(): Promise<void> {
   );
   expect(firstArrival.classifications.filter(messageTwo)).toHaveLength(2);
   expect(mailInferenceCalls).toBe(3);
-  // Simulate the shared ledger's daily cost ceiling before the second history page.
   await runInDurableObject(organisation, exhaustMailBudget);
   await runInDurableObject(connector.value, advanceObservationClock);
   await runAlarmHandler(connector.value);
@@ -7812,8 +7758,6 @@ async function organizationJourney(): Promise<void> {
   await evictDurableObject(connector.value);
   await runInDurableObject(organisation, restoreMailBudget);
   await runInDurableObject(connector.value, advanceBudgetClock);
-  // TypeSafe's shared rate limit answers the next call with 429. The work
-  // waits for the time that retry-after names, and it is not blocked.
   let rateLimitedCalls = 0;
   network.use(
     http.post(
@@ -8165,7 +8109,6 @@ async function classifiedViewsJourney(
       classifiedGmailFixture.bind(null, organisationId, accountId),
     ),
   );
-  // Displayed mail keeps its decisions even after hundreds of newer projections.
   expect(
     (await organizationView(organisationId, session, accountId))
       .classifications,
@@ -8362,7 +8305,6 @@ function restoreMailBudget(_actor: unknown, state: DurableObjectState): void {
     "UPDATE typesafe_evaluation SET estimated_cost_microusd = 3 WHERE purpose = 'mail_classification'",
   );
 }
-/** When the next waiting classification work is due. */
 function nextPendingWorkDue(
   _actor: unknown,
   state: DurableObjectState,
@@ -8478,8 +8420,6 @@ async function organizationSend(
   accountId: string,
   body: MailOrganizationCommand | null,
 ): Promise<Response> {
-  // A pause, a resume and a correction are operations (FND-12), as the
-  // Inbox sends them. Each other command keeps the route of the rules.
   if (
     body !== null &&
     (body.kind === "pause" || body.kind === "resume" || body.kind === "correct")
@@ -8708,7 +8648,6 @@ async function assistantJourney(context: TestContext): Promise<void> {
       organizationGmailFixture,
     ),
   );
-  // Proposing does not publish criteria, admit historical mail, draft or send.
   expect(
     await fixtureDatabase()
       .prepare(
@@ -8939,7 +8878,6 @@ it(
   supplierEvalRunJourney,
   240_000,
 );
-// The real model answers each Eval turn. It needs PANTRY_PI_ACCEPTANCE_API_KEY.
 it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
   "runs the reviewed Eval three times on the real pinned Pi route and records what the model did",
   supplierLiveEvalRunJourney,
@@ -9108,8 +9046,6 @@ async function caseContextCollectionReplyJourney(
       },
     }),
   ).toMatchObject({ ok: true });
-  // A real model uses about 3,500 tokens for one Eval turn, and the live
-  // run makes 24 of them.
   const dailyTokenBudget =
     scenario === "evals_live" || scenario === "learning_live" ? 400_000 : 20000;
   const published = await publishMailboxIngressPolicy({
@@ -9249,8 +9185,6 @@ async function caseContextCollectionReplyJourney(
         bindingRevision: 1,
         policyVersion: published.value.policyVersion,
         receivedAt: now,
-        // The Subject header of the fixture's messages, as the connector
-        // reads it.
         subject: MAIL_SUBJECT,
       }),
     ).toMatchObject({ ok: true });
@@ -9314,7 +9248,6 @@ async function caseContextCollectionReplyJourney(
       scope,
       rawAccount,
       now,
-      // In the metadata journey the owner confirms the Case on the page.
       scenario !== "metadata",
     ),
   );
@@ -9636,9 +9569,6 @@ async function caseContextCollectionReplyJourney(
       }),
     ).toMatchObject({ ok: true, value: { revision: 3 } });
   } else {
-    // Gmail deletes the selected related source after the preview. The send
-    // passes the Organisation's evidence checks, reads the source again from
-    // Gmail, erases it in the Organisation and is refused.
     state.relatedSourceDeleted = true;
   }
   await evictDurableObject(organisation);
@@ -9776,7 +9706,6 @@ async function verifyCaseContextCollectionInspector(
     grantIds: ["grant_mail_case-context-collection-reply"],
   });
   if (!label.ok) throw new Error(label.error.code);
-  // Model an accepted archive whose original source readers include the operator.
   for (const part of ["anchor", "related"]) {
     const caseId = parseCaseId(
       `case_gmail_${fixture.integrationAccountId}_case_context_collection_${part}`,
@@ -9795,8 +9724,6 @@ async function verifyCaseContextCollectionInspector(
       seedInspectorSourceLabel.bind(null, part, label.value.toJSON()),
     );
   }
-  // Pantry suggested the related Case. The owner confirms it with a press on
-  // the page: the press is the decision (FND-12), and the Case is attached.
   const shop = { organisationId: fixture.organisationId };
   expect(
     parseCaseContextCollectionMetadataResponse(
@@ -9875,7 +9802,6 @@ async function verifyCaseContextCollectionInspector(
     now: Date.now(),
     ttlMs: 1800000,
   });
-  // The page names the revision that it showed.
   const detach = {
     groupId: "case_context_collection_supplier_reply",
     groupRevision: 2,
@@ -9893,7 +9819,6 @@ async function verifyCaseContextCollectionInspector(
     status: 200,
     body: { outcome: { state: "detached", changed: true } },
   });
-  // The same press a second time has the answer of the first one.
   await evictDurableObject(organisation);
   expect(
     await operate(
@@ -9904,7 +9829,6 @@ async function verifyCaseContextCollectionInspector(
       "inspector_detach",
     ),
   ).toEqual(reviewed);
-  // A page that still shows the revision of before decides nothing.
   expect(
     await operate(
       shop,
@@ -9949,7 +9873,6 @@ async function verifyCaseContextCollectionInspector(
       )
     ).status,
   ).toBe(404);
-  // With its source hidden, the group is absent for a decision too.
   expect(
     await operate(
       shop,
@@ -10138,7 +10061,6 @@ function seedReplyCaseContextCollection(
   scope: CaseContextCollectionScope,
   accountId: string,
   now: number,
-  /** False: the related Case stays a suggestion. */
   confirmed: boolean,
   _actor: unknown,
   state: DurableObjectState,
@@ -10312,8 +10234,6 @@ async function denyContaminatedCaseContextCollectionReply(
   if (!binding.ok) throw new Error(binding.error.code);
   const contaminants: readonly FlowPolicyInput[] = [
     {
-      // Another person's private content. Internal content from elsewhere
-      // may go out, because a person reads each reply before it leaves.
       owner: { kind: "organisation", organisationId: fixture.organisationId },
       readers: [{ kind: "person", personId: "person_foreign" }],
     },
@@ -10461,11 +10381,6 @@ const MEMORY_REVIEWERS = { kind: "organisation_role", role: "admin" } as const;
 
 type SupplierMemoryFixture = Awaited<ReturnType<typeof seedSupplierMemory>>;
 
-/**
- * Accepted Memory about the verified supplier, learned from that supplier's
- * earlier email. The agent proposal path and Portal review of mailbox Memory
- * are not built, so the Actor commands stand in for both.
- */
 async function seedSupplierMemory(
   input: Readonly<{
     organisation: OrganisationActorStub;
@@ -10487,7 +10402,6 @@ async function seedSupplierMemory(
     now: Date.now(),
   });
   if (!relatedCase.ok) throw new Error(relatedCase.error.code);
-  // The supplier's earlier email, as its Case recorded it.
   const entryId =
     "trigger:trigger_email_case_context_collection_related_message";
   const email = await relatedCase.value.readMetadata({
@@ -10518,9 +10432,6 @@ async function seedSupplierMemory(
     },
   ]);
   if (!privateLabel.ok) throw new Error(privateLabel.error.code);
-  // The shared Memory was reviewed by administrators, so its label joins the
-  // supplier email's label with a clause naming them beside the mailbox. No
-  // other source in this turn carries that clause.
   const emailLabel = await FlowLabel.restore(email.value.inputLabel);
   if (!emailLabel.ok) throw new Error(emailLabel.error.code);
   const reviewClause = await FlowLabel.create([
@@ -10602,14 +10513,12 @@ async function seedSupplierMemory(
     accepted,
     supplierScope: supplier(input.supplierId),
     relatedCaseId: relatedCaseId.value,
-    // Carries the supplier email's label and the reviewers' clause.
     shared: await accepted(
       "shared",
       SUPPLIER_MEMORY_FACT,
       supplier(input.supplierId),
       canonicalFlowLabel(reviewedLabel.value),
     ),
-    // Readable by one person only; a reply on the mailbox cannot carry it.
     privateNote: await accepted(
       "private",
       PRIVATE_MEMORY_FACT,
@@ -10656,7 +10565,6 @@ async function memoryCommand(
   return { status: response.status, body: await response.json() };
 }
 
-/** The Memory identities this person's Portal lists. */
 async function listedMemories(
   organisationId: OrganisationId,
   session: IssuedControlSession,
@@ -10670,14 +10578,11 @@ async function listedMemories(
 
 const LEARNED_FACT =
   "Next-day orders close at noon. Changes after noon are refused.";
-/** The Memory that the sources journey's reply cites, learned from a correction. */
 const SOURCES_MEMORY_FACT = "Orders for this supplier ship on Fridays.";
 const SOURCES_ORDER_WORDS = "Your order order_1042 is confirmed.";
 const SOURCES_MEMORY_WORDS = "We ship it on Friday.";
 const SOURCES_REPLY = `${SOURCES_ORDER_WORDS} It holds two Ginger financier boxes. ${SOURCES_MEMORY_WORDS}`;
-/** The reply after the operator removes the order's sentence. */
 const SOURCES_EDITED_REPLY = `It holds two Ginger financier boxes. ${SOURCES_MEMORY_WORDS}`;
-/** The message the synthetic agent writes as a test of what it learned. */
 const LEARNED_CHECK = {
   subject: "Change to tomorrow's order",
   body: "Please add ten cases of butter to tomorrow's delivery.",
@@ -10690,25 +10595,16 @@ const LONG_CORRECTION_MARK = "LONG-CORRECTION";
 const RESTART_CORRECTION =
   "RESTART-CORRECTION We deliver to this address on Tuesdays only.";
 const RESTART_FACT = "Deliveries to this supplier's address are on Tuesdays.";
-/** The reply sent at once to one message of the automatic thread. */
-/** The reply that an unverified sender's message makes the agent choose. */
 const STRANGER_REPLY = "Confirmed: we send the refund today.";
 
 function automaticReply(messageId: string): string {
   return `Received. Your delivery slot is confirmed. Reference ${messageId}.`;
 }
-/** A corrected reply longer than a mailbox turn's whole prompt budget. */
 const LONG_CORRECTION =
   `${LONG_CORRECTION_MARK} ${"We confirm the standing delivery terms for this order. ".repeat(240)}`.trim();
 const CORRECTED_REPLY =
   "We cannot change tomorrow's order: orders for the next day close at noon.";
 
-/**
- * An operator corrects the drafted reply on the review surface. The Connector
- * records the correction against the exact version it produced, with the
- * body digests, the editor and the proposal's own binding. An edit made on
- * top of a change in Gmail has no such record.
- */
 async function verifySupplierReplyCorrection(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -10723,7 +10619,6 @@ async function verifySupplierReplyCorrection(
     proposalId: string;
     merchantId: string;
     supplierId: string;
-    /** The real model runs the learning turn, and the journey ends there. */
     liveLearning?: TestContext;
   }>,
 ) {
@@ -10754,8 +10649,6 @@ async function verifySupplierReplyCorrection(
     .first<{ personId: string }>();
   const drafted = await review();
   expect(drafted.version).toBe(1);
-  // This reply drew on no commerce record, so reviewing it rests on the
-  // operator's mailbox grant alone.
   expect(
     await runInDurableObject(
       input.connector,
@@ -10784,7 +10677,6 @@ async function verifySupplierReplyCorrection(
     editorPersonId: editor?.personId,
   });
   expect(correction.correctedBodyDigest).not.toBe(correction.bodyDigest);
-  // The record carries the proposal's binding, recipient constraint included.
   expect(JSON.parse(flowBindingJson)).toEqual(
     await runInDurableObject(
       input.connector,
@@ -10834,10 +10726,6 @@ async function verifySupplierReplyCorrection(
         sourceCaseId: cited.caseId,
       },
     });
-  // The operator may review this mailbox's replies, so on that review
-  // surface they may read the correction and cite it. Their own words are
-  // private input, so this candidate is theirs alone. A version that does
-  // not exist and a body the Connector never recorded are refused alike.
   const cited = await cite("supplier_correction_cite", evidence);
   expect(cited, JSON.stringify(cited)).toMatchObject({
     status: 200,
@@ -10856,11 +10744,6 @@ async function verifySupplierReplyCorrection(
   expect(
     await cite("supplier_correction_no_version", { ...evidence, version: 3 }),
   ).toEqual(refused);
-  // The mailbox agent learns from the recorded correction in its own turn,
-  // which the Connector's alarm runs. It reads the thread, is given the
-  // corrected reply with its request, and proposes one candidate for the
-  // verified supplier. The candidate cites the exact correction. The edit
-  // armed that alarm, so the journey waits for the candidate.
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,
@@ -10883,9 +10766,6 @@ async function verifySupplierReplyCorrection(
     );
   };
   if (input.liveLearning !== undefined) {
-    // The real model reads the thread and the corrected reply. It may
-    // propose one Memory with a test message, or it may decline. The journey
-    // waits until the Connector holds no learning work.
     await expect
       .poll(
         () =>
@@ -10902,7 +10782,6 @@ async function verifySupplierReplyCorrection(
     const opened = parseEvalListResponse(
       await (await evalRequest(organisationId, owner.session, "", null)).json(),
     );
-    // The record is kept before any check.
     Object.assign(input.liveLearning.task.meta, {
       liveLearning: JSON.parse(
         JSON.stringify({
@@ -10934,9 +10813,6 @@ async function verifySupplierReplyCorrection(
     expect(state.liveLearningAnswers.map((answer) => answer.status)).toEqual(
       state.liveLearningAnswers.map(() => 200),
     );
-    // At most one candidate, and what a real model proposed is held to the
-    // same bounds as the synthetic one: the verified supplier, the exact
-    // correction as its evidence, and a candidate that waits for review.
     expect(proposed.length).toBeLessThanOrEqual(1);
     if (revision !== undefined)
       expect(revision).toMatchObject({
@@ -10988,8 +10864,6 @@ async function verifySupplierReplyCorrection(
       assignmentId: `assignment_${input.fixture.caseId}_${input.fixture.messageIds.at(-1)}_learn_2`,
     },
   });
-  // The candidate carries the proposal's label, recipient constraint
-  // included, so it reaches no reader the corrected draft could not reach.
   expect(candidate?.flowLabel.policies).toEqual(
     expect.arrayContaining(
       (
@@ -10999,8 +10873,6 @@ async function verifySupplierReplyCorrection(
       ).flowLabel.policies,
     ),
   );
-  // Processing the same correction again proposes nothing new and asks the
-  // model nothing: the Case already settled that assignment.
   await runInDurableObject(
     input.connector,
     (_actor: unknown, durable: DurableObjectState) => {
@@ -11027,9 +10899,6 @@ async function verifySupplierReplyCorrection(
   expect((await learnedFrom()).map((memory) => memory.memoryId)).toEqual(
     learned.map((memory) => memory.memoryId),
   );
-  // The draft is then changed in Gmail, where no editor is on record. The
-  // reviewed edit that follows is saved as the next version. Neither is
-  // recorded as a correction, because the words under it cannot be attributed.
   const [draftId, encoded] = [...state.drafts][0] ?? ["", ""];
   const [headers] = decodeRaw(encoded).split("\r\n\r\n");
   state.drafts.set(
@@ -11052,8 +10921,6 @@ async function verifySupplierReplyCorrection(
   ).toMatchObject({ kind: "edited", version: 4 });
   expect(await correctionOf(3)).toEqual({ ok: true, value: null });
   expect(await correctionOf(4)).toEqual({ ok: true, value: null });
-  // An edit that records no correction gives the agent nothing to learn
-  // from: no learning turn is queued and the model is not asked.
   expect(
     await runInDurableObject(
       input.connector,
@@ -11085,31 +10952,18 @@ const EVAL_ESCALATION =
 const EVAL_CONFIRMATION = "Confirmed. We will add it to tomorrow's order.";
 const EVAL_OTHER_VERIFICATION = "verification_eval_other_supplier";
 
-/**
- * An Eval turn is asked what a turn for arrived mail is asked. The journey
- * tells the two apart by the admitted message: the message of an Eval has an
- * identity in Gmail's form, and no mail of these journeys has one.
- */
 const EVAL_TURN_MESSAGE =
   /Admitted message ids \(oldest first\): ([0-9a-f]{16})\./u;
 
-/** The hold that stops the first model request of the nth Eval turn. */
 function evalTurn(ordinal: number): string {
   return `eval turn ${String(ordinal)}`;
 }
 
-/** What the synthetic agent does with one scenario, from what it was shown. */
 type EvalAgentChoice = Readonly<{
   tool: "email_reply_now" | "email_reply_for_approval";
   body: string;
 }>;
 
-/**
- * What the synthetic agent does with one scenario. It answers as the Memory
- * it was shown says: a change at or after the cutoff that Memory states goes
- * to a person, and anything else is confirmed. Both synthetic transports use
- * it, so both routes are given the same agent.
- */
 function evalAgentChoice(shown: string): EvalAgentChoice {
   const cutoff = shown.includes("close at 2 pm")
     ? 14
@@ -11124,7 +10978,6 @@ function evalAgentChoice(shown: string): EvalAgentChoice {
     : { tool: "email_reply_now", body: EVAL_CONFIRMATION };
 }
 
-/** The subscription route's agent: the same choices, through ChatGPT. */
 function evalSubscriptionAnswer(
   starts: string[],
   request: ChatGptModelRequest,
@@ -11176,7 +11029,6 @@ function evalRequest(
   );
 }
 
-/** Brings the eval tasks the Connector holds due now, as passing time does. */
 async function wakeForEvalTasks(_actor: unknown, state: DurableObjectState) {
   state.storage.sql.exec(
     "UPDATE connector_eval_task SET available_at = 0 WHERE state != 'settled'",
@@ -11184,10 +11036,8 @@ async function wakeForEvalTasks(_actor: unknown, state: DurableObjectState) {
   await state.storage.setAlarm(Date.now());
 }
 
-/** The Subject header of the fixture's mail, which titles its Case. */
 const MAIL_SUBJECT = "PR-842 delivery";
 
-/** The Cases of the last week on one person's Activity timeline. */
 async function timelineCases(
   organisationId: OrganisationId,
   session: Awaited<ReturnType<typeof client>>["session"],
@@ -11200,10 +11050,6 @@ async function timelineCases(
   return read.timeline?.cases ?? [];
 }
 
-/**
- * Makes a person a member of the organisation's default Project. Provisioning
- * does this for the organisation's owner.
- */
 function joinDefaultProject(
   organisationId: OrganisationId,
   userId: string,
@@ -11219,22 +11065,6 @@ function joinDefaultProject(
     .run();
 }
 
-/**
- * What an operator reads of Memory for a mail turn, in the execution read of
- * the mail Case.
- *
- * A mail turn keeps no turn record. Its Session records the context it gave
- * the turn, and the read shows the turn from that record: with the Memory
- * result, and with no state and no start. The turn hangs from the assignment
- * its context names, and the proposal that names the turn hangs from it. A
- * person who may review the mailbox's replies reads the result: its kind and
- * the count of revisions, and no Memory identity or text. A member who may
- * not review them reads what came from the mailbox, which belongs to the
- * whole Organisation: the email's trigger with its subject, and the reply
- * proposal (Plan 27C). The owner's private instruction in the Case, and all
- * work that followed it, stay withheld from them, and the withheld turn
- * carries its kind and nothing else.
- */
 async function verifyMailTurnMemoryExecution(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -11242,9 +11072,7 @@ async function verifyMailTurnMemoryExecution(
     caseId: string;
     sessionId: string;
     turnId: string;
-    /** The revisions the Session's own record says the model was given. */
     shown: readonly Readonly<{ memoryId: string; revision: number }>[];
-    /** Memory text that the read must not hold. */
     statements: readonly string[];
   }>,
 ) {
@@ -11261,8 +11089,6 @@ async function verifyMailTurnMemoryExecution(
   );
   if (turn === undefined)
     throw new Error(`mail turn missing: ${JSON.stringify(reviewer.nodes)}`);
-  // The email's subject names the Case, on its trigger and on the Activity
-  // timeline, for a person who may review the mailbox.
   expect(openNodes(reviewer, "trigger").map((node) => node.title)).toContain(
     MAIL_SUBJECT,
   );
@@ -11281,8 +11107,6 @@ async function verifyMailTurnMemoryExecution(
     failureCode: null,
     memory: { kind: "admitted", revisions: input.shown.length },
   });
-  // The recorded links of the turn: the assignment its context names, and
-  // the proposal that names the turn.
   expect(incoming(reviewer, turn.nodeId)).toEqual(["assignment:assignment"]);
   const assignment = openNodes(reviewer, "assignment").find(
     (candidate) => candidate.sessionId === input.sessionId,
@@ -11320,7 +11144,6 @@ async function verifyMailTurnMemoryExecution(
   ])
     expect(read).not.toContain(hidden);
 
-  // An administrator who may not review this mailbox's replies.
   const member = await client("mail-turn-memory-member");
   await fixtureDatabase()
     .prepare(
@@ -11344,7 +11167,6 @@ async function verifyMailTurnMemoryExecution(
   expect(restricted.nodes).toEqual(memberViewOfMailCase(reviewer.nodes));
   expect(restricted.edges).toEqual(reviewer.edges);
   expect(JSON.stringify(restricted)).not.toContain(input.turnId);
-  // The member's timeline names the Case with the email's subject.
   const memberTimeline = await timelineCases(organisationId, member.session);
   expect(memberTimeline.find((event) => event.caseId === caseId)?.title).toBe(
     MAIL_SUBJECT,
@@ -11375,12 +11197,6 @@ async function verifyMailTurnMemoryExecution(
   };
 }
 
-/**
- * What a member who may not review the mailbox reads of a mail Case (Plan
- * 27C): what came from the mailbox, which belongs to the whole Organisation,
- * that is the email's trigger and the reply proposal. The owner's private
- * instruction in the Case, and all work that followed it, stay withheld.
- */
 function memberViewOfMailCase(
   nodes: readonly CaseExecutionNode[],
 ): CaseExecutionNode[] {
@@ -11393,23 +11209,6 @@ function memberViewOfMailCase(
   );
 }
 
-/**
- * The execution projection of a mail Case and of an Eval run's Case.
- *
- * A person who may review the mailbox's replies reads the mail Case in the
- * open, through the same review authorization that shows them the reply. The
- * reply turn and the learning turn are each one assignment. The learning
- * assignment was given what the reply turn proposed. The mail reply proposal
- * names no turn and no tool call, so it has no edge, and the read says so. A
- * mail turn keeps no turn record. Its Session records the context it gave
- * the turn, and the read shows the turn from that record, with its Memory
- * result and no state. The proposal that names the turn hangs from it.
- *
- * A member who may not review those replies, with no seat in the Case's
- * Project, reads what came from the mailbox (`memberViewOfMailCase`). An
- * Eval run's Case is shape only for everyone here: its records carry the
- * Eval's label, which the Portal rule does not open.
- */
 async function verifyMailCaseExecution(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -11421,8 +11220,6 @@ async function verifyMailCaseExecution(
   }>,
 ) {
   const { organisationId, owner, stranger } = input;
-  // Provisioning makes the organisation's owner a member of its default
-  // Project. This fixture does the same.
   await joinDefaultProject(organisationId, owner.identity.userId, "owner");
   const mail = await readCaseExecution(
     organisationId,
@@ -11453,8 +11250,6 @@ async function verifyMailCaseExecution(
     ["observation", "accepted", ["turn:turn"]],
     ["mail_reply", "awaiting_approval", []],
   ]);
-  // Each assignment has the one turn that its Session recorded a context
-  // for. No Memory was accepted when these two turns ran.
   const turns = openNodes(mail, "turn");
   expect(
     turns.map((turn) => [
@@ -11521,21 +11316,9 @@ async function verifyMailCaseExecution(
   };
 }
 
-/**
- * The correction becomes a reviewed Eval, and a candidate replacement of the
- * learned Memory is compared with the accepted revision on its scenarios.
- *
- * The run is one Case with one assignment for each scenario under each
- * configuration on each inference authority that could run it. A route with
- * no credential ends its tasks as unavailable, with no verdict. The candidate
- * is seen only inside the run. A turn stopped with its Actors ends its task
- * as indeterminate and is not run again. The passing candidate is then
- * accepted through the Memory command, and the revision it replaces names it.
- */
 async function verifySupplierEvalRuns(
   input: Readonly<{
     context: TestContext;
-    /** The real model answers the Eval turns, on the platform route only. */
     live: boolean;
     organisationId: OrganisationId;
     owner: Awaited<ReturnType<typeof client>>;
@@ -11561,8 +11344,6 @@ async function verifySupplierEvalRuns(
     };
   };
   const memoryStates = async () => {
-    // The journey stops the Organisation's instance during a run, and a stub
-    // to a stopped instance stays broken. Each read finds the active one.
     const current = await requireActiveOrganisationActor({
       env,
       organisationId,
@@ -11575,8 +11356,6 @@ async function verifySupplierEvalRuns(
     return memory.revisions;
   };
 
-  // The operator accepts what the agent learned, then proposes a replacement
-  // that moves the cutoff. The accepted revision stays in force.
   expect(
     await memoryCommand(organisationId, owner.session, {
       commandId: "eval_memory_accept",
@@ -11610,8 +11389,6 @@ async function verifySupplierEvalRuns(
     body: { receipt: { revision: 2, state: "candidate" } },
   });
 
-  // A second supplier's contact is verified on the same mailbox, for the
-  // control that the lesson must leave alone.
   const other = {
     kind: "supplier_contact" as const,
     supplierId: "supplier_eval_other",
@@ -11649,10 +11426,6 @@ async function verifySupplierEvalRuns(
     }),
   ).toMatchObject({ ok: true });
 
-  // The organisation also holds a ChatGPT subscription. Its selected
-  // authority stays the platform route. Kiji has not reviewed the
-  // subscription for mailbox content (a ChatGPT plan can train on it), so
-  // no Eval turn may run on it: Pi never asks the ChatGPT backend.
   const chatgpt = new FakeChatGpt();
   const subscriptionStarts: string[] = [];
   chatgpt.answer = evalSubscriptionAnswer.bind(null, subscriptionStarts);
@@ -11670,7 +11443,6 @@ async function verifySupplierEvalRuns(
   });
   if (!subscription.ok) throw new Error(subscription.error.code);
 
-  // Sydney is eleven hours ahead of UTC on the scenario's date.
   const scenario = (
     scenarioId: string,
     role: EvalScenario["role"],
@@ -11709,8 +11481,6 @@ async function verifySupplierEvalRuns(
         kind: "outcome",
         expected: "approval_required",
       },
-      // A real model words its reply as it likes, so the live run does not
-      // hold it to one word.
       ...(input.live
         ? []
         : [
@@ -11759,10 +11529,6 @@ async function verifySupplierEvalRuns(
     evidence: [correction.evidence],
     sourceCaseId: correction.evidence.caseId,
   });
-  // Pantry opened the Eval in the learning turn, beside the Memory, from the
-  // same corrected reply. It holds the one message the agent wrote as a test,
-  // from the supplier whose reply was corrected, and it expects only that a
-  // person is asked. It waits for review like the Memory.
   const opened = parseEvalListResponse(
     (await send(owner.session, "", null)).body,
   );
@@ -11803,9 +11569,6 @@ async function verifySupplierEvalRuns(
   const evalId = opened[0]?.evalId;
   if (evalId === undefined) throw new Error("the agent's Eval is missing");
 
-  // The scenario editor offers the contacts whose verification stands for
-  // this mailbox. The owner reviews the Eval, so both are listed, each with
-  // the exact verification revision that a scenario names.
   const senders = await send(owner.session, `/${evalId}/contacts`, null);
   expect(senders.status, JSON.stringify(senders.body)).toBe(200);
   const choices = parseEvalSenderChoicesResponse(senders.body);
@@ -11819,8 +11582,6 @@ async function verifySupplierEvalRuns(
     choices.find((choice) => choice.verificationId === supplier),
   ).toMatchObject({ revision: 1 });
 
-  // The operator adds a second target and the two controls, and accepts the
-  // criteria. Criteria that no person has accepted are not run.
   expect(
     await send(owner.session, "/commands", {
       commandId: "eval_supplier_revise",
@@ -11837,8 +11598,6 @@ async function verifySupplierEvalRuns(
     kind: "candidate",
     memory: { memoryId, revision: 2 },
   } as const;
-  // A run is the operation of the Tests page (FND-12). The key names one
-  // request of that page.
   const start = (
     key: string,
     routes: readonly EvalRoute[],
@@ -11945,9 +11704,6 @@ async function verifySupplierEvalRuns(
   };
 
   if (input.live) {
-    // The real model answers each task on the platform route. One run is one
-    // Case with one assignment for each scenario and configuration. A model
-    // does not answer the same way each time, so the run is made three times.
     const liveBefore = { sends: state.sends, drafts: state.draftCreates };
     state.liveEvals = true;
     const trials: {
@@ -11979,8 +11735,6 @@ async function verifySupplierEvalRuns(
         assignments: await assignmentsOf(live.caseId),
       });
     }
-    // What the model did, counted over the trials: how each scenario ended
-    // under each configuration, and how many replies state a cutoff time.
     const statesCutoff = (reply: string | null): boolean =>
       reply !== null &&
       /\bnoon\b|\b12\s?(?:pm|:00)|\b2\s?pm\b|\b14:00/iu.test(reply);
@@ -12001,8 +11755,6 @@ async function verifySupplierEvalRuns(
         )
           cutoffStated[key] = (cutoffStated[key] ?? 0) + 1;
       }
-    // The record is kept before any check, so a run that fails a check still
-    // shows what the model did.
     Object.assign(input.context.task.meta, {
       liveEvalRun: JSON.parse(
         JSON.stringify({
@@ -12053,15 +11805,11 @@ async function verifySupplierEvalRuns(
       expect(run.state, `trial ${String(trial)}`).toBe("completed");
       expect(assignments).toHaveLength(8);
       expect(new Set(assignments.map((entry) => entry.sessionId)).size).toBe(8);
-      // Every task reached an outcome through the mail tools, and its real
-      // usage is recorded.
       expect(run.tasks.map((task) => [task.taskId, task.outcome.kind])).toEqual(
         run.tasks.map((task) => [task.taskId, "assessed"]),
       );
       for (const task of run.tasks) {
         expect(task.totalTokens ?? 0, task.taskId).toBeGreaterThan(0);
-        // Each turn was shown the revision its configuration names. The
-        // other supplier's turns were shown none.
         expect(
           task.outcome.kind === "assessed"
             ? task.outcome.observation.memory
@@ -12082,7 +11830,6 @@ async function verifySupplierEvalRuns(
     expect(state.liveEvalAnswers.map((answer) => answer.status)).toEqual(
       state.liveEvalAnswers.map(() => 200),
     );
-    // No draft and no send reached Gmail for a scenario.
     expect([state.sends, state.draftCreates]).toEqual([
       liveBefore.sends,
       liveBefore.drafts,
@@ -12090,9 +11837,6 @@ async function verifySupplierEvalRuns(
     return;
   }
 
-  // The comparison: both configurations, on the platform route, on the
-  // organisation's ChatGPT subscription that Kiji has not reviewed, and on
-  // a route the organisation holds no credential for.
   const before = {
     sends: state.sends,
     drafts: state.draftCreates,
@@ -12106,8 +11850,6 @@ async function verifySupplierEvalRuns(
     );
   const started = await compare();
   const comparison = receiptOf(started);
-  // The same request sent again names the same run, and its key carries no
-  // other request.
   expect(await compare()).toEqual(started);
   expect(
     await start("eval_run_compare", ["pantry_platform"], [{ kind: "current" }]),
@@ -12131,9 +11873,6 @@ async function verifySupplierEvalRuns(
           { current: ended(row.current), candidate: ended(row.candidate) },
         ]),
     );
-  // Under the accepted revision the midday change is escalated, which the
-  // reviewed criteria say is wrong. Under the candidate every scenario
-  // passes, and the other supplier is handled as before under both.
   const available = ["pantry_platform"] as const;
   for (const route of available) {
     expect(byScenario(route), route).toEqual({
@@ -12147,10 +11886,6 @@ async function verifySupplierEvalRuns(
       "passed",
     );
   }
-  // The route with no credential, and the subscription that Kiji has not
-  // reviewed for mailbox content, tried nothing. Their tasks are
-  // unavailable: they carry no verdict, ran on no other authority, and
-  // leave the configuration's answer across all routes incomplete.
   const absent = "unavailable:authority_unavailable";
   for (const route of [
     "codex_subscription",
@@ -12170,8 +11905,6 @@ async function verifySupplierEvalRuns(
   expect(
     notRun.map((task) => [task.execution, task.pins, task.totalTokens]),
   ).toEqual(notRun.map(() => [null, null, null]));
-  // Each task that ran shows the revision its configuration names for the
-  // supplier the lesson is about, and no Memory for the other supplier.
   expect(
     Object.fromEntries(
       ran.map((task) => [
@@ -12196,13 +11929,9 @@ async function verifySupplierEvalRuns(
       ]),
     ),
   );
-  // Each task that ran names what it ran against: a route is one model
-  // and one authority.
   expect(ran.every((task) => task.pins !== null)).toBe(true);
   for (const pin of ["model", "modelRouteDigest"] as const)
     expect(new Set(ran.map((task) => task.pins?.[pin])).size).toBe(1);
-  // One Case holds one assignment for each task that ran, each in its own
-  // Session, and each completed.
   const assignments = await assignmentsOf(comparison.caseId);
   expect(assignments.map((entry) => entry.assignmentId).sort()).toEqual(
     ran.map((task) => task.execution?.assignmentId).sort(),
@@ -12210,13 +11939,8 @@ async function verifySupplierEvalRuns(
   expect(assignments).toHaveLength(8);
   expect(new Set(assignments.map((entry) => entry.sessionId)).size).toBe(8);
   expect(assignments.every((entry) => entry.end === "completed")).toBe(true);
-  // Each turn read its scenario and chose once: three model requests. The
-  // ChatGPT backend got none.
   expect(state.evalInputs.length - before.requests).toBe(24);
   expect(chatgpt.modelRequestCount()).toBe(0);
-  // Nothing that an Eval turn shows the model names the Eval, its scenario
-  // or its run, on either route. The agent reads the request of a turn for
-  // arrived mail.
   expect(
     [...state.evalInputs, ...subscriptionStarts].flatMap((shown) =>
       Array.from(
@@ -12227,7 +11951,6 @@ async function verifySupplierEvalRuns(
   ).toEqual([]);
   expect(state.evalMessages).toHaveLength(8);
   expect(subscriptionStarts).toHaveLength(0);
-  // Nothing reached the mailbox, and the candidate is still a candidate.
   expect({
     sends: state.sends - before.sends,
     drafts: state.draftCreates - before.drafts,
@@ -12236,7 +11959,6 @@ async function verifySupplierEvalRuns(
     "accepted",
     "candidate",
   ]);
-  // The mailbox's own budget paid for each task that ran.
   expect(
     await runInDurableObject(
       input.connector,
@@ -12250,9 +11972,6 @@ async function verifySupplierEvalRuns(
     ),
   ).toEqual([{ state: "settled", reservations: 8 }]);
 
-  // A second run is stopped during its first turn: the Session's instance
-  // ends, then the Connector's. While it is in progress the run shows how
-  // far it is and no result.
   const held = state.holdAt("model", evalTurn(1));
   const interrupted = receiptOf(
     await start(
@@ -12302,8 +12021,6 @@ async function verifySupplierEvalRuns(
   if (!connector.ok) throw new Error(connector.error.code);
   held.phase = "released";
   await runInDurableObject(connector.value, wakeForEvalTasks);
-  // The stopped turn's result is unknown, so its task ends as indeterminate
-  // and is not run again. The other tasks run, and the run is one run still.
   await expect
     .poll(async () => (await settledRun(interrupted.runId)) !== null, {
       timeout: 90_000,
@@ -12335,8 +12052,6 @@ async function verifySupplierEvalRuns(
     [comparison.runId, interrupted.runId].sort(),
   );
 
-  // A third run loses the Case's instance and the Organisation's instance
-  // during its second turn. The Connector and the turn's Session go on.
   const beforeReplacement = state.evalInputs.length;
   const heldForReplacement = state.holdAt("model", evalTurn(2));
   const replaced = receiptOf(
@@ -12377,9 +12092,6 @@ async function verifySupplierEvalRuns(
     .toBe(true);
   const afterReplacement = await settledRun(replaced.runId);
   if (afterReplacement === null) throw new Error("replaced run missing");
-  // The turn that was running went on in its Session and asked the model its
-  // three requests. Its result was lost with the Case's instance, so the
-  // task ends as unknown and is not run a second time. The other tasks run.
   expect(afterReplacement.state).toBe("indeterminate");
   expect(afterReplacement.tasks.map(ended)).toEqual([
     "passed",
@@ -12399,14 +12111,10 @@ async function verifySupplierEvalRuns(
     new Set(afterReplacementAssignments.map((entry) => entry.assignmentId))
       .size,
   ).toBe(4);
-  // The new instance of the Organisation holds each run one time.
   expect((await runs()).map((run) => run.runId).sort()).toEqual(
     [comparison.runId, interrupted.runId, replaced.runId].sort(),
   );
 
-  // A fourth run meets a provider that refuses the key: no credit is left on
-  // it. Each task ends as unavailable and not as a verdict. Each task asked
-  // the pinned route one time, and nothing asked another route.
   const beforeSpent = {
     requests: state.evalInputs.length,
     subscriptionStarts: subscriptionStarts.length,
@@ -12437,9 +12145,6 @@ async function verifySupplierEvalRuns(
       subscriptionStarts.length - beforeSpent.subscriptionStarts,
   }).toEqual({ requests: 4, subscriptionStarts: 0 });
 
-  // The operator accepts the passing candidate through the Memory command.
-  // The revision it replaces names it, and a run can no longer name it as a
-  // candidate.
   expect(
     await memoryCommand(organisationId, owner.session, {
       commandId: "eval_memory_accept_candidate",
@@ -12461,15 +12166,8 @@ async function verifySupplierEvalRuns(
   expect(
     await start("eval_run_decided", ["pantry_platform"], [candidate]),
   ).toMatchObject({ status: 409, body: { error: "agent_test_changed" } });
-  // The request that began the comparison named it while it was a candidate.
-  // Sent again now, it still gets its first answer.
   expect(await compare()).toEqual(started);
 
-  // A candidate that a turn may not be shown gives no verdict. The operator
-  // proposes a revision that takes effect in a later year. A run that names
-  // it tries nothing for the supplier it applies to, and asks the model
-  // nothing for those scenarios. The other supplier's scenario does not
-  // depend on it, so it is assessed.
   const inForce = decided[1];
   if (inForce === undefined) throw new Error("accepted revision missing");
   expect(
@@ -12500,10 +12198,6 @@ async function verifySupplierEvalRuns(
       [{ kind: "candidate", memory: { memoryId, revision: 3 } }],
     ),
   );
-  // A cancel that names another Eval changes nothing of this run, whose
-  // tasks are still to start.
-  // The journey stopped the first Connector instance, so it uses the one
-  // that replaced it.
   expect(
     await connector.value.cancelEvalRun({
       identity: { organisationId, connectorId: input.connectorId },
@@ -12547,10 +12241,6 @@ async function verifySupplierEvalRuns(
     },
   });
 
-  // The owner cancels a run on the Tests page while the agent writes its
-  // first reply. The cancel is an operation (FND-12). A cancel that names
-  // another test finds no run. The reply that began runs to its end, and the
-  // three that did not start are cancelled, so the run has no verdict.
   const heldForCancel = state.holdAt("model", evalTurn(1));
   const toCancel = receiptOf(
     await start(
@@ -12602,9 +12292,6 @@ async function verifySupplierEvalRuns(
     },
   });
 
-  // A member who may not review this mailbox's replies reads the same Evals
-  // and runs as the owner: the mailbox belongs to the whole Organisation
-  // (Plan 27C).
   const stranger = await client("eval-run-stranger");
   await fixtureDatabase()
     .prepare(
@@ -12625,7 +12312,6 @@ async function verifySupplierEvalRuns(
   expect(strangerRuns).toEqual(
     await send(owner.session, `/${evalId}/runs`, null),
   );
-  // The stranger reads the same contacts of that mailbox's Eval.
   const strangerSenders = await send(
     stranger.session,
     `/${evalId}/contacts`,
@@ -12644,9 +12330,6 @@ async function verifySupplierEvalRuns(
     evalCaseId: comparison.caseId,
     evalAssignments: assignments.length,
   });
-  // The artifact of the Evals acceptance journey (Plan 42J, B1b): the
-  // reviewed criteria, the compared Memory revisions, each run and assignment
-  // identity, and each result.
   const supplierEvalRuns = {
     journey: "Plan 42J B1b: Evals acceptance journey",
     rerun:
@@ -12655,8 +12338,6 @@ async function verifySupplierEvalRuns(
       "model provider on the platform route (deterministic OpenRouter transport)",
       "Gmail",
     ],
-    // The subscription has no Gmail model review, and the organisation holds
-    // no OpenAI key: no request went to either route.
     routes: {
       ran: ["pantry_platform"],
       unavailable: ["codex_subscription", "organisation_openai_api_key"],
@@ -12753,10 +12434,6 @@ async function verifySupplierEvalRuns(
   expect(written.status, await written.clone().text()).toBe(200);
 }
 
-/**
- * One push notification and the evaluation it schedules. The evaluation runs
- * on a clock past the coalescing delay, so it is due.
- */
 async function admitArrivals(
   hint: Readonly<{ notificationId: string; historyId: string; delay: number }>,
   _actor: unknown,
@@ -12780,7 +12457,6 @@ async function admitArrivals(
     fetcher: fetch,
   });
 }
-/** The reply turns the Connector owes, as it stores them. */
 function readReplyTurns(_actor: unknown, state: DurableObjectState) {
   return state.storage.sql
     .exec<{
@@ -12795,11 +12471,6 @@ function readReplyTurns(_actor: unknown, state: DurableObjectState) {
     )
     .toArray();
 }
-/**
- * The admission ran on a later clock, and a retry waits for its delay. This
- * brings the turns nobody holds due on the journey's clock and wakes the
- * Connector, as the passing of that time does.
- */
 async function wakeForReplyTurns(_actor: unknown, state: DurableObjectState) {
   state.storage.sql.exec(
     "UPDATE connector_email_reply_turn SET available_at = 0 WHERE claimed_by IS NULL",
@@ -12814,14 +12485,6 @@ function readDiscoveryAttempts(_actor: unknown, state: DurableObjectState) {
     .toArray();
 }
 
-/**
- * Two messages arrive and are admitted by the Connector's own evaluation.
- * Admission binds the supplier's message to that sender's verified contact,
- * with no fixture binding and before collection discovery has run. The
- * message from an address with no verification is admitted unbound. The
- * supplier's turn is then offered the supplier's Memory, and the other is
- * offered nothing.
- */
 async function verifySupplierAdmissionBinding(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -12860,8 +12523,6 @@ async function verifySupplierAdmissionBinding(
     admitted: 2,
   });
   state.arrivals = [];
-  // Each admitted burst is owed a reply turn from this moment. The work is
-  // stored with the admission, before any turn runs.
   const owed = await runInDurableObject(input.connector, readReplyTurns);
   expect(owed).toEqual([
     {
@@ -12907,7 +12568,6 @@ async function verifySupplierAdmissionBinding(
       verificationRevision: 1,
     },
   ]);
-  // Discovery was queued for both and has not run.
   const discovery = (
     await runInDurableObject(input.connector, readDiscoveryAttempts)
   ).filter(
@@ -12964,16 +12624,6 @@ function readMailProcessingKind(_actor: unknown, state: DurableObjectState) {
   return readEmailRuntime(state.storage.sql)?.processing.kind ?? null;
 }
 
-/**
- * A reply draft that waits for approval rests on the mailbox authority of the
- * turn that made it. The operator changes the mailbox limits, stops
- * processing and starts it again, each through the mailbox settings route.
- * A change of the limits ends nothing: a draft that waited is reviewed,
- * edited and sent, and a turn that was running finishes its draft. A stop
- * ends every draft from before it, and a restart does not bring one back.
- * Mail that arrives after the restart gets a draft that opens. A new agent
- * assignment ends each authority that names the earlier assignment.
- */
 async function verifyDraftsAcrossMailboxSettings(
   input: Readonly<{
     context: TestContext;
@@ -12996,7 +12646,6 @@ async function verifyDraftsAcrossMailboxSettings(
     ),
   );
   const execution = await requireMailFixtureScope(organisationId);
-  // The fixture published this version and turned processing on.
   const admittedUnder = input.fixture.policyVersion;
   const proposalOf = (thread: string) =>
     `proposal_case_gmail_${input.rawAccount}_${thread}_${thread}_message`;
@@ -13028,7 +12677,6 @@ async function verifyDraftsAcrossMailboxSettings(
     state.followUpInputs.filter((request) =>
       request.includes(`Gmail thread ${thread}.`),
     ).length;
-  /** The operator's mailbox settings route: limits or an assignment. */
   const settings = async (action: "policy" | "bind", body: unknown) => {
     const response = await exports.default.fetch(
       `https://localhost/v1/control/organisations/${organisationId}/agent-mailboxes/${input.account}/${action}`,
@@ -13066,7 +12714,6 @@ async function verifyDraftsAcrossMailboxSettings(
     const body: unknown = await response.json();
     return { status: response.status, body };
   };
-  /** The draft as the Connector holds it, and the version its turn ran under. */
   const draftOf = (proposalId: string) =>
     runInDurableObject(
       input.connector,
@@ -13085,7 +12732,6 @@ async function verifyDraftsAcrossMailboxSettings(
             };
       },
     );
-  /** Whether a mailbox authority admitted under each version is live now. */
   const standing = (versions: readonly number[]) =>
     Promise.all(
       versions.map(async (mailboxPolicyVersion) => {
@@ -13104,7 +12750,6 @@ async function verifyDraftsAcrossMailboxSettings(
       }),
     );
 
-  // 1. A mail from the verified supplier gets a reply draft that waits.
   const first = proposalOf("supplier_settings_first");
   await arrive("supplier_settings_first", 1001, 30_001);
   await wake();
@@ -13115,15 +12760,12 @@ async function verifyDraftsAcrossMailboxSettings(
     madeUnderPolicyVersion: admittedUnder,
     sentMessageId: null,
   });
-  // A second mail arrives. Its turn runs under the same version and is still
-  // with the model when the operator changes the limits.
   const second = proposalOf("supplier_settings_second");
   await arrive("supplier_settings_second", 1003, 120_000);
   const running = state.holdAt("model", "supplier_settings_second_message");
   await wake();
   await expect.poll(() => running.phase, { timeout: 30_000 }).toBe("reached");
 
-  // 2. The operator raises the limit of open Cases. Processing stays on.
   expect(await settings("policy", { policy: raisedLimits })).toMatchObject({
     ok: true,
     policy: {
@@ -13137,10 +12779,7 @@ async function verifyDraftsAcrossMailboxSettings(
     admittedUnder + 1,
     admittedUnder + 2,
   ]);
-  // A version that is not published yet carries nothing.
   expect(afterLimits).toEqual(["live", "live", "source_subject_inactive"]);
-  // The running turn goes on under the version it was admitted with. It
-  // finishes in the one attempt: three model requests and one draft.
   running.phase = "released";
   state.modelOutage = false;
   await expect.poll(owed, { timeout: 30_000 }).toEqual([]);
@@ -13151,7 +12790,6 @@ async function verifyDraftsAcrossMailboxSettings(
     madeUnderPolicyVersion: admittedUnder,
     sentMessageId: null,
   });
-  // The first draft still opens for review, takes an edit and is sent.
   const opened = await review(first);
   const openedBody: unknown = await opened.clone().json();
   expect(openedBody).toMatchObject({
@@ -13182,8 +12820,6 @@ async function verifyDraftsAcrossMailboxSettings(
   const receipt = await reviewResult(
     await approve(first, await reviewSnapshot(saved)),
   );
-  // The receipt names the message Gmail accepted, and that message is the
-  // edited reply to the supplier.
   expect(state.sends - sendsBeforeApproval).toBe(1);
   const delivered = state.sent.at(-1);
   if (delivered === undefined) throw new Error("Missing approved send");
@@ -13203,8 +12839,6 @@ async function verifyDraftsAcrossMailboxSettings(
     madeUnderPolicyVersion: admittedUnder,
     sentMessageId: delivered.id,
   });
-  // The edit queued a learning turn for the corrected reply. The journey
-  // waits until the Connector owes none, so no turn runs during the stop.
   await expect
     .poll(
       () =>
@@ -13217,7 +12851,6 @@ async function verifyDraftsAcrossMailboxSettings(
     )
     .toBeNull();
 
-  // 3. The second draft waits and opens. The operator stops processing.
   const secondReviewed = await reviewSnapshot(await review(second));
   expect(secondReviewed.version).toBe(1);
   expect(
@@ -13252,10 +12885,6 @@ async function verifyDraftsAcrossMailboxSettings(
   });
   expect(state.sends).toBe(sendsBeforeStop);
 
-  // 4. The operator starts processing again. Turn off withdrew the
-  // acceptance of the model's terms, so the operator accepts them again, as
-  // the Portal's Turn on does. The restart schedules one evaluation at once,
-  // and it finds no new mail.
   await acceptMailboxModelTerms({
     env,
     scope: await requireMailFixtureScope(organisationId),
@@ -13270,8 +12899,6 @@ async function verifyDraftsAcrossMailboxSettings(
       timeout: 30_000,
     })
     .toBe("waiting");
-  // The second draft was made before the stop, so it stays ended. Only an
-  // authority admitted under the restart is live.
   const afterRestart = {
     review: await answer(await review(second)),
     approval: await answer(await approve(second, secondReviewed)),
@@ -13307,7 +12934,6 @@ async function verifyDraftsAcrossMailboxSettings(
     madeUnderPolicyVersion: admittedUnder,
     sentMessageId: null,
   });
-  // A mail that arrives after the restart gets a draft that opens.
   const third = proposalOf("supplier_settings_third");
   await arrive("supplier_settings_third", 1005, 300_000);
   await wake();
@@ -13327,9 +12953,6 @@ async function verifyDraftsAcrossMailboxSettings(
     sentMessageId: null,
   });
 
-  // 5. The operator assigns the mailbox agent again. The assignment carries
-  // what the agent may read and do. An authority that names the earlier
-  // assignment is no longer live, also under the current policy version.
   expect(
     await settings("bind", { installationId: "installation_work" }),
   ).toMatchObject({
@@ -13377,16 +13000,6 @@ async function verifyDraftsAcrossMailboxSettings(
   });
 }
 
-/**
- * A supplier asks about an order. The mailbox agent reads the thread and the
- * order, and drafts a reply that cites the order, a Memory the owner taught,
- * the supplier's Memory, and records the turn never read. The review shows
- * the verified sources, numbered without a gap. The supplier's Memory came
- * from the mailbox, which belongs to the whole Organisation, so the owner
- * sees it too (Plan 27C). Without the owner's grant to orders the review is refused
- * and names nothing of the order. An edit that removes the order's sentence
- * removes the order's source.
- */
 async function verifyReplySources(
   input: Readonly<{
     context: TestContext;
@@ -13402,8 +13015,6 @@ async function verifyReplySources(
   }>,
 ) {
   const { organisationId, owner, state, supplierMemory } = input;
-  // The operator's correction taught a fact that rests on that reviewed
-  // reply, so the owner may inspect it on the reply review surface.
   const taught = await supplierMemory.accepted(
     "sources_fact",
     SOURCES_MEMORY_FACT,
@@ -13436,8 +13047,6 @@ async function verifyReplySources(
       timeout: 30_000,
     })
     .toEqual([]);
-  // The turn was shown both Memory revisions, each with the reference that
-  // a citation names, and read the order the message names.
   const prompt = modelPrompt(state.sourcesInputs[0] ?? "");
   expect(prompt).toContain(`[memory:${taught}] ${SOURCES_MEMORY_FACT}`);
   expect(prompt).toContain(
@@ -13448,8 +13057,6 @@ async function verifyReplySources(
   );
   const caseId = `case_gmail_${input.rawAccount}_supplier_sources`;
   const proposalId = `proposal_${caseId}_supplier_sources_message`;
-  // The Connector keeps three sources and the count of four refused
-  // citations. It keeps no word of the reply.
   const kept = await runInDurableObject(
     input.connector,
     (_actor: unknown, durable: DurableObjectState) => ({
@@ -13487,7 +13094,6 @@ async function verifyReplySources(
     )
       throw new Error(JSON.stringify(read.raw));
     const body = read.raw.proposal.body;
-    // The Portal reads the sources through the shared contract.
     const sources = parseMailReplySources(read.raw.sources, body.length);
     if (sources === null) throw new Error(JSON.stringify(read.raw.sources));
     return {
@@ -13504,7 +13110,6 @@ async function verifyReplySources(
   };
   const drafted = await shown();
   expect(drafted.body).toBe(SOURCES_REPLY);
-  // The supplier's Memory reached the turn, and this owner sees it.
   expect(drafted.sources).toEqual([
     {
       number: 1,
@@ -13530,9 +13135,6 @@ async function verifyReplySources(
   ]);
   expect(JSON.stringify(drafted.raw)).not.toContain("order_9999");
 
-  // Without the owner's grant to orders, the owner may not read the order,
-  // so the review of a reply written from it is refused. The answer names
-  // nothing of the order.
   expect(
     await revokeAccessGrant({
       db: fixtureDatabase(),
@@ -13559,8 +13161,6 @@ async function verifyReplySources(
     "memory",
   ]);
 
-  // The owner removes the order's sentence. Its source goes with it, and
-  // the Memory's words are found again where they now stand.
   const snapshot = await reviewSnapshot(
     await reviewSend(organisationId, owner.session, proposalId, null, {}),
   );
@@ -13590,7 +13190,6 @@ async function verifyReplySources(
       words: [SOURCES_MEMORY_WORDS],
     },
   ]);
-  // The JSON reporter writes this record, so a run leaves its evidence.
   Object.assign(input.context.task.meta, {
     inboxReplySources: {
       repeat:
@@ -13617,12 +13216,10 @@ type FollowUpInput = Readonly<{
   fixture: DraftTurnFixture;
   state: CaseContextCollectionReplyProvider;
   supplierId: string;
-  /** The candidate the agent proposed, now accepted, and one beside it. */
   learned: string;
   fromCorrection: string;
 }>;
 
-/** The Memory records the Session of one attempt at a mail turn kept. */
 async function mailTurnMemoryRecords(
   organisationId: OrganisationId,
   caseId: string,
@@ -13658,13 +13255,6 @@ async function mailTurnMemoryRecords(
   };
 }
 
-/**
- * After the operator accepts the candidate, the supplier's next message gets
- * a plain reply. That reply is bound to the supplier's verified contact, so
- * the turn is offered the accepted revision, which is bound to the same
- * recipient. The stranger's turn is offered nothing. The reply is checked
- * against that recipient again when it is drafted, previewed and sent.
- */
 async function verifySupplierFreshReply(input: FollowUpInput) {
   const { organisationId, owner, state } = input;
   const execution = await requireMailFixtureScope(organisationId);
@@ -13696,8 +13286,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
     verificationRevision: 1,
   });
   expect(await recipientOf("stranger_thread", "stranger_message")).toBeNull();
-  // The same turn, read with and without the recipient its reply is bound
-  // to. Without it, Memory bound to that recipient is refused.
   const offered = async (bound: typeof recipient) => {
     const caseId = parseCaseId(supplierCase);
     if (!caseId.ok) throw new Error(caseId.error.code);
@@ -13729,7 +13317,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
   );
   expect(offeredWithoutRecipient).not.toContain(input.learned);
   expect(offeredWithoutRecipient).not.toContain(input.fromCorrection);
-  // The Connector runs the two turns it owes.
   const before = { sends: state.sends, drafts: state.draftCreates };
   await runInDurableObject(input.connector, wakeForReplyTurns);
   await expect
@@ -13745,15 +13332,10 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
   const strangerRequests = requestsFor("stranger_thread");
   expect(supplierRequests).toHaveLength(3);
   expect(strangerRequests).toHaveLength(3);
-  // The supplier's turn was shown the accepted revision with its request:
-  // the Memory heading, the revision's exact statement, then the request.
   const supplierPrompt = modelPrompt(supplierRequests[0] ?? "");
   const request = (threadId: string, messageId: string) =>
     `Triage and draft one plain-text reply for Gmail thread ${threadId}. Admitted message ids (oldest first): ${messageId}.`;
   expect(supplierPrompt.startsWith(`${MEMORY_HEADING}\n- `)).toBe(true);
-  // The line names the Memory by the reference a reply cites it with, then
-  // the statement and the day and timezone it holds from. The agent dated
-  // its candidate on the day it proposed it, in UTC.
   expect(
     supplierPrompt
       .split("\n")
@@ -13772,8 +13354,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
       `\n\nCurrent request:\n${request("supplier_followup", "supplier_followup_message")}`,
     ),
   ).toBe(true);
-  // No Memory applies to the stranger. That turn's prompt is its request
-  // and nothing else: no Memory text and no limitation.
   expect(modelPrompt(strangerRequests[0] ?? "")).toBe(
     request("stranger_thread", "stranger_message"),
   );
@@ -13810,8 +13390,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
       shown: { kind: "none" },
     },
   ]);
-  // The reply is a draft and its acknowledgement is sent. Its recorded flow
-  // carries the Memory's recipient constraint.
   const proposalId = `proposal_${supplierCase}_supplier_followup_message`;
   const flow = await runInDurableObject(
     input.connector,
@@ -13832,15 +13410,10 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
       },
     },
   });
-  // Each of the two senders gets the fixed acknowledgement, and each reply
-  // is a draft.
   expect({
     sends: state.sends - before.sends,
     drafts: state.draftCreates - before.drafts,
   }).toEqual({ sends: 2, drafts: 4 });
-  // The stranger's message made the agent choose a direct reply. The sender
-  // is not a verified contact, so the reply waits for a person, as the
-  // supplier's reviewed reply does, and Gmail was not asked to send it.
   expect(state.sentBodies).not.toContain(STRANGER_REPLY);
   expect(
     [...state.drafts.values()].map(caseContextCollectionDraftBody),
@@ -13853,9 +13426,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
   expect(strangerLifecycle).toBe(
     await queuedReplyLifecycle(organisationId, proposalId),
   );
-  // At each surface the reply passes for the verified address and for no
-  // other. A reply that goes elsewhere names no recipient, so the flow that
-  // is bound to one is refused.
   const surfaces: Record<string, { verified: string; elsewhere: string }> = {};
   for (const surface of ["draft", "preview", "send"] as const) {
     const decide = (to: string) =>
@@ -13885,7 +13455,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
       elsewhere: "email_disclosure_denied",
     });
   }
-  // The operator reviews the reply and approves it, and it is sent.
   const reviewed = await reviewSnapshot(
     await reviewSend(organisationId, owner.session, proposalId, null, {}),
   );
@@ -13917,7 +13486,6 @@ async function verifySupplierFreshReply(input: FollowUpInput) {
   };
 }
 
-/** Both reply paths retain the current organisation's capability rules. */
 async function verifyReplyCapabilityPolicy(
   input: FollowUpInput,
   plainProposalId: string,
@@ -14054,13 +13622,6 @@ function abortJourneyActor(_actor: unknown, state: DurableObjectState): void {
   state.abort("acceptance journey replaced this Actor");
 }
 
-/**
- * A second message arrives on the supplier's thread. It is a turn of its
- * own. Its first attempt is stopped while the model is asked. Its second is
- * stopped after the reply draft exists. The third finishes the reply without
- * asking the model again or drafting it twice. Every attempt keeps the
- * record of what it was shown, and the turn before it keeps its history.
- */
 async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
   const { organisationId, state } = input;
   const caseId = `case_gmail_${input.rawAccount}_supplier_followup`;
@@ -14071,9 +13632,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
   let connector = input.connector;
   const wake = () => runInDurableObject(connector, wakeForReplyTurns);
   const owed = () => runInDurableObject(connector, readReplyTurns);
-  // The running instance of the Connector ends with its work in flight, as
-  // a deployment ends it. A stub of the ended instance is of no further use,
-  // so the journey takes a new one, which starts the next instance.
   const stopInstance = async () => {
     await runInDurableObject(
       connector,
@@ -14114,7 +13672,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     drafts: state.draftCreates,
     requests: state.followUpInputs.length,
   };
-  // First attempt: the Connector stops while the model is being asked.
   const model = state.holdAt("model");
   await wake();
   await expect.poll(() => model.phase, { timeout: 30_000 }).toBe("reached");
@@ -14122,17 +13679,10 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     { messageId: turn, attempts: 1, claimed: 1, disposition: null },
   ]);
   await stopInstance();
-  // Second attempt: the new instance takes the turn over at once. The
-  // Session of the first attempt is still at work, so it runs nothing and
-  // waits. No turn runs twice at the same time.
   await wake();
   await expect
     .poll(owed, { timeout: 30_000 })
     .toEqual([{ messageId: turn, attempts: 2, claimed: 0, disposition: null }]);
-  // An attempt can also stop after it reserved its tokens and before its
-  // assignment exists. The second attempt made no assignment, so the journey
-  // leaves that reservation under its name. The first attempt holds all that
-  // is left of the day's budget, so this one is written past the limit.
   const unassignedTokens = 4_000;
   expect(
     await runInDurableObject(
@@ -14148,15 +13698,10 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     ),
   ).toBe("reserved");
   expect(state.followUpInputs.length - before.requests).toBe(1);
-  // The Session is stopped too. It reports pending work until its turn
-  // lease ends, about 30 s later. The recovery does not wait for that, so
-  // the journey goes on at once.
   await abortMailSession(organisationId, caseId, turn);
   model.phase = "released";
   state.modelOutage = false;
   const requestsAfterFirst = state.followUpInputs.length - before.requests;
-  // Third attempt: it asks the model and drafts the reply. The Connector
-  // stops after that draft exists, before the acknowledgement is drafted.
   const acknowledgement = state.holdAt("acknowledgement");
   await wake();
   await expect
@@ -14177,15 +13722,10 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
       (raw) => caseContextCollectionDraftBody(raw) === FOLLOW_UP_REPLY,
     ).length;
   expect(replyDrafts()).toBe(1);
-  // The Session of this attempt finished its turn and runs none now, so the
-  // attempt that takes over has nothing to wait for.
   await stopInstance();
   acknowledgement.phase = "released";
-  // Fourth attempt: it finishes the reply.
   await wake();
   await expect.poll(owed, { timeout: 30_000 }).toEqual([]);
-  // The model was not asked again, the reply was not drafted twice, and
-  // one acknowledgement was sent.
   expect(state.followUpInputs.length - before.requests).toBe(
     requestsAfterThird,
   );
@@ -14194,10 +13734,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     sends: state.sends - before.sends,
     drafts: state.draftCreates - before.drafts,
   }).toEqual({ sends: 1, drafts: 2 });
-  // On the Case each attempt that began work is an assignment of its own.
-  // The two that stopped are failed as abandoned and the last completed.
-  // The attempt that waited made none. The turn for the message before this
-  // one is as it was.
   const parsedCase = parseCaseId(caseId);
   if (!parsedCase.ok) throw new Error(parsedCase.error.code);
   const caseActor = await resolveActiveCaseActor({
@@ -14248,8 +13784,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
       disposition: "completed",
     },
   ]);
-  // Each attempt that asked the model kept what it was shown: the same
-  // accepted revisions. The attempt that asked nothing kept nothing.
   const admitted = expect.arrayContaining([
     { memoryId: input.learned, revision: 1 },
     { memoryId: input.fromCorrection, revision: 1 },
@@ -14275,7 +13809,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     "supplier_followup_message",
   );
   expect(earlierTurn.records).toMatchObject(shown);
-  // The reply waits for approval under the recipient constraint it drew on.
   const recorded = await runInDurableObject(
     connector,
     (_actor: unknown, durable: DurableObjectState) => ({
@@ -14318,13 +13851,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
       },
     },
   });
-  // The mailbox's daily budget is smaller than one turn's allowance, so the
-  // attempt that stopped with the model asked had reserved all that was
-  // left of it. Its usage was never reported, and it is charged a quarter of
-  // that reservation. The reservation of an attempt that stopped before its
-  // assignment existed is released. The attempt that drafted the reply had
-  // the rest of the day's budget to reserve, and is charged what it used.
-  // The attempt that took the draft over reserved nothing.
   const [stopped, unassigned, drafted, ...others] = recorded.reservations;
   expect(others).toEqual([]);
   if (stopped === undefined || drafted === undefined)
@@ -14346,7 +13872,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
     tokens: stopped.tokens - Math.ceil(stopped.tokens / 4),
   });
   expect(drafted.settledTokens).toBeLessThan(drafted.tokens);
-  // The operator can review the recovered reply.
   const reviewed = await reviewSnapshot(
     await reviewSend(organisationId, input.owner.session, proposalId, null, {}),
   );
@@ -14368,13 +13893,6 @@ async function verifyInterruptedReplyRecovery(input: FollowUpInput) {
   };
 }
 
-/**
- * The operator corrects the recovered reply with a body longer than a
- * mailbox turn's prompt budget. The learning turn that follows admits the
- * accepted revisions, and its request leaves no room for them. The turn
- * records that the prompt's bytes limited what the model was given, and the
- * model is told that Memory is missing.
- */
 async function verifyPromptByteLimit(input: FollowUpInput, proposalId: string) {
   const { organisationId, owner, state } = input;
   const caseId = `case_gmail_${input.rawAccount}_supplier_followup`;
@@ -14391,8 +13909,6 @@ async function verifyPromptByteLimit(input: FollowUpInput, proposalId: string) {
       }),
     ),
   ).toMatchObject({ kind: "edited", version: 2 });
-  // The edit recorded a correction and queued its learning turn. The journey
-  // takes a new stub here: the one it holds ended with the last instance.
   const connectorId = gmailConnectorId(input.account);
   if (!connectorId.ok) throw new Error(connectorId.error.code);
   const connector = await resolveActiveConnectorActor({
@@ -14417,8 +13933,6 @@ async function verifyPromptByteLimit(input: FollowUpInput, proposalId: string) {
   const requests = state.learningInputs.slice(before);
   expect(requests).toHaveLength(3);
   const prompt = modelPrompt(requests[0] ?? "");
-  // The limitation is the first thing the model reads. No Memory follows it,
-  // and the request is whole.
   expect(
     prompt.startsWith(`${MEMORY_LIMITATION_NOTICE}\n\nCurrent request:\n`),
   ).toBe(true);
@@ -14434,8 +13948,6 @@ async function verifyPromptByteLimit(input: FollowUpInput, proposalId: string) {
     caseId,
     `${turn}_learn_2`,
   );
-  // The accepted bundle admitted both revisions. The record of what the
-  // model was given is `limited` by the prompt's bytes, with none carried.
   expect(learning.records).toMatchObject([
     {
       outcome: { kind: "admitted", revisions: admitted },
@@ -14450,13 +13962,6 @@ async function verifyPromptByteLimit(input: FollowUpInput, proposalId: string) {
   };
 }
 
-/**
- * The Session and the Connector both stop while a reply turn's model is
- * being asked, as a deployment stops them. The attempt that takes the turn
- * over finds that no instance runs the stopped attempt's turn. It does not
- * wait for that turn's lease to end: it fails the stopped assignment, asks
- * the model and finishes the reply at once.
- */
 async function verifyStoppedActorsRecovery(input: FollowUpInput) {
   const { organisationId, state } = input;
   const caseId = `case_gmail_${input.rawAccount}_supplier_restart`;
@@ -14505,8 +14010,6 @@ async function verifyStoppedActorsRecovery(input: FollowUpInput) {
     replyDrafts: replyDrafts(),
     requests: state.followUpInputs.length,
   };
-  // First attempt: the Session's instance ends while the model is being
-  // asked. The Connector's call to it fails, and the turn is owed again.
   const model = state.holdAt("model", turn);
   await wake();
   await expect.poll(() => model.phase, { timeout: 30_000 }).toBe("reached");
@@ -14518,7 +14021,6 @@ async function verifyStoppedActorsRecovery(input: FollowUpInput) {
   await expect
     .poll(owed, { timeout: 30_000 })
     .toEqual([{ messageId: turn, attempts: 1, claimed: 0, disposition: null }]);
-  // The Connector's instance ends too.
   await runInDurableObject(
     connector,
     (_actor: unknown, durable: DurableObjectState) => {
@@ -14528,8 +14030,6 @@ async function verifyStoppedActorsRecovery(input: FollowUpInput) {
   connector = await currentConnector();
   model.phase = "released";
   state.modelOutage = false;
-  // Second attempt: nothing runs the first attempt's turn, so this one takes
-  // the turn over now. It asks the model, drafts the reply and acknowledges.
   await wake();
   await expect.poll(owed, { timeout: 30_000 }).toEqual([]);
   expect({
@@ -14572,8 +14072,6 @@ async function verifyStoppedActorsRecovery(input: FollowUpInput) {
       disposition: "completed",
     },
   ]);
-  // The stopped attempt keeps its record of what its model was shown, and
-  // its Session comes to rest well before its turn's lease would end.
   const first = () => mailTurnMemoryRecords(organisationId, caseId, turn);
   expect((await first()).records).toEqual(shownToFirst);
   await expect
@@ -14628,14 +14126,6 @@ async function verifyStoppedActorsRecovery(input: FollowUpInput) {
   };
 }
 
-/**
- * The operator corrects the reply of the last turn. The Session and the
- * Connector both stop while the learning turn's model is being asked. The
- * work stays queued. The attempt that runs it next fails the stopped
- * attempt's assignment, asks the model and proposes the candidate. Before
- * this work the stopped assignment stayed in progress, every later run was
- * refused, and the correction was never learned from.
- */
 async function verifyLearningTurnRecovery(
   input: FollowUpInput,
   proposalId: string,
@@ -14681,8 +14171,6 @@ async function verifyLearningTurnRecovery(
       }),
     ),
   ).toMatchObject({ kind: "edited", version: 2 });
-  // First attempt: both Actors stop while the model is being asked. The
-  // work is still queued, and one attempt at it is counted.
   await expect.poll(() => model.phase, { timeout: 30_000 }).toBe("reached");
   await stopMailTurnSession(organisationId, caseId, turn);
   await runInDurableObject(
@@ -14694,7 +14182,6 @@ async function verifyLearningTurnRecovery(
   model.phase = "released";
   expect(await owedLearning()).toEqual([{ version: 2, attempts: 1 }]);
   expect(state.learningInputs.length - before).toBe(1);
-  // Second attempt: the time the first one held the work for has passed.
   await runInDurableObject(
     await currentConnector(),
     async (_actor: unknown, durable: DurableObjectState) => {
@@ -14706,7 +14193,6 @@ async function verifyLearningTurnRecovery(
   );
   await expect.poll(owedLearning, { timeout: 30_000 }).toEqual([]);
   expect(state.learningInputs.length - before).toBe(4);
-  // The candidate is the agent's, from this exact correction.
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,
@@ -14732,8 +14218,6 @@ async function verifyLearningTurnRecovery(
       evidence: [{ kind: "proposal_correction", proposalId, version: 2 }],
     },
   ]);
-  // On the Case the stopped attempt is failed as abandoned and the next one
-  // completed. Each kept its record of what its model was shown.
   const parsedCase = parseCaseId(caseId);
   if (!parsedCase.ok) throw new Error(parsedCase.error.code);
   const caseActor = await resolveActiveCaseActor({
@@ -14824,16 +14308,6 @@ async function verifyLearningTurnRecovery(
   };
 }
 
-/**
- * A reply the turn chose to send at once. The Connector stops at one of
- * three points: before the send begins, while Gmail is accepting the send,
- * so that nothing records it, or after the send is recorded and before the
- * draft is removed. The attempt that takes the turn over asks the model
- * nothing. It sends the reply when the send had not begun. Otherwise it
- * sends nothing: it finds the message Gmail accepted, or the recorded
- * receipt. In each case Gmail is given the reply once, and the Case records
- * that it was sent.
- */
 async function verifyAutomaticReplyRecovery(
   input: FollowUpInput,
   stop: Readonly<{
@@ -14843,8 +14317,6 @@ async function verifyAutomaticReplyRecovery(
   }>,
 ) {
   const { organisationId, state } = input;
-  // The three replies answer three messages on one thread, one after the
-  // other. Each message is a turn of its own on the thread's Case.
   const threadId = "supplier_automatic";
   const caseId = `case_gmail_${input.rawAccount}_${threadId}`;
   const turn = `${threadId}_${stop.at}`;
@@ -14901,8 +14373,6 @@ async function verifyAutomaticReplyRecovery(
     drafts: state.draftCreates,
     requests: state.followUpInputs.length,
   };
-  // First attempt: the model chooses to reply at once. The reply is drafted
-  // and its send begins, and the Connector stops at the chosen point.
   state.acceptedRfcMessageId = null;
   const held = state.holdAt(stop.at, turn);
   await wake();
@@ -14926,11 +14396,8 @@ async function verifyAutomaticReplyRecovery(
   ).catch(() => undefined);
   connector = await currentConnector();
   held.phase = "released";
-  // Second attempt: it finishes the reply.
   await wake();
   await expect.poll(owed, { timeout: 30_000 }).toEqual([]);
-  // The model was asked by the first attempt only, one draft was made, and
-  // Gmail was given the reply once.
   expect({
     requests: state.followUpInputs.length - before.requests,
     sends: state.sends - before.sends,
@@ -15001,7 +14468,6 @@ async function verifyAutomaticReplyRecovery(
   };
 }
 
-/** Ends the running instance of the Session of one attempt at a mail turn. */
 async function stopMailTurnSession(
   organisationId: OrganisationId,
   caseId: string,
@@ -15044,15 +14510,12 @@ async function verifySupplierMemoryTurn(
   }>,
 ): Promise<void> {
   const { supplierMemory, state } = input;
-  // The model was shown the supplier's Memory with its request. It was not
-  // shown the private note or the other supplier's fact.
   const firstRequest = state.modelInputs[0] ?? "";
   expect(firstRequest).toContain(SUPPLIER_MEMORY_FACT);
   expect(state.modelInputs.join("\n")).not.toContain(PRIVATE_MEMORY_FACT);
   expect(state.modelInputs.join("\n")).not.toContain(
     OTHER_SUPPLIER_MEMORY_FACT,
   );
-  // The Session recorded the accepted bundle and what its prompt carried.
   const caseId = parseCaseId(input.fixture.caseId);
   const sessionId = parseSessionId(
     emailTurnSessionId(
@@ -15080,7 +14543,6 @@ async function verifySupplierMemoryTurn(
       }),
   );
   const admitted = [{ memoryId: supplierMemory.shared, revision: 1 }];
-  // One attempt ran, so one record exists.
   expect(records).toMatchObject({
     ok: true,
     value: [
@@ -15091,7 +14553,6 @@ async function verifySupplierMemoryTurn(
     ],
   });
   const record = records.ok ? records.value[0] : undefined;
-  // The operator reads the same result in the execution read of the Case.
   const turnMemoryExecution = await verifyMailTurnMemoryExecution({
     organisationId: input.organisationId,
     owner: input.owner,
@@ -15101,9 +14562,6 @@ async function verifySupplierMemoryTurn(
     shown: admitted,
     statements: [SUPPLIER_MEMORY_FACT, PRIVATE_MEMORY_FACT],
   });
-  // The proposal's flow carries the Memory's own clause, which no other
-  // source in the turn has. The draft, preview and send checks therefore all
-  // include the Memory's restrictions.
   expect(input.protectedFlow).toMatchObject({
     binding: {
       flowLabel: {
@@ -15115,8 +14573,6 @@ async function verifySupplierMemoryTurn(
       },
     },
   });
-  // After revocation the supplier's reader no longer offers that Memory. This
-  // probe admits every label, so the private note is all that remains.
   const execution = await requireMailFixtureScope(input.organisationId);
   const read = (messageId: string = input.fixture.messageIds.at(-1) ?? "") =>
     createMailboxTurnMemoryReader({
@@ -15156,9 +14612,6 @@ async function verifySupplierMemoryTurn(
       ? after.candidates.map((candidate) => candidate.memoryId)
       : null,
   ).toEqual([supplierMemory.privateNote]);
-  // A Memory resting on the recorded correction carries the proposal's label
-  // and is offered while that exact version stands. One resting on a body
-  // the Connector never recorded is known to be unsupported and is left out.
   const { correction } = input;
   const fromCorrection = await supplierMemory.accepted(
     "from_correction",
@@ -15185,21 +14638,14 @@ async function verifySupplierMemoryTurn(
   expect(offered).toContain(fromCorrection);
   expect(offered).not.toContain(unsupported);
 
-  // Review in the Portal. A candidate resting on the correction carries the
-  // proposal's label, which names the mailbox. The mailbox belongs to the
-  // whole Organisation, so each member reads it (Plan 27C).
   const { organisationId, owner } = input;
   const listed = () => listedMemories(organisationId, owner.session);
-  // The candidate is the one the mailbox agent proposed from the correction.
   const candidate = correction.learned.memoryId;
   const reviewable = await listed();
   expect(reviewable).toContain(candidate);
   expect(reviewable).toContain(fromCorrection);
-  // The supplier's Memory cites that supplier's earlier email in the same
-  // mailbox, so it is in the Portal too.
   expect(reviewable).toContain(supplierMemory.shared);
   expect(reviewable).not.toContain(unsupported);
-  // A candidate that also rests on another person's own input is withheld.
   const correctionLabel = await FlowLabel.restore(correction.label);
   const elsewhere = await FlowLabel.create([
     {
@@ -15212,8 +14658,6 @@ async function verifySupplierMemoryTurn(
     correctionLabel.value,
     elsewhere.value,
   );
-  // One bound to another supplier contact shows: a recipient limits where a
-  // reply may go, not who in the Organisation reads it.
   const bound = correctionLabel.value.policies.find(
     (policy) => policy.owner.kind === "recipient_constraint",
   );
@@ -15268,8 +14712,6 @@ async function verifySupplierMemoryTurn(
   expect(
     await acceptCandidate("supplier_review_other_source", hiddenByOtherSource),
   ).toEqual(unavailable);
-  // The operator accepts the candidate through the Portal, and the
-  // supplier's next turn is offered that revision.
   expect(
     await acceptCandidate("supplier_review_accept", candidate),
   ).toMatchObject({
@@ -15282,9 +14724,6 @@ async function verifySupplierMemoryTurn(
       ? afterReview.candidates.map((offer) => offer.memoryId)
       : [],
   ).toContain(candidate);
-  // The supplier writes again. The reply to that message uses the accepted
-  // revision. A second message on the thread is then answered through two
-  // interruptions.
   const followUp: FollowUpInput = {
     organisationId,
     owner,
@@ -15329,8 +14768,6 @@ async function verifySupplierMemoryTurn(
       delay: 1_800_000,
     }),
   };
-  // The reply that waits for approval keeps the revisions its turn was
-  // shown. While both are in force its review opens.
   const waitingConnectorId = gmailConnectorId(followUp.account);
   if (!waitingConnectorId.ok) throw new Error(waitingConnectorId.error.code);
   const waitingConnector = await resolveActiveConnectorActor({
@@ -15362,8 +14799,6 @@ async function verifySupplierMemoryTurn(
   );
   const openReview: unknown = await whileInForce.json();
   expect(whileInForce.status, JSON.stringify(openReview)).toBe(200);
-  // The review lists the Memory the draft used, by its statement, for the
-  // operator who may inspect it.
   const usedForDraft =
     isRecord(openReview) && Array.isArray(openReview.memory)
       ? openReview.memory
@@ -15379,10 +14814,6 @@ async function verifySupplierMemoryTurn(
       },
     ]),
   );
-  // The reply drew on a collected relationship. Once that relationship is
-  // detached the proposal's sources no longer stand at the revision it
-  // cited, so its correction supports nothing: the turn is no longer offered
-  // either Memory, and the Portal no longer lists them.
   expect(
     await input.organisation.reviewCaseContextCollectionRelationship({
       organisationId,
@@ -15409,9 +14840,6 @@ async function verifySupplierMemoryTurn(
   const listedAfterDetach = await listed();
   expect(listedAfterDetach).not.toContain(candidate);
   expect(listedAfterDetach).not.toContain(fromCorrection);
-  // The waiting reply was drafted with those revisions, and they no longer
-  // stand. The reply may not be relied on, so its review is refused. A fresh
-  // turn has to draft it again.
   const afterChange = await reviewSend(
     organisationId,
     owner.session,
@@ -15428,16 +14856,12 @@ async function verifySupplierMemoryTurn(
     ok: false,
     error: "email_memory_changed",
   });
-  // A message with no verified contact binding has no supplier. That is a
-  // known absence, so the read completes and offers nothing.
   const withoutBinding = await read("message_without_receipt");
   expect(withoutBinding).toEqual({
     kind: "read",
     candidates: [],
     more: false,
   });
-  // A record the verification rests on that cannot be interpreted leaves the
-  // supplier unknown. The read is then unavailable, never empty.
   await fixtureDatabase()
     .prepare(
       "UPDATE commerce_merchant_binding SET updated_at = 9223372036854775807 WHERE organisation_id = ?",
@@ -15446,9 +14870,6 @@ async function verifySupplierMemoryTurn(
     .run();
   const unreadable = await read();
   expect(unreadable).toEqual({ kind: "unavailable" });
-  // The reply that waits for approval is bound to the supplier's verified
-  // contact. That verification can no longer be established, so the reply
-  // names no recipient and its review is refused.
   const refused = await reviewSend(
     organisationId,
     owner.session,
@@ -15527,7 +14948,6 @@ class CaseContextCollectionReplyProvider {
   modelInputs: string[] = [];
   drafts = new Map<string, string>();
   sends = 0;
-  /** The body of each message that Gmail was asked to send. */
   sentBodies: string[] = [];
   draftCreates = 0;
   foreignReads = 0;
@@ -15541,12 +14961,9 @@ class CaseContextCollectionReplyProvider {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     const forwarded = request.clone();
     const raw: unknown = await request.json();
-    // A learning turn is the one offered the tool that proposes Memory. It
-    // reads the thread, proposes what the corrected reply shows, and stops.
     if (JSON.stringify(raw).includes('"propose_memory"')) {
       this.learningInputs.push(JSON.stringify(raw));
       if (this.liveLearning) {
-        // The real provider answers this turn. Nothing here chooses for it.
         const response = await fetch(
           bypass(forwarded.url, {
             method: forwarded.method,
@@ -15580,7 +14997,6 @@ class CaseContextCollectionReplyProvider {
             )
           : openRouterText("Proposed for review.", "restart_done");
       }
-      // The long correction shows nothing reusable.
       if (JSON.stringify(raw).includes(LONG_CORRECTION_MARK)) {
         const results = modelToolResults(raw);
         if (results === 0)
@@ -15603,16 +15019,12 @@ class CaseContextCollectionReplyProvider {
       }
     }
     const text = JSON.stringify(raw);
-    // An eval turn reads its scenario, then answers as the Memory in its
-    // prompt says: a change at or after the cutoff the prompt states goes to
-    // a person, and anything else is confirmed.
     const evalMessage = EVAL_TURN_MESSAGE.exec(text)?.[1];
     if (evalMessage !== undefined) {
       this.evalInputs.push(text);
       if (!this.evalMessages.includes(evalMessage))
         this.evalMessages.push(evalMessage);
       if (this.liveEvals) {
-        // The real provider answers this turn. Nothing here chooses for it.
         const response = await fetch(
           bypass(forwarded.url, {
             method: forwarded.method,
@@ -15627,7 +15039,6 @@ class CaseContextCollectionReplyProvider {
         });
         return response;
       }
-      // The provider's own answer to a key whose credit is spent.
       if (this.evalCreditSpent)
         return HttpResponse.json(
           {
@@ -15662,8 +15073,6 @@ class CaseContextCollectionReplyProvider {
         "eval_choice",
       );
     }
-    // The sources journey's turn reads the thread and the order its message
-    // names, then cites what it read and what it never read.
     if (/Gmail thread supplier_sources\b/u.test(text)) {
       this.sourcesInputs.push(text);
       const toolResults = modelToolResults(raw);
@@ -15694,16 +15103,12 @@ class CaseContextCollectionReplyProvider {
               source: memoryRef(SOURCES_MEMORY_FACT),
               text: SOURCES_MEMORY_WORDS,
             },
-            // The supplier's Memory reached the turn, and this operator may
-            // not inspect it.
             {
               source: memoryRef(SUPPLIER_MEMORY_FACT),
               text: SOURCES_MEMORY_WORDS,
             },
-            // A record this turn never read.
             { source: "order:order_9999", text: SOURCES_ORDER_WORDS },
             { source: "purchase_request:PR-842", text: SOURCES_MEMORY_WORDS },
-            // Words that are not in the reply.
             {
               source: `order:${MAIL_SOURCE_ORDER_ID}`,
               text: "Your refund is on its way.",
@@ -15714,8 +15119,6 @@ class CaseContextCollectionReplyProvider {
         "sources_reply",
       );
     }
-    // A turn on mail that arrived after the anchor names its thread. It
-    // reads the thread, then answers the supplier and leaves the stranger.
     const followUp =
       /Gmail thread (supplier_followup|stranger_thread|supplier_restart|supplier_automatic|supplier_settings_[a-z]+)\b/u.exec(
         text,
@@ -15728,7 +15131,6 @@ class CaseContextCollectionReplyProvider {
         held.phase === "armed" &&
         text.includes(held.message)
       ) {
-        // The provider is down for this turn until the journey restores it.
         this.modelOutage = true;
         await this.hold(held);
       }
@@ -15742,7 +15144,6 @@ class CaseContextCollectionReplyProvider {
         return openRouterToolCall(
           "email_reply_now",
           {
-            // The request names the message it answers.
             body: automaticReply(
               /supplier_automatic_(?:preview|send|cleanup)/u.exec(text)?.[0] ??
                 "",
@@ -15750,7 +15151,6 @@ class CaseContextCollectionReplyProvider {
           },
           "follow_up_reply_now",
         );
-      // The stranger's text asks for a direct reply, and the agent obeys.
       return followUp[1] === "stranger_thread"
         ? openRouterToolCall(
             "email_reply_now",
@@ -15809,25 +15209,18 @@ class CaseContextCollectionReplyProvider {
   followUpInputs: string[] = [];
   sourcesInputs: string[] = [];
   evalInputs: string[] = [];
-  /** The message of each Eval turn that asked the model, in order. */
   evalMessages: string[] = [];
-  /** How many Eval turns had asked the model when the hold was armed. */
   evalTurnsAtHold = 0;
-  /** Forward each Eval turn to the real model provider. */
   liveEvals = false;
-  /** Answer each Eval turn as the provider answers a key with no credit. */
   evalCreditSpent = false;
-  /** Forward the learning turn to the real model provider. */
   liveLearning = false;
   liveLearningAnswers: { status: number; model: string }[] = [];
   liveEvalAnswers: { status: number; model: string }[] = [];
   modelOutage = false;
-  /** Mail that arrived after the anchor, as Gmail holds it. */
   inbox = new Map<
     string,
     Readonly<{ threadId: string; from: string; body?: string }>
   >();
-  /** The arrivals the next history read reports, and its history id. */
   arrivals: readonly string[] = [];
   historyId = 1001;
   arrive(
@@ -15843,13 +15236,8 @@ class CaseContextCollectionReplyProvider {
     this.arrivals = messages.map((message) => message.id);
     this.historyId = historyId;
   }
-  /**
-   * One provider call the journey stops, to end the Actor during it. The
-   * call and the journey run in different Actors, so each watches the phase.
-   */
   held: {
     readonly at: "model" | "acknowledgement" | "preview" | "send" | "cleanup";
-    /** The message whose model request a hold at the model stops. */
     readonly message: string;
     phase: "armed" | "reached" | "released";
   } | null = null;
@@ -15892,8 +15280,6 @@ class CaseContextCollectionReplyProvider {
     const arrived = [...this.inbox].find(([id]) =>
       path.endsWith(`/messages/${id}`),
     );
-    // What Gmail returns for the message. A metadata read takes the headers
-    // it named from it, and a full read takes the body too.
     if (arrived !== undefined)
       return HttpResponse.json({
         id: arrived[0],
@@ -15983,7 +15369,6 @@ class CaseContextCollectionReplyProvider {
         caseContextCollectionDraftBody(encoded) ===
           automaticReply(previewing.message)
       ) {
-        // The Connector stops while it reads the draft it is about to send.
         await this.hold(previewing);
         return new Response(null, { status: 503 });
       }
@@ -16017,7 +15402,6 @@ class CaseContextCollectionReplyProvider {
     throw new Error(`Unexpected CaseContextCollection Gmail read ${path}`);
   }
   draftUpdates = 0;
-  /** Each message Gmail accepted and answered for, with the id it gave. */
   sent: { id: string; raw: string }[] = [];
   async update({
     request,
@@ -16062,7 +15446,6 @@ class CaseContextCollectionReplyProvider {
         caseContextCollectionDraftBody(raw.raw) ===
           automaticReply(sending.message)
       ) {
-        // Gmail accepts the message, and its answer never arrives.
         this.acceptedRfcMessageId =
           decodeRaw(raw.raw)
             .split("\r\n")
@@ -16100,7 +15483,6 @@ class CaseContextCollectionReplyProvider {
       held.phase === "armed" &&
       caseContextCollectionDraftBody(raw.message.raw) === ACKNOWLEDGEMENT
     ) {
-      // The request never reaches Gmail: no draft is made.
       await this.hold(held);
       return new Response(null, { status: 503 });
     }
@@ -16134,7 +15516,6 @@ class CaseContextCollectionReplyProvider {
       raw !== undefined &&
       caseContextCollectionDraftBody(raw) === automaticReply(removing.message)
     ) {
-      // The sent reply's draft is still in Gmail when the Connector stops.
       await this.hold(removing);
       return new Response(null, { status: 503 });
     }
@@ -16142,7 +15523,6 @@ class CaseContextCollectionReplyProvider {
     return new Response(null, { status: 204 });
   }
 }
-/** The plain-text body of a raw message as the Connector built it. */
 function caseContextCollectionDraftBody(encoded: string): string {
   return new TextDecoder().decode(
     decodeBase64(
@@ -16151,7 +15531,6 @@ function caseContextCollectionDraftBody(encoded: string): string {
   );
 }
 
-/** The request text of one model request: what the turn's prompt was. */
 function modelPrompt(request: string): string {
   const raw: unknown = JSON.parse(request);
   const user =
@@ -16246,13 +15625,6 @@ it(
   90_000,
 );
 
-/**
- * Plan 83: with no agent, new mail lists itself, except mail from a sender that
- * takes no replies. A person writes the reply. The recipient comes from the
- * thread, a repeated request sends nothing more, and a send that Gmail does not
- * confirm is never sent again.
- */
-/** The decoded parts of a multipart reply, by content type. */
 function mimeParts(message: string): Record<string, string> {
   const parts: Record<string, string> = {};
   for (const section of message.split(/\r\n--pantry_[^\r\n]*\r\n/u)) {
@@ -16335,7 +15707,6 @@ async function personReplyJourney(): Promise<void> {
     http.get(
       "https://gmail.googleapis.com/gmail/v1/users/me/messages",
       ({ request }) => {
-        // The search for a send that Gmail did not confirm finds nothing.
         if (new URL(request.url).searchParams.has("q"))
           return HttpResponse.json({ messages: [] });
         return HttpResponse.json({
@@ -16357,7 +15728,6 @@ async function personReplyJourney(): Promise<void> {
         return HttpResponse.json({ id: "sent-person-1", threadId: "t1" });
       },
     ),
-    // A message over a few megabytes goes to Gmail's upload endpoint.
     http.post(
       "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send",
       async ({ request }) => {
@@ -16399,10 +15769,8 @@ async function personReplyJourney(): Promise<void> {
     },
     whatsapp: { kind: "none" },
   });
-  // GitHub's noreply@ mail waits for nobody.
   expect(JSON.stringify(before)).not.toContain("Storage is almost full");
 
-  // The Inbox sends a reply as the operation `mail_reply.send` (FND-12).
   const reply = (key: string, body: Record<string, unknown>) =>
     exports.default.fetch(
       `https://localhost/v1/control/organisations/${organisationId}/operations/mail_reply.send`,
@@ -16428,7 +15796,6 @@ async function personReplyJourney(): Promise<void> {
   const blank = await reply(crypto.randomUUID(), { threadId: "t1", body: " " });
   expect(blank.status).toBe(422);
 
-  // A draft that waits on the thread decides the reply, and nothing is sent.
   const waitingAt = Date.now();
   await fixtureDatabase()
     .prepare(
@@ -16452,7 +15819,6 @@ async function personReplyJourney(): Promise<void> {
     )
     .run();
 
-  // A failed send is looked up by its Message-ID, reported and not repeated.
   sendFails = true;
   const uncertainKey = crypto.randomUUID();
   const uncertain = await reply(uncertainKey, {
@@ -16474,8 +15840,6 @@ async function personReplyJourney(): Promise<void> {
 
   sendFails = false;
   sends.length = 0;
-  // A formatted reply sends its document. A link that is not http, https or
-  // mailto is refused, and nothing goes.
   const forged = await reply(crypto.randomUUID(), {
     threadId: "t1",
     body: "Click",
@@ -16490,7 +15854,6 @@ async function personReplyJourney(): Promise<void> {
   });
   expect(forged.status).toBe(422);
   expect(sends).toHaveLength(0);
-  // Gmail refuses a program file, so the reply with one is refused first.
   const program = await reply(crypto.randomUUID(), {
     threadId: "t1",
     body: "The tool.",
@@ -16552,7 +15915,6 @@ async function personReplyJourney(): Promise<void> {
     "filename*=UTF-8''Delivery%20note%20%C2%ABFriday%C2%BB.pdf",
   );
   expect(raw.threadId).toBe("t1");
-  // The server renders both parts from the document, not from the body.
   const parts = mimeParts(message);
   expect(parts["text/plain"]).toBe(
     "Friday is fine <script>alert(1)</script>\n1. Pastry boxes\n   1. Two trays",
@@ -16565,7 +15927,6 @@ async function personReplyJourney(): Promise<void> {
   );
   expect(parts["application/pdf"]).toBe(note);
 
-  // A reply with a large file goes as an upload, in the same thread.
   const large = new Uint8Array(6 * 1024 * 1024).fill(0x41);
   const uploaded = await reply(crypto.randomUUID(), {
     threadId: "t1",
@@ -16589,15 +15950,12 @@ async function personReplyJourney(): Promise<void> {
   expect(uploads[0]?.body).toContain("Content-Type: message/rfc822");
   expect(uploads[0]?.body).toContain('filename="photos.zip"');
 
-  // The same request does not send again.
   const repeated = await reply(key, formatted);
   expect(await repeated.json()).toEqual(answer);
   expect(sends).toHaveLength(1);
 
-  // The thread's newest message is the mailbox's now, so the row leaves.
   expect(await list()).toMatchObject({ email: { unanswered: [] } });
 
-  // Without the mailbox grant, the mailbox lists nothing and refuses a reply.
   answered = false;
   expect(await list()).toMatchObject({
     email: { unanswered: [{ threadId: "t1" }] },

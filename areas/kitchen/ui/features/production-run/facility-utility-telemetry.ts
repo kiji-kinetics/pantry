@@ -36,8 +36,8 @@ export function computeFacilityUtilityTelemetry(
   let l2 = 0;
   let l3 = 0;
   let waterFlowLpm = 0.2;
-  let sensibleHeatRejectionWatts = 420; // operator + lighting + electronics baseline
-  let latentVaporGps = 0.14; // operator respiration + ambient baseline (g/s)
+  let sensibleHeatRejectionWatts = 420;
+  let latentVaporGps = 0.14;
 
   for (const app of appliances) {
     const w = app.powerWatts;
@@ -45,7 +45,6 @@ export function computeFacilityUtilityTelemetry(
     const doorOpen = app.doorOpenRatio;
     switch (app.appliance) {
       case "maruzen-mbco-4me":
-        // Single-phase 200 V supply across L1 and L2.
         l1 += w / 2;
         l2 += w / 2;
         if (app.status === "active") waterFlowLpm += 0.55;
@@ -89,7 +88,6 @@ export function computeFacilityUtilityTelemetry(
         break;
       case "hoshizaki-rt-120snj":
         l3 += w;
-        // Refrigeration condenser rejects electrical input + extracted cabinet heat (COP ~ 2.2)
         sensibleHeatRejectionWatts += w * 2.15;
         break;
       case "severin-sm-3587":
@@ -134,7 +132,6 @@ export function computeFacilityUtilityTelemetry(
         ? "high-draw"
         : "nominal";
 
-  // Room HVAC & Canopy Hood Psychrometrics (room volume 268.8 m³ = 9492 ft³)
   const canopyHoodExhaustCfm = Math.min(
     1450,
     Math.round(450 + sensibleHeatRejectionWatts * 0.14 + latentVaporGps * 180),
@@ -142,7 +139,6 @@ export function computeFacilityUtilityTelemetry(
   const airChangesPerHour = Number(
     ((canopyHoodExhaustCfm * 60) / 9492).toFixed(1),
   );
-  // Hood captures ~68% of sensible/latent plume; remaining load warms and humidifies the room air
   const uncapturedSensibleW = sensibleHeatRejectionWatts * 0.32;
   const roomDryBulbC = Number(
     Math.min(27.5, 21.0 + uncapturedSensibleW / 540).toFixed(1),
@@ -150,13 +146,11 @@ export function computeFacilityUtilityTelemetry(
   const relativeHumidityPercent = Number(
     Math.min(72.0, 48.0 + latentVaporGps * 7.8).toFixed(1),
   );
-  // Magnus-Tetens saturation vapor pressure (kPa) & dew point (°C)
   const pSatKpa =
     0.61078 * Math.exp((17.27 * roomDryBulbC) / (roomDryBulbC + 237.3));
   const pVapKpa = (relativeHumidityPercent / 100) * pSatKpa;
   const gamma = Math.log(Math.max(1e-4, pVapKpa / 0.61078));
   const dewPointC = Number(((237.3 * gamma) / (17.27 - gamma)).toFixed(1));
-  // Stull (2011) wet-bulb temperature (°C)
   const wetBulbC = Number(
     (
       roomDryBulbC *
@@ -187,7 +181,6 @@ export function computeFacilityUtilityTelemetry(
         ? "high-sensible-load"
         : "nominal";
 
-  // Room composite acoustic noise (dBA logarithmic sum) & ISO 10816 rotary vibration severity
   const hoodAeroNoiseDba =
     43.0 + 11.5 * Math.log10(Math.max(1, canopyHoodExhaustCfm / 450));
   let acousticPowerSum = Math.pow(10, hoodAeroNoiseDba / 10);
@@ -967,7 +960,6 @@ export function computeApplianceAcousticsAndVibration(
     status === "active" || completedCount > 0 || status === "fault";
   switch (appliance) {
     case "waring-wsg60": {
-      // 18,000 RPM commercial spice/paste grinder
       const activeDba = Number(
         (83.6 + torqueNm * 1.8 + Math.min(12, viscosityPas) * 0.14).toFixed(1),
       );
@@ -996,7 +988,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "vitamix-quiet-one": {
-      // 9,500 RPM blender with magnetic sound enclosure (or +10 dBA / unseated jar vibration when lid-faulted)
       const activeDba = Number(
         (66.4 + torqueNm * 2.2 + Math.min(8, viscosityPas) * 0.32).toFixed(1),
       );
@@ -1025,7 +1016,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "hobart-hl200": {
-      // 185 RPM 20-qt planetary mixer gearhead
       const activeDba = Number(
         (64.5 + torqueNm * 0.65 + Math.min(6, viscosityPas) * 0.4).toFixed(1),
       );
@@ -1033,7 +1023,6 @@ export function computeApplianceAcousticsAndVibration(
         (1.45 + torqueNm * 0.24 + Math.min(6, viscosityPas) * 0.18).toFixed(2),
       );
       if (status === "fault") {
-        // Interlock brake trip & safety cage alarm
         return {
           acousticNoiseDba: 74.8,
           vibrationMmPerSecRms: 3.42,
@@ -1055,7 +1044,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "la-marzocco-linea-classic-s-2g": {
-      // 1,725 RPM 9-bar brass rotary vane pump
       const activeDba = Number((63.8 + pressureBar * 0.62).toFixed(1));
       const activeVib = Number((1.25 + pressureBar * 0.16).toFixed(2));
       const peakDba = hasCycleHistory ? Math.max(69.4, activeDba) : 43.5;
@@ -1071,7 +1059,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "severin-sm-3587": {
-      // 2,400 RPM magnetic induction milk frother
       const activeDba = Number((56.4 + viscosityPas * 4.5).toFixed(1));
       const activeVib = Number((0.92 + viscosityPas * 0.8).toFixed(2));
       const peakDba = hasCycleHistory ? Math.max(57.2, activeDba) : 37.5;
@@ -1087,7 +1074,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "maruzen-mbco-4me": {
-      // 1,450 RPM reversing convection blower
       const liveDba =
         status === "fault"
           ? 66.2
@@ -1107,7 +1093,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "hoshizaki-rt-120snj": {
-      // 2,100 / 900 RPM hermetic rotary refrigeration compressor
       const liveDba = Number(
         (status === "active"
           ? 54.2 + (pressureBar - 1.8) * 2.5
@@ -1124,7 +1109,6 @@ export function computeApplianceAcousticsAndVibration(
       };
     }
     case "winterhalter-uc-l": {
-      // 2,800 RPM undercounter wash circulation pump
       const liveDba =
         status === "fault"
           ? 64.5

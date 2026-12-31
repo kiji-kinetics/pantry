@@ -56,14 +56,6 @@ import {
   written,
 } from "./stock-parts";
 
-/**
- * The requests of the Stock pages, as operations (FND-12): a production
- * request, its next step, and the order of a purchase request. A caller names
- * the item, the request and the values as a person does. The step reads the
- * position, the recipe, the list and each revision from the records of now.
- * Each one is an entry of a list of the shop (COM-05).
- */
-
 export const PRODUCTION_LIST = "production_requests";
 const PURCHASE_LIST = "replenishment_queue";
 
@@ -135,10 +127,8 @@ const PURCHASE_STATUS = {
 
 type Plane = NonNullable<Awaited<ReturnType<typeof operationEntityPlane>>>;
 
-/** The shop and its lists for one step. */
 export type Desk = Readonly<{ shop: OperationShop; plane: Plane }>;
 
-/** Null: the Organisation has no merchant, or Commerce gave no answer. */
 export async function openDesk(
   context: OperationCardContext<Env>,
 ): Promise<Desk | null> {
@@ -149,10 +139,6 @@ export async function openDesk(
   return shop === null || plane === null ? null : { shop, plane };
 }
 
-/**
- * The list as the shop published it. "off": the shop has not turned the list
- * on. Null: Commerce gave no answer.
- */
 async function publishedList(
   context: OperationCardContext<Env>,
   { plane }: Desk,
@@ -172,7 +158,6 @@ async function publishedList(
 
 type Entry = Readonly<{ entry: CommerceListEntry; listRevision: number }>;
 
-/** "missing": the list has no entry with the id. Null: no answer. */
 export async function entryOf(
   { plane }: Desk,
   listId: string,
@@ -194,7 +179,6 @@ export async function entryOf(
       };
 }
 
-/** What each command of a step names. */
 function commandScope(
   context: OperationContext<Env>,
   { shop, plane }: Desk,
@@ -213,11 +197,6 @@ function commandScope(
 
 type Rejection = CommerceEntityPlaneError;
 
-/**
- * Sends one command. An engine that gives no answer possibly made the
- * change, so the end is not known: the error tells the gate so, and the same
- * call again finds what the first run made.
- */
 async function send(
   context: OperationContext<Env>,
   { plane }: Desk,
@@ -227,7 +206,6 @@ async function send(
   const result = await plane.client.command(command);
   if (!result.ok) throw new Error(`Commerce did not confirm ${what}`);
   if (result.value.status !== "accepted") return result.value.error;
-  // The open pages and the projections follow at once.
   await queueCommerceFeed(context.env, {
     organisationId: context.scope.organisationId,
     integrationAccountId: plane.integrationAccountId,
@@ -235,7 +213,6 @@ async function send(
   return null;
 }
 
-/** The refusal of the engine in the words of the operation. */
 function rejected(
   error: Rejection,
 ): OperationRefused<keyof typeof REQUEST_REFUSALS> {
@@ -262,10 +239,6 @@ function statusWords(
 ): Words | string {
   return words[status] ?? status;
 }
-
-// ---------------------------------------------------------------------------
-// A production request
-// ---------------------------------------------------------------------------
 
 const CREATE_REFUSALS = {
   ...PLACE_REFUSALS,
@@ -319,7 +292,6 @@ type CreateOutcome = Readonly<{
   recipeId: string;
 }>;
 
-/** The request as the records of now allow it, with its card. */
 function planCreate({ shop }: Desk, input: ProductionRequestCreateInput) {
   const place = placeOf(shop.snapshot, input);
   if (place.kind === "refused") return place;
@@ -406,7 +378,6 @@ export const productionRequestCreate = defineOperation({
   }),
   authority: AUTHORITY,
   content: STOCK_CONTENT,
-  // The kitchen plans its day from the requests, and no step takes one back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -443,7 +414,6 @@ export const productionRequestCreate = defineOperation({
     if (list === null) return { kind: "unavailable" };
     if (list === "off") return refused("production_not_set_up");
     const nonce = (await sha256Hex(context.key)).slice(0, 32);
-    // The key names the request, so a second run of the call finds it.
     const requestId = `production_request_${nonce}`;
     const made = await entryOf(desk, PRODUCTION_LIST, requestId);
     if (made === null) return { kind: "unavailable" };
@@ -494,10 +464,6 @@ export const productionRequestCreate = defineOperation({
   },
 });
 
-// ---------------------------------------------------------------------------
-// The next step of a production request
-// ---------------------------------------------------------------------------
-
 const ADVANCE_REFUSALS = {
   ...REQUEST_REFUSALS,
   production_not_set_up: PRODUCTION_NOT_SET_UP,
@@ -525,11 +491,9 @@ type AdvanceRefusal = keyof typeof ADVANCE_REFUSALS;
 type AdvanceOutcome = Readonly<{
   requestId: string;
   status: "accepted" | "scheduled";
-  /** False: the request had the status already. */
   changed: boolean;
 }>;
 
-/** The request of now and what the step does to it. */
 async function planAdvance(desk: Desk, input: ProductionRequestAdvanceInput) {
   const read = await entryOf(desk, PRODUCTION_LIST, input.requestId);
   if (read === null) return null;
@@ -603,10 +567,7 @@ export const productionRequestAdvance = defineOperation({
   refusals: ADVANCE_REFUSALS,
   subject: ({ requestId }) => ({ type: "production_request", id: requestId }),
   authority: AUTHORITY,
-  // An id and a status: the input holds no text.
   content: { ...STOCK_CONTENT, readers: "asker" },
-  // The kitchen plans its day from an accepted request, and no step takes
-  // the acceptance back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -674,10 +635,6 @@ export const productionRequestAdvance = defineOperation({
   },
 });
 
-// ---------------------------------------------------------------------------
-// The order of a purchase request
-// ---------------------------------------------------------------------------
-
 const UPDATE_REFUSALS = {
   ...REQUEST_REFUSALS,
   purchasing_inactive: PURCHASING_INACTIVE,
@@ -707,7 +664,6 @@ type UpdateRefusal = keyof typeof UPDATE_REFUSALS;
 type UpdateOutcome = Readonly<{
   requestId: string;
   status: "requested" | "expected";
-  /** False: the request had these values already. */
   changed: boolean;
 }>;
 
@@ -725,13 +681,11 @@ function entryStatus(entry: CommerceListEntry): string | null {
   return value?.kind === "status" ? String(value.value) : null;
 }
 
-/** A text that a person may leave empty: null with no characters. */
 function textOrNull(value: string | null): string | null {
   const text = value?.trim() ?? "";
   return text === "" ? null : text;
 }
 
-/** The purchase request of now and the values after the order. */
 async function planUpdate(
   context: OperationCardContext<Env>,
   desk: Desk,
@@ -814,7 +768,6 @@ async function planUpdate(
     listRevision: Number(list.publishedRevision),
     attributeValues: purchaseRequestAttributeValues(list, entry, {
       owner,
-      // An order keeps its number. A first order takes that of its entry.
       purchaseRequestId:
         textOrNull(
           listEntryText(entry.attributeValues, "purchase_request_id"),
@@ -869,10 +822,7 @@ export const purchaseRequestUpdate = defineOperation({
   refusals: UPDATE_REFUSALS,
   subject: ({ requestId }) => ({ type: "purchase_request", id: requestId }),
   authority: AUTHORITY,
-  // The name and the notes are text that each member reads on Purchasing.
   content: STOCK_CONTENT,
-  // The shop plans its deliveries from the order, and the status of a
-  // request does not go back.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

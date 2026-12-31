@@ -1,6 +1,3 @@
-// A page of Kiji in a real browser, with the packed SDK, the built frame and
-// the engine itself behind the checkout origin. No request leaves the
-// machine: an address that the journey does not serve fails the journey.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -44,24 +41,15 @@ export type Shop = Readonly<{
   cafe: CheckoutCafe;
   context: Context;
   page: Page;
-  /** What the browser refused because of a policy. */
   violations: string[];
-  /** The scripts of a provider, and the page or frame that loaded each. */
   scripts: { address: string; by: string }[];
-  /** Each map that Google draws in a frame, and the referrer that it gets. */
   maps: { address: string; referer: string | null }[];
-  /** Each request to the engine on the checkout origin. */
   calls: { method: string; path: string; status: number }[];
-  /** Addresses that the journey does not serve. */
   strays: string[];
   settings: {
-    /** The providers send their notifications at once. */
     notify: boolean;
-    /** Runs before an answer of the engine goes back. */
     beforeAnswer: ((path: string, method: string) => Promise<void>) | null;
-    /** The engine does not answer. */
     offline: boolean;
-    /** The requests with this address never reach the engine. */
     lost: RegExp | null;
   };
   newTab(): Promise<Page>;
@@ -75,9 +63,7 @@ export async function openShop(
     width?: number;
     contextOptions?: object;
     cafe?: CheckoutCafe;
-    /** The platform's key of Google's map. */
     mapKey?: string;
-    /** Replaces the policy of the frame's document, as a broken release would. */
     policy?: (policy: string) => string;
   }> = {},
 ): Promise<Shop> {
@@ -151,7 +137,6 @@ export async function openShop(
       case "https://komoju.com":
         return komojuAnswer(route);
       case "https://www.google.com":
-        // Google's map in its frame. The journey keeps what Google receives.
         shop.maps.push({
           address: url.href,
           referer: (await request.allHeaders()).referer ?? null,
@@ -162,23 +147,19 @@ export async function openShop(
           "text/html",
         );
       case "https://fonts.googleapis.com":
-        // A shop's own pages load their fonts; the journey has none.
         return answer(route, "", "text/css");
       case "https://web.squarecdn.com":
         shop.scripts.push({ address: url.href, by: request.frame().url() });
         return answer(route, FAKE_SQUARE, "text/javascript");
       case "https://fonts.googleapis.com":
-        // The style sheet of the fonts of a shop's own order page.
         return answer(route, "", "text/css");
       case "https://komoju.test":
-        // The bank's own page, which sends the buyer back.
         if (url.pathname === "/3ds")
           return answer(
             route,
             `<!doctype html><title>Bank</title><p>Bank check</p><a href="${cafe.komoju.sessionReturn(url.searchParams.get("session_id") ?? "")}">Approve</a>`,
             "text/html",
           );
-        // The wallet's own page.
         return answer(
           route,
           "<!doctype html><title>Wallet</title><p>Wallet app</p>",
@@ -190,7 +171,6 @@ export async function openShop(
     }
   });
 
-  /** Kiji's storefront, whose Worker sends `/v1` to the engine. */
   function storefrontAnswer(route: Route, url: URL) {
     if (url.pathname.startsWith("/v1/")) return engineAnswer(route, url);
     const asset = url.pathname.startsWith("/assets/");
@@ -241,9 +221,7 @@ export async function openShop(
         headers,
         body: await response.text(),
       });
-    } catch {
-      // The page is gone; nobody reads the answer.
-    }
+    } catch {}
   }
 
   const cors = { "access-control-allow-origin": "*" };
@@ -255,7 +233,6 @@ export async function openShop(
       session: string;
       card: string;
     }>;
-    // KOMOJU takes no card in a session that ended or that was paid.
     if (cafe.komoju.sessionStatus(sent.session) !== "pending")
       return json(route, {
         error: { message: "This payment session is over." },
@@ -265,7 +242,6 @@ export async function openShop(
       return json(route, { error: { message: "KOMOJU declined the card." } });
     }
     if (sent.card === CARD.challenge) {
-      // The payment waits while the bank checks the buyer on its own page.
       cafe.komoju.cardPayment(sent.session, "pending");
       return json(route, {
         redirect: `https://komoju.test/3ds?session_id=${sent.session}`,
@@ -273,7 +249,6 @@ export async function openShop(
     }
     const payment = cafe.komoju.cardPayment(sent.session, "captured");
     if (shop.settings.notify) await notifyKomoju(cafe, payment);
-    // The bank charges the card, and the browser loses KOMOJU's answer.
     if (sent.card === CARD.lost) return route.abort();
     return json(route, {
       redirect: cafe.komoju.sessionReturn(sent.session),
@@ -285,7 +260,6 @@ export async function openShop(
   return { ...shop, page };
 }
 
-/** Opens a page with the packed SDK, by default a page of Kiji. */
 export async function openPage(
   page: Page,
   site: string = KIJI_PAGE,
@@ -312,7 +286,6 @@ export async function openPage(
 
 type Checkout = Readonly<{ checkoutId: string; token: string }>;
 
-/** Opens the checkout: a dialog, or the page's own element. */
 export async function pay(
   page: Page,
   checkout: Checkout,
@@ -385,10 +358,6 @@ export async function pay(
   );
 }
 
-/**
- * Opens a page of Kiji's storefront with the shop's clock, so that its quotes
- * are not old and its shop hours read the shop's time.
- */
 export async function openStorefrontPage(
   shop: Shop,
   path: string,
@@ -404,19 +373,16 @@ export async function openStorefrontPage(
   await shop.page.goto(`${KIJI_PAGE}${path}`);
 }
 
-/** The payment frame, as the buyer sees it. */
 export function frameOf(page: Page): Scope {
   return page.frameLocator(`iframe[src^="${CHECKOUT_ORIGIN}/frame/"]`);
 }
 
-/** Waits for a screen of the frame, by its heading. */
 export function screen(frame: Scope, heading: string): Promise<void> {
   return frame
     .getByRole("heading", { name: heading })
     .waitFor({ timeout: 20_000 });
 }
 
-/** The frame's window, for what its scripts recorded. */
 export async function frameWindow(page: Page): Promise<Frame> {
   for (let round = 0; round < 100; round += 1) {
     const frame = page
@@ -428,7 +394,6 @@ export async function frameWindow(page: Page): Promise<Frame> {
   throw new Error("No payment frame");
 }
 
-/** How the checkout ended, as the page got it. */
 export async function result(
   page: Page,
 ): Promise<Readonly<{ kind: string; reason?: string; order?: unknown }>> {
@@ -447,7 +412,6 @@ export async function result(
   );
 }
 
-/** What the page has of the result now. */
 export function resultNow(page: Page): Promise<unknown> {
   return page.evaluate(
     () => (window as unknown as { result: unknown }).result ?? null,
@@ -460,7 +424,6 @@ export function events(page: Page): Promise<unknown[]> {
   );
 }
 
-/** Waits until `read` gives true. */
 export async function until(
   what: string,
   read: () => Promise<boolean> | boolean,

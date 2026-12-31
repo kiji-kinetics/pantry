@@ -215,7 +215,6 @@
   text-underline-offset: 3px;
 }
 
-/* The same label/value rows as the profile above it. */
 .checkout-profile-review dl div {
   display: grid;
   grid-template-columns: 162px minmax(0, 1fr);
@@ -283,7 +282,6 @@
   background: var(--danger-bg) !important;
 }
 
-/* The review is a plain section under a rule, not a box. */
 .checkout-profile-review {
   margin: 0 24px 24px;
   padding-block-start: 20px;
@@ -427,7 +425,6 @@
   line-height: 1.5;
 }
 
-/* The facts of the checkout, in the order of a purchase. */
 .checkout-experience {
   padding: 0 24px;
 }
@@ -478,7 +475,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The title line: the name, its state, and where it is live. */
 .checkout-profile-live {
   color: var(--ink-2);
   font-size: 13px;
@@ -508,8 +504,6 @@
   background: var(--surface);
 }
 
-/* The checks before a publish: a passed check is its name, a failed check
-   also says what to do. The storefront actions close the row. */
 .checkout-profile-checks {
   display: flex;
   flex-wrap: wrap;
@@ -571,7 +565,6 @@
   min-width: 200px;
 }
 
-/* The versions: a heading, the new draft form, then one row for each. */
 .checkout-profile-list {
   display: grid;
   gap: 16px;
@@ -658,7 +651,6 @@
   }
 }
 
-/* Plan 98: a payment account for each method, one row per method. */
 .checkout-payment-routes-field {
   display: grid;
   gap: 6px;
@@ -751,8 +743,6 @@
     font-size: 16px;
   }
 }
-
-/* The sites that may show the checkout (Plan 98). */
 
 .checkout-sites {
   display: grid;

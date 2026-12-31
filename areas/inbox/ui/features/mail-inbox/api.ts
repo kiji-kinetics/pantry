@@ -43,7 +43,6 @@ import {
 } from "@kiji-kinetics/control-api/portal/mail-agent";
 import { inboxText } from "./inbox-messages";
 
-/** The problems that the Inbox's requests name, in the person's words. */
 const API_TEXT = defineMessages({
   en: {
     agentUnexpected: "The mailbox agent returned an unexpected response.",
@@ -143,10 +142,6 @@ export async function resumeMailAgent(
   );
 }
 
-/**
- * When the agent reads the mailbox's new mail next. A check asks Gmail now,
- * for a push that is late or that never comes, as on a local backend.
- */
 export type MailboxCheck =
   Readonly<{ kind: "scheduled"; at: number }> | Readonly<{ kind: "observed" }>;
 
@@ -168,7 +163,6 @@ export async function checkMailAgent(
   throw new Error(apiText().checkUnexpected);
 }
 
-/** The supplier that one sender address of the mailbox is linked to. */
 export async function readMailSenderLink(
   organisationId: string,
   accountId: string,
@@ -180,7 +174,6 @@ export async function readMailSenderLink(
     .find(isCsrfCookie)
     ?.slice("pantry_csrf=".length);
   if (csrf === undefined) throw new Error(apiText().sessionExpired);
-  // The address goes in the body, so that no URL log keeps it.
   return parseMailSenderLinkResponse(
     await controlSignal(
       `${mailAgentPath(organisationId, accountId)}/sender-links/read`,
@@ -190,7 +183,6 @@ export async function readMailSenderLink(
   );
 }
 
-/** Links the sender address to a supplier. New mail from it uses the link. */
 export async function linkMailSender(
   organisationId: string,
   accountId: string,
@@ -207,10 +199,6 @@ export async function linkMailSender(
 
 export type MailSupplierOption = Readonly<{ supplierId: string; name: string }>;
 
-/**
- * The suppliers of the Organisation, as the Suppliers page lists them. Null
- * when purchasing is not set up: the workspace then has no supplier directory.
- */
 export async function readMailSupplierOptions(
   organisationId: string,
 ): Promise<readonly MailSupplierOption[] | null> {
@@ -263,13 +251,11 @@ export type InboxWhatsAppSource =
     }>;
 
 type InboxRead = Readonly<{
-  /** Null when the email source could not be read. */
   replies: readonly EmailReplyQueueItem[] | null;
   unanswered: readonly InboxUnansweredThread[];
   whatsapp: InboxWhatsAppSource;
 }>;
 
-/** One read of both sources (Plan 83). One can fail without the other. */
 export async function readInbox(
   organisationId: string,
   signal: AbortSignal,
@@ -303,14 +289,8 @@ export async function readInbox(
   };
 }
 
-/** The result of a reply that a person wrote. Gmail may not confirm it. */
 type MailPersonReplyResult = "sent" | "send_indeterminate";
 
-/**
- * Sends a person's reply, as the operation `mail_reply.send` (FND-12). The
- * caller keeps one idempotency key for the reply until a send is answered, so
- * that a retry gets the first answer and sends nothing more.
- */
 export async function sendMailPersonReply(
   organisationId: string,
   accountId: string,
@@ -345,10 +325,6 @@ function mailAgentPath(organisationId: string, accountId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/agent-mailboxes/${encodeURIComponent(accountId)}`;
 }
 
-/**
- * Google refused the mailbox's sign-in. No read of it can succeed until a
- * person reconnects the mailbox, so the Inbox asks for that.
- */
 export class MailReconnectRequired extends Error {
   constructor() {
     super(apiText().reconnect);
@@ -391,17 +367,11 @@ function isCsrfCookie(cookie: string): boolean {
   return cookie.startsWith("pantry_csrf=");
 }
 
-/** A write needs the session's CSRF cookie: without one the person signs in again. */
 function requireSession(): void {
   if (!document.cookie.split("; ").some(isCsrfCookie))
     throw new Error(apiText().sessionExpired);
 }
 
-/**
- * A mail request's answer: accepted or refused, the status of a refusal and
- * the JSON body. A lost connection, a cancel and an answer that is not JSON stay
- * failures, as they were before this used the control client.
- */
 export async function mailAnswer(
   request: Promise<unknown>,
 ): Promise<Readonly<{ ok: boolean; status: number; raw: unknown }>> {
@@ -423,8 +393,6 @@ export async function mailOrganizationRequest(
   signal: AbortSignal,
 ): Promise<unknown> {
   if (command.kind !== "read") requireSession();
-  // A pause, a resume and a correction are operations (FND-12). The panel
-  // reads the rules again after each one.
   if (
     command.kind === "pause" ||
     command.kind === "resume" ||

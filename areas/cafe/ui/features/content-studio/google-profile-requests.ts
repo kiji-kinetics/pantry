@@ -44,7 +44,6 @@ export async function changeGoogleProfile(
         return answer.authorizationUrl;
       throw new Error("The Google sign-in answer is not valid.");
     }
-    // The choice of the location and the disconnect are operations (FND-12).
     case "location":
       await requestOperation(
         organisationId,

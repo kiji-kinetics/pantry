@@ -394,7 +394,6 @@ class Viewer extends React.Component<Props, State> {
       this.frames.length &&
       this.state.playing &&
       !this.raf &&
-      // Keep two half-second batches in reserve when the solver falls behind.
       (status.kind === "completed" ||
         (status.kind === "running" && this.end() - this.state.time >= 1))
     ) {

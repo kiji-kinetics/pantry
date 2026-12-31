@@ -2,14 +2,8 @@ import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { identifier, label } from "./bakery-surface-text.ts";
 
-// The floor plan of the Kitchen surface: the equipment and the openings of
-// the shift layout, the store interior, the floor plan history, and the
-// parsers of their wire values. Moved from bakery-surface.ts (file-size
-// ratchet).
-
 const MAX_EQUIPMENT = 40;
 
-// An appliance on the open floor plan, with its yaw in whole degrees and optional mm coordinates.
 export type BakerySurfaceEquipment = Readonly<{
   id: string;
   label: string;
@@ -407,7 +401,6 @@ function sameEquipmentId(id: string, item: BakerySurfaceEquipment): boolean {
   return item.id === id;
 }
 
-// A yaw in whole degrees, from -180 (exclusive) to 180.
 export function rotationDegrees(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -417,7 +410,6 @@ export function rotationDegrees(value: unknown): value is number {
   );
 }
 
-// The yaw after Rotate 90°: snapped to a quarter turn, then turned once more.
 export function quarterTurnDegrees(rotationDegrees: number): number {
   const turned = Math.round(rotationDegrees / 90) * 90 + 90;
   const normalized = ((((turned + 180) % 360) + 360) % 360) - 180;

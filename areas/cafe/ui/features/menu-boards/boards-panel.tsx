@@ -61,14 +61,6 @@ import { CAFE_MESSAGES, type CafeMessages } from "../cafe-messages";
 import "./menu-boards.css";
 import "./board-workspace.css";
 
-/**
- * Menu Designer › Boards (Plan 40B phase 1). A board starts from a fixed layout and
- * the shop's menu. People edit it together in its shared draft; the preview
- * shows the live prices and sold-out marks. Publishing sends the board to
- * every screen that plays it. A board holds no price: a new price keeps its
- * own approval path.
- */
-
 type BoardsState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "ready"; boards: readonly MenuBoardSummary[]; archived: readonly ArchivedBoard[] }>
@@ -115,7 +107,6 @@ const MESSAGES = defineMessages({
     undo: "Undo",
     redo: "Redo",
     inspector: "Inspector",
-    /** The people on the menu, besides this person. */
     people: (others: number) =>
       others === 0
         ? "Only you on this menu"
@@ -193,7 +184,6 @@ const MESSAGES = defineMessages({
     },
     connecting: "Connecting…",
     reconnecting: "Reconnecting…",
-    /** Why the shared menu stopped; the room's code follows. */
     failure: {
       access_ended: CAFE_MESSAGES.en.sharedMenu.accessEnded,
       not_applied:
@@ -332,7 +322,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** Why a publish failed; the inspector names it in the person's language. */
 type PublishFailure = keyof Messages["publishFailure"];
 
 type PublishState =
@@ -343,30 +332,15 @@ type PublishState =
 
 const EMPTY_MENU: MenuDraftSnapshot = { title: "Café menu", sections: [], items: [] };
 
-/**
- * The Boards workspace (Plan 40B): the board on a canvas that fills the
- * page, with the tools in floating panels over it, as in a design tool.
- * The left panel lists the boards and the layers, the toolbar floats at the
- * top, and the right panel holds the inspector and Publish.
- */
 export function MenuBoardsPanel(props: Readonly<{
   organisationId: string;
-  /**
-   * The buttons that open the Menu Designer sheets, once on the page: at the top of
-   * the left panel, or on the start layer while it covers that panel.
-   */
   menuLinks?: React.ReactNode;
-  /** An open sheet over the canvas: the menu items or the screens. */
   sheet?: React.ReactNode;
-  /** The board that the editor shows, from the address; null shows the home. */
   boardId: string | null;
   onBoard: (boardId: string | null) => void;
-  /** Whether the gallery of every board shows over the canvas; the address names it. */
   gallery: boolean;
   onGallery: (shown: boolean) => void;
-  /** Opens the Screens sheet, for a board that no screen shows yet. */
   onScreens?: () => void;
-  /** Opens the Menu items sheet, from a place of the start that opens the order page. */
   onMenuItems?: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -377,11 +351,9 @@ export function MenuBoardsPanel(props: Readonly<{
   const setSelected = props.onBoard;
   const [menu, setMenu] = React.useState<MenuDraftSnapshot>(EMPTY_MENU);
   const [facts, setFacts] = React.useState<MenuScreenFacts | null>(null);
-  // The start of a new design: at the shop floor, or at the step of a place.
   const [creating, setCreating] = React.useState<Readonly<{ place: ShopPlace | null }> | null>(null);
   const { gallery, onGallery: setGallery } = props;
   const [layersHost, setLayersHost] = React.useState<HTMLElement | null>(null);
-  // A product that is not on the menu goes into the menu draft first.
   const addToMenu = useMenuDraftAdder(props.organisationId, setMenu);
   const reload = React.useCallback(async () => {
     setBoards(await readBoards(props.organisationId));
@@ -398,8 +370,6 @@ export function MenuBoardsPanel(props: Readonly<{
     return () => {
       current = false;
     };
-    // A sheet changes the menu, its publication and the screens; the canvas
-    // reads them again when the sheet closes.
   }, [props.organisationId, reload, sheetOpen]);
   const list = boards.kind === "ready" ? boards.boards : [];
   const board = list.find((candidate) => candidate.boardId === selected) ?? null;
@@ -409,20 +379,14 @@ export function MenuBoardsPanel(props: Readonly<{
       ? null
       : { kind: "menu_board", id: board.boardId, label: board.title },
   );
-  // The start layer covers the board list, so the sheet links move onto it.
   const archived = boards.kind === "ready" ? boards.archived : [];
-  // The start covers the home, so its Close goes back to where it opened.
   const starting = creating !== null || (!gallery && boards.kind === "ready" && list.length === 0);
-  // The home shows every design: when no board is open, and over an open
-  // board when the address names the gallery.
   const home = boards.kind === "ready" && !starting && (gallery || board === null);
   const openGallery = (): void => {
     setCreating(null);
     setGallery(true);
   };
   const startBoard = (place: ShopPlace | null = null): void => setCreating({ place });
-  // On a wide screen the Portal draws no rail and no top bar here: the
-  // workspace draws its own menu and the console's tools.
   const chrome = useCanvasChrome();
   return <section className="menu-board-workspace" aria-label={shared.menus} data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
     {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={() => startBoard()} onAllBoards={openGallery} />}
@@ -475,7 +439,6 @@ export function MenuBoardsPanel(props: Readonly<{
       screens={list.reduce((total, summary) => total + summary.screens, 0)}
       deleted={list.length === 0 && archived.length > 0 ? { count: archived.length, open: openGallery } : null}
       onCreated={async (boardId) => {
-        // The list has the new board before the editor opens on it.
         await reload();
         setCreating(null);
         setSelected(boardId);
@@ -533,21 +496,17 @@ function BoardEditor(props: Readonly<{
   const shared = useMessages(MENU_BOARD_MESSAGES);
   const cafe = useMessages(CAFE_MESSAGES);
   const surface = React.useRef<HTMLDivElement>(null);
-  // Plan 40B phase 7: the person's own chat request, for the presence bar.
   const agentRequest = useChatAgentRequest();
   const [toolsHost, setToolsHost] = React.useState<HTMLElement | null>(null);
   const [shapeHost, setShapeHost] = React.useState<HTMLElement | null>(null);
-  // Off until the person turns them on: the editor opens as a menu.
   const [designTools, setDesignTools] = useDesignTools();
   const [layersSlot, setLayersSlot] = React.useState<HTMLElement | null>(null);
   const [leftTab, setLeftTab] = React.useState<"layers" | "products" | "images">("layers");
-  // The shop's images, for the Images tab and the board's image elements.
   const shopImages = useShopImages(props.organisationId);
   const [productError, setProductError] = React.useState<string | null>(null);
   const client = React.useRef<MenuBoardClient | null>(null);
   const [view, setView] = React.useState<MenuBoardView>(INITIAL_VIEW);
   const [selection, setSelection] = React.useState<readonly string[]>([]);
-  // Plan 103: the language that the canvas shows and that text fields edit.
   const [showing, setShowing] = React.useState<MenuLanguage | null>(null);
   const language = shownLanguage(props.menu, showing);
   const languageSwitch = <BoardLanguageSwitch menu={props.menu} showing={showing} onShow={setShowing} />;
@@ -557,8 +516,6 @@ function BoardEditor(props: Readonly<{
   const boardArea = React.useRef<HTMLDivElement>(null);
   const comments = useBoardComments(props.organisationId, props.summary.boardId);
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  // A message names the selected elements by id, so "this" means them. The
-  // agent reads their text and place from this page when it needs them.
   useSurfacePlace({ page: "menus", selected: selection });
   const pageView = React.useMemo(() => new BoardPageViewSource(), []);
   React.useEffect(() => {
@@ -580,7 +537,6 @@ function BoardEditor(props: Readonly<{
     boardId: props.summary.boardId,
     board,
     selection,
-    // The chat's view of the page stays in English, as the model reads it.
     names: MENU_BOARD_MESSAGES.en.elementNames,
   };
   const editable = view.access === "edit" && view.kind !== "failed";
@@ -618,8 +574,6 @@ function BoardEditor(props: Readonly<{
         toCanvas(all, measured, MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape], layout),
       );
     } else if (canvas) {
-      // A fixed layout has no stacks (slice 8): their elements go to the
-      // columns where the stack showed them, and the stacks go.
       const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape];
       const rects = menuBoardCanvasRects(all, size, size);
       const stacks = all.filter((candidate) => candidate.kind === "stack").map((candidate) => candidate.id);
@@ -635,8 +589,6 @@ function BoardEditor(props: Readonly<{
   const release = props.summary.release;
   const changed = release === null || view.documentRevision === null ||
     view.documentRevision !== release.documentRevision || view.changedSinceRevision || view.kind === "syncing";
-  // Undo and redo work in every layout, so that a move to the free canvas
-  // and back is one step each way (Plan 40B phase 5).
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (!editable || isTypingTarget(event.target)) return;
     const mod = event.metaKey || event.ctrlKey;
@@ -646,11 +598,6 @@ function BoardEditor(props: Readonly<{
     if (key === "y" || event.shiftKey) client.current?.redo();
     else client.current?.undo();
   };
-  /**
-   * Puts a product on the board (the Products panel): at the point of a
-   * drop on a free canvas, at its centre for the + button, or at the end
-   * of the first column of a fixed layout.
-   */
   const addProduct = async (product: BoardProduct, point: Readonly<{ x: number; y: number }> | null): Promise<void> => {
     setProductError(null);
     const itemId = product.kind === "item"
@@ -664,7 +611,6 @@ function BoardEditor(props: Readonly<{
     client.current?.addElement(added);
     select(added.id);
   };
-  /** Puts an image of the shop's library on a free canvas. */
   const addImage = (image: ShopImage, point: Readonly<{ x: number; y: number }> | null): void => {
     if (!canvas) return;
     const added = imageElement(board, image, point);
@@ -751,7 +697,6 @@ function BoardEditor(props: Readonly<{
       if (element.kind === "stack") {
         const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape];
         const all = [...board.elements, ...board.unplaced];
-        // A removed stack leaves its elements on the canvas where it showed them.
         client.current?.unstack(element.id, unstackPlacements(all, element.id, menuBoardCanvasRects(all, size, size)));
       } else client.current?.removeElement(element.id);
       select(null);
@@ -930,7 +875,6 @@ function BoardEditor(props: Readonly<{
   </div>;
 }
 
-/** The choices of an image in the simple editor; the agent sets any value. */
 const IMAGE_OPACITIES = ["100", "75", "50", "25"] as const;
 const IMAGE_CORNERS: readonly Readonly<{ name: keyof Messages["cornerNames"]; radius: string }>[] = [
   { name: "square", radius: "0" },
@@ -938,7 +882,6 @@ const IMAGE_CORNERS: readonly Readonly<{ name: keyof Messages["cornerNames"]; ra
   { name: "round", radius: "80" },
 ];
 
-/** A product element for a menu item, where a person put it. */
 function productElement(
   board: MenuBoardView["board"],
   itemId: string,
@@ -987,14 +930,10 @@ function ElementDrawer(props: Readonly<{
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
   comments: BoardComments;
-  /** Prompt to edit for the selected element (slice 9). */
   prompt: React.ReactNode;
-  /** Plan 103: a translation language, whose text fields edit translations. */
   language: MenuLanguage | null;
   languageSwitch: React.ReactNode;
-  /** The exact position, size and constraints of a canvas element show. */
   designTools: boolean;
-  /** Every element of the board, for the stack fields (slice 8). */
   elements: readonly MenuBoardElement[];
   onClose: () => void;
   onRemove: () => void;
@@ -1131,8 +1070,6 @@ function ElementDrawer(props: Readonly<{
         className="secondary"
         disabled={!props.editable}
         onClick={() => {
-          // The whole menu, behind every other element, on each screen shape,
-          // as one change.
           const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[props.layout].shape];
           const full: MenuBoardPlacement = {
             ...placement,
@@ -1237,10 +1174,6 @@ function ElementDrawer(props: Readonly<{
   </aside>;
 }
 
-/**
- * A new element of `kind`: at the end of the layout's first column, or on
- * a free canvas in front of the others, near the board's centre.
- */
 function newElement(
   kind: string,
   board: MenuBoardView["board"],
@@ -1310,10 +1243,6 @@ function nextOrder(board: MenuBoardView["board"], frameId: MenuBoardFrameId): nu
   return order + 1;
 }
 
-/**
- * The boxes that the browser drew for a fixed layout's elements, in board
- * units, so that the free canvas starts from what the person saw.
- */
 function measureElements(preview: HTMLElement | null, boardWidth: number): Map<string, MenuBoardRect> {
   const measured = new Map<string, MenuBoardRect>();
   const surface = preview?.querySelector<HTMLElement>(".menu-board");
@@ -1335,13 +1264,6 @@ function measureElements(preview: HTMLElement | null, boardWidth: number): Map<s
   return measured;
 }
 
-/**
- * Publishes the board revision that the person sees. The editor publishes
- * only when every local edit is saved. The room then confirms the revision
- * of the board on the screen; if a collaborator changed the board and the
- * screen did not show it yet, the screen shows it now and nothing is
- * published, so that the person can look at it first.
- */
 async function publishBoard(
   organisationId: string,
   summary: MenuBoardSummary,

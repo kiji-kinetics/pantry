@@ -30,28 +30,7 @@ import { readInventory } from "./requests";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 import "./today.css";
 
-/**
- * The stock of the Today page, from one read of the inventory.
- *
- * `TodayStock` is the Order rows of the To do list: the ingredients and
- * supplies that are low or out, by the rule of the stock pages
- * (`needsReorder`). One item is a row with the quantity to order, and it opens
- * that item on the Stock page. More items are one row with their names, and
- * it opens the Stock page with only these items. Purchasing is one tab away:
- * a shop that did not turn purchasing on has nothing there but its setup.
- * Products that are low or out are one last row, which opens Products with
- * only these products: a shop bakes some of them and buys others.
- *
- * `TodayStockCard` is the "Stock to watch" card: the ingredients and supplies
- * with the least stock, each as a bar of what is left against the target,
- * with a mark at the reorder point.
- *
- * `TodayInventory` reads the inventory for both, again each minute while the
- * page is on screen.
- */
-
 const REFRESH_MS = 60_000;
-/** The card shows this many items; the stock page shows each one. */
 const SHOWN_ITEMS = 5;
 
 type Inventory = ReturnType<typeof useLatestRead<readonly StockRow[]>>["read"];
@@ -65,7 +44,6 @@ function useTodayInventory(): Inventory {
   return inventory;
 }
 
-/** Reads the inventory for the stock blocks of Today below it. */
 export function TodayInventory(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -116,8 +94,6 @@ function stockContent(
   const products = short.length - supplies.length;
   const rows: WorkListRow[] = [];
   const [only] = supplies;
-  // One item is a row with its quantity. More items are one row with their
-  // names: the Stock page shows the quantity of each one.
   if (supplies.length === 1 && only !== undefined)
     rows.push(supplyRow(only, stockHref, messages));
   else if (supplies.length > 1)
@@ -151,19 +127,15 @@ function stockContent(
   return { kind: "ready", rows };
 }
 
-/** The stock pages show only the rows that are low or out (`STOCK_FILTER`). */
 const SHORT_ITEMS = `${STOCK_FILTER}=${REORDER_FILTER}`;
 
-/** The row names this many items when it cannot name each one. */
 const NAMED_ITEMS = 4;
 
-/** The names of the items, or the first ones and the count of the rest. */
 function shortNames(
   supplies: readonly StockRow[],
   messages: TodayText,
 ): readonly string[] {
   const names = supplies.map((row) => row.name);
-  // One name takes no more room than "1 more".
   if (names.length <= NAMED_ITEMS + 1) return names;
   return [
     ...names.slice(0, NAMED_ITEMS),
@@ -203,10 +175,6 @@ function supplyNote(row: StockRow, text: TodayText["stock"]): string {
     : text.reorderAt(left, row.reorderPoint);
 }
 
-/**
- * The quantity that fills the stock to its target, in the unit of the item.
- * Null when the item has no target or the stock already reaches it.
- */
 function orderQuantity(row: StockRow): string | null {
   if (row.target === null) return null;
   const target = stockQuantity(row.target);
@@ -222,7 +190,6 @@ function quantity(value: string | null): number {
   return Math.max(0, stockQuantity(value).value);
 }
 
-/** The share of the target that is left; an item with no target is full. */
 function stockShare(row: StockRow): number {
   const target = quantity(row.target);
   return target === 0 ? 1 : quantity(row.available) / target;
@@ -236,7 +203,6 @@ const STATUS_ORDER: Readonly<Record<StockRow["status"], number>> = {
   unconfigured: 3,
 };
 
-/** The items that are out first, then the low ones, then the least stock. */
 function byShortage(left: StockRow, right: StockRow): number {
   return (
     STATUS_ORDER[left.status] - STATUS_ORDER[right.status] ||
@@ -245,7 +211,6 @@ function byShortage(left: StockRow, right: StockRow): number {
   );
 }
 
-/** The ingredients and supplies with a stock count. */
 function countedSupplies(rows: readonly StockRow[]): readonly StockRow[] {
   return rows.filter(
     (row) =>
@@ -264,10 +229,6 @@ const STOCK_TONE: Readonly<Record<StockRow["status"], StateTone>> = {
   unconfigured: "muted",
 };
 
-/**
- * The Stock tile of the strip: how many counted ingredients and supplies are
- * low or out, and one dot for each counted item, the shortest first.
- */
 export function TodayStockTile(
   props: Readonly<{ stockHref: string }>,
 ): React.ReactNode {

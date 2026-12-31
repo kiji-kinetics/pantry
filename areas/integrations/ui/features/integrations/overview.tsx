@@ -33,7 +33,6 @@ const MESSAGES = defineMessages({
     },
     noAppsConnected:
       "No apps are connected yet. Choose one below to get started.",
-    /** The name of a link that acts on an app: "Connect Slack". */
     appAction: (action: string, app: string) => `${action} ${app}`,
     accountAction: (action: string, app: string, account: string) =>
       `${action} ${app}: ${account}`,
@@ -60,7 +59,6 @@ const MESSAGES = defineMessages({
 
 type OverviewMessages = (typeof MESSAGES)["en"] & IntegrationsMessages;
 
-/** The overview text in the Portal's language, for its render helpers. */
 function overviewMessages(): OverviewMessages {
   const language = portalLanguage();
   return { ...INTEGRATIONS_MESSAGES[language], ...MESSAGES[language] };
@@ -100,7 +98,6 @@ export type ConnectedAppItem = {
   readonly href: string;
 };
 
-/** The apps a person can add, by what the app does for the shop. */
 const APP_GROUPS: readonly Readonly<{
   id: Exclude<AppGroupId, "other">;
   ids: readonly string[];
@@ -115,10 +112,6 @@ const APP_GROUPS: readonly Readonly<{
 
 type AppGroupId = keyof OverviewMessages["appGroups"];
 
-/**
- * One page, top to bottom: what is connected, the setup every shop needs, and
- * the apps that can be added. The search filters the same page in place.
- */
 export function IntegrationsOverview(props: {
   readonly query: string;
   readonly content: IntegrationDirectoryContent;
@@ -189,7 +182,6 @@ function changeSearch(
   setSearch(event.currentTarget.value);
 }
 
-/** An app with a connection already shows under Connected. */
 function isAvailableApp(item: IntegrationCatalogItem): boolean {
   return item.connectedAccountCount === 0 && item.status.kind !== "connected";
 }
@@ -294,7 +286,6 @@ function renderConnectedApp(
   items: readonly ConnectedAppItem[],
   item: ConnectedAppItem,
 ): React.ReactNode {
-  // "Default" only means something beside another account of the same app.
   const showDefault =
     item.isDefaultForProvider &&
     items.filter(hasSameProvider.bind(null, item.providerLabel)).length > 1;
@@ -353,7 +344,6 @@ function CatalogSection(props: {
   );
 }
 
-/** One row: the app, what it does for the shop, its state and its action. */
 function renderCatalogItem(item: IntegrationCatalogItem): React.ReactNode {
   const messages = overviewMessages();
   const action = catalogAction(messages, item);

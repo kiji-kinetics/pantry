@@ -1,4 +1,3 @@
-/* A Settings page of cards: the groups, then the card of each group. */
 .pantry-settings-page {
   display: grid;
   gap: 40px;
@@ -15,7 +14,6 @@
   font-size: 26px;
 }
 
-/* The card of a Settings page. */
 .pantry-settings-card {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -29,13 +27,11 @@
   margin: 0;
 }
 
-/* The parts of a card, and the facts of one list: a line between two. */
 .pantry-settings-card > * + *,
 .pantry-settings-facts:not([data-inset]) > div + div {
   border-block-start: 1px solid var(--border);
 }
 
-/* A line of text that is a part of the card. */
 .pantry-settings-card > p {
   padding: 14px 20px;
 }
@@ -47,7 +43,6 @@
 .pantry-settings-facts > div {
   display: grid;
   grid-template-columns: 12rem minmax(0, 1fr) auto;
-  /* A label stands on the line of its value, also beside a field. */
   align-items: baseline;
   gap: 4px 24px;
 }
@@ -83,7 +78,6 @@
   font-size: 13px;
 }
 
-/* An amount against its limit, with its bar. */
 .pantry-settings-amount {
   display: grid;
   gap: 8px;
@@ -91,12 +85,10 @@
   padding-block-end: 6px;
 }
 
-/* A choice of short words does not fill the card. */
 .pantry-settings-facts .pantry-segmented {
   max-inline-size: 280px;
 }
 
-/* The parts of a whole: the name and its words on one line, the bar below. */
 .pantry-settings-shares {
   display: grid;
   gap: 14px;

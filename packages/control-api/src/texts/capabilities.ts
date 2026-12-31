@@ -1,15 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The names and descriptions of the capabilities that an agent can use (Plan
- * 101): the catalogue of `foundation/authority` and the record-type reads that
- * a permission request names. The server sends the English text
- * (`CAPABILITY_TEXTS.text`); the chat's permission prompt, the approval card
- * and the Access page show the text of the person's language
- * (`CAPABILITY_TEXTS.in`). The agent reads the same English.
- */
 export const CAPABILITY_TEXTS = defineServerTexts({
-  // The catalogue: the name of each capability, then its description.
   "Read Case context": "ケースのコンテキストを読む",
   "View accepted Case context available to the current authority.":
     "現在の権限で使える、受け入れ済みのケースのコンテキストを表示します。",
@@ -320,7 +311,6 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Turn a member's spoken command into chat text, on the shop's Mac or on Workers AI.":
     "メンバーが話したコマンドを、ショップの Mac または Workers AI で、チャットのテキストにします。",
 
-  // The record-type reads of a permission request: a name each.
   "Read product records": "商品の記録を読む",
   "Read prices": "価格を読む",
   "Read stock levels": "在庫量を読む",
@@ -333,7 +323,6 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read recipes": "レシピを読む",
   "Read suppliers": "仕入れ先を読む",
 
-  // Their descriptions, for a Slack channel and for a person.
   "Read product names and descriptions to answer in the Slack channel, where everyone sees the answer.":
     "Slack チャンネルで答えるために、商品名と説明を読みます。チャンネルの全員が答えを見ます。",
   "Read product names and descriptions in drafts, Portal chats and direct messages.":
@@ -367,7 +356,6 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read suppliers, their contacts, delivery times and purchasing notes in Portal chats and direct messages. This does not open them to a Slack channel.":
     "Portal のチャットとダイレクトメッセージで、仕入れ先、その連絡先、納品の時間、仕入れのメモを読みます。Slack チャンネルには公開しません。",
 
-  // A shop proposal in a permission request.
   "Prepare a change to a price, a listing, a product description, fulfilment tracking or an order cancellation in this shop. Kiji Pantry makes no change until an owner or admin approves it, each time.":
     "このショップの価格、掲載、商品説明、配送の追跡情報、注文のキャンセルの変更を準備します。オーナーまたは管理者が毎回承認するまで、Kiji Pantry は何も変更しません。",
 });

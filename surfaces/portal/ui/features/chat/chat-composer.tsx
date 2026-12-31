@@ -186,7 +186,6 @@ export const chatComposerMethods = {
     void this.send(text, null);
   },
 
-  /** "New chat from this page": the draft leaves this chat for a new one. */
   async moveDraftToNewChat(this: ChatPage, text: string): Promise<void> {
     await new Promise<void>((done) => this.setState({ draft: "" }, done));
     this.draftDirty = true;
@@ -201,15 +200,12 @@ export const chatComposerMethods = {
     this.scheduleDraftSave();
   },
 
-  /** `/goal` opens the goal drawer; `/goal <objective>` sets it and starts. */
   async runGoalCommand(
     this: ChatPage,
     objective: string | null,
   ): Promise<void> {
     const goal = this.goal.current;
     if (goal === null) {
-      // A new chat has no goal to edit yet. `/goal <objective>` starts the chat
-      // with the message as its goal; the server sets it before the turn runs.
       if (objective === null) {
         this.setState({ error: this.text.composer.goalCommand });
         return;
@@ -315,10 +311,6 @@ export const chatComposerMethods = {
     }
   },
 
-  /**
-   * The server finished the turn while the Portal still showed it. The message
-   * starts the next turn, with its files, and the person does nothing.
-   */
   sendAfterFinishedTurn(this: ChatPage, text: string): void {
     this.pendingQueueAdmission = null;
     this.pendingSteering = null;
@@ -340,11 +332,6 @@ export const chatComposerMethods = {
     this.setState({ queueOpen: !this.state.queueOpen });
   },
 
-  /**
-   * Takes a queued message back into the message box, to change it and send
-   * it again. The message leaves the queue first, so it cannot also send as
-   * it was; text that is already in the box stays, before the message.
-   */
   async editQueued(this: ChatPage, inputId: string): Promise<void> {
     const queued = this.state.queued.find((item) => item.id === inputId);
     if (queued === undefined || this.editingQueued) return;
@@ -363,7 +350,6 @@ export const chatComposerMethods = {
     }
   },
 
-  /** Whether the message left the queue, in the chat that is still open. */
   async withdrawQueued(this: ChatPage, inputId: string): Promise<boolean> {
     const selectionVersion = this.selectionVersion;
     if (this.conversationId === null) return false;
@@ -386,7 +372,6 @@ export const chatComposerMethods = {
     }
   },
 
-  /** The message stays in the queue until the server has moved it. */
   async steerQueued(this: ChatPage, inputId: string): Promise<void> {
     const selectionVersion = this.selectionVersion;
     if (this.state.page.kind !== "ready" || this.conversationId === null)
@@ -415,7 +400,6 @@ export const chatComposerMethods = {
     }
   },
 
-  /** A stop and a steer settle in seconds, so Retry stop waits for a stuck one. */
   watchStopRetry(this: ChatPage): void {
     const work =
       this.state.page.kind === "ready"
@@ -691,7 +675,6 @@ export const chatComposerMethods = {
       this.draftDirty
     )
       throw new Error(this.text.composer.draftNotSaved);
-    // Navigation must not autosave accepted text back into the composer.
     if (this.state.draft.trim() === text.trim()) {
       this.cancelDraftSave();
       this.draftDirty = false;
@@ -790,8 +773,6 @@ export const chatComposerMethods = {
     const ticket = this.submissions.begin(started, "send", text);
     this.setState({ sending: true, error: null });
     try {
-      // The thread shows the message before the context capture, the draft
-      // save and the send finish; the composer shows it as sent.
       this.setState(
         { outgoing: { conversationId: started, text: text.trim() } },
         this.scrollToLatest.bind(this),
@@ -855,8 +836,6 @@ export const chatComposerMethods = {
     } catch (error) {
       const message = errorMessage(error, this.text.somethingWentWrong);
       if (this.mounted && selectionVersion === this.selectionVersion) {
-        // A failed message goes back to the composer, unless the person
-        // typed a new one while it was sending.
         if (this.state.draft.trim() === "") this.setState({ draft: text });
         if (this.state.draft.trim() === text.trim()) this.draftDirty = true;
         this.setState({ error: message, outgoing: null });
@@ -871,7 +850,6 @@ export const chatComposerMethods = {
     }
   },
 
-  /** The selected conversation, or a new one for the first message of a new chat. */
   startConversation(this: ChatPage): ConversationId {
     if (this.conversationId !== null) return this.conversationId;
     this.conversationId = newConversationId();
@@ -881,7 +859,6 @@ export const chatComposerMethods = {
     return this.conversationId;
   },
 
-  /** The sent message that this thread shows before the server accepts it. */
   outgoingText(this: ChatPage): string | null {
     const outgoing = this.state.outgoing;
     return outgoing !== null && outgoing.conversationId === this.conversationId
@@ -889,7 +866,6 @@ export const chatComposerMethods = {
       : null;
   },
 
-  /** "Do it here" on a side Case card: the brief is the next message. */
   async sendSideCaseHere(
     this: ChatPage,
     card: ChatSideCaseView,
@@ -916,8 +892,6 @@ export const chatComposerMethods = {
     );
     this.setState({ sending: true, error: null });
     try {
-      // A proposal is a complete brief. Keep its retry payload independent of
-      // the browser session, the current composer draft and selected files.
       const conversation = await sendChat(
         this.props.organisationId,
         {

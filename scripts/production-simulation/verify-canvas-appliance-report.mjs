@@ -1,19 +1,3 @@
-/**
- * Refactor 16, Step 15 verification journey:
- * 1. Verifies the remaining standalone recipe families (Pie, Espresso Linea &
- *    Eagle One, Pour-Over) through the single data-driven table
- *    (`recipeApplianceTasks` + `executeRecipeApplianceTasks`), completing
- *    verification across all seven recipe families alongside
- *    `verify-recipe-appliance-wasm.mjs`.
- * 2. Edits a real Financier recipe on the Plan 84 workflow canvas (`draftSeed`,
- *    `withStepSeconds`, `newStepNode`, `compileDraft`), runs the lowered
- *    scenario in the pinned Wasm execution host, and verifies its real MuJoCo
- *    appliance physics report — including the canvas-added duplicate bake step
- *    (`bake-2`) and at-risk marking of the middle-rear hotspot bake without
- *    failing the completed schedule task (D3).
- * 3. Compiles and runs a custom canvas workflow (non-built-in workflow id)
- *    using canonical task kinds and verifies its real MuJoCo appliance report.
- */
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -185,7 +169,6 @@ function assertValidReport(label, report, expectedCategories) {
   }
 }
 
-// 1. Standalone Pie recipe via unified data table
 const pieScenario = unwrap(await compilePieRecipe(pieRecipeInput()));
 const pieRun = await runScenarioToCompletion("standalone-pie", pieScenario, []);
 const pieReport = await executeRecipeApplianceTasks(
@@ -206,7 +189,6 @@ console.log(
   `Standalone Pie: ${pieReport.taskCount} tasks across ${pieReport.applianceCount} appliances verified.`,
 );
 
-// 2. Standalone Espresso (Linea + Eagle One variants) via unified data table
 const lineaScenario = await compileEspresso(
   { revision: 1, orders: 1, appliance: "linea" },
   unwrap(parseNativeCell(espressoCell)),
@@ -254,7 +236,6 @@ console.log(
   `Standalone Espresso: Linea (${lineaReport.taskCount} task) and Eagle One (${eagleReport.taskCount} task) verified.`,
 );
 
-// 3. Standalone Pour-Over workflow via unified data table
 const pourOverBase = await compilePourOverShiftWorkflow({
   revision: 1,
   orders: 1,
@@ -296,11 +277,6 @@ console.log(
   `Standalone Pour-Over: ${pourOverReport.taskCount} tasks across ${pourOverReport.applianceCount} appliances verified.`,
 );
 
-// 4. Plan 84 Canvas-Edited Financier Recipe:
-//    - Edit `brown-butter` duration (+30 s) via `withStepSeconds`
-//    - Add a wait step `"Rest batter tray"` (20 s) via `newStepNode`
-//    - Add a duplicate appliance step `"Bake"` (`bake-2`) in `financier-batch`
-//    - Lower via `compileDraft`, run in Wasm host, verify appliance physics report
 const baseFinancier = unwrap(
   await compileFinancierRecipe(financierRecipeInput(2, 2, 900), rackCell),
 );
@@ -407,7 +383,6 @@ assertValidReport("canvas-edited-financier", canvasFinancierReport, [
   "chiller",
   "dishwasher",
 ]);
-// Original 28 financier appliance checks + 1 instance of canvas-added `bake-2` on bakeNode.workflow
 assert.equal(
   canvasFinancierReport.taskCount,
   29,
@@ -418,7 +393,6 @@ const addedBakeRecords = canvasFinancierReport.records.filter(
 );
 assert.equal(addedBakeRecords.length, 1);
 
-// Verify D3: hotspot bake is flagged at risk in the report while the schedule task stayed completed.
 const canvasRisks = atRiskTasksFromApplianceReport(canvasFinancierReport);
 assert.ok(
   canvasRisks.has("load-hazelnut-b#0/bake"),
@@ -436,7 +410,6 @@ console.log(
   `Canvas-Edited Financier: ${canvasFinancierReport.taskCount} tasks across ${canvasFinancierReport.applianceCount} appliances verified (${canvasRisks.size} at risk).`,
 );
 
-// 5. Custom Canvas Workflow (non-built-in workflow id using canonical task kinds)
 const customWorkflowId = "canvas-tasting-batch";
 const customBaseDoc = {
   ...financierDoc,

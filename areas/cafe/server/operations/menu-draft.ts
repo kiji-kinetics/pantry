@@ -35,13 +35,6 @@ import {
 } from "../menu-draft-edit-input";
 import { MENU_OPTION_EDIT_DESCRIPTION } from "../menu-option-edits";
 
-/**
- * The shared menu draft (CAFE-01), as operations (FND-12): one change of the
- * draft, and the undo of one change. Both run in the room that people edit
- * (FND-10), and each change that writes has a record that its undo reads.
- */
-
-/** The Organisation Actor as these operations see it: it owns the draft. */
 type MenuDraftActor = PlacedActorRpc & {
   changeMenuDraft(
     input: MenuDraftChange & Readonly<{ organisationId: OrganisationId }>,
@@ -51,7 +44,6 @@ type MenuDraftActor = PlacedActorRpc & {
   ): Promise<Result<unknown, RoomError>>;
 };
 
-/** A failure of the room: its code, and the change of the list that it names. */
 type RoomError = Readonly<{ code: string; index?: number }>;
 
 type EditInput = Readonly<{
@@ -77,11 +69,9 @@ type Changed = Readonly<{
 
 const changedSchema = Type.Object(
   {
-    /** The record of the change: the undo takes it. */
     edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
     changed: Type.Boolean(),
     revision: Type.Integer({ minimum: 1 }),
-    /** The section, item, group or option that each change added, or null. */
     records: Type.Array(
       Type.Union([
         Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
@@ -154,11 +144,6 @@ const KIND: Readonly<Record<MenuDraftEditKind, Words>> = {
   },
 };
 
-/**
- * What each change of the shared menu has: who may make it, its level and its
- * undo. The texts go into a draft that each member reads. The change has a
- * record, and `menu_draft.edit_undo` takes it back.
- */
 export const MENU_DRAFT_CHANGE = {
   subject: () => SUBJECT,
   authority: {
@@ -243,7 +228,6 @@ export const menuDraftEdit = defineOperation({
     const edits = editsOf(input);
     if (edits.kind !== "edits") return edits;
     const organisation = await menuDraftActor(context);
-    // The plan of a menu draft holds the planned edits.
     const planned = (await organisation.planDraftChange({
       organisationId: context.scope.organisationId,
       draft: { kind: "menu_draft", edits: edits.edits },
@@ -290,7 +274,6 @@ export const menuDraftEdit = defineOperation({
   },
 });
 
-/** The refusal of a list that the draft does not take. */
 function editRefusal(
   error: RoomError,
 ): OperationRefused<EditRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -356,7 +339,6 @@ export const menuDraftEditUndo = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The input is an id. The undo writes only what the draft held before.
   content: {
     scope: "menu-draft:cafe-menu",
     reaches: "organisation",
@@ -364,7 +346,6 @@ export const menuDraftEditUndo = defineOperation({
   },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first change again.
   undo: {
     kind: "operation",
     id: "menu_draft.edit_undo",
@@ -404,7 +385,6 @@ export const menuDraftEditUndo = defineOperation({
     switch (changed.error.code) {
       case "edit_missing":
         return refused("menu_edit_missing");
-      // The draft of today with the change taken back breaks a rule.
       case "invalid_document_shape":
       case "collection_limit":
       case "state_too_large":
@@ -429,23 +409,19 @@ function done(changed: MenuDraftChanged): OperationRun<Changed, never> {
   };
 }
 
-/** The answers of the room that each operation of the menu draft has. */
 export function notChanged(
   code: string,
 ): OperationRefused<"menu_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
     case "access_revoked":
       return refused("menu_access_ended");
-    // The change is in the draft, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The menu draft did not confirm the change");
-    // The room refused before a write.
     default:
       return { kind: "unavailable" };
   }
 }
 
-/** The edits that the list names, or the refusal of one of its changes. */
 function editsOf(
   input: EditInput,
 ):
@@ -494,10 +470,6 @@ export async function changeDraft(
   });
 }
 
-/**
- * The lines of the card: the change, the record that it names and each value
- * before and after. Null when the draft has no such record today.
- */
 function editFacts(
   edit: MenuDraftEdit,
   draft: MenuDraftSnapshot,
@@ -641,7 +613,6 @@ function editFacts(
       }
       break;
     }
-    // Sous Chef writes translations with its own tool (Plan 103).
     case "write_translations":
       return null;
   }

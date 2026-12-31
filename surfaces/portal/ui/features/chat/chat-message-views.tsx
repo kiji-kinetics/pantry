@@ -130,7 +130,6 @@ export const chatMessageViews = {
     );
     if (event === undefined) return null;
     const date = new Date(event.createdAt);
-    // The model use of an answer shows when a person points at its time.
     const usage = formatUsage(this.usageForMessage(messageId));
     return (
       <time
@@ -291,7 +290,6 @@ export const chatMessageViews = {
     );
   },
 
-  /** Where a side Case came from: a link while its reader can open it. */
   renderSideCaseSource(this: ChatPage): React.ReactNode {
     const source =
       this.state.page.kind === "ready"
@@ -435,7 +433,6 @@ export const chatMessageViews = {
     return null;
   },
 
-  /** One turn's work: one line above its answer, with nested items. */
   renderTurnActivity(this: ChatPage, turn: TurnActivity): React.ReactNode {
     if (this.state.page.kind !== "ready") return null;
     const conversation = this.state.page.data.conversation;

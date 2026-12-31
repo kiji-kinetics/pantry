@@ -1,6 +1,3 @@
-// The settings that the admin client reads and sets beside the records: the
-// shop name, the order-ahead policy and the delivery schedule of a storefront
-// (Plans 40B, 104 and 190), and the location of the shop (Plan 170 phase 4).
 import {
   parseCommerceStorefrontShopNameChangeV1,
   parseCommerceStorefrontShopNameV1,

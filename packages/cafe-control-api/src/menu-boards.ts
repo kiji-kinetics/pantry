@@ -24,22 +24,12 @@ import {
   type MenuTranslation,
 } from "@kiji-kinetics/menu-draft-crdt";
 
-/**
- * Menu boards and the screens that play them (Plan 40B phase 1). The Portal
- * edits a board as a shared draft, and a member publishes it as a release.
- * A paired screen plays the newest release of its board, with the live facts
- * of the shop's published menu on top: prices and availability. A screen
- * reads both through one feed; its socket carries only a signal.
- */
-
-/** One board in the Portal's board list. */
 export type MenuBoardSummary = Readonly<{
   boardId: string;
   title: string;
   layout: MenuBoardLayout;
   documentRevision: number;
   release: MenuBoardReleaseSummary | null;
-  /** The paired screens that play this board. */
   screens: number;
 }>;
 
@@ -49,11 +39,6 @@ type MenuBoardReleaseSummary = Readonly<{
   publishedAt: number;
 }>;
 
-/**
- * A board's draft as the board gallery draws it: the title, the layout, the
- * style and the placed elements. The gallery reads it for an active board
- * and for an archived one.
- */
 export type MenuBoardPicture = Readonly<{
   boardId: string;
   documentRevision: number;
@@ -63,28 +48,19 @@ export type MenuBoardPicture = Readonly<{
   elements: readonly MenuBoardElement[];
 }>;
 
-/** One paired screen in the Portal's screen list. */
 export type MenuScreenSummary = Readonly<{
   screenId: string;
   name: string;
   boardId: string;
   pairedAt: number;
-  /** The last time the screen read its feed or answered on its socket. */
   lastSeenAt: number | null;
-  /** Whether the screen's socket is open now. */
   connected: boolean;
-  /**
-   * Plan 103: the language of the screen, and a second language that shows
-   * under item names and section titles. Empty: the menu's source language.
-   */
   languages: readonly MenuLanguage[];
 }>;
 
-/** What a screen shows while it waits: its code, until `expiresAt`. */
 export type MenuScreenPairing = Readonly<{
   pairingId: string;
   code: string;
-  /** The screen keeps this; only it can collect the screen's token. */
   secret: string;
   expiresAt: number;
 }>;
@@ -93,10 +69,6 @@ export type MenuScreenPairingState =
   | Readonly<{ state: "waiting"; expiresAt: number; token?: never }>
   | Readonly<{ state: "paired"; token: string; expiresAt?: never }>;
 
-/**
- * A published board: the layout and elements as they were published, and
- * the menu copy that they name. Prices and availability are not in it.
- */
 export type MenuBoardRelease = Readonly<{
   boardId: string;
   releaseRevision: number;
@@ -104,31 +76,18 @@ export type MenuBoardRelease = Readonly<{
   publishedAt: number;
   title: string;
   layout: MenuBoardLayout;
-  /** The board's style tokens (Plan 40B phase 5); empty in the default look. */
   style: MenuBoardStyle;
   elements: readonly MenuBoardElement[];
   sections: readonly MenuBoardReleaseSection[];
   items: readonly MenuBoardReleaseItem[];
-  /**
-   * Where a TV reads the board's images (Plan 40B, the image element): the
-   * Platform's screen media route, a path ending in "/", which serves an
-   * image only while a published board names it. Only a release with an
-   * image element has it.
-   */
   mediaBase?: string;
-  /**
-   * Plan 103: the language of the menu's text, when the menu names one. A
-   * screen in another language shows each translation that the release has.
-   */
   sourceLanguage?: MenuLanguage;
 }>;
 
 export type MenuBoardReleaseSection = Readonly<{
   sectionId: string;
   title: string;
-  /** The section's items in menu order. */
   itemIds: readonly string[];
-  /** Plan 103: the title in other languages; only current translations. */
   translations?: Readonly<Partial<Record<MenuLanguage, string>>>;
 }>;
 
@@ -136,17 +95,11 @@ export type MenuBoardReleaseItem = Readonly<{
   itemId: string;
   name: string;
   description: string;
-  /** Plan 103: the name and description in other languages; only current ones. */
   translations?: Readonly<
     Partial<Record<MenuLanguage, Readonly<{ name?: string; description?: string }>>>
   >;
 }>;
 
-/**
- * The release copy of a menu section: its title, its items, and each
- * current translation of the title (Plan 103 D6). A release and the
- * Portal's preview build it here.
- */
 export function releaseSection(
   section: MenuSection,
   itemIds: readonly string[],
@@ -164,7 +117,6 @@ export function releaseSection(
   };
 }
 
-/** The release copy of a menu item, with its current translations. */
 export function releaseItem(item: MenuItem): MenuBoardReleaseItem {
   const translations: Partial<
     Record<MenuLanguage, { name?: string; description?: string }>
@@ -199,7 +151,6 @@ function translationEntries<Field extends string>(
   return entries;
 }
 
-/** A translation that a reader may see: it translates the source as it is now. */
 function currentText(
   source: string,
   translation: MenuTranslation | undefined,
@@ -216,26 +167,14 @@ type MenuScreenMoney = Readonly<{
   currency: string;
 }>;
 
-/** One entry of the shop's published menu, as the order page sees it. */
 export type MenuScreenEntry = Readonly<{
   menuEntryId: string;
   price: MenuScreenMoney;
-  /**
-   * The price before a deal (Plan 40B phase 4), higher than `price`; null
-   * with no deal. The feed leaves the key out with no deal, and facts that a
-   * screen saved before phase 4 have none; a parse gives null for both.
-   */
   compareAtPrice?: MenuScreenMoney | null;
   availability: "available" | "unavailable";
-  /**
-   * The product's first photo in the shop (Plan 40B, product photos); null
-   * with no photo. As with `compareAtPrice`, the feed leaves the key out
-   * when there is none, and a parse gives null.
-   */
   image?: MenuScreenPhoto | null;
 }>;
 
-/** A product photo that a board shows: the shop's address and its alt text. */
 export type MenuScreenPhoto = Readonly<{
   url: string;
   altText: string;
@@ -243,19 +182,11 @@ export type MenuScreenPhoto = Readonly<{
 
 export type MenuScreenFacts = Readonly<{
   observedAt: number;
-  /** An entry that is not here is not on the published menu now. */
   entries: readonly MenuScreenEntry[];
-  /** The shop's order page, for the board's QR code. */
   orderUrl: string | null;
 }>;
 
-/**
- * What a screen reads. `facts` is null when the shop's menu could not be
- * read now; the screen then keeps its saved facts and marks them not
- * verified.
- */
 export type MenuScreenFeed = Readonly<{
-  /** `languages`: the screen's one or two languages (Plan 103); empty: the source. */
   screen: Readonly<{
     screenId: string;
     name: string;
@@ -265,13 +196,10 @@ export type MenuScreenFeed = Readonly<{
   facts: MenuScreenFacts | null;
 }>;
 
-/** The one frame that a screen socket carries. */
 export const MENU_SCREEN_SIGNAL = "menu_screen_changed";
 
-/** The subprotocol that carries a screen's token when its socket opens. */
 export const MENU_SCREEN_SOCKET_PROTOCOL = "pantry-screen.v1";
 
-/** A pairing code: six letters and digits that do not look alike. */
 export const MENU_SCREEN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function isMenuScreenCode(value: unknown): value is string {
@@ -449,7 +377,6 @@ function parseMenuBoardRelease(value: unknown): MenuBoardRelease | null {
   }
   const style = parseMenuBoardStyle(value.style);
   if (style === null) return null;
-  // The Platform's screen media route, on the Portal's own origin.
   if (
     Object.hasOwn(value, "mediaBase") &&
     !(
@@ -490,7 +417,6 @@ function parseScreenMoney(value: unknown): MenuScreenMoney | null {
   return { amountMinor: value.amountMinor, currency: value.currency };
 }
 
-/** The keys that a screen entry may carry; `compareAtPrice` and `image` are optional. */
 const SCREEN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   "menuEntryId",
   "price",
@@ -692,7 +618,6 @@ export function parseMenuScreenSummaries(
   return screens;
 }
 
-/** A screen's languages: none, one, or two different ones (Plan 103 D8). */
 export function parseScreenLanguages(
   value: unknown,
 ): readonly MenuLanguage[] | null {
@@ -745,7 +670,6 @@ function isShortId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(value);
 }
 
-/** A menu name or description, which the menu draft bounds at 1,000. */
 function isMenuText(value: unknown): value is string {
   return typeof value === "string" && value.length <= 1_000;
 }

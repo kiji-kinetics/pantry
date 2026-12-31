@@ -7,7 +7,6 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import type { ShopLocationSetting } from "./requests";
 
-/** The form as the person types it, with the revision that it opened with. */
 export type LocationDraft = Readonly<{
   revision: number;
   address: string;
@@ -15,7 +14,6 @@ export type LocationDraft = Readonly<{
   longitude: string;
 }>;
 
-/** The field of the form that is wrong, and why. */
 export type LocationProblem = Readonly<{
   field: "address" | "latitude" | "longitude";
   reason: string;
@@ -34,12 +32,10 @@ export function draftOf({
   };
 }
 
-/** A number as a Japanese input method or another page can write it. */
 function plain(text: string): string {
   return text.normalize("NFKC").replaceAll("−", "-").trim();
 }
 
-/** The two numbers of "35.710063, 139.8107", as Google Maps copies a point. */
 export function splitPosition(
   text: string,
 ): Pick<LocationDraft, "latitude" | "longitude"> | null {
@@ -52,13 +48,11 @@ export function splitPosition(
     : { latitude: pair[1], longitude: pair[2] };
 }
 
-/** Not a number: Commerce's rule then names the field. */
 function coordinate(text: string): number {
   const written = plain(text);
   return /^[+-]?\d+(?:\.\d+)?$/u.test(written) ? Number(written) : Number.NaN;
 }
 
-/** The change that the form asks for, or its first wrong field. */
 export function locationOf(
   draft: LocationDraft,
 ):
@@ -92,7 +86,6 @@ export function locationOf(
         reason: read.error.reason,
       },
     };
-  // One coordinate alone is half a position, not a location without one.
   if (noLatitude !== noLongitude)
     return {
       ok: false,
@@ -106,10 +99,6 @@ export function locationOf(
     : { ok: true, location: read.value.location };
 }
 
-/**
- * The field that the operation `shop_location.set` refused, or null for
- * another failure.
- */
 export function refusedField(error: unknown): LocationProblem | null {
   const body = controlRefusal(error)?.body;
   const detail = isRecord(body) ? body.detail : null;
@@ -133,7 +122,6 @@ function formField(field: string): LocationProblem["field"] {
   }
 }
 
-/** Google Maps at the position, or at the address when there is no position. */
 export function googleMapsUrl({ address, position }: ShopLocation): string {
   const query =
     position === null

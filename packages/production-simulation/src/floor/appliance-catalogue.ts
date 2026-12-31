@@ -8,7 +8,6 @@ type ApplianceFootprint = Readonly<{
   halfWidth: number;
   halfDepth: number;
   handoffOffset: readonly [number, number];
-  /** Rated active electrical power draw in kW (single source of truth for Plan 86 energy). */
   ratedKw: number;
 }>;
 
@@ -20,7 +19,6 @@ export type AppliancePose = Readonly<{
 }>;
 
 export const APPLIANCE_FOOTPRINTS = {
-  // Rehearsal / Workflow Simulator 5 stations + robot workcell (1.20 × 0.65 m JIS tables)
   stage: {
     id: "stage",
     label: "Batter staging",
@@ -70,7 +68,6 @@ export const APPLIANCE_FOOTPRINTS = {
     ratedKw: 0.85,
   },
 
-  // Morning Shift stations & cobot cells
   "station-scale": {
     id: "station-scale",
     label: "Scale · Ohaus",
@@ -176,7 +173,6 @@ export const APPLIANCE_FOOTPRINTS = {
     ratedKw: 0.85,
   },
 
-  // Financier Factory stations
   "station-preparation": {
     id: "station-preparation",
     label: "Preparation",
@@ -210,7 +206,6 @@ export const APPLIANCE_FOOTPRINTS = {
     ratedKw: 0,
   },
 
-  // Store interior furnishings & decor
   "prep-sink": {
     id: "prep-sink",
     label: "Double prep sink",
@@ -277,7 +272,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   "nihonbashi-duke-scala": dukeStations,
   "asakusabashi-t101940": {
     ...kitchenSinks,
-    // Rehearsal / Workflow Simulator — perimeter wall stations around a clear central kitchen aisle
     stage: { id: "stage", x: -2.02, z: -0.35, rotY: HALF_PI },
     portion: { id: "portion", x: -2.02, z: 1.08, rotY: HALF_PI },
     bake: { id: "bake", x: 0.68, z: -1.08, rotY: 0 },
@@ -285,7 +279,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     pack: { id: "pack", x: 1.15, z: 2.02, rotY: 0 },
     "robot-cell": { id: "robot-cell", x: -0.35, z: 1.55, rotY: 0 },
 
-    // Morning Shift
     "station-wash": { id: "station-wash", x: -1.15, z: -2.35, rotY: 0 },
     "station-scale": { id: "station-scale", x: -2.02, z: -0.42, rotY: HALF_PI },
     "station-mixer": { id: "station-mixer", x: -2.02, z: 0.92, rotY: HALF_PI },
@@ -320,7 +313,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     "cell-1": { id: "cell-1", x: -0.75, z: 1.35, rotY: 0 },
     "cell-2": { id: "cell-2", x: 0.75, z: 1.35, rotY: 0 },
 
-    // Financier Factory
     "station-preparation": {
       id: "station-preparation",
       x: -2.02,
@@ -341,7 +333,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     },
     "station-packing": { id: "station-packing", x: 1.15, z: 2.02, rotY: 0 },
 
-    // Interior furnishings
     "decor-bench": { id: "decor-bench", x: 1.48, z: 2.98, rotY: 0 },
     "decor-vitrine": { id: "decor-vitrine", x: -0.22, z: 2.94, rotY: 0 },
     "decor-planter": { id: "decor-planter", x: -1.68, z: 2.98, rotY: 0 },
@@ -351,7 +342,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     "prep-sink": { id: "prep-sink", x: -2.11, z: -1.58, rotY: HALF_PI },
     "hand-basin": { id: "hand-basin", x: -1.565, z: -2.065, rotY: 0 },
 
-    // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
     stage: { id: "stage", x: -2.1, z: -0.005, rotY: HALF_PI },
     portion: fridge,
     bake: { id: "bake", x: -1.736, z: 1.96, rotY: Math.PI },
@@ -359,7 +349,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     pack: counterPose,
     "robot-cell": { id: "robot-cell", x: -0.36, z: -0.64, rotY: 0 },
 
-    // Morning Shift
     "station-wash": { id: "station-wash", x: -0.49, z: -1.89, rotY: 0 },
     "station-scale": { id: "station-scale", x: -2.04, z: -0.76, rotY: HALF_PI },
     "station-mixer": { id: "station-mixer", x: -2.04, z: 0.56, rotY: HALF_PI },
@@ -394,7 +383,6 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     "cell-1": { id: "cell-1", x: -0.64, z: -0.52, rotY: 0 },
     "cell-2": { id: "cell-2", x: -0.64, z: 0.64, rotY: 0 },
 
-    // Financier Factory
     "station-preparation": {
       id: "station-preparation",
       x: -2.04,

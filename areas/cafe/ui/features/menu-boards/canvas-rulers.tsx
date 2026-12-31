@@ -4,46 +4,27 @@ import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
 import type { BoardSize } from "./board-view";
 import "./canvas-rulers.css";
 
-/**
- * Rulers, size badges and spacing numbers on the free canvas (Plan 40B phase
- * 7, slice 5), for people and agents. The rulers stand on the board's top
- * and left edges, so the floating panels never cover them, and each actor's
- * selection shows on them as a range in that actor's colour. A drag or a
- * resize, a person's or an agent's, shows its size and, in red, the
- * distance to the nearest element on each side, or to the board's edge.
- * The snap guides stay as they are. No wire format changes: everything
- * here comes from the presence that the canvas already has.
- */
-
-/** One actor's selection, as a range on each ruler. */
 export type RulerRange = Readonly<{
   key: string;
   who: string;
   rect: MenuBoardRect;
-  /** A person's colour; an agent has `agentColor` instead. */
   color: string | null;
   agentColor: CollaborationAgentColorKey | null;
 }>;
 
-/** A box that moves or changes size now, with the elements that it carries. */
 export type MeasuredBox = Readonly<{
   key: string;
   who: string;
   rect: MenuBoardRect;
-  /** The elements in the box, which are no neighbours of it. */
   elementIds: ReadonlySet<string>;
-  /** False when the box already shows its size elsewhere (an agent's tag). */
   size: boolean;
 }>;
 
 const RULER_PX = 18;
 const TICK_STEPS = [10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
-/** A label needs this much room on the screen. */
 const LABEL_PX = 44;
 
-/** The rulers on the board's top and left edges, in screen pixels. */
 export function CanvasRulers(props: Readonly<{
-  /** The board's width on the screen. */
   width: number;
   design: BoardSize;
   ranges: readonly RulerRange[];
@@ -107,17 +88,11 @@ function Ruler(props: Readonly<{
 
 type Gap = Readonly<{
   side: "left" | "right" | "top" | "bottom";
-  /** The line of the gap, in board units. */
   from: Readonly<{ x: number; y: number }>;
   to: Readonly<{ x: number; y: number }>;
   distance: number;
 }>;
 
-/**
- * The distance from a box to the nearest element on each side: an element
- * whose span across that side overlaps the box. With none, the distance
- * goes to the board's edge. A box over the edge shows no gap on that side.
- */
 function boxGaps(
   box: MenuBoardRect,
   others: readonly MenuBoardRect[],
@@ -148,7 +123,6 @@ function boxGaps(
   return gaps;
 }
 
-/** The size badges and spacing numbers of the boxes that move now. */
 export function CanvasMeasures(props: Readonly<{
   boxes: readonly MeasuredBox[];
   rects: ReadonlyMap<string, MenuBoardRect>;

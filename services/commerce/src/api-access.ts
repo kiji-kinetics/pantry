@@ -1,20 +1,3 @@
-// Who may call a merchant's admin routes (Plan 76 phase 2). The operator
-// token opens every route. An app installation token opens the routes of its
-// scopes, on its own merchant only: the credential lives in that merchant's
-// database, so another merchant's object never finds it.
-//
-// An app installation token is checked against the token that the current
-// operator token derives, not against the hash stored at install. When the
-// operator token is rotated, every earlier app token stops at once, and the
-// app's operator goes on with the token it derives from the new one: no app
-// needs to be installed again.
-//
-// Each installation moves through CREDENTIAL_MACHINE (Refactor 15, refactor
-// 11): `active`, then `revoked`. An app installed again after a revoke gets a
-// random nonce in its token, so the revoked token stays refused. A merchant
-// whose Organisation ended is closed: every installation is revoked, and none
-// is made again. Refactor 19 step 8 removed the API keys that the operator
-// and the apps issued for outside systems; schema 101 deletes their rows.
 import {
   createHash,
   createHmac,
@@ -49,7 +32,6 @@ import { PRODUCTION_DEMAND_ROUTE_ACCESS } from "./plugins/production-demand/inde
 
 type AdminRouteKind = Exclude<CommerceRoute, BuyerRoute>["kind"];
 
-/** The scope each admin route needs; "operator" routes take only the operator token. */
 const ADMIN_ROUTE_ACCESS: Readonly<
   Record<AdminRouteKind, CommerceApiScope | "operator">
 > = {
@@ -57,16 +39,12 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   provision_demo: "operator",
   run_archive: "operator",
   read_migration_inventory: "operator",
-  // Only the operator installs an app and reads its token.
   install_app: "operator",
   read_app_installation: "operator",
   uninstall_app: "operator",
-  // Platform closes the merchant of an Organisation that it purges.
   close_merchant: "operator",
-  // The Worker forwards KOMOJU's webhook; the object checks its signature.
   receive_komoju_webhook: "operator",
   read_catalog_snapshot: "operator",
-  // The Worker reads it for the policy of the payment frame's document.
   read_frame_ancestors: "operator",
   read_feed_consumer: "events:read",
   advance_feed_consumer: "events:read",
@@ -263,7 +241,6 @@ export type CredentialCommandResult<Value> =
   | Readonly<{ kind: "ok"; status: 200 | 201; value: Value }>
   | Readonly<{ kind: "error"; status: 404 | 409 | 422; message: string }>;
 
-/** The operator token and the credentials kept in one merchant database. */
 export class ApiAccess {
   readonly #database: CommerceDatabase;
   readonly #operatorToken: string;
@@ -286,7 +263,6 @@ export class ApiAccess {
     return token !== undefined && sameSecret(token, this.#operatorToken);
   }
 
-  /** Decides one admin request of `merchantId` that needs `access`. */
   authorize(
     request: Request,
     merchantId: string,
@@ -300,7 +276,6 @@ export class ApiAccess {
       : decision;
   }
 
-  /** The caller of a request of `merchantId`, before any scope. */
   identify(request: Request, merchantId: string): ApiAccessDecision {
     const token = bearerToken(request);
     if (token === undefined) return refused(401, "unauthorized");
@@ -309,7 +284,6 @@ export class ApiAccess {
     const parsed = parseAppToken(token);
     if (parsed === undefined) return refused(401, "unauthorized");
     const row = this.#row(merchantId, parsed.credentialId);
-    // An app's own token for a merchant that has no installation of it.
     if (row === undefined) return refused(401, "app_not_installed");
     if (
       row.state !== "active" ||
@@ -326,7 +300,6 @@ export class ApiAccess {
     };
   }
 
-  // The secret of commerceAppInstallationToken, computed synchronously.
   #secretMatches(
     row: CredentialRow,
     merchantId: string,
@@ -345,12 +318,6 @@ export class ApiAccess {
     return sameSecret(secret, derived);
   }
 
-  /**
-   * Installs an app, or changes the scopes of its installation. The token is
-   * derived, so the same installation always has the same token. An app
-   * installed again after a revoke is a new credential with a
-   * random nonce, so its token is new and the old one stays refused.
-   */
   async installApp(
     merchantId: string,
     appId: string,
@@ -395,7 +362,6 @@ export class ApiAccess {
     if (parsed === undefined) throw new Error("Derived app token is malformed");
     const now = this.#now();
     if (existing === undefined || renewed)
-      // A new credential: a first install, or one after a revoke.
       this.#database
         .prepare(
           `INSERT INTO api_credential (
@@ -428,7 +394,6 @@ export class ApiAccess {
           nonce,
         );
     else
-      // The same installation with new scopes keeps its token.
       this.#database
         .prepare(
           `UPDATE api_credential SET label = ?, scopes_json = ?
@@ -447,13 +412,6 @@ export class ApiAccess {
     };
   }
 
-  /**
-   * The token of an app's active installation, for the operator. An app that
-   * derives its token cannot derive the nonce of an installation made again
-   * after a revoke, so the operator-run app reads it here. The answer names
-   * the installation only for its own external reference, and only while it
-   * is active: a revoked installation stays refused.
-   */
   async readAppInstallation(
     merchantId: string,
     appId: string,
@@ -510,10 +468,6 @@ export class ApiAccess {
     };
   }
 
-  /**
-   * Revokes every credential of a merchant that closes; returns how many
-   * were active. The caller holds the transaction.
-   */
   revokeAll(merchantId: string, now: string): number {
     const active = this.#database
       .prepare(
@@ -532,7 +486,6 @@ export class ApiAccess {
     return revoked;
   }
 
-  /** True once the merchant's Organisation ended and Commerce closed it. */
   isClosed(merchantId: string): boolean {
     return (
       this.#database
@@ -543,8 +496,6 @@ export class ApiAccess {
     );
   }
 
-  // Revokes one installation through CREDENTIAL_MACHINE. Returns how many it
-  // revoked; an installation that is not active is left as it is.
   #revoke(
     merchantId: string,
     credentialId: string,
@@ -679,8 +630,6 @@ function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-// Both sides are hashed first, so the comparison takes the same time for
-// every length and every prefix.
 export function sameSecret(left: string, right: string): boolean {
   return timingSafeEqual(
     createHash("sha256").update(left).digest(),

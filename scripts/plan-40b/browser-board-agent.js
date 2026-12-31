@@ -1,35 +1,4 @@
 async (page) => {
-  // Agents on the canvas (Plan 40B phase 7, slices 1 to 4: acceptance
-  // journey 5), against a local Worker with its own D1 and the Plan 81
-  // harness's simulated model. The model streams each board edit's
-  // arguments in parts, as a real model does: the fields one by one, then
-  // the text two letters at a time.
-  //
-  // The owner opens the Menu Designer page with the chat beside it, makes a free
-  // canvas board and asks the chat to change it, one edit for each request:
-  // move the heading, resize it, add a note, rewrite the note. A private
-  // chat holds each board edit until the owner allows it (Plan 27C): the
-  // board shows no agent then. After the Allow the owner asks again, and the
-  // owner and a second person who watches the same board see the agent on
-  // the canvas while the edit lands: its own colour, a cursor at the real
-  // target (an arrow for a move, a crosshair for a resize or a new element,
-  // a text cursor for a text), a name tag with an AI mark, the action and
-  // the size, an outline around the element and its badge in the layers
-  // list. The evidence holds every presence frame that names an agent.
-  //
-  // Slices 3 and 4: the second person is a viewer. While the model writes
-  // a move, the viewer sees a dashed ghost box at the rect that the model
-  // wrote, and then the element goes there in one 240 ms motion. While it
-  // writes the new note, the viewer sees the ghost box with "Generating …"
-  // and its size before the element exists, then the note's text as the
-  // model writes it, then the element with the agent's tag; the owner drags
-  // another element at the same time, and both views converge. A text
-  // change shows its text so far over its element. The viewer's own edit
-  // is refused.
-  //
-  // Run: python3 scripts/plan-81/run-browser.py --journey scripts/plan-40b/browser-board-agent.js \
-  //   --entry /menu-chat-preview.html --setup-path /test/setup-menu \
-  //   --artifacts output/playwright/plan-40b-agent
   const WORKER = "http://127.0.0.1:8881";
   const PORTAL = "http://127.0.0.1:3181";
   const MOVE = "Move the board heading down a little.";
@@ -89,7 +58,6 @@ async (page) => {
   async function modelState() {
     return (await page.request.get(`${WORKER}/test/model`)).json();
   }
-  /** Waits until a locator matches more elements than before. */
   async function more(locator, before, timeout = 60_000) {
     const deadline = Date.now() + timeout;
     while ((await locator.count()) <= before) {
@@ -97,15 +65,8 @@ async (page) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
-  /** The agent operations that a page has seen in its presence frames. */
   const operations = (target) => target.evaluate(() =>
     [...new Set(window.__agentFrames.flatMap((frame) => frame.agents.map((agent) => agent.operationId)))]);
-  /**
-   * One edit: the owner asks, the private chat holds the edit, the owner
-   * allows it and asks again. The board shows no new agent action before
-   * the Allow: no draft, no ghost box and no label. A frame may still
-   * repeat the hold of the edit before.
-   */
   async function editWithAllow(request, other, name) {
     const asked = page.getByText(ASKED, { exact: true });
     const askedBefore = await asked.count();
@@ -119,7 +80,6 @@ async (page) => {
     const prompt = page.getByRole("dialog", { name: "Sous Chef wants to do one step" });
     await prompt.waitFor({ timeout: 30_000 });
     if (name === "move") await capture(page, "21-edit-asks");
-    // The allowed prompt minimizes into a toast that says so.
     const allowed = page.getByText("Request allowed", { exact: true });
     const allowedBefore = await allowed.count();
     await prompt.getByRole("button", { name: "Allow", exact: true }).click();
@@ -130,8 +90,6 @@ async (page) => {
     await more(page.getByText(DONE, { exact: true }), count - 1);
   }
 
-  // Every presence frame of the board's room that names an agent, as the
-  // browser received it: the JSON timeline of the evidence.
   const recordFrames = () => {
     const frames = [];
     window.__agentFrames = frames;
@@ -159,12 +117,10 @@ async (page) => {
               })),
             });
           } catch {
-            // A frame that is not JSON names no agent.
           }
         });
       }
     };
-    // Every motion of a board element: the agent's move is the only one.
     window.__agentMotions = [];
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {
@@ -178,7 +134,6 @@ async (page) => {
       return animate.call(this, keyframes, options);
     };
   };
-  /** The board rect of an element's box, in board units (1600 by 900). */
   async function boardRect(target, locator) {
     const overlay = await target.locator(".menu-canvas-overlay").boundingBox();
     const box = await locator.boundingBox();
@@ -195,13 +150,11 @@ async (page) => {
     return first !== null && second !== null &&
       ["x", "y", "width", "height"].every((key) => Math.abs(first[key] - second[key]) <= tolerance);
   }
-  /** The arguments of the newest board edit that the model wrote. */
   async function lastEdit() {
     const requests = (await modelState()).modelRequests;
     const edit = requests.filter((request) => request.call === "menu_board_edit").at(-1);
     return { args: edit?.args ?? null, parts: edit?.parts ?? null };
   }
-  /** Waits for the draft text to show part of the text, and returns it. */
   async function partialText(target, selector, full) {
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
@@ -212,19 +165,12 @@ async (page) => {
     }
     throw new Error(`Timed out: part of ${full} in ${selector}`);
   }
-  /** The screen rect of an element on the canvas. */
   async function elementBox(target, elementId) {
     return target.locator(`.menu-canvas-hit[data-element-id="${elementId}"]`).boundingBox();
   }
-  /**
-   * The agent's mark for one edit: its cursor, tag and outline. The cursor
-   * stands at the element's real corner, with no travel between targets.
-   */
   async function seeMark(target, who, expected, shot) {
-    // The cursor's box is a point (zero size) at its target.
     const mark = target.locator(`.menu-canvas-agent[data-kind="${expected.kind}"][data-state="applied"]`);
     await mark.waitFor({ state: "attached", timeout: 15_000 });
-    // The mark shows for the room's 5 s hold: the picture comes first.
     if (shot !== undefined) await capture(target, shot);
     check(`${who} sees the agent's tag (${expected.kind})`, await mark.locator(".menu-canvas-agent-tag").isVisible());
     const tag = (await mark.locator(".menu-canvas-agent-tag").innerText()).replace(/\s+/gu, " ").trim();
@@ -269,7 +215,6 @@ async (page) => {
     await enableCapability("commerce.menu_draft.read");
     await enableCapability("commerce.menu_draft.edit");
     await page.addInitScript(recordFrames);
-    // The rulers are a design tool: this journey reads them.
     await page.addInitScript(designToolsOn);
     const url = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;
     await page.goto(url);
@@ -286,7 +231,6 @@ async (page) => {
     const boardId = boards.boards?.[0]?.boardId ?? null;
     await capture(page, "20-board-before");
 
-    // A viewer watches the same board in another browser.
     const otherContext = await page.context().browser().newContext();
     const other = await otherContext.newPage();
     await other.setViewportSize({ width: 1920, height: 1080 });
@@ -299,8 +243,6 @@ async (page) => {
     await other.locator(".menu-canvas-hit").first().waitFor({ timeout: 60_000 });
     const timeline = [];
 
-    // 1. Move. The viewer sees the ghost box at the rect that the model
-    // wrote, then the heading goes there in one motion.
     await editWithAllow(MOVE, other, "move");
     const moveGhost = other.locator(`.menu-canvas-agent-ghost[data-kind="move"]`);
     await moveGhost.waitFor({ timeout: 60_000 });
@@ -328,7 +270,6 @@ async (page) => {
       near(await boardRect(other, other.locator(`.menu-canvas-hit[data-element-id="${movedId}"]`)), askedMove), askedMove);
     await answered(1);
 
-    // 2. Resize: a crosshair at the far corner of the new size.
     await editWithAllow(RESIZE, other, "resize");
     await other.locator(`.menu-canvas-agent-ghost[data-kind="resize"]`).waitFor({ timeout: 60_000 });
     const resized = { kind: "resize", label: "resizing Spring board", cursor: "crosshair", corner: "end", elementId: movedId };
@@ -339,9 +280,6 @@ async (page) => {
     });
     await answered(2);
 
-    // 3. A new note. The viewer sees the ghost box with its size before the
-    // element exists, then the text as the model writes it. The owner drags
-    // another element meanwhile.
     await editWithAllow(ADD, other, "create");
     const ghost = other.locator(`.menu-canvas-agent-ghost[data-kind="create"]`);
     await ghost.waitFor({ timeout: 60_000 });
@@ -356,7 +294,6 @@ async (page) => {
     check("The viewer sees the ghost box's size badge", ghostTag.includes("640 × 96"), ghostTag);
     const hitsBefore = await page.locator(".menu-canvas-hit").count();
     check("The note is not on the board yet", (await other.locator(".menu-canvas-hit").count()) === hitsBefore);
-    // The owner drags another element while the model writes.
     const ids = await page.locator(".menu-canvas-hit").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-element-id")));
     const draggedId = ids.filter((id) => id !== movedId).at(-1);
     const dragged = page.locator(`.menu-canvas-hit[data-element-id="${draggedId}"]`);
@@ -365,9 +302,6 @@ async (page) => {
     await page.mouse.down();
     for (let step = 1; step <= 8; step += 1)
       await page.mouse.move(box.x + box.width / 2 + step * 6, box.y + box.height / 2 + step * 4);
-    // Slice 5: the owner's drag shows its size and the red distance to the
-    // nearest element on each side, for the owner and for the viewer, and
-    // each actor's selection shows on the rulers in that actor's colour.
     const ownMeasure = page.locator(`.menu-canvas-measure[data-who="You"]`);
     await ownMeasure.locator(".menu-canvas-spacing").first().waitFor({ timeout: 5_000 });
     const draggedRect = await boardRect(page, dragged);
@@ -378,7 +312,6 @@ async (page) => {
       .locator(`.menu-canvas-measure[data-who="${who}"] .menu-canvas-spacing`)
       .evaluateAll((nodes) => nodes.map((node) => [node.getAttribute("data-side"), Number(node.getAttribute("data-distance"))])));
     const ownerGaps = await shownGaps(page, "You");
-    // The distance to the nearest element on each side, or to the edge.
     const others = [];
     for (const id of ids.filter((candidate) => candidate !== draggedId))
       others.push(await boardRect(page, page.locator(`.menu-canvas-hit[data-element-id="${id}"]`)));
@@ -398,7 +331,6 @@ async (page) => {
         : Math.abs((ownerGaps[side] ?? -99) - distance) <= 2),
       { shown: ownerGaps, expected: expectedGaps });
     await other.locator(`.menu-canvas-measure[data-who="Owner"] .menu-canvas-spacing`).first().waitFor({ timeout: 5_000 });
-    // The viewer's frames of the drag can trail the last mouse step a little.
     let viewerGaps = await shownGaps(other, "Owner");
     const same = (gaps) => Object.keys(ownerGaps).length === Object.keys(gaps).length &&
       Object.keys(ownerGaps).every((side) => Math.abs((gaps[side] ?? -99) - ownerGaps[side]) <= 2);
@@ -434,8 +366,6 @@ async (page) => {
       owner: await seeMark(page, "The owner", createdMark, "24-agent-adds-note"),
       other: await seeMark(other, "The viewer", createdMark, "33-viewer-sees-note"),
     });
-    // Slice 6: the presence bar shows the people and the agent, the number
-    // of active agents and the changes of the agent's request.
     const bar = other.locator(".menu-presence-bar");
     const people = await bar.locator(".menu-presence-person").count();
     const barAgent = (await bar.locator(".menu-presence-agent").innerText()).replace(/\s+/gu, " ").trim();
@@ -450,7 +380,6 @@ async (page) => {
     check("The layers list shows the agent on its element", layer.includes("AI"), layer);
     check("The note stands at the rect that the model wrote",
       near(await boardRect(other, other.locator(`.menu-canvas-hit[data-element-id="${noteId}"]`)), askedNote), askedNote);
-    // Both views converge: the owner's drag and the agent's note.
     await new Promise((resolve) => setTimeout(resolve, 600));
     const ownerDragged = await boardRect(page, page.locator(`.menu-canvas-hit[data-element-id="${draggedId}"]`));
     const viewerDragged = await boardRect(other, other.locator(`.menu-canvas-hit[data-element-id="${draggedId}"]`));
@@ -458,11 +387,7 @@ async (page) => {
     check("The owner's drag moved the element", box !== null && ownerDragged !== null);
     await answered(3);
 
-    // 4. A text: the rewrite shows over the note as the model writes it.
     await editWithAllow(WRITE, other, "text");
-    // Slice 6: Follow is off until the viewer turns it on; then the view
-    // keeps the agent's real target in its middle, and the viewer's own
-    // input turns it off.
     await other.locator(".menu-canvas-agent-draft").waitFor({ timeout: 60_000 });
     const followButton = other.locator(".menu-presence-follow");
     check("Follow is off at first", (await followButton.getAttribute("aria-pressed")) === "false");
@@ -493,7 +418,6 @@ async (page) => {
       other: await seeMark(other, "The viewer", writtenMark, "25b-viewer-sees-text"),
     });
     await answered(4);
-    // The hold ends, and the agent leaves the canvas.
     await page.locator(".menu-canvas-agent").first().waitFor({ state: "detached", timeout: 15_000 });
     check("The agent left the canvas after its hold", (await page.locator(".menu-canvas-agent").count()) === 0);
     await capture(page, "26-board-after");
@@ -503,9 +427,6 @@ async (page) => {
     check("The viewer's board shows the same note", viewerShown.some((text) => text.includes(NOTE_AFTER)), viewerShown);
     check("The page did not reload", (await page.evaluate(() => performance.getEntriesByType("navigation").length)) === 1);
 
-    // 5. Slice 6: the owner, who asked, sees Stop on the board's presence
-    // bar and stops the request there, through the chat's own Cancel. The
-    // ghost box goes away, and the note never lands.
     await editWithAllow(STOP, other, "stop");
     const stopGhost = other.locator(`.menu-canvas-agent-ghost[data-kind="create"]`);
     await stopGhost.waitFor({ timeout: 60_000 });
@@ -529,7 +450,6 @@ async (page) => {
       { before: hitsBeforeStop, after: await other.locator(".menu-canvas-hit").count() });
     timeline.push({ edit: "stop", ownerWords });
 
-    // The viewer's own edit is refused.
     const viewerCookies = await other.context().cookies(WORKER);
     const refused = await other.request.post(
       `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/operations/menu_board_version.save`,

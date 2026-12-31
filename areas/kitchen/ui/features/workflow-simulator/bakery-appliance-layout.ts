@@ -219,7 +219,6 @@ export function getStorefrontCustomerPoints(
     "decor-vitrine",
     0.24,
   );
-  // The fitted case serves across the front counter. Customers approach from the street.
   const customerZ =
     planId === "nihonbashi-duke-scala"
       ? 2 * rawVitrine.facingTarget[1] - rawVitrine.point[1]
@@ -373,7 +372,6 @@ function buildObstacleList(
       (peerId === "decor-planter" || peerId === "decor-vitrine")
     )
       continue;
-    // Espresso cobot is mounted at the beverage bar counter, so they move together.
     if (
       (movingId === "station-beverage-bar" && peerId === "espresso-cell") ||
       (movingId === "espresso-cell" && peerId === "station-beverage-bar")
@@ -388,12 +386,6 @@ function buildObstacleList(
   return obstacles;
 }
 
-/**
- * Resolves a drag target `(desiredX, desiredZ)` against all room walls,
- * structural columns, plumbing fixtures, and peer appliances/workcells so
- * that no clipping or overlap can occur, while funneling through doorways
- * when the appliance's current orientation fits the opening.
- */
 export function moveApplianceWithCollisions(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
@@ -455,11 +447,6 @@ function commitApplianceMove(
   }
 }
 
-/**
- * Sets an appliance's yaw rotation `desiredRotY` (in radians) while keeping it
- * inside walls and clear of peers. Soft-snaps within ±6° of 0°, ±90°, 180°
- * when `snapCardinal` is true so aligning with walls and doorways is effortless.
- */
 export function setApplianceRotationWithCollisions(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
@@ -483,7 +470,6 @@ export function setApplianceRotationWithCollisions(
   return result;
 }
 
-/** Rotates an appliance by 90 degrees while keeping it inside walls and clear of peers. */
 export function rotateApplianceWithCollisions(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
@@ -503,7 +489,6 @@ export function rotateApplianceWithCollisions(
 export type WorkerPlacementRequest = Readonly<{
   x: number;
   z: number;
-  /** Higher priority (2 = active station work, 1 = walking, 0 = idle) resists displacement more when separating pairs. */
   priority?: number;
 }>;
 
@@ -527,11 +512,6 @@ const WORKER_READY_SLOTS: Readonly<
   ],
 };
 
-/**
- * Zone-specialized ready/idle positions for each baker in their assigned
- * kitchen zone (`stage` for Prep & Portioning, `cool` for Hearth & Cooling,
- * `pack` for Packing & Vitrine), kept clear of all room obstacles.
- */
 function getWorkerReadyPoint(
   planId: BakeryFloorPlanId,
   workerIndex: number,
@@ -567,10 +547,6 @@ function getWorkerRoomBoundsAndObstacles(
   return { roomBounds, obstacles };
 }
 
-/**
- * Projects a single worker coordinate `(x, z)` outside all room walls,
- * columns, plumbing fixtures, and active tables/appliances by `workerRadius`.
- */
 function resolveWorkerObstaclePoint(
   planId: BakeryFloorPlanId,
   x: number,
@@ -647,7 +623,6 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [0.85, 0.25],
   ],
   "mukojima-fujii-102": [
-    // Walk up the fridge aisle and behind the counter, clear of the glass.
     [-1.36, 0.96],
     [-1.36, 0.28],
     [-1.36, -1.13],
@@ -874,11 +849,6 @@ function computeRoomWalkPolyline(
   return chain;
 }
 
-/**
- * Smoothly interpolates a walking path from `from` to `to` in room space,
- * routing through open doorways and passages while respecting walls, closed
- * doors, swung-open door leaves, and appliances.
- */
 export function interpolateRoomWalk(
   planId: BakeryFloorPlanId,
   from: readonly [number, number],
@@ -926,14 +896,6 @@ export function interpolateRoomWalk(
   return polyline[polyline.length - 1]!;
 }
 
-/**
- * Simultaneously enforces:
- * 1. Obstacle clearance (`workerRadius = 0.28 m`) from all tables, appliances,
- *    furnishings, walls, columns, and plumbing fixtures.
- * 2. Mutual person-to-person separation (`minWorkerDist = 0.62 m` center-to-center,
- *    giving >= 0.23 m clear air gap between 0.39 m human shoulders), sliding
- *    laterally along counters or into the open aisle when a table is behind a worker.
- */
 export function resolveMultiWorkerPositions(
   planId: BakeryFloorPlanId,
   requests: readonly WorkerPlacementRequest[],
@@ -989,7 +951,6 @@ export function resolveMultiWorkerPositions(
           ux = dx / dist;
           uz = dz / dist;
         } else {
-          // Deterministic separation toward the open central aisle / along the counter
           const toCenterA = Math.atan2(0.35 - a.z, -0.2 - a.x);
           const angle = toCenterA + (j - i - 0.5) * 0.85;
           ux = Math.cos(angle);
@@ -1000,8 +961,6 @@ export function resolveMultiWorkerPositions(
           a.priority > b.priority ? 0.12 : a.priority < b.priority ? 0.88 : 0.5;
         const wB = 1 - wA;
 
-        // Try direct separation and tangent slides so a worker backed against a counter
-        // slides cleanly along the counter edge or into the aisle instead of getting pinned.
         const stepCandidate = (
           originX: number,
           originZ: number,
@@ -1215,7 +1174,6 @@ export function getLiveStationWalkLegs(
   });
 }
 
-/** The positions of a floor plan for the room states of a shift. */
 export function roomGeometry(
   planId: BakeryFloorPlanId,
   obstacles: readonly ApplianceId[],

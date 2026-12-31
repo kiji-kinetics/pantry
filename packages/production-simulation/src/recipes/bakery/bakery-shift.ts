@@ -338,7 +338,6 @@ export function shiftTravel(
   return travel;
 }
 
-/** Moves a bar pan to the bar's own hob positions instead of the kitchen's. */
 function barCarrierStep(step: CarrierStep): CarrierStep {
   const place = (id: StorageId): StorageId =>
     id === "hob" ? authoredId("storage", "bar-hob") : id;
@@ -356,7 +355,6 @@ function barCarrierStep(step: CarrierStep): CarrierStep {
 
 type WorkerPool = readonly [ResourceId, ...ResourceId[]];
 
-/** The step that hands each drink to the customer. */
 const SERVICE_STEP: Readonly<Record<string, string>> = {
   "sesame-drink": "pour-and-serve",
   "ginger-milk-tea-batch": "serve-milk-tea",
@@ -364,11 +362,6 @@ const SERVICE_STEP: Readonly<Record<string, string>> = {
   "pour-over-brew": "serve-pour-over-and-rinse",
 };
 
-/**
- * Dispatch priority of a production step (strictly below customer orders -3..-1).
- * Examining and unloading baked trays from the hot oven goes first (0), loading
- * the oven next (1), and bench/prep/packing work after (2).
- */
 function productionPriorityOf(key: string): number {
   if (
     key === "examine-bake" ||
@@ -381,12 +374,6 @@ function productionPriorityOf(key: string): number {
   return 2;
 }
 
-/**
- * Dispatch priority of a customer-order step. Straining ends a timed
- * extraction, so it goes first (-3); then the steps that bring the drink to
- * the customer (-2); then clearing and washing after service (-1).
- * Production stays at 0..2.
- */
 function orderPriorityOf(
   key: string,
   service: ReadonlySet<string> | null,
@@ -395,7 +382,6 @@ function orderPriorityOf(
   return service === null || service.has(key) ? -2 : -1;
 }
 
-/** The service step and every step it waits for within its workflow. */
 function serviceSteps(
   workflow: CompiledScenario["workflows"][number],
 ): ReadonlySet<string> | null {
@@ -415,12 +401,6 @@ function serviceSteps(
   return path;
 }
 
-/**
- * The staffing of the shift. One worker does everything. Two workers share
- * every task, or work in station roles: the barista alone serves customer
- * orders and the baker runs production. A barista who helps production cannot
- * leave a started task for a new order.
- */
 type Staffing =
   | Readonly<{ kind: "solo" }>
   | Readonly<{ kind: "shared" }>
@@ -435,7 +415,6 @@ function staffingOf(input: BakeryServiceShiftInput): Staffing {
   };
 }
 
-/** The workers who may do a workflow's attended tasks. */
 function shiftWorkerPool(
   staffing: Staffing,
   demand: CompiledScenario["workflows"][number]["demand"],
@@ -463,9 +442,6 @@ function rewriteMorningWorkflow(
 ): CompiledScenario["workflows"][number] {
   const pool = shiftWorkerPool(staffing, workflow.demand);
   const bar = input.barScale !== false && workflow.demand === "order";
-  // Lower values dispatch first (priority, then arrival, then task id). The
-  // steps that bring a drink to the customer go first (-2), then clearing and
-  // washing the bar equipment after service (-1), then production (0).
   const ordered = input.orderPriority !== false && workflow.demand === "order";
   const prioritizeOven =
     input.orderPriority !== false && workflow.demand === "production";
@@ -561,11 +537,6 @@ function rewriteMorningTask(
   };
 }
 
-/**
- * The convection oven bakes financiers at 170 °C and pies at 200 °C, and
- * roasts sesame when the shift refreshes it. A change between programmes
- * waits for the chamber: heating is faster than cooling with the vent open.
- */
 function ovenChangeovers(
   sesameRoast: BakeryServiceShiftInput["sesameRoast"],
 ): Changeover[] {
@@ -662,10 +633,6 @@ function composeMorningShift(
         continue;
       }
       if (resource.id === "oven" && resource.kind === "capacity") {
-        // The four-tray Maruzen MBCO-4ME holds up to two loads at the
-        // same temperature programme (2 financier moulds at 170 °C, or 2 pie
-        // batches = 4 trays at 200 °C), while still requiring full-chamber
-        // changeovers between programmes.
         resources.set(resource.id, {
           ...resource,
           capacity: 2,
@@ -1090,8 +1057,6 @@ function parseBakeryServiceShiftInput(raw: unknown): BakeryServiceShiftInput {
   };
 }
 
-/** The morning shift runs from 07:00 for eight hours. */
-
 function onHandLot(lot: MiseEnPlaceLot): CompiledScenario["stock"][number] {
   return {
     id: authoredId("lot", lot.lot),
@@ -1103,10 +1068,6 @@ function onHandLot(lot: MiseEnPlaceLot): CompiledScenario["stock"][number] {
   };
 }
 
-/**
- * Ginger tea from the day-before decoction: the morning pours the chilled
- * decoction, reheats it and brews the tea, without the 7-minute ginger simmer.
- */
 function teaFromStock(
   tea: CompiledScenario,
   onHand: readonly MiseEnPlaceLot[],
@@ -1137,11 +1098,6 @@ function teaFromStock(
   return { ...tea, products, workflows, stock, storages };
 }
 
-/**
- * Drink service from the day-before concentrate: the batch workflow and its
- * ingredients leave the morning, and the bottled concentrate is on hand in
- * the refrigerator. Every order still doses, heats, pours and washes.
- */
 function sesameServiceFromStock(
   sesame: CompiledScenario,
   concentrate: MiseEnPlaceLot,
@@ -1172,11 +1128,6 @@ function sesameServiceFromStock(
   };
 }
 
-/**
- * The previous afternoon's production: two black sesame concentrate batches,
- * the shortcrust dough and the three pie fillings, braised and chilled. One
- * baker runs it from 13:00. Its outputs are the morning's mise en place.
- */
 export async function compileAfternoonPrep(
   raw: unknown,
 ): Promise<
@@ -1194,11 +1145,9 @@ export async function compileAfternoonPrep(
     const sesameInput = blackSesameRecipeInput();
     sesameInput.roast = "refresh";
     sesameInput.batchArrivalsSeconds = [0, 3_000];
-    // The recipe needs one order; the afternoon run removes the service.
     sesameInput.orderArrivalsSeconds = [21_000];
     const brewed = await compileBlackSesameRecipe(sesameInput);
     if (!brewed.ok) return err({ code: "invalid_afternoon_prep" });
-    // The concentrate waits for tomorrow, so every batch gets its own bottles.
     const sesame: CompiledScenario = {
       ...bottleEveryBatch(
         brewed.value,
@@ -1317,11 +1266,6 @@ function sharedRackCellFromPanCell(rawCell: unknown): unknown {
   };
 }
 
-/**
- * Compiles either the bounded two-recipe MVP (`{ financierLoads, milkTeaBatches }`)
- * or the full Plan 61E morning shift (`BakeryServiceShiftInput`): the shop's four
- * financiers and three pies with the café drinks.
- */
 export async function compileBakeryShift(
   raw: unknown,
   rawCell: unknown,
@@ -1354,9 +1298,6 @@ export async function compileBakeryShift(
 
       const piesPerType = input.piesPerType;
       const dayBefore = input.miseEnPlace !== "same-morning";
-      // Day-before mise en place: every lot on hand must stay inside its
-      // refrigerated hold to the end of the shift, even if the afternoon
-      // made it at the start of its run.
       const decoctions = gingerDecoctions();
       const teaBatches = {
         "ginger-milk-tea-batch": input.milkTeaBatches,
@@ -1406,9 +1347,6 @@ export async function compileBakeryShift(
       const sixHour = input.kind === "six-hour-shift";
       const demand = bakeryShiftDemand(input);
 
-      // Same morning, the shortcrust and fillings go first: the dough rests
-      // for 30 minutes, and each filling braises for 90 minutes and chills.
-      // With the day-before mise en place, the pie bench starts at once.
       const pies =
         piesPerType !== 0
           ? await compilePieRecipe(
@@ -1442,8 +1380,6 @@ export async function compileBakeryShift(
           ? [0, 3_000, 6_000].slice(0, input.sesameBatches)
           : [600, 3_600, 6_600].slice(0, input.sesameBatches);
       sesameInput.orderArrivalsSeconds = [...demand.sesameArrivalsSeconds];
-      // With three milk jugs, one washes while the next drink heats in the
-      // mixer and a third is dosed.
       sesameInput.jugCount = input.milkJugs;
       const brewed = await compileBlackSesameRecipe(
         sesameInput,

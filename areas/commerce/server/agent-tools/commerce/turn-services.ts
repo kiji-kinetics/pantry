@@ -61,11 +61,6 @@ import {
   supplierDirectoryQuery,
 } from "./read-support";
 
-/**
- * What commerce gives to one turn: the services of the commerce tools, the
- * order queue and sold-out services of the Café tools, and the price proposal
- * of the menu tools.
- */
 export function commerceToolServices(
   turn: ToolTurnContext,
   stageConfigurationDraft: StageConfigurationDraft,
@@ -105,7 +100,6 @@ export function commerceToolServices(
   };
 }
 
-/** The commerce reads and the Commerce clients of the Kitchen costs tools. */
 function costsCommerce(turn: ToolTurnContext) {
   const { env, execution, lease, assignment } = turn;
   const admittedCommerceFetch = admittedSessionOperation(
@@ -139,12 +133,6 @@ function costsCommerce(turn: ToolTurnContext) {
   };
 }
 
-/**
- * Stages one setup change for a person to confirm.
- *
- * The command body goes through the same parse a Portal form submission
- * uses, so this cannot express a change the Portal could not.
- */
 async function proposeConfigurationForEmbeddedHarness(
   context: SessionToolContext,
   stageConfigurationDraft: StageConfigurationDraft,
@@ -158,10 +146,6 @@ async function proposeConfigurationForEmbeddedHarness(
   return stageConfigurationDraft(staging, request.command, {});
 }
 
-/**
- * Fills in the Offer revision and price an allowance is measured from, when
- * the command names an Offer and carries neither.
- */
 export async function bindAllowanceReference(
   context: Pick<SessionToolContext, "env" | "execution" | "lease">,
   rawCommand: unknown,
@@ -202,7 +186,6 @@ export async function bindAllowanceReference(
   };
 }
 
-/** The commerce reads of a tool handler, for the area that the Worker gives them to. */
 const COMMERCE_TOOL_READS: CommerceToolReads = {
   prepareCommerceRead: prepareCommerceReadForEmbeddedHarness,
   prepareSharedCommerceObservation,

@@ -1,7 +1,3 @@
-/* Plan 40B phase 7, slice 5: rulers on the board's edges, and the size and
-   spacing of a box that moves. The rulers use screen pixels; the measures
-   use board units and scale their labels back to screen size. */
-
 .menu-canvas-ruler {
   position: absolute;
   z-index: 2;
@@ -26,7 +22,6 @@
   border-right: 1px solid var(--border, #d9ddd8);
 }
 
-/* The board's name stands above the ruler. */
 .menu-board-stage:has(.menu-canvas-ruler) .menu-board-stage-label {
   bottom: calc(100% + 20px);
 }
@@ -65,7 +60,6 @@
   transform-origin: 100% 0;
 }
 
-/* An actor's selection on the ruler, in that actor's colour. */
 .menu-canvas-ruler-range {
   position: absolute;
   background: color-mix(in srgb, var(--range, var(--agent)) 28%, transparent);

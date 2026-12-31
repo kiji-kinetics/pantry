@@ -13,18 +13,11 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardElementPlacement } from "@kiji-kinetics/menu-board-crdt";
 
-/**
- * The geometry of the free canvas editor (Plan 40B phase 5): snapping with
- * smart guides, resize handles, align and distribute, and the move between
- * a fixed layout and the canvas. All values are board units.
- */
-
 const SNAP_DISTANCE = 8;
 const GRID = 8;
 
 type Size = Readonly<{ width: number; height: number }>;
 
-/** A guide line that a snap used: vertical at x, or horizontal at y. */
 export type Guide = Readonly<{ axis: "x" | "y"; at: number }>;
 
 export type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -44,10 +37,6 @@ export function boundsOf(rects: readonly MenuBoardRect[]): MenuBoardRect | null 
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/**
- * The rectangle between two points of a marquee drag (Plan 40B phase 5,
- * slice 4), in board units.
- */
 export function marqueeRect(
   from: Readonly<{ x: number; y: number }>,
   to: Readonly<{ x: number; y: number }>,
@@ -60,10 +49,6 @@ export function marqueeRect(
   };
 }
 
-/**
- * The elements that a marquee touches. As in Figma, an element that the
- * marquee only crosses is selected too, not only one inside it.
- */
 export function marqueeSelection(
   marquee: MenuBoardRect,
   rects: ReadonlyMap<string, MenuBoardRect>,
@@ -97,7 +82,6 @@ export function normalizeRect(rect: MenuBoardRect): MenuBoardRect {
   };
 }
 
-/** The lines that a moving box can snap to: other boxes and the board. */
 function targets(others: readonly MenuBoardRect[], board: Size): Readonly<{ x: number[]; y: number[] }> {
   const x = [0, board.width / 2, board.width];
   const y = [0, board.height / 2, board.height];
@@ -108,7 +92,6 @@ function targets(others: readonly MenuBoardRect[], board: Size): Readonly<{ x: n
   return { x, y };
 }
 
-/** The nearest snap of any of `edges` to any target, within the distance. */
 function nearest(edges: readonly number[], lines: readonly number[]): Readonly<{ delta: number; at: number }> | null {
   let best: { delta: number; at: number } | null = null;
   for (const edge of edges)
@@ -124,11 +107,6 @@ function toGrid(value: number): number {
   return Math.round(value / GRID) * GRID;
 }
 
-/**
- * A moved box: its edges and centre snap to the other boxes and the board,
- * as smart guides do; with no guide near, its corner snaps to the grid.
- * `free` turns snapping off, for a person who holds Alt.
- */
 export function snapMove(
   box: MenuBoardRect,
   others: readonly MenuBoardRect[],
@@ -152,10 +130,6 @@ export function snapMove(
   };
 }
 
-/**
- * A box resized by one handle and a pointer delta. The moving edges snap to
- * guides as a move does. Shift keeps the box's proportions.
- */
 export function resizeRect(
   start: MenuBoardRect,
   handle: Handle,
@@ -207,7 +181,6 @@ export function resizeRect(
 
 export type Alignment = "left" | "center" | "right" | "top" | "middle" | "bottom";
 
-/** Aligns the boxes to the edge or centre of their joint bounds. */
 export function align(rects: ReadonlyMap<string, MenuBoardRect>, alignment: Alignment): Map<string, MenuBoardRect> {
   const bounds = boundsOf([...rects.values()]);
   const result = new Map<string, MenuBoardRect>();
@@ -239,10 +212,6 @@ export function align(rects: ReadonlyMap<string, MenuBoardRect>, alignment: Alig
   return result;
 }
 
-/**
- * Spaces three or more boxes with equal gaps between the first and the last,
- * along one axis.
- */
 export function distribute(rects: ReadonlyMap<string, MenuBoardRect>, axis: "x" | "y"): Map<string, MenuBoardRect> {
   const sorted = [...rects.entries()].sort((first, second) =>
     axis === "x" ? first[1].x - second[1].x : first[1].y - second[1].y);
@@ -265,7 +234,6 @@ export function distribute(rects: ReadonlyMap<string, MenuBoardRect>, axis: "x" 
   return result;
 }
 
-/** The new canvas placements of moved boxes, with their order and constraints. */
 export function placementsFor(
   elements: readonly MenuBoardElement[],
   rects: ReadonlyMap<string, MenuBoardRect>,
@@ -288,7 +256,6 @@ export function placementsFor(
   return placements;
 }
 
-/** The stacking orders after bringing the selection to the front or back. */
 export function restack(
   elements: readonly MenuBoardElement[],
   selected: ReadonlySet<string>,
@@ -324,11 +291,6 @@ export function restack(
   return placements;
 }
 
-/**
- * The canvas placements of a fixed layout's elements, from the boxes that
- * the browser drew for them (`measured`, in board units). The free canvas
- * then starts from what the person saw.
- */
 export function toCanvas(
   elements: readonly MenuBoardElement[],
   measured: ReadonlyMap<string, MenuBoardRect>,
@@ -353,7 +315,6 @@ export function toCanvas(
   });
 }
 
-/** Canvas placements for another screen shape, by each element's constraints. */
 export function toShape(
   elements: readonly MenuBoardElement[],
   from: MenuBoardLayout,
@@ -374,11 +335,6 @@ export function toShape(
   });
 }
 
-/**
- * Frame placements for a fixed layout, from canvas boxes: a heading goes to
- * the header, the QR code to a portrait board's footer, and every other
- * element to the column under its centre, in top-to-bottom order.
- */
 export function toFrames(
   elements: readonly MenuBoardElement[],
   from: Size,

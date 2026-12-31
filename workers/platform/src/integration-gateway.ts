@@ -81,8 +81,6 @@ import {
   handleSlackInstallStart,
 } from "@kiji-kinetics/surface-slack/server/slack-ingress/install";
 import { handleWhatsAppWebhook } from "@kiji-kinetics/surface-whatsapp/server/webhook-route";
-// The Worker registers the ports of the lower modules (`worker-ports.ts`)
-// before it serves a request or starts an Actor.
 import "./worker-ports";
 
 export { CodeModePlatformGovernorActor } from "@kiji-kinetics/agent/actors/code-mode-platform-governor";
@@ -132,10 +130,6 @@ export default {
       );
       return;
     }
-    // Commerce posts each event as it happens; this read is the backstop
-    // for a lost post. Every five minutes keeps a waiting event inside the
-    // 15 minutes before the shop reads as behind, and each read wakes the
-    // merchant's Durable Object.
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(
         runScheduledCommerceOutboxReconciliation(env, controller.scheduledTime),

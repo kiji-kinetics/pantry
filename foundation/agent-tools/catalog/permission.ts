@@ -17,11 +17,6 @@ import type { HarnessCapabilityName, HarnessToolDefinition } from "./types";
 
 export const PERMISSION_REQUEST_TOOL_NAME = "request_permission";
 
-/**
- * What a Slack or Portal chat turn asks a person to allow: capabilities, and
- * reads of closed record types. Pantry keeps only the reads that the requester
- * lacks, and adds the read that a denied read or a draft edit needs.
- */
 export type HarnessPermissionRequest = Readonly<{
   capabilityIds: readonly RequestableCapability[];
   entityTypeReads: readonly RequestableEntityTypeRead[];
@@ -43,7 +38,6 @@ export type HarnessPermissionRequestTool = (
   request: HarnessPermissionRequest,
 ) => Promise<HarnessPermissionRequestResult>;
 
-/** The requestable capabilities that a turn with these capabilities lacks. */
 export function missingRequestableCapabilities(
   allowed: readonly HarnessCapabilityName[],
 ): readonly RequestableCapability[] {
@@ -58,12 +52,6 @@ function isMissingFrom(
   return !granted.has(capability);
 }
 
-/**
- * The permission tool of a Slack thread or Portal chat turn. Like the
- * follow-up, it is selected by the turn's origin. Its list holds only what
- * this turn lacks, so the agent learns what it may ask for instead of
- * answering that it cannot.
- */
 export function permissionRequestDefinition(
   missing: readonly RequestableCapability[],
 ): HarnessToolDefinition {
@@ -103,11 +91,6 @@ function requestableCapabilityLine(capability: RequestableCapability): string {
   return `${capability} (${capabilityDefinitionById(capability).label})`;
 }
 
-/**
- * A direct call whose read no grant admits asks an owner or admin for the
- * read grant, so the person gets the Allow prompt instead of a denial. A turn
- * that cannot ask keeps the denial.
- */
 export async function requestDeniedRead(
   requestPermission: HarnessPermissionRequestTool | undefined,
   execution: CatalogExecutionContext,
@@ -130,7 +113,6 @@ export async function requestDeniedRead(
   }
 }
 
-/** The call must name at least one item. */
 export function parsePermissionRequestArgs(
   input: unknown,
 ): HarnessPermissionRequest {

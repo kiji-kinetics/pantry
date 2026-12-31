@@ -151,11 +151,9 @@ import { PAGES, ProductPhotosProvider } from "./pages";
 import { DEMO_HOME, demoOrganisation } from "./demo-organisation";
 import { renderOrganisationGlance } from "./organisation-glance";
 
-// The platform tests import these through this JSX module.
 export { executeIntegrationsRoute } from "./features/integrations/settings-transport";
 export { selectPreferredWorkspace } from "./portal-projection";
 
-// The Café board asks the agent through the Portal chat.
 registerPortalBoardChat();
 
 type ActivationProjectionTracking = {
@@ -167,20 +165,17 @@ type ActivationProjectionTracking = {
 
 const OrganisationPageRouteContext = React.createContext<React.ReactNode>(null);
 
-/** The notice of an action whose read or run said nothing of Slack. */
 const NO_SLACK_NOTICE: CommerceActionSlackNotice = { state: "none" };
 
 type ControlPortalAppProps = {
   readonly navigate: NavigateFunction;
   readonly pathname: string;
   readonly search: string;
-  /** The router state, which holds the page beside an open chat. */
   readonly routerState: unknown;
   readonly route: PortalRoute;
   readonly chatReturnPath: string | null;
 };
 
-// Keep imports DOM-free for shared Portal helpers; create one router at browser bootstrap.
 let controlPortalRouter: ReturnType<typeof createBrowserRouter> | null = null;
 
 export function ControlPortalRouter(): React.ReactNode {
@@ -328,8 +323,6 @@ export class ControlPortalApp extends React.Component<
   }
 
   componentDidUpdate(previousProps: ControlPortalAppProps): void {
-    // With the chat open, a page link keeps the chat route and changes only
-    // the page beside the chat.
     if (
       previousProps.pathname !== this.props.pathname ||
       previousProps.chatReturnPath !== this.props.chatReturnPath
@@ -338,10 +331,6 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
-  /**
-   * The route of the page on screen: with the chat open, the page beside the
-   * chat, with the record that it has open.
-   */
   pageRoute(): PortalRoute {
     const route = this.props.route;
     if (route.kind !== "workspace") return route;
@@ -357,7 +346,6 @@ export class ControlPortalApp extends React.Component<
     return background.kind === "workspace" ? background : route;
   }
 
-  /** The page on screen: with the chat open, the page beside the chat. */
   pageSelection(selection: WorkspaceRouteSelection): WorkspaceRouteSelection {
     if (selection.page !== "chat") return selection;
     const route = this.pageRoute();
@@ -387,8 +375,6 @@ export class ControlPortalApp extends React.Component<
         return;
       }
     }
-    // The list would stay on screen until the workspace had loaded, which
-    // reads as the link having done nothing.
     if (
       this.state.kind === "organisation_list" &&
       (route.kind === "workspace" || route.kind === "organisation")
@@ -523,10 +509,6 @@ export class ControlPortalApp extends React.Component<
     void this.load();
   }
 
-  /**
-   * The setup dialog stays open while the session is read again, so this
-   * read keeps the organisation list on screen in place of the loading page.
-   */
   async completeAccountSetup(
     organisationId: string,
   ): Promise<AccountSetupListing> {
@@ -536,7 +518,6 @@ export class ControlPortalApp extends React.Component<
     }
     forgetControlReads();
     await this.load();
-    // `this.state` holds the new session only after React renders it.
     await new Promise<void>(this.forceUpdate.bind(this));
     return this.accountSetupListing(organisationId) ?? { kind: "missing" };
   }
@@ -612,7 +593,6 @@ export class ControlPortalApp extends React.Component<
     commerceResourceId: string | null = null,
     routeRevision = this.routeRevision,
   ): Promise<void> {
-    // The page's own reads and its code do not wait for the shell's reads.
     startShellReads(membership.organisationId);
     startWorkspacePageReads(page, membership.organisationId);
     startWorkspacePageCode(page);
@@ -696,7 +676,6 @@ export class ControlPortalApp extends React.Component<
       const besideChat = this.pageSelection(selection);
       if (besideChat.page === "chat" || besideChat.page === this.state.page)
         return;
-      // The chat stays open and the page beside it changes.
       startWorkspacePageReads(besideChat.page, besideChat.organisationId);
       this.setState(
         {
@@ -710,7 +689,6 @@ export class ControlPortalApp extends React.Component<
       return;
     }
     const page = selection.page;
-    // The next page's reads start now, before its code and its first render.
     startWorkspacePageReads(page, selection.organisationId);
     this.setState(
       {
@@ -796,9 +774,7 @@ export class ControlPortalApp extends React.Component<
         commerceSystem,
         commerceSyncProblem: null,
       });
-    } catch {
-      // Commerce resource pages remain usable when source context is temporarily unavailable.
-    }
+    } catch {}
   }
 
   maybeAdvanceOnboarding(): void {
@@ -1138,7 +1114,6 @@ export class ControlPortalApp extends React.Component<
     return true;
   }
 
-  /** Shows the error of `organisationId`, unless the page left it. */
   setOrganisationError(
     organisationId: string,
     message: string,
@@ -1313,7 +1288,6 @@ export class ControlPortalApp extends React.Component<
     const accessPage = state.page === "access";
     const settingsPage = state.page === "settings";
     const pageDescriptor = workspacePageDescriptor(state.page);
-    // With the chat open, the page beside it keeps its open record.
     const routeSelection = currentWorkspaceRouteSelection(
       this.pageRoute(),
       state.organisation.organisation.organisationId,
@@ -1349,7 +1323,6 @@ export class ControlPortalApp extends React.Component<
                   <PageSkeleton label={portalMessages().loadingSimulator} />
                 }
               >
-                {/* A drink or bake workflow shows the photo of its product. */}
                 <ProductPhotosProvider
                   organisationId={
                     state.organisation.organisation.organisationId
@@ -1567,8 +1540,6 @@ export class ControlPortalApp extends React.Component<
       try {
         await this.approveCommerceAction(organisationId, nonce);
       } catch (first) {
-        // The sign-in opens in a small window; a blocked window falls back
-        // to the sign-in on this page.
         if (!stepUp(first) || this.currentOrganisationId() !== organisationId)
           throw first;
         const signIn = await signInForApproval(organisationId, nonce);
@@ -1585,7 +1556,6 @@ export class ControlPortalApp extends React.Component<
           return;
         }
       }
-      // One click approves and applies (the owner, 2026-11-07).
       await this.executeApprovedCommerceAction(organisationId, nonce);
     } catch (error) {
       if (stepUp(error) && this.currentOrganisationId() === organisationId) {
@@ -1670,8 +1640,6 @@ export class ControlPortalApp extends React.Component<
     const raw = await controlRead(
       `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/actions/${encodeURIComponent(actionNonce)}`,
     );
-    // The lock of the approval is open only after React commits this state.
-    // A caller that applies the change next must wait for it.
     await this.refreshOperationsAfterAction(
       organisationId,
       parseCommerceActionRecordResponse(raw),
@@ -1702,17 +1670,12 @@ export class ControlPortalApp extends React.Component<
     window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
   }
 
-  /**
-   * The linked action opens before a pending approval resumes: the two share
-   * one lock, and a late read must not put the old state or no error back.
-   */
   async openCommerceApprovals(organisationId: string): Promise<void> {
     await this.openLinkedCommerceAction();
     if (this.currentOrganisationId() === organisationId)
       await this.resumePendingCommerceApproval(organisationId);
   }
 
-  /** Opens the action that a link names, such as an approval link in Slack. */
   async openLinkedCommerceAction(): Promise<void> {
     const nonce = new URL(window.location.href).searchParams.get(
       "commerceAction",
@@ -1740,7 +1703,6 @@ export class ControlPortalApp extends React.Component<
     try {
       await this.approveCommerceAction(organisationId, pending.actionNonce);
       clearPendingCommerceApproval(pending);
-      // A chat card applies its own change.
       if (pending.appliedBy === "chat_card")
         toast.success(portalMessages().actionApproved);
       else
@@ -1766,10 +1728,6 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
-  /**
-   * Applies the change that was approved, if the page still shows it: the
-   * person can open another organisation while the approval runs.
-   */
   async executeApprovedCommerceAction(
     organisationId: string,
     actionNonce: string,
@@ -1784,10 +1742,6 @@ export class ControlPortalApp extends React.Component<
     } else toast.info(portalMessages().approvedElsewhere);
   }
 
-  /**
-   * The error shows on the page of its own organisation. A person who opened
-   * another one gets a notice, except for a read that they left.
-   */
   failCommerceAction(
     organisationId: string,
     error: unknown,
@@ -1848,10 +1802,6 @@ export class ControlPortalApp extends React.Component<
     }
   }
 
-  /**
-   * Resolves when `this.state` holds the new action and the open lock. A page
-   * of another organisation keeps its own action and its own locks.
-   */
   refreshOperationsAfterAction(
     organisationId: string,
     commerceAction: CommerceActionRecord,
@@ -1888,7 +1838,6 @@ export class ControlPortalApp extends React.Component<
     );
   }
 
-  /** `search` opens the tab of the page that lists the record, or is "". */
   backCommercePage(
     page: "products" | "orders" | "suppliers",
     search: string,
@@ -1897,7 +1846,6 @@ export class ControlPortalApp extends React.Component<
     const workspaceHandle = this.currentWorkspaceHandle();
     if (organisationHandle === null || workspaceHandle === null) return;
     const path = workspacePagePath(organisationHandle, workspaceHandle, page);
-    // With the chat open, the list opens beside the chat.
     const link = pageLink(
       {
         pathname: this.props.pathname,

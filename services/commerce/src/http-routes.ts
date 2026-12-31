@@ -618,7 +618,6 @@ const BUYER_ROUTE_KINDS = [
   ...PRODUCTION_DEMAND_BUYER_ROUTE_KINDS,
 ] as const satisfies readonly CommerceRoute["kind"][];
 
-/** Routes a storefront buyer calls without the service token. */
 export type BuyerRoute = Variant<
   CommerceRoute,
   (typeof BUYER_ROUTE_KINDS)[number]
@@ -630,10 +629,6 @@ export function isBuyerRoute(route: CommerceRoute): route is BuyerRoute {
 
 const route = routeFor<CommerceRoute>();
 
-/**
- * The core's routes. A definition that returns undefined rejects the
- * request.
- */
 const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   route(
     "POST",
@@ -1446,7 +1441,6 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
 ];
 
-/** Each built-in plugin's routes, from its index.ts. */
 export const PLUGIN_ROUTES: Readonly<
   Partial<Record<BuiltInPluginId, readonly RouteDefinition<CommerceRoute>[]>>
 > = {
@@ -1462,10 +1456,6 @@ export const PLUGIN_ROUTES: Readonly<
   production_demand: PRODUCTION_DEMAND_ROUTES,
 };
 
-/**
- * Every Commerce route: the core's, then each plugin's. No two routes
- * match the same path, so the order does not decide a match.
- */
 const ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ...CORE_ROUTES,
   ...Object.values(PLUGIN_ROUTES).flat(),
@@ -1478,7 +1468,6 @@ export function parseRoute(
   return matchRoute(pathname, method)?.route;
 }
 
-/** The route of a path and the definition that matched it. */
 export function matchRoute(
   pathname: string,
   method: string,

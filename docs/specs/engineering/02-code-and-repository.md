@@ -136,6 +136,7 @@ revision. These lints guard the repository:
 | `lint:clones`           | A new copy of product code, or more copied lines in a file pair (jscpd)                                                                     |
 | `lint:unused`           | A new unused file, export or `package.json` dependency (knip)                                                                               |
 | `lint:entry-exports`    | More exports of a package entry file that no file imports (`scripts/entry-exports-ratchet.json` holds a count for each package)             |
+| `lint:comments`         | An explanatory comment in a TypeScript, JavaScript, Rust or CSS file. A tool directive passes. `--fix` removes the comments of a file       |
 | `lint:doc-links`        | A relative Markdown link to a file that does not exist, unless the ratchet lists its page and target. A second copy of a listed link passes |
 | `lint:plan-numbers`     | A plan or refactor number in source code that the table "Old plan numbers" of `docs/specs/README.md` lacks                                  |
 | `lint:lint-paths`       | A path in `eslint.config.mjs`, a check script or a ratchet file that matches no tracked file                                                |

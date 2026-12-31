@@ -14,8 +14,6 @@ export const leverEnd = 0.055;
 export const ovenLever = { rest: 0.58, extension: 0.1, length: 0.22 };
 const turn = -Math.PI;
 const { tabDistance, tabHeight } = gripInterface;
-// Inverted FR10. Keep the flange vertical and solve the shoulder and elbow
-// in their common plane after removing the wrist and shoulder offsets.
 export function solveArm(
   { x, y, z, yaw, rail, slide = 0 },
   mountHeight,
@@ -91,8 +89,6 @@ export function trayPose(target, offset, label, grip = 0) {
   };
 }
 
-// The handle swivels to keep its tab level as the latch turns.
-// Dimensions are relative to the oven shelf centre, in metres.
 function handlePoint([x, y, z], angle, latch) {
   const tilt = ovenLever.rest + latch;
   const radial = 0.486 - ovenLever.length * Math.sin(tilt) + leverEnd;
@@ -155,7 +151,6 @@ function transferPose(cell, t) {
     0.56,
     "Clear handle",
   );
-  // Keep the elbow on the prep side of the moving door throughout insertion.
   const ovenOffset = cell.offsets.Oven;
   const overOven = trayPose([Oven[0], high, front], ovenOffset, "Clear door");
   const approach = trayPose(
@@ -252,7 +247,6 @@ function transferPose(cell, t) {
   return blendWrist(a, b, easeStep(t, from, to), b.label);
 }
 
-// Scripted motion only. This checks geometric reach and trolley travel.
 export function sampleCycle(cell, t) {
   if (!Number.isFinite(t) || t < 0 || t > duration)
     throw new RangeError("Time outside transfer cycle");
@@ -268,7 +262,6 @@ export function sampleCycle(cell, t) {
 
 export function solveOnRail({ height, z, left, right }, pose, mountYaw) {
   const angles = solveArm(pose, height, z, parallelClock);
-  // Keep the reverse-mounted shoulder continuous through the atan2 cut.
   if (mountYaw === Math.PI && angles[0] < 0) {
     angles[0] += 2 * Math.PI;
     angles[5] -= 2 * Math.PI;

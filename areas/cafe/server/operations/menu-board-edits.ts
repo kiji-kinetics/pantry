@@ -35,17 +35,8 @@ import {
   type MenuBoardChangeKind,
 } from "../menu-board-edit-input";
 
-/**
- * The draft of a menu board (CAFE-01), as operations (FND-12): the changes of
- * one request as one change of the draft, and the undo of one such change.
- * Both run in the room that people edit (FND-10). Screens keep the published
- * release: `menu_board.publish` puts a draft on them.
- */
-
-/** A failure of the room: its code, and the change of the list that it names. */
 export type RoomError = Readonly<{ code: string; index?: number }>;
 
-/** The Organisation Actor as these operations see it: it owns the boards. */
 type MenuBoardActor = PlacedActorRpc & {
   changeMenuBoard(
     input: MenuBoardChangeRequest &
@@ -86,11 +77,9 @@ const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 
 const changedSchema = Type.Object(
   {
-    /** The record of the change: the undo takes it. */
     edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
     changed: Type.Boolean(),
     revision: Type.Integer({ minimum: 1 }),
-    /** The element of each change of the list, in order; null for none. */
     elements: Type.Array(
       Type.Union([Type.String({ pattern: RECORD_ID }), Type.Null()]),
       { maxItems: MENU_BOARD_CHANGES_LIMIT },
@@ -192,7 +181,6 @@ export const menuBoardEdit = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The texts go into a draft that each member reads.
   content: {
     scope: "menu-board:draft",
     reaches: "organisation",
@@ -213,7 +201,6 @@ export const menuBoardEdit = defineOperation({
     const edits = await editsOf(context, input);
     if (edits.kind !== "edits") return cardRefusal(edits);
     const organisation = await menuBoardActor(context);
-    // The plan of a board holds what each change does.
     const planned = (await organisation.planDraftChange({
       organisationId: context.scope.organisationId,
       draft: { kind: "menu_board", boardId: input.boardId, edits: edits.edits },
@@ -300,7 +287,6 @@ export const menuBoardEditUndo = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The input holds ids. The undo writes only what the board held before.
   content: {
     scope: "menu-board:draft",
     reaches: "organisation",
@@ -308,7 +294,6 @@ export const menuBoardEditUndo = defineOperation({
   },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first changes again.
   undo: {
     kind: "operation",
     id: "menu_board.edit_undo",
@@ -373,7 +358,6 @@ function done(changed: MenuBoardChanged): OperationRun<Changed, never> {
   };
 }
 
-/** A card has a refusal or its facts: a read that failed is thrown. */
 export function cardRefusal<Refusal extends string>(
   answer: OperationRefused<Refusal> | Readonly<{ kind: "unavailable" }>,
 ): OperationRefused<Refusal> {
@@ -382,7 +366,6 @@ export function cardRefusal<Refusal extends string>(
   return answer;
 }
 
-/** The refusal of a list that the board does not take. */
 function editRefusal(
   error: RoomError,
 ): OperationRefused<EditRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -399,7 +382,6 @@ function editRefusal(
   }
 }
 
-/** The answers of the room that each operation of a board has. */
 export function notChanged(
   code: string,
 ):
@@ -408,20 +390,13 @@ export function notChanged(
   switch (code) {
     case "access_revoked":
       return refused("menu_board_access_ended");
-    // The change is in the draft, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The menu board did not confirm the change");
-    // The room refused before a write.
     default:
       return { kind: "unavailable" };
   }
 }
 
-/**
- * The edits that the list names, or the refusal of one of its changes. An
- * image must be in the library of the shop, as in the Images panel of the
- * board editor.
- */
 async function editsOf(
   { env, scope }: OperationCardContext<Env>,
   input: EditInput,
@@ -480,7 +455,6 @@ export async function changeBoard(
     key: context.key,
     userId: context.actor.member.userId,
     through: context.actor.through,
-    // The canvas draws the agent of the turn, with its name and its colour.
     agent:
       context.agent === undefined
         ? null
@@ -488,7 +462,6 @@ export async function changeBoard(
   });
 }
 
-/** One line of the card: the kind of the change, and its values today. */
 function changeFact(
   edit: MenuBoardLayoutEdit,
   change: MenuBoardChange | undefined,
@@ -531,7 +504,6 @@ const TEXT_PROPS = [
   "altText",
 ] as const;
 
-/** The words of one side of a change: its first text, or its kind. */
 function sideText(side: MenuBoardChange["before"]): string | null {
   if (side === null) return null;
   const values: Readonly<Record<string, unknown>> = side;
@@ -542,7 +514,6 @@ function sideText(side: MenuBoardChange["before"]): string | null {
   return side.kind;
 }
 
-/** Where an element is after a change: its rect, or its frame. */
 function placeText(side: MenuBoardChange["after"]): string | null {
   if (side === null || !("placement" in side)) return sideText(side);
   const { placement } = side;

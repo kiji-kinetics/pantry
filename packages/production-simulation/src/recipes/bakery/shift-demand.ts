@@ -11,7 +11,6 @@ export type ShiftDemand = Readonly<{
   retailOrders: readonly RetailOrder[];
 }>;
 
-/** Fixed, assumed demand supplied before execution. Supply never changes demand. */
 export function bakeryShiftDemand(input: BakeryServiceShiftInput): ShiftDemand {
   const sixHour = input.kind === "six-hour-shift";
   let sesameArrivalsSeconds: readonly number[] = [

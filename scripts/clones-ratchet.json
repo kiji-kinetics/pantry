@@ -1,5 +1,5 @@
 {
-  "total": {"copies":466,"lines":7486},
+  "total": {"copies":466,"lines":7485},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -189,7 +189,7 @@
     "packages/collaboration/src/yjs-encoding.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":15},
     "packages/commerce-client/src/entity-plane/primitives.ts = services/commerce/src/entity-plane/parsers.ts": {"copies":1,"lines":10},
     "packages/commerce-client/src/patisserie-menu.ts = packages/commerce-client/src/patisserie-menu.ts": {"copies":2,"lines":44},
-    "packages/commerce-client/src/storefront-client.ts = packages/commerce-client/src/storefront-client.ts": {"copies":1,"lines":11},
+    "packages/commerce-client/src/storefront-client.ts = packages/commerce-client/src/storefront-client.ts": {"copies":1,"lines":10},
     "packages/commerce-contracts/src/attribute-definition.ts = packages/commerce-contracts/src/entity-wire.ts": {"copies":2,"lines":23},
     "packages/commerce-contracts/src/attribute-value.ts = packages/commerce-contracts/src/cursor-values.ts": {"copies":1,"lines":7},
     "packages/commerce-contracts/src/command-authority.ts = packages/commerce-contracts/src/relationship-authority.ts": {"copies":1,"lines":13},

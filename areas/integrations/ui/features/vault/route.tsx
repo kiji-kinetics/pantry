@@ -65,7 +65,6 @@ import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
 type Tab = "all" | VaultItemKind | "api_key";
 
-/** What the drawer shows. Forms keep their draft until saved or closed. */
 type Drawer =
   | Readonly<{ kind: "view"; itemId: string }>
   | Readonly<{
@@ -89,7 +88,6 @@ type Drawer =
       vaultId: string | null;
     }>;
 
-/** API keys load only for people who manage the Vault. */
 type KeysState =
   | Readonly<{ kind: "hidden" }>
   | Readonly<{ kind: "loading" }>
@@ -105,7 +103,6 @@ type LoadState =
       items: readonly VaultItemView[];
     }>;
 
-/** The name of each tab in the list of the pages, `PORTAL_PAGE_TABS`. */
 const TAB_NAMES: Readonly<Record<Tab, PortalPageTab<"vault">>> = {
   all: "all",
   website_login: "logins",
@@ -122,9 +119,7 @@ const TABS: readonly Tab[] = [
 export function VaultRoute(props: {
   readonly organisationId: string;
   readonly canManage: boolean;
-  /** Where Integrations manages a stored API key. */
   readonly integrationsHref?: string;
-  /** Previews stand in for the Platform here. */
   readonly transport?: VaultTransport;
 }): React.ReactNode {
   const { organisationId, transport = VAULT_TRANSPORT } = props;
@@ -177,7 +172,6 @@ export function VaultRoute(props: {
     void reloadKeys();
   }, [reloadKeys]);
 
-  // A refused save takes the person to the first field to fix.
   React.useEffect(() => {
     if (Object.keys(errors).length === 0) return;
     dialog.current
@@ -405,7 +399,6 @@ export function VaultRoute(props: {
     search: { words: query, write: setQuery },
     unsaved: draftValue(drawer) !== initialDraft.current,
   });
-  // The label is the kind: a name of the Vault stays on this page.
   useSurfaceRecord(
     "vault",
     selected !== null
@@ -423,7 +416,6 @@ export function VaultRoute(props: {
         : null,
   );
 
-  // Where items live is a quiet line under the lists.
   const storeLine =
     load.kind === "ready" ? (
       <StoreLine
@@ -451,7 +443,6 @@ export function VaultRoute(props: {
     !load.store.reachable;
   return (
     <div className="vault-page">
-      {/* A store that does not answer is a warning, so it stays above. */}
       {storeLineAbove ? storeLine : null}
       <div className="vault-toolbar">
         <div
@@ -1057,12 +1048,10 @@ function sortItems(items: readonly VaultItemView[]): readonly VaultItemView[] {
   );
 }
 
-/** 1Password items first, then Pantry items, as the Platform lists them. */
 function storeOrder(item: VaultItemView): number {
   return item.store === "onepassword" ? 0 : 1;
 }
 
-/** Logins first, as the Platform lists them. */
 function kindOrder(kind: VaultItemKind): number {
   return kind === "website_login" ? 0 : 1;
 }

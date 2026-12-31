@@ -7,7 +7,6 @@ import {
 
 export { BAKERY_FLOOR_PLAN_ORDER, type BakeryFloorPlanId };
 
-/** Assumed bakery context, centered on the scene origin in the X/Z floor plane. */
 export const bakeryRoom = {
   width: 11,
   depth: 7,
@@ -15,7 +14,6 @@ export const bakeryRoom = {
   rearWallThickness: 0.12,
 } as const;
 
-/** Shared metre spacing, aligned to the world origin in every spatial view. */
 export const bakeryGrid = { primary: 1, secondary: 0.5 } as const;
 
 export type FloorZoneKind = "main" | "wet" | "toilet" | "corridor" | "closet";
@@ -179,7 +177,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
       },
     ],
     walls: [
-      // North (rear) exterior wall
       {
         id: "wall-north",
         x0: -2.555,
@@ -190,7 +187,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // West (left) exterior wall
       {
         id: "wall-west",
         x0: -2.555,
@@ -201,7 +197,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // East (right) exterior wall above & below side entrance door (z=-1.11..-0.12)
       {
         id: "wall-east-north",
         x0: 2.555,
@@ -222,7 +217,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // Interior partition separating rear pantry/toilet from main hall (x=-0.42..2.555 at z=-1.68)
       {
         id: "wall-pantry-partition",
         x0: -0.42,
@@ -233,7 +227,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: false,
       },
-      // Toilet divider wall (x=1.245, with door gap z=-2.35..-1.70)
       {
         id: "wall-toilet-divider",
         x0: 1.245,
@@ -244,7 +237,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: false,
       },
-      // South (front) storefront mullion base
       {
         id: "wall-south-sill",
         x0: -2.08,
@@ -454,11 +446,8 @@ export const BAKERY_FLOOR_PLANS: Readonly<
       },
     ],
     voids: [
-      // Northeast exterior entry setback north of the angled corner facade
       { x0: 1.16, z0: -3.6, x1: 2.52, z1: -1.64 },
-      // Southwest non-rented building setback notch
       { x0: -2.52, z0: 2.47, x1: -1.05, z1: 3.6 },
-      // Stepped exterior road envelopes outside the slanted east & south glass facades (公道6m 角地)
       { x0: 2.34, z0: -0.4, x1: 2.52, z1: 3.6 },
       { x0: 2.1, z0: 0.6, x1: 2.52, z1: 3.6 },
       { x0: 1.86, z0: 1.6, x1: 2.52, z1: 3.6 },
@@ -466,7 +455,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
       { x0: -1.05, z0: 3.36, x1: 0.18, z1: 3.6 },
     ],
     walls: [
-      // North rear RC exterior wall (slight 3.6° site angle)
       {
         id: "wall-north",
         x0: -2.52,
@@ -477,7 +465,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // West party/exterior RC wall
       {
         id: "wall-west",
         x0: -2.52,
@@ -489,7 +476,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         exterior: true,
       },
       ...fujiiCounterWalls,
-      // The recessed entrance opens out to the street beside the tiled pier.
       {
         id: "wall-sw-notch-h",
         x0: -2.52,
@@ -520,7 +506,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // The exterior stairs run beside a continuous wall.
       {
         id: "wall-ne-stairs",
         x0: 1.16,
@@ -531,7 +516,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // Upper-east angled exterior wall from entry recess to easternmost glass corner
       {
         id: "wall-east-upper",
         x0: 1.16,
@@ -542,9 +526,7 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // Northeast solid RC wall beside right-hand exterior staircase
       coffeeWall,
-      // East corner RC spandrel wall under high-sill corner picture window (公道6m east frontage)
       {
         id: "wall-east-storefront",
         x0: 2.14,
@@ -555,7 +537,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 0.92,
         exterior: true,
       },
-      // South corner RC spandrel wall under high-sill return picture window (公道6m south frontage)
       {
         id: "wall-south-storefront",
         x0: 0.56,
@@ -566,7 +547,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 0.92,
         exterior: true,
       },
-      // Northwest restroom south & east partition walls (door gap z=-2.96..-2.30)
       {
         id: "wall-toilet-south",
         x0: -2.52,

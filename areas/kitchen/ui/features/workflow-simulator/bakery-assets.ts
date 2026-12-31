@@ -68,32 +68,27 @@ const ESPRESSO_MACHINE_SLOT = "espresso_machine_slot";
 const ESPRESSO_GRINDER_SLOT = "espresso_grinder_slot";
 const ESPRESSO_LATTE_PROPS = "espresso_latte_props";
 
-/** Live equipment choices shown on the Batter staging bench. */
 type StageEquipmentPreview = Readonly<{
   hob?: InductionHob;
   tool?: FinancierMixerTool;
 }>;
 
-/** Live equipment choices shown on the Maruzen MBCO-4ME baking station. */
 type BakeEquipmentPreview = Readonly<{
   mode?: FinancierBakeMode;
   mouldCount?: FinancierMouldCount;
 }>;
 
-/** Live packaging choices shown on the Packaging & dispatch bench. */
 type PackEquipmentPreview = Readonly<{
   loadPreset?: FinancierPackLoadPreset;
   boxStyle?: FinancierBoxStyle;
   crumbSamplePieces?: 0 | 1;
 }>;
 
-/** Live espresso bar choices shown on the maple counter during latte & café-shift setup. */
 type EspressoBarEquipmentPreview = Readonly<{
   appliance?: EspressoMachine;
   grinder?: CafeShiftGrinder | null;
 }>;
 
-/** Live equipment preview routed to the matching 3D kitchen station. */
 export type StationEquipmentPreview =
   | ({ readonly kind: "stage" } & StageEquipmentPreview)
   | ({ readonly kind: "bake" } & BakeEquipmentPreview)
@@ -110,7 +105,6 @@ function stageHobTopY(hob: InductionHob): number {
   return unscaled * STAGE_HOB_SCALE;
 }
 
-/** Swaps the visible 3D hob GLB on the Batter staging bench, caching loaded models. */
 export async function applyStageHobModel(
   stageRoot: THREE.Group,
   hob: InductionHob,
@@ -143,7 +137,6 @@ export async function applyStageHobModel(
   return true;
 }
 
-/** Positions the butter pan beside the hob during equipment inspection so the hob top stays visible. */
 export function setStageEquipmentInspectionPose(
   stageRoot: THREE.Group,
   inspecting: boolean,
@@ -185,7 +178,6 @@ export function setStageEquipmentInspectionPose(
   }
 }
 
-/** Switches the visible 3D agitator on the Batter staging mixer. */
 export function applyStageMixerTool(
   stageRoot: THREE.Group,
   tool: FinancierMixerTool,
@@ -335,10 +327,6 @@ function buildPistonDepositorProp(): THREE.Group {
   return group;
 }
 
-/**
- * Updates the live 3D trays inside the Maruzen MBCO-4ME chamber: one
- * 400 × 300 mm tray and one Matsunaga mould on each shelf of the batch.
- */
 export function applyBakeEquipmentPreview(
   bakeRoot: THREE.Group,
   preview: Readonly<{
@@ -370,12 +358,9 @@ export function applyBakeEquipmentPreview(
     );
     sheet.position.y = 0.004;
     const mould = buildMatsunagaMouldProp(true, bakedTint);
-    // The 300 mm side of the mould lies across the 400 mm of the tray.
     mould.rotation.y = Math.PI / 2;
     mould.position.y = 0.008;
     tray.add(sheet, mould);
-    // Pull each tray slightly forward toward the open oven door so the
-    // Matsunaga moulds and rail levels stay clearly legible in chamber lighting.
     tray.position.set(-0.09, COUNTER_Y + MBCO4_SHELF_HEIGHT_M[shelf], 0.2);
     trays.add(tray);
   }
@@ -447,7 +432,6 @@ function buildGiftBoxPackingStation(
     group.add(fin);
   }
 
-  // Sealed gift boxes with gold satin ribbons reflect single vs two-load output.
   const sealedCount = preview.loadPreset === "two-accepted-16" ? 2 : 1;
   const sealedW = isAtelier ? 0.24 : 0.19;
   const sealedD = isAtelier ? 0.17 : 0.14;
@@ -465,7 +449,6 @@ function buildGiftBoxPackingStation(
     group.add(closedBox, ribbon);
   }
 
-  // Optional 10-minute internal crumb inspection sample in front of the open box.
   if (preview.crumbSamplePieces === 1) {
     const plate = new THREE.Mesh(
       new THREE.CylinderGeometry(0.052, 0.046, 0.006, 24),
@@ -490,7 +473,6 @@ function buildGiftBoxPackingStation(
   return group;
 }
 
-/** Swaps the live 3D gift-box format, load count, and crumb sample on the Pack bench. */
 export function applyPackEquipmentPreview(
   packRoot: THREE.Group,
   preview: Readonly<{
@@ -591,7 +573,6 @@ function ensureEspressoBarPreviewGroup(portionRoot: THREE.Group): THREE.Group {
   return previewGroup;
 }
 
-/** Toggles the maple bench between normal portioning props and the live espresso bar preview. */
 export function setPortionEspressoInspection(
   portionRoot: THREE.Group,
   inspecting: boolean,
@@ -602,7 +583,6 @@ export function setPortionEspressoInspection(
   if (preview !== undefined) preview.visible = inspecting;
 }
 
-/** Loads and swaps the live 3D espresso machine and optional grinder on the maple counter. */
 export async function applyEspressoBarEquipmentPreview(
   portionRoot: THREE.Group,
   preview: Readonly<{
@@ -658,11 +638,6 @@ export async function applyEspressoBarEquipmentPreview(
 
 const STATION_FOOTPRINT = "station_footprint";
 
-/**
- * The part of a loaded station that its floor plan footprint measures. The
- * 3D view and the recording plan both draw this part, so that one station has
- * one size in every plan.
- */
 export function stationFootprintModel(station: THREE.Object3D): THREE.Object3D {
   return station.getObjectByName(STATION_FOOTPRINT) ?? station;
 }

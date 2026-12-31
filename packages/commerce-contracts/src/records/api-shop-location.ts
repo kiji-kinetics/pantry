@@ -1,8 +1,3 @@
-// The location of a shop (Plan 170 phase 4): where a buyer picks an order up.
-// One merchant is one shop, as for its opening hours. The address is text
-// that the shop writes for buyers: the order page shows it, and the map
-// searches for it. A shop gives a position only when the map puts the pin of
-// its address in the wrong place; then the map shows the position.
 import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
@@ -17,10 +12,8 @@ import {
   type WrittenTextRule,
 } from "./written-text.ts";
 
-/** Characters are Unicode code points, as a person counts them. */
 export const SHOP_ADDRESS_MAX_CHARACTERS = 200;
 export const SHOP_ADDRESS_MAX_LINES = 4;
-/** The decimal places that a stored coordinate keeps: about 11 cm. */
 const SHOP_POSITION_DECIMALS = 6;
 
 const ADDRESS_RULE: WrittenTextRule = {
@@ -43,13 +36,11 @@ const shopPositionSchema = ReadonlyStrictObject({
 });
 
 export const shopLocationSchema = ReadonlyStrictObject({
-  /** The address as the shop writes it for buyers, with its line breaks. */
   address: Type.Refine(
     Type.String(),
     isWrittenText.bind(undefined, ADDRESS_RULE),
     addressError,
   ),
-  /** Where the pin is; null: the map finds the address. */
   position: Type.Union([shopPositionSchema, Type.Null()]),
 });
 export type ShopLocation = Static<typeof shopLocationSchema>;
@@ -57,7 +48,6 @@ export type ShopLocation = Static<typeof shopLocationSchema>;
 const text = normalizedTextSchema;
 const storedLocationSchema = Type.Union([shopLocationSchema, Type.Null()]);
 
-/** The location of a merchant. Revision 0: never set. Null: the shop gave none. */
 const commerceShopLocationV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.shop-location.v1"),
   merchantId: text,
@@ -69,9 +59,7 @@ export type CommerceShopLocationV1 = Static<
   typeof commerceShopLocationV1Schema
 >;
 
-/** The body of `PUT .../shop-location`. `location: null` removes the location. */
 const setCommerceShopLocationV1Schema = ReadonlyStrictObject({
-  /** The revision that the location was read at; a stale one is refused. */
   expectedRevision: NonNegativeInteger,
   location: storedLocationSchema,
 });
@@ -95,12 +83,6 @@ export type CommerceShopLocationChangeV1 = Static<
   typeof commerceShopLocationChangeV1Schema
 >;
 
-/**
- * What is wrong with a location that a shop sent. `field` is `address`,
- * `position`, `position.latitude` or `position.longitude`, or the key that a
- * location does not have (`unknown_field`). In the body of a change it can
- * also be `expectedRevision`, `location` or `body`.
- */
 type ShopLocationProblem = Readonly<{
   field: string;
   reason:
@@ -118,7 +100,6 @@ function refused(
   return { ok: false, error: { field, reason } };
 }
 
-/** The first key that a record must not have. */
 function unknownKey(
   record: Readonly<Record<string, unknown>>,
   known: readonly string[],
@@ -134,7 +115,6 @@ function storedCoordinate(
   if (typeof raw !== "number" || !Number.isFinite(raw)) return refused(field);
   if (Math.abs(raw) > limit) return refused(field, "out_of_range");
   const scale = 10 ** SHOP_POSITION_DECIMALS;
-  // The sum gives zero its plus sign, so JSON keeps the stored number.
   return { ok: true, value: Math.round(raw * scale) / scale + 0 };
 }
 
@@ -164,11 +144,6 @@ function storedPosition(
     : longitude;
 }
 
-/**
- * The location that the engine stores for what a shop sent, or the first
- * field that is wrong: the address in its stored form, and each coordinate
- * with six decimal places. Null stays null.
- */
 function normalizeShopLocation(
   raw: unknown,
 ): ShopLocationResult<ShopLocation | null> {
@@ -191,11 +166,6 @@ const checkSetCommerceShopLocationV1 = wireRecordParser(
   setCommerceShopLocationV1Schema,
 );
 
-/**
- * The change that a `PUT .../shop-location` body asks for, with the location
- * as the engine stores it, or the first wrong field. A form or a tool calls
- * it before it sends the body, so both use the same limits.
- */
 export function parseSetCommerceShopLocationV1(
   raw: unknown,
 ): ShopLocationResult<SetCommerceShopLocationV1> {
@@ -207,7 +177,6 @@ export function parseSetCommerceShopLocationV1(
     return refused("expectedRevision");
   const location = normalizeShopLocation(raw.location);
   if (!location.ok) return location;
-  // The schema has the last word on what the engine stores.
   const checked = checkSetCommerceShopLocationV1({
     expectedRevision,
     location: location.value,
