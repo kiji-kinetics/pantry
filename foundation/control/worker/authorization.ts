@@ -73,18 +73,24 @@ export async function memberControlAuthority(
   }).requestAuthority;
 }
 
-export async function memberHasCapability(
+export async function memberCapabilityIds(
   member: Parameters<typeof memberControlAuthority>[0],
-  capabilityId: ActiveCapabilityId,
-): Promise<boolean> {
+): Promise<ReadonlySet<string> | null> {
   const requestAuthority = await memberControlAuthority(member);
-  if (requestAuthority === null) return false;
+  if (requestAuthority === null) return null;
   const granted = await currentGrantedCapabilityIds({
     db: member.executionScope.database,
     organisationId: member.organisationId,
     requestAuthority,
   });
-  return granted.ok && granted.value.has(capabilityId);
+  return granted.ok ? granted.value : null;
+}
+
+export async function memberHasCapability(
+  member: Parameters<typeof memberControlAuthority>[0],
+  capabilityId: ActiveCapabilityId,
+): Promise<boolean> {
+  return (await memberCapabilityIds(member))?.has(capabilityId) ?? false;
 }
 
 export type OrganisationReader = Readonly<{

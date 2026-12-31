@@ -382,6 +382,7 @@
         "operation-slack-card",
         "kitchen-mode",
         "case-*",
+        "catalogue",
         "change-requests-shop",
         "chat-*",
         "checkpoint-*",

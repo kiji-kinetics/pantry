@@ -139,7 +139,7 @@ also holds the changes of people and workflows.
   `tool_search` enables 8 matches, or at most 20. A tool can state `search`: the words
   that people use for it, in English and Japanese. The search reads them, and the prompt
   does not hold them. A word that few tools have counts more, a word of the name or of
-  `search` counts three times (two times for another form of the word), and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
+  `search` counts three times (two times for another form of the word), and the grammar of a question counts nothing (`rankByWords` of `@kiji-kinetics/std/word-search`, which the catalogue of FND-12 uses too). Each read operation states them and is never in the first request,
   so a new read adds nothing to the prompt. The tool of an operation has its title in
   both languages for the search, with the `words` of its definition (FND-12), so a
   search in Japanese finds a change too. These are the `words` of a tool, not its

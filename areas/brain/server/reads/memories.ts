@@ -88,9 +88,15 @@ export async function reviewerOf(
   return resolveMemoryViewer(context.env, chatScopeOf(context), context.scope);
 }
 
+export const CASE_READER = {
+  capability: CONTEXT_CASE_READ_CAPABILITY,
+  holds: async (context: ReadContext<Env>) =>
+    (await reviewerOf(context)) !== null,
+} as const;
+
 export const NOT_A_REVIEWER = {
   kind: "closed",
-  capability: CONTEXT_CASE_READ_CAPABILITY,
+  capability: CASE_READER.capability,
 } as const;
 
 const APPLIES_TO = Type.Object({
@@ -109,6 +115,7 @@ export const memoriesRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object(
     { state: oneOf(["all", "in_use", "waits_for_review", "not_in_use"]) },
     { additionalProperties: false },
@@ -157,6 +164,7 @@ export const memoryRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object({ memoryId: RECORD_ID }, { additionalProperties: false }),
   subject: ({ memoryId }) => ({ type: "memory", id: memoryId }),
   view: Type.Object({

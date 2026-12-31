@@ -47,6 +47,9 @@ export async function openOutsideAppCall(
         disclosureEvidenceId: connection.connectionId,
       },
       now,
+      agentCapabilities: () => Promise.resolve(NO_AGENT),
     },
   };
 }
+
+const NO_AGENT: ReadonlySet<string> = new Set();

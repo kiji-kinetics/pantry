@@ -2,6 +2,7 @@ import {
   agentCapability,
   type Operation,
 } from "@kiji-kinetics/operations/operation";
+import { searchWords, toolNameOf } from "@kiji-kinetics/operations/tool-form";
 import {
   defineToolFamily,
   type RegisteredTool,
@@ -58,7 +59,7 @@ type ToolNameOf<Id extends string> = Id extends `${infer Head}.${infer Tail}`
   : Id;
 
 export function operationToolName<Id extends string>(id: Id): ToolNameOf<Id> {
-  return id.replaceAll(".", "_") as ToolNameOf<Id>;
+  return toolNameOf(id) as ToolNameOf<Id>;
 }
 
 const WHO_DECIDES = {
@@ -106,10 +107,7 @@ function operationTool<Bindings, const Id extends string>(
       kind: "capability",
       capability: agentCapability(operation) as HarnessCapabilityName,
     },
-    words: {
-      en: `${operation.title.en} ${operation.words?.en ?? ""}`.trim(),
-      ja: `${operation.title.ja} ${operation.words?.ja ?? ""}`.trim(),
-    },
+    words: searchWords(operation),
     unavailable: `${operation.id} is unavailable`,
     readReceipt: (value) => (value as OperationToolValue).activityId,
     handler: ({ runOperation }) =>

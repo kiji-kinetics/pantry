@@ -1,3 +1,4 @@
+import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PageReadRequest } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { pageAnswers } from "@kiji-kinetics/agent-tools/reads/page-answers";
@@ -101,9 +102,12 @@ async function memberGate(
 }
 
 export function memberReadContext(
-  { env, execution, lease }: SessionToolContext,
+  { env, execution, lease, assignment }: SessionToolContext,
   member: ReadContext<Env>["member"],
 ): ReadContext<Env> {
+  const capabilities = harnessCapabilitiesFromCapabilityKeys(
+    assignment.authorityPartition.capabilityKeys,
+  );
   return {
     env,
     scope: execution.scope,
@@ -113,6 +117,10 @@ export function memberReadContext(
       lease.turn.turnId,
     ),
     now: Date.now(),
+    agentCapabilities: () =>
+      Promise.resolve(
+        capabilities.ok ? new Set<string>(capabilities.value) : null,
+      ),
   };
 }
 

@@ -372,6 +372,15 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   page, and a person who may not read the record gets a missing record.
   `e2e/reads-search.test.ts` asks six plain questions for each read
   (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/catalogue.test.ts` reads the catalogue (FND-12) as an owner, an admin, staff and
+  a viewer. The registries give the expected ids, so a new read or operation needs no
+  change here. A role opens an operation to a press, and only a grant opens it to the
+  agent: staff press a step of the roster, and their turn has no tool for it. The gate
+  refuses what the catalogue left out: a read and an operation above the role, and a
+  read whose capability the person lacks. Each read with no input answers inside the
+  view schema of its entry, each entry is inside the size limit, and an input from the
+  schema of `discount.create` makes the discount. The artifact is
+  `output/plan-230/catalogue.json`.
 - `e2e/release-rights-in-chat.test.ts` changes the rights of a shop with SQL, as a
   release patch does, and asks in a chat after the next scheduled run.
 - `e2e/chat-found-tools.test.ts` guards the size of an answer: three searches and three

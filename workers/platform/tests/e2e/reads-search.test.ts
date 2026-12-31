@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
+import { rankByWords } from "@kiji-kinetics/std/word-search";
 
 import { TOOLS } from "../../src/agent-tools/registry";
 import { READS } from "../../src/reads";
@@ -24,7 +24,7 @@ it("finds each read from three plain questions in English and three in Japanese"
   const asked = sets.flatMap(({ id, questions }) =>
     (["en", "ja"] as const).flatMap((language) =>
       questions[language].map((question) => {
-        const names = rankTools(question, tools, tools.length).map(
+        const names = rankByWords(question, tools, tools.length).map(
           ({ name }) => name,
         );
         const place = names.indexOf(id.replace(".", "_")) + 1;
@@ -63,7 +63,7 @@ it("finds the step that records what staff say happened, from the statement in E
   const said = Object.entries(STATEMENTS).flatMap(([tool, statements]) =>
     (["en", "ja"] as const).flatMap((language) =>
       statements[language].map((statement) => {
-        const names = rankTools(statement, tools, tools.length).map(
+        const names = rankByWords(statement, tools, tools.length).map(
           ({ name }) => name,
         );
         return {

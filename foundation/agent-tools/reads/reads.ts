@@ -1,5 +1,9 @@
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { Read } from "@kiji-kinetics/operations/read";
+import {
+  READ_TOOL_CAPABILITY,
+  searchWords,
+  toolNameOf,
+} from "@kiji-kinetics/operations/tool-form";
 import { defineToolFamily, type RegisteredTool } from "../define-tool";
 import type { PageReadRequest } from "./page-read";
 
@@ -15,7 +19,7 @@ type ReadToolName<Id extends string> = Id extends `${infer Record}.read`
   : Id;
 
 export function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
-  return id.replaceAll(".", "_") as ReadToolName<Id>;
+  return toolNameOf(id) as ReadToolName<Id>;
 }
 
 export function readToolDescription({
@@ -38,14 +42,8 @@ function readTool<Bindings, const Id extends string>(
     decode: (input): unknown => input,
     effect: "read",
     rerun: { kind: "any_caller", reason: "A read changes nothing." },
-    selection: {
-      kind: "capability",
-      capability: CAPABILITY_KEYS.portalPagesRead,
-    },
-    search: {
-      en: `${read.title.en} ${read.words.en}`,
-      ja: `${read.title.ja} ${read.words.ja}`,
-    },
+    selection: { kind: "capability", capability: READ_TOOL_CAPABILITY },
+    search: searchWords(read),
     unavailable: `${read.id} is unavailable`,
     handler: ({ runRead }) =>
       runRead === undefined ? undefined : (input) => runRead(read.id, input),

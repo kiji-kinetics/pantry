@@ -24,6 +24,7 @@ import { Type } from "typebox";
 import { evalViewsOf, readEvalWithRuns } from "../evals/access";
 import {
   inState,
+  CASE_READER,
   NOT_A_REVIEWER,
   REVIEW_STATE,
   reviewerOf,
@@ -45,6 +46,7 @@ export const agentTestsRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object(
     { state: oneOf(["all", "in_use", "waits_for_review", "not_in_use"]) },
     { additionalProperties: false },
@@ -103,6 +105,7 @@ export const agentTestRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: CASE_READER,
   input: Type.Object({ testId: RECORD_ID }, { additionalProperties: false }),
   subject: ({ testId }) => ({ type: "agent_test", id: testId }),
   view: Type.Object({

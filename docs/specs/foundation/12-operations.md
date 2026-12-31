@@ -31,6 +31,8 @@ route and its own tool.
   throws when its module loads.
 - **The input** has no optional field, because a model provider refuses such a tool. A
   field that a caller can leave out is `orNull`.
+- **A capability beside the role.** `needs` states the capability that the page of the
+  read also needs, with the check that the read makes. The catalogue names it.
 - **Outside apps.** `outsideApps: "may_read"` says that an AI app outside Pantry may have the
   answer (MCP-01). Only a record of the shop has it. A definition with the mark throws when
   its readers are `asker` or its view holds a text with the writer `outside`.
@@ -143,6 +145,72 @@ stock, purchases to order, device faults and failed connections.
 - The decisions come from the same stores as `GET …/decisions` (FND-06).
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
+
+### The catalogue
+
+Two reads say what Pantry can read and change, what each read and operation takes and
+gives, and how the person who asks can use it (`foundation/operations/catalogue.ts`).
+
+- **`definitions.read`** lists short entries: the id, the kind (`read` or `operation`),
+  the title in English and Japanese, the level and the two facts below. A read is
+  level 0. The entries are in the order of their ids.
+- **Two facts for the person who asks.** `byPage`: the person can use the entry on its
+  page. The role decides, as at the gate of a page. For a read that needs a capability
+  beside its role, the check of that read decides too. `byAgent`: an agent can use the
+  entry for the person through this caller. For that, `byPage` is true and the caller
+  holds the capability that puts the tool into a turn: `portal.pages.read` for a read,
+  and the capability of the operation for an operation. An entry is in the list when
+  one of the two is true.
+- **The capabilities of the caller** are a part of the read context
+  (`agentCapabilities`). The route of a page gives what the policy and the grants of
+  now give the person (`memberCapabilityIds`). A turn of an agent gives its own
+  authority: the capability keys of its assignment, through the function that selects
+  the tools of the turn (`harnessCapabilitiesFromCapabilityKeys`). So the answer in a
+  shared conversation agrees with the tools of that turn.
+- **A read that needs a capability** declares it (`needs` of `defineRead`): the id of
+  the capability, and the check that the read makes before it answers. Nine reads have
+  one: the payouts to suppliers, and the reads of Memory, of the tests and of the work
+  of the agents. The entry names the capability. The list leaves the read out for a
+  person whom that check refuses.
+- **For the kind, not for the record.** The catalogue says that a person can use a kind
+  of read or operation. The gate still decides for each record: the mailbox that a
+  reply goes through (`mail_reply.send`), a Case or a record of a customer. The level
+  of an entry is the level of the definition, and a rule of the Organisation can raise
+  the level of a call. For an operation whose input decides if the step runs at once,
+  such as `order_queue.advance`, the entry has the level that the step can ask for, and
+  `levelByInput` is true.
+- **The filters** are `kind` and `text`. `text` keeps the 20 best matches of words in
+  English or Japanese. The search is the function of `tool_search` (FND-09,
+  `rankByWords`). It reads the id, the description, the title and the words of the
+  definition. `tool_search` reads the name and the description of the tool, which add
+  the note of the role and the note for Sous Chef.
+- **One answer has at most 60 entries.** `more` says that the list goes on, and `next` is
+  the id that the next call gives as `after`. A call with `after` goes on behind that
+  id, also when the id is no longer in the list. `total` counts each match.
+- **`definition.read`** gives one entry by its id, with the name of its tool, its
+  description, its lowest role and the two facts. A read has its words, its readers,
+  the capability that it needs or null, and its input and its view as JSON Schema. An
+  operation has its words, the role that decides, its level, its capability and its
+  input as JSON Schema.
+- **The size of one entry** is at most 48 KiB as JSON (`ENTRY_MAX_BYTES`). A larger
+  entry answers with the kind `too_large` and its size, and with no schema. No
+  description is cut: the size of the entry is its only limit. The largest entry is
+  `costs.read` with 26 KiB (31 December 2026).
+- **An id that the person may not use** answers `missing`, as an id that does not exist.
+  If the capabilities of the caller are not known, the read answers `unavailable`.
+- **An operation for people only** has no capability, and it is not in the catalogue.
+- **The schemas are data.** A registered read holds the schema of its view and its
+  readers (`view` and `readers` of `Read`). A read of several areas has the readers
+  `parts`. A caller can check the answer of a read against the view schema of its entry,
+  and build an input from the input schema. `x-writer` says who wrote a text. The keys of
+  the validator (`~…`) are not in the answer.
+- **The readers** are each member. The answer holds words and schemas of Pantry. What it
+  says about the person comes from the roles, the policy and the grants of the shop,
+  which each member also reads with `access.read`.
+- **The callers** are the route of a page and the two tools of an agent,
+  `definitions_read` and `definition_read`. Outside apps do not get them.
+- **The names.** The ids do not hold the word "catalogue": the search would then give
+  these reads for a question about the products of the shop.
 
 ### The 156 changes
 
@@ -856,6 +924,7 @@ The reads:
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts`         |
 | What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`                 |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                                     |
+| The catalogue         | `foundation/operations/catalogue.ts`, `tool-form.ts` (the tool name and the search words)        |
 | The decision signal   | `foundation/operations/decision-signal.ts`, `foundation/agent/actors/decision-signal-sockets.ts` |
 | The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                                    |
 | The reads of an area  | `areas/<area>/server/reads/`                                                                     |
@@ -970,6 +1039,9 @@ change through a transport prop or through the inventory access helper.
   action ledger keeps those steps.
 - **The reads of the pages.** A page still reads through its own route. A move of a page to
   the route of its read is open.
+- **The catalogue.** An entry does not say its area: the areas give their reads as lists
+  and their operations one by one, so the list of the operations knows no area. A field
+  of a view has no words in English and Japanese yet.
 - **Not proven:** the time in production, a real Slack workspace, and a phrase with a real
   voice and a shop speaker.
 
@@ -991,3 +1063,7 @@ change through a transport prop or through the inventory access helper.
   `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).
+  `catalogue.test.ts` reads the catalogue as an owner, an admin, an operator and a
+  viewer, checks the answers of the reads against their view schemas, runs an operation
+  with an input from its schema, and compares the answer in a turn of an agent with the
+  tools of that turn (`output/plan-230/catalogue.json`).

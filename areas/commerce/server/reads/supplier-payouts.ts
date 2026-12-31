@@ -34,9 +34,15 @@ const PAYOUTS = 50;
 const EVENTS = 40;
 const ATTEMPTS = 20;
 
+const PAYOUT_GRANT = {
+  capability: CAPABILITY_KEYS.commerceSupplierPayoutRead,
+  holds: (context: ReadContext<Env>) =>
+    mayReadSupplierPayouts(readerOf(context)),
+} as const;
+
 const NO_GRANT = {
   kind: "closed",
-  capability: CAPABILITY_KEYS.commerceSupplierPayoutRead,
+  capability: PAYOUT_GRANT.capability,
 } as const;
 
 const PAYOUT = {
@@ -72,6 +78,7 @@ export const supplierPayoutsRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: PAYOUT_GRANT,
   input: Type.Object(
     {
       supplierId: orNull(RECORD_ID),
@@ -92,7 +99,7 @@ export const supplierPayoutsRead = defineRead({
       };
     const range = window === null ? null : readWindow(window, 32);
     if (range?.kind === "invalid") return range;
-    if (!(await mayReadSupplierPayouts(readerOf(context)))) return NO_GRANT;
+    if (!(await PAYOUT_GRANT.holds(context))) return NO_GRANT;
     const { database, organisationId } = context.scope;
     const [payouts, exceptions] = await Promise.all([
       range !== null
@@ -136,6 +143,7 @@ export const supplierPayoutRead = defineRead({
   },
   role: "viewer",
   readers: "asker",
+  needs: PAYOUT_GRANT,
   input: Type.Object(
     { payoutId: RECORD_ID, after: Type.Integer({ minimum: 0 }) },
     { additionalProperties: false },
@@ -155,7 +163,7 @@ export const supplierPayoutRead = defineRead({
     next: orNull(Type.Integer()),
   }),
   run: async (context: ReadContext<Env>, { payoutId, after }) => {
-    if (!(await mayReadSupplierPayouts(readerOf(context)))) return NO_GRANT;
+    if (!(await PAYOUT_GRANT.holds(context))) return NO_GRANT;
     const { database, organisationId } = context.scope;
     const payout = await readSupplierPayout(database, organisationId, payoutId);
     if (payout === undefined) return { kind: "missing" };

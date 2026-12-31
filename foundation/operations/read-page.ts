@@ -1,5 +1,6 @@
 import {
   authorizeOrganisationRequest,
+  memberCapabilityIds,
   memberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -56,14 +57,15 @@ export async function handleReadRoute(
   const read = registry.find(route.readId);
   if (read === null) return controlError("not_found", 404);
   const input = await readBoundedJsonRecord(request, MAX_INPUT_BYTES);
-  const { accountAuthority } = memberReader(authorized);
+  const reader = memberReader(authorized);
   const answer = await runRead(read, input, {
     context: {
       env,
       scope: authorized.executionScope,
       member: authorized.membership,
-      accountAuthority,
+      accountAuthority: reader.accountAuthority,
       now: Date.now(),
+      agentCapabilities: () => memberCapabilityIds(reader),
     },
     flow: null,
   });
