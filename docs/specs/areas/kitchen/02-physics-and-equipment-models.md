@@ -377,17 +377,36 @@ The independent Python reference uses the sibling Kiji Reflex checkout for compa
 One MuJoCo model advances both rail carriages, twelve arm joints, the jaws, two trays, six tins and the passive door and handle.
 The 500 Hz motion targets feed bounded servos. MuJoCo advances at 4 kHz and records the measured poses at 100 Hz.
 Each jaw motor has a 100 N force limit and an estimated 20 ms response time constant.
-Each spring-backed pad has its own displacement and contact force. The squeeze ramp starts after contact on both sides.
+Each pad compresses along the jaw axis and flexes vertically under load. The squeeze ramp starts after contact on both sides.
+The tray bends at two damped joints. Both the contact geometry and the replay move with the three tray sections.
+Each arm samples vertical force and tab displacement at 500 Hz with 10 ms of latency. The simulated force reading includes noise and drift.
+Projected tab movement can increase squeeze from 72 to 95 N per pad. Measured slip of 0.65 mm stops the simulation.
+The collision and release checks use the solved contact forces. The Portal can replay the last second before a stop at quarter speed.
 Adjacent motions overlap during free travel. At pickup, both pads must sustain at least 40 N for 40 ms before lift.
 The controller separates jaw squeeze from vertical tray force. Each arm filters its own load and applies compensation at the combined mass centre.
 The heavy tray scenario adds 750 g to the fresh tray and changes its inertia. The baked tray stays unchanged.
-After set-down, the controller checks destination contact, upward force, tilt and vertical velocity before the jaws can open.
+Two heavy tray cases reduce friction at the fresh tab to test grip adjustment and excessive slip.
+The steel supports use a 3 ms contact response. The Portal reports the highest combined force at each destination over all solver steps.
+The off-centre load leaves the right tin empty. Its mass and inertia change, and the pastry collision shape is inactive.
+The unloader can reopen, measure the tab offset and retry one missed oven pickup if both rails support the tray.
+The simulated wrist camera supplies noisy horizontal offsets at 50 Hz with a 40 ms delay. It uses geometry, without image processing.
+The controller needs three to five fresh readings with at most 0.25 mm spread. It reserves 0.15 mm of the 3 mm correction limit for uncertainty.
+A 2 mm depth error tests recovery. A 6 mm error stops the pickup. A blocked camera stops the retry with the jaws open.
+The baked tray expands from 20 °C to a uniform 180 °C or to 120, 160 and 180 °C from front to rear.
+Both models preserve mass and adjust the wrist at both stations. Temperatures stay fixed during the exchange.
+The misaligned cases displace the hot tray in two directions. The optional heat map shows the three sections in the uneven case.
+The replay shows the torque that the pads apply about the tray’s front-to-back axis and the support force under each half.
+Each side must transfer at least 10% of the tray weight to the destination before the gripper can release.
+The replay shows upward forces at the source, gripper and destination. Each arm can pause at the measured pickup and set-down.
+The controller checks destination contact, residual pad load, tilt and vertical speed for 40 ms before it reduces squeeze.
+It repeats these checks throughout the 90 ms release ramp. A rack 1 mm too low tests partial support while the jaws remain closed.
 The [exchange guide](../../../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange) gives the thresholds and fault cases.
 The station tops, legs, lower decks and rack shelves use the same dimensions in the scene and the collision model.
 The model includes the studio floor and rear wall. The lighting and visible steam are rendering effects.
 The Portal streams those poses while the job runs. Closing the viewer terminates the worker. Blender can read an exported recording.
 The study checks contact pairs, minimum arm clearance, grip, tilt and final supports.
-The drive and contact parameters are provisional. This study leaves the native fork-clamp engine unchanged.
+The drive, sensor and compliance parameters are estimates. The [offline fitter](../../../../scripts/bakery-robots/gantry/fit_grip.py) can compare them with bench measurements.
+This study leaves the native fork-clamp engine unchanged.
 The [Taito environments](../../../../scripts/bakery-robots/gantry/README.md#compare-the-two-taito-properties)
 place the same rail at Seki Kensetsu and Averu Sasaki 1. Each room has an estimated shell
 and a proposed café. The rail rotates with the kitchen. The arms keep the same local coordinates.

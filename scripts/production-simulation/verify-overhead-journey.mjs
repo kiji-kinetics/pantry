@@ -16,6 +16,9 @@ const faults = [
   ["close-carriages", /clearance/],
   ["missed-latch", /Missed latch/],
   ["missed-pickup", /Missed tray/],
+  ["blocked-view", /Insufficient fresh tab observations/],
+  ["slipping-tray", /Tray slip limit/],
+  ["low-rack", /Tray not supported at release/],
   ["missing-rack", /Tray not supported at release/],
 ];
 
@@ -40,6 +43,157 @@ async function run(host, scenario, steps) {
   throw Error("No terminal result");
 }
 
+function supportForce({ supportN: [left, right] }) {
+  return left + right;
+}
+
+function checkGripResponse(standard, heavy, offset) {
+  const hz = heavy.hz;
+  const first = 16 * hz;
+  const pickup = heavy.frames[first].loader;
+  const lighter = offset.frames[18 * hz].loader;
+  const nominal = standard.frames[18 * hz].loader;
+  const loaded = heavy.frames[18 * hz].loader;
+  const seated = heavy.frames[26 * hz].loader;
+  assert.ok(
+    loaded.bend[0] > nominal.bend[0] && nominal.bend[0] > lighter.bend[0],
+  );
+  assert.ok(loaded.bend[0] > 0.001 && loaded.bend[1] < 0);
+  for (const angle of seated.bend)
+    assert.ok(Math.abs(angle) < 0.0001, "Deck remained bent on the rails");
+  assert.ok(loaded.tabDropMm > lighter.tabDropMm + 0.04);
+  assert.ok(Math.min(...loaded.padForceN) > Math.max(...pickup.padForceN) + 5);
+  assert.ok(Math.min(...loaded.padForceN) > Math.max(...lighter.padForceN) + 3);
+  let currentError = 0;
+  let delayedError = 0;
+  for (let i = first + 1; i <= first + 0.4 * hz; i++) {
+    const { sensedLiftN, liftN } = heavy.frames[i].loader;
+    currentError += (sensedLiftN - liftN) ** 2;
+    delayedError += (sensedLiftN - heavy.frames[i - 1].loader.liftN) ** 2;
+  }
+  assert.ok(
+    delayedError > 0 && delayedError < currentError,
+    "Missing force sensor latency",
+  );
+}
+
+function checkTransfer(run, arm, mass, pickup, release) {
+  const { frames, hz, report } = run;
+  const weight = mass * 9.81;
+  const start = pickup * hz;
+  const end = Math.round(release * hz);
+  const source = frames[start][arm];
+  assert.ok(
+    Math.abs(source.sourceForceN - weight) < 1,
+    "Missing initial support",
+  );
+  let lifting = 0;
+  let landing = 0;
+  for (let i = start; i <= end; i++) {
+    const { sourceForceN, liftN } = frames[i][arm];
+    if (liftN < weight * 0.15) continue;
+    if (sourceForceN > weight * 0.15) lifting++;
+    if (supportForce(frames[i][arm]) > weight * 0.15) landing++;
+  }
+  assert.ok(lifting >= hz * 0.08, "Tray left its support abruptly");
+  assert.ok(landing >= hz * 0.08, "Gripper unloaded abruptly");
+  assert.ok(report[arm].peakSupportN < 2 * weight, "Excessive landing impact");
+  for (let i = end - Math.round(0.12 * hz); i <= end; i++) {
+    const { liftN, supportN, sourceForceN } = frames[i][arm];
+    assert.ok(
+      sourceForceN === 0 &&
+        Math.abs(liftN) < weight * 0.1 &&
+        Math.min(...supportN) > weight * 0.1 &&
+        Math.abs(supportForce(frames[i][arm]) - weight) < weight * 0.1,
+      "Tray weight shifted back onto the pads during release",
+    );
+  }
+}
+
+function gapMm(arm) {
+  return (
+    76 -
+    1000 * (arm.jaws[0] + arm.jaws[1] - arm.compression[0] - arm.compression[1])
+  );
+}
+
+function checkRetry(run) {
+  const { frames, hz } = run;
+  const attempts = frames.filter((frame) => frame.recovery.kind === "aligning");
+  assert.ok(attempts.length > 0, "The wrist never aligned with the tray");
+  const original = frames[0].unloader.poses[0];
+  for (const { recovery, unloader } of frames) {
+    if (recovery.kind === "none" || recovery.kind === "recovered") continue;
+    assert.ok(
+      unloader.sourceForceN > 18 &&
+        Math.abs(unloader.poses[0][2] - original[2]) < 0.0002,
+      "The tray must stay on the oven rails during the retry",
+    );
+    if (recovery.kind === "aligning") {
+      assert.ok(
+        gapMm(unloader) > 75 && Math.max(...unloader.padForceN) < 1,
+        "The wrist moved before the pads cleared the tab",
+      );
+    }
+  }
+  const secured = frames.find((frame) => frame.recovery.kind === "recovered");
+  assert.ok(secured && Math.min(...secured.unloader.padForceN) >= 40);
+  const { samples, spreadMm } = secured.recovery;
+  assert.ok(samples >= 3 && samples <= 5 && spreadMm > 0 && spreadMm <= 0.25);
+  assert.ok(Math.abs(gapMm(secured.unloader) - 44) < 0.3);
+  assert.ok(frames[16 * hz].unloader.poses[0][2] > original[2] + 0.005);
+  assert.ok(run.report.unloader.placementErrorMm < 0.5);
+  return secured.recovery.shiftMm;
+}
+
+async function checkOvenPickups(host, name, steps, standard) {
+  const retry = await run(host, "retry-pickup", steps);
+  assert.equal(retry.kind, "completed", retry.reason);
+  const correction = checkRetry(retry);
+  assert.ok(Math.abs(correction[1] - 2) < 0.2);
+  const hot = await run(host, "hot-tray", steps);
+  assert.equal(hot.kind, "completed", hot.reason);
+  assert.equal(hot.frames.at(-1).recovery.kind, "none");
+  assert.ok(hot.report.unloader.placementErrorMm < 0.5);
+  const coldGrip = standard.frames[18 * standard.hz].unloader;
+  const hotGrip = hot.frames[18 * hot.hz].unloader;
+  const expansion = gapMm(hotGrip) - gapMm(coldGrip);
+  assert.ok(expansion > 0.14 && expansion < 0.21, "The hot tab did not expand");
+  assert.ok(
+    Math.abs(supportForce(hot.frames.at(-1).unloader) - 2.255 * 9.81) < 0.5,
+  );
+  const combined = await run(host, "hot-offset", steps);
+  assert.equal(combined.kind, "completed", combined.reason);
+  const hotCorrection = checkRetry(combined);
+  assert.ok(
+    Math.abs(hotCorrection[1] - 1.5) < 0.2 && Math.abs(hotCorrection[0]) > 0.05,
+  );
+  writeFileSync(
+    join(output, name + "-hot-offset.json"),
+    JSON.stringify(combined),
+  );
+  const uneven = await run(host, "uneven-heat", steps);
+  assert.equal(uneven.kind, "completed", uneven.reason);
+  checkRetry(uneven);
+  const coolerGrip = uneven.frames[18 * uneven.hz].unloader;
+  const frontExpansion = gapMm(coolerGrip) - gapMm(coldGrip);
+  assert.ok(frontExpansion > 0.08 && frontExpansion < expansion - 0.03);
+  assert.ok(
+    Math.abs(supportForce(uneven.frames.at(-1).unloader) - 2.255 * 9.81) < 0.5,
+  );
+  writeFileSync(join(output, name + "-uneven.json"), JSON.stringify(uneven));
+  return {
+    uneven: uneven.report,
+    frontExpansion,
+    hot: hot.report,
+    retry: retry.report,
+    combined: combined.report,
+    correction,
+    hotCorrection,
+    expansion,
+  };
+}
+
 async function check(host, name, steps) {
   try {
     await send(host, { op: "start", scenario: "exchange" });
@@ -51,23 +205,89 @@ async function check(host, name, steps) {
       const result = await run(host, scenario, steps);
       assert.equal(result.kind, "stopped");
       assert.match(result.reason, reason);
+      if (scenario === "blocked-view") {
+        const last = result.frames.at(-1);
+        const held = last.unloader;
+        assert.equal(last.recovery.kind, "opening");
+        assert.ok(gapMm(held) > 75 && Math.max(...held.padForceN) < 1);
+        assert.ok(held.sourceForceN > 18 && Math.abs(held.liftN) < 1);
+        writeFileSync(
+          join(output, name + "-blocked.json"),
+          JSON.stringify(result),
+        );
+      }
+      if (scenario === "missed-pickup") {
+        const last = result.frames.at(-1);
+        assert.equal(last.recovery.kind, "none");
+        assert.ok(
+          last.unloader.sourceForceN > 18,
+          "Out-of-range tray moved off its supports",
+        );
+      }
       if (scenario === "missed-latch")
         assert.ok(Math.abs(result.frames.at(-1).oven[0]) < 0.001);
-      if (scenario === "missing-rack") {
+      if (scenario === "slipping-tray") {
+        const held = result.frames.at(-1).loader;
+        assert.ok(held.tabDropMm >= 0.65 && held.tabDropMm < 0.75);
+        assert.ok(
+          Math.min(...held.padForceN) > 85 && held.sourceForceN > 0,
+          "Stop with the grip loaded while the tray still touches prep",
+        );
+        writeFileSync(
+          join(output, name + "-slip.json"),
+          JSON.stringify(result),
+        );
+      }
+      if (scenario === "missing-rack" || scenario === "low-rack") {
         const held = result.frames.at(-1).unloader;
-        assert.ok(held.supportForceN === 0 && Math.min(...held.padForceN) > 40);
+        if (scenario === "low-rack") {
+          assert.ok(
+            supportForce(held) > 5 && held.liftN > 5,
+            "Rack and pads must share the load at the stop",
+          );
+        } else {
+          assert.equal(supportForce(held), 0);
+        }
+        assert.ok(Math.min(...held.padForceN) > 40);
         assert.ok(held.poses[0][2] > 1, "Baked tray dropped before the stop");
       }
       stops.push({ scenario, step: result.step, reason: result.reason });
     }
     const heavy = await run(host, "heavy-tray", steps);
     assert.equal(heavy.kind, "completed", heavy.reason);
+    const reduced = await run(host, "low-friction", steps);
+    assert.equal(reduced.kind, "completed", reduced.reason);
+    checkTransfer(reduced, "loader", 3.08, 16, 25.66);
+    const normalGrip = heavy.frames[18 * heavy.hz].loader;
+    const strongerGrip = reduced.frames[18 * reduced.hz].loader;
+    assert.ok(strongerGrip.tabDropMm > normalGrip.tabDropMm + 0.04);
+    assert.ok(
+      Math.min(...strongerGrip.padForceN) >
+        Math.max(...normalGrip.padForceN) + 4,
+    );
+    writeFileSync(
+      join(output, name + "-low-friction.json"),
+      JSON.stringify(reduced),
+    );
     assert.ok(
       Math.abs(heavy.frames[0].oven[1]) < 0.001,
       "Initial latch moved at reset",
     );
+    const offset = await run(host, "off-centre", steps);
+    assert.equal(offset.kind, "completed", offset.reason);
+    checkTransfer(offset, "loader", 1.875, 16, 25.66);
+    const expectedMoment = 0.455 * 9.81 * 0.12;
+    const carried = offset.frames[18 * offset.hz].loader;
+    const landed = offset.frames.at(-1).loader;
+    const [left, right] = landed.supportN;
+    assert.ok(Math.abs(carried.rollTorqueNm - expectedMoment) < 0.05);
+    assert.ok(Math.abs(landed.rollTorqueNm) < 0.01);
+    assert.ok(Math.abs((left - right) * 0.193 - expectedMoment) < 0.05);
+    assert.ok(Math.abs(supportForce(landed) - 1.875 * 9.81) < 0.1);
     const result = await run(host, "exchange", steps);
     assert.equal(result.kind, "completed", result.reason);
+    const oven = await checkOvenPickups(host, name, steps, result);
+    checkGripResponse(result, heavy, offset);
     const { report, frames, hz, modelHash } = result;
     assert.equal(frames.length, 39.5 * hz + 1);
     assert.ok(report.minArmDistanceMm >= 15);
@@ -93,9 +313,23 @@ async function check(host, name, steps) {
           "Pad did not compress under load",
         );
       const loaded = frames[18 * hz][arm];
+      assert.ok(
+        Math.abs(loaded.rollTorqueNm) < 0.05,
+        "Unexpected roll on a balanced tray",
+      );
       const extra = heavy.frames[18 * hz][arm];
       const mass = arm === "loader" ? 2.33 : 2.255;
       const added = arm === "loader" ? 0.75 : 0;
+      checkTransfer(result, arm, mass, pickup, release);
+      checkTransfer(heavy, arm, mass + added, pickup, release);
+      if (arm === "loader") {
+        for (const [side, displacement] of loaded.shear.entries()) {
+          assert.ok(
+            extra.shear[side] < displacement - 0.00005,
+            "The heavier tray must deflect both pads further",
+          );
+        }
+      }
       assert.ok(
         Math.abs(loaded.liftN - mass * 9.81) < 2,
         "Measured tray weight",
@@ -107,16 +341,21 @@ async function check(host, name, steps) {
       const seated = frames[Math.round(release * hz)][arm];
       assert.ok(
         Math.abs(seated.liftN) < 2 &&
-          Math.abs(seated.supportForceN - mass * 9.81) < 2,
+          Math.abs(supportForce(seated) - mass * 9.81) < 2,
         "The destination must take the load before release",
       );
-      assert.ok(seated.supportForceN > 16 && seated.tilt < 0.1);
+      assert.ok(supportForce(seated) > 16 && seated.tilt < 0.1);
       assert.ok(
         Math.min(...seated.padForceN) > 0,
         "Load transfer must precede release",
       );
       const free = frames[Math.round((release + 0.3) * hz)][arm];
-      assert.ok(Math.max(...free.padForceN) < 0.01 && free.supportForceN > 20);
+      for (const displacement of free.shear)
+        assert.ok(
+          Math.abs(displacement) < 0.00005,
+          "Pad stayed bent after release",
+        );
+      assert.ok(Math.max(...free.padForceN) < 0.01 && supportForce(free) > 20);
       assert.ok(
         Math.abs(free.poses[0][2] - seated.poses[0][2]) < 0.0001,
         "Tray dropped during release",
@@ -136,7 +375,19 @@ async function check(host, name, steps) {
       heavy.report.loader.peakEffortRatio > report.loader.peakEffortRatio,
     );
     writeFileSync(join(output, name + "-heavy.json"), JSON.stringify(heavy));
-    return { modelHash, report, heavy: heavy.report, stops };
+    writeFileSync(
+      join(output, name + "-off-centre.json"),
+      JSON.stringify(offset),
+    );
+    return {
+      modelHash,
+      report,
+      heavy: heavy.report,
+      lowFriction: reduced.report,
+      oven,
+      offCentre: offset.report,
+      stops,
+    };
   } finally {
     await host.close();
   }
@@ -157,18 +408,25 @@ const browser = await check(
 );
 assert.equal(native.modelHash, browser.modelHash);
 assert.deepEqual(native.stops, browser.stops);
-for (const arm of ["loader", "unloader"]) {
-  assert.ok(
-    Math.abs(
-      native.report[arm].placementErrorMm -
-        browser.report[arm].placementErrorMm,
-    ) < 1,
-  );
+function compareReports(run, localReport, webReport) {
+  for (const arm of ["loader", "unloader"]) {
+    const local = localReport[arm];
+    const web = webReport[arm];
+    assert.ok(Math.abs(local.placementErrorMm - web.placementErrorMm) < 1);
+    assert.ok(
+      Math.abs(local.peakSupportN - web.peakSupportN) < 2,
+      `${run} ${arm} support peak differs between engines: ${local.peakSupportN} / ${web.peakSupportN} N`,
+    );
+  }
 }
+for (const run of ["report", "heavy", "lowFriction", "offCentre"])
+  compareReports(run, native[run], browser[run]);
+for (const run of ["retry", "hot", "combined", "uneven"])
+  compareReports(run, native.oven[run], browser.oven[run]);
 writeFileSync(
   join(output, "report.json"),
   JSON.stringify({ native, browser }, null, 2) + "\n",
 );
 console.log(
-  "Passed nominal and heavy tray exchanges, interrupted run and six fault cases on both targets.",
+  "Passed eight tray exchanges, an interrupted run and nine fault cases on both targets.",
 );
