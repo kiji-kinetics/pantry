@@ -3,19 +3,17 @@ import {
   HIGHEST_SPOKEN_LEVEL,
   type OperationDecisionState,
   type OperationDecisionView,
-  type OperationWords,
   type PendingOperationFact,
 } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
-import type { VoiceApprovalEnd } from "@kiji-kinetics/surface-voice/ui/features/voice/session";
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { ListChecks } from "lucide-react";
 import React from "react";
 import "@kiji-kinetics/ui/draft-message-card.css";
 import "./operation-card.css";
-import { answerOperationCard } from "./requests";
+import { useOperationAnswer } from "./use-operation-answer";
 
 const MESSAGES = defineMessages({
   en: {
@@ -23,8 +21,6 @@ const MESSAGES = defineMessages({
     answers: "Your answer",
     hidden: "Your role cannot read the values of this change.",
     otherPerson: "Another person answers this card.",
-    busy: "That card is busy.",
-    notSent: "Your answer was not recorded. Try again.",
     signInAgain: "This card needs a new sign-in. Answer it on its page.",
     states: {
       waiting: "Waiting for an answer",
@@ -43,8 +39,6 @@ const MESSAGES = defineMessages({
     answers: "回答",
     hidden: "あなたの役割では、この変更の値を見られません。",
     otherPerson: "このカードには別の人が回答します。",
-    busy: "このカードは処理中です。",
-    notSent: "回答を記録できませんでした。もう一度お試しください。",
     signInAgain:
       "このカードには再ログインが必要です。専用のページで回答してください。",
     states: {
@@ -82,42 +76,13 @@ export function OperationCard(
   const text = useMessages(MESSAGES);
   const language = useLanguage();
   const titleId = React.useId();
-  const [busy, setBusy] = React.useState(false);
-  const [said, setSaid] = React.useState<OperationWords | null>(null);
-  const [problem, setProblem] = React.useState<string | null>(null);
   const waiting = card.state === "waiting";
   const answers = waiting && card.mayDecide && card.level < 4;
-
-  async function answer(
-    decision: "allow" | "refuse",
-    spoken: boolean,
-  ): Promise<VoiceApprovalEnd> {
-    if (busy) return text.busy;
-    setBusy(true);
-    setProblem(null);
-    let failure: string | null = null;
-    let words: OperationWords | null = null;
-    try {
-      const end = await answerOperationCard(
-        props.organisationId,
-        card,
-        decision,
-        spoken,
-      );
-      if (end.ok) words = end.words;
-      else failure = end.words?.[language] ?? text.notSent;
-    } catch (error) {
-      failure =
-        error instanceof Error && error.message.length > 0
-          ? error.message
-          : text.notSent;
-    }
-    setSaid(words);
-    setProblem(failure);
-    await props.onAnswered().catch(() => undefined);
-    setBusy(false);
-    return failure ?? (words === null ? null : { said: words.en });
-  }
+  const { busy, said, problem, answer } = useOperationAnswer(
+    props.organisationId,
+    card,
+    props.onAnswered,
+  );
 
   return (
     <article

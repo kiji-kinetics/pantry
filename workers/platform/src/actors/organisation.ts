@@ -39,6 +39,7 @@ import { readWorkspaceCanvasChat } from "@kiji-kinetics/surface-portal/server/ch
 import {
   CHAT_SIGNAL,
   SURFACE_EFFECT_SIGNAL,
+  encodeDecisionSignal,
   encodeOrderQueueSignal,
   isConversationId,
   type ChatSignal,
@@ -130,6 +131,11 @@ import {
   parseMenuScreenToken,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-screens";
 import { ORDER_QUEUE_SOCKETS } from "@kiji-kinetics/area-cafe/server/actors/order-queue-sockets";
+import { DECISION_SOCKETS } from "@kiji-kinetics/agent/actors/decision-signal-sockets";
+import {
+  authorizeDecisionSocketRequest,
+  matchDecisionSocketRoute,
+} from "@kiji-kinetics/control/worker/routes/pending-decisions";
 import {
   authorizeOrderQueueSocketRequest,
   matchOrderQueueSocketRoute,
@@ -324,7 +330,11 @@ import {
 import type { InventoryPositionStock } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 
 /** The Portal pages that keep a signal socket in this Actor. */
-const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
+const SIGNAL_SOCKETS = [
+  CHAT_SIGNAL_SOCKETS,
+  ORDER_QUEUE_SOCKETS,
+  DECISION_SOCKETS,
+] as const;
 
 function traceBooksReceiptRead(reason: string): void {
   traceWarn("books.receipt_read_failed", {
@@ -1269,6 +1279,21 @@ export class OrganisationDO
       )
         return controlError("organisation_placement_conflict", 409);
       return ORDER_QUEUE_SOCKETS.open(this.ctx, authorized);
+    }
+    const decisionRoute = matchDecisionSocketRoute(pathname);
+    if (decisionRoute !== null) {
+      const authorized = await authorizeDecisionSocketRequest(
+        request,
+        this.env,
+        decisionRoute,
+      );
+      if (!authorized.ok) return authorized.response;
+      if (
+        authorized.organisationId !== scope.organisationId ||
+        !(await isOrganisationExecutionActive(this.ctx.storage.sql, scope))
+      )
+        return controlError("organisation_placement_conflict", 409);
+      return DECISION_SOCKETS.open(this.ctx, authorized);
     }
     const canvasRoute = matchWorkflowCanvasRoute(pathname);
     if (canvasRoute !== null) {
@@ -2247,6 +2272,13 @@ export class OrganisationDO
           encodeOrderQueueSignal(input.change),
         )
       : 0;
+  }
+
+  async signalDecisions(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<void> {
+    if (this.#serves(input.organisationId))
+      DECISION_SOCKETS.signalAll(this.ctx, encodeDecisionSignal());
   }
 
   /** Whether this Actor holds the Organisation; a signal needs no more. */

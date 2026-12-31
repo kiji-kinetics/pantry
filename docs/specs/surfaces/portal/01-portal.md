@@ -248,7 +248,9 @@ missed run at once.
 **Waiting for your answer** shows one card for each operation that waits for the person
 who reads, from every chat, thread and schedule (`WaitingOperations`, FND-12). A button
 names the change, and **Don't change it** refuses it. The line at the top counts the cards
-too. Nothing shows while none waits.
+too. Nothing shows while none waits. A new card shows with no reload: while the page is on
+screen it keeps the decisions signal socket (FND-12), and it reads the decisions again at
+each signal and each minute. With no socket it reads every 15 seconds.
 
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
 rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
@@ -412,6 +414,50 @@ Today shows no link to it. The client can show a warning for a `delayed` source 
 active workspace. The server sends only `current` or `unavailable`, so this warning does
 not appear. A person who comes back to Today sees the last answer and an updating notice
 until the first read ends. A timed read shows no notice.
+
+### Kitchen mode
+
+Kitchen mode is the view of Today for a screen on a wall, for a person with dough on both
+hands (Plan 220). **Kitchen mode** on Today opens it, and its address is the address of
+Today with `?view=kitchen`. It is the tab `kitchen` of the page `overview`
+(`PORTAL_PAGE_TABS`), so the agent sees it and can open it. It is a modal dialog that
+fills the window (`KitchenMode`, `surfaces/portal/ui/features/kitchen-mode/`). The first
+touch gives the full screen, the sound and a screen that does not sleep (`useWallScreen`
+of `foundation/ui/wall-screen.ts`, which the kitchen order screen uses too).
+
+Its unit is one decision, not a list. It has three screens.
+
+- **Quiet.** With no decision, it says "Nothing needs you now." and shows the tiles of
+  Today and the counter card. A tile opens no page there (`GlanceStrip` with
+  `links={false}`), so a touch does not leave the screen. The top line names the day and
+  the signed-in member. One line counts the work that waits on other pages, from
+  `needs_me.read`: each kind but `operation` that the person may act on.
+- **One decision.** An operation that waits for the person takes the screen, with one
+  sound: the title, each fact as one line, and three buttons, **Change it**,
+  **Don't change it** and **Later**. The decision that ends first shows first, and the top
+  line says how many wait. A new decision takes no tap for 0.7 seconds, so a tap for the
+  screen before it changes nothing.
+- **The outcome.** After an allow, the screen says the sentence of the outcome, with the
+  member and the time. The next decision follows after a tap or after 8 seconds. After
+  **Don't change it** or **Later**, the next decision shows at once.
+
+Rules:
+
+- **Later is local.** The screen keeps the decision aside in its memory, and a reload
+  forgets that. The quiet screen then says how many wait for later, with a button that
+  shows them again. A decision that ends is gone, as everywhere.
+- **A wall decides level 2 at most.** A decision of level 3 or 4 shows its title, its
+  facts and "Answer this on your own device.", with **Later** alone. This is a rule of the
+  view and not a boundary: the Portal of the signed-in member is one tap away.
+- **Text that a person wrote does not show.** A fact that is marked `written` shows its
+  label and "It is on your own screen.", because each person in the kitchen reads a wall.
+- **It stays current behind another tab.** It keeps the decisions signal socket and the
+  timed reads of Today also while it is hidden, so that it sounds for a new decision.
+- **Old numbers and failed reads say so**, as on Today.
+- At 640 px and below, the buttons are one column, for a phone.
+
+It has no voice button, no picture of the record and no undo yet (Plan 220, phases 3 and
+4). The phrase of voice control does not show on this screen.
 
 ### Bakes
 
@@ -797,20 +843,22 @@ no value writes nothing. An unknown area answers `404`.
 
 ### Main files
 
-| File                                                                                         | Owns                                                                           |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page         |
-| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                    |
-| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer    |
-| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page         |
-| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                       |
-| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                        |
-| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu                  |
-| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                                  |
-| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                             |
-| `foundation/ui/preferences/`                                                                 | The preference owner, the appearance control and the language choice           |
-| `packages/std/src/language.ts`, `foundation/ui/language.tsx`, `foundation/ui/page-names.ts`  | The languages, the message format, `LanguageScope` and the Japanese page names |
-| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                        |
+| File                                                                                         | Owns                                                                            |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page          |
+| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                     |
+| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer     |
+| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page          |
+| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                        |
+| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                         |
+| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu                   |
+| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                                   |
+| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                              |
+| `surfaces/portal/ui/features/kitchen-mode/`, `foundation/ui/wall-screen.ts`                  | Kitchen mode, and what a screen on a wall needs from its tablet                 |
+| `surfaces/portal/ui/features/operation-decisions/`                                           | The card of an operation, its answer, and the decisions that wait, kept current |
+| `foundation/ui/preferences/`                                                                 | The preference owner, the appearance control and the language choice            |
+| `packages/std/src/language.ts`, `foundation/ui/language.tsx`, `foundation/ui/page-names.ts`  | The languages, the message format, `LanguageScope` and the Japanese page names  |
+| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                         |
 
 In `scripts/layers.json`, `portal.tsx`, `shell.tsx`, `portal-shell.tsx` and the chat are
 `surfaces/portal`. `console-sidebar.tsx`, `console-tools.tsx`, `route.ts`,

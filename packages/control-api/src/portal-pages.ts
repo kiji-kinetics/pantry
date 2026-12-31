@@ -118,6 +118,7 @@ export const COSTS_TABS = [
  * these names. A page that is not here has no tabs.
  */
 export const PORTAL_PAGE_TABS = {
+  overview: ["day", "kitchen"],
   inbox: ["inbox", "done", "all", "spam", "settings"],
   menus: ["boards", "all-menus", "items", "screens", "google-maps", "checkout"],
   "order-queue": ["list", "kitchen"],

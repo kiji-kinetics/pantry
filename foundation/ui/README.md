@@ -586,7 +586,11 @@ that the page calculated and reads nothing.
   line for a target level. Each bar sits on whole pixels.
 
 Say each fact of a chart in words beside it, at the size of the text. Do not
-add a second chart library; build a new chart in `charts.tsx` on visx.
+add a second chart library; build a new chart in `charts.tsx` on visx. A
+`GlanceStrip` with `links={false}` shows its tiles with no link, for a screen on
+a wall. `useWallScreen` (`wall-screen.ts`) gives such a screen the full screen,
+a screen that does not sleep and the chime, and `wall-screen.css` gives its
+dialog the whole window.
 
 ### Trace
 

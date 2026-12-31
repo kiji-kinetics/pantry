@@ -7,6 +7,7 @@ import type {
   NeedsMeView,
   NeedsMeWaiting,
 } from "@kiji-kinetics/control-api/portal/needs-me";
+import type { PendingOperation } from "@kiji-kinetics/control-api";
 import React from "react";
 import {
   HomePage,
@@ -586,11 +587,123 @@ async function requestBody(
   return input instanceof Request ? await input.clone().text() : "";
 }
 
+const answeredDecisions = new Set<string>();
+const OPENED_AT = Date.now();
+
+type PreviewDecision = PendingOperation &
+  Readonly<{ said: PendingOperation["title"] }>;
+
+function previewDecisions(): readonly PreviewDecision[] {
+  const words = (en: string, ja: string) => ({ en, ja });
+  const decision = (
+    order: number,
+    operation: string,
+    level: PendingOperation["level"],
+    title: PendingOperation["title"],
+    facts: PendingOperation["facts"],
+    said: PendingOperation["title"],
+  ): PreviewDecision => ({
+    kind: "operation",
+    id: `dec_${String(order).padStart(32, "0")}`,
+    operation,
+    title,
+    facts,
+    level,
+    digest: `digest_${String(order)}`,
+    caseId: `case_preview_${String(order)}`,
+    createdAt: OPENED_AT - order * 60_000,
+    expiresAt: OPENED_AT + order * 10 * 60_000,
+    said,
+  });
+  const all = [
+    decision(
+      1,
+      "sold_out.mark",
+      1,
+      words("Mark an item as sold out", "商品を売り切れにする"),
+      [
+        {
+          label: words("Item", "商品"),
+          before: null,
+          after: "Chicken pie",
+        },
+        {
+          label: words("On the counter", "店頭の数"),
+          before: null,
+          after: "0",
+        },
+      ],
+      words(
+        "Chicken pie shows as sold out.",
+        "チキンパイを売り切れにしました。",
+      ),
+    ),
+    decision(
+      2,
+      "discount.create",
+      2,
+      words("Create a discount", "割引を作成"),
+      [
+        { label: words("Code", "コード"), before: null, after: "MATCHA20" },
+        {
+          label: words("Offer", "内容"),
+          before: null,
+          after: words("20% off matcha financiers", "抹茶フィナンシェ 20%引き"),
+        },
+        {
+          label: words("Starts", "開始"),
+          before: null,
+          after: words("Today at 3:00 PM", "今日 15:00"),
+        },
+      ],
+      words("The discount works now.", "割引を開始しました。"),
+    ),
+    decision(
+      3,
+      "menu_board.publish",
+      2,
+      words("Publish a menu board", "メニューボードを公開"),
+      [
+        {
+          label: words("Board", "ボード"),
+          before: null,
+          after: "Winter counter",
+          written: true,
+        },
+      ],
+      words("The board is on the screens.", "ボードを画面に表示しました。"),
+    ),
+    decision(
+      4,
+      "discount.turn_off",
+      3,
+      words("Stop a discount", "割引を停止"),
+      [{ label: words("Code", "コード"), before: "SPRING10", after: null }],
+      words("The discount is off.", "割引を停止しました。"),
+    ),
+  ];
+  return busy() ? all.filter(({ id }) => !answeredDecisions.has(id)) : [];
+}
+
 async function previewFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
   const url = String(input instanceof Request ? input.url : input);
+  if (url.endsWith("/decisions"))
+    return json({
+      decisions: previewDecisions().map(({ said: _said, ...card }) => card),
+    });
+  const answered = /\/operation-decisions\/([^/]+)\/(allow|refuse)$/.exec(url);
+  if (answered !== null) {
+    const card = previewDecisions().find(({ id }) => id === answered[1]);
+    answeredDecisions.add(answered[1] ?? "");
+    return json(
+      answered[2] === "allow" && card !== undefined
+        ? { ok: true, said: card.said }
+        : { ok: true, state: "denied" },
+    );
+  }
   if (url.endsWith("/home")) return json(homeResponse());
   if (url.endsWith("/bakes")) return json(bakesResponse());
   if (url.endsWith("/reads/ai_balance.read"))
@@ -728,6 +841,7 @@ export function TodayPreviewPage(props: {
         organisationHandle={props.organisationHandle}
         workspaceHandle={props.workspaceHandle}
         operationsOnPage={true}
+        memberName="Mei"
         refreshKey=""
         onWorkChange={noSection}
         blocks={{

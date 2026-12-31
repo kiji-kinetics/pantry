@@ -998,6 +998,7 @@ function TodayPage(
         organisationHandle={state.organisation.membership.organisationHandle}
         workspaceHandle={state.workspace.workspaceHandle}
         operationsOnPage={props.operationsOnPage}
+        memberName={state.identity.displayName}
         refreshKey={decided}
         onWorkChange={countWorkChange}
         blocks={todayBlocks(props.page)}

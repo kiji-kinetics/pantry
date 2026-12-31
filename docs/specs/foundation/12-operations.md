@@ -653,9 +653,19 @@ decide call (FND-06).
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Portal chat  | Below the message of the agent, with each value, a button that names the change, and **Don't change it**                                                                 |
 | Today        | "Waiting for your answer": each card that waits for the person who reads, from every chat, thread and schedule                                                           |
+| Kitchen mode | One decision on the whole screen of a wall tablet, the one that ends first (PRT-01). It decides level 2 at most, and it shows no text that a person wrote                |
 | Slack thread | One card. The answer needs a Slack account that is linked to a member. If a fact holds text that a person wrote, the card has a link to the Portal in place of **Allow** |
 | Voice        | The Portal says the values and a phrase of that digest (VOX-01). A phrase decides level 2 at most (`HIGHEST_SPOKEN_LEVEL`). Text that a person wrote stays on the screen |
 | Agent        | `needs_me_read` lists what waits for the person who asks                                                                                                                 |
+
+**The signal.** When a decision is staged, and when a person answers one, Pantry tells
+the open pages of the Organisation that the decisions changed (`signalDecisions`, after
+the write commits). Today and kitchen mode keep one signal socket each
+(`GET …/decisions/socket`, `DECISION_SOCKETS`, hibernatable, with the role of the read).
+A signal carries no decision and names no person: a page reads `GET …/decisions` through
+its checked route, so each person sees only the own cards. A signal writes nothing, and an
+Organisation Actor with no open page drops it. A lost signal costs a later read: a page
+reads again each minute and when its socket comes back.
 
 After the answer, the agent gets one follow-up turn in the chat that asked, as after a
 commerce approval (COM-05). It learns if the change is done, refused, not known, or was
@@ -813,6 +823,7 @@ The routes are under `/v1/control/organisations/:id`:
 | `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
 | `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
 | `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
+| `GET /decisions/socket`                      | Viewer, from the Portal origin         | The signal socket of a page that shows what waits. It sends no decision      |
 
 | Status | Error codes                                                                                                                                                                 |
 | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -827,18 +838,19 @@ A refusal of the area has its own code and its own words in both languages.
 
 The reads:
 
-| Work                  | File                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| The read and its gate | `foundation/operations/read.ts`, `read-registry.ts`, `read-window.ts`                    |
-| The route of a page   | `foundation/operations/read-page.ts`                                                     |
-| The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
-| What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`         |
-| What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
-| The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                            |
-| The reads of an area  | `areas/<area>/server/reads/`                                                             |
-| Chats and projects    | `surfaces/portal/server/reads/`                                                          |
-| Connected apps        | `surfaces/outside-apps/server/reads/`                                                    |
-| The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
+| Work                  | File                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| The read and its gate | `foundation/operations/read.ts`, `read-registry.ts`, `read-window.ts`                            |
+| The route of a page   | `foundation/operations/read-page.ts`                                                             |
+| The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts`         |
+| What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`                 |
+| What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                                     |
+| The decision signal   | `foundation/operations/decision-signal.ts`, `foundation/agent/actors/decision-signal-sockets.ts` |
+| The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                                    |
+| The reads of an area  | `areas/<area>/server/reads/`                                                                     |
+| Chats and projects    | `surfaces/portal/server/reads/`                                                                  |
+| Connected apps        | `surfaces/outside-apps/server/reads/`                                                            |
+| The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`                  |
 
 The changes:
 
@@ -892,6 +904,12 @@ change through a transport prop or through the inventory access helper.
 
 ### Limits
 
+- **The cost of an open page.** A signal writes nothing. But while one page with a signal
+  socket is open, the Organisation Actor sweeps its sockets every 5 minutes, and a sweep
+  writes 5 rows: 60 rows an hour for the whole Organisation, with one page or with many
+  (measured in the journey `kitchen-order-signal`). The sweeps end when the last page
+  closes. A kitchen mode screen that stays open for 30 days costs about 43,000 rows, which
+  is USD 0.04. An Organisation with no open page pays nothing.
 - **Time.** The own time of the gate, without the reads and the change of the area, for 40
   calls of each kind with a local D1. The middle value is 2 ms for each kind. The 95th
   percentile is 3 ms for a page (4 database calls), a card (5) and an allow (5), and 7 ms

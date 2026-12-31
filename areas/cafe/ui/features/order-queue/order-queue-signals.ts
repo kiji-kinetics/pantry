@@ -1,5 +1,6 @@
 import React from "react";
 import { parseOrderQueueSignal } from "@kiji-kinetics/control-api";
+import { gathered } from "@kiji-kinetics/collaboration/portal/signal-gap";
 import { SignalSocket } from "@kiji-kinetics/collaboration/portal/signal-socket";
 import { orderQueueSocketPath } from "./requests";
 
@@ -25,8 +26,8 @@ export function useOrderQueueSignals(
   React.useEffect(() => {
     if (!listening) return undefined;
     answeredAt.current = Date.now();
-    const ordersChanged = gathered(readOrders);
-    const soldOutChanged = gathered(readSoldOut);
+    const ordersChanged = gathered(readOrders, SIGNAL_GAP_MS);
+    const soldOutChanged = gathered(readSoldOut, SIGNAL_GAP_MS);
     const missed = (): void => {
       ordersChanged.call();
       soldOutChanged.call();
@@ -64,27 +65,4 @@ export function useOrderQueueSignals(
 
 function countUp(count: number): number {
   return count + 1;
-}
-
-function gathered(
-  run: () => void,
-): Readonly<{ call: () => void; stop: () => void }> {
-  let last = Number.NEGATIVE_INFINITY;
-  let timer: number | null = null;
-  const now = (): void => {
-    timer = null;
-    last = performance.now();
-    run();
-  };
-  return {
-    call: () => {
-      if (timer !== null) return;
-      const wait = last + SIGNAL_GAP_MS - performance.now();
-      if (wait <= 0) now();
-      else timer = window.setTimeout(now, wait);
-    },
-    stop: () => {
-      if (timer !== null) window.clearTimeout(timer);
-    },
-  };
 }

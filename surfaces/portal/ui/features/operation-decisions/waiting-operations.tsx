@@ -1,9 +1,8 @@
-import { useLatestRead } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import React from "react";
 import { OperationCard } from "./operation-card";
-import { readWaitingOperations } from "./requests";
+import { useWaitingOperations } from "./use-waiting-operations";
 
 const MESSAGES = defineMessages({
   en: { title: "Waiting for your answer" },
@@ -18,11 +17,7 @@ export function WaitingOperations(
 ): React.ReactNode {
   const { organisationId, onCount } = props;
   const text = useMessages(MESSAGES);
-  const read = React.useCallback(
-    (signal: AbortSignal) => readWaitingOperations(organisationId, signal),
-    [organisationId],
-  );
-  const { read: latest, reload } = useLatestRead(read);
+  const { read: latest, reload } = useWaitingOperations(organisationId);
   const count = latest.kind === "ready" ? latest.value.length : 0;
   React.useEffect(() => onCount(count), [onCount, count]);
   if (latest.kind !== "ready" || count === 0) return null;

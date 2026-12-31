@@ -464,7 +464,7 @@
   }
 }
 
-.pantry-glance-tile > a {
+.pantry-glance-tile > :is(a, div) {
   display: grid;
   grid-template-rows: auto auto 38px 1fr;
   align-content: start;
@@ -485,7 +485,7 @@
   }
 }
 
-.pantry-glance-tile[data-tone="bad"] > a {
+.pantry-glance-tile[data-tone="bad"] > :is(a, div) {
   border-color: var(--pantry-state-bad-line);
   background: color-mix(in oklab, var(--pantry-state-bad) 26%, var(--paper));
 }
