@@ -1033,11 +1033,11 @@ export class InventoryProductionRequestsPage extends React.Component<
     if (this.state.kind !== "ready") {
       return;
     }
-    const { demand } = this.state;
+    const { demand, continuation } = this.state;
     this.setState({
       kind: "ready",
       demand,
-      continuation: "restart_required",
+      continuation,
       work: { kind: "acting", requestId: id },
       message: null,
     });
@@ -1060,7 +1060,8 @@ export class InventoryProductionRequestsPage extends React.Component<
             invalidRequests: demand.invalidRequests,
             nextCursor: demand.nextCursor,
           },
-          continuation: "restart_required",
+          continuation:
+            demand.nextCursor === null ? continuation : "restart_required",
           work: { kind: "idle" },
           message: null,
         });
