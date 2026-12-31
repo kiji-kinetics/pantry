@@ -1,8 +1,10 @@
 # Plan 230 — A Pantry that each bakery shapes: the board as the unit
 
-Status: a study, not approved. Nothing of it is built. The owner asked for it on
-31 December 2026. The facts are from `dev` `9f1877a32`. A second reader checked the
-document against the code on the same day, and its findings are in sections 3, 6, 7 and 12.
+Status: a study, not approved. Two first parts are built: the pages and tap targets of
+phase 1, and the two catalogue reads of phase 2. The owner asked for the study on
+31 December 2026. The facts are from `dev` `9f1877a32`, before the two parts. A second
+reader checked the document against the code on the same day, and its findings are in
+sections 3, 6, 7 and 12.
 The sizes of the phases are not measured: phase 1 measures them, as the pilot did for
 [Plan 200](plan-200-agentic-native.md).
 
