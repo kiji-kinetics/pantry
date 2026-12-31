@@ -240,6 +240,7 @@ async (page) => {
     await other.addInitScript(recordFrames);
     await other.addInitScript(designToolsOn);
     await other.goto(`${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${otherUser.userId}`);
+    await other.getByRole("button", { name: "Open Spring board", exact: true }).click();
     await other.locator(".menu-canvas-hit").first().waitFor({ timeout: 60_000 });
     const timeline = [];
 
@@ -340,14 +341,14 @@ async (page) => {
     }
     check("The viewer sees the owner's drag with the same distances",
       same(viewerGaps), { owner: ownerGaps, viewer: viewerGaps });
-    const range = async (target, selector) => target.locator(`.menu-canvas-ruler[data-axis="x"] ${selector}`).first()
+    const range = async (target, selector) => target.locator(`.pantry-canvas-ruler[data-axis="x"] ${selector}`).first()
       .evaluate((node) => ({ start: Number(node.getAttribute("data-start")), end: Number(node.getAttribute("data-end")) }));
-    const ownRange = await range(page, `.menu-canvas-ruler-range[data-who="You"]`);
+    const ownRange = await range(page, `.pantry-canvas-ruler-range[data-who="You"]`);
     check("The owner's selection shows on the ruler", Math.abs(ownRange.start - r.x) <= 2 && Math.abs(ownRange.end - r.x - r.width) <= 2, { ownRange, r });
-    const agentRange = await range(other, `.menu-canvas-ruler-range[data-agent-color="violet"]`);
+    const agentRange = await range(other, `.pantry-canvas-ruler-range[data-agent-color="violet"]`);
     check("The viewer sees the agent's new box on the ruler in the agent's colour",
       agentRange.start === askedNote.x && agentRange.end === askedNote.x + askedNote.width, agentRange);
-    const ownerOnViewerRuler = await other.locator(`.menu-canvas-ruler[data-axis="y"] .menu-canvas-ruler-range[data-who="Owner"]`).count();
+    const ownerOnViewerRuler = await other.locator(`.pantry-canvas-ruler[data-axis="y"] .pantry-canvas-ruler-range[data-who="Owner"]`).count();
     check("The viewer sees the owner's selection on the rulers", ownerOnViewerRuler === 1, ownerOnViewerRuler);
     await capture(page, "35-owner-drags-with-spacing");
     await capture(other, "36-viewer-sees-drag-spacing");
@@ -392,7 +393,7 @@ async (page) => {
     const followButton = other.locator(".menu-presence-follow");
     check("Follow is off at first", (await followButton.getAttribute("aria-pressed")) === "false");
     await followButton.click();
-    const viewport = await other.locator(".menu-board-viewport").boundingBox();
+    const viewport = await other.locator(".pantry-canvas-viewport").boundingBox();
     let draftBox = await other.locator(".menu-canvas-agent-draft").boundingBox();
     for (let wait = 0; wait < 20 && draftBox !== null &&
       Math.abs(draftBox.x + draftBox.width / 2 - (viewport.x + viewport.width / 2)) > 3; wait += 1) {

@@ -44,14 +44,14 @@ import {
   type CanvasAgentMark,
 } from "./canvas-agents";
 import { CanvasPresenceBar, followTarget, useAgentChanges, type CanvasAgentRequest } from "./canvas-presence-bar";
-import { CanvasMeasures, CanvasRulers, type MeasuredBox, type RulerRange } from "./canvas-rulers";
+import { CanvasMeasures, type MeasuredBox } from "./canvas-rulers";
 import { ScaledBoard, type BoardContent, type BoardFactsView, type BoardSize } from "./board-view";
-import { BoardViewport } from "./board-viewport";
+import { CanvasViewport } from "@kiji-kinetics/ui/canvas-viewport";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, type MenuBoardMessages } from "./menu-board-messages";
 import {
-  HANDLES,
+  menuLimits,
   align,
   boundsOf,
   distribute,
@@ -59,13 +59,11 @@ import {
   marqueeSelection,
   normalizeRect,
   placementsFor,
-  resizeRect,
   restack,
-  snapMove,
   type Alignment,
-  type Guide,
-  type Handle,
 } from "./canvas-geometry";
+import { resizeRect, snapMove, type Guide, type Handle } from "@kiji-kinetics/ui/canvas-geometry";
+import { CanvasHandles, CanvasGuides, CanvasRulers, type RulerRange } from "@kiji-kinetics/ui/canvas-tools";
 import "./canvas-editor.css";
 
 const MESSAGES = defineMessages({
@@ -230,7 +228,7 @@ export function CanvasEditor(props: Readonly<{
   stageChildren?: React.ReactNode;
   stageRef?: React.RefObject<HTMLDivElement | null>;
   fitKey: string;
-  drop?: React.ComponentProps<typeof BoardViewport>["drop"];
+  drop?: React.ComponentProps<typeof CanvasViewport>["drop"];
 }>): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
@@ -364,14 +362,14 @@ export function CanvasEditor(props: Readonly<{
     if (drag.kind === "resize") {
       const [id, start] = [...drag.start][0] ?? [];
       if (id === undefined || start === undefined || drag.handle === null) return;
-      const resized = resizeRect(start, drag.handle, dx, dy, others, size, { free, keepRatio: event.shiftKey });
+      const resized = resizeRect(start, drag.handle, dx, dy, others, size, menuLimits, { free, keepRatio: event.shiftKey });
       setDrag({ ...drag, current: new Map([[id, resized.rect]]), guides: resized.guides, moved: true });
       props.client.current?.showMoving({ kind: "moving", elementIds: [id], offset: null, from: null, rect: resized.rect });
       return;
     }
     const bounds = boundsOf([...drag.start.values()]);
     if (bounds === null) return;
-    const snapped = snapMove({ ...bounds, x: bounds.x + dx, y: bounds.y + dy }, others, size, free);
+    const snapped = snapMove({ ...bounds, x: bounds.x + dx, y: bounds.y + dy }, others, size, menuLimits, free);
     const offsetX = snapped.rect.x - bounds.x;
     const offsetY = snapped.rect.y - bounds.y;
     const current = new Map<string, MenuBoardRect>();
@@ -465,26 +463,13 @@ export function CanvasEditor(props: Readonly<{
       const id = props.selection[0];
       const rect = id === undefined ? undefined : rects.get(id);
       if (id === undefined || rect === undefined || !onCanvas(elements, id)) return null;
-      return HANDLES.map((handle) => <div
-        key={handle}
-        className="menu-canvas-handle"
-        data-handle={handle}
-        style={handleStyle(rect, handle, scale)}
-        onPointerDown={(event) => begin(event, scale, "resize", id, handle)}
-      />);
+      return <CanvasHandles rect={rect} scale={scale} begin={(event, handle) => begin(event, scale, "resize", id, handle)} />;
     })() : null}
     {marquee === null ? null : <div
       className="menu-canvas-marquee"
       style={{ ...rectStyle(marqueeRect(marquee.origin, marquee.current)), borderWidth: Math.max(1, 1 / (scale === 0 ? 1 : scale)) }}
     />}
-    {drag?.guides.map((guide, index) => <div
-      key={`${guide.axis}:${guide.at}:${index}`}
-      className="menu-canvas-guide"
-      data-axis={guide.axis}
-      style={guide.axis === "x"
-        ? { left: guide.at, top: 0, height: size.height, width: Math.max(1, 1 / scale) }
-        : { top: guide.at, left: 0, width: size.width, height: Math.max(1, 1 / scale) }}
-    />)}
+    {drag === null ? null : <CanvasGuides guides={drag.guides} size={size} scale={scale} />}
     {previewShape === null && props.designTools ? <CanvasMeasures boxes={measured} rects={rects} design={design} scale={scale} /> : null}
     {previewShape === null ? <CanvasAgents marks={agentMarks} scale={scale} /> : null}
     {remote.flatMap((participant) => participant.pointer === null ? [] : [<div
@@ -578,7 +563,7 @@ export function CanvasEditor(props: Readonly<{
     onKeyDownCapture={personInput}
     aria-label={messages.canvas}
   >
-    <BoardViewport
+    <CanvasViewport
       design={shownSize}
       fitKey={`${props.fitKey}:${previewShape ?? "design"}`}
       stageChildren={previewShape === null ? (width: number) => <>
@@ -622,7 +607,7 @@ export function CanvasEditor(props: Readonly<{
           overlay={overlay}
         />
       </div>}
-    </BoardViewport>
+    </CanvasViewport>
     {previewShape === null ? null : <p className="menu-board-float menu-board-preview-note" role="status">
       {messages.previewNote(messages.shapes[previewShape], switchName(messages, layout.shape))}
     </p>}
@@ -1060,13 +1045,6 @@ function boardPoint(event: React.PointerEvent, surface: HTMLElement | null, scal
 
 function rectStyle(rect: MenuBoardRect): React.CSSProperties {
   return { left: rect.x, top: rect.y, width: rect.width, height: rect.height };
-}
-
-function handleStyle(rect: MenuBoardRect, handle: Handle, scale: number): React.CSSProperties {
-  const size = 10 / (scale === 0 ? 1 : scale);
-  const x = handle.includes("w") ? rect.x : handle.includes("e") ? rect.x + rect.width : rect.x + rect.width / 2;
-  const y = handle.includes("n") ? rect.y : handle.includes("s") ? rect.y + rect.height : rect.y + rect.height / 2;
-  return { left: x - size / 2, top: y - size / 2, width: size, height: size };
 }
 
 function layerDetail(

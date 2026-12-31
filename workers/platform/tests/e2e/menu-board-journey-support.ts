@@ -527,7 +527,7 @@ export async function pairScreen(
       headers: { Authorization: `Bearer ${pairing.secret}` },
     },
   );
-  const collected = parseMenuScreenPairingState(await state.json());
+  const collected = parseMenuScreenPairingState(await state.json(), "menu");
   if (collected?.state !== "paired") throw new Error("Screen not paired");
   return collected.token;
 }

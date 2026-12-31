@@ -1,0 +1,93 @@
+.pantry-canvas-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--canvas-bg, var(--surface));
+  background-image: radial-gradient(
+    var(--canvas-dot, var(--border)) 1px,
+    transparent 1.4px
+  );
+  background-size: 20px 20px;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.pantry-canvas-viewport[data-pan="true"],
+.pantry-canvas-viewport[data-pan="true"] * {
+  cursor: grab !important;
+}
+
+.pantry-canvas-viewport[data-panning="true"],
+.pantry-canvas-viewport[data-panning="true"] * {
+  cursor: grabbing !important;
+}
+
+.pantry-canvas-stage {
+  position: absolute;
+  z-index: 1;
+}
+
+.pantry-canvas-stage-label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: 100%;
+  padding-bottom: 6px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pantry-canvas-pan-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+.pantry-canvas-zoom,
+.pantry-canvas-view-footer {
+  position: absolute;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+
+.pantry-canvas-zoom-level {
+  min-width: 52px;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pantry-canvas-zoom-level:hover {
+  background: var(--surface);
+}
+
+.pantry-canvas-zoom-button {
+  display: inline-grid;
+  place-items: center;
+  height: 30px;
+  width: 30px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  cursor: pointer;
+}
+.pantry-canvas-zoom-button:hover,
+.pantry-canvas-zoom-button[aria-pressed="true"] {
+  background: var(--surface);
+}

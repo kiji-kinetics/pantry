@@ -1,3 +1,4 @@
+import { handlePanelFeed } from "@kiji-kinetics/area-devices/server/control/routes/touchscreens";
 import { runScheduledPayoutReconciliation } from "@kiji-kinetics/area-commerce/server/payouts/recovery";
 import type { Track } from "@kiji-kinetics/contracts";
 import { handleControlRequest } from "./control-router";
@@ -202,6 +203,8 @@ async function answerRoute(
       case "control":
         return handleControlRequest(request, env, ctx);
       case "menuScreen":
+        if (url.pathname === "/v1/screens/panel")
+          return await handlePanelFeed(request, env);
         return handleMenuScreenRequest(request, env);
       case "voiceMac":
         return handleVoiceMacRequest(request, env);

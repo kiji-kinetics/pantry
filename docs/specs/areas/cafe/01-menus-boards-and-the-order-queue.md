@@ -249,6 +249,12 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
 ### The board editor
 
+Menu Designer and the Devices touchscreen designer share the geometry, resize
+handles, guides and rulers in `foundation/ui/canvas-geometry.ts` and
+`foundation/ui/canvas-tools.tsx`. Both use `foundation/ui/canvas-viewport.tsx`
+for pan, zoom and fit. Café supplies menu bounds and owns the board
+document, collaboration and publication.
+
 - On the free canvas, a person selects, moves and resizes elements. Edges and centres snap
   to other elements and to the board, else to an 8-unit grid. Alt stops the snap, Shift
   keeps the ratio, and the arrow keys nudge by 1 (10 with Shift).
@@ -974,7 +980,7 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 | `menu_screen`                      | `actors/menu-screens.ts`        | Paired screens, the token hash, `last_seen_at` and `removed_at`                   |
 
 - Global D1 (`workers/platform/migrations-global/0001_current_schema.sql`):
-  `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 holds the
+  `screen_pairing`, shared with Devices and written only by `foundation/control/worker/screen-pairing.ts`. The regional D1 holds the
   hours and the roster: `shop_hours`, `shop_special_day`, `staff_person` and
   `staff_shift` (see "Hours & roster").
 - The Actor's commands are in `actors/menu-board-commands.ts`. The templates, the agent

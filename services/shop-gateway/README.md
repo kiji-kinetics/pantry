@@ -1,7 +1,7 @@
 # Shop gateway
 
 A small program on a computer in the shop (Plan 85). It enrolls once, dials out and holds one
-socket to the Platform. The shop opens no port.
+socket to the Platform. Only the sensor broker and the optional touchscreen feed listen on the shop network.
 
 - Source: `crates/shop-gateway`. Protocol: `packages/control-api/src/device-gateway.ts`.
 - `build.sh` builds a binary for a Mac with Apple silicon and for ARM and x86 Linux. Then it
@@ -246,6 +246,113 @@ Wi-Fi password, it opens its own hotspot `<node>-setup`, such as
 `kiji-bench-setup` (password: `setup_password` of `secrets.yaml`). Join it
 with a phone and choose the new network; no new flash is needed.
 
+### Local readings during an internet outage
+
+The gateway can serve a paired panel over HTTPS on the shop network.
+Leave this off if the shop uses no local panels. To enable it:
+
+1. Give the gateway a fixed private IPv4 address on the shop network.
+2. As the gateway user, run `sh services/shop-gateway/setup-panels.sh 192.168.1.20`
+   with the actual address. The script needs OpenSSL. A deployed Portal also
+   serves the script at `/shop-gateway/setup-panels.sh`.
+3. Restart the gateway. Allow TCP port 8443 from shop panels only. Never
+   forward the port from the internet. Connect the panel to Pantry first.
+
+The script issues a three-year server certificate and deletes the signing key.
+The server key stays in the private gateway folder. Reissue the certificate
+before it expires or when the address changes, then reconnect to Pantry.
+To disable local reads, remove `panels.json` and restart the gateway.
+
+While enabled, the gateway asks Pantry for panel permissions every 30 seconds.
+An offline gateway retains each permission for at most 24 hours after the
+last successful refresh. Until then, it cannot learn about new revocations.
+A new permission list replaces the old one. Pantry's refusal of the gateway
+clears all permissions. A restart restores unexpired permissions for this
+enrollment and certificate only. Readings resume with the next sensor report.
+
+The only endpoint is `GET /v1/panel`. The local token grants access to the
+published panel's measurements only. It cannot control equipment or join
+the MQTT broker. The gateway sends up to 60 minute samples for each measure.
+After five minutes without an update, it hides the value. An offline sensor,
+a silent sensor, and a sensor fault have separate states.
+
+Run `python3 scripts/shop-gateway/panel-lan.py` from the repository root
+to check pairing permissions, actual MQTT and local TLS, a restart during an
+outage, and revocation. The journey uses loopback, temporary credentials
+and an isolated gateway folder. It writes `output/guition/lan-report.json`.
+
+To verify a specific build, add `--gateway /path/to/shop-gateway`. The check
+runs a copy with temporary settings. It leaves the installed service running.
+Use a computer with loopback port 8443 free. Compare the SHA-256 in
+`output/guition/gateway-preflight/<digest>/lan-report.json` with the file you
+intend to install. Builds with the same version string can support different
+features. A failed endpoint registration means the build has not passed the
+panel check. Resolve it before changing the shop configuration.
+
+### Guition bench panel
+
+Use [kiji-panel.yaml](esphome/kiji-panel.yaml) for the 4-inch
+[Guition ESP32-S3-4848S040](https://devices.esphome.io/devices/guition-esp32-s3-4848s040/).
+It has a 480 × 480 ST7701S display and GT911 touch controller. Use USB power.
+Leave the relay terminals disconnected. The firmware has no machine controls.
+
+1. Use a Pantry installation with the touchscreen endpoints in DEV-01. The
+   panel needs shop Wi-Fi, network time and HTTPS access to that installation.
+   The default origin is `https://pantry.kiji.sh`. For a test installation,
+   pass `-s pantry_origin https://your-host` before `run`. Use a trusted
+   certificate and omit the trailing slash. Changing the origin clears pairing.
+2. In `services/shop-gateway/esphome`, set `wifi_ssid`, `wifi_password`,
+   `setup_password` and `ota_password` in the ignored `secrets.yaml`. The screen uses no MQTT
+   password. Keep the compiled images private because they contain credentials.
+3. Use ESPHome 2026.12.2. Connect the panel by USB and run
+   `esphome run kiji-panel.yaml`. For another panel, use a distinct node name,
+   for example `esphome -s node kiji-panel-2 run kiji-panel.yaml`. The board
+   uses GPIO19 and GPIO20 for touch and display. Logs use UART0 because these
+   pins conflict with native USB Serial/JTAG.
+4. In **Devices → Touchscreen designer → Touchscreens**, enter the six-character
+   code on the display and a name. An admin or owner pairs and publishes.
+5. Confirm the [bench sensor](esphome/kiji-bench.yaml) in Devices. Select the
+   Bench template and bind the room and humidity readings to the ENV III.
+   Bind the chart and status or remove them. Check the preview. Short English
+   and Japanese captions are supported. Include [the font licence](esphome/BIZ-UDGothic-OFL.txt)
+   when distributing an image. The built-in panel controls use English.
+6. Save and select **Publish layout** for this panel. Wait for **Applied**.
+   **Identify** shows the panel name and short ID. Use **Published versions**
+   and **Load for review** to inspect an older layout before saving and publishing it.
+
+The ATOM reports every minute. The panel reads Pantry every 15 seconds and
+the optional local gateway about every five seconds. Allow a minute after
+setup for the panel and gateway to receive their permissions. Verify **LAN +
+Pantry** before testing an internet outage. **LAN / Pantry offline** means local
+sensor readings can still update. **Gateway offline** means the local feed is
+also unavailable. A reading five minutes old is stale.
+
+Tap each timer to start, pause, resume or reset it after completion. A timer
+continues without internet. After a reboot the panel needs network time to
+restore deadlines and verify HTTPS. For cold starts without internet, set `-s time_server 192.168.1.10` before
+`run` with the address of a working shop NTP server. The panel waits for time
+before it restores timers or reads the gateway. UART0 reports uptime, free
+and minimum internal heap, free PSRAM and the release at boot and every
+15 minutes. Capture these records during physical acceptance. A **Timer save
+error** means the panel could lose the latest timer change on restart. The
+panel retries after 15 seconds. A restart before that retry can leave an
+older, valid checkpoint in flash. Check the batch against an independent clock.
+
+If a saved timer is missing or invalid, the panel shows **--:--** and **Reset**
+after clock sync. Other valid timers continue. Verify the batch time first.
+Tap **Reset** to restore the configured duration. It stays paused until you tap
+**Start**. A new release stays pending until the panel can save all timers.
+
+**Recovery.** If shop Wi-Fi changes, join the `<node>-setup` hotspot with the
+setup password and select the new network. For a full reset, unpair the panel
+in Pantry. Hold the panel's top strip, then confirm **Reset panel**. This clears
+saved settings, timers, pairing and layout. It does not erase Wi-Fi defaults
+compiled into firmware. Confirm **Cancel** leaves the display unchanged before
+testing reset. Never distribute a unit with shop credentials in its image.
+
+See [the touchscreen spec](../../docs/specs/areas/devices/01-devices.md#guition-preview) for the
+repeatable software journeys and the remaining physical trial.
+
 ### LoRaWAN sensors
 
 1. Add each sensor to `sensors.json` (above) and restart the gateway.
@@ -277,3 +384,23 @@ limits are 30 seconds, so each round shows the faults.
 
 Remove the demo sensors from `sensors.json` before the real sensors arrive,
 and revoke them on the Devices page.
+
+### Rebuild the Pantry Guition preview
+
+After changes to the display code, fonts or LVGL configuration, compile
+`kiji-panel.yaml` with ESPHome. Run the following command from the Pantry root
+with CMake, Ninja, Python 3 and WASI SDK 25 installed.
+
+```sh
+WASI_SDK_PATH=/path/to/wasi-sdk bash scripts/shop-gateway/panel-preview.sh
+```
+
+For an isolated ESPHome build, pass the directory that contains `src/lv_conf.h`
+and `managed_components` as the first argument. The script uses the generated
+Japanese bitmap data and the LVGL configuration. It compiles the display header
+without the device network code. Keep the resulting `guition.wasm` asset with
+the firmware changes. The browser loads this file when a user opens Preview. The Pantry Worker
+also checks the saved release with this renderer before it assigns the layout
+to a Guition or a panel that has not identified its player.
+Run the [browser journey](../../docs/specs/areas/devices/01-devices.md#guition-preview)
+and the native shift replay with the same ESPHome build.

@@ -26,7 +26,7 @@ import { menuScreenToken } from "../actors/menu-screens";
 import {
   claimScreenPairing,
   readOpenScreenPairing,
-} from "../data/screen-pairing";
+} from "@kiji-kinetics/control/worker/screen-pairing";
 import { boardCommand } from "./menu-boards";
 
 const RECORD_ID = "^[A-Za-z0-9_-]{1,128}$";
@@ -510,7 +510,7 @@ export const menuScreenPair = defineOperation({
     if (shop === null) return { kind: "unavailable" };
     const done = { kind: "done", outcome: { screenId: id, boardId: board } } as const;
     if (shop.screens.some((screen) => screen.screenId === id)) return done;
-    const pairing = await readOpenScreenPairing(env.DB, code, now);
+    const pairing = await readOpenScreenPairing(env.DB, code, "pairing", now);
     if (pairing === null) return refused("menu_screen_code_unknown");
     if (pairing.claimed_at !== null) return refused("menu_screen_code_used");
     const secret = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));

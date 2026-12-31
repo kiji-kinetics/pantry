@@ -28,11 +28,11 @@ async (page) => {
   const CHAT = "/portal/kitchen/cafe/chat";
   const move = (to, state) => page.evaluate(([path, routeState]) =>
     window.menusPreviewRouter.navigate(path, routeState === null ? undefined : { state: routeState }), [to, state]);
-  const frameWidth = () => page.locator(".menu-board-stage .menu-board-frame").evaluate((node) => Math.round(node.getBoundingClientRect().width));
-  const sameCanvas = () => page.evaluate(() => document.querySelector(".menu-board-viewport")?.dataset.journeyMark === "first");
+  const frameWidth = () => page.locator(".pantry-canvas-stage .menu-board-frame").evaluate((node) => Math.round(node.getBoundingClientRect().width));
+  const sameCanvas = () => page.evaluate(() => document.querySelector(".pantry-canvas-viewport")?.dataset.journeyMark === "first");
   const sheetDrawer = page.locator("dialog.menu-board-sheet-drawer[open]");
   const openSheet = () => sheetDrawer.locator(".side-drawer-header h2").textContent().catch(() => null);
-  const canvasShown = async () => (await page.locator(".menu-board-viewport").count()) === 1 &&
+  const canvasShown = async () => (await page.locator(".pantry-canvas-viewport").count()) === 1 &&
     (await sheetDrawer.count()) === 0;
 
   const session = await page.request.post(`${WORKER}/test/session?user=Owner`);
@@ -47,7 +47,7 @@ async (page) => {
   await start.waitFor({ state: "detached", timeout: 15_000 });
   await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 15_000 });
   await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
-  await page.locator(".menu-board-viewport").evaluate((node) => { node.dataset.journeyMark = "first"; });
+  await page.locator(".pantry-canvas-viewport").evaluate((node) => { node.dataset.journeyMark = "first"; });
   const wide = await frameWidth();
   await capture("01-board");
 

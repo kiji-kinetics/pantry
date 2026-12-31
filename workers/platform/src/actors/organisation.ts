@@ -1,3 +1,7 @@
+import {
+  runPanelCommand,
+  type PanelCommand,
+} from "@kiji-kinetics/area-devices/server/actors/touchscreens";
 import type { ScreenRelevanceCheckInput } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance-check";
 import { deleteOldScreenRelevanceRecords } from "@kiji-kinetics/area-integrations/server/jev-features/screen-relevance";
 import {
@@ -940,6 +944,7 @@ export class OrganisationDO
   readonly #menuDrafts: MenuDraftRooms;
   readonly #menuBoards: MenuBoardRooms;
   readonly #menuScreens: MenuScreens;
+  readonly #panelContacts = new Map<string, number>();
   readonly #productionPlans: ProductionPlanRooms;
   readonly #workflowCanvases: WorkflowCanvasRooms;
   readonly #workflowDrafts: WorkflowDraftRooms;
@@ -2005,6 +2010,31 @@ export class OrganisationDO
       ok: true as const,
       value: this.#descriptionDrafts.connectedProducts(input.caseId),
     };
+  }
+
+  async touchscreenCommand(
+    organisationId: OrganisationId,
+    command: PanelCommand,
+  ) {
+    const result = await this.command(organisationId, async (scope) => {
+      const admission = validateActionOrganisation(
+        this.ctx.storage.sql,
+        scope.organisationId,
+      );
+      if (!admission.ok) return admission;
+      return {
+        ok: true as const,
+        value: await runPanelCommand(
+          this.ctx.storage.sql,
+          this.env,
+          scope,
+          command,
+          this.#panelContacts,
+        ),
+      };
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
   }
 
   async menuBoardCommand(

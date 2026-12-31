@@ -1,0 +1,110 @@
+.pantry-canvas-handle {
+  position: absolute;
+  box-sizing: border-box;
+  background: #f2ebdd;
+  border: 2px solid #f29e4c;
+  border-radius: 2px;
+}
+
+.pantry-canvas-handle[data-handle="n"],
+.pantry-canvas-handle[data-handle="s"] {
+  cursor: ns-resize;
+}
+
+.pantry-canvas-handle[data-handle="e"],
+.pantry-canvas-handle[data-handle="w"] {
+  cursor: ew-resize;
+}
+
+.pantry-canvas-handle[data-handle="ne"],
+.pantry-canvas-handle[data-handle="sw"] {
+  cursor: nesw-resize;
+}
+
+.pantry-canvas-handle[data-handle="nw"],
+.pantry-canvas-handle[data-handle="se"] {
+  cursor: nwse-resize;
+}
+
+.pantry-canvas-guide {
+  position: absolute;
+  background: #e4572e;
+  pointer-events: none;
+}
+.pantry-canvas-ruler {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--surface, #fff);
+  color: var(--ink-2, #5b6660);
+  font:
+    500 9px/1 Inter,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.pantry-canvas-ruler[data-axis="x"] {
+  bottom: calc(100% + 1px);
+  left: 0;
+  border-bottom: 1px solid var(--border, #d9ddd8);
+}
+
+.pantry-canvas-ruler[data-axis="y"] {
+  top: 0;
+  right: calc(100% + 1px);
+  border-right: 1px solid var(--border, #d9ddd8);
+}
+
+.pantry-canvas-ruler-tick {
+  position: absolute;
+  background: color-mix(in oklch, var(--ink, #1c2520) 35%, transparent);
+}
+
+.pantry-canvas-ruler[data-axis="x"] .pantry-canvas-ruler-tick {
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+}
+
+.pantry-canvas-ruler[data-axis="y"] .pantry-canvas-ruler-tick {
+  right: 0;
+  width: 6px;
+  height: 1px;
+}
+
+.pantry-canvas-ruler-label {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.pantry-canvas-ruler[data-axis="x"] .pantry-canvas-ruler-label {
+  bottom: 7px;
+  left: 3px;
+}
+
+.pantry-canvas-ruler[data-axis="y"] .pantry-canvas-ruler-label {
+  right: 7px;
+  top: 2px;
+  transform: rotate(-90deg) translateX(-100%);
+  transform-origin: 100% 0;
+}
+
+.pantry-canvas-ruler-range {
+  position: absolute;
+  background: color-mix(in srgb, var(--range, var(--agent)) 28%, transparent);
+  box-shadow: inset 0 0 0 1px var(--range, var(--agent));
+}
+
+.pantry-canvas-ruler[data-axis="x"] .pantry-canvas-ruler-range {
+  top: 0;
+  bottom: 0;
+}
+
+.pantry-canvas-ruler[data-axis="y"] .pantry-canvas-ruler-range {
+  left: 0;
+  right: 0;
+}

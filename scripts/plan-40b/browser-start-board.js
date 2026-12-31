@@ -63,7 +63,7 @@ async (page) => {
   const allPlaces = () => start.getByRole("button", { name: "All places", exact: true }).click();
   const address = () => start.locator(".order-page-setup-address input").inputValue();
   const ORDER_PAGE = "https://menu.kiji.sh/journey-shop/";
-  const rulers = () => page.locator(".menu-canvas-ruler").count();
+  const rulers = () => page.locator(".pantry-canvas-ruler").count();
   const tools = page.getByRole("switch", { name: "Design tools", exact: true });
 
   await start.waitFor({ timeout: 15_000 });
@@ -150,12 +150,25 @@ async (page) => {
   await tools.click();
   await until("the design tools show the rulers", rulers, 2);
   await until("the board is a free canvas", layout, "canvas_landscape");
+  const heading = page.locator(".menu-canvas-hit").first();
+  await heading.click();
+  const edge = await page.locator('.pantry-canvas-handle[data-handle="e"]').boundingBox();
+  if (!edge) throw new Error("The heading has no resize handle.");
+  const originalWidth = await heading.evaluate(node => node.offsetWidth);
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 28, edge.y + edge.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const editedWidth = await heading.evaluate(node => node.offsetWidth);
+  check("the heading became narrower", editedWidth < originalWidth, { originalWidth, editedWidth });
+  await page.getByText("Saved", { exact: true }).waitFor({ timeout: 15_000 });
   await page.reload();
   const home = page.getByRole("region", { name: "Your designs", exact: true });
   await home.getByRole("button", { name: "Open Window", exact: true }).click();
   await home.waitFor({ state: "detached", timeout: 15_000 });
   await page.locator(".menu-canvas-hit").first().waitFor({ timeout: 15_000 });
   await until("the design tools stay on after a reload", rulers, 2);
+  await until("the new width survives a reload", () => heading.evaluate(node => node.offsetWidth), editedWidth);
   await capture("07-design-tools");
   await tools.click();
   await until("the design tools go off again", rulers, 0);

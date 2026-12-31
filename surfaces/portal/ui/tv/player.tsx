@@ -1,3 +1,11 @@
+import {
+  PanelDisplay,
+  forgetPanelTimers,
+} from "@kiji-kinetics/area-devices/ui/features/devices/panel-display";
+import {
+  parsePanelFeed,
+  type PanelFeed,
+} from "@kiji-kinetics/control-api/portal/touchscreen";
 import React from "react";
 import {
   COLLABORATION_PING,
@@ -28,7 +36,9 @@ import {
   localizeBoardContent,
 } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
 
-const STORAGE_KEY = "pantry.tv.v1";
+const PANEL = new URLSearchParams(location.search).has("panel");
+const STORAGE_KEY = PANEL ? "pantry.panel" : "pantry.tv.v1";
+const SAVED_PANEL = "pantry.panel.layout";
 const POLL_PAIRING_MS = 3_000;
 const READ_EVERY_MS = 60_000;
 
@@ -42,6 +52,7 @@ type PairingFailure = "limit" | "network";
 
 type PlayerState =
   | Readonly<{ kind: "starting" }>
+  | Readonly<{ kind: "panel"; token: string; unpair: () => void }>
   | Readonly<{
       kind: "pairing";
       pairing: MenuScreenPairing | null;
@@ -56,6 +67,8 @@ type PlayerState =
 
 const TV_MESSAGES = defineMessages({
   en: {
+    enterPanel:
+      "In Pantry, open Devices › Touchscreen designer › Touchscreens and enter this code.",
     starting: "Starting…",
     paired: "Paired",
     publishMenu:
@@ -71,6 +84,8 @@ const TV_MESSAGES = defineMessages({
     codeLasts: "The code lasts ten minutes. This screen then gets a new one.",
   },
   ja: {
+    enterPanel:
+      "デバイスのタッチパネルデザインを開き、タッチパネルにこのコードを入力してください。",
     starting: "起動中…",
     paired: "ペアリング済み",
     publishMenu:
@@ -104,6 +119,8 @@ export function TvPlayer(): React.ReactNode {
     return () => player.stop();
   }, []);
   switch (state.kind) {
+    case "panel":
+      return <PanelSession token={state.token} unpair={state.unpair} />;
     case "starting":
       return (
         <div className="tv-message">
@@ -162,7 +179,7 @@ function PairingScreen(
         </p>
       ) : (
         <>
-          <p>{messages.enterCode}</p>
+          <p>{PANEL ? messages.enterPanel : messages.enterCode}</p>
           <p
             className="tv-code"
             aria-label={messages.pairingCode(
@@ -212,7 +229,7 @@ class Player {
   }
 
   readonly #online = (): void => {
-    if (this.#stored.token !== null) {
+    if (!PANEL && this.#stored.token !== null) {
       void this.#read();
     }
   };
@@ -225,9 +242,13 @@ class Player {
     let pairing =
       kept !== null && kept.expiresAt > Date.now() + 15_000 ? kept : null;
     if (pairing === null) {
-      const response = await fetch("/v1/screens/pairings", {
-        method: "POST",
-      }).catch(() => null);
+      const response = await fetch(
+        PANEL ? "/v1/screens/panel-pairings" : "/v1/screens/pairings",
+        {
+          method: "POST",
+        },
+      ).catch(() => null);
+      if (this.#stopped) return;
       pairing =
         response?.ok === true
           ? parseMenuScreenPairing(await response.json().catch(() => null))
@@ -247,6 +268,7 @@ class Player {
     const response = await fetch(`/v1/screens/pairings/${pairing.pairingId}`, {
       headers: { Authorization: `Bearer ${pairing.secret}` },
     }).catch(() => null);
+    if (this.#stopped) return;
     if (response?.status === 404) {
       this.#save({ ...this.#stored, pairing: null });
       this.#later(this.#pair.bind(this), 0);
@@ -254,7 +276,10 @@ class Player {
     }
     const answer =
       response?.ok === true
-        ? parseMenuScreenPairingState(await response.json().catch(() => null))
+        ? parseMenuScreenPairingState(
+            await response.json().catch(() => null),
+            PANEL ? "panel" : "menu",
+          )
         : null;
     if (answer?.state === "paired") {
       this.#save({ token: answer.token, pairing: null, saved: null });
@@ -265,6 +290,15 @@ class Player {
   }
 
   #play(): void {
+    if (this.#stopped) return;
+    if (PANEL && this.#stored.token !== null) {
+      this.#notify({
+        kind: "panel",
+        token: this.#stored.token,
+        unpair: this.#unpaired.bind(this),
+      });
+      return;
+    }
     this.#verified = this.#stored.saved === null;
     this.#notify({
       kind: "playing",
@@ -387,6 +421,15 @@ class Player {
   }
 
   #unpaired(): void {
+    if (PANEL) {
+      try {
+        const previous = this.#stored.token && savedPanel(this.#stored.token);
+        if (previous) forgetPanelTimers(previous, null);
+        localStorage.removeItem(SAVED_PANEL);
+      } catch {
+      }
+      this.#notify({ kind: "starting" });
+    }
     this.#clearTimers();
     this.#closeSocket();
     this.#save({ token: null, pairing: null, saved: null });
@@ -448,7 +491,8 @@ function readStored(): Stored {
     }
     const value = raw as Record<string, unknown>;
     const token =
-      typeof value.token === "string" && value.token.startsWith("scr1.")
+      typeof value.token === "string" &&
+      value.token.startsWith(PANEL ? "pnl1." : "scr1.")
         ? value.token
         : null;
     return {
@@ -462,3 +506,129 @@ function readStored(): Stored {
 }
 
 const EMPTY: Stored = { token: null, pairing: null, saved: null };
+
+function savedPanel(token: string): PanelFeed | null {
+  try {
+    const cached = parsePanelFeed(
+      JSON.parse(localStorage.getItem(SAVED_PANEL) ?? "null"),
+    );
+    if (!cached || cached.panelId !== token.split(".")[2]) return null;
+    return cached;
+  } catch {
+    return null;
+  }
+}
+function PanelSession({
+  token,
+  unpair,
+}: Readonly<{ token: string; unpair: () => void }>) {
+  const [feed, setFeed] = React.useState(() => savedPanel(token));
+  const [online, setOnline] = React.useState(false);
+  const acknowledged = React.useRef(0);
+  const cachedName = React.useRef(feed?.name);
+  React.useEffect(() => {
+    let stopped = false;
+    let active: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      clearTimeout(timer);
+      active?.abort();
+      const request = new AbortController();
+      active = request;
+      const response = await fetch("/v1/screens/panel", {
+        headers: {
+          Authorization: "Bearer " + token,
+          "X-Panel-Firmware": "Pantry browser/1",
+        },
+        cache: "no-store",
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
+      }).catch(() => null);
+      const next = response?.ok
+        ? parsePanelFeed(await response.json().catch(() => null))
+        : null;
+      if (stopped || request.signal.aborted) return;
+      if (response?.status === 401) {
+        unpair();
+        return;
+      }
+      setOnline(next !== null);
+      if (next) setFeed(next);
+      timer = setTimeout(refresh, 15000);
+    }
+    function disconnected() {
+      active?.abort();
+      clearTimeout(timer);
+      setOnline(false);
+    }
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", disconnected);
+    void refresh();
+    return () => {
+      stopped = true;
+      active?.abort();
+      clearTimeout(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", disconnected);
+    };
+  }, [token, unpair]);
+  const applied = React.useCallback(
+    async (shown: PanelFeed) => {
+      if (!shown.revision) return;
+      const acknowledgedAlready = acknowledged.current === shown.revision;
+      if (acknowledgedAlready && cachedName.current === shown.name) return;
+      try {
+        const previous = savedPanel(token);
+        if (previous) forgetPanelTimers(previous, shown);
+        const facts = shown.widgets.map(() => ({
+          kind: "state",
+          state: "offline",
+        }));
+        localStorage.setItem(
+          SAVED_PANEL,
+          JSON.stringify({ ...shown, identifyUntil: 0, facts }),
+        );
+        cachedName.current = shown.name;
+      } catch {
+      }
+      if (acknowledgedAlready) return;
+      const response = await fetch("/v1/screens/panel", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ revision: shown.revision }),
+      }).catch(() => null);
+      if (response?.ok) acknowledged.current = shown.revision;
+    },
+    [token],
+  );
+  return (
+    <>
+      <PanelDisplay feed={feed} online={online} applied={applied} />
+      {online && feed && feed.identifyUntil > 0 ? (
+        <PanelIdentity key={feed.identifyUntil} feed={feed} />
+      ) : null}
+    </>
+  );
+}
+
+function PanelIdentity({ feed }: Readonly<{ feed: PanelFeed }>) {
+  const [visible, setVisible] = React.useState(
+    () => feed.identifyUntil > Date.now(),
+  );
+  React.useEffect(() => {
+    const timer = setTimeout(
+      () => setVisible(false),
+      Math.min(45_000, Math.max(0, feed.identifyUntil - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [feed.identifyUntil]);
+  if (!visible) return null;
+  return (
+    <div role="status" className="tv-panel-identity">
+      <strong>{feed.name}</strong>
+      <code>{feed.panelId.slice(-6)}</code>
+    </div>
+  );
+}

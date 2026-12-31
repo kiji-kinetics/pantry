@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import type {
   DeviceActivity,
+  DeviceHistory,
   DeviceList,
   DeviceSnapshotList,
   KitchenDeviceView,
@@ -17,6 +18,7 @@ if (root === null || !import.meta.env.DEV)
 const params = new URL(window.location.href).searchParams;
 if (params.get("theme") === "dark")
   document.documentElement.dataset.portalTheme = "dark";
+const organisation = params.get("organisation");
 const role = params.get("role") === "viewer" ? "viewer" : "admin";
 const admin = role === "admin";
 const now = Date.now();
@@ -173,6 +175,17 @@ let devices: DeviceList["devices"] = [
     credentialHealth: "active",
   },
 ];
+const panelTrial = params.has("panel");
+if (panelTrial)
+  devices.push(
+    kitchen("dev_bench", "Kiji bench", "station_bakery", {
+      hardware: "other",
+      model: "ATOM Lite · ENV III",
+      serial: "kiji-bench",
+      capabilities: [],
+      readiness: { kind: "not_applicable" },
+    }),
+  );
 if (params.get("list") === "empty") devices = [];
 if (params.get("list") === "partial")
   devices = devices.filter((device) => device.kind !== "menu_screen");
@@ -198,10 +211,41 @@ const activity: DeviceActivity = {
 };
 let snapshotsEnabled = false;
 let snapshots: DeviceSnapshotList["snapshots"] = [];
-document.cookie = "pantry_csrf=preview";
+if (!organisation) document.cookie = "pantry_csrf=preview";
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
+  if (organisation) return realFetch(input, init);
   const path = String(input);
+  const target = new URL(path, location.href);
+  if (
+    target.pathname.endsWith("/devices/panels") ||
+    target.pathname.endsWith("/operations/touchscreen.save")
+  ) {
+    const drafts = JSON.parse(
+      sessionStorage.getItem("preview-layouts") ??
+        '{"bench":{"layoutId":"bench","name":"Bench","revision":0,"widgets":[],"versions":[]}}',
+    );
+    if (target.pathname.endsWith("/devices/panels")) {
+      const layoutId = target.searchParams.get("layout") ?? "bench";
+      const layouts = Object.keys(drafts).map((id) => ({
+        layoutId: id,
+        name: drafts[id].name,
+        revision: drafts[id].revision,
+      }));
+      return Response.json({ layouts, draft: drafts[layoutId], panels: [] });
+    }
+    const { input: change } = JSON.parse(String(init?.body));
+    const revision = change.expected + 1;
+    drafts[change.layoutId] = {
+      layoutId: change.layoutId,
+      name: change.name,
+      revision,
+      widgets: change.widgets,
+      versions: [],
+    };
+    sessionStorage.setItem("preview-layouts", JSON.stringify(drafts));
+    return Response.json({ ok: true, outcome: { revision } });
+  }
   if (path.endsWith("/operations/device_camera_policy.set")) {
     snapshotsEnabled = (
       JSON.parse(String(init?.body)) as { input: { enabled: boolean } }
@@ -284,6 +328,38 @@ window.fetch = async (input, init) => {
       { status: 201 },
     );
   }
+  const points = [22, 22.3, 22.1, 22.9, 23, 22.8, 23.4].map((value, index) => ({
+    at: now - (6 - index) * 60000,
+    value,
+  }));
+  if (path.endsWith("/devices/history")) {
+    const history: DeviceHistory = {
+      ok: true,
+      from: now - 86400000,
+      to: now,
+      devices: panelTrial
+        ? [
+            {
+              deviceId: "dev_bench",
+              spans: [],
+              reading: { name: "temperature", unit: "°C", points },
+            },
+          ]
+        : [],
+    };
+    return Response.json(history);
+  }
+  if (path.endsWith("/dev_bench/activity"))
+    return Response.json({
+      ok: true,
+      events: [],
+      samples: [
+        { name: "humidity", unit: "%", value: 64, at: now },
+        ...points
+          .reverse()
+          .map((point) => ({ ...point, name: "temperature", unit: "°C" })),
+      ],
+    });
   if (path.endsWith("/activity")) return Response.json(activity);
   if (path.endsWith("/devices")) {
     const list: DeviceList = {
@@ -376,7 +452,7 @@ createRoot(root).render(
         <div className="portal-main-inner">
           <PageHeader title="Devices" description={null} />
           <DevicesRoute
-            organisationId="organisation_devices_preview"
+            organisationId={organisation ?? "organisation_devices_preview"}
             role={role}
             pagePaths={{
               menus: "/menus",

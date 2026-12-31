@@ -16,6 +16,8 @@
     "./copy-value": "./copy-value.tsx",
     "./page-link": "./page-link.tsx",
     "./console-sidebar": "./console-sidebar.tsx",
+    "./canvas-viewport": "./canvas-viewport.tsx",
+    "./canvas-tools": "./canvas-tools.tsx",
     "./canvas-chrome": "./canvas-chrome.tsx",
     "./console-tools": "./console-tools.tsx",
     "./dashboard-sidebar-toggle-icon": "./dashboard-sidebar-toggle-icon.tsx",

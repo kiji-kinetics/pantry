@@ -1,3 +1,5 @@
+import { panelCommand } from "./actors/touchscreens";
+import { parsePanelEndpoint } from "./actors/panel-lan";
 import {
   parseDeviceGatewayEnrollRequest,
   type DeviceGatewayEnrollResponse,
@@ -32,6 +34,22 @@ export async function handleDeviceGatewayRequest(
     return request.method === "POST"
       ? enroll(request, env)
       : controlError("method_not_allowed", 405);
+  if (route === "panels") {
+    if (request.method !== "POST")
+      return controlError("method_not_allowed", 405);
+    const caller = await authenticate(request, env);
+    if (!caller) return controlError("device_gateway_refused", 401);
+    const endpoint = parsePanelEndpoint(await request.json().catch(() => null));
+    if (!endpoint) return controlError("invalid_panel_endpoint", 422);
+    const result = await panelCommand(env, caller.scope.organisationId, {
+      kind: "grants",
+      gatewayId: caller.gateway.gatewayId,
+      endpoint,
+    });
+    return result.kind === "grants"
+      ? controlJson({ grants: result.grants })
+      : controlError("panel_unavailable", 503);
+  }
   if (route === "socket")
     return request.method === "GET"
       ? openSocket(request, env)

@@ -384,7 +384,7 @@
     "provider_webhook": "foundation/connections",
     "schedule_binding": "foundation/agent",
     "schedule_dispatch_receipt": "foundation/agent",
-    "screen_pairing": "areas/cafe",
+    "screen_pairing": "foundation/control",
     "service_role_grant": "foundation/tenancy",
     "session_turn_access": "foundation/conversation",
     "shop_hours": "areas/cafe",

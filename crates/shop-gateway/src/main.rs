@@ -1,6 +1,7 @@
 mod backlog;
 mod cobot;
 mod journal;
+mod panels;
 mod printer;
 mod sensors;
 mod terminal;
@@ -432,11 +433,18 @@ fn run(args: &[String]) -> Result<(), String> {
     let credential = fs::read_to_string(folder.join("credential"))
         .map_err(|_| "This gateway is not enrolled. Run the install command.".to_string())?;
     let url = fs::read_to_string(folder.join("url")).map_err(|error| error.to_string())?;
+    match panels::Panels::start(&folder, url.trim(), credential.trim()) {
+        Ok(panels) => adapters.sensors.panels = panels,
+        Err(problem) => eprintln!("The local touchscreen feed is disabled: {problem}"),
+    }
     let mut wait = Duration::from_secs(1);
     loop {
         let started = Instant::now();
         match connect_and_serve(url.trim(), credential.trim(), &simulation, &mut adapters) {
             RunEnd::Revoked => {
+                if let Some(panels) = &adapters.sensors.panels {
+                    panels.revoke();
+                }
                 println!("Kiji Pantry ended this gateway's access. It will not connect again.");
                 return Ok(());
             }

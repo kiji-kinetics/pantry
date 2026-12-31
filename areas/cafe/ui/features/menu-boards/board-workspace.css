@@ -3,8 +3,8 @@
   --float-top: var(--panel-gap);
   --panel-start-width: 248px;
   --panel-end-width: 304px;
-  --menu-canvas-bg: var(--surface);
-  --menu-canvas-dot: color-mix(in oklch, var(--hairline) 38%, transparent);
+  --canvas-bg: var(--surface);
+  --canvas-dot: color-mix(in oklch, var(--hairline) 38%, transparent);
   --float-shadow:
     var(--shadow-card),
     0 10px 28px -14px color-mix(in oklch, var(--pantry-shadow-color, #000) 28%, transparent);
@@ -45,7 +45,7 @@
     inset: 0;
     min-height: 0;
     overflow: hidden auto;
-    background: var(--menu-canvas-bg);
+    background: var(--canvas-bg);
   }
 }
 
@@ -67,60 +67,15 @@
   outline: none;
 }
 
-.menu-board-viewport {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background-color: var(--menu-canvas-bg);
-  background-image: radial-gradient(var(--menu-canvas-dot) 1px, transparent 1.4px);
-  background-size: 20px 20px;
-  cursor: default;
-  touch-action: none;
-  user-select: none;
-}
-
-.menu-board-viewport[data-pan="true"],
-.menu-board-viewport[data-pan="true"] * {
-  cursor: grab !important;
-}
-
-.menu-board-viewport[data-panning="true"],
-.menu-board-viewport[data-panning="true"] * {
-  cursor: grabbing !important;
-}
-
-.menu-board-stage {
-  position: absolute;
-  z-index: 1;
-}
-
-.menu-board-stage .menu-board-frame {
+.pantry-canvas-stage .menu-board-frame {
   border-radius: 2px;
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--ink) 10%, transparent),
     0 18px 40px -24px color-mix(in oklch, var(--pantry-shadow-color, #000) 55%, transparent);
 }
 
-.menu-board-stage-label {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  max-width: 100%;
-  padding-bottom: 6px;
-  overflow: hidden;
-  color: var(--ink-2);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-board-pan-shield {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-}
-
 .menu-board-float,
+.menu-board-workspace :is(.pantry-canvas-zoom, .pantry-canvas-view-footer),
 .menu-board-panel {
   box-sizing: border-box;
   border: 1px solid var(--border);
@@ -427,43 +382,14 @@
   border-left: 1px solid var(--border);
 }
 
-.menu-board-zoom,
-.menu-board-view-footer {
-  position: absolute;
-  z-index: 9;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-}
-
-.menu-board-zoom {
+.menu-board-workspace .pantry-canvas-zoom {
   top: var(--float-top);
   right: calc(var(--panel-end-width) + var(--panel-gap) * 2);
 }
 
-.menu-board-view-footer {
+.menu-board-workspace .pantry-canvas-view-footer {
   bottom: var(--panel-gap);
   left: calc(var(--panel-start-width) + var(--panel-gap) * 2);
-}
-
-.menu-board-zoom-level {
-  min-width: 52px;
-  min-height: 30px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--pantry-radius-control);
-  box-shadow: none;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.menu-board-zoom-level:hover {
-  background: var(--surface);
 }
 
 .menu-board-preview-note {
@@ -631,7 +557,7 @@
   }
   .menu-board-panel,
   .menu-board-toolbar,
-  .menu-board-zoom,
+  .menu-board-workspace .pantry-canvas-zoom,
   .menu-board-notices,
   .menu-board-preview-note {
     position: static;
@@ -643,17 +569,17 @@
   .menu-board-panel-body {
     overflow: visible;
   }
-  .menu-board-viewport {
+  .menu-board-workspace .pantry-canvas-viewport {
     position: relative;
     height: min(70vh, 560px);
     border-radius: 10px;
   }
-  .menu-board-zoom {
+  .menu-board-workspace .pantry-canvas-zoom {
     position: absolute;
     top: 8px;
     right: 8px;
   }
-  .menu-board-view-footer {
+  .menu-board-workspace .pantry-canvas-view-footer {
     position: absolute;
     left: 8px;
     bottom: 8px;

@@ -1,16 +1,7 @@
 import React from "react";
-import type { CollaborationAgentColorKey } from "@kiji-kinetics/collaboration";
 import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
 import type { BoardSize } from "./board-view";
 import "./canvas-rulers.css";
-
-export type RulerRange = Readonly<{
-  key: string;
-  who: string;
-  rect: MenuBoardRect;
-  color: string | null;
-  agentColor: CollaborationAgentColorKey | null;
-}>;
 
 export type MeasuredBox = Readonly<{
   key: string;
@@ -19,72 +10,6 @@ export type MeasuredBox = Readonly<{
   elementIds: ReadonlySet<string>;
   size: boolean;
 }>;
-
-const RULER_PX = 18;
-const TICK_STEPS = [10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
-const LABEL_PX = 44;
-
-export function CanvasRulers(props: Readonly<{
-  width: number;
-  design: BoardSize;
-  ranges: readonly RulerRange[];
-}>): React.ReactNode {
-  if (props.width <= 0) return null;
-  const scale = props.width / props.design.width;
-  const step = TICK_STEPS.find((candidate) => candidate * scale >= LABEL_PX) ?? 1000;
-  return <>
-    <Ruler axis="x" length={props.design.width} scale={scale} step={step} ranges={props.ranges} />
-    <Ruler axis="y" length={props.design.height} scale={scale} step={step} ranges={props.ranges} />
-  </>;
-}
-
-function Ruler(props: Readonly<{
-  axis: "x" | "y";
-  length: number;
-  scale: number;
-  step: number;
-  ranges: readonly RulerRange[];
-}>): React.ReactNode {
-  const { axis, scale, step } = props;
-  const ticks: number[] = [];
-  for (let at = 0; at <= props.length; at += step) ticks.push(at);
-  const extent = props.length * scale;
-  return <div
-    className="menu-canvas-ruler"
-    data-axis={axis}
-    aria-hidden="true"
-    style={axis === "x"
-      ? { width: extent, height: RULER_PX }
-      : { height: extent, width: RULER_PX }}
-  >
-    {props.ranges.map((range) => {
-      const start = axis === "x" ? range.rect.x : range.rect.y;
-      const size = axis === "x" ? range.rect.width : range.rect.height;
-      const from = Math.max(0, start) * scale;
-      const to = Math.min(props.length, start + size) * scale;
-      if (to <= from) return null;
-      return <span
-        key={range.key}
-        className="menu-canvas-ruler-range"
-        data-who={range.who}
-        data-agent-color={range.agentColor ?? undefined}
-        data-start={Math.round(start)}
-        data-end={Math.round(start + size)}
-        style={{
-          ...(axis === "x" ? { left: from, width: to - from } : { top: from, height: to - from }),
-          ...(range.color === null ? {} : { "--range": range.color }),
-        } as React.CSSProperties}
-      />;
-    })}
-    {ticks.map((at) => <span
-      key={at}
-      className="menu-canvas-ruler-tick"
-      style={axis === "x" ? { left: at * scale } : { top: at * scale }}
-    >
-      <span className="menu-canvas-ruler-label">{at}</span>
-    </span>)}
-  </div>;
-}
 
 type Gap = Readonly<{
   side: "left" | "right" | "top" | "bottom";
