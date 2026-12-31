@@ -4,10 +4,14 @@ import {
   type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
+import {
+  parseInventoryReceiptContext,
+  parseProductionDemand,
+} from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
+import { offeredToolNames } from "./model-request-support";
 import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
@@ -47,7 +51,12 @@ it(
         CAPABILITY_KEYS.commerceStockRequestChange,
         CAPABILITY_KEYS.commerceSupplierCreate,
       ],
-      ["owner", "admin", "operator"],
+      ["owner", "admin"],
+    );
+    await grantToRoles(
+      owner,
+      [CAPABILITY_KEYS.commerceProductionRequestAdvance],
+      ["owner", "operator"],
     );
     const model = new ChatSteps();
     model.install();
@@ -59,16 +68,12 @@ it(
         "GET",
       );
       expect(read.status, JSON.stringify(read.body)).toBe(200);
-      const demand = isRecord(read.body) ? read.body.demand : null;
-      const listed =
-        isRecord(demand) && Array.isArray(demand.requests)
-          ? (demand.requests as Record<string, unknown>[])
-          : [];
-      return listed.map(({ id, status, revision }) => ({
-        id: String(id),
-        status: String(status),
-        revision: Number(revision),
-      }));
+      const demand = parseProductionDemand(
+        isRecord(read.body) ? read.body.demand : null,
+      );
+      if (demand.kind !== "ready" || demand.invalidRequests.length > 0)
+        throw new Error("Production requests are unavailable or invalid");
+      return demand.requests;
     };
     const onlyCard = async (): Promise<PendingOperation> => {
       const [card, ...others] = await waitingOperations(fixture, admin);
@@ -145,64 +150,54 @@ it(
     if (request === undefined) throw new Error("No production request");
     results.page = { created: created.body };
 
-    const chat = newConversationId();
-    await createConversation(admin, chat, fixture.route);
+    const operatorChat = newConversationId();
+    const production = pageOnScreen(
+      "production-requests",
+      null,
+      "kitchen-tablet",
+    );
+    const welcome = await send(
+      `${controlBase(organisationId)}/chat?page=production-requests`,
+      operator.session,
+      "GET",
+    );
+    expect(welcome.body).toMatchObject({
+      model: { kind: "ready" },
+      conversations: [],
+      projectDirectory: [],
+    });
     const step = { requestId: request.id, expectedRevision: null };
-    await model.turn(fixture, admin, chat, "Take the cookie request.", [
-      model.find("production_requests_read"),
-      model.call("production_requests_read", { status: "requested" }),
-      model.find("production_request_advance"),
-      model.call("production_request_advance", {
-        ...step,
-        status: "scheduled",
-      }),
-      heard(
-        "cannot take that step",
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "Take the cookie request.",
+      [
+        model.find("production_requests_read"),
+        model.call("production_requests_read", { status: "requested" }),
+        model.find("production_request_advance"),
         model.call("production_request_advance", {
           ...step,
-          status: "accepted",
+          status: "scheduled",
         }),
-      ),
-      model.reply("The card waits for you."),
-    ]);
-    expect(model.lastOutput()).toContain("operation_staged");
-    const acceptCard = await onlyCard();
-    expect(acceptCard).toMatchObject({
-      operation: "production_request.advance",
-      level: 2,
-      facts: [
-        { label: { en: "Item" }, written: true },
-        { label: { en: "Quantity" }, before: "24 each", after: "24 each" },
-        {
-          label: { en: "Status" },
-          before: { en: "requested" },
-          after: { en: "accepted", ja: "受付済み" },
-        },
+        heard(
+          "cannot take that step",
+          model.call("production_request_advance", {
+            ...step,
+            status: "accepted",
+          }),
+        ),
+        model.reply("The kitchen accepted the request."),
       ],
-    });
-    expect(await requests()).toMatchObject([{ status: "requested" }]);
-    expect(
-      (await decideOperation(fixture, operator, acceptCard, "allow")).status,
-    ).toBe(404);
-    model.add(model.tell("The kitchen has the request."));
-    const accepted = await decideOperation(fixture, admin, acceptCard, "allow");
-    expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-    expect(accepted.body).toMatchObject({
+      production,
+    );
+    const accepted = model.lastValue();
+    expect(accepted).toMatchObject({
+      kind: "operation_done",
       outcome: { requestId: request.id, status: "accepted", changed: true },
     });
-    await model.settled(admin, chat);
     expect(await requests()).toMatchObject([{ status: "accepted" }]);
-    await model.turn(fixture, admin, chat, "Accept that cookie request.", [
-      model.find("production_request_advance"),
-      model.call("production_request_advance", { ...step, status: "accepted" }),
-      model.reply("The kitchen already accepted it."),
-    ]);
-    results.repeatAcceptance = model.lastValue();
-    expect(results.repeatAcceptance).toMatchObject({
-      kind: "operation_done",
-      outcome: { requestId: request.id, status: "accepted", changed: false },
-    });
-    expect(await waitingOperations(fixture, admin)).toEqual([]);
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
     const sameStep = await operate(
       fixture,
       operator,
@@ -220,35 +215,6 @@ it(
     );
     expect(lateStep.status).toBe(409);
     expect(lateStep.body).toMatchObject({ error: "request_changed" });
-    const operatorChat = newConversationId();
-    const production = pageOnScreen(
-      "production-requests",
-      null,
-      "kitchen-tablet",
-    );
-    const welcome = await send(
-      `${controlBase(organisationId)}/chat?page=production-requests`,
-      operator.session,
-      "GET",
-    );
-    expect(welcome.body).toMatchObject({
-      model: { kind: "ready" },
-      conversations: [],
-      projectDirectory: [],
-    });
-    await model.turn(
-      fixture,
-      operator,
-      operatorChat,
-      "What did we accept?",
-      [
-        model.find("production_requests_read"),
-        model.call("production_requests_read", { status: "accepted" }),
-        model.reply("The kitchen accepted the cookie request."),
-      ],
-      production,
-    );
-    expect(model.lastOutput()).toContain(request.id);
     await model.turn(
       fixture,
       operator,
@@ -260,47 +226,113 @@ it(
           ...step,
           status: "scheduled",
         }),
-        model.reply("Confirm the schedule."),
+        model.reply("The cookies are scheduled."),
       ],
       production,
     );
-    const [scheduleCard] = await waitingOperations(fixture, operator);
-    if (scheduleCard === undefined)
-      throw new Error("The operator has no schedule card");
+    const scheduled = model.lastValue();
+    expect(scheduled).toMatchObject({
+      kind: "operation_done",
+      outcome: { requestId: request.id, status: "scheduled", changed: true },
+    });
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    const [planned] = await requests();
+    if (planned === undefined)
+      throw new Error("The scheduled request is missing");
+    expect(planned.status).toBe("scheduled");
+    const complete = { ...step, status: "completed" };
+    const viewer = await operate(
+      fixture,
+      fixture.viewer,
+      "production_request.advance",
+      complete,
+    );
+    expect(viewer.status).toBe(404);
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "The cookie request is complete.",
+      [
+        model.find("production_request_advance"),
+        model.call("production_request_advance", complete),
+        model.reply("Confirm completion."),
+      ],
+      production,
+    );
+    const [card] = await waitingOperations(fixture, operator);
+    if (card === undefined)
+      throw new Error("The operator has no completion card");
+    expect(card).toMatchObject({
+      operation: "production_request.advance",
+      level: 2,
+      facts: [
+        { label: { en: "Item" }, written: true },
+        { label: { en: "Quantity" }, before: "24 each", after: "24 each" },
+        {
+          label: { en: "Status" },
+          before: { en: "scheduled" },
+          after: { en: "completed", ja: "完了" },
+        },
+      ],
+    });
     const thread = await send(
       `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
       operator.session,
       "GET",
     );
     expect(thread.body).toMatchObject({
-      operationDecisions: [{ id: scheduleCard.id, mayDecide: true }],
+      operationDecisions: [{ id: card.id, mayDecide: true }],
       conversations: [{ id: operatorChat }],
       projectDirectory: [],
     });
-    expect(await waitingOperations(fixture, admin)).toEqual([]);
-    const scheduled = await operate(
-      fixture,
-      admin,
-      "production_request.advance",
-      { ...step, status: "scheduled" },
+    expect(await waitingOperations(fixture, owner)).toEqual([]);
+    expect((await decideOperation(fixture, admin, card, "allow")).status).toBe(
+      404,
     );
-    expect(scheduled.status, JSON.stringify(scheduled.body)).toBe(200);
-    expect(await requests()).toMatchObject([{ status: "scheduled" }]);
-    const alreadyScheduled = await decideOperation(
+    expect(await requests()).toEqual([planned]);
+    const completed = await decideOperation(fixture, operator, card, "allow");
+    expect(completed.status, JSON.stringify(completed.body)).toBe(200);
+    expect(completed.body).toMatchObject({
+      outcome: { requestId: request.id, status: "completed", changed: true },
+    });
+    const repeated = await operate(
       fixture,
       operator,
-      scheduleCard,
-      "allow",
+      "production_request.advance",
+      { ...complete, expectedRevision: planned.revision },
     );
-    expect(alreadyScheduled.body).toMatchObject({
-      outcome: { requestId: request.id, status: "scheduled", changed: false },
+    expect(repeated.body).toMatchObject({
+      outcome: { status: "completed", changed: false },
     });
+    expect(await requests()).toMatchObject([
+      { id: request.id, status: "completed", batches: [] },
+    ]);
     expect(await waitingOperations(fixture, operator)).toEqual([]);
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "Which requests are complete?",
+      [
+        model.find("production_requests_read"),
+        model.call("production_requests_read", { status: "completed" }),
+        model.reply("The cookies are complete."),
+      ],
+      production,
+    );
+    expect(model.lastValue()).toMatchObject({
+      requests: [{ requestId: request.id, status: "completed" }],
+    });
     results.operatorChat = {
-      scheduleCard,
-      scheduledByColleague: alreadyScheduled.body,
+      accepted,
+      scheduled,
+      card,
+      completed: completed.body,
+      repeated: repeated.body,
     };
-    results.advance = { card: acceptCard, answer: accepted.body };
+    const chat = newConversationId();
+    await createConversation(admin, chat, fixture.route);
 
     const purchase = await openPurchase(owner, operator, shop);
     const expectedDeliveryAt = new Date(Date.now() + 3 * DAY).toISOString();
@@ -311,6 +343,26 @@ it(
       notes: "Two bags, by van.",
       expectedRevision: null,
     };
+    await model.turn(
+      fixture,
+      operator,
+      operatorChat,
+      "Can you record a flour order?",
+      [
+        model.find("purchase_request_update"),
+        model.reply("Purchasing requires separate access."),
+      ],
+      production,
+    );
+    const purchaseSearch = model.requests.at(-1);
+    if (purchaseSearch === undefined)
+      throw new Error("Missing purchase search");
+    const tools = offeredToolNames(JSON.parse(purchaseSearch)).filter(
+      isPurchaseTool,
+    );
+    expect(tools).toEqual([]);
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    results.operatorPurchaseTools = tools;
     await model.turn(fixture, admin, chat, "I ordered the flour.", [
       model.find("purchase_request_update"),
       model.call("purchase_request_update", {
@@ -439,6 +491,14 @@ it(
     });
   },
 );
+
+function isPurchaseTool(tool: string): boolean {
+  return (
+    tool === "purchase_request_update" ||
+    tool === "purchasing_activate" ||
+    tool === "purchasing_reconcile"
+  );
+}
 
 type Shop = Readonly<{
   cookieItemId: string;

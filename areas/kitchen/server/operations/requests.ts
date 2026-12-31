@@ -20,6 +20,10 @@ import type {
   CommerceEntityPlaneError,
   CommerceListEntry,
 } from "@kiji-kinetics/commerce-contracts";
+import {
+  NEXT_PRODUCTION_STATUS,
+  PRODUCTION_REQUEST_STEPS,
+} from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
@@ -111,6 +115,7 @@ const PRODUCTION_STATUS = {
   requested: { en: "requested", ja: "依頼済み" },
   accepted: { en: "accepted", ja: "受付済み" },
   scheduled: { en: "scheduled", ja: "予定済み" },
+  completed: { en: "completed", ja: "完了" },
 } as const satisfies Readonly<Record<string, Words>>;
 
 const PURCHASE_STATUS = {
@@ -382,7 +387,7 @@ export const productionRequestCreate = defineOperation({
   repeat: "key",
   undo: { kind: "final" },
   readBack: "production_requests_read",
-  next: "The request waits for the kitchen: it is not accepted yet. production_request_advance accepts this one, and production_plan_accept accepts each request of a location with its planned quantity. The person answers the card of each.",
+  next: "The request waits for the kitchen: it is not accepted yet. production_request_advance accepts this one, and production_plan_accept accepts each request of a location with its planned quantity. Accepting the full plan needs confirmation.",
   card: async (
     context: OperationCardContext<Env>,
     input,
@@ -478,11 +483,11 @@ const ADVANCE_REFUSALS = {
   production_request_step: {
     status: 409,
     words: {
-      en: "This production request cannot take that step. A requested one is accepted, and an accepted one is scheduled.",
-      ja: "この製造依頼は、その状態に進めません。依頼済みは受付へ、受付済みは予定へ進みます。",
+      en: "This production request cannot take that step. Accept the request, schedule it, then mark it complete.",
+      ja: "この製造依頼は、その状態に進めません。受付、予定の登録、完了の順に進めてください。",
     },
     agent:
-      "The detail gives the status of now. Tell the person. To schedule a requested one, accept it first with a call of its own.",
+      "Report the current status. Follow the sequence requested, accepted, scheduled, completed. Only mark the request complete when the person says the work is done.",
   },
 } as const;
 
@@ -490,7 +495,7 @@ type AdvanceRefusal = keyof typeof ADVANCE_REFUSALS;
 
 type AdvanceOutcome = Readonly<{
   requestId: string;
-  status: "accepted" | "scheduled";
+  status: ProductionRequestAdvanceInput["status"];
   changed: boolean;
 }>;
 
@@ -524,9 +529,7 @@ async function planAdvance(desk: Desk, input: ProductionRequestAdvanceInput) {
         changed: false,
       },
     } as const;
-  if (
-    fields.status !== (input.status === "accepted" ? "requested" : "accepted")
-  )
+  if (NEXT_PRODUCTION_STATUS[fields.status] !== input.status)
     return refused("production_request_step", { status: fields.status });
   if (input.expectedRevision !== null && input.expectedRevision !== revision)
     return refused("request_changed", { revision });
@@ -536,18 +539,18 @@ async function planAdvance(desk: Desk, input: ProductionRequestAdvanceInput) {
 export const productionRequestAdvance = defineOperation({
   id: "production_request.advance",
   title: {
-    en: "Accept or schedule a production request",
+    en: "Update a production request",
     ja: "製造依頼を進める",
   },
   description:
-    "Move a production request one step, as the kitchen does on the Production requests page: status accepted for a requested one, status scheduled for an accepted one. " +
+    "Move a production request one step, as the kitchen does on the Production requests page: requested to accepted, accepted to scheduled, or scheduled to completed. " +
     "Give requestId from production_requests_read. expectedRevision is null. " +
-    "One call moves one request one step. It bakes nothing and changes no stock.",
+    "Accept and schedule run immediately. Only request completion when the person reports the work is done. They confirm completion. This closes the request without recording a batch or changing stock.",
   input: Type.Unsafe<ProductionRequestAdvanceInput>({
     type: "object",
     properties: {
       requestId: { type: "string", pattern: RECORD_ID },
-      status: { type: "string", enum: ["accepted", "scheduled"] },
+      status: { type: "string", enum: PRODUCTION_REQUEST_STEPS },
       expectedRevision: { type: ["integer", "null"], minimum: 1 },
     },
     required: ["requestId", "status", "expectedRevision"],
@@ -558,7 +561,7 @@ export const productionRequestAdvance = defineOperation({
       requestId: Type.String({ pattern: RECORD_ID }),
       status: Type.Unsafe<AdvanceOutcome["status"]>({
         type: "string",
-        enum: ["accepted", "scheduled"],
+        enum: PRODUCTION_REQUEST_STEPS,
       }),
       changed: Type.Boolean(),
     },
@@ -566,9 +569,13 @@ export const productionRequestAdvance = defineOperation({
   ),
   refusals: ADVANCE_REFUSALS,
   subject: ({ requestId }) => ({ type: "production_request", id: requestId }),
-  authority: AUTHORITY,
+  authority: {
+    capability: CAPABILITY_KEYS.commerceProductionRequestAdvance,
+    role: "operator",
+    readRole: "viewer",
+  },
   content: { ...STOCK_CONTENT, readers: "asker" },
-  level: 2,
+  level: ({ status }) => (status === "completed" ? 2 : "immediate"),
   repeat: "value",
   undo: { kind: "final" },
   readBack: "production_requests_read",

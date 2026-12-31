@@ -1,9 +1,16 @@
-import type { ListEntryAttributeValue, Quantity } from "@kiji-kinetics/commerce-contracts";
+import type {
+  ListEntryAttributeValue,
+  Quantity,
+} from "@kiji-kinetics/commerce-contracts";
+import {
+  isProductionRequestStatus,
+  type ProductionRequestStatus,
+} from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import { parseQuantity } from "./commerce-resources.ts";
 import { parseListEntryAttributeValue } from "./entity-plane/primitives.ts";
 
 export type ProductionRequestFields = Readonly<{
-  status: "requested" | "accepted" | "scheduled";
+  status: ProductionRequestStatus;
   recipeId: string;
   recipeRevision: number;
   locationId: string;
@@ -30,7 +37,7 @@ export function parseProductionRequestFields(
   const needed = values.get("needed_by");
   if (
     status?.kind !== "status" ||
-    (state !== "requested" && state !== "accepted" && state !== "scheduled") ||
+    !isProductionRequestStatus(state) ||
     recipe?.kind !== "short_text" ||
     recipe.value.trim() === "" ||
     revision?.kind !== "integer" ||

@@ -162,7 +162,7 @@ stock, purchases to order, device faults and failed connections.
 | `stock.count`                         | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                        | `commerce.stock.change`                   | Operator                   |     2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
 | `production_request.create`           | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `key`   | Stock: Request production (COM-03)                 |
-| `production_request.advance`          | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Production requests (COM-03)                       |
+| `production_request.advance`          | `commerce.production_request.advance`      | Operator                   | Direct or 2 | Final                                 | `value` | Production requests (COM-03)                       |
 | `purchase_request.update`             | `commerce.stock_request.change`           | Operator                   |     2 | Final                                 | `value` | Purchasing: the order form (COM-05)                |
 | `supplier.create`                     | `commerce.supplier.create`                | Operator                   |     2 | Final                                 | `key`   | Suppliers (COM-05)                                 |
 | `supplier.invoice_registration_set`   | `commerce.supplier.create`                | Admin                      |     2 | Itself, with the number before        | `value` | Suppliers (COM-05)                                 |
@@ -327,6 +327,12 @@ changes what the mail agent reads for a matter, and no step gives a Case the sta
 because a confirm gives the mail agent more to read: the agent asks for a reject or a
 detach, and a confirm through the agent is refused before a card. Both read their records for the person who asked, with the labels of
 each record, so a record that this person may not read is absent.
+
+For `production_request.advance`, an operator can accept and schedule individual
+requests directly in chat. The operator who reports completion confirms it at level 2.
+A press on the page applies the step directly. The chat permission does not grant access
+to purchases, request creation, setup or full plan approval. Shop approval rules and
+checks for private content still apply.
 
 For `order_queue.advance`, the action determines who decides. Staff with queue access
 can report Start and Ready directly in chat. These steps update the pickup board and

@@ -2,6 +2,7 @@ import {
   parseCommerceGraphQuery,
   parseProductionRequestFields,
 } from "@kiji-kinetics/commerce-client";
+import { PRODUCTION_REQUEST_STATUSES as STATUSES } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   boundedList,
@@ -19,13 +20,12 @@ import { openShopLists } from "./shop-lists";
 
 const LIST = "production_requests";
 const REQUESTS = 60;
-const STATUSES = ["requested", "accepted", "scheduled"] as const;
 
 export const productionRequestsRead = defineRead({
   id: "production_requests.read",
   title: { en: "Production requests", ja: "製造依頼" },
   description:
-    "Read the production requests of the shop: what the kitchen is asked to make, how much, by when, and how far each one is. status requested waits for the kitchen, accepted is taken by the kitchen, scheduled has its place in the day. The nearest neededBy comes first. requestId is what production_request_advance takes. quantity is in the unit of the item. production false means that an owner or admin has not turned production requests on. recipe_read gives the name of a recipeId.",
+    "Read the production requests of the shop: what the kitchen is asked to make, how much, by when, and how far each one is. status requested waits for the kitchen, accepted is taken by the kitchen, scheduled has its place in the day, completed is closed. The nearest neededBy comes first. requestId is what production_request_advance takes. quantity is in the unit of the item. production false means that an owner or admin has not turned production requests on. recipe_read gives the name of a recipeId.",
   words: {
     en: "production requests, what must the kitchen make, what is the kitchen asked to bake, open production, accepted requests, scheduled production, make more, production queue",
     ja: "製造依頼、キッチンへの依頼、何を作る必要がありますか、製造の予定、受付済みの依頼、製造キュー、追加で作る",

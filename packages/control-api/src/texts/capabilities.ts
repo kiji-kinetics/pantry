@@ -107,9 +107,13 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Receive, count and adjust stock": "在庫の入荷、数、調整を記録する",
   "Record a delivery, a count, or waste, damage and a correction of stock, as staff do on the Stock page. The person who asked confirms each change on a card. It moves no money. Only for a person who may do this on the page.":
     "スタッフが「在庫」のページで行うように、入荷、数えた数量、廃棄・破損・修正による在庫の変更を記録します。依頼した人が、変更ごとにカードで確認します。お金は動きません。このページでこの操作ができる人だけが使えます。",
+  "Accept, schedule and complete production requests":
+    "製造依頼の受付・予定の登録・完了を記録する",
+  "Update one production request at a time. Accept and Schedule run immediately. In chat, the person who asked confirms completion. This does not change stock or give purchasing access.":
+    "製造依頼を1件ずつ更新します。受付と予定の登録はすぐに反映されます。チャットで完了を記録する場合は、依頼した本人が確認します。在庫は変わらず、仕入れの権限も付与されません。",
   "Request production and record purchases": "製造を依頼し、発注を記録する",
-  "Ask the kitchen to make a product, accept or schedule such a request, accept the production plan, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. Turn production requests and purchasing on, and bring the purchase list up to date. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.":
-    "スタッフが「製造依頼」と「仕入れ」のページで行うように、商品の製造をキッチンに依頼し、その依頼を受け付けるか予定に入れ、製造計画を受け付け、仕入れ先に発注したことを記録します。製造依頼と仕入れを有効にし、発注リストを最新にします。依頼した人が、変更ごとにカードで確認します。仕入れ先に注文は送らず、お金も動きません。このページでこの操作ができる人だけが使えます。",
+  "Ask the kitchen to make a product, accept a production plan, and record an order with a supplier. Turn production requests and purchasing on, and update the purchase list. The person who asked confirms each change. This sends no order to a supplier and moves no money.":
+    "商品の製造をキッチンに依頼し、製造計画を受け付け、仕入れ先に発注したことを記録します。製造依頼と仕入れを有効にし、発注リストを更新します。変更ごとに依頼した本人が確認します。仕入れ先に注文は送らず、お金も動きません。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。",

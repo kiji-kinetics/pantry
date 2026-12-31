@@ -1,3 +1,5 @@
+import type { ProductionRequestStep } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
+
 export type ProductionRequestCreateInput = Readonly<{
   inventoryItemId: string;
   locationId: string | null;
@@ -8,7 +10,7 @@ export type ProductionRequestCreateInput = Readonly<{
 
 export type ProductionRequestAdvanceInput = Readonly<{
   requestId: string;
-  status: "accepted" | "scheduled";
+  status: ProductionRequestStep;
   expectedRevision: number | null;
 }>;
 

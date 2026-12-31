@@ -183,10 +183,11 @@ of that moment, and it sends the engine command.
    The engine writes no movement and keeps the reservations. The Portal shows the
    words of the refusal.
 4. **Request production** makes an entry in the engine list `production_requests`. Its
-   state is `requested`, `accepted` or `scheduled`. The engine requires an active
+   states are `requested`, `accepted`, `scheduled` and `completed`, in that order. The engine requires an active
    finished good, a position at an active location and an active `stocked` recipe. The
-   page **Production requests** (`/production-requests`, Kitchen) accepts and
-   schedules.
+   page **Production requests** (`/production-requests`, Kitchen) lets staff accept,
+   schedule and complete one request at a time. A completed request stays visible.
+   Completion closes it to further steps and batches. It records no batch or stock movement.
 5. A completed production batch can name an `accepted` or `scheduled` request at its
    revision, with the same item, recipe revision, location and unit. The engine checks
    that the total yield of the batches of the request is not more than the request. A
@@ -219,7 +220,8 @@ it holds the capability.
 | `commerce_merchant_report`                                | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                                 |
 | `stock_receive`                                           | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12)                              |
 | `stock_count`, `stock_adjust`                             | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                                                       |
-| `production_request_create`, `production_request_advance` | `commerce.stock_request.change` | Operation | A request to the kitchen for a finished good, and its step to accepted or to scheduled. The server finds the position, the recipe and each revision. `production_requests_read` gives the ids |
+| `production_request_create` | `commerce.stock_request.change` | Operation | Request a finished good. The server finds the position, recipe and revision. |
+| `production_request_advance` | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat. |
 | `purchase_request_update`                                 | `commerce.stock_request.change` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
@@ -265,7 +267,7 @@ The control routes are under `/v1/control/organisations/:id/`:
 | `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer   | The context of a receipt or a count, and the deliveries     |
 | `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator | Receive, count or adjust stock (FND-12)                     |
 | `GET commerce/inventory/production-requests`                         | Viewer   | The requests, 100 for each page                             |
-| `POST commerce/inventory/production-requests`                        | Operator | `create`, `accept`, `schedule`: no page calls them (wave 7) |
+| `POST commerce/inventory/production-requests`                        | Operator | `create`, `accept`, `schedule`, `complete` |
 | `POST operations/production.set_up`                                  | Admin    | Turn the production requests on (FND-12)                    |
 | `POST operations/production_recipe.link`                             | Operator | A recipe for a finished good that has none (FND-12)         |
 | `POST operations/production_plan.accept`                             | Operator | "Accept plan" of a location, with a result for each line    |
@@ -282,7 +284,8 @@ is not a system entity reads `commerce_events` as an unsupported source.
 | -------------------------------------------------------------------- | ------------------------------ | -------------------- | -------------------- | ------------------------------ |
 | Read the graph                                                       | Yes, to sensitivity `internal` | Yes, to `restricted` | Yes, to `restricted` | Read tools                     |
 | Read the inventory views (no sensitivity level)                      | Yes                            | Yes                  | Yes                  | Read tools                     |
-| Receive, count or adjust stock; create, accept or schedule a request | No                             | Yes                  | Yes                  | Proposal only                  |
+| Receive, count or adjust stock, or create a request | No | Yes | Yes | Proposal only |
+| Accept, schedule or complete one production request | No | Yes | Yes | The requester confirms completion                  |
 | Set up the production request list                                   | No                             | No                   | Yes                  | `production_set_up`, on a card |
 
 An insufficient role on an inventory route or operation gives 404.

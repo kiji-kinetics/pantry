@@ -8,6 +8,7 @@ const productionRequestFieldsSchema = OpenObject({
       Type.Literal("requested"),
       Type.Literal("accepted"),
       Type.Literal("scheduled"),
+      Type.Literal("completed"),
     ]),
   ),
   recipeId: Type.Readonly(Type.String()),

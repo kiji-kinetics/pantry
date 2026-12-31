@@ -2,7 +2,12 @@ import type {
   ProductionRequestAdvanceInput,
   ProductionRequestCreateInput,
 } from "@kiji-kinetics/kitchen-control-api";
-import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
+import { isProductionRequestStatus } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
+import {
+  isNormalizedText,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
@@ -40,26 +45,42 @@ export function readProductionSubmission(
   )
     throw new Error(productionText().notRestored);
   const { input } = raw;
-  const text = (value: unknown) => value === null || typeof value === "string";
+  if (scope.kind === "create") {
+    if (
+      !isNormalizedText(input.inventoryItemId) ||
+      (input.locationId !== null && typeof input.locationId !== "string") ||
+      typeof input.quantity !== "string" ||
+      typeof input.neededBy !== "string" ||
+      (input.recipeId !== null && typeof input.recipeId !== "string")
+    )
+      throw new Error(productionText().notRestored);
+    return {
+      idempotencyKey: raw.idempotencyKey,
+      input: {
+        inventoryItemId: input.inventoryItemId,
+        locationId: input.locationId,
+        quantity: input.quantity,
+        neededBy: input.neededBy,
+        recipeId: input.recipeId,
+      },
+    };
+  }
+  if (input.requestId !== scope.targetId)
+    throw new Error(productionText().mismatch);
   if (
-    scope.kind === "create"
-      ? !isNormalizedText(input.inventoryItemId) ||
-        !text(input.locationId) ||
-        typeof input.quantity !== "string" ||
-        typeof input.neededBy !== "string" ||
-        !text(input.recipeId)
-      : (input.status !== "accepted" && input.status !== "scheduled") ||
-        !(
-          input.expectedRevision === null ||
-          typeof input.expectedRevision === "number"
-        )
+    !isProductionRequestStatus(input.status) ||
+    input.status === "requested" ||
+    (input.expectedRevision !== null &&
+      !isPositiveInteger(input.expectedRevision))
   )
     throw new Error(productionText().notRestored);
-  if (scope.kind === "transition" && input.requestId !== scope.targetId)
-    throw new Error(productionText().mismatch);
   return {
     idempotencyKey: raw.idempotencyKey,
-    input: input as ProductionInput,
+    input: {
+      requestId: scope.targetId,
+      status: input.status,
+      expectedRevision: input.expectedRevision,
+    },
   };
 }
 

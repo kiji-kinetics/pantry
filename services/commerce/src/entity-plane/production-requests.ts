@@ -9,6 +9,7 @@ import {
   parseRecipeRevision,
   type ProductionRequestFields,
 } from "@kiji-kinetics/commerce-client";
+import { NEXT_PRODUCTION_STATUS } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import type { CommerceDatabase } from "../database.ts";
 import {
   readInventoryItem,
@@ -90,9 +91,8 @@ export function validateProductionRequestWrite(
     if (fields.status !== "requested") return invalidProductionField("status");
   } else {
     const validTransition =
-      (previous.status === "requested" &&
-        (fields.status === "requested" || fields.status === "accepted")) ||
-      (previous.status === "accepted" && fields.status === "scheduled");
+      (previous.status === "requested" && fields.status === "requested") ||
+      NEXT_PRODUCTION_STATUS[previous.status] === fields.status;
     if (!validTransition) return invalidProductionField("status");
     if (previous.status !== "requested" || fields.status !== "requested") {
       if (

@@ -27,8 +27,8 @@ const spreadCreation: InventoryProductionCreation = {
 };
 const invalidStatus: InventoryProductionTransition = {
   ...transition,
-  // @ts-expect-error Production lifecycle has no completed request state.
-  kind: "complete",
+  // @ts-expect-error A production request cannot be ordered from a supplier.
+  kind: "order",
 };
 
 void missingList;

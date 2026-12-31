@@ -4,10 +4,11 @@ import {
   parseHandBakeInput,
   type BakeHandRecordView,
   type BakeProposalView,
+  type InventoryProductionRequest,
 } from "@kiji-kinetics/kitchen-control-api";
 
-import { itemBy, STOCKED, type DemoItem } from "./catalogue";
-import { DAY, HOUR, MINUTE, startOfLocalDay } from "./clock";
+import { itemBy, LOCATIONS, STOCKED, type DemoItem } from "./catalogue";
+import { DAY, HOUR, MINUTE, iso, startOfLocalDay } from "./clock";
 import { amountOf, pickupCode, salesOfDay, type Sale } from "./generate/orders";
 import { localText } from "./language";
 
@@ -52,6 +53,7 @@ const GIFTS: readonly OrderGiftView[] = [
 
 export class DemoShop {
   readonly added: Sale[] = [];
+  readonly productionRequests = productionRequests();
   readonly open: OpenOrder[] = [];
   readonly gifts = new Map<string, OrderGiftView>();
   readonly unpaid: UnpaidCheckout[] = [];
@@ -395,4 +397,34 @@ function openProposal(
     endedAt: null,
     endReason: null,
   };
+}
+
+function productionRequests(): InventoryProductionRequest[] {
+  return (
+    [
+      ["hotcake_financier", 12, "requested"],
+      ["pie_steak_pepper", 24, "accepted"],
+      ["financier_maple", 96, "scheduled"],
+    ] as const
+  ).flatMap(([slug, pieces, status]) => {
+    const item = STOCKED.find((found) => found.slug === slug);
+    return item === undefined
+      ? []
+      : [
+          {
+            id: `production_request_${slug}`,
+            revision: 1,
+            itemId: item.inventoryItemId,
+            name: item.title,
+            locationId: LOCATIONS.shop.id,
+            locationName: LOCATIONS.shop.name,
+            recipeId: item.recipeId,
+            recipeRevision: 1,
+            quantity: { amount: pieces, scale: 0, unit: "each" },
+            neededBy: iso(Date.now() + DAY),
+            status,
+            batches: [],
+          },
+        ];
+  });
 }

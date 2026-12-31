@@ -1927,7 +1927,10 @@ who paused the plugin ships nothing either.
   their revision. A `patch_commerce_list_entry` replaces each value of an
   entry and checks it against the current revision of the list, so the
   patch also moves the entry to that revision.
-- Production demand: the production demand preset of the entity plane.
+- Production demand uses the production request list. Each request moves from
+  `requested` to `accepted`, then `scheduled` and finally `completed`. A completed
+  request keeps its history and accepts no more batches. Completion does not
+  change inventory. Schema 109 adds the completed option to existing lists.
 - Japan export shipping: section 14.
 
 Proof: `checkout-persistence.test.ts`, `purchasing-replenishment.test.ts`,

@@ -46,3 +46,34 @@ const purchaseRequestStatusSchema = Type.Union([
   Type.Literal("received"),
 ]);
 export type PurchaseRequestStatus = Static<typeof purchaseRequestStatusSchema>;
+
+export const PRODUCTION_REQUEST_STEPS = [
+  "accepted",
+  "scheduled",
+  "completed",
+] as const;
+export const PRODUCTION_REQUEST_STATUSES = [
+  "requested",
+  ...PRODUCTION_REQUEST_STEPS,
+] as const;
+export type ProductionRequestStatus =
+  (typeof PRODUCTION_REQUEST_STATUSES)[number];
+export type ProductionRequestStep = (typeof PRODUCTION_REQUEST_STEPS)[number];
+
+export const NEXT_PRODUCTION_STATUS = {
+  requested: "accepted",
+  accepted: "scheduled",
+  scheduled: "completed",
+  completed: null,
+} as const satisfies Record<
+  ProductionRequestStatus,
+  ProductionRequestStep | null
+>;
+
+export function isProductionRequestStatus(
+  value: unknown,
+): value is ProductionRequestStatus {
+  return (
+    typeof value === "string" && Object.hasOwn(NEXT_PRODUCTION_STATUS, value)
+  );
+}

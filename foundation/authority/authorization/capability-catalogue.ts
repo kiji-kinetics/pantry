@@ -50,6 +50,7 @@ export const CAPABILITY_KEYS = {
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
   commerceStockChange: "commerce.stock.change",
+  commerceProductionRequestAdvance: "commerce.production_request.advance",
   commerceStockRequestChange: "commerce.stock_request.change",
   commerceWorkflowCanvasMove: "commerce.workflow_canvas.move",
   commerceActionPropose: "commerce.action.propose",
@@ -520,10 +521,21 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
+  [CAPABILITY_KEYS.commerceProductionRequestAdvance]: {
+    label: capabilityText("Accept, schedule and complete production requests"),
+    description: capabilityText(
+      "Update one production request at a time. Accept and Schedule run immediately. In chat, the person who asked confirms completion. This does not change stock or give purchasing access.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
   [CAPABILITY_KEYS.commerceStockRequestChange]: {
     label: capabilityText("Request production and record purchases"),
     description: capabilityText(
-      "Ask the kitchen to make a product, accept or schedule such a request, accept the production plan, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. Turn production requests and purchasing on, and bring the purchase list up to date. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.",
+      "Ask the kitchen to make a product, accept a production plan, and record an order with a supplier. Turn production requests and purchasing on, and update the purchase list. The person who asked confirms each change. This sends no order to a supplier and moves no money.",
     ),
     category: "commerce",
     risk: "external_effect",

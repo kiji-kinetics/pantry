@@ -17,6 +17,7 @@ import {
   StatusChip,
   type StatusChipStatus,
 } from "@kiji-kinetics/ui/page-components";
+import { NEXT_PRODUCTION_STATUS } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -901,7 +902,10 @@ export class InventoryProductionRequestsPage extends React.Component<
       }
     }
   }
-  async advance(request: InventoryProductionRequest) {
+  async advance(
+    request: InventoryProductionRequest,
+    status: ProductionRequestAdvanceInput["status"],
+  ) {
     if (
       this.state.kind !== "ready" ||
       (this.state.work.kind !== "idle" && this.state.work.kind !== "retry")
@@ -926,7 +930,7 @@ export class InventoryProductionRequestsPage extends React.Component<
         idempotencyKey: `portal-${crypto.randomUUID()}`,
         input: {
           requestId: request.id,
-          status: request.status === "requested" ? "accepted" : "scheduled",
+          status,
           expectedRevision: request.revision,
         },
       };
@@ -1078,6 +1082,7 @@ export class InventoryProductionRequestsPage extends React.Component<
     quantity: QuantityText,
     request: InventoryProductionRequest,
   ): React.ReactNode {
+    const next = NEXT_PRODUCTION_STATUS[request.status];
     return (
       <li key={request.id} className="stock-production-request">
         <RequestPhoto itemId={request.itemId} name={request.name} />
@@ -1104,7 +1109,7 @@ export class InventoryProductionRequestsPage extends React.Component<
           >
             {text.stock}
           </Link>
-          {this.props.canOperate && request.status !== "scheduled" && (
+          {this.props.canOperate && next !== null && (
             <button
               type="button"
               className="connection-primary-action"
@@ -1113,11 +1118,9 @@ export class InventoryProductionRequestsPage extends React.Component<
                 (this.state.work.kind !== "idle" &&
                   this.state.work.kind !== "retry")
               }
-              onClick={this.advance.bind(this, request)}
+              onClick={this.advance.bind(this, request, next)}
             >
-              {request.status === "requested"
-                ? text.accept
-                : text.markScheduled}
+              {text.actions[next]}
             </button>
           )}
         </div>
@@ -1278,7 +1281,9 @@ function productionRequestStatus(
     case "accepted":
       return { kind: "info", label: text.status.accepted };
     case "scheduled":
-      return { kind: "success", label: text.status.scheduled };
+      return { kind: "info", label: text.status.scheduled };
+    case "completed":
+      return { kind: "success", label: text.status.completed };
     default:
       return assertNever(status, "Unknown production request status");
   }

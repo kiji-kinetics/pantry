@@ -169,10 +169,23 @@ function parseProductionAction(
   body: Readonly<Record<string, unknown>>,
 ): ProductionAction {
   if (body.kind === "create") return parseInventoryProductionCreation(body);
-  if (body.kind === "accept" || body.kind === "schedule")
+  if (
+    body.kind === "accept" ||
+    body.kind === "schedule" ||
+    body.kind === "complete"
+  )
     return parseInventoryProductionTransition(body);
   throw new Error("Production action invalid");
 }
+
+const TRANSITION_STATUS = {
+  accept: "accepted",
+  schedule: "scheduled",
+  complete: "completed",
+} as const satisfies Record<
+  InventoryProductionTransition["kind"],
+  InventoryProductionRequest["status"]
+>;
 
 function productionCommand(
   action: ProductionAction,
@@ -207,7 +220,7 @@ function productionCommand(
     entryRevision: action.requestRevision,
     attributeValues: productionRequestAttributes({
       ...shared.fields,
-      status: action.kind === "accept" ? "accepted" : "scheduled",
+      status: TRANSITION_STATUS[action.kind],
     }),
   });
 }

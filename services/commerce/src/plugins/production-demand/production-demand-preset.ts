@@ -14,6 +14,7 @@ const fields = [
         { id: "requested", label: "Requested" },
         { id: "accepted", label: "Accepted" },
         { id: "scheduled", label: "Scheduled" },
+        { id: "completed", label: "Completed" },
       ],
     },
   },

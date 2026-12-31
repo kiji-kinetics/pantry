@@ -5,9 +5,10 @@ import type {
   InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 
-import { isRead, ok, type DemoArea } from "./answers";
+import { isRead, ok, operationInput, refused, type DemoArea } from "./answers";
 import { LOCATIONS, STOCKED, supplyName } from "./catalogue";
-import { DAY, iso } from "./clock";
+import { localText } from "./language";
+import { NEXT_PRODUCTION_STATUS } from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import { quantity } from "./generate/stock";
 import { openDeliveries } from "./purchasing";
 import type { DemoShop } from "./shop";
@@ -27,36 +28,6 @@ function wire(text: string | null): Quantity {
     scale: 0,
     unit: UNITS[unit as keyof typeof UNITS] ?? "each",
   };
-}
-
-function productionRequests(): readonly InventoryProductionRequest[] {
-  return (
-    [
-      ["hotcake_financier", 12, "requested"],
-      ["pie_steak_pepper", 24, "accepted"],
-      ["financier_maple", 96, "scheduled"],
-    ] as const
-  ).flatMap(([slug, pieces, status]) => {
-    const item = STOCKED.find((found) => found.slug === slug);
-    return item === undefined
-      ? []
-      : [
-          {
-            id: `production_request_${slug}`,
-            revision: 1,
-            itemId: item.inventoryItemId,
-            name: item.title,
-            locationId: LOCATIONS.shop.id,
-            locationName: LOCATIONS.shop.name,
-            recipeId: item.recipeId,
-            recipeRevision: 1,
-            quantity: { amount: pieces, scale: 0, unit: "each" },
-            neededBy: iso(Date.now() + DAY),
-            status,
-            batches: [],
-          },
-        ];
-  });
 }
 
 function demand(
@@ -174,14 +145,49 @@ function productionContext(
     recipes: [recipe],
     linkableRecipes: [],
     demand: demand(
-      productionRequests().filter(
+      shop.productionRequests.filter(
         (request) => request.itemId === item.inventoryItemId,
       ),
     ),
   };
 }
 
+function matchesRequest(
+  id: unknown,
+  request: InventoryProductionRequest,
+): boolean {
+  return request.id === id;
+}
+
 export const stockDialogsArea: DemoArea = (request) => {
+  const update = operationInput(request, "production_request.advance");
+  const { productionRequests } = request.shop;
+  if (update !== null) {
+    const index = productionRequests.findIndex(
+      matchesRequest.bind(null, update.requestId),
+    );
+    const current = productionRequests[index];
+    if (current === undefined || current.revision !== update.expectedRevision)
+      return refused(
+        "request_changed",
+        localText("Refresh the request.", "依頼を再読み込みしてください。"),
+      );
+    const status = NEXT_PRODUCTION_STATUS[current.status];
+    if (status === null || status !== update.status)
+      return refused(
+        "production_request_step",
+        localText(
+          "Check the request status.",
+          "依頼の状態を確認してください。",
+        ),
+      );
+    productionRequests[index] = {
+      ...current,
+      status,
+      revision: current.revision + 1,
+    };
+    return ok({ outcome: { requestId: current.id, status, changed: true } });
+  }
   if (!isRead(request)) return null;
   const position = request.query.get("position");
   switch (request.path) {
@@ -204,8 +210,14 @@ export const stockDialogsArea: DemoArea = (request) => {
       return context === null ? null : ok({ context });
     }
     case "/commerce/inventory/production-requests": {
-      if (position === null)
-        return ok({ demand: demand(productionRequests()) });
+      if (position === null) {
+        const id = request.query.get("request");
+        const rows =
+          id === null
+            ? productionRequests
+            : productionRequests.filter(matchesRequest.bind(null, id));
+        return ok({ demand: demand(rows) });
+      }
       const context = productionContext(request.shop, position);
       return context === null ? null : ok({ context });
     }

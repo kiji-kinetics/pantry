@@ -1,4 +1,8 @@
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
+import {
+  isProductionRequestStatus,
+  type ProductionRequestStatus,
+} from "@kiji-kinetics/commerce-contracts/records/lifecycle-states";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { parseInventoryQuantity } from "./inventory-receipt.ts";
 
@@ -28,7 +32,7 @@ export type InventoryProductionCreation = Readonly<{
   requestedAt: string;
 }>;
 export type InventoryProductionTransition = Readonly<{
-  kind: "accept" | "schedule";
+  kind: "accept" | "schedule" | "complete";
   merchantRevision: number;
   listRevision: number;
   requestId: string;
@@ -46,7 +50,9 @@ export function parseInventoryProductionTransition(
 ): InventoryProductionTransition {
   if (
     !isRecord(value) ||
-    (value.kind !== "accept" && value.kind !== "schedule") ||
+    (value.kind !== "accept" &&
+      value.kind !== "schedule" &&
+      value.kind !== "complete") ||
     !isPositiveInteger(value.merchantRevision) ||
     !isPositiveInteger(value.listRevision) ||
     !isPositiveInteger(value.requestRevision) ||
@@ -128,7 +134,7 @@ export type InventoryProductionRequest = Readonly<{
   recipeRevision: number;
   quantity: Quantity;
   neededBy: string;
-  status: "requested" | "accepted" | "scheduled";
+  status: ProductionRequestStatus;
   batches: readonly { id: string; actualYield: Quantity }[];
 }>;
 export type InventoryProductionContext = Readonly<{
@@ -234,9 +240,7 @@ function parseRequest(value: unknown): InventoryProductionRequest {
     !isPositiveInteger(value.revision) ||
     !isPositiveInteger(value.recipeRevision) ||
     !Array.isArray(value.batches) ||
-    (value.status !== "requested" &&
-      value.status !== "accepted" &&
-      value.status !== "scheduled")
+    !isProductionRequestStatus(value.status)
   )
     throw new Error("Production request is invalid.");
   return {

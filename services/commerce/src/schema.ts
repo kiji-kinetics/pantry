@@ -13,7 +13,7 @@ import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 import { indexAllEventResources } from "./event-resources.ts";
 
-const SCHEMA_VERSION = 108;
+const SCHEMA_VERSION = 109;
 
 const REFUND_APPROVAL_ONLY_V93 = `
 UPDATE checkout_profile_revision
@@ -1730,7 +1730,8 @@ export function initializeCommerceSchema(
       if (from < 105) applySchemaV105(database, appliedAt);
       if (from < 106) applySchemaV106(database, appliedAt);
       if (from < 107) applySchemaV107(database, appliedAt);
-      applySchemaV108(database, appliedAt);
+      if (from < 108) applySchemaV108(database, appliedAt);
+      applySchemaV109(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -2674,4 +2675,37 @@ DROP TABLE plugin_state_v78;`);
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(79, appliedAt);
+}
+
+function applySchemaV109(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(`
+    UPDATE commerce_list AS list
+    SET definition_json = json_insert(
+      list.definition_json, field.fullkey || '.definition.kind.options[#]',
+      json('{"id":"completed","label":"Completed"}')
+    )
+    FROM commerce_list AS original,
+         json_each(original.definition_json, '$.entryAttributeDefinitions') AS field
+    WHERE list.list_id = 'production_requests'
+      AND list.merchant_id = original.merchant_id AND list.list_id = original.list_id
+      AND list.revision = original.revision
+      AND json_extract(field.value, '$.attributeId') = 'status'
+      AND NOT EXISTS (
+        SELECT 1 FROM json_each(field.value, '$.definition.kind.options')
+        WHERE json_extract(value, '$.id') = 'completed'
+      );
+    UPDATE commerce_list_entry_attribute_definition
+    SET definition_json = json_insert(
+      definition_json, '$.definition.kind.options[#]',
+      json('{"id":"completed","label":"Completed"}')
+    )
+    WHERE list_id = 'production_requests' AND attribute_id = 'status'
+      AND NOT EXISTS (
+        SELECT 1 FROM json_each(definition_json, '$.definition.kind.options')
+        WHERE json_extract(value, '$.id') = 'completed'
+      );
+  `);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(109, appliedAt);
 }
