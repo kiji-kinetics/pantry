@@ -14,8 +14,7 @@ const SHOP_PRODUCTS: readonly (readonly [string, string])[] = [
 ];
 
 export const SHOP_PHOTO_INDEX: ProductPhotoIndex = {
-  byProduct: new Map(),
-  byInventoryItem: new Map(),
+  byRecord: new Map(),
   byName: new Map(
     SHOP_PRODUCTS.map(([name, file]) => [name.toLowerCase(), shopPhoto(file)]),
   ),

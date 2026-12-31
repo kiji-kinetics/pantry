@@ -22,7 +22,12 @@ import {
   type ShopDayErrorCode,
 } from "../bakes/shop-day";
 import { RECORD_ID } from "./stock-parts";
-import { bakeWords as words, moneyText, piecesText } from "./texts";
+import {
+  bakeWords as words,
+  moneyText,
+  piecesText,
+  productFact,
+} from "./texts";
 
 const MINOR = Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 });
 
@@ -395,12 +400,7 @@ export const counterLeftoversDiscard = defineOperation({
     return {
       kind: "card",
       facts: [
-        {
-          label: { en: "Product", ja: "商品" },
-          before: null,
-          after: product.name,
-          written: true,
-        },
+        productFact(product.name),
         {
           label: { en: "Discard as waste", ja: "廃棄する数" },
           before: null,

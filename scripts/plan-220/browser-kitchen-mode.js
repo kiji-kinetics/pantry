@@ -8,11 +8,12 @@ async (page) => {
     after,
     ...more,
   });
-  const decision = (order, title, level, minutes, facts) => ({
+  const decision = (order, title, level, minutes, facts, subject) => ({
     kind: "operation",
     id: `dec_${String(order).padStart(32, "0")}`,
     operation: `journey.step_${order}`,
     title: words(title),
+    ...(subject === undefined ? {} : { subject }),
     facts,
     level,
     digest: `digest_${order}`,
@@ -32,6 +33,22 @@ async (page) => {
   const stop = decision(4, "Stop a discount", 3, 40, [
     fact("Code", "SPRING10"),
   ]);
+  const bakeLevel = (order, id, name) =>
+    decision(
+      order,
+      "Set a counter stock level",
+      2,
+      30,
+      [
+        fact("Product", name, { before: name, written: true }),
+        fact("Counter level", words("60 pieces"), {
+          before: words("48 pieces"),
+        }),
+      ],
+      { type: "bake_level", id },
+    );
+  const financier = bakeLevel(5, "item_brown_butter", "Brown butter financier");
+  const noPicture = bakeLevel(6, "item_matcha", "Matcha financier");
 
   let waiting = [];
   let valueChanged = false;
@@ -49,6 +66,11 @@ async (page) => {
       contentType: "application/json",
       body: JSON.stringify(body),
     });
+  await context.route(/financier_matcha/u, (route) =>
+    route.request().resourceType() === "image"
+      ? route.abort()
+      : route.continue(),
+  );
   await context.routeWebSocket(/\/decisions\/socket$/u, (socket) => {
     sockets.add(socket);
     socket.onClose(() => sockets.delete(socket));
@@ -179,6 +201,10 @@ async (page) => {
   );
   check(reads > readsBefore, "the signal makes the screen read its decisions");
   check((await notes()) > notesBefore, "a new decision sounds");
+  check(
+    (await wall.locator(".kitchen-mode-photo").count()) === 0,
+    "a decision that names no product shows no photo",
+  );
   await shot("2-decision");
 
   await button("Change it").click();
@@ -251,14 +277,34 @@ async (page) => {
     sent.at(-1) === "allow 3 digest_3_new",
     `the next answer names the new values (${sent.at(-1)})`,
   );
-  waiting = [board];
+  waiting = [financier];
   signal();
   await wall.locator(".kitchen-mode-answers button").click();
   await view("decision");
+  await wall.getByText(/^Wed|^Thu|^Fri|^Sat|^Sun|^Mon|^Tue/u).waitFor();
+  const photo = wall.locator(".kitchen-mode-photo");
+  const bakeText = (await wall.innerText()).replaceAll(/\s+/gu, " ");
+  check(
+    (await photo.getAttribute("alt")) === "Brown butter financier" &&
+      (await photo.evaluate((each) => each.decode().then(() => each.width))) >
+        300,
+    "a decision about a product shows the photo of the product",
+  );
+  check(
+    bakeText.includes("Product Brown butter financier") &&
+      !bakeText.includes("It is on your own screen."),
+    "a product name of the catalogue shows on the wall",
+  );
+  check(
+    /On the counter 50 of 48 Last sold out \w{3} 11:40/u.test(bakeText),
+    `the screen adds the live counter and the last sell-out (${bakeText})`,
+  );
+  await shot("7-bake-decision");
 
   await page.setViewportSize({ width: 320, height: 690 });
   const fit = await wall.evaluate((node) => ({
     wide: node.scrollWidth > node.clientWidth,
+    tall: node.scrollHeight > node.clientHeight,
     columns: new Set(
       [...node.querySelectorAll(".kitchen-mode-answers button")].map(
         (each) => each.getBoundingClientRect().left,
@@ -266,11 +312,27 @@ async (page) => {
     ).size,
   }));
   check(
-    !fit.wide && fit.columns === 1,
-    "at 320 px the answers are one column, and nothing is cut",
+    !fit.wide && !fit.tall && fit.columns === 1,
+    "at 320 px the photo, the facts and one column of answers fit",
   );
   await shot("6-phone");
   await page.setViewportSize({ width: 1194, height: 834 });
+  waiting = [noPicture, financier];
+  await button("Change it").click();
+  await view("outcome");
+  check(
+    sent.at(-1) === "allow 5 digest_5" && (await photo.count()) === 1,
+    `the live facts are not a part of the answer, and the outcome keeps the photo (${sent.at(-1)})`,
+  );
+  await shot("8-bake-outcome");
+  await button("Next decision").click();
+  await view("decision");
+  await wall.getByText("Matcha financier").waitFor();
+  await page.waitForTimeout(500);
+  check(
+    (await photo.count()) === 0,
+    "a photo that does not load leaves no broken picture",
+  );
 
   await button("Exit").click();
   await page.locator(".operation-card").waitFor();

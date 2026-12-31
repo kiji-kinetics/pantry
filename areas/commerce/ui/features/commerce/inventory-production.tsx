@@ -1,4 +1,4 @@
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { photoOfRecord, usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { Button, EmptyState, ProductThumb } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
@@ -1467,7 +1467,7 @@ function invalidRequestNotice(request: {
 function RequestPhoto(
   props: Readonly<{ itemId: string; name: string }>,
 ): React.ReactNode {
-  const photo = usePagePhotos().byInventoryItem.get(props.itemId);
+  const photo = photoOfRecord(usePagePhotos(), props.itemId);
   return photo === undefined ? null : (
     <ProductThumb title={props.name} imageUrl={photo} size="row" />
   );

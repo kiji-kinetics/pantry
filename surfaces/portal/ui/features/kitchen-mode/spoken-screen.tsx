@@ -39,16 +39,18 @@ export function SpokenScreen(
       <Header status={text.youSaid} close={props.close} />
       <p className="kitchen-mode-question">{text.quoted(turn.words)}</p>
       <section className="kitchen-mode-decision" aria-labelledby={titleId}>
-        <p className="kitchen-mode-pill" data-tone="agent">
-          {turn.said === "" ? text.works : text.answersYou}
-        </p>
-        <h1
-          id={titleId}
-          aria-live="polite"
-          data-long={turn.said.length > LONG_ANSWER ? "" : undefined}
-        >
-          {turn.said === "" ? text.oneMoment : turn.said}
-        </h1>
+        <div className="kitchen-mode-words">
+          <p className="kitchen-mode-pill" data-tone="agent">
+            {turn.said === "" ? text.works : text.answersYou}
+          </p>
+          <h1
+            id={titleId}
+            aria-live="polite"
+            data-long={turn.said.length > LONG_ANSWER ? "" : undefined}
+          >
+            {turn.said === "" ? text.oneMoment : turn.said}
+          </h1>
+        </div>
       </section>
     </>
   );

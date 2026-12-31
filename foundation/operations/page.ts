@@ -296,16 +296,16 @@ export async function chatOperations(
     const operation = registry.find(decision.operation);
     if (operation === null) return [];
     const { role } = reader.membership;
+    const readsFacts =
+      operation.destination === null
+        ? roleReaches(role, operation.authority.readRole)
+        : mayDecide(decision, reader.membership);
+    const { subject, facts, ...card } = pendingOperation(operation, decision);
     return [
       {
-        ...pendingOperation(operation, decision),
-        facts: (
-          operation.destination === null
-            ? roleReaches(role, operation.authority.readRole)
-            : mayDecide(decision, reader.membership)
-        )
-          ? decision.facts
-          : [],
+        ...card,
+        ...(readsFacts && subject !== undefined ? { subject } : {}),
+        facts: readsFacts ? facts : [],
         state: decision.state,
         mayDecide:
           mayDecide(decision, reader.membership) &&
@@ -331,14 +331,16 @@ function refusalWords(
 }
 
 function pendingOperation<Bindings>(
-  { title }: Operation<Bindings>,
+  { title, subject }: Operation<Bindings>,
   decision: OperationDecision,
 ): PendingOperation {
+  const { type, id } = subject(decision.input, null);
   return {
     kind: "operation",
     id: decision.decisionId,
     operation: decision.operation,
     title,
+    ...(id === null ? {} : { subject: { type, id } }),
     facts: decision.facts,
     level: decision.level,
     digest: decision.digest,

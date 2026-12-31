@@ -44,6 +44,7 @@ import {
   TerminalOperationsPanel,
   TodayAiBalance,
   TodayBakeBoard,
+  TodayBakeFacts,
   TodayBakes,
   TodayBusyHours,
   TodayCounter,
@@ -911,6 +912,14 @@ function todayBlocks(page: PageContext): TodayBlocks {
     counter: (
       <React.Suspense fallback={null}>
         <TodayCounter bakesHref={pageHref("bakes")} />
+      </React.Suspense>
+    ),
+    bakeFacts: (inventoryItemId) => (
+      <React.Suspense fallback={null}>
+        <TodayBakeFacts
+          organisationId={organisationId}
+          inventoryItemId={inventoryItemId}
+        />
       </React.Suspense>
     ),
     stock: (

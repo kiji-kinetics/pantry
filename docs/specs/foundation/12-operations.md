@@ -638,8 +638,13 @@ decide call (FND-06).
 
 - **Each fact** is a value `before` and `after`, or one value. A fact that holds text that
   a person wrote is marked `written`.
+- **The subject** goes with the card: the type and the id of the record that the step
+  changes, when the input names it. A page reads the photo and the live figures of the
+  record with it. A person who may not read the facts gets no subject.
 - **The digest** covers the operation, the input and the facts. An answer names the
-  digest that the person saw.
+  digest that the person saw. A figure that moves on its own, such as the pieces on the
+  counter, is not a fact of a card: each move would refuse the answer. The page reads it
+  beside the card.
 - **Life.** 1 hour when the person who asked decides, and 24 hours when each person with
   the role decides. Nobody writes the expiry: the time in the row says it.
 - **One card.** The same step from the same chat for the same person gets the card that

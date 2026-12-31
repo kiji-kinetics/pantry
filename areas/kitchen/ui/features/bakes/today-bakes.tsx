@@ -1,4 +1,5 @@
 import {
+  photoOfRecord,
   usePagePhotos,
   type ProductPhotoIndex,
 } from "@kiji-kinetics/ui/product-photos";
@@ -171,7 +172,7 @@ type TodayBoard = Readonly<{
 
 const TodayBoardContext = React.createContext<TodayBoard | null>(null);
 
-function useTodayBoard(): TodayBoard {
+export function useTodayBoard(): TodayBoard {
   const board = React.useContext(TodayBoardContext);
   if (board === null)
     throw new Error("A Today bake block needs TodayBakeBoard above it.");
@@ -304,7 +305,7 @@ export function TodayCounterTile(
     .map((level) => ({
       id: level.inventoryItemId,
       title: level.productName,
-      imageUrl: photos.byInventoryItem.get(level.inventoryItemId),
+      imageUrl: photoOfRecord(photos, level.inventoryItemId),
       tone: counterState(level, active.get(level.inventoryItemId), text.state)
         .mark,
     }))
@@ -422,7 +423,7 @@ export function TodayCounter(
             >
               <ProductThumb
                 title={level.productName}
-                imageUrl={photos.byInventoryItem.get(level.inventoryItemId)}
+                imageUrl={photoOfRecord(photos, level.inventoryItemId)}
                 size="row"
               />
             </Ring>
@@ -482,7 +483,7 @@ function bakeRows(
       picture: (
         <ProductThumb
           title={level.productName}
-          imageUrl={photos.byInventoryItem.get(level.inventoryItemId)}
+          imageUrl={photoOfRecord(photos, level.inventoryItemId)}
         />
       ),
     };

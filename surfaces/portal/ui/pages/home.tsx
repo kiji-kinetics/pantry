@@ -188,6 +188,7 @@ export type TodayBlocks = Readonly<{
   aiBalance: React.ReactNode;
   sales: React.ReactNode;
   counter: React.ReactNode;
+  bakeFacts: (inventoryItemId: string) => React.ReactNode;
   stock: React.ReactNode;
   money: React.ReactNode;
   mix: React.ReactNode;
@@ -439,6 +440,7 @@ function HomeReady(props: {
               </>
             ),
             counter: blocks.counter,
+            bakeFacts: blocks.bakeFacts,
           }}
           elsewhere={workElsewhere(props.waitingKinds)}
           close={kitchen.close}

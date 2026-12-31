@@ -11,7 +11,7 @@ import {
   useLatestRead,
   useMutation,
 } from "@kiji-kinetics/ui/index";
-import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
+import { photoOfRecord, usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
@@ -455,7 +455,7 @@ function PlanRowItem(
   }>,
 ): React.ReactNode {
   const { row, text, writes } = props;
-  const photo = usePagePhotos().byInventoryItem.get(row.inventoryItemId);
+  const photo = photoOfRecord(usePagePhotos(), row.inventoryItemId);
   const note = changeNote(row, props.plan, text);
   return (
     <li className="bakes-plan-row">

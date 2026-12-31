@@ -396,6 +396,7 @@ async function sharedChatJourney(): Promise<void> {
   expect(await cards(owner)).toMatchObject([
     {
       operation: "mail_reply.send",
+      subject: { type: expect.any(String), id: expect.any(String) },
       mayDecide: true,
       facts: [{}, {}, {}, { after: REPLY }],
     },
@@ -404,6 +405,7 @@ async function sharedChatJourney(): Promise<void> {
   expect(seen).toMatchObject([
     { operation: "mail_reply.send", mayDecide: false, facts: [] },
   ]);
+  expect(JSON.stringify(seen)).not.toContain('"subject"');
   expect(JSON.stringify(seen)).not.toContain(SUBJECT);
   expect(JSON.stringify(seen)).not.toContain("supplier@example.test");
   expect(JSON.stringify(seen)).not.toContain("Friday");

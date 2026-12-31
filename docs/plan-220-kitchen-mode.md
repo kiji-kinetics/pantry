@@ -1,10 +1,9 @@
 # Plan 220 — Kitchen mode: one decision at a time on a wall screen
 
 Status: proposed, 30 December 2026. The owner saw the mocks and the prototype the same day
-and asked for this plan. Phases 1, 2 and 3 are built (31 December 2026) and on `dev`.
-None of them is released. Where the
-build changed the design, the text says "Built:". Phases 4 to 6 are not built. The facts
-are from `dev` `bef0a4cc2`.
+and asked for this plan. Phases 1 to 4 are built (31 December 2026). Phases 1, 2 and 3 are
+on `dev`. None of them is released. Where the build changed the design, the text says
+"Built:". Phases 5 and 6 are not built. The facts are from `dev` `bef0a4cc2`.
 
 Owner: the Portal surface (`surfaces/portal`) owns the screen. The foundation
 (`foundation/operations`, `foundation/ui`) owns the decision, its signal and the shared
@@ -100,7 +99,8 @@ The mock shows each rule. The frame is 1194 × 834.
    phone too.
 4. **A decision takes the screen** with one sound. The headline is the title of the
    decision. The facts are lines under it. The photo is that of its record, when the
-   record has one.
+   record has one. Built: the photo is at the left of the words. On a phone it is small,
+   at the right of the title. The outcome keeps it.
 5. **Three buttons.** The first names the change. The second is **Don't change it**. The
    third is **Later**. Each is 124 px high. With voice on, the phrase stands under them.
    Built: the first button is **Change it**, because the title of the decision is the
@@ -111,7 +111,8 @@ The mock shows each rule. The frame is 1194 × 834.
 7. **After an allow**, the screen says the outcome in one sentence, with who approved it
    and when. **Undo** shows only when the operation has an undo. The next decision
    follows after a tap or after 8 seconds. Built: no **Undo**. The answer of an allow
-   names no undo for a page, only for an agent. It needs that field first (phase 4).
+   names no undo for a page, only for an agent. It needs that field first, and no phase
+   has it yet.
 8. **After a refusal or Later**, the next decision shows at once.
 9. **Later is local.** The screen keeps the decision aside in its own memory. The quiet
    screen says "1 decision waits for later" with **Show it**. A decision that ends is
@@ -121,7 +122,8 @@ The mock shows each rule. The frame is 1194 × 834.
 11. **A level 3 or 4 decision** shows its title and the sentence "Answer this on your own
     device", with no button. A shared screen decides level 2 at most.
 12. **Facts that a person wrote** (`written`) do not show on a wall screen. The card says
-    "It is on your own screen". Each person in the kitchen can read the wall.
+    "It is on your own screen". Each person in the kitchen can read the wall. Built: a
+    name that is a product of the shop shows, because the counter card shows it already.
 13. **An old number says that it is old**, as on Today (`oldSince`).
 14. **A phone works too.** At 320 px the same view is one column, for a phone in a pocket.
 
@@ -171,6 +173,18 @@ This plan does not add free text from an agent to a decision. The operation give
 facts ("On the counter: 6", "Sells out at about: 11:40"), and the screen shows them large.
 Typed facts pass the information flow rules that exist, and a spoken read-back can use
 them.
+
+Built: the live facts do not come from the operation. The digest covers the facts of the
+card, and Pantry reads the card again at an allow. With "On the counter: 6" on the card,
+each sale would refuse the tap of the baker with "A value changed". So the screen adds two
+lines of its own under the facts, when the product has a counter level:
+
+- **On the counter**, "6 of 48", from the board that Today reads already. It is live, and
+  it says when it is old.
+- **Last sold out**, "Tue 11:40", from the sell-outs of the last 7 days.
+
+They are not a part of the answer. The proposals of the robot on Bakes are not operations,
+so they stay on Today and on Bakes.
 
 ### Voice on the screen
 
@@ -222,15 +236,16 @@ Plan 200. Each size is a first estimate, not a measurement.
 | 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built             |
 | 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built             |
 | 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 1,448 | Built             |
-| 4     | The subject and the picture: the contract field, the photo, the facts of a bake proposal          | 500   | Phase 1           |
+| 4     | The subject and the picture: the contract field, the photo, the live facts of a bake decision     | 743   | Built             |
 | 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 900   | An owner decision |
 | 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1           |
 
 The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estimate was
 2,100. The size of phase 3 is measured too: 1,448 lines, about twice its estimate. The chat turn with
-no chat page (300 lines) and the states of the bar were not in the estimate. The rest is
-about 1,600 lines. Phases 4 and 6 are one session each and do not depend on each other.
-Phase 5 is two sessions.
+no chat page (300 lines) and the states of the bar were not in the estimate. The size of
+phase 4 is measured: 743 lines, where the estimate was 500. About 120 of them are the
+example data of the preview. The rest of the plan is about 1,100 lines. Phase 6 is one
+session. Phase 5 is two sessions.
 
 The spec changes go with each phase: PRT-01 (Today, kitchen mode), FND-12 (the signal,
 the subject), VOX-01 (the hold button, the answer in place).
@@ -260,6 +275,9 @@ the subject), VOX-01 (the hold button, the answer in place).
   timed read of its own. While an answer runs, the screen reads the state of that chat
   every 5 seconds, as the chat page does. A spoken question costs what the same question
   costs in the chat.
+- **The photo adds no read.** The page has the photos already. A decision about a product
+  with a counter level reads the sell-outs of 7 days one time when it shows. Nothing reads
+  them on a timer.
 - **The total for one wall screen** is about USD 0.2 in a month, and less when the screen
   is off at night.
 
@@ -294,8 +312,12 @@ preview, and the browser answers the decisions and the socket.
 5. A level 3 decision has no button but **Later**. A fact that a person wrote shows no
    value. An allow that Pantry refuses shows the reason, the decision stays, and the next
    answer names the new values.
-6. At 320 px the answers are one column, and nothing is cut.
-7. **Exit** goes back to Today, where the decision is a card.
+6. A decision about a product shows its photo, its name, the live counter and the last
+   sell-out. The allow sends the digest of the card alone, and the outcome keeps the
+   photo. A decision with no product shows no photo, and neither does a photo that does
+   not load.
+7. At 320 px the photo, the facts and one column of answers fit with no scroll.
+8. **Exit** goes back to Today, where the decision is a card.
 
 **The voice**, the same command (`kitchen-voice-results.json`). The listening worker, its
 models and the tones are the real ones, and a macOS voice speaks into the microphone
@@ -314,7 +336,11 @@ stream. The transcript, the phrase and the answer of the chat are example data.
 
 The server side of the phrase and the transcript is in `voice-control.test.ts`.
 
-Not proved yet: the button on a real tablet with a finger, a real voice with a mixer on,
+**The subject**, `bake-level.test.ts`: the card names the bake level. The shop sells down
+to 6 pieces while the card waits, and the allow still runs. In
+`mail-reply-operation.test.ts`, a person who may not read the facts gets no subject.
+
+Not proved yet: a photo of a real shop on a real tablet, the button on a real tablet with a finger, a real voice with a mixer on,
 the wake phrase on this screen, a member with the role of a viewer on the wall, the screen
 in Japanese, and the boundary of phase 5. The first real check is one shift in a kitchen: count the
 touches and the walks.

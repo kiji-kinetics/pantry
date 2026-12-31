@@ -28,7 +28,13 @@ import {
 } from "../bakes/plan-commands";
 import { readBakeStockLevel } from "../bakes/records";
 import { RECORD_ID } from "./stock-parts";
-import { bakeWords as words, piecesText, weekdayWords } from "./texts";
+import {
+  bakeWords as words,
+  dayLevelFacts,
+  piecesText,
+  productFact,
+  weekdayWords,
+} from "./texts";
 
 const DATE = "^\\d{4}-\\d{2}-\\d{2}$";
 
@@ -77,15 +83,6 @@ async function productName(
   return level?.productName ?? null;
 }
 
-function productFact(name: string): OperationFact {
-  return {
-    label: { en: "Product", ja: "商品" },
-    before: null,
-    after: name,
-    written: true,
-  };
-}
-
 async function acceptCard(
   context: OperationCardContext<Env>,
   input: BakePlanAcceptInput,
@@ -98,26 +95,11 @@ async function acceptCard(
   ]);
   if (name === null || (input.lower !== null && lowerName === null))
     return refused("bake_level_missing");
-  const weekday = weekdayWords(input.weekday);
-  const pieces = (count: number) => piecesText(count);
   return {
     kind: "card",
     facts: [
       productFact(name),
-      {
-        label: {
-          en: `${weekday.en} level from ${input.firstDate}`,
-          ja: `${weekday.ja}の目安（${input.firstDate}から）`,
-        },
-        before: pieces(input.fromPieces),
-        after: pieces(input.toPieces),
-      },
-      {
-        label: { en: "Reason", ja: "理由" },
-        before: null,
-        after: input.reasonText,
-        written: true,
-      },
+      ...dayLevelFacts(input, input.fromPieces, input.toPieces),
       ...(input.lower === null || lowerName === null
         ? []
         : [
@@ -126,9 +108,17 @@ async function acceptCard(
                 en: "Gives oven time on that day",
                 ja: "その日にオーブンの時間を譲る商品",
               },
-              before: `${lowerName} · ${pieces(input.lower.fromPieces).en}`,
-              after: `${lowerName} · ${pieces(input.lower.toPieces).en}`,
+              before: null,
+              after: lowerName,
               written: true as const,
+            },
+            {
+              label: {
+                en: "Level of the product that gives oven time",
+                ja: "オーブンの時間を譲る商品の目安",
+              },
+              before: piecesText(input.lower.fromPieces),
+              after: piecesText(input.lower.toPieces),
             },
           ]),
     ],

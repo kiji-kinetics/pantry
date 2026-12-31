@@ -10,6 +10,12 @@ import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { formatClockTime, formatSince } from "@kiji-kinetics/ui/formatting";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import {
+  namesProduct,
+  usePagePhotos,
+  type ProductPhotoIndex,
+  type ShopProduct,
+} from "@kiji-kinetics/ui/product-photos";
 import { useWallScreen } from "@kiji-kinetics/ui/wall-screen";
 import "@kiji-kinetics/ui/wall-screen.css";
 import { Check } from "lucide-react";
@@ -30,6 +36,7 @@ import {
   KITCHEN_MODE_MESSAGES,
   type KitchenModeMessages,
 } from "./kitchen-mode-messages";
+import { ProductPhoto } from "./product-photo";
 import { SpokenScreen } from "./spoken-screen";
 import { useKitchenVoice } from "./use-kitchen-voice";
 import { VoiceBar } from "./voice-bar";
@@ -45,10 +52,12 @@ const OUTCOME_MS = 8_000;
 export type KitchenModeBlocks = Readonly<{
   tiles: React.ReactNode;
   counter: React.ReactNode;
+  bakeFacts: (inventoryItemId: string) => React.ReactNode;
 }>;
 
 type Outcome = Readonly<{
   title: OperationWords;
+  product: ShopProduct | null;
   said: OperationWords | null;
   at: number;
 }>;
@@ -78,6 +87,7 @@ export function KitchenMode(
     text: string;
   }> | null>(null);
 
+  const photos = usePagePhotos();
   const voice = useKitchenVoice(organisationId);
   const [voiceDialog, setVoiceDialog] = React.useState<
     "unused" | "open" | "closed"
@@ -143,7 +153,12 @@ export function KitchenMode(
       end.failure === null ? null : { id: card.id, text: end.failure },
     );
     if (end.decision === "allow" && end.failure === null)
-      setOutcome({ title: card.title, said: end.said, at: Date.now() });
+      setOutcome({
+        title: card.title,
+        product: productOf(card, photos),
+        said: end.said,
+        at: Date.now(),
+      });
     await reload();
   };
   const state =
@@ -177,6 +192,8 @@ export function KitchenMode(
               key={`${current.id}:${current.digest}`}
               organisationId={organisationId}
               card={current}
+              photos={photos}
+              bakeFacts={props.blocks.bakeFacts}
               phrase={phrase}
               status={waitingWords(queue, text)}
               problem={problem?.id === current.id ? problem.text : null}
@@ -242,6 +259,15 @@ export function KitchenMode(
   );
 }
 
+function productOf(
+  { subject }: PendingOperation,
+  photos: ProductPhotoIndex,
+): ShopProduct | null {
+  return subject === undefined
+    ? null
+    : (photos.byRecord.get(subject.id) ?? null);
+}
+
 function waitingWords(
   queue: ReturnType<typeof decisionQueue>,
   text: KitchenModeMessages,
@@ -305,6 +331,8 @@ function DecisionScreen(
   props: Readonly<{
     organisationId: string;
     card: PendingOperation;
+    photos: ProductPhotoIndex;
+    bakeFacts: KitchenModeBlocks["bakeFacts"];
     phrase: HTMLElement | null;
     status: string;
     problem: string | null;
@@ -316,7 +344,9 @@ function DecisionScreen(
     later: (id: string) => void;
   }>,
 ): React.ReactNode {
-  const { card } = props;
+  const { card, photos } = props;
+  const product = productOf(card, photos);
+  const stockItem = product?.inventoryItemId ?? card.subject?.id ?? null;
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   const language = useLanguage();
   const titleId = React.useId();
@@ -332,21 +362,27 @@ function DecisionScreen(
     <>
       <Header status={props.status} close={props.close} />
       <section className="kitchen-mode-decision" aria-labelledby={titleId}>
-        <p className="kitchen-mode-pill" data-tone="agent">
-          {text.asks}
-        </p>
-        <h1 id={titleId}>{card.title[language]}</h1>
-        <dl className="kitchen-mode-facts">
-          {card.facts.map((fact) => (
-            <FactLine key={fact.label.en} fact={fact} />
-          ))}
-        </dl>
-        {answers ? null : <p className="kitchen-mode-note">{text.ownDevice}</p>}
-        {failure === null ? null : (
-          <p className="kitchen-mode-problem" role="alert">
-            {failure}
+        <ProductPhoto product={product} />
+        <div className="kitchen-mode-words">
+          <p className="kitchen-mode-pill" data-tone="agent">
+            {text.asks}
           </p>
-        )}
+          <h1 id={titleId}>{card.title[language]}</h1>
+          <dl className="kitchen-mode-facts">
+            {card.facts.map((fact) => (
+              <FactLine key={fact.label.en} fact={fact} photos={photos} />
+            ))}
+            {stockItem === null ? null : props.bakeFacts(stockItem)}
+          </dl>
+          {answers ? null : (
+            <p className="kitchen-mode-note">{text.ownDevice}</p>
+          )}
+          {failure === null ? null : (
+            <p className="kitchen-mode-problem" role="alert">
+              {failure}
+            </p>
+          )}
+        </div>
       </section>
       <div
         className="kitchen-mode-answers"
@@ -392,8 +428,22 @@ function DecisionScreen(
   );
 }
 
+function mayShow(
+  { written, before, after }: PendingOperationFact,
+  photos: ProductPhotoIndex,
+): boolean {
+  return (
+    written !== true ||
+    [before, after].every(
+      (value) =>
+        value === null ||
+        (typeof value === "string" && namesProduct(photos, value)),
+    )
+  );
+}
+
 function FactLine(
-  props: Readonly<{ fact: PendingOperationFact }>,
+  props: Readonly<{ fact: PendingOperationFact; photos: ProductPhotoIndex }>,
 ): React.ReactNode {
   const text = useMessages(KITCHEN_MODE_MESSAGES);
   const language = useLanguage();
@@ -402,13 +452,13 @@ function FactLine(
   return (
     <div>
       <dt>{fact.label[language]}</dt>
-      {fact.written === true ? (
-        <dd data-hidden="true">{text.onOwnScreen}</dd>
-      ) : (
+      {mayShow(fact, props.photos) ? (
         <dd>
           {from === null ? null : <del>{from}</del>}
           {to}
         </dd>
+      ) : (
+        <dd data-hidden="true">{text.onOwnScreen}</dd>
       )}
     </div>
   );
@@ -436,17 +486,20 @@ function OutcomeScreen(
     <>
       <Header status={props.status} close={props.close} />
       <section className="kitchen-mode-decision" aria-labelledby={titleId}>
-        <p className="kitchen-mode-pill" data-tone="ok">
-          <Check size={22} strokeWidth={2.4} aria-hidden="true" />
-          {text.done}
-        </p>
-        <div className="kitchen-mode-outcome" role="status">
-          <h1 id={titleId}>
-            {outcome.said?.[language] ?? outcome.title[language]}
-          </h1>
-          <p className="kitchen-mode-note">
-            {text.approvedBy(props.memberName, formatClockTime(outcome.at))}
+        <ProductPhoto product={outcome.product} />
+        <div className="kitchen-mode-words">
+          <p className="kitchen-mode-pill" data-tone="ok">
+            <Check size={22} strokeWidth={2.4} aria-hidden="true" />
+            {text.done}
           </p>
+          <div className="kitchen-mode-outcome" role="status">
+            <h1 id={titleId}>
+              {outcome.said?.[language] ?? outcome.title[language]}
+            </h1>
+            <p className="kitchen-mode-note">
+              {text.approvedBy(props.memberName, formatClockTime(outcome.at))}
+            </p>
+          </div>
         </div>
       </section>
       <div className="kitchen-mode-answers">

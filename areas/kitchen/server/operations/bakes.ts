@@ -23,7 +23,12 @@ import {
   type BakeLevelRefusal,
 } from "../bakes/levels";
 import type { BakeStockLevel } from "../bakes/records";
-import { bakeWords as words, piecesText, weekdayWords } from "./texts";
+import {
+  bakeWords as words,
+  dayLevelFacts,
+  piecesText,
+  productFact,
+} from "./texts";
 
 type LevelRefusal = BakeLevelRefusal["code"] | "bake_level_invalid";
 
@@ -213,23 +218,10 @@ function levelFacts({
 }: BakeLevelPlan): readonly OperationFact[] {
   if (change.kind === "day") {
     const { day, nowPieces, toPieces } = change;
-    const weekday = weekdayWords(day.weekday);
+    const name = current?.productName ?? null;
     return [
-      productFact(current?.productName ?? null, current?.productName ?? null),
-      {
-        label: {
-          en: `${weekday.en} level from ${day.firstDate}`,
-          ja: `${weekday.ja}の目安（${day.firstDate}から）`,
-        },
-        before: piecesText(nowPieces),
-        after: piecesText(toPieces),
-      },
-      {
-        label: { en: "Reason", ja: "理由" },
-        before: null,
-        after: day.reasonText,
-        written: true,
-      },
+      productFact(name, name),
+      ...dayLevelFacts(day, nowPieces, toPieces),
     ];
   }
   const { write } = change;
@@ -250,7 +242,7 @@ function levelFacts({
           },
         ];
   return [
-    productFact(current?.productName ?? null, write.productName),
+    productFact(write.productName, current?.productName ?? null),
     {
       label: { en: "Counter level", ja: "店頭の目安" },
       before: current === null ? null : piecesText(current.baseLevelPieces),
@@ -280,13 +272,6 @@ function levelFacts({
       write.limitPieces === null ? null : piecesText(write.limitPieces),
     ),
   ];
-}
-
-function productFact(
-  before: string | null,
-  after: string | null,
-): OperationFact {
-  return { label: { en: "Product", ja: "商品" }, before, after, written: true };
 }
 
 function bakerText({

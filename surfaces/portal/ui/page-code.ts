@@ -22,6 +22,7 @@ export const TodayBakes = React.lazy(async () => ({
 export const TodayCounter = React.lazy(async () => ({
   default: (await loadTodayBakes()).TodayCounter,
 }));
+export const TodayBakeFacts = React.lazy(loadTodayBakeFacts);
 export const TodayInventory = React.lazy(async () => ({
   default: (await loadTodayStock()).TodayInventory,
 }));
@@ -194,6 +195,12 @@ async function loadHomePage() {
 
 function loadTodayBakes() {
   return import("@kiji-kinetics/area-kitchen/ui/features/bakes/today-bakes");
+}
+
+async function loadTodayBakeFacts() {
+  const module =
+    await import("@kiji-kinetics/area-kitchen/ui/features/bakes/today-bake-facts");
+  return { default: module.TodayBakeFacts };
 }
 
 function loadTodayStock() {

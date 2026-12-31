@@ -78,11 +78,14 @@ export function factsForAgent(
 
 export const HIGHEST_SPOKEN_LEVEL = 2;
 
+type PendingOperationSubject = Readonly<{ type: string; id: string }>;
+
 export type PendingOperation = Readonly<{
   kind: "operation";
   id: string;
   operation: string;
   title: OperationWords;
+  subject?: PendingOperationSubject;
   facts: readonly PendingOperationFact[];
   level: 1 | 2 | 3 | 4;
   digest: string;

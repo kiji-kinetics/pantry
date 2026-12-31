@@ -182,7 +182,11 @@ async function bakeLevelJourney(): Promise<void> {
   expect(lastOutput(journey, "LOWERLEVEL")).toContain("operation_staged");
   expect(await level()).toEqual(first);
   const [card] = await waitingOperations(fixture, admin);
-  expect(card).toMatchObject({ operation: OPERATION, level: 2 });
+  expect(card).toMatchObject({
+    operation: OPERATION,
+    level: 2,
+    subject: { type: "bake_level", id: inventoryItemId },
+  });
   expect(card?.facts).toMatchObject([
     { label: { en: "Product" } },
     {
@@ -193,6 +197,8 @@ async function bakeLevelJourney(): Promise<void> {
   ]);
   expect(card?.facts).toHaveLength(2);
   expect(await waitingOperations(fixture, operator)).toEqual([]);
+  await shop.runUntil("low");
+  expect(await level()).toMatchObject({ counterPieces: 6 });
   const lowered = await allowWaitingOperation(fixture, admin, lower);
   expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
   expect(lowered.body).toMatchObject({
@@ -207,7 +213,6 @@ async function bakeLevelJourney(): Promise<void> {
     limitPieces: 60,
     revision: 2,
   });
-  await shop.runUntil("low");
   expect(await level()).toMatchObject({ counterPieces: 6, toBakePieces: 36 });
 
   scripts.NOLIMIT = {

@@ -436,7 +436,11 @@ Its unit is one decision, not a list. It has four screens.
   sound: the title, each fact as one line, and three buttons, **Change it**,
   **Don't change it** and **Later**. The decision that ends first shows first, and the top
   line says how many wait. A new decision takes no tap for 0.7 seconds, so a tap for the
-  screen before it changes nothing.
+  screen before it changes nothing. When the subject of the decision is a product of the
+  shop (`byRecord` of the photo index), the screen shows its photo, also on the outcome.
+  When the product has a counter level, two live lines follow the facts: the pieces on the
+  counter and the last sell-out of 7 days (`TodayBakeFacts`). They are not a part of the
+  answer.
 - **The outcome.** After an allow, the screen says the sentence of the outcome, with the
   member and the time. The next decision follows after a tap or after 8 seconds. After
   **Don't change it** or **Later**, the next decision shows at once.
@@ -456,7 +460,6 @@ Rules:
   voice listens for English commands.
 - **Kitchen mode loads when a person opens it.** The code of the chat is not a part of
   Today.
-
 - **Later is local.** The screen keeps the decision aside in its memory, and a reload
   forgets that. The quiet screen then says how many wait for later, with a button that
   shows them again. A decision that ends is gone, as everywhere.
@@ -465,6 +468,7 @@ Rules:
   view and not a boundary: the Portal of the signed-in member is one tap away.
 - **Text that a person wrote does not show.** A fact that is marked `written` shows its
   label and "It is on your own screen.", because each person in the kitchen reads a wall.
+  The name of a product of the shop is the exception: the counter card shows it already.
 - **It stays current behind another tab.** It keeps the decisions signal socket and the
   timed reads of Today also while it is hidden, so that it sounds for a new decision.
 - **Old numbers and failed reads say so**, as on Today.

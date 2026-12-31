@@ -1,6 +1,25 @@
 import { parseInventory } from "@kiji-kinetics/commerce-contracts";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
-import type { ProductPhotoIndex } from "@kiji-kinetics/ui/product-photos";
+import type {
+  ProductPhotoIndex,
+  ShopProduct,
+} from "@kiji-kinetics/ui/product-photos";
+
+function oneRecord(
+  known: ShopProduct | undefined,
+  product: ShopProduct,
+): ShopProduct {
+  return known === undefined
+    ? product
+    : {
+        name: known.name,
+        photo: known.photo ?? product.photo,
+        inventoryItemId:
+          known.inventoryItemId === product.inventoryItemId
+            ? known.inventoryItemId
+            : null,
+      };
+}
 
 export async function readProductPhotos(
   organisationId: string,
@@ -10,19 +29,29 @@ export async function readProductPhotos(
       `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/inventory`,
     ),
   );
-  const byProduct = new Map<string, string>();
-  const byInventoryItem = new Map<string, string>();
+  const byRecord = new Map<string, ShopProduct>();
   const byName = new Map<string, string>();
+  const add = (product: ShopProduct, ids: readonly string[]): void => {
+    for (const id of ids)
+      byRecord.set(id, oneRecord(byRecord.get(id), product));
+    if (product.photo !== null)
+      byName.set(product.name.toLowerCase(), product.photo);
+  };
   for (const product of data.untrackedProducts)
-    if (product.image !== null) {
-      byProduct.set(product.productId, product.image.url);
-      byName.set(product.name.toLowerCase(), product.image.url);
-    }
-  for (const row of data.rows) {
-    if (row.kind !== "product" || row.product.image === null) continue;
-    byProduct.set(row.product.productId, row.product.image.url);
-    byInventoryItem.set(row.inventoryItemId, row.product.image.url);
-    byName.set(row.name.toLowerCase(), row.product.image.url);
+    add(
+      {
+        name: product.name,
+        photo: product.image?.url ?? null,
+        inventoryItemId: null,
+      },
+      [product.productId, product.variantId],
+    );
+  for (const { kind, name, inventoryItemId, product } of data.rows) {
+    if (kind === "supply") continue;
+    add({ name, photo: product?.image?.url ?? null, inventoryItemId }, [
+      inventoryItemId,
+      ...(product === null ? [] : [product.productId, product.variantId]),
+    ]);
   }
-  return { byProduct, byInventoryItem, byName };
+  return { byRecord, byName };
 }

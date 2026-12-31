@@ -52,6 +52,7 @@ export function parsePendingOperation(raw: unknown): PendingOperation {
     id: raw.id,
     operation: raw.operation,
     title: parseWords(raw.title),
+    ...parseSubject(raw.subject),
     facts: facts.map(parseFact),
     level,
     digest: raw.digest,
@@ -59,6 +60,14 @@ export function parsePendingOperation(raw: unknown): PendingOperation {
     createdAt: raw.createdAt,
     expiresAt: raw.expiresAt,
   };
+}
+
+function parseSubject(raw: unknown): Pick<PendingOperation, "subject"> {
+  return isRecord(raw) &&
+    typeof raw.type === "string" &&
+    typeof raw.id === "string"
+    ? { subject: { type: raw.type, id: raw.id } }
+    : {};
 }
 
 export function isDecisionLevel(

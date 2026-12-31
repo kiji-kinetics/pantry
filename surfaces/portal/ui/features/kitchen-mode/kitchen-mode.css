@@ -86,12 +86,26 @@
 
 .kitchen-mode-decision {
   display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+}
+
+.kitchen-mode-photo {
+  flex: none;
+  inline-size: clamp(180px, min(28vw, 41vh), 340px);
+  aspect-ratio: 1;
+  border-radius: 32px;
+  object-fit: cover;
+}
+
+.kitchen-mode-words {
+  display: flex;
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
   gap: clamp(14px, 2.6vh, 22px);
-  min-block-size: 0;
+  min-inline-size: 0;
 }
 
 .kitchen-mode-decision h1 {
@@ -149,6 +163,11 @@
   font-weight: 400;
 }
 
+.kitchen-mode-facts [data-tone="old"] {
+  color: var(--pantry-state-warn-text);
+  font-weight: 500;
+}
+
 .kitchen-mode-facts del {
   margin-inline-end: 12px;
   font-weight: 400;
@@ -196,6 +215,31 @@
 }
 
 @media (max-width: 640px) {
+  .kitchen-mode-decision {
+    display: block;
+    align-content: center;
+  }
+
+  .kitchen-mode-photo {
+    float: inline-end;
+    inline-size: 88px;
+    margin-inline-start: 12px;
+    border-radius: 20px;
+  }
+
+  .kitchen-mode-words {
+    display: block;
+  }
+
+  .kitchen-mode .kitchen-mode-words > * + * {
+    margin-block-start: 14px;
+  }
+
+  .kitchen-mode-pill {
+    display: flex;
+    inline-size: fit-content;
+  }
+
   .kitchen-mode-answers {
     flex-direction: column;
   }
