@@ -572,10 +572,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     }
   }
   readTarget(id: ConversationId | null): ChatReadTarget {
+    if (id !== null || this.props.canManage) return id;
     const { page } = this.props.context;
-    if (id === null && !this.props.canManage && isOperatorChatPage(page))
-      return { page };
-    return id;
+    return isOperatorChatPage(page) ? { page } : null;
   }
   async refresh(mode: "reconnect" | "observe" = "reconnect"): Promise<void> {
     if (

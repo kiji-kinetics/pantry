@@ -116,22 +116,26 @@ export class ParallelGripper {
       bolt.position.set(side * 0.007, y, -0.002);
       tip.add(bolt);
     }
-    if (keyed) {
-      for (const y of [-0.009, 0.009])
-        block(tip, pad, 0.006, 0.011, 0.019, -side * 0.009, y, 0.025, 0.001);
-    } else
+    // The pad compresses towards the backing, which stays fixed to the jaw.
+    const insert = new THREE.Group();
+    insert.name = "Grip pad";
+    insert.position.set(-side * 0.006, 0, 0.025);
+    tip.add(insert);
+    const { padThickness, padHeight, padDepth } = gripInterface;
+    for (const y of keyed ? [-0.009, 0.009] : [0]) {
       block(
-        tip,
+        insert,
         pad,
-        0.006,
-        gripInterface.padHeight,
-        gripInterface.padDepth,
-        -side * 0.009,
+        padThickness,
+        keyed ? 0.011 : padHeight,
+        padDepth,
+        (-side * padThickness) / 2,
+        y,
         0,
-        0.025,
-        0.001,
+        0.0005,
       );
-    return tip;
+    }
+    return insert;
   }
 
   parallelHead(tool, seat, steel, dark, orange) {
@@ -154,8 +158,8 @@ export class ParallelGripper {
       const socket = new THREE.Group();
       socket.position.z = forkOffset - tabDistance - 0.025;
       jaw.add(socket);
-      this.fingertip(socket, side);
-      fingers.push({ side, jaw });
+      const pad = this.fingertip(socket, side);
+      fingers.push({ side, jaw, pad });
     }
     seat.rotation.y = Math.PI;
     return fingers;

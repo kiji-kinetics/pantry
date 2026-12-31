@@ -197,9 +197,6 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
             )
     for i, geom in enumerate(stage.iter("geom")):
         geom.set("name", f"{arm}_tool_{i}")
-    for finger in stage.findall("body"):
-        side = finger.find("joint").get("name").removeprefix(arm + "_jaw")
-        finger.find("geom[@priority='2']").set("name", f"{arm}_pad{side}")
     for j in stage.iter("joint"):
         j.set("damping", "1250")
         # Estimated motor response. The jaw force approaches its command over
@@ -214,6 +211,32 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
             ctrlrange="-100 100",
             forcerange="-100 100",
         )
+    # A spring-backed insert travels outwards in the jaw frame. Move its
+    # contact box off the rigid jaw and keep the total finger mass at 160 g.
+    for finger in stage.findall("body"):
+        side = finger.find("joint").get("name").removeprefix(arm + "_jaw")
+        pad = finger.find("geom[@priority='2']")
+        finger.remove(pad)
+        finger.find("inertial").set("mass", ".120")
+        insert = ET.SubElement(
+            finger, "body", name=f"{arm}_insert{side}", pos=pad.get("pos")
+        )
+        ET.SubElement(
+            insert,
+            "joint",
+            name=f"{arm}_compression{side}",
+            type="slide",
+            axis=f"{side} 0 0",
+            range="0 .0007",
+            stiffness="350000",
+            damping="190",
+            solreflimit=".0006 1",
+        )
+        pad.set("name", f"{arm}_pad{side}")
+        pad.set("mass", ".040")
+        pad.set("solref", ".0008 1")
+        pad.set("pos", "0 0 0")
+        insert.append(pad)
     ET.SubElement(
         equality,
         "joint",

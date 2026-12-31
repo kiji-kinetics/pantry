@@ -232,6 +232,8 @@ function move(arm, loads, a, b, u) {
   for (const [i, finger] of arm.fingers.entries()) {
     const stroke = THREE.MathUtils.lerp(a.jaws[i], b.jaws[i], u);
     finger.jaw.position.x = finger.side * (0.05 - stroke);
+    const travel = THREE.MathUtils.lerp(a.compression[i], b.compression[i], u);
+    finger.pad.scale.x = 1 - Math.max(0, travel) / gripInterface.padThickness;
   }
   for (const [i, body] of loads.entries()) {
     setMjPose(body, a.poses[i]);

@@ -546,7 +546,8 @@ async function handlePortalChatRequest(
       canvasDocumentId === null &&
       operatorOnly &&
       (access.access.kind !== "private" ||
-        !latestRequestCarriesOperatorPage(stored.conversation))
+        (stored.conversation.timeline.length > 0 &&
+          !latestRequestCarriesOperatorPage(stored.conversation)))
     )
       return controlError("organisation_role_insufficient", 404);
     if (

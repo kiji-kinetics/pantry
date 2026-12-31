@@ -86,6 +86,13 @@ def verify():
             )
             < 1
         )
+    # Change only the fresh tray's density. The other arm should see the
+    # same load and the extra 750 g must end on the oven rails.
+    heavy = simulate(path, heavy_tray=True)
+    loaded = heavy["frames"][18 * heavy["hz"]]
+    for side, kg in (("loader", 3.08), ("unloader", 2.255)):
+        assert abs(loaded[side]["assistN"] - kg * 9.81) < 2
+    assert abs(heavy["frames"][-1]["loader"]["supportForceN"] - 3.08 * 9.81) < 0.5
     output = OUTPUT.with_name("overhead-journey.json")
     output.parent.mkdir(exist_ok=True, parents=True)
     output.write_text(
@@ -102,6 +109,7 @@ def verify():
                     no_rack,
                 ],
                 "runs": reports,
+                "heavyTray": heavy["report"],
             },
             indent=2,
         )
