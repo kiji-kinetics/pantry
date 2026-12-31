@@ -2,9 +2,12 @@ import { expect, it } from "vitest";
 import {
   newConversationId,
   parseOrderQueueEntries,
+  type OrderQueueAction,
   type OrderQueueEntry,
+  type OperationDecisionView,
   type PendingOperation,
 } from "@kiji-kinetics/control-api";
+import { parseOperationDecisions } from "@kiji-kinetics/control-api/portal/operation-decisions";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -13,7 +16,7 @@ import { writeArtifact } from "./bake-support";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
 import { ask, sendMessage } from "./chat-permission-support";
 import { pageOnScreen } from "./read-journey-support";
-import { ChatSteps, heard } from "./chat-steps-support";
+import { ChatSteps, heard, type Step } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   createConversation,
@@ -33,8 +36,32 @@ import {
 
 const MERCHANT = "merchant_order_queue_operation";
 
+function advanceSteps(
+  model: ChatSteps,
+  order: OrderQueueEntry,
+  action: OrderQueueAction,
+  reply: string,
+): readonly Step[] {
+  return [
+    model.find("order_queue_advance"),
+    model.call("order_queue_advance", {
+      fulfillmentId: order.fulfillmentId,
+      action,
+    }),
+    model.reply(reply),
+  ];
+}
+
+function handoverCard(body: unknown): OperationDecisionView {
+  if (!isRecord(body)) throw new Error("The chat is missing");
+  const [card, ...others] = parseOperationDecisions(body.operationDecisions);
+  if (card === undefined || others.length > 0)
+    throw new Error("The chat must have one handover card");
+  return card;
+}
+
 it(
-  "moves an order through the order queue the same way for the page and the chat agent",
+  "moves orders on the page and in operator chat, confirms handover and respects shop approval rules",
   { timeout: 420_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -203,24 +230,14 @@ it(
       "operator",
     );
     expect((await post(otherOperator, streamPath, null)).status).toBe(404);
-    model.add(
-      model.find("order_queue_advance"),
-      model.call("order_queue_advance", {
-        fulfillmentId: tea.fulfillmentId,
-        action: "start",
-      }),
-      model.reply("The kitchen started the tea."),
-    );
-    await ask(
+    await model.turn(
+      fixture,
       operator,
-      fixture.paths.chat,
       privateChat,
-      fixture.route.model,
       "Start that tea.",
-      "start",
+      advanceSteps(model, tea, "start", "The kitchen started the tea."),
       page,
     );
-    await model.settled(operator, privateChat);
     const progress = model.lastValue();
     expect(progress).toMatchObject({
       kind: "operation_done",
@@ -228,11 +245,49 @@ it(
     });
     const preparing = await stages();
     expect(preparing[teaOrderId]).toBe("preparing/preparing");
-    const thread = await send(
-      `${controlBase(organisationId)}/chat?conversation=${privateChat}`,
-      operator.session,
-      "GET",
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    await model.turn(
+      fixture,
+      operator,
+      privateChat,
+      "The tea is ready.",
+      advanceSteps(model, tea, "ready", "The tea is ready for pickup."),
+      page,
     );
+    const ready = model.lastValue();
+    expect(ready).toMatchObject({
+      kind: "operation_done",
+      outcome: {
+        fulfillmentId: tea.fulfillmentId,
+        action: "ready",
+        moved: true,
+      },
+    });
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    const beforeHandover = await stages();
+    expect(beforeHandover[teaOrderId]).toMatch(/^ready\//u);
+    await model.turn(
+      fixture,
+      operator,
+      privateChat,
+      "The guest took the tea.",
+      advanceSteps(model, tea, "hand_over", "Confirm the handover."),
+      page,
+    );
+    const threadPath = `${controlBase(organisationId)}/chat?conversation=${privateChat}`;
+    const thread = await send(threadPath, operator.session, "GET");
+    const handover = handoverCard(thread.body);
+    expect(handover).toMatchObject({
+      operation: "order_queue.advance",
+      level: 2,
+      state: "waiting",
+      mayDecide: true,
+      facts: [
+        { after: tea.code },
+        { written: true },
+        { after: { en: "handed over" } },
+      ],
+    });
     expect(thread.body).toMatchObject({
       conversation: {
         id: privateChat,
@@ -250,6 +305,33 @@ it(
       conversations: [{ id: privateChat }],
       projectDirectory: [],
     });
+    const otherAnswer = await decideOperation(
+      fixture,
+      otherOperator,
+      handover,
+      "allow",
+    );
+    expect(otherAnswer.status).toBe(404);
+    expect(await stages()).toEqual(beforeHandover);
+    const confirmed = await decideOperation(
+      fixture,
+      operator,
+      handover,
+      "allow",
+    );
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    expect(confirmed.body).toMatchObject({
+      outcome: {
+        fulfillmentId: tea.fulfillmentId,
+        action: "hand_over",
+        moved: true,
+      },
+    });
+    expect(await queue()).toEqual([]);
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    const reopened = await send(threadPath, operator.session, "GET");
+    const completed = handoverCard(reopened.body);
+    expect(completed).toMatchObject({ id: handover.id, state: "done" });
     const unrelated = await sendMessage(
       operator,
       fixture.paths.chat,
@@ -273,6 +355,12 @@ it(
     results.operatorChat = {
       progress,
       preparing,
+      ready,
+      beforeHandover,
+      handover,
+      otherOperatorStatus: otherAnswer.status,
+      confirmed: confirmed.body,
+      finalCardState: completed.state,
       stream: stream.status,
       unrelated: unrelated.status,
       viewer: denied.status,
@@ -284,20 +372,31 @@ it(
       CAPABILITY_KEYS.commerceOrderQueueAdvance,
       "approval_required",
     );
+    const nextOrderId = await placeCafeOrder(MERCHANT);
+    const [nextTea] = await queue();
+    if (nextTea === undefined || nextTea.orderId !== nextOrderId)
+      throw new Error("The next tea order is missing");
+    const beforeApproval = await stages();
     const chat = newConversationId();
     await createConversation(admin, chat, fixture.route);
-    await model.turn(fixture, admin, chat, `How far is order ${tea.code}?`, [
-      model.find("order_queue_read"),
-      model.call("order_queue_read", { code: tea.code.toLowerCase() }),
-      model.reply("It is in preparation."),
-    ]);
+    await model.turn(
+      fixture,
+      admin,
+      chat,
+      `How far is order ${nextTea.code}?`,
+      [
+        model.find("order_queue_read"),
+        model.call("order_queue_read", { code: nextTea.code.toLowerCase() }),
+        model.reply("It is waiting for preparation."),
+      ],
+    );
     const read = model.lastValue<{
       orders: readonly Readonly<Record<string, unknown>>[];
     }>();
     expect(read.orders).toMatchObject([
       {
-        fulfillmentId: tea.fulfillmentId,
-        code: tea.code,
+        fulfillmentId: nextTea.fulfillmentId,
+        code: nextTea.code,
         stage: "preparing",
         gift: null,
       },
@@ -312,7 +411,7 @@ it(
       heard(
         "left the queue",
         model.call("order_queue_advance", {
-          fulfillmentId: tea.fulfillmentId,
+          fulfillmentId: nextTea.fulfillmentId,
           action: "ready",
         }),
       ),
@@ -325,12 +424,12 @@ it(
       level: 3,
       title: { ja: "注文を進める" },
       facts: [
-        { label: { en: "Order" }, after: tea.code },
+        { label: { en: "Order" }, after: nextTea.code },
         { label: { en: "Items" }, written: true },
         { label: { en: "Stage" }, after: { en: "ready for pickup" } },
       ],
     });
-    expect(await stages()).toEqual(preparing);
+    expect(await stages()).toEqual(beforeApproval);
     expect(
       (await decideOperation(fixture, fixture.viewer, agentCard, "allow"))
         .status,
@@ -345,23 +444,22 @@ it(
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     expect(allowed.body).toMatchObject({
       outcome: {
-        fulfillmentId: tea.fulfillmentId,
+        fulfillmentId: nextTea.fulfillmentId,
         action: "ready",
         moved: true,
       },
     });
     await model.settled(admin, chat);
     expect(await stages()).toEqual({
-      [teaOrderId]: expect.stringMatching(/^ready\//u),
+      [nextOrderId]: expect.stringMatching(/^ready\//u),
     });
-    await model.turn(fixture, admin, chat, "Mark that tea ready again.", [
-      model.find("order_queue_advance"),
-      model.call("order_queue_advance", {
-        fulfillmentId: tea.fulfillmentId,
-        action: "ready",
-      }),
-      model.reply("The tea is already ready."),
-    ]);
+    await model.turn(
+      fixture,
+      admin,
+      chat,
+      "Mark that tea ready again.",
+      advanceSteps(model, nextTea, "ready", "The tea is already ready."),
+    );
     const repeated = model.lastValue();
     expect(repeated).toMatchObject({
       kind: "operation_done",
@@ -382,7 +480,7 @@ it(
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
       agent: [
-        { operation: "order_queue.advance", status: "done", n: 3 },
+        { operation: "order_queue.advance", status: "done", n: 5 },
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
     });

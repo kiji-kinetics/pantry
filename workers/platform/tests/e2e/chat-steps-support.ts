@@ -1,6 +1,9 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
-import type { ConversationId } from "@kiji-kinetics/control-api";
+import type {
+  ConversationId,
+  SurfaceObservationV2,
+} from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { ask } from "./chat-permission-support";
@@ -83,6 +86,7 @@ export class ChatSteps {
     chat: ConversationId,
     text: string,
     steps: readonly Step[],
+    observation?: SurfaceObservationV2,
   ): Promise<string> {
     const first = this.requests.length;
     this.add(...steps);
@@ -93,6 +97,7 @@ export class ChatSteps {
       fixture.route.model,
       text,
       this.id("message"),
+      observation,
     );
     await this.settled(person, chat);
     return this.requests[first] ?? "";

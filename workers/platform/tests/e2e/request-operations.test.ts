@@ -26,7 +26,6 @@ import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
-import { ask } from "./chat-permission-support";
 import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
@@ -266,40 +265,34 @@ it(
       conversations: [],
       projectDirectory: [],
     });
-    model.add(
-      model.find("production_requests_read"),
-      model.call("production_requests_read", { status: "accepted" }),
-      model.reply("The kitchen accepted the cookie request."),
-    );
-    await ask(
+    await model.turn(
+      fixture,
       operator,
-      fixture.paths.chat,
       operatorChat,
-      fixture.route.model,
       "What did we accept?",
-      "accepted",
+      [
+        model.find("production_requests_read"),
+        model.call("production_requests_read", { status: "accepted" }),
+        model.reply("The kitchen accepted the cookie request."),
+      ],
       production,
     );
-    await model.settled(operator, operatorChat);
     expect(model.lastOutput()).toContain(request.id);
-    model.add(
-      model.find("production_request_advance"),
-      model.call("production_request_advance", {
-        ...step,
-        status: "scheduled",
-      }),
-      model.reply("Confirm the schedule."),
-    );
-    await ask(
+    await model.turn(
+      fixture,
       operator,
-      fixture.paths.chat,
       operatorChat,
-      fixture.route.model,
       "Schedule the cookies.",
-      "schedule",
+      [
+        model.find("production_request_advance"),
+        model.call("production_request_advance", {
+          ...step,
+          status: "scheduled",
+        }),
+        model.reply("Confirm the schedule."),
+      ],
       production,
     );
-    await model.settled(operator, operatorChat);
     const [scheduleCard] = await waitingOperations(fixture, operator);
     if (scheduleCard === undefined)
       throw new Error("The operator has no schedule card");
