@@ -1,5 +1,5 @@
 {
-  "total": {"copies":466,"lines":7485},
+  "total": {"copies":462,"lines":7404},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -9,7 +9,6 @@
     "areas/brain/server/evals/store.ts = areas/brain/server/memory/store.ts": {"copies":1,"lines":15},
     "areas/brain/server/memory/access.ts = areas/brain/server/memory/access.ts": {"copies":1,"lines":15},
     "areas/brain/server/memory/store.ts = areas/brain/server/memory/store.ts": {"copies":1,"lines":18},
-    "areas/cafe/server/actors/menu-boards.ts = areas/cafe/server/actors/menu-boards.ts": {"copies":4,"lines":82},
     "areas/cafe/server/actors/menu-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":19},
     "areas/cafe/server/control/admission/menu-draft.ts = areas/inbox/server/control/admission/email-draft.ts": {"copies":1,"lines":14},
     "areas/cafe/server/control/routes/menu-screens.ts = areas/cafe/server/control/routes/menu-screens.ts": {"copies":1,"lines":14},

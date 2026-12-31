@@ -2,6 +2,7 @@ import {
   MENU_BOARD_TEXT_PROPS,
   type MenuBoardElement,
   type MenuBoardLayout,
+  type MenuBoardPage,
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import { translatedText } from "@kiji-kinetics/menu-draft-crdt";
@@ -15,6 +16,7 @@ export type BoardContent = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style?: MenuBoardStyle;
+  pages?: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
   sections: readonly MenuBoardReleaseSection[];
   items: readonly MenuBoardReleaseItem[];

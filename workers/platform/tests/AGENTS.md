@@ -309,6 +309,21 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   Chef then asks for another board on one TV (`menu_screen.assign`): the step waits on
   one card for the owner, a viewer is refused, and the owner puts the first board back
   with the undo of the step. `menu_board.edit_undo` takes the translation back.
+- `e2e/menu-board-pages.test.ts` is the journey of the pages of a menu board (Plan 230
+  phase 1): three pages and their tap targets through `menu_board.edit`, the check of
+  each page before the release, the feed for a player with pages and for one from before
+  them, and the Portal's player in a browser. `browser-player-adapter.ts` opens the
+  player (`build-tv-page.mjs` builds it as one file) in the local Chrome of
+  `browser-run-adapter.ts`, at the path `/player` of the binding `BROWSER_RUN_ADAPTER`.
+  The browser reaches no network: the adapter answers the player's feed read with the
+  feed that the journey read from the Worker, and keeps the headers of that read. A
+  step is a wait, a tap, a key, a read of the page, a picture, or `pass`, which moves
+  the clock of the page on. A page with the text `NO_PICTURE_MARK`
+  (`e2e/browser-run-network.ts`) gets no picture: Browser Run answers that it is busy,
+  so one picture of a check fails. The second journey of the file has two people in
+  one board room, for the changes that meet: a new text and a new order of the pages,
+  a new text and the removal of its page, and a new page that another person filled.
+  The artifacts are in `output/menu-board-pages/`.
 - `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
   group in Japanese with English names, on a menu in Japanese with English. An English
   guest reads "Oat milk" and the source name of an untranslated option, orders oat

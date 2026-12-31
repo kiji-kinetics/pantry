@@ -4,9 +4,15 @@ import {
   parseMenuBoardElement,
   type MenuBoardElement,
   type MenuBoardLayout,
+  type MenuBoardPage,
   parseMenuBoardStyle,
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
+import {
+  menuBoardFirstPageContent,
+  menuBoardPagesFit,
+  parseMenuBoardPages,
+} from "@kiji-kinetics/menu-board-crdt/pages";
 import {
   hasExactKeys,
   isNonNegativeInteger,
@@ -45,6 +51,7 @@ export type MenuBoardPicture = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style: MenuBoardStyle;
+  pages?: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
 }>;
 
@@ -77,6 +84,7 @@ export type MenuBoardRelease = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style: MenuBoardStyle;
+  pages?: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
   sections: readonly MenuBoardReleaseSection[];
   items: readonly MenuBoardReleaseItem[];
@@ -196,6 +204,16 @@ export type MenuScreenFeed = Readonly<{
   facts: MenuScreenFacts | null;
 }>;
 
+export const MENU_SCREEN_PAGES_HEADER = "x-pantry-screen-pages";
+
+export function menuBoardReleaseFirstPage(
+  release: MenuBoardRelease,
+): MenuBoardRelease {
+  return release.pages === undefined
+    ? release
+    : menuBoardFirstPageContent(release);
+}
+
 export const MENU_SCREEN_SIGNAL = "menu_screen_changed";
 
 export const MENU_SCREEN_SOCKET_PROTOCOL = "pantry-screen.v1";
@@ -299,6 +317,7 @@ function parseMenuBoardRelease(value: unknown): MenuBoardRelease | null {
       "elements",
       "sections",
       "items",
+      ...(Object.hasOwn(value, "pages") ? ["pages"] : []),
       ...(Object.hasOwn(value, "mediaBase") ? ["mediaBase"] : []),
       ...(Object.hasOwn(value, "sourceLanguage") ? ["sourceLanguage"] : []),
     ]) ||
@@ -322,6 +341,8 @@ function parseMenuBoardRelease(value: unknown): MenuBoardRelease | null {
     if (element === null) return null;
     elements.push(element);
   }
+  const pages = parseElementPages(value, elements);
+  if (pages === null) return null;
   const sections: MenuBoardReleaseSection[] = [];
   for (const raw of value.sections) {
     const translations = isRecord(raw)
@@ -393,6 +414,7 @@ function parseMenuBoardRelease(value: unknown): MenuBoardRelease | null {
     title: value.title,
     layout: value.layout,
     style,
+    ...pages,
     elements,
     sections,
     items,
@@ -553,6 +575,7 @@ export function parseMenuBoardPicture(value: unknown): MenuBoardPicture | null {
       "layout",
       "style",
       "elements",
+      ...(Object.hasOwn(value, "pages") ? ["pages"] : []),
     ]) ||
     !isShortId(value.boardId) ||
     !isPositiveInteger(value.documentRevision) ||
@@ -569,14 +592,28 @@ export function parseMenuBoardPicture(value: unknown): MenuBoardPicture | null {
     if (element === null) return null;
     elements.push(element);
   }
+  const pages = parseElementPages(value, elements);
+  if (pages === null) return null;
   return {
     boardId: value.boardId,
     documentRevision: value.documentRevision,
     title: value.title,
     layout: value.layout,
     style,
+    ...pages,
     elements,
   };
+}
+
+function parseElementPages(
+  value: Readonly<Record<string, unknown>>,
+  elements: readonly MenuBoardElement[],
+): Readonly<{ pages?: readonly MenuBoardPage[] }> | null {
+  const pages = Object.hasOwn(value, "pages")
+    ? parseMenuBoardPages(value.pages)
+    : undefined;
+  if (pages === null || !menuBoardPagesFit(pages, elements)) return null;
+  return pages === undefined ? {} : { pages };
 }
 
 export function parseMenuScreenSummaries(

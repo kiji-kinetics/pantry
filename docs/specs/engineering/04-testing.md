@@ -445,6 +445,11 @@ a tier, and `scripts/ci-scope.mjs` chooses what the tier tests:
 - A change of the lock file, of a D1 baseline, of the Worker profile or of the E2E
   runtime runs every journey in every tier. A changed journey file runs. A changed support
   file of `tests/e2e` runs each journey that loads it.
+- The Portal and the other browser code select no journey, with one exception: the list
+  `drawnPages` of the index. It names the sources of the pages that a journey draws in a
+  browser (the menu board view, the page of the menu board screenshot, the player of a
+  shop screen, and the browser of the journeys). A change under one of its paths runs
+  the journeys of that list.
 - The chosen journeys run in two lanes. The robot lane has the 8 journeys that start
   MuJoCo: the cobot controller simulator of Plan 24 or the native runner of Plan 107
   (the list `robots` of the index). Only its jobs install the MuJoCo SDK and build the

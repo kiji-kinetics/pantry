@@ -1,5 +1,7 @@
 import {
   MENU_SCREEN_CODE_ALPHABET,
+  MENU_SCREEN_PAGES_HEADER,
+  menuBoardReleaseFirstPage,
   type MenuScreenFacts,
   type MenuScreenFeed,
   type MenuScreenPairing,
@@ -260,9 +262,13 @@ async function readPairedScreen(
 async function readFeed(request: Request, env: Env): Promise<Response> {
   const screen = await readPairedScreen(request, env);
   if (screen instanceof Response) return screen;
+  const { release } = screen.read.value;
   const feed: MenuScreenFeed = {
     screen: screen.read.value.screen,
-    release: screen.read.value.release,
+    release:
+      release === null || request.headers.get(MENU_SCREEN_PAGES_HEADER) === "1"
+        ? release
+        : menuBoardReleaseFirstPage(release),
     facts: await readMenuScreenFacts(env, screen.organisationId),
   };
   return controlJson(feed);

@@ -3,12 +3,14 @@ import {
   MENU_BOARD_OPTIONAL_PROPS,
   MENU_BOARD_TEXT_PROPS,
   MenuBoardDoc,
+  menuBoardElementPageId,
   menuBoardElementProps,
   type MenuBoardCrdtResult,
   type MenuBoardElement,
   type MenuBoardElementPlacement,
   type MenuBoardLayout,
   type MenuBoardMovingSelection,
+  type MenuBoardPage,
   type MenuBoardPlacement,
   type MenuBoardPresenceSelection,
   type MenuBoardPropChanges,
@@ -16,6 +18,7 @@ import {
   type MenuBoardSnapshot,
   type MenuBoardStateVector,
   type MenuBoardStyleChanges,
+  type MenuBoardTapTarget,
   type MenuBoardUpdate,
 } from "@kiji-kinetics/menu-board-crdt";
 import {
@@ -41,11 +44,14 @@ export type MenuBoardView = Readonly<{
   access: "read" | "edit";
   documentRevision: number | null;
   changedSinceRevision: boolean;
+  notice: MenuBoardNotice | null;
 }> &
   (
     | Readonly<{ kind: "connecting" | "syncing" | "synced" | "reconnecting" }>
     | Readonly<{ kind: "failed"; failure: MenuBoardFailure }>
   );
+
+export type MenuBoardNotice = "page_in_use";
 
 type MenuBoardFailure = Readonly<{
   reason: MenuBoardFailureReason;
@@ -87,6 +93,16 @@ type BoardOperation =
       kind: "layout";
       layout: MenuBoardLayout;
       placements: readonly MenuBoardElementPlacement[];
+    }>
+  | Readonly<{ kind: "page_add"; page: MenuBoardPage; index: number | null }>
+  | Readonly<{ kind: "page_rename"; pageId: string; title: string }>
+  | Readonly<{ kind: "page_move"; pageId: string; index: number }>
+  | Readonly<{ kind: "page_remove"; pageId: string; onlyEmpty: boolean }>
+  | Readonly<{ kind: "element_page"; elementId: string; pageId: string | null }>
+  | Readonly<{
+      kind: "tap";
+      elementId: string;
+      tap: MenuBoardTapTarget | null;
     }>;
 
 type HistoryEntry = Readonly<{
@@ -117,6 +133,7 @@ export class MenuBoardClient {
   readonly #movingSend = this.#sendMoving.bind(this);
   #undo: HistoryEntry[] = [];
   #redo: HistoryEntry[] = [];
+  #notice: MenuBoardNotice | null = null;
 
   constructor(
     organisationId: string,
@@ -356,6 +373,14 @@ export class MenuBoardClient {
         kind: "place",
         placements: [{ elementId: element.id, placement: element.placement }],
       });
+      operations.push(
+        {
+          kind: "element_page",
+          elementId: element.id,
+          pageId: element.pageId ?? null,
+        },
+        { kind: "tap", elementId: element.id, tap: element.tap ?? null },
+      );
     }
     if (operations.length > 0) {
       this.#record(operations, null);
@@ -376,6 +401,61 @@ export class MenuBoardClient {
     );
   }
 
+  addPage(page: MenuBoardPage): void {
+    this.#record([{ kind: "page_add", page, index: null }], null);
+  }
+
+  renamePage(pageId: string, title: string): void {
+    this.#record([{ kind: "page_rename", pageId, title }], `page:${pageId}`);
+  }
+
+  movePage(pageId: string, index: number): void {
+    this.#record([{ kind: "page_move", pageId, index }], null);
+  }
+
+  removePage(pageId: string): void {
+    const board = this.#client.replica.read();
+    const all = [...board.elements, ...board.unplaced];
+    const gone = all.filter(
+      (element) => menuBoardElementPageId(element) === pageId,
+    );
+    this.#record(
+      [
+        ...gone.map((element): BoardOperation => ({
+          kind: "remove",
+          elementId: element.id,
+        })),
+        ...all
+          .filter(
+            (element) =>
+              element.tap?.pageId === pageId && !gone.includes(element),
+          )
+          .map((element): BoardOperation => ({
+            kind: "tap",
+            elementId: element.id,
+            tap: null,
+          })),
+        { kind: "page_remove", pageId, onlyEmpty: false },
+      ],
+      null,
+    );
+  }
+
+  setElementPages(elementIds: readonly string[], pageId: string): void {
+    this.#record(
+      elementIds.map((elementId) => ({
+        kind: "element_page",
+        elementId,
+        pageId,
+      })),
+      null,
+    );
+  }
+
+  setTap(elementId: string, tap: MenuBoardTapTarget | null): void {
+    this.#record([{ kind: "tap", elementId, tap }], null);
+  }
+
   undo(): void {
     this.#travel(this.#undo, this.#redo);
   }
@@ -388,6 +468,7 @@ export class MenuBoardClient {
     operations: readonly BoardOperation[],
     mergeKey: string | null,
   ): void {
+    this.#notice = null;
     const inverse = this.#applyOperations(operations);
     if (inverse === null) {
       return;
@@ -414,10 +495,15 @@ export class MenuBoardClient {
   }
 
   #travel(from: HistoryEntry[], to: HistoryEntry[]): void {
+    this.#notice = null;
     while (from.length > 0) {
       const entry = from.pop();
       if (entry === undefined) {
         return;
+      }
+      if (keepsUsedPage(this.#client.replica.read(), entry.inverse)) {
+        this.#notice = "page_in_use";
+        break;
       }
       const inverse = this.#applyOperations(entry.inverse);
       if (inverse === null) {
@@ -464,6 +550,20 @@ export class MenuBoardClient {
         return operation.placements.length === 0
           ? doc.setLayout(operation.layout)
           : doc.arrangeLayout(operation.layout, operation.placements);
+      case "page_add":
+        return doc.addPage(operation.page, operation.index);
+      case "page_rename":
+        return doc.renamePage(operation.pageId, operation.title);
+      case "page_move":
+        return doc.movePage(operation.pageId, operation.index);
+      case "page_remove":
+        return doc.removePage(operation.pageId, operation.onlyEmpty);
+      case "element_page":
+        return doc.setElementPages([
+          { elementId: operation.elementId, pageId: operation.pageId },
+        ]);
+      case "tap":
+        return doc.setElementTap(operation.elementId, operation.tap);
       default:
         return assertNever(operation, "Unexpected board operation");
     }
@@ -490,6 +590,7 @@ export class MenuBoardClient {
       access: state.access,
       documentRevision: this.#documentRevision,
       changedSinceRevision: this.#changedSinceRevision,
+      notice: this.#notice,
     };
     if (state.status === "failed") {
       this.#notify({
@@ -506,6 +607,33 @@ export class MenuBoardClient {
       kind: checking ? (state.settled ? "synced" : "syncing") : state.status,
     });
   }
+}
+
+function keepsUsedPage(
+  board: MenuBoardSnapshot,
+  operations: readonly BoardOperation[],
+): boolean {
+  const removed = new Set<string>();
+  const cleared = new Set<string>();
+  for (const operation of operations) {
+    if (operation.kind === "remove") removed.add(operation.elementId);
+    if (operation.kind === "tap" && operation.tap === null)
+      cleared.add(operation.elementId);
+  }
+  const left = [...board.elements, ...board.unplaced].filter(
+    (element) => !removed.has(element.id),
+  );
+  return operations.some(
+    (operation) =>
+      operation.kind === "page_remove" &&
+      operation.onlyEmpty &&
+      left.some(
+        (element) =>
+          menuBoardElementPageId(element) === operation.pageId ||
+          (element.tap?.pageId === operation.pageId &&
+            !cleared.has(element.id)),
+      ),
+  );
 }
 
 function inverseOf(
@@ -568,6 +696,45 @@ function inverseOf(
             : [{ elementId, placement: element.placement }];
         }),
       };
+    case "page_add":
+      return board.pages.some((page) => page.id === operation.page.id)
+        ? null
+        : { kind: "page_remove", pageId: operation.page.id, onlyEmpty: true };
+    case "page_rename": {
+      const page = board.pages.find(({ id }) => id === operation.pageId);
+      return page === undefined
+        ? null
+        : { kind: "page_rename", pageId: page.id, title: page.title };
+    }
+    case "page_move": {
+      const index = board.pages.findIndex(({ id }) => id === operation.pageId);
+      return index < 0
+        ? null
+        : { kind: "page_move", pageId: operation.pageId, index };
+    }
+    case "page_remove": {
+      const index = board.pages.findIndex(({ id }) => id === operation.pageId);
+      const page = board.pages[index];
+      return page === undefined || board.pages.length < 2
+        ? null
+        : { kind: "page_add", page, index };
+    }
+    case "element_page": {
+      const element = find(operation.elementId);
+      return element === undefined
+        ? null
+        : {
+            kind: "element_page",
+            elementId: element.id,
+            pageId: element.pageId ?? null,
+          };
+    }
+    case "tap": {
+      const element = find(operation.elementId);
+      return element === undefined
+        ? null
+        : { kind: "tap", elementId: element.id, tap: element.tap ?? null };
+    }
     default:
       return assertNever(operation, "Unexpected board operation");
   }

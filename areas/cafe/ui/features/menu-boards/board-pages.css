@@ -1,0 +1,57 @@
+.menu-board-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.menu-board-notices > .menu-board-pages {
+  padding: 4px 6px;
+}
+
+.menu-board-pages-list {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.menu-board-pages-list > button {
+  min-height: 30px;
+  max-width: 160px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  box-shadow: none;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-board-pages-list > button:is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.menu-board-pages-list > button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.menu-board-pages-name {
+  width: 140px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}

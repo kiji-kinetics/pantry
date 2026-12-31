@@ -4,11 +4,13 @@ import {
   COLLABORATION_PING_INTERVAL_MS,
 } from "@kiji-kinetics/collaboration";
 import {
+  MENU_SCREEN_PAGES_HEADER,
   MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
   parseMenuScreenPairing,
   parseMenuScreenPairingState,
   parseMenuScreenSignal,
+  type MenuBoardRelease,
   type MenuScreenFeed,
   type MenuScreenPairing,
 } from "@kiji-kinetics/cafe-control-api";
@@ -31,6 +33,7 @@ import {
 const STORAGE_KEY = "pantry.tv.v1";
 const POLL_PAIRING_MS = 3_000;
 const READ_EVERY_MS = 60_000;
+const FIRST_PAGE_AFTER_MS = 60_000;
 
 type Stored = Readonly<{
   token: string | null;
@@ -123,23 +126,64 @@ export function TvPlayer(): React.ReactNode {
         );
       }
       return (
-        <ScaledBoard
-          content={localizeBoardContent(release, state.feed.screen.languages)}
-          facts={{
-            facts: state.feed.facts,
-            verified:
-              state.verified &&
-              (state.feed.facts !== null ||
-                release.elements.some(isPickupCodes)),
-            pickup: state.pickup,
-          }}
-          fill
+        <PlayingBoard
+          feed={state.feed}
+          release={release}
+          verified={state.verified}
+          pickup={state.pickup}
         />
       );
     }
     default:
       return state satisfies never;
   }
+}
+
+function PlayingBoard(
+  props: Readonly<{
+    feed: MenuScreenFeed;
+    release: MenuBoardRelease;
+    verified: boolean;
+    pickup: MenuScreenPickup | null;
+  }>,
+): React.ReactNode {
+  const { feed, release } = props;
+  const [pageId, setPageId] = React.useState<string | undefined>(undefined);
+  const firstPageId = release.pages?.[0]?.id;
+  const away = pageId !== undefined && pageId !== firstPageId;
+  React.useEffect(() => {
+    if (!away) return;
+    const back = (): void => setPageId(undefined);
+    let timer = setTimeout(back, FIRST_PAGE_AFTER_MS);
+    const touched = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(back, FIRST_PAGE_AFTER_MS);
+    };
+    window.addEventListener("pointerdown", touched, { passive: true });
+    window.addEventListener("keydown", touched);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", touched);
+      window.removeEventListener("keydown", touched);
+    };
+  }, [away]);
+  return (
+    <ScaledBoard
+      content={localizeBoardContent(release, feed.screen.languages)}
+      facts={{
+        facts: feed.facts,
+        verified:
+          props.verified &&
+          (feed.facts !== null || release.elements.some(isPickupCodes)),
+        pickup: props.pickup,
+      }}
+      {...(pageId === undefined ? {} : { pageId })}
+      {...(release.pages === undefined
+        ? {}
+        : { onTap: (target) => setPageId(target.pageId) })}
+      fill
+    />
+  );
 }
 
 function PairingScreen(
@@ -283,7 +327,10 @@ class Player {
       return;
     }
     const response = await fetch("/v1/screens/feed", {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        [MENU_SCREEN_PAGES_HEADER]: "1",
+      },
       cache: "no-store",
     }).catch(() => null);
     if (response?.status === 401) {

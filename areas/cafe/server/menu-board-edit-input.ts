@@ -28,6 +28,13 @@ import type {
   MenuBoardStackEdit,
   MenuBoardStackSettings,
 } from "./actors/menu-boards";
+import type { MenuBoardPageEdit } from "./actors/menu-board-pages";
+import {
+  MENU_BOARD_PAGE_CHANGE_DESCRIPTION,
+  MENU_BOARD_PAGE_KEYS,
+  MENU_BOARD_PAGE_USES,
+  parseMenuBoardPageEdit,
+} from "./menu-board-page-input";
 
 class MenuBoardArgumentError extends MenuDraftRequestError {}
 
@@ -52,7 +59,8 @@ export const MENU_BOARD_CHANGE_DESCRIPTION =
   "has placement frameId stack with its stackId, order and size; canvasRects gives where each element shows. kind stack_elements: give elementIds (2 to 12 canvas elements, in the order that the stack " +
   "shows them), direction, gap, padding and align. set_stack: give elementId of a stack, direction, gap, padding and align. move_in_stack: give elementId of an element in a stack and order, its new place " +
   "in the stack from 0. unstack: give elementId of a stack; its elements stay where they show, on the canvas. Gap and padding are whole board units from 0 to 400. To take one element out of a stack, use " +
-  "place_on_canvas. ";
+  "place_on_canvas. " +
+  MENU_BOARD_PAGE_CHANGE_DESCRIPTION;
 
 export const MENU_BOARD_CHANGES_LIMIT = 20;
 
@@ -78,6 +86,13 @@ const MENU_BOARD_CHANGE_KINDS = [
   "set_stack",
   "move_in_stack",
   "unstack",
+  "add_page",
+  "rename_page",
+  "move_page",
+  "remove_page",
+  "move_to_page",
+  "set_tap_target",
+  "clear_tap_target",
 ] as const satisfies readonly MenuBoardLayoutEdit["kind"][];
 
 export type MenuBoardChangeKind = (typeof MENU_BOARD_CHANGE_KINDS)[number];
@@ -87,6 +102,7 @@ const MENU_BOARD_CHANGE = {
   properties: {
     kind: { type: "string", enum: MENU_BOARD_CHANGE_KINDS },
     elementId: { type: ["string", "null"], pattern: RECORD_ID },
+    pageId: { type: ["string", "null"], pattern: RECORD_ID },
     frameId: {
       type: ["string", "null"],
       enum: [
@@ -166,9 +182,12 @@ export function parseMenuBoardChange(
   if (!isRecord(raw) || typeof raw.kind !== "string")
     throw new TypeError("menu_board_edit: each change needs a kind");
   const stack = Object.hasOwn(MENU_BOARD_STACK_USES, raw.kind);
-  const keys: readonly string[] = stack
-    ? MENU_BOARD_STACK_KEYS
-    : MENU_BOARD_EDIT_KEYS;
+  const page = Object.hasOwn(MENU_BOARD_PAGE_USES, raw.kind);
+  const keys: readonly string[] = page
+    ? MENU_BOARD_PAGE_KEYS
+    : stack
+      ? MENU_BOARD_STACK_KEYS
+      : MENU_BOARD_EDIT_KEYS;
   for (const key of Object.keys(raw))
     if (!keys.includes(key) && raw[key] !== null && raw[key] !== undefined)
       throw new MenuBoardArgumentError(
@@ -177,6 +196,7 @@ export function parseMenuBoardChange(
   const flat = Object.fromEntries(
     keys.map((key) => [key, key === "boardId" ? boardId : (raw[key] ?? null)]),
   );
+  if (page) return parseMenuBoardPageEdit(flat);
   const { edit } = stack
     ? parseMenuBoardStackArgs([flat])
     : parseMenuBoardEditArgs([flat]);
@@ -187,6 +207,7 @@ const MENU_BOARD_EDIT_KEYS = [
   "kind",
   "boardId",
   "elementId",
+  "pageId",
   "prop",
   "before",
   "text",
@@ -204,7 +225,7 @@ const MENU_BOARD_RECT_KEYS = ["x", "y", "width", "height"] as const;
 
 type MenuBoardEditToolKind = Exclude<
   MenuBoardLayoutEdit,
-  MenuBoardStackEdit
+  MenuBoardStackEdit | MenuBoardPageEdit
 >["kind"];
 
 const MENU_BOARD_EDIT_USES: Readonly<
@@ -251,6 +272,9 @@ function parseMenuBoardEditArgs(
       (kind === "add_text" || kind === "add_item") &&
       (MENU_BOARD_RECT_KEYS as readonly string[]).includes(key)
     ) {
+      continue;
+    }
+    if (key === "pageId" && kind.startsWith("add_")) {
       continue;
     }
     if (uses.includes(key) ? raw[key] === null : raw[key] !== null) {
@@ -301,6 +325,7 @@ function parseMenuBoardEditArgs(
     }
     return given;
   };
+  const onPage = raw.pageId === null ? {} : { pageId: id("pageId") };
   let edit: MenuBoardEdit;
   switch (kind) {
     case "rename_board":
@@ -330,6 +355,7 @@ function parseMenuBoardEditArgs(
         frameId: frame(),
         rect: given.length === 4 ? rect() : null,
         text: text("text"),
+        ...onPage,
       };
       break;
     }
@@ -346,6 +372,7 @@ function parseMenuBoardEditArgs(
         rect: given.length === 4 ? rect() : null,
         itemId: id("itemId"),
         look: look(),
+        ...onPage,
       };
       break;
     }
@@ -365,6 +392,7 @@ function parseMenuBoardEditArgs(
         mediaId,
         altText: text("text").trim(),
         fit: "cover",
+        ...onPage,
       };
       break;
     }

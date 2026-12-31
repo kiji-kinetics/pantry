@@ -1,9 +1,5 @@
-import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import {
-  MENU_BOARD_SCREENSHOT_WINDOW,
-  type MenuBoardSummary,
-} from "@kiji-kinetics/cafe-control-api";
+import { MENU_BOARD_SCREENSHOT_WINDOW } from "@kiji-kinetics/cafe-control-api";
 import {
   newConversationId,
   type PendingOperation,
@@ -13,15 +9,22 @@ import {
   MENU_BOARD_LAYOUTS,
   type MenuBoardLayout,
 } from "@kiji-kinetics/menu-board-crdt/board";
-import { decodeBase64, isRecord } from "@kiji-kinetics/std";
 
 import {
   publishMenuDraftAs,
   readMenuDraftAs,
 } from "./cafe-menu-journey-support";
 import { ChatSteps } from "./chat-steps-support";
-import { controlBase, send } from "./device-fleet-support";
-import { boardIdOf, feed, pairScreen, createBoard } from "./menu-board-journey-support";
+import { controlBase } from "./device-fleet-support";
+import { feed, pairScreen } from "./menu-board-journey-support";
+import {
+  allow,
+  boardOf,
+  jpegSize,
+  keep,
+  lastPicture,
+  makeBoard,
+} from "./menu-board-look-support";
 import { createConversation, installMemoryFixture } from "./memory-support";
 import {
   activityCounts,
@@ -174,7 +177,7 @@ it(
       expect(jpegSize(picture)).toEqual(
         MENU_BOARD_SCREENSHOT_WINDOW[MENU_BOARD_LAYOUTS[layout].shape],
       );
-      await keep(`${layout.replaceAll("_", "-")}.jpg`, picture);
+      await keep(FOLDER, `${layout.replaceAll("_", "-")}.jpg`, picture);
       looks[layout] = look;
     }
 
@@ -287,115 +290,29 @@ it(
         { operation: "menu_board.publish", status: "done", n: 1 },
       ]),
     );
-    const written = await env.JOURNEY_ARTIFACTS.fetch(
-      `https://artifacts.test/${FOLDER}/journey.json`,
-      {
-        method: "PUT",
-        body: JSON.stringify({
-          status: "passed",
-          substituted: [
-            "model provider (a script that only chooses tool calls)",
-            "Browser Run (a local Chrome; the Portal's build answers its requests)",
-          ],
-          real: [
-            "Pantry Worker, the board room and the screen feed",
-            "the Portal's build of the screenshot page and of the fonts",
-            "Commerce fixture Worker",
-          ],
-          menu: { sections: menu.draft.sections.length, items: 48 },
-          looks,
-          publication: {
-            refused,
-            cardWithCutText: withCut.facts,
-            card: clean.facts,
-          },
-          lines,
-        }),
-      },
+    await keep(
+      FOLDER,
+      "journey.json",
+      JSON.stringify({
+        status: "passed",
+        substituted: [
+          "model provider (a script that only chooses tool calls)",
+          "Browser Run (a local Chrome; the Portal's build answers its requests)",
+        ],
+        real: [
+          "Pantry Worker, the board room and the screen feed",
+          "the Portal's build of the screenshot page and of the fonts",
+          "Commerce fixture Worker",
+        ],
+        menu: { sections: menu.draft.sections.length, items: 48 },
+        looks,
+        publication: {
+          refused,
+          cardWithCutText: withCut.facts,
+          card: clean.facts,
+        },
+        lines,
+      }),
     );
-    expect(written.status, await written.text()).toBe(200);
   },
 );
-
-type Fixture = Awaited<ReturnType<typeof installMemoryFixture>>;
-type Owner = Fixture["author"];
-
-async function makeBoard(
-  base: string,
-  owner: Owner,
-  title: string,
-  layout: MenuBoardLayout,
-): Promise<string> {
-  const created = await createBoard(base, owner.session, {
-    title,
-    layout,
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(200);
-  return boardIdOf(created.body);
-}
-
-async function boardOf(
-  base: string,
-  owner: Owner,
-  boardId: string,
-): Promise<MenuBoardSummary> {
-  const read = await send(`${base}/menu-boards`, owner.session, "GET");
-  const { boards } = read.body as { boards: readonly MenuBoardSummary[] };
-  const board = boards.find((candidate) => candidate.boardId === boardId);
-  if (board === undefined) throw new Error(`No board ${boardId}`);
-  return board;
-}
-
-async function allow(
-  fixture: Fixture,
-  owner: Owner,
-  model: ChatSteps,
-  chat: ReturnType<typeof newConversationId>,
-  words: string,
-): Promise<void> {
-  const [card] = await waitingOperations(fixture, owner);
-  if (card === undefined) throw new Error("No card waits");
-  model.add(model.tell(words));
-  const allowed = await decideOperation(fixture, owner, card, "allow");
-  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
-  await model.settled(owner, chat);
-}
-
-async function keep(name: string, body: Uint8Array): Promise<void> {
-  const written = await env.JOURNEY_ARTIFACTS.fetch(
-    `https://artifacts.test/${FOLDER}/${name}`,
-    { method: "PUT", body: new Uint8Array(body) },
-  );
-  expect(written.status, await written.text()).toBe(200);
-}
-
-function lastPicture(model: ChatSteps): Uint8Array {
-  const request: unknown = JSON.parse(model.requests.at(-1) ?? "{}");
-  const pictures = recordsOf(request, "messages").flatMap((message) =>
-    recordsOf(message, "content").flatMap((part) => {
-      const url = isRecord(part.image_url) ? String(part.image_url.url) : "";
-      const bytes = decodeBase64(url.replace("data:image/jpeg;base64,", ""));
-      return url === "" || bytes === null ? [] : [bytes];
-    }),
-  );
-  const picture = pictures.at(-1);
-  if (picture === undefined) throw new Error("The model got no picture");
-  return picture;
-}
-
-function recordsOf(value: unknown, key: string): Record<string, unknown>[] {
-  const list = isRecord(value) ? value[key] : null;
-  return Array.isArray(list) ? list.filter(isRecord) : [];
-}
-
-function jpegSize(bytes: Uint8Array): { width: number; height: number } {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let at = 2;
-  while (at + 9 < bytes.length) {
-    const marker = view.getUint8(at + 1);
-    if (marker === 0xc0 || marker === 0xc2)
-      return { width: view.getUint16(at + 7), height: view.getUint16(at + 5) };
-    at += 2 + view.getUint16(at + 2);
-  }
-  throw new Error("The picture is not a JPEG file");
-}

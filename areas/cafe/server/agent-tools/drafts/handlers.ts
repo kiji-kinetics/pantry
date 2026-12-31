@@ -25,7 +25,13 @@ import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   menuBoardCanvasRects,
+  type MenuBoardElement,
+  type MenuBoardSnapshot,
 } from "@kiji-kinetics/menu-board-crdt/board";
+import {
+  menuBoardElementPageId,
+  menuBoardPageElements,
+} from "@kiji-kinetics/menu-board-crdt/pages";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
 export async function readMenuDraftForEmbeddedHarness(
@@ -105,10 +111,19 @@ export async function screenshotMenuBoardForEmbeddedHarness(
   const [read] = boards;
   if (read === undefined) throw new Error("The board read gave no board");
   const { board, documentRevision } = read;
+  const page =
+    request.pageId === undefined
+      ? board.pages[0]
+      : board.pages.find((candidate) => candidate.id === request.pageId);
+  if (page === undefined)
+    throw new MenuBoardRequestError(
+      "That page is not a page of the board. Call menu_board_read for its pages.",
+    );
+  const elements = menuBoardPageElements(board.pages, board.elements, page.id);
   const images = await screenshotImages(
     env,
     execution.scope.organisationId,
-    board.elements,
+    elements,
   );
   const facts = published?.facts ?? null;
   const taken = await takeMenuBoardScreenshot(env, {
@@ -116,7 +131,7 @@ export async function screenshotMenuBoardForEmbeddedHarness(
       title: board.title,
       layout: board.layout,
       style: board.style,
-      elements: board.elements,
+      elements,
     },
     menu,
     facts,
@@ -136,7 +151,12 @@ export async function screenshotMenuBoardForEmbeddedHarness(
       documentRevision,
       title: board.title,
       screenshot:
-        "The picture with this answer shows this draft. A later edit is not in it.",
+        board.pages.length < 2
+          ? "The picture with this answer shows this draft. A later edit is not in it."
+          : "The picture with this answer shows one page of this draft: pageId names it. A later edit is not in it. Give pageId for each other page.",
+      ...(board.pages.length < 2
+        ? {}
+        : { pageId: page.id, pages: board.pages.map(agentPage) }),
       ...taken.value.report,
       unplacedElements: board.unplaced.length,
       prices:
@@ -173,8 +193,9 @@ export async function readMenuBoardsForEmbeddedHarness(
       title: board.board.title,
       layout: board.board.layout,
       style: board.board.style,
-      elements: board.board.elements.map(withoutBoardTranslations),
-      unplaced: board.board.unplaced.map(withoutBoardTranslations),
+      pages: board.board.pages.map(agentPage),
+      elements: board.board.elements.map(agentElement.bind(null, board.board)),
+      unplaced: board.board.unplaced.map(agentElement.bind(null, board.board)),
       texts: menuBoardTexts(board.board, languages),
       canvasRects: MENU_BOARD_LAYOUTS[board.board.layout].canvas
         ? Object.fromEntries(
@@ -234,6 +255,23 @@ export async function readMenuBoardsForEmbeddedHarness(
     pricesVerified: facts !== null,
     observedAt: facts?.observedAt ?? Date.now(),
   };
+}
+
+function agentElement(
+  board: Pick<MenuBoardSnapshot, "pages">,
+  element: MenuBoardElement,
+): unknown {
+  return withoutBoardTranslations(
+    board.pages.length < 2
+      ? element
+      : { ...element, pageId: menuBoardElementPageId(element) },
+  );
+}
+
+function agentPage(
+  page: Readonly<{ id: string; title: string }>,
+): Readonly<{ pageId: string; title: string }> {
+  return { pageId: page.id, title: page.title };
 }
 
 export async function requireLiveMenuDraftAuthority(

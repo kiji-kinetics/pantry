@@ -65,6 +65,19 @@ export function boardEditAction(
       return action("style", [], null, null);
     case "remove_element":
       return action("remove", [edit.elementId], null, null);
+    case "add_page":
+      return action("create", [], null, null);
+    case "rename_page":
+      return action("text", [], null, "title");
+    case "move_page":
+      return action("move", [], null, null);
+    case "remove_page":
+      return action("remove", [], null, null);
+    case "move_to_page":
+      return action("move", [edit.elementId], null, null);
+    case "set_tap_target":
+    case "clear_tap_target":
+      return action("style", [edit.elementId], null, null);
     default:
       return assertNever(edit);
   }

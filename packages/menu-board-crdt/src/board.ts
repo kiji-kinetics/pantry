@@ -159,10 +159,16 @@ export type MenuBoardPlacement =
 export const MENU_BOARD_MIN_SIDE = 16;
 export const MENU_BOARD_MAX_COORDINATE = 4000;
 
+export type MenuBoardTapTarget = Readonly<{ kind: "page"; pageId: string }>;
+
+export type MenuBoardPage = Readonly<{ id: string; title: string }>;
+
 type ElementBase = Readonly<{
   id: string;
   placement: MenuBoardPlacement;
   translations?: MenuTranslations<string>;
+  pageId?: string;
+  tap?: MenuBoardTapTarget;
 }>;
 
 export type MenuBoardElementProps =
@@ -277,6 +283,7 @@ export type MenuBoardSnapshot = Readonly<{
   title: string;
   layout: MenuBoardLayout;
   style: MenuBoardStyle;
+  pages: readonly MenuBoardPage[];
   elements: readonly MenuBoardElement[];
   unplaced: readonly MenuBoardElement[];
 }>;
@@ -748,6 +755,17 @@ export function isMenuBoardId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(value);
 }
 
+function parseMenuBoardTapTarget(
+  value: unknown,
+): MenuBoardTapTarget | null {
+  return isRecord(value) &&
+    Object.keys(value).length === 2 &&
+    value.kind === "page" &&
+    isMenuBoardId(value.pageId)
+    ? { kind: "page", pageId: value.pageId }
+    : null;
+}
+
 export function isMenuBoardText(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -865,6 +883,7 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   const translations = Object.hasOwn(value, "translations")
     ? parseMenuTranslationsJson(value.translations, text)
     : undefined;
+  const paging = ["pageId", "tap"].filter((key) => Object.hasOwn(value, key));
   if (
     translations === null ||
     Object.keys(value).length !==
@@ -872,8 +891,12 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
         text.length +
         ids.length +
         optional.length +
+        paging.length +
         (translations === undefined ? 0 : 1)
   )
+    return null;
+  if (paging.includes("pageId") && !isMenuBoardId(value.pageId)) return null;
+  if (paging.includes("tap") && parseMenuBoardTapTarget(value.tap) === null)
     return null;
   for (const key of text) if (!isMenuBoardText(value[key])) return null;
   for (const key of ids) if (!isMenuBoardId(value[key])) return null;

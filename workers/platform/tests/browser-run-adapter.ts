@@ -39,26 +39,32 @@ export async function browserRunAdapter(request: Request): Promise<Response> {
   }
 }
 
-type Send = (
+export type Send = (
   method: string,
   params: Readonly<Record<string, unknown>>,
   sessionId?: string,
 ) => Promise<Record<string, unknown>>;
 
-type Listen = (
+export type Listen = (
   event: string,
   listener: (params: Record<string, unknown>, sessionId?: string) => void,
 ) => void;
 
-async function snapshot(
+function snapshot(
   options: SnapshotOptions,
 ): Promise<{ content: string; screenshot: string }> {
+  return withBrowser((send, listen) => drawPage(send, listen, options));
+}
+
+export async function withBrowser<Result>(
+  run: (send: Send, listen: Listen) => Promise<Result>,
+): Promise<Result> {
   const profile = mkdtempSync(join(tmpdir(), "pantry-browser-run-"));
   const chrome = startChrome(profile);
   const ended = new Promise((resolve) => chrome.once("exit", resolve));
   try {
     const { send, listen } = await connect(chrome);
-    return await drawPage(send, listen, options);
+    return await run(send, listen);
   } finally {
     chrome.kill("SIGKILL");
     await ended;
@@ -66,11 +72,12 @@ async function snapshot(
   }
 }
 
-async function drawPage(
+export async function openPage(
   send: Send,
   listen: Listen,
-  options: SnapshotOptions,
-): Promise<{ content: string; screenshot: string }> {
+  viewport: Readonly<{ width: number; height: number }>,
+  answer: (request: PausedRequest) => Promise<Response>,
+): Promise<Readonly<{ page: string; targetId: string }>> {
   const { targetId } = await send("Target.createTarget", {
     url: "about:blank",
   });
@@ -81,13 +88,27 @@ async function drawPage(
   const page = String(attached.sessionId);
   await send(
     "Emulation.setDeviceMetricsOverride",
-    { ...options.viewport, deviceScaleFactor: 1, mobile: false },
+    { ...viewport, deviceScaleFactor: 1, mobile: false },
     page,
   );
   listen("Fetch.requestPaused", (paused, sessionId) => {
-    if (sessionId === page) void answerFromPortal(send, page, paused);
+    if (sessionId === page) void answerPaused(send, page, paused, answer);
   });
   await send("Fetch.enable", { patterns: [{ urlPattern: "http*" }] }, page);
+  return { page, targetId: String(targetId) };
+}
+
+async function drawPage(
+  send: Send,
+  listen: Listen,
+  options: SnapshotOptions,
+): Promise<{ content: string; screenshot: string }> {
+  const { page, targetId } = await openPage(
+    send,
+    listen,
+    options.viewport,
+    ({ url }) => portalAssets(new Request(url)),
+  );
   await send(
     "Page.setDocumentContent",
     { frameId: targetId, html: options.html },
@@ -117,17 +138,24 @@ async function drawPage(
   return { content, screenshot: String(data) };
 }
 
-async function answerFromPortal(
+export type PausedRequest = Readonly<{
+  url: string;
+  method: string;
+  headers: Readonly<Record<string, string>>;
+}>;
+
+async function answerPaused(
   send: Send,
   page: string,
   paused: Record<string, unknown>,
+  respond: (request: PausedRequest) => Promise<Response>,
 ): Promise<void> {
   const { requestId, request } = paused as {
     requestId: string;
-    request: { url: string };
+    request: PausedRequest;
   };
   try {
-    const answer = await portalAssets(new Request(request.url));
+    const answer = await respond(request);
     await send(
       "Fetch.fulfillRequest",
       {
@@ -150,7 +178,7 @@ async function answerFromPortal(
   }
 }
 
-async function evaluate(
+export async function evaluate(
   send: Send,
   page: string,
   expression: string,

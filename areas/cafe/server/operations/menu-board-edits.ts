@@ -56,6 +56,7 @@ type EditRefusal =
   | "menu_board_edit_invalid"
   | "menu_board_missing"
   | "menu_board_element_missing"
+  | "menu_board_page_missing"
   | "menu_board_text_changed"
   | "menu_board_image_missing"
   | "menu_board_access_ended";
@@ -71,6 +72,7 @@ type Changed = Readonly<{
   changed: boolean;
   revision: number;
   elements: (string | null)[];
+  pages: (string | null)[];
 }>;
 
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
@@ -81,6 +83,10 @@ const changedSchema = Type.Object(
     changed: Type.Boolean(),
     revision: Type.Integer({ minimum: 1 }),
     elements: Type.Array(
+      Type.Union([Type.String({ pattern: RECORD_ID }), Type.Null()]),
+      { maxItems: MENU_BOARD_CHANGES_LIMIT },
+    ),
+    pages: Type.Array(
       Type.Union([Type.String({ pattern: RECORD_ID }), Type.Null()]),
       { maxItems: MENU_BOARD_CHANGES_LIMIT },
     ),
@@ -122,6 +128,16 @@ const KIND: Readonly<Record<MenuBoardChangeKind, Words>> = {
   set_stack: { en: "Change a stack", ja: "スタックを変更" },
   move_in_stack: { en: "Move in a stack", ja: "スタック内で移動" },
   unstack: { en: "Take a stack apart", ja: "スタックを解除" },
+  add_page: { en: "Add a page", ja: "ページを追加" },
+  rename_page: { en: "Rename a page", ja: "ページ名を変更" },
+  move_page: { en: "Move a page", ja: "ページを移動" },
+  remove_page: { en: "Remove a page", ja: "ページを削除" },
+  move_to_page: { en: "Move an element to a page", ja: "要素をページに移動" },
+  set_tap_target: {
+    en: "Set what a tap opens",
+    ja: "タップで開くページを設定",
+  },
+  clear_tap_target: { en: "Clear what a tap opens", ja: "タップの設定を解除" },
 };
 
 export const menuBoardEdit = defineOperation({
@@ -131,7 +147,7 @@ export const menuBoardEdit = defineOperation({
     "Change the draft of one menu board, in the room that people edit. Open board editors show the changes at once, and a person can change them again. " +
     `Give boardId and edits, a list of 1 to ${String(MENU_BOARD_CHANGES_LIMIT)} changes. Give all changes of one request in one call, in the order in which they must happen: either each change is made, or none. ` +
     MENU_BOARD_CHANGE_DESCRIPTION +
-    "Use ids from menu_board_read. Text is at most 280 characters. The result holds elements: the id of the element of each change, in order, also of a new element. It holds no text of the board. " +
+    "Use ids from menu_board_read. Text is at most 280 characters. The result holds elements: the id of the element of each change, in order, also of a new element; and pages: the id of the page of each change of a page, also of a new page. It holds no text of the board. " +
     "After the call, look at the board with menu_board_screenshot and correct what is wrong. This changes the draft only. Screens keep the published release until a person publishes the board. It never changes a price: to change a price or set a deal, call menu_item_price_change. " +
     "The result names the edit. To take the whole call back, call menu_board_edit_undo with it: each later change of a person stays.",
   input: Type.Unsafe<EditInput>(MENU_BOARD_EDIT_INPUT),
@@ -155,6 +171,15 @@ export const menuBoardEdit = defineOperation({
       },
       agent:
         "index names the change, from 0. Call menu_board_read, then send the whole list again: nothing of it was made.",
+    },
+    menu_board_page_missing: {
+      status: 409,
+      words: {
+        en: "A page of the list is not a page of the board now.",
+        ja: "指定したページは現在ボードにありません。",
+      },
+      agent:
+        "index names the change, from 0. Call menu_board_read for the pages, then send the whole list again: nothing of it was made.",
     },
     menu_board_text_changed: {
       status: 409,
@@ -354,6 +379,7 @@ function done(changed: MenuBoardChanged): OperationRun<Changed, never> {
       changed: changed.changed,
       revision: changed.revision,
       elements: changed.changes.map(({ elementId }) => elementId),
+      pages: changed.changes.map(({ pageId }) => pageId ?? null),
     },
   };
 }
@@ -374,6 +400,7 @@ function editRefusal(
     case "menu_board_missing":
       return refused("menu_board_missing");
     case "menu_board_element_missing":
+    case "menu_board_page_missing":
     case "menu_board_text_changed":
     case "menu_board_edit_invalid":
       return refused(error.code, detail);
@@ -484,6 +511,36 @@ function changeFact(
         after: placeText(change?.after ?? null),
         written: true,
       };
+    case "add_page":
+    case "rename_page":
+      return {
+        label,
+        before: pageTitle(change?.before ?? null),
+        after: edit.title,
+        written: true,
+      };
+    case "move_page":
+      return {
+        label,
+        before: pageTitle(change?.before ?? null),
+        after: String(edit.index + 1),
+        written: true,
+      };
+    case "remove_page":
+      return {
+        label,
+        before: pageTitle(change?.before ?? null),
+        after: null,
+        written: true,
+      };
+    case "move_to_page":
+    case "set_tap_target":
+      return {
+        label,
+        before: sideText(change?.before ?? null),
+        after: edit.pageId,
+        written: true,
+      };
     default:
       return {
         label,
@@ -512,6 +569,10 @@ function sideText(side: MenuBoardChange["before"]): string | null {
     if (typeof value === "string" && value !== "") return value;
   }
   return side.kind;
+}
+
+function pageTitle(side: MenuBoardChange["before"]): string | null {
+  return side !== null && side.kind === "page" ? side.title : null;
 }
 
 function placeText(side: MenuBoardChange["after"]): string | null {

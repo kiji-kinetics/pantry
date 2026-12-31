@@ -25,6 +25,7 @@ import {
   type MenuBoardRect,
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
+import { MENU_BOARD_ONE_PAGE, menuBoardElementPageId } from "@kiji-kinetics/menu-board-crdt/pages";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -37,6 +38,7 @@ import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
 import { CanvasEditor, CanvasPlacementFields, participantColor, unstackPlacements } from "./canvas-editor";
 import { BoardViewport } from "./board-viewport";
+import { ElementPageFields, PageNotice, PageStrip, boardOnPage, elementOnPage } from "./board-pages";
 import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
 import type { ShopPlace } from "./shop-floor";
@@ -177,7 +179,7 @@ const MESSAGES = defineMessages({
       conflict:
         "Someone changed or published the menu at the same time. Check the preview, then publish again.",
       unplaced: "Move the elements that have no place, then publish.",
-      empty: "Add at least one element, then publish.",
+      empty: "Add at least one element to each page, then publish.",
       binding:
         "An element names a section or an item that is no longer in Menu items. Choose another one, then publish.",
       failed: "The menu could not be published. Try again.",
@@ -302,7 +304,7 @@ const MESSAGES = defineMessages({
       conflict:
         "ほかの人が同時にメニューを変更または公開しました。プレビューを確認してから、もう一度公開してください。",
       unplaced: "配置できない要素を移動してから、公開してください。",
-      empty: "要素を1つ以上追加してから、公開してください。",
+      empty: "各ページに要素を1つ以上追加してから、公開してください。",
       binding:
         "メニュー項目にないセクションまたは商品を指定している要素があります。別のものを選んでから、公開してください。",
       failed: "メニューを公開できませんでした。もう一度お試しください。",
@@ -474,12 +476,13 @@ export function MenuBoardsPanel(props: Readonly<{
 
 const INITIAL_VIEW: MenuBoardView = {
   kind: "connecting",
-  board: { title: "", layout: "three_columns", style: {}, elements: [], unplaced: [] },
+  board: { title: "", layout: "three_columns", style: {}, pages: MENU_BOARD_ONE_PAGE, elements: [], unplaced: [] },
   participants: [],
   agents: [],
   access: "read",
   documentRevision: null,
   changedSinceRevision: false,
+  notice: null,
 };
 
 function BoardEditor(props: Readonly<{
@@ -531,11 +534,15 @@ function BoardEditor(props: Readonly<{
       connected.dispose();
     };
   }, [props.organisationId, props.summary.boardId]);
-  const board = view.board;
+  const [pageId, setPageId] = React.useState<string | null>(null);
+  const shown = boardOnPage(view.board, pageId);
+  const board = shown?.board ?? view.board;
+  const page = shown?.page ?? MENU_BOARD_ONE_PAGE[0];
   pageView.snapshot = {
     organisationId: props.organisationId,
     boardId: props.summary.boardId,
-    board,
+    board: view.board,
+    pageId: page?.id ?? null,
     selection,
     names: MENU_BOARD_MESSAGES.en.elementNames,
   };
@@ -561,18 +568,32 @@ function BoardEditor(props: Readonly<{
     client.current?.select(first === undefined ? null : { kind: "element", elementId: first });
   };
   const select = (elementId: string | null): void => selectMany(elementId === null ? [] : [elementId]);
+  const onPage = <Element extends MenuBoardElement>(added: Element): Element =>
+    page === undefined ? added : elementOnPage(page, added);
+  const showPage = (next: string): void => {
+    select(null);
+    setPageId(next);
+  };
+  const openElement = (elementId: string): void => {
+    const found = [...view.board.elements, ...view.board.unplaced].find((candidate) => candidate.id === elementId);
+    if (found !== undefined) setPageId(menuBoardElementPageId(found));
+    select(elementId);
+  };
   const canvas = MENU_BOARD_LAYOUTS[board.layout].canvas;
   const changeLayout = (layout: MenuBoardLayout): void => {
     const target = MENU_BOARD_LAYOUTS[layout];
-    const all = [...board.elements, ...board.unplaced];
+    const all = [...view.board.elements, ...view.board.unplaced];
     if (layout === board.layout) return;
     if (target.canvas && canvas) client.current?.arrangeLayout(layout, toShape(all, board.layout, layout));
     else if (target.canvas) {
       const measured = measureElements(preview.current, MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape].width);
-      client.current?.arrangeLayout(
-        layout,
-        toCanvas(all, measured, MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape], layout),
-      );
+      const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape];
+      client.current?.arrangeLayout(layout, view.board.pages.flatMap((each) => {
+        const own = boardOnPage(view.board, each.id)?.board;
+        return own === undefined || each.id === page?.id
+          ? []
+          : toCanvas([...own.elements, ...own.unplaced.filter((loose) => !board.unplaced.includes(loose))], measured, size, layout);
+      }).concat(toCanvas([...board.elements, ...board.unplaced], measured, size, layout)));
     } else if (canvas) {
       const size = MENU_BOARD_SCREEN_SIZES[MENU_BOARD_LAYOUTS[board.layout].shape];
       const rects = menuBoardCanvasRects(all, size, size);
@@ -607,13 +628,13 @@ function BoardEditor(props: Readonly<{
       setProductError(messages.notAdded(product.name));
       return;
     }
-    const added = productElement(board, itemId, point);
+    const added = onPage(productElement(board, itemId, point));
     client.current?.addElement(added);
     select(added.id);
   };
   const addImage = (image: ShopImage, point: Readonly<{ x: number; y: number }> | null): void => {
     if (!canvas) return;
-    const added = imageElement(board, image, point);
+    const added = onPage(imageElement(board, image, point));
     client.current?.addElement(added);
     select(added.id);
   };
@@ -657,7 +678,11 @@ function BoardEditor(props: Readonly<{
     /> : null}
   </div>, props.layersHost);
   const content = localizeBoardContent(
-    draftBoardContent(board, props.menu, shopImages.mediaBase),
+    draftBoardContent(
+      { title: board.title, layout: board.layout, style: board.style, elements: board.elements },
+      props.menu,
+      shopImages.mediaBase,
+    ),
     language === null ? [] : [language],
   );
   const boardFacts = { facts: props.facts, verified: true, pickup: SAMPLE_PICKUP };
@@ -674,8 +699,8 @@ function BoardEditor(props: Readonly<{
     {prompt}
     <BoardCommentList
       comments={comments}
-      elements={[...board.elements, ...board.unplaced]}
-      onOpen={select}
+      elements={[...view.board.elements, ...view.board.unplaced]}
+      onOpen={openElement}
       editable={editable}
     />
     <BoardStylePanel style={board.style} editable={editable} client={client} designTools={designTools} onDesignTools={setDesignTools} />
@@ -692,6 +717,15 @@ function BoardEditor(props: Readonly<{
     languageSwitch={languageSwitch}
     designTools={designTools}
     elements={[...board.elements, ...board.unplaced]}
+    paging={page === undefined ? null : <ElementPageFields
+      element={element}
+      elements={[...board.elements, ...board.unplaced]}
+      pages={view.board.pages}
+      page={page}
+      editable={editable}
+      client={client}
+      onMoved={() => select(null)}
+    />}
     onClose={() => select(null)}
     onRemove={() => {
       if (element.kind === "stack") {
@@ -776,7 +810,7 @@ function BoardEditor(props: Readonly<{
             if (value === null) return;
             const added = newElement(value, board, props.menu);
             if (added === null) return;
-            client.current?.addElement(added);
+            client.current?.addElement(onPage(added));
             select(added.id);
           }}
         >
@@ -823,7 +857,7 @@ function BoardEditor(props: Readonly<{
         <button
           type="button"
           className="menu-boards-primary"
-          disabled={!editable || publish.kind === "publishing" || board.unplaced.length > 0 || view.kind !== "synced" || !changed}
+          disabled={!editable || publish.kind === "publishing" || view.board.unplaced.length > 0 || view.kind !== "synced" || !changed}
           onClick={() => void publishBoard(props.organisationId, props.summary, client.current, setPublish, props.onPublished)}
         >
           {publish.kind === "publishing"
@@ -857,9 +891,13 @@ function BoardEditor(props: Readonly<{
               type="button"
               className="secondary"
               disabled={!editable}
-              onClick={() => client.current?.moveElement(loose.id, canvas
-                ? newCanvasPlacement(board)
-                : { frameId: firstColumn(board.layout), order: nextOrder(board, firstColumn(board.layout)) })}
+              onClick={() => {
+                if (page !== undefined && !view.board.pages.some((each) => each.id === menuBoardElementPageId(loose)))
+                  client.current?.setElementPages([loose.id], page.id);
+                client.current?.moveElement(loose.id, canvas
+                  ? newCanvasPlacement(board)
+                  : { frameId: firstColumn(board.layout), order: nextOrder(board, firstColumn(board.layout)) });
+              }}
             >
               {canvas ? messages.placeOnCanvas : messages.moveToFirstColumn}
             </button>
@@ -871,6 +909,8 @@ function BoardEditor(props: Readonly<{
         {messages.published(publish.releaseRevision)}
       </p> : null}
       {!editable ? <p className="menu-board-float menu-boards-hint">{messages.readOnly}</p> : null}
+      <PageNotice notice={view.notice} />
+      {page === undefined ? null : <PageStrip board={view.board} page={page} editable={editable} client={client} onPage={showPage} />}
     </div>
   </div>;
 }
@@ -935,6 +975,7 @@ function ElementDrawer(props: Readonly<{
   languageSwitch: React.ReactNode;
   designTools: boolean;
   elements: readonly MenuBoardElement[];
+  paging: React.ReactNode;
   onClose: () => void;
   onRemove: () => void;
   nextOrder: (frameId: MenuBoardFramePlacement["frameId"]) => number;
@@ -1129,6 +1170,7 @@ function ElementDrawer(props: Readonly<{
           <Select.Popup>{MENU_BOARD_LAYOUTS[props.layout].frames.filter(isFrame).map((frame) => <Select.Item key={frame} value={frame}>{messages.frames[frame]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>}
+    {props.paging}
     <div className="menu-boards-drawer-actions">
       {placement.frameId === "canvas" ? <>
         <button

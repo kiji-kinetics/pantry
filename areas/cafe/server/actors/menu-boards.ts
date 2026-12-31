@@ -26,17 +26,18 @@ import {
   parseMenuBoardState,
   type MenuBoardCrdtResult,
   type MenuBoardElement,
-  type MenuBoardElementProps,
   type MenuBoardFrameId,
   type MenuBoardImageFit,
   type MenuBoardItemRow,
   type MenuBoardStackAlign,
   type MenuBoardStackDirection,
   menuBoardCanvasRects,
+  menuBoardElementPageId,
+  menuBoardPageElements,
+  menuBoardPagedContent,
   MENU_BOARD_SCREEN_SIZES,
   MENU_BOARD_TEXT_PROPS,
   layoutHasFrame,
-  menuBoardElementProps,
   type MenuBoardLayout,
   type MenuBoardStart,
   type MenuBoardProductLook,
@@ -46,7 +47,6 @@ import {
   type MenuBoardPresenceSelection,
   type MenuBoardRect,
   type MenuBoardSnapshot,
-  type MenuBoardStyle,
   type MenuBoardStyleToken,
   type MenuBoardStateVector,
   type MenuBoardTranslationWrite,
@@ -96,6 +96,20 @@ import {
   boardEditAction,
   type MenuBoardDraftEdit,
 } from "./menu-board-agent-action";
+import {
+  boardElement,
+  changeSide,
+  crdtRefusal,
+  type BoardEditOutcome,
+  type MenuBoardChange,
+} from "./menu-board-edit-outcome";
+import {
+  isMenuBoardPageEdit,
+  pageEditUpdate,
+  recordSeed,
+  withNewRecords,
+  type MenuBoardPageEdit,
+} from "./menu-board-pages";
 import {
   addMenuBoardArchiveColumns,
   boardArchiveState,
@@ -166,6 +180,7 @@ export type MenuBoardEdit =
       frameId: MenuBoardFrameId;
       rect: MenuBoardRect | null;
       text: string;
+      pageId?: string;
     }>
   | Readonly<{
       kind: "add_item";
@@ -173,6 +188,7 @@ export type MenuBoardEdit =
       rect: MenuBoardRect | null;
       itemId: string;
       look: MenuBoardProductLook;
+      pageId?: string;
     }>
   | Readonly<{
       kind: "add_image";
@@ -180,6 +196,7 @@ export type MenuBoardEdit =
       mediaId: string;
       altText: string;
       fit: MenuBoardImageFit;
+      pageId?: string;
     }>
   | Readonly<{
       kind: "set_fit";
@@ -220,6 +237,7 @@ export type MenuBoardEdit =
       look: MenuBoardProductLook;
     }>
   | MenuBoardStackEdit
+  | MenuBoardPageEdit
   | Readonly<{
       kind: "set_style";
       token: MenuBoardStyleToken;
@@ -274,18 +292,7 @@ export type MenuBoardRead = Readonly<{
   }> | null;
 }>;
 
-export type MenuBoardChange = Readonly<{
-  elementId: string | null;
-  before: MenuBoardChangeSide | null;
-  after: MenuBoardChangeSide | null;
-}>;
-type MenuBoardChangeSide =
-  | Readonly<{ kind: "board"; title: string }>
-  | Readonly<{ kind: "comment_thread"; thread: MenuBoardCommentThread }>
-  | Readonly<{ kind: "version"; version: MenuBoardVersionSummary }>
-  | Readonly<{ kind: "style"; style: MenuBoardStyle }>
-  | (MenuBoardElementProps &
-      Readonly<{ placement: MenuBoardElement["placement"] }>);
+export type { MenuBoardChange } from "./menu-board-edit-outcome";
 
 export type MenuBoardChangeRequest = Readonly<{
   boardId: string;
@@ -433,7 +440,13 @@ export class MenuBoardRooms {
     if (!stored.ok)
       return { ok: false, error: { code: "menu_board_unavailable" } };
     try {
-      const planned = applyEdits(stored.value.document, edits, menu, seeds);
+      const planned = applyEdits(
+        stored.value.document,
+        edits,
+        menu,
+        seeds,
+        "plan",
+      );
       return planned.ok ? { ok: true, value: planned.value.changes } : planned;
     } finally {
       stored.value.document.destroy();
@@ -852,7 +865,14 @@ export class MenuBoardRooms {
     }
     if (snapshot.unplaced.length > 0)
       return { ok: false, error: { code: "menu_board_unplaced" } };
-    if (snapshot.elements.length === 0)
+    const paged = menuBoardPagedContent(snapshot);
+    if (
+      snapshot.pages.some(
+        (page) =>
+          menuBoardPageElements(paged.pages, paged.elements, page.id)
+            .length === 0,
+      )
+    )
       return { ok: false, error: { code: "menu_board_empty" } };
     const copy = releaseCopy(snapshot, input.menu);
     if (!copy.ok) return copy;
@@ -867,7 +887,7 @@ export class MenuBoardRooms {
       title: snapshot.title,
       layout: snapshot.layout,
       style: snapshot.style,
-      elements: snapshot.elements,
+      ...paged,
       sections: copy.value.sections,
       items: copy.value.items,
       ...(mediaBase === null ? {} : { mediaBase }),
@@ -1029,7 +1049,7 @@ export class MenuBoardRooms {
           title: board.title,
           layout: board.layout,
           style: board.style,
-          elements: board.elements,
+          ...menuBoardPagedContent(board),
         },
       };
     } finally {
@@ -1365,6 +1385,10 @@ function boardEditTarget(edit: MenuBoardEdit): string {
     case "add_item":
     case "add_image":
     case "set_style":
+    case "add_page":
+    case "rename_page":
+    case "move_page":
+    case "remove_page":
       return "board";
     case "stack_elements":
       return "board";
@@ -1381,6 +1405,9 @@ function boardEditTarget(edit: MenuBoardEdit): string {
     case "set_image_style":
     case "set_layer":
     case "remove_element":
+    case "move_to_page":
+    case "set_tap_target":
+    case "clear_tap_target":
       return edit.elementId;
     default:
       return assertNever(edit);
@@ -1390,24 +1417,6 @@ function boardEditTarget(edit: MenuBoardEdit): string {
 function elementIds(board: MenuBoardSnapshot): Set<string> {
   return new Set(
     [...board.elements, ...board.unplaced].map((element) => element.id),
-  );
-}
-
-type BoardEditOutcome = Result<
-  Readonly<{ value: MenuBoardChange; update: MenuBoardUpdate | null }>,
-  MenuBoardEditError
->;
-
-function changeSide(element: MenuBoardElement): MenuBoardChangeSide {
-  return { ...menuBoardElementProps(element), placement: element.placement };
-}
-
-function boardElement(
-  snapshot: MenuBoardSnapshot,
-  elementId: string,
-): MenuBoardElement | undefined {
-  return [...snapshot.elements, ...snapshot.unplaced].find(
-    (element) => element.id === elementId,
   );
 }
 
@@ -1424,14 +1433,23 @@ function applyEdits(
   edits: readonly MenuBoardLayoutEdit[],
   menu: MenuDraftSnapshot,
   seeds: readonly string[],
+  callId: string,
 ): Result<
   Readonly<{ changes: readonly MenuBoardChange[]; wrote: boolean }>,
   MenuBoardChangeError
 > {
   const changes: MenuBoardChange[] = [];
   let wrote = false;
-  for (const [index, edit] of edits.entries()) {
-    const planned = boardEditUpdate(document, edit, menu, seeds[index] ?? "");
+  for (const [index, named] of edits.entries()) {
+    const edit = withNewRecords(named, changes);
+    if (edit === null)
+      return { ok: false, error: { code: "menu_board_edit_invalid", index } };
+    const planned = boardEditUpdate(
+      document,
+      edit,
+      menu,
+      recordSeed(seeds[index] ?? "", named, edit, callId),
+    );
     if (!planned.ok)
       return { ok: false, error: { code: planned.error.code, index } };
     changes.push(planned.value.value);
@@ -1577,7 +1595,13 @@ function applyBoardChange(
       );
       update = restored.value;
     } else if (change.kind === "edit") {
-      const applied = applyEdits(document, change.edits, menu, input.seeds);
+      const applied = applyEdits(
+        document,
+        change.edits,
+        menu,
+        input.seeds,
+        editId,
+      );
       if (!applied.ok) return applied;
       changes = applied.value.changes;
       if (!applied.value.wrote) return unchanged(first ?? editId, changes);
@@ -1745,170 +1769,16 @@ function boardEditUpdate(
       },
     };
   }
-  if (edit.kind === "add_item") {
-    const canvas = MENU_BOARD_LAYOUTS[snapshot.layout].canvas;
-    if (
-      !layoutHasFrame(snapshot.layout, edit.frameId) ||
-      canvas !== (edit.rect !== null) ||
-      !menu.items.some((item) => item.id === edit.itemId)
-    )
-      return { ok: false, error: { code: "menu_board_edit_invalid" } };
-    const id = `element_${operationId.slice(0, 16)}`;
-    const existing = boardElement(snapshot, id);
-    if (existing !== undefined)
-      return {
-        ok: true,
-        value: {
-          value: { elementId: id, before: null, after: changeSide(existing) },
-          update: null,
-        },
-      };
-    const order = snapshot.elements
-      .filter((element) => element.placement.frameId === edit.frameId)
-      .reduce(
-        (highest, element) => Math.max(highest, element.placement.order + 1),
-        0,
-      );
-    const placement: MenuBoardPlacement =
-      edit.rect !== null
-        ? {
-            frameId: "canvas",
-            order,
-            rect: edit.rect,
-            constraints: MENU_BOARD_DEFAULT_CONSTRAINTS,
-          }
-        : edit.frameId === "canvas"
-          ? { frameId: "column_1", order }
-          : { frameId: edit.frameId, order };
-    const added = document.addElement({
-      id,
-      kind: "featured",
-      placement,
-      itemId: edit.itemId,
-      label: "",
-      note: "",
-      look: edit.look,
-    });
-    if (!added.ok) return crdtRefusal(added.error.code);
-    const after = boardElement(document.read(), id);
-    return {
-      ok: true,
-      value: {
-        value: {
-          elementId: id,
-          before: null,
-          after: after === undefined ? null : changeSide(after),
-        },
-        update: added.value,
-      },
-    };
-  }
-  if (edit.kind === "add_image") {
-    if (
-      !MENU_BOARD_LAYOUTS[snapshot.layout].canvas ||
-      !isMenuBoardMediaId(edit.mediaId) ||
-      !isMenuBoardText(edit.altText)
-    )
-      return { ok: false, error: { code: "menu_board_edit_invalid" } };
-    const id = `element_${operationId.slice(0, 16)}`;
-    const existing = boardElement(snapshot, id);
-    if (existing !== undefined)
-      return {
-        ok: true,
-        value: {
-          value: { elementId: id, before: null, after: changeSide(existing) },
-          update: null,
-        },
-      };
-    const order = snapshot.elements
-      .filter((element) => element.placement.frameId === "canvas")
-      .reduce(
-        (highest, element) => Math.max(highest, element.placement.order + 1),
-        0,
-      );
-    const added = document.addElement({
-      id,
-      kind: "image",
-      placement: {
-        frameId: "canvas",
-        order,
-        rect: edit.rect,
-        constraints: MENU_BOARD_DEFAULT_CONSTRAINTS,
-      },
-      mediaId: edit.mediaId,
-      altText: edit.altText,
-      fit: edit.fit,
-    });
-    if (!added.ok) return crdtRefusal(added.error.code);
-    const after = boardElement(document.read(), id);
-    return {
-      ok: true,
-      value: {
-        value: {
-          elementId: id,
-          before: null,
-          after: after === undefined ? null : changeSide(after),
-        },
-        update: added.value,
-      },
-    };
-  }
-  if (edit.kind === "add_text") {
-    const canvas = MENU_BOARD_LAYOUTS[snapshot.layout].canvas;
-    if (
-      !layoutHasFrame(snapshot.layout, edit.frameId) ||
-      canvas !== (edit.rect !== null)
-    )
-      return { ok: false, error: { code: "menu_board_edit_invalid" } };
-    const id = `element_${operationId.slice(0, 16)}`;
-    const existing = boardElement(snapshot, id);
-    if (existing !== undefined)
-      return {
-        ok: true,
-        value: {
-          value: { elementId: id, before: null, after: changeSide(existing) },
-          update: null,
-        },
-      };
-    const order = snapshot.elements
-      .filter((element) => element.placement.frameId === edit.frameId)
-      .reduce(
-        (highest, element) => Math.max(highest, element.placement.order + 1),
-        0,
-      );
-    const placement: MenuBoardPlacement =
-      edit.rect !== null
-        ? {
-            frameId: "canvas",
-            order,
-            rect: edit.rect,
-            constraints: MENU_BOARD_DEFAULT_CONSTRAINTS,
-          }
-        : edit.frameId === "canvas"
-          ? { frameId: "column_1", order }
-          : { frameId: edit.frameId, order };
-    const added = document.addElement({
-      id,
-      kind: "text",
-      placement,
-      text: edit.text,
-    });
-    if (!added.ok) return crdtRefusal(added.error.code);
-    const after = boardElement(document.read(), id);
-    return {
-      ok: true,
-      value: {
-        value: {
-          elementId: id,
-          before: null,
-          after: after === undefined ? null : changeSide(after),
-        },
-        update: added.value,
-      },
-    };
-  }
+  if (
+    edit.kind === "add_item" ||
+    edit.kind === "add_image" ||
+    edit.kind === "add_text"
+  )
+    return addEditUpdate(document, snapshot, edit, menu, operationId);
   if (edit.kind === "stack_elements")
     return stackEditUpdate(document, snapshot, edit, operationId);
+  if (isMenuBoardPageEdit(edit))
+    return pageEditUpdate(document, snapshot, edit, operationId);
   const element = boardElement(snapshot, edit.elementId);
   if (element === undefined)
     return { ok: false, error: { code: "menu_board_element_missing" } };
@@ -2171,6 +2041,100 @@ function boardEditUpdate(
   };
 }
 
+type MenuBoardAddEdit = Variant<
+  MenuBoardEdit,
+  "add_text" | "add_item" | "add_image"
+>;
+
+function addEditUpdate(
+  document: MenuBoardDoc,
+  snapshot: MenuBoardSnapshot,
+  edit: MenuBoardAddEdit,
+  menu: MenuDraftSnapshot,
+  operationId: string,
+): BoardEditOutcome {
+  if (
+    edit.pageId !== undefined &&
+    !snapshot.pages.some((page) => page.id === edit.pageId)
+  )
+    return { ok: false, error: { code: "menu_board_page_missing" } };
+  const canvas = MENU_BOARD_LAYOUTS[snapshot.layout].canvas;
+  const frameId = edit.kind === "add_image" ? "canvas" : edit.frameId;
+  const fits =
+    edit.kind === "add_image"
+      ? canvas && isMenuBoardMediaId(edit.mediaId) && isMenuBoardText(edit.altText)
+      : layoutHasFrame(snapshot.layout, frameId) &&
+        canvas === (edit.rect !== null) &&
+        (edit.kind === "add_text" ||
+          menu.items.some((item) => item.id === edit.itemId));
+  if (!fits) return { ok: false, error: { code: "menu_board_edit_invalid" } };
+  const id = `element_${operationId.slice(0, 16)}`;
+  const existing = boardElement(snapshot, id);
+  if (existing !== undefined)
+    return {
+      ok: true,
+      value: {
+        value: { elementId: id, before: null, after: changeSide(existing) },
+        update: null,
+      },
+    };
+  const order = snapshot.elements
+    .filter((element) => element.placement.frameId === frameId)
+    .reduce(
+      (highest, element) => Math.max(highest, element.placement.order + 1),
+      0,
+    );
+  const placement: MenuBoardPlacement =
+    edit.rect !== null
+      ? {
+          frameId: "canvas",
+          order,
+          rect: edit.rect,
+          constraints: MENU_BOARD_DEFAULT_CONSTRAINTS,
+        }
+      : frameId === "canvas"
+        ? { frameId: "column_1", order }
+        : { frameId, order };
+  const onPage = edit.pageId === undefined ? {} : { pageId: edit.pageId };
+  const added = document.addElement(
+    edit.kind === "add_text"
+      ? { id, kind: "text", placement, text: edit.text, ...onPage }
+      : edit.kind === "add_item"
+        ? {
+            id,
+            kind: "featured",
+            placement,
+            itemId: edit.itemId,
+            label: "",
+            note: "",
+            look: edit.look,
+            ...onPage,
+          }
+        : {
+            id,
+            kind: "image",
+            placement,
+            mediaId: edit.mediaId,
+            altText: edit.altText,
+            fit: edit.fit,
+            ...onPage,
+          },
+  );
+  if (!added.ok) return crdtRefusal(added.error.code);
+  const after = boardElement(document.read(), id);
+  return {
+    ok: true,
+    value: {
+      value: {
+        elementId: id,
+        before: null,
+        after: after === undefined ? null : changeSide(after),
+      },
+      update: added.value,
+    },
+  };
+}
+
 function stackProps(settings: MenuBoardStackSettings): Record<string, string> {
   return {
     direction: settings.direction,
@@ -2221,6 +2185,14 @@ function stackEditUpdate(
   );
   if (placed.length !== edit.elementIds.length)
     return { ok: false, error: { code: "menu_board_edit_invalid" } };
+  const stackPages = new Set(
+    members.flatMap((member) =>
+      member === undefined ? [] : [menuBoardElementPageId(member)],
+    ),
+  );
+  const stackPageId = members[0]?.pageId;
+  if (stackPages.size > 1)
+    return { ok: false, error: { code: "menu_board_edit_invalid" } };
   const left = Math.min(...placed.map(({ rect }) => rect.x));
   const top = Math.min(...placed.map(({ rect }) => rect.y));
   const right = Math.max(...placed.map(({ rect }) => rect.x + rect.width));
@@ -2250,6 +2222,7 @@ function stackEditUpdate(
       rect,
       constraints: MENU_BOARD_DEFAULT_CONSTRAINTS,
     },
+    ...(stackPageId === undefined ? {} : { pageId: stackPageId }),
     ...(stackProps(edit.settings) as {
       direction: MenuBoardStackDirection;
       gap: string;
@@ -2289,18 +2262,4 @@ function nextCanvasOrder(snapshot: MenuBoardSnapshot): number {
     (highest, element) => Math.max(highest, element.placement.order + 1),
     0,
   );
-}
-
-function crdtRefusal(code: string): Result<never, MenuBoardEditError> {
-  return {
-    ok: false,
-    error: {
-      code:
-        code === "text_too_long" ||
-        code === "collection_limit" ||
-        code === "invalid_document_shape"
-          ? "menu_board_edit_invalid"
-          : "menu_board_unavailable",
-    },
-  };
 }

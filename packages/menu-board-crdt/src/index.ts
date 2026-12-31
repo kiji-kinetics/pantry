@@ -22,7 +22,6 @@ import {
 import { MENU_LANGUAGES } from "@kiji-kinetics/std/language";
 
 import {
-  MENU_BOARD_ELEMENT_LIMIT,
   MENU_BOARD_ID_PROPS,
   MENU_BOARD_OPTIONAL_PROPS,
   MENU_BOARD_STYLE_TOKENS,
@@ -53,7 +52,37 @@ import {
   type MenuBoardSnapshot,
   type MenuBoardStyle,
   type MenuBoardStyleChanges,
+  type MenuBoardPage,
+  type MenuBoardTapTarget,
 } from "./board.ts";
+import {
+  addBoardPage,
+  moveBoardPage,
+  newElementPage,
+  parseStoredTap,
+  readBoardPages,
+  removeBoardPage,
+  renameBoardPage,
+  replaceBoardPages,
+  setBoardElementPages,
+  setBoardElementTap,
+  validateBoardPages,
+  writeElementPaging,
+  type MenuBoardElementPage,
+} from "./page-doc.ts";
+import {
+  MENU_BOARD_BOARD_ELEMENT_LIMIT,
+  MENU_BOARD_ROOT_PAGE_ID,
+  menuBoardElementPageId,
+} from "./pages.ts";
+
+export {
+  MENU_BOARD_ROOT_PAGE_ID,
+  MENU_BOARD_PAGE_LIMIT,
+  menuBoardElementPageId,
+  menuBoardPageElements,
+  menuBoardPagedContent,
+} from "./pages.ts";
 
 export {
   MENU_BOARD_BAND,
@@ -100,6 +129,7 @@ export {
   type MenuBoardImageFit,
   type MenuBoardItemRow,
   type MenuBoardLayout,
+  type MenuBoardPage,
   type MenuBoardPlacement,
   type MenuBoardProductLook,
   type MenuBoardRect,
@@ -111,6 +141,7 @@ export {
   type MenuBoardStyle,
   type MenuBoardStyleChanges,
   type MenuBoardStyleToken,
+  type MenuBoardTapTarget,
 } from "./board.ts";
 
 export const MENU_BOARD_SCHEMA = "menu_board_crdt.v1";
@@ -169,7 +200,7 @@ export const menuBoardDocument = defineSharedDoc({
   schema: MENU_BOARD_SCHEMA,
   limits: ENCODING_LIMITS,
   failures: FAILURES,
-  roots: { board: "map", elements: "map", style: "map" },
+  roots: { board: "map", elements: "map", style: "map", pages: "map" },
   shapeFailure: "invalid_document_shape",
   validate: validateDocument,
   unchangedFailure: "record_conflict",
@@ -211,29 +242,43 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     const layout: MenuBoardLayout = isMenuBoardLayout(layoutValue)
       ? layoutValue
       : "three_columns";
+    const pages = readBoardPages(this.doc);
+    const onPage = (pageId: string | undefined): boolean =>
+      pages.some((page) => page.id === (pageId ?? MENU_BOARD_ROOT_PAGE_ID));
     const placed: MenuBoardElement[] = [];
     const unplaced: MenuBoardElement[] = [];
     for (const [id, raw] of this.doc.getMap("elements")) {
       if (!(raw instanceof Y.Map)) continue;
-      const element = readElement(id, raw);
-      if (element === null) continue;
-      if (placementFitsLayout(layout, element.placement)) placed.push(element);
+      const read = readElement(id, raw);
+      if (read === null) continue;
+      const element =
+        read.tap === undefined || onPage(read.tap.pageId)
+          ? read
+          : withoutTap(read);
+      if (
+        placementFitsLayout(layout, element.placement) &&
+        onPage(element.pageId)
+      )
+        placed.push(element);
       else unplaced.push(element);
     }
-    const stacks = new Set(
+    const stacks = new Map(
       placed
         .filter(
           (element) =>
             element.kind === "stack" && element.placement.frameId === "canvas",
         )
-        .map((element) => element.id),
+        .map((element) => [element.id, menuBoardElementPageId(element)]),
     );
     for (let index = placed.length - 1; index >= 0; index -= 1) {
       const element = placed[index];
       if (
         element !== undefined &&
         element.placement.frameId === "stack" &&
-        (element.kind === "stack" || !stacks.has(element.placement.stackId))
+        (element.kind === "stack" ||
+          !stacks.has(element.placement.stackId) ||
+          stacks.get(element.placement.stackId) !==
+            menuBoardElementPageId(element))
       ) {
         placed.splice(index, 1);
         unplaced.push(element);
@@ -245,6 +290,7 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
       title: String(board.get("title") ?? ""),
       layout,
       style: readStyle(this.doc),
+      pages,
       elements: placed,
       unplaced,
     };
@@ -328,6 +374,44 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
 
   restoreTo(target: MenuBoardSnapshot): MenuBoardCrdtResult<MenuBoardUpdate> {
     return this.mutate(replaceBoard.bind(null, target));
+  }
+
+  addPage(
+    page: MenuBoardPage,
+    index: number | null = null,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(addBoardPage.bind(null, page, index));
+  }
+
+  renamePage(
+    pageId: string,
+    title: string,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(renameBoardPage.bind(null, pageId, title));
+  }
+
+  movePage(pageId: string, index: number): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(moveBoardPage.bind(null, pageId, index));
+  }
+
+  removePage(
+    pageId: string,
+    onlyEmpty = false,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(removeBoardPage.bind(null, pageId, onlyEmpty));
+  }
+
+  setElementPages(
+    changes: readonly MenuBoardElementPage[],
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(setBoardElementPages.bind(null, changes));
+  }
+
+  setElementTap(
+    elementId: string,
+    tap: MenuBoardTapTarget | null,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(setBoardElementTap.bind(null, elementId, tap));
   }
 
   translate(
@@ -457,6 +541,14 @@ function addBoardElement(
     );
   }
   elements.set(element.id, value);
+  const pageId = newElementPage(doc, element.pageId);
+  if (
+    !writeElementPaging(value, {
+      ...(pageId === undefined ? {} : { pageId }),
+      ...(element.tap === undefined ? {} : { tap: element.tap }),
+    })
+  )
+    return failure("invalid_document_shape");
   return success(null);
 }
 
@@ -508,7 +600,7 @@ function placeBoardElements(
   placements: readonly MenuBoardElementPlacement[],
   doc: Y.Doc,
 ): MenuBoardCrdtResult<null> {
-  if (placements.length > MENU_BOARD_ELEMENT_LIMIT)
+  if (placements.length > MENU_BOARD_BOARD_ELEMENT_LIMIT)
     return failure("collection_limit");
   const seen = new Set<string>();
   for (const { elementId, placement } of placements) {
@@ -533,6 +625,7 @@ function replaceBoard(
     if (tokens[token] === undefined) style.delete(token);
   const styled = setBoardStyle(target.style, doc);
   if (!styled.ok) return styled;
+  replaceBoardPages(target.pages, doc);
   const elements = doc.getMap("elements");
   const wanted = new Map(
     [...target.elements, ...target.unplaced].map((element) => [
@@ -559,6 +652,8 @@ function replaceBoard(
       if (key !== "kind" && current.get(key) !== value) current.set(key, value);
     const moved = moveBoardElement(element.id, element.placement, doc);
     if (!moved.ok) return moved;
+    if (!writeElementPaging(current, element))
+      return failure("invalid_document_shape");
   }
   return success(null);
 }
@@ -588,10 +683,9 @@ function validateDocument(doc: Y.Doc): MenuBoardCrdtResult<null> {
     !isMenuBoardLayout(board.get("layout"))
   )
     return failure("invalid_document_shape");
-  const elements = doc.getMap("elements");
-  if (elements.size > MENU_BOARD_ELEMENT_LIMIT)
-    return failure("collection_limit");
-  for (const [id, element] of elements) {
+  const pages = validateBoardPages(doc);
+  if (!pages.ok) return pages;
+  for (const [id, element] of doc.getMap("elements")) {
     if (!(element instanceof Y.Map) || readElement(id, element) === null)
       return failure("invalid_document_shape");
   }
@@ -621,10 +715,20 @@ function readElement(
       return null;
     translationKeys += 1;
   }
+  const page: unknown = element.get("page");
+  const tap = element.has("tap") ? parseStoredTap(element.get("tap")) : undefined;
   if (
     placement === null ||
+    tap === null ||
+    (page !== undefined && !isMenuBoardId(page)) ||
     element.size !==
-      2 + text.length + ids.length + optional.length + translationKeys
+      2 +
+        text.length +
+        ids.length +
+        optional.length +
+        translationKeys +
+        (page === undefined ? 0 : 1) +
+        (tap === undefined ? 0 : 1)
   )
     return null;
   for (const key of optional)
@@ -655,7 +759,14 @@ function readElement(
     placement,
     ...props,
     ...(translations === undefined ? {} : { translations }),
+    ...(page === undefined ? {} : { pageId: page }),
+    ...(tap === undefined ? {} : { tap }),
   } as MenuBoardElement;
+}
+
+function withoutTap(element: MenuBoardElement): MenuBoardElement {
+  const { tap: _tap, ...rest } = element;
+  return rest as MenuBoardElement;
 }
 
 function parsePlacement(value: unknown): MenuBoardPlacement | null {

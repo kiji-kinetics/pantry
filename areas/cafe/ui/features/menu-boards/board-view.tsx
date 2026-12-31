@@ -30,6 +30,7 @@ import {
   type MenuBoardElement,
   type MenuBoardFrameId,
   type MenuBoardLayout,
+  type MenuBoardPage,
   type MenuBoardRect,
   type MenuBoardFontFamily,
   type MenuBoardItemRow,
@@ -40,6 +41,7 @@ import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { fitLists } from "./board-fit";
 import "./board-fonts";
 import type { BoardContent } from "./board-languages";
+import { BoardTap, boardPageContent, type BoardTapHandler } from "./board-tap";
 import "./board-view.css";
 
 export type { BoardContent };
@@ -106,6 +108,8 @@ export function ScaledBoard(props: Readonly<{
   facts: BoardFactsView;
   selectedElementId?: string | null;
   onSelectElement?: (elementId: string) => void;
+  pageId?: string;
+  onTap?: BoardTapHandler;
   fill?: boolean;
   previewShape?: MenuBoardScreenShape;
   overlay?: (scale: number, size: BoardSize) => React.ReactNode;
@@ -132,7 +136,7 @@ export function ScaledBoard(props: Readonly<{
   >
     <div
       className="menu-board-scaler"
-      style={{ width: size.width, height: size.height, transform: `scale(${scale})` }}
+      style={{ width: size.width, height: size.height, transform: `scale(${scale})`, "--board-scale": scale } as React.CSSProperties}
     >
       <BoardSurface {...props} size={size} design={design} shown={scale > 0} />
       {props.overlay?.(scale, size) ?? null}
@@ -178,11 +182,13 @@ function BoardSurface(props: Readonly<{
   facts: BoardFactsView;
   selectedElementId?: string | null;
   onSelectElement?: (elementId: string) => void;
+  pageId?: string;
+  onTap?: BoardTapHandler;
   size: BoardSize;
   design: BoardSize;
   shown: boolean;
 }>): React.ReactNode {
-  const { content } = props;
+  const content = boardPageContent(props.content, props.pageId);
   const surface = React.useRef<HTMLDivElement>(null);
   const room = listRoom(content, props.facts.facts, props.facts.pickup ?? null);
   React.useLayoutEffect(
@@ -204,6 +210,7 @@ function BoardSurface(props: Readonly<{
     pickup: props.facts.pickup ?? null,
     selectedElementId: props.selectedElementId ?? null,
     onSelectElement: props.onSelectElement,
+    onTap: props.onTap,
   };
   const variables = styleVariables(content.style);
   const itemRow = content.style?.itemRow;
@@ -257,6 +264,7 @@ type RenderContext = Readonly<{
   pickup: MenuScreenPickup | null;
   selectedElementId: string | null;
   onSelectElement: ((elementId: string) => void) | undefined;
+  onTap: BoardTapHandler | undefined;
 }>;
 
 function listRoom(content: BoardContent, facts: MenuScreenFacts | null, pickup: MenuScreenPickup | null): string {
@@ -302,6 +310,7 @@ function renderElement(context: RenderContext, element: MenuBoardElement): React
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element)}
+    <BoardTap content={context.content} element={element} onTap={context.onTap} />
   </div>;
 }
 
@@ -342,8 +351,7 @@ function renderCanvasElement(
   const { element, rect } = placed;
   const select = context.onSelectElement;
   const band = bands.get(element.id);
-  return <div
-    key={element.id}
+  return <React.Fragment key={element.id}><div
     className={`menu-board-element menu-board-canvas-element menu-board-element-${element.kind}`}
     data-element-id={element.id}
     data-selected={context.selectedElementId === element.id ? "true" : undefined}
@@ -358,7 +366,12 @@ function renderCanvasElement(
     onClick={select === undefined ? undefined : selectElement.bind(null, select, element.id)}
   >
     {renderElementBody(context, element, band)}
-  </div>;
+  </div><BoardTap
+    content={context.content}
+    element={element}
+    onTap={context.onTap}
+    canvas={{ rect, layer: Math.floor(placed.layer) + 1 }}
+  /></React.Fragment>;
 }
 
 type PhotoBand = Readonly<{ columns: number; rows: number; namesAtLeft: boolean }>;
@@ -698,7 +711,13 @@ export function money(price: Readonly<{ amountMinor: number; currency: string }>
 }
 
 export function draftBoardContent(
-  board: Readonly<{ title: string; layout: MenuBoardLayout; style?: MenuBoardStyle; elements: readonly MenuBoardElement[] }>,
+  board: Readonly<{
+    title: string;
+    layout: MenuBoardLayout;
+    style?: MenuBoardStyle;
+    pages?: readonly MenuBoardPage[];
+    elements: readonly MenuBoardElement[];
+  }>,
   menu: MenuDraftSnapshot,
   mediaBase: string | null = null,
 ): BoardContent {
@@ -713,6 +732,7 @@ export function draftBoardContent(
     title: board.title,
     layout: board.layout,
     style: board.style,
+    ...(board.pages === undefined ? {} : { pages: board.pages }),
     elements: board.elements,
     sections,
     items,
