@@ -15,6 +15,13 @@ use std::{
 
 const DIRECTORY: &str = "assets/bakery-mujoco/fr10-workcell/native";
 
+#[derive(Clone, Copy)]
+pub enum TrayHeat {
+    Ambient,
+    Uniform,
+    Uneven,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
 pub enum Cell {
@@ -287,13 +294,19 @@ impl Assets {
         )
     }
 
-    pub fn overhead(&self) -> Result<(PathBuf, PathBuf, String)> {
-        self.workcell_manifest(
+    pub fn overhead(&self, heat: TrayHeat) -> Result<(PathBuf, PathBuf, String)> {
+        let (file, identity) = match heat {
+            TrayHeat::Ambient => ("native.xml", "overhead-v1"),
+            TrayHeat::Uniform => ("hot.xml", "overhead-hot-v1"),
+            TrayHeat::Uneven => ("uneven.xml", "overhead-uneven-v1"),
+        };
+        let (model, setup, hash) = self.workcell_manifest(
             "assets/bakery-mujoco/overhead-workcell",
             env!("BAKERY_OVERHEAD_ASSETS_HASH"),
-            "overhead-v1",
+            identity,
             "Overhead exchange",
-        )
+        )?;
+        Ok((model.with_file_name(file), setup, hash))
     }
 
     /// The loose-tin spanner-oven fixture's base XML, setup and identity.

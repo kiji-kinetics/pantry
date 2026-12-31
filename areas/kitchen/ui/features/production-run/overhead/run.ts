@@ -22,13 +22,44 @@ const arm = Type.Object({
   jaws: pair,
   padForceN: pair,
   compression: pair,
+  shear: pair,
+  bend: pair,
+  sensedLiftN: number,
+  tabDropMm: number,
+  sourceForceN: number,
   liftN: number,
   assistN: number,
-  supportForceN: number,
+  supportN: pair,
+  rollTorqueNm: number,
   poses: Type.Tuple([pose, pose, pose, pose]),
   tilt: number,
 });
+const recovery = Type.Union([
+  Type.Object(
+    {
+      kind: Type.Union([Type.Literal("none"), Type.Literal("opening")]),
+      shiftMm: Type.Optional(Type.Never()),
+      samples: Type.Optional(Type.Never()),
+      spreadMm: Type.Optional(Type.Never()),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      kind: Type.Union([
+        Type.Literal("aligning"),
+        Type.Literal("regripping"),
+        Type.Literal("recovered"),
+      ]),
+      shiftMm: pair,
+      samples: Type.Integer({ minimum: 3, maximum: 5 }),
+      spreadMm: Type.Number({ minimum: 0, maximum: 0.25 }),
+    },
+    { additionalProperties: false },
+  ),
+]);
 const frame = Type.Object({
+  recovery,
   oven: Type.Tuple([number, number, number]),
   loader: arm,
   unloader: arm,

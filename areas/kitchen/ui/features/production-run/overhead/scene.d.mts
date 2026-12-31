@@ -18,6 +18,8 @@ export class OverheadScene {
     }>,
   );
   load(): Promise<void>;
+  readonly heatZones: readonly { color: string; celsius: number }[];
+  setHeatMap(enabled: boolean): void;
   setCameraPreset(view: Camera | null): void;
   setFrame(frame: Readonly<{ time: number }>): void;
   dispose(): void;
