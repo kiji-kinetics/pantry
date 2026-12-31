@@ -42,8 +42,13 @@ export function modelPacks(root) {
     "overhead-workcell",
   ];
   for (const folder of workcells) {
-    for (const file of ["manifest.json", "native.xml", "setup.json"])
-      paths.add(`assets/bakery-mujoco/${folder}/${file}`);
+    const directory = `assets/bakery-mujoco/${folder}/`;
+    const index = directory + "manifest.json";
+    paths.add(index);
+    const files = JSON.parse(readFileSync(join(root, index), "utf8"));
+    for (const file of Object.keys(files)) {
+      if (file.startsWith(directory) && !file.endsWith(".glb")) paths.add(file);
+    }
   }
   const contents = new Map();
   for (const path of paths) {

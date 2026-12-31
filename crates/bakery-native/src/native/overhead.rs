@@ -3,7 +3,7 @@
 use super::{Point, point, pose, required};
 use crate::{
     artifact::read_json,
-    assets::Assets,
+    assets::{Assets, TrayHeat},
     mj::{Data, Model, Object},
 };
 use anyhow::{Context, Result, ensure};
@@ -28,11 +28,20 @@ pub enum Scenario {
     Exchange,
     WristConflict,
     MissedPickup,
+    RetryPickup,
+    HotTray,
+    HotOffset,
+    UnevenHeat,
+    BlockedView,
     MissedLatch,
     CarriageConflict,
     CloseCarriages,
+    LowRack,
     MissingRack,
     HeavyTray,
+    LowFriction,
+    SlippingTray,
+    OffCentre,
 }
 
 #[derive(Deserialize)]
@@ -79,6 +88,17 @@ struct Setup {
     unloader: Vec<[f64; 8]>,
     velocity: [f64; 7],
     targets: Targets,
+    empty_tin: EmptyTin,
+    depth_gain: [f64; 7],
+    rack_gain: [f64; 7],
+    hot_offset: f64,
+    uneven_offset: f64,
+}
+#[derive(Deserialize)]
+struct EmptyTin {
+    mass: f64,
+    height: f64,
+    inertia: [f64; 3],
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -90,6 +110,7 @@ struct Targets {
 #[derive(Serialize)]
 pub struct Frame {
     oven: [f64; 3],
+    recovery: Recovery,
     loader: ArmFrame,
     unloader: ArmFrame,
 }
@@ -98,9 +119,15 @@ pub struct Frame {
 struct ArmFrame {
     pad_force_n: [f64; 2],
     compression: [f64; 2],
+    shear: [f64; 2],
+    bend: [f64; 2],
+    sensed_lift_n: f64,
+    tab_drop_mm: f64,
+    source_force_n: f64,
     lift_n: f64,
     assist_n: f64,
-    support_force_n: f64,
+    roll_torque_nm: f64,
+    support_n: [f64; 2],
     rail: f64,
     angles: [f64; 6],
     jaws: [f64; 2],
@@ -164,25 +191,93 @@ struct Grasp {
 #[derive(Default)]
 struct Forces {
     pads: [f64; 2],
+    source: [f64; 2],
     lift: f64,
-    support: f64,
-    seats: u8,
+    roll_torque: f64,
+    support: [f64; 2],
 }
 
 const CONFIRM: usize = HZ * 40 / 1000;
+const RELAX: usize = HZ * 90 / 1000;
+
+fn support_steps(previous: usize, [left, right]: [f64; 2], weight: f64, still: bool) -> usize {
+    if still && left.min(right) >= 0.1 * weight && (left + right - weight).abs() < 0.1 * weight {
+        previous + 1
+    } else {
+        0
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Reading {
+    lift: f64,
+    drop: f64,
+}
+
+struct GripSensor {
+    tab: usize,
+    state: u32,
+    drift: f64,
+    delay: [Reading; 5],
+    previous_drop: [f64; 5],
+    reading: Reading,
+    projected_drop: f64,
+}
+
+impl GripSensor {
+    fn sample(&mut self, data: &Data, pads: [usize; 2], lift: f64, carrying: bool, sample: usize) {
+        // Three uniform draws give bounded noise with unit standard deviation.
+        // The streams are independent of host batch size and replay speed.
+        let mut noise = 0.;
+        for _ in 0..3 {
+            self.state = self.state.wrapping_mul(1664525).wrapping_add(1013904223);
+            noise += f64::from(self.state) / 2147483648. - 1.;
+        }
+        if !carrying {
+            self.reading = Reading::default();
+            self.projected_drop = 0.;
+            return;
+        }
+        // Measure relative motion at the pad faces, after their elastic travel.
+        let [left, right] = pads;
+        let mid = (point(data.geom_xpos(), left) + point(data.geom_xpos(), right)) * 0.5;
+        let rotation = &data.geom_xmat()[9 * left..9 * left + 9];
+        let up = Point::new(rotation[2], rotation[5], rotation[8]);
+        let next = Reading {
+            lift: lift + 1.2 * noise + self.drift * sample as f64 / 500.,
+            drop: (mid - point(data.geom_xpos(), self.tab)).dot(&up),
+        };
+        // Five samples at 500 Hz give 10 ms of latency.
+        self.reading = self.delay[0];
+        self.delay.rotate_left(1);
+        self.delay[4] = next;
+        // Project downward travel over the 10 ms sensor delay and 20 ms
+        // motor response. Only observed travel can stop the simulation.
+        let change = (self.reading.drop - self.previous_drop[0]).max(0.);
+        self.previous_drop.rotate_left(1);
+        self.previous_drop[4] = self.reading.drop;
+        self.projected_drop = self.projected_drop.max(self.reading.drop + 3. * change);
+    }
+}
+
 struct Arm {
     forces: Forces,
+    sensor: GripSensor,
     touch_steps: usize,
     assist: f64,
     pinched_steps: usize,
+    source_steps: usize,
     seated_steps: usize,
     axes: Vec<Axis>,
     jaws: [Joint; 2],
     inserts: [usize; 2],
+    shear: [usize; 2],
     pads: [usize; 2],
     jaw_motors: [usize; 2],
     tool: usize,
     bodies: [usize; 4],
+    ends: [usize; 2],
+    bend: [usize; 2],
     mass: f64,
     path: Vec<[f64; 8]>,
     grasps: Vec<Grasp>,
@@ -228,6 +323,10 @@ impl Arm {
             Joint::bind(model, &format!("{arm}_compression-1"))?.pos,
             Joint::bind(model, &format!("{arm}_compression1"))?.pos,
         ];
+        let shear = [
+            Joint::bind(model, &format!("{arm}_shear-1"))?.pos,
+            Joint::bind(model, &format!("{arm}_shear1"))?.pos,
+        ];
         let pads = [
             required(model, Object::Geom, &format!("{arm}_pad-1"), "overhead")?,
             required(model, Object::Geom, &format!("{arm}_pad1"), "overhead")?,
@@ -241,7 +340,16 @@ impl Arm {
         for (id, part) in bodies.iter_mut().zip(["tray", "pie0", "pie1", "pie2"]) {
             *id = required(model, Object::Body, &format!("{load}_{part}"), "overhead")?;
         }
-        let mass = bodies.iter().map(|&b| model.body_mass()[b]).sum();
+        let ends = [
+            required(model, Object::Body, &format!("{load}_front"), "overhead")?,
+            required(model, Object::Body, &format!("{load}_rear"), "overhead")?,
+        ];
+        let bend = ends.map(|id| model.jnt_qposadr()[model.body_jntadr()[id] as usize] as usize);
+        let mass = bodies
+            .iter()
+            .chain(&ends)
+            .map(|&b| model.body_mass()[b])
+            .sum();
         // Read jaw transitions from the same motion program as the arm targets.
         let mut grasps = Vec::new();
         let mut close = 0;
@@ -270,17 +378,30 @@ impl Arm {
         let [x, y, z] = destination;
         Ok(Self {
             forces: Forces::default(),
+            sensor: GripSensor {
+                tab: required(model, Object::Geom, &format!("{load}_tab_core"), "overhead")?,
+                state: 191 + index as u32,
+                drift: if index == 0 { 0.01 } else { -0.01 },
+                delay: [Reading::default(); 5],
+                previous_drop: [0.; 5],
+                reading: Reading::default(),
+                projected_drop: 0.,
+            },
             touch_steps: 0,
             assist: 0.,
             pinched_steps: 0,
+            source_steps: 0,
             seated_steps: 0,
             axes,
             jaws,
             inserts,
+            shear,
             pads,
             jaw_motors,
             tool,
             bodies,
+            ends,
+            bend,
             mass,
             path,
             grasps,
@@ -307,7 +428,7 @@ impl Arm {
         // tray and tins. The tool Jacobian includes the resulting wrist moment.
         if self.assist > 0. {
             let mut centre = Point::zeros();
-            for &body in &self.bodies {
+            for &body in self.bodies.iter().chain(&self.ends) {
                 centre += point(data.xipos(), body) * model.body_mass()[body];
             }
             centre /= self.mass;
@@ -343,16 +464,19 @@ impl Arm {
         }
         // Slow down near the 44 mm tab, then build squeeze through motor lag.
         let approach = (16. + 6000. * (gap - 0.044)).clamp(16., 88.);
-        let squeeze = 95. * (self.touch_steps as f64 * DT / 0.08).min(1.);
         let carry = &self.grasps[self.carry];
-        if tick >= carry.release - 140 * HZ / 1000
-            && tick < carry.release
-            && self.forces.support >= self.mass * 9.81 * 0.6
-        {
-            let remaining = (carry.release - tick) as f64 * DT;
-            return 12. + 83. * ((remaining - 0.05) / 0.09).clamp(0., 1.);
+        // Retain extra grip until set-down so the controller cannot hunt as slip slows.
+        let squeeze = if (carry.close..carry.release).contains(&tick) {
+            72. + 23. * ((self.sensor.projected_drop - 0.0001) / 0.00025).clamp(0., 1.)
+        } else {
+            95.
+        };
+        if (carry.hold..carry.release).contains(&tick) && self.seated_steps >= CONFIRM {
+            // Lose support during the ramp and the next command restores squeeze.
+            let progress = (self.seated_steps - CONFIRM) as f64 / RELAX as f64;
+            return squeeze - (squeeze - 12.) * progress.min(1.);
         }
-        approach.max(squeeze)
+        approach.max(squeeze * (self.touch_steps as f64 * DT / 0.08).min(1.))
     }
 
     fn closing(&self, tick: usize) -> bool {
@@ -369,13 +493,21 @@ impl Arm {
             self.touch_steps += 1;
         }
         let weight = self.mass * 9.81;
-        if forces.support >= 0.75 * weight && self.tilt < 0.1 && weakest > 5. {
-            // Relieve pressure on the destination as the last edge settles.
-            self.assist =
-                (self.assist + DT * 55. * (forces.support - weight)).clamp(0., 0.5 * weight);
+        let [left, right] = forces.support;
+        let support = left + right;
+        let residual = support - weight;
+        let carry = &self.grasps[self.carry];
+        let carrying = (carry.hold..carry.release).contains(&tick);
+        if tick.is_multiple_of(STRIDE) {
+            self.sensor
+                .sample(data, self.pads, forces.lift, carrying, tick / STRIDE);
+        }
+        if carrying && support >= 0.88 * weight && self.tilt < 0.04 && weakest > 5. {
+            // The seated tray must not feed back into a later grip on the latch.
+            self.assist = (self.assist + DT * 30. * residual).clamp(0., 0.5 * weight);
         } else {
             // Filter contact impulses over 40 ms, with bounded acceleration headroom.
-            let measured = forces.lift.clamp(0., 1.25 * weight);
+            let measured = self.sensor.reading.lift.clamp(0., 1.25 * weight);
             self.assist += DT / (0.04 + DT) * (measured - self.assist);
         }
         if weakest >= 40. {
@@ -383,16 +515,12 @@ impl Arm {
         } else {
             self.pinched_steps = 0;
         }
-        if forces.seats == 3
-            && forces.support >= 0.75 * self.mass * 9.81
+        let still = forces.lift.abs() < 0.1 * weight
             && self.tilt < 0.1
-            && model.body_velocity(data, self.bodies[0])[5].abs() < 0.005
-        {
-            self.seated_steps += 1;
-        } else {
-            self.seated_steps = 0;
-        }
-        self.report.peak_support_n = self.report.peak_support_n.max(forces.support);
+            && model.body_velocity(data, self.bodies[0])[5].abs() < 0.005;
+        self.source_steps = support_steps(self.source_steps, forces.source, weight, still);
+        self.seated_steps = support_steps(self.seated_steps, forces.support, weight, still);
+        self.report.peak_support_n = self.report.peak_support_n.max(support);
         self.forces = forces;
     }
 
@@ -400,9 +528,15 @@ impl Arm {
         ArmFrame {
             pad_force_n: self.forces.pads,
             compression: self.inserts.map(|pos| data.qpos()[pos]),
+            shear: self.shear.map(|pos| data.qpos()[pos]),
+            bend: self.bend.map(|pos| data.qpos()[pos]),
+            sensed_lift_n: self.sensor.reading.lift,
+            tab_drop_mm: self.sensor.reading.drop * 1000.,
+            source_force_n: self.forces.source.iter().sum(),
             lift_n: self.forces.lift,
             assist_n: self.assist,
-            support_force_n: self.forces.support,
+            roll_torque_nm: self.forces.roll_torque,
+            support_n: self.forces.support,
             rail: data.qpos()[self.axes[0].joint.pos],
             angles: std::array::from_fn(|i| data.qpos()[self.axes[i + 1].joint.pos]),
             jaws: std::array::from_fn(|i| data.qpos()[self.jaws[i].pos]),
@@ -431,9 +565,11 @@ impl Arm {
             r.peak_speed_ratio <= 1. && r.peak_effort_ratio <= 1.000001,
             "Drive limit exceeded"
         );
+        // The centred pad has 0.75 mm of clearance inside the tab pocket.
+        ensure!(self.sensor.reading.drop < 0.00065, "Tray slip limit");
         if tick == self.grasps[self.carry].release {
             ensure!(
-                contact.support == 3 && self.seated_steps >= CONFIRM,
+                contact.support == 3 && self.seated_steps >= CONFIRM + RELAX,
                 "Tray not supported at release"
             );
         }
@@ -463,6 +599,7 @@ impl Arm {
             let v = model.body_velocity(data, tray);
             ensure!(
                 contact.support == 3
+                    && self.seated_steps >= CONFIRM
                     && contact.tray == 0
                     && gap >= 0.075
                     && v[3..].iter().map(|x| x * x).sum::<f64>() <= 0.02 * 0.02,
@@ -498,13 +635,14 @@ struct Grip {
 enum Contact {
     Forbidden,
     Rest,
+    Source(usize),
     Support(usize, u8),
     Pad(usize, u8, bool),
 }
 
 fn rule(a: &str, b: &str) -> Contact {
     for (i, load) in LOADS.iter().enumerate() {
-        if a == format!("{load}_deck") {
+        if a.starts_with(&format!("{load}_")) && a.ends_with("_deck") {
             if b.starts_with(&format!("{load}_pie")) && b.ends_with("_0") {
                 return Contact::Rest;
             }
@@ -512,11 +650,11 @@ fn rule(a: &str, b: &str) -> Contact {
                 return if i == 0 {
                     Contact::Support(i, 1 << side)
                 } else {
-                    Contact::Rest
+                    Contact::Source(i)
                 };
             }
             if i == 0 && b == "prep" {
-                return Contact::Rest;
+                return Contact::Source(i);
             }
             if i == 1 && b == "rack" {
                 return Contact::Support(i, 3);
@@ -536,10 +674,210 @@ fn rule(a: &str, b: &str) -> Contact {
     Contact::Forbidden
 }
 
+#[derive(Clone, Copy, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+enum Recovery {
+    None,
+    Opening,
+    Aligning(TabEstimate),
+    Regripping(TabEstimate),
+    Recovered(TabEstimate),
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TabEstimate {
+    shift_mm: [f64; 2],
+    samples: usize,
+    spread_mm: f64,
+}
+
+// A simulated wrist camera. Samples are available after two 50 Hz frames
+// and expire five frames later, even if the tab has disappeared.
+struct TabCamera {
+    blocked: bool,
+    seed: u32,
+    history: std::collections::VecDeque<(usize, [f64; 2])>,
+}
+
+impl TabCamera {
+    const PERIOD: usize = HZ / 50;
+
+    fn observe(&mut self, arm: &Arm, data: &Data, tick: usize, opening: bool) {
+        if !tick.is_multiple_of(Self::PERIOD)
+            || (opening && (self.blocked || arm.gap(data) < 0.075))
+        {
+            return;
+        }
+        let mut shift = arm.tab_offset(data);
+        for value in &mut shift {
+            self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let noise = (f64::from(self.seed) / 2147483648. - 1.) * 0.00008;
+            *value = ((*value + noise) / 0.00005).round() * 0.00005;
+        }
+        if self.history.len() == 7 {
+            self.history.pop_front();
+        }
+        self.history.push_back((tick, shift));
+    }
+
+    fn estimate(&self, tick: usize) -> Result<TabEstimate> {
+        let mut sum = [0.; 2];
+        let mut low = [f64::INFINITY; 2];
+        let mut high = [f64::NEG_INFINITY; 2];
+        let mut samples = 0;
+        for &(captured, shift) in &self.history {
+            if !(2 * Self::PERIOD..7 * Self::PERIOD).contains(&(tick - captured)) {
+                continue;
+            }
+            samples += 1;
+            for axis in 0..2 {
+                sum[axis] += shift[axis];
+                low[axis] = low[axis].min(shift[axis]);
+                high[axis] = high[axis].max(shift[axis]);
+            }
+        }
+        ensure!(samples >= 3, "Insufficient fresh tab observations");
+        let spread_mm = (high[0] - low[0]).hypot(high[1] - low[1]) * 1000.;
+        ensure!(spread_mm <= 0.25, "Inconsistent tab observations");
+        let shift_mm = sum.map(|v| v * 1000. / samples as f64);
+        // Reserve 0.15 mm for the two-axis noise and quantization bound.
+        ensure!(
+            shift_mm[0].hypot(shift_mm[1]) + 0.15 <= 3.,
+            "Missed tray tab"
+        );
+        Ok(TabEstimate {
+            shift_mm,
+            samples,
+            spread_mm,
+        })
+    }
+}
+
+fn ease(t: f64) -> f64 {
+    let u = t.clamp(0., 1.);
+    u.powi(3) * (10. + u * (-15. + 6. * u))
+}
+
+impl Arm {
+    // Hold the correction through pickup or release, then blend it out during withdrawal.
+    fn align_wrist(
+        &mut self,
+        event: usize,
+        start: usize,
+        duration: usize,
+        gain: [f64; 7],
+        [x, y]: [f64; 2],
+    ) {
+        let mut offset = gain.map(|v| v * y);
+        offset[0] = x;
+        let withdraw = event + HZ / 2;
+        let blend = HZ * 8 / 10;
+        for row in start / STRIDE..(withdraw + blend) / STRIDE {
+            let tick = row * STRIDE;
+            let amount = ease((tick - start) as f64 / duration as f64)
+                - ease(tick.saturating_sub(withdraw) as f64 / blend as f64);
+            for (value, adjustment) in self.path[row].iter_mut().zip(offset) {
+                *value += amount * adjustment;
+            }
+        }
+    }
+
+    fn tab_offset(&self, data: &Data) -> [f64; 2] {
+        let positions = data.geom_xpos();
+        let midpoint = (point(positions, self.pads[0]) + point(positions, self.pads[1])) * 0.5;
+        let delta = point(positions, self.sensor.tab) - midpoint;
+        [delta.x, delta.y]
+    }
+
+    fn recover_pickup(
+        &mut self,
+        data: &Data,
+        tick: usize,
+        gain: [f64; 7],
+        state: Recovery,
+        camera: &TabCamera,
+    ) -> Result<Recovery> {
+        const OPEN: usize = HZ * 35 / 100;
+        const ALIGN: usize = HZ * 35 / 100;
+        let grasp = &self.grasps[0];
+        if matches!(
+            state,
+            Recovery::Opening | Recovery::Aligning(_) | Recovery::Regripping(_)
+        ) {
+            ensure!(
+                self.forces.source.iter().all(|&force| force > 0.),
+                "Lost rail support during retry"
+            );
+        }
+        match state {
+            Recovery::None if tick == grasp.hold && self.gap(data) >= 0.045 => {
+                ensure!(self.source_steps >= CONFIRM, "Missed tray tab");
+                camera.estimate(tick)?;
+                // Insert a single hold into the unloader's parked time budget.
+                // The loader and the physics clock continue without a reset.
+                let delay = OPEN + ALIGN + (grasp.hold - grasp.close);
+                let first = tick / STRIDE;
+                let count = delay / STRIDE;
+                let last = self.path.len() - count;
+                let hold = self.path[first];
+                self.path.copy_within(first..last, first + count);
+                self.path[first..first + count].fill(hold);
+                self.grasps[0] = Grasp {
+                    close: tick + OPEN + ALIGN,
+                    hold: tick + delay,
+                    release: grasp.release + delay,
+                };
+                Ok(Recovery::Opening)
+            }
+            Recovery::Opening if tick == grasp.close - ALIGN => {
+                ensure!(
+                    self.gap(data) >= 0.075 && self.source_steps >= CONFIRM,
+                    "Retry needs open jaws and a supported tray"
+                );
+                let estimate = camera.estimate(tick)?;
+                self.align_wrist(
+                    grasp.hold,
+                    tick,
+                    ALIGN,
+                    gain,
+                    estimate.shift_mm.map(|v| v / 1000.),
+                );
+                Ok(Recovery::Aligning(estimate))
+            }
+            Recovery::Aligning(estimate) if tick == grasp.close => {
+                ensure!(
+                    self.source_steps >= CONFIRM,
+                    "Retry needs open jaws and a supported tray"
+                );
+                Ok(Recovery::Regripping(estimate))
+            }
+            Recovery::Regripping(estimate) if tick == grasp.hold => {
+                ensure!(
+                    self.source_steps >= CONFIRM
+                        && self.pinched_steps >= CONFIRM
+                        && (0.043..0.045).contains(&self.gap(data)),
+                    "Missed tray tab"
+                );
+                Ok(Recovery::Recovered(estimate))
+            }
+            _ => Ok(state),
+        }
+    }
+}
+
 pub struct Exchange {
     model: Model,
     data: Data,
     arms: [Arm; 2],
+    depth_gain: [f64; 7],
+    recovery: Recovery,
+    oven_entry: usize,
+    camera: TabCamera,
     oven: [usize; 3],
     tick: usize,
     jac: Vec<f64>,
@@ -553,7 +891,12 @@ pub struct Exchange {
 
 impl Exchange {
     fn new(assets: &Assets, scenario: Scenario) -> Result<(Self, String)> {
-        let (xml, setup, hash) = assets.overhead()?;
+        let heat = match scenario {
+            Scenario::HotTray | Scenario::HotOffset => TrayHeat::Uniform,
+            Scenario::UnevenHeat => TrayHeat::Uneven,
+            _ => TrayHeat::Ambient,
+        };
+        let (xml, setup, hash) = assets.overhead(heat)?;
         let mut setup: Setup = read_json(&setup)?;
         ensure!(
             setup.hz == 500
@@ -565,27 +908,73 @@ impl Exchange {
         ensure!(model.timestep() == DT, "Unexpected overhead timestep");
         let mut data = model.make_data()?;
         match scenario {
-            Scenario::Exchange => {}
-            Scenario::HeavyTray => {
+            Scenario::Exchange
+            | Scenario::HotTray
+            | Scenario::MissedPickup
+            | Scenario::RetryPickup
+            | Scenario::UnevenHeat
+            | Scenario::BlockedView
+            | Scenario::HotOffset => {}
+            Scenario::OffCentre => {
+                // Keep the right-hand tin free on the tray, without its pastry.
+                let tin = required(&model, Object::Body, "fresh_pie2", "overhead")?;
+                let pastry = required(&model, Object::Geom, "fresh_pie2_1", "overhead")?;
+                model.geom_contype_mut()[pastry] = 0;
+                model.geom_conaffinity_mut()[pastry] = 0;
+                model.body_mass_mut()[tin] = setup.empty_tin.mass;
+                model.body_ipos_mut()[3 * tin + 2] = setup.empty_tin.height;
+                model.body_inertia_mut()[3 * tin..3 * tin + 3]
+                    .copy_from_slice(&setup.empty_tin.inertia);
+                model.set_const(&mut data);
+                model.reset(&mut data);
+            }
+            Scenario::HeavyTray | Scenario::LowFriction | Scenario::SlippingTray => {
+                // Change only the fresh tab surfaces, leaving the latch and baked tray alone.
+                if !matches!(scenario, Scenario::HeavyTray) {
+                    let friction = if matches!(scenario, Scenario::LowFriction) {
+                        0.30
+                    } else {
+                        0.05
+                    };
+                    for id in 0..model.ngeom() {
+                        if model
+                            .name(Object::Geom, id)
+                            .is_some_and(|name| name.starts_with("fresh_tab_"))
+                        {
+                            model.geom_friction_mut()[3 * id] = friction;
+                        }
+                    }
+                }
                 // A denser tray of the same shape and mass distribution.
-                let tray = required(&model, Object::Body, "fresh_tray", "overhead")?;
-                let scale = 1. + 0.75 / model.body_mass()[tray];
-                model.body_mass_mut()[tray] += 0.75;
-                for moment in &mut model.body_inertia_mut()[3 * tray..3 * tray + 3] {
-                    *moment *= scale;
+                let sections = [
+                    required(&model, Object::Body, "fresh_tray", "overhead")?,
+                    required(&model, Object::Body, "fresh_front", "overhead")?,
+                    required(&model, Object::Body, "fresh_rear", "overhead")?,
+                ];
+                let scale = 1. + 0.75 / sections.iter().map(|&i| model.body_mass()[i]).sum::<f64>();
+                for id in sections {
+                    model.body_mass_mut()[id] *= scale;
+                    for moment in &mut model.body_inertia_mut()[3 * id..3 * id + 3] {
+                        *moment *= scale;
+                    }
                 }
                 model.set_const(&mut data);
                 // setConst evaluates the spring rest pose, not the starting pose.
                 model.reset(&mut data);
             }
-            Scenario::MissingRack => {
+            Scenario::LowRack | Scenario::MissingRack => {
                 for id in 0..model.ngeom() {
                     if model
                         .name(Object::Geom, id)
                         .is_some_and(|name| name == "rack" || name.starts_with("rack_"))
                     {
-                        model.geom_contype_mut()[id] = 0;
-                        model.geom_conaffinity_mut()[id] = 0;
+                        if matches!(scenario, Scenario::LowRack) {
+                            // A height error in the fixture leaves the programmed path unchanged.
+                            model.geom_pos_mut()[3 * id + 2] -= 0.001;
+                        } else {
+                            model.geom_contype_mut()[id] = 0;
+                            model.geom_conaffinity_mut()[id] = 0;
+                        }
                     }
                 }
             }
@@ -602,17 +991,8 @@ impl Exchange {
                     row[..7].copy_from_slice(&first[..7]);
                 }
             }
-            Scenario::MissedPickup => {
-                // Move the whole load two millimetres deeper into the oven.
-                for part in ["tray", "pie0", "pie1", "pie2"] {
-                    let body =
-                        required(&model, Object::Body, &format!("baked_{part}"), "overhead")?;
-                    let joint = model.body_jntadr()[body] as usize;
-                    data.qpos_mut()[model.jnt_qposadr()[joint] as usize + 1] += 0.002;
-                }
-            }
         }
-        let arms = [
+        let mut arms = [
             Arm::bind(
                 &model,
                 &mut data,
@@ -630,6 +1010,42 @@ impl Exchange {
                 setup.targets.rack,
             )?,
         ];
+        let unloader = &mut arms[1];
+        let oven_entry = unloader.grasps[0].hold;
+        let tab_shift = match heat {
+            TrayHeat::Ambient => 0.,
+            TrayHeat::Uniform => setup.hot_offset,
+            TrayHeat::Uneven => setup.uneven_offset,
+        };
+        if tab_shift != 0. {
+            unloader.align_wrist(
+                oven_entry,
+                oven_entry - HZ * 3 / 2,
+                HZ * 8 / 10,
+                setup.depth_gain,
+                [0., tab_shift],
+            );
+            let release = unloader.grasps[0].release;
+            unloader.align_wrist(
+                release,
+                release - HZ * 17 / 10,
+                HZ * 8 / 10,
+                setup.rack_gain,
+                [0., tab_shift],
+            );
+        }
+        let shift = match scenario {
+            Scenario::RetryPickup | Scenario::BlockedView => [0., 0.002],
+            Scenario::HotOffset | Scenario::UnevenHeat => [0.0008, 0.0015],
+            Scenario::MissedPickup => [0., 0.006],
+            _ => [0., 0.],
+        };
+        for body in unloader.bodies {
+            let joint = model.body_jntadr()[body] as usize;
+            let pos = model.jnt_qposadr()[joint] as usize;
+            data.qpos_mut()[pos] += shift[0];
+            data.qpos_mut()[pos + 1] += shift[1];
+        }
         let mut oven = [0; 3];
         for (id, name) in oven.iter_mut().zip(["door", "latch", "swivel"]) {
             *id = Joint::bind(&model, name)?.pos;
@@ -660,6 +1076,14 @@ impl Exchange {
                 model,
                 data,
                 arms,
+                depth_gain: setup.depth_gain,
+                recovery: Recovery::None,
+                camera: TabCamera {
+                    blocked: matches!(scenario, Scenario::BlockedView),
+                    seed: 417,
+                    history: std::collections::VecDeque::with_capacity(7),
+                },
+                oven_entry,
                 oven,
                 tick: 0,
                 jac,
@@ -688,7 +1112,7 @@ impl Exchange {
                 Contact::Forbidden => {
                     anyhow::bail!("Collision: {} / {}", self.names[a], self.names[b])
                 }
-                Contact::Rest => {}
+                Contact::Rest | Contact::Source(_) => {}
                 Contact::Support(i, mask) => grips[i].support |= mask,
                 Contact::Pad(i, mask, true) => grips[i].latch |= mask,
                 Contact::Pad(i, mask, false) => grips[i].tray |= mask,
@@ -710,9 +1134,20 @@ impl Exchange {
         let oven = self.oven.map(|id| d.qpos()[id]);
         self.peak_door = self.peak_door.max(oven[0].to_degrees());
         self.peak_latch = self.peak_latch.max(oven[1].to_degrees());
-        if (self.arms[1].grasps[0].hold..self.arms[0].grasps[1].release).contains(&self.tick) {
+        if (self.oven_entry..self.arms[0].grasps[1].release).contains(&self.tick) {
             ensure!(oven[0].to_degrees() >= 95., "Oven not open during exchange");
         }
+        let opening = matches!(self.recovery, Recovery::Opening);
+        if opening || (self.oven_entry - HZ / 5..=self.oven_entry).contains(&self.tick) {
+            self.camera.observe(&self.arms[1], d, self.tick, opening);
+        }
+        self.recovery = self.arms[1].recover_pickup(
+            d,
+            self.tick,
+            self.depth_gain,
+            self.recovery,
+            &self.camera,
+        )?;
         for (arm, grip) in self.arms.iter_mut().zip(&grips) {
             arm.check(m, d, self.tick, grip)?;
         }
@@ -752,10 +1187,16 @@ impl Exchange {
                     forces[arm].pads[side] += world.dot(&outward);
                     if !latch {
                         forces[arm].lift -= world.z;
+                        // Moment of the reaction on the tray about its front-to-back axis.
+                        let tray = self.arms[arm].bodies[0];
+                        let lever = Point::from(contact.pos) - point(self.data.xpos(), tray);
+                        let rotation = &self.data.xmat()[9 * tray..9 * tray + 9];
+                        let axis = Point::new(rotation[1], rotation[4], rotation[7]);
+                        forces[arm].roll_torque -= lever.cross(&world).dot(&axis);
                     }
                 }
-                Contact::Support(arm, mask) => {
-                    // Only upward support at a destination counts, never a side impact.
+                Contact::Source(arm) | Contact::Support(arm, _) => {
+                    // Only upward normal forces count. A source can never authorize release.
                     let normal = self.model.contact_force(&self.data, index)[0].max(0.);
                     let up = if self.model.geom_bodyid()[contact.geom1 as usize] == 0 {
                         contact.frame[2]
@@ -763,10 +1204,14 @@ impl Exchange {
                         -contact.frame[2]
                     };
                     let vertical = normal * up.max(0.);
-                    forces[arm].support += vertical;
-                    if vertical > 0. {
-                        forces[arm].seats |= mask;
-                    }
+                    let tray = self.arms[arm].bodies[0];
+                    let side = usize::from(contact.pos[0] > self.data.xpos()[3 * tray]);
+                    let surface = if matches!(rule, Contact::Source(_)) {
+                        &mut forces[arm].source
+                    } else {
+                        &mut forces[arm].support
+                    };
+                    surface[side] += vertical;
                 }
                 Contact::Rest | Contact::Forbidden => {}
             }
@@ -779,6 +1224,7 @@ impl Exchange {
     fn frame(&self, oven: [f64; 3]) -> Frame {
         Frame {
             oven,
+            recovery: self.recovery,
             loader: self.arms[0].frame(&self.data),
             unloader: self.arms[1].frame(&self.data),
         }

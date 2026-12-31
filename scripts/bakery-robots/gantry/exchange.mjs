@@ -4,6 +4,7 @@ import {
   solveOnRail,
   easeStep,
   blendWrist,
+  gripInterface,
 } from "./transfer.mjs";
 
 // X follows the common beam. The right hinge opens toward the prep station.
@@ -16,6 +17,23 @@ export const cell = {
   },
 };
 const { Oven, Prep, Rack } = cell.targets;
+// The 6063 alloy is a proxy. Each end expands from the joint it shares
+// with the centre section, so the pickup tab moves with the front edge.
+function expansion(celsius) {
+  return 1 + 24.5e-6 * (celsius - 20);
+}
+
+function heatedTray(front, centre, rear) {
+  const joint = 0.055;
+  const scales = [expansion(front), expansion(centre), expansion(rear)];
+  const offset =
+    -joint * (scales[1] - 1) -
+    (gripInterface.tabDistance - joint) * (scales[0] - 1);
+  return { scales, offset, temperatures: [front, centre, rear] };
+}
+
+export const hotTray = heatedTray(180, 180, 180);
+export const unevenTray = heatedTray(120, 160, 180);
 // The renderer and the contact model use these same full-size boxes in Y-up metres.
 function station(name, [x, top, z], width, depth) {
   const parts = [];
@@ -64,6 +82,21 @@ const [rackX, rackY] = Rack;
 const shelfLift = Oven[1] + 0.014;
 const rackLift = rackY + 0.014;
 
+// The far edge reaches the support first. Brake above that point, then
+// leave 0.2 mm at the tab for the loaded pads to spring back as it seats.
+function landing([x, y, z], rail, release) {
+  const approach = trayPose([x, y + 0.0085, z], rail, "Approach support", 1);
+  const lower = trayPose([x, y + 0.0014, z], rail, "Lower tab", 1);
+  const seat = trayPose([x, y + 0.0002, z], rail, "Set down", 1);
+  return [
+    [release - 0.85, approach, 0.07],
+    [release - 0.415, lower, 0.11],
+    [release - 0.16, seat],
+    [release, seat],
+    [release + 0.34, trayPose([x, y, z], rail, "Release tray")],
+  ];
+}
+
 const open = doorPose(cell, 8, false);
 const above = { ...open, y: 1.58, label: "Clear the handle" };
 const high = trayPose([0.29, 1.63, 0.395], 0.56, "Clear the door");
@@ -75,17 +108,15 @@ const loader = [
   [14, trayPose([prepX, prepY, 0.35], 0.28, "Lower jaws"), 0.25],
   [15.5, trayPose(Prep, 0.25, "Align with tab")],
   [16, trayPose(Prep, 0.25, "Grip fresh tray", 1)],
-  [16.35, trayPose([prepX, prepY + 0.014, 0], 0.25, "Take the load", 1), 0.085],
-  [17.15, trayPose([prepX, 1.15, 0], 0.25, "Lift fresh tray", 1), 0.3],
+  [16.19, trayPose([prepX, prepY + 0.002, 0], 0.25, "Load pads", 1), 0.055],
+  [16.46, trayPose([prepX, prepY + 0.014, 0], 0.25, "Take the load", 1), 0.085],
+  [17.26, trayPose([prepX, 1.15, 0], 0.25, "Lift fresh tray", 1), 0.3],
   [18.5, trayPose([prepX, 1.2, 0.395], 0.28, "Clear prep", 1), 0.35],
   [20, trayPose([0.76, 1.63, 0.395], 0.56, "Lift above door", 1), 0.45],
   [22, trayPose([0, 1.63, 0.395], 1.1, "Cross door", 1), 0.35],
   [23.5, trayPose([0, shelfLift, 0.395], 1.1, "Align with shelf", 1), 0.32],
-  [24.82, trayPose([0, shelfLift, 0], 1.1, "Insert fresh tray", 1)],
-  [25.21, trayPose([0, Oven[1] + 0.0015, 0], 1.1, "Seat on rails", 1), 0.11],
-  [25.5, trayPose(Oven, 1.1, "Set down", 1)],
-  [25.66, trayPose(Oven, 1.1, "Seat fresh tray", 1)],
-  [26, trayPose(Oven, 1.1, "Release tray")],
+  [24.63, trayPose([0, shelfLift, 0], 1.1, "Insert fresh tray", 1)],
+  ...landing(Oven, 1.1, 25.66),
   [27.5, trayPose([0, 1.195, 0.395], 1.1, "Withdraw jaws"), 0.35],
   [29, trayPose([0, 1.63, 0.395], 1.1, "Clear the door"), 0.32],
   [30.5, above, 0.18],
@@ -98,15 +129,13 @@ const unloader = [
   [12, trayPose([0, Oven[1], 0.41], -0.55, "Approach oven"), 0.44],
   [13.5, trayPose(Oven, -0.55, "Align with tab")],
   [14, trayPose(Oven, -0.55, "Grip baked tray", 1)],
+  [14.17, trayPose([0, Oven[1] + 0.002, 0], -0.55, "Load pads", 1), 0.055],
   [14.5, trayPose([0, shelfLift, 0], -0.55, "Lift baked tray", 1)],
   [16, trayPose([0, shelfLift, 0.41], -0.55, "Withdraw baked tray", 1), 0.44],
   [18.5, trayPose([rackX, shelfLift, 0.41], -0.4, "Move to rack", 1), 0.44],
   [20, trayPose([rackX, rackLift, 0.41], -0.4, "Align with rack", 1), 0.34],
-  [21.32, trayPose([rackX, rackLift, 0], -0.4, "Insert on rack", 1)],
-  [21.71, trayPose([rackX, rackY + 0.0015, 0], -0.4, "Seat on rack", 1), 0.11],
-  [22, trayPose(Rack, -0.4, "Set down", 1)],
-  [22.16, trayPose(Rack, -0.4, "Seat baked tray", 1)],
-  [22.5, trayPose(Rack, -0.4, "Release tray")],
+  [21.13, trayPose([rackX, rackLift, 0], -0.4, "Insert on rack", 1)],
+  ...landing(Rack, -0.4, 22.16),
   [24, trayPose([rackX, rackY, 0.41], -0.4, "Withdraw jaws"), 0.35],
   [25.5, park],
 ];

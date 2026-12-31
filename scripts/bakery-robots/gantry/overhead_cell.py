@@ -10,7 +10,7 @@ from pathlib import Path
 
 import mujoco as mj
 import numpy as np
-from lift import PIE, TIN, box, model_xml, tab_contacts
+from lift import PIE, TAB, TIN, TRAY, box, model_xml, tab_contacts
 
 ROOT = Path(__file__).resolve().parents[3]
 ROBOT = ROOT / "assets/bakery-robots/fairino-fr10"
@@ -232,6 +232,18 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
             damping="190",
             solreflimit=".0006 1",
         )
+        # The same insert can deflect vertically as the tray loads its face.
+        ET.SubElement(
+            insert,
+            "joint",
+            name=f"{arm}_shear{side}",
+            type="slide",
+            axis="0 0 1",
+            range="-.0015 .0015",
+            stiffness="30000",
+            damping="65",
+            solreflimit=".0006 1",
+        )
         pad.set("name", f"{arm}_pad{side}")
         pad.set("mass", ".040")
         pad.set("solref", ".0008 1")
@@ -249,6 +261,61 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
         motor(drives, arm + "_" + name, kp, kv, limit)
 
 
+def split_tray(body, kind):
+    # Two damped bending joints approximate the folded sheet. All sections
+    # use the same rest frame, so each rim and the tab rotate with its deck.
+    body.remove(body.find("inertial"))
+    front, rear = [
+        ET.SubElement(body, "body", name=f"{kind}_{part}") for part in ("front", "rear")
+    ]
+    for section, end, y in ((front, "front", -0.055), (rear, "rear", 0.055)):
+        ET.SubElement(
+            section,
+            "joint",
+            name=f"{kind}_bend_{end}",
+            type="hinge",
+            axis="1 0 0",
+            pos=f"0 {y} .0015",
+            stiffness="1200",
+            damping="1.4",
+        )
+    deck = body.find("geom")
+    sheet = []
+    for geom in body.findall("geom"):
+        pos = np.fromstring(geom.get("pos"), sep=" ")
+        size = np.fromstring(geom.get("size"), sep=" ")
+        body.remove(geom)
+        if size[1] == 0.15:
+            # Split the deck and both long lips at the same two seams.
+            for section, y, half in (
+                (front, -0.1025, 0.0475),
+                (body, 0, 0.055),
+                (rear, 0.1025, 0.0475),
+            ):
+                piece = deepcopy(geom)
+                part = section.get("name")
+                suffix = "_deck" if geom is deck else f"_rim_{int(np.sign(pos[0]))}"
+                piece.set("name", part + suffix)
+                piece.set("pos", f"{pos[0]} {y} {pos[2]}")
+                piece.set("size", f"{size[0]} {half} {size[2]}")
+                section.append(piece)
+                sheet.append(piece)
+        elif abs(pos[1]) == 0.148:
+            (front if pos[1] < 0 else rear).append(geom)
+            sheet.append(geom)
+        else:
+            front.append(geom)
+            if pos[1] == -0.164 and pos[0] == 0:
+                geom.set("name", kind + "_tab_core")
+                geom.set("mass", str(TAB))
+            else:
+                geom.set("mass", "0")
+    # MuJoCo computes each section's inertia from its share of sheet volume.
+    volume = sum(8 * np.prod(np.fromstring(g.get("size"), sep=" ")) for g in sheet)
+    for geom in sheet:
+        geom.set("density", str(TRAY / volume))
+
+
 def add_load(world, bench, kind, target):
     xyz = np.array([target[0], -target[2], target[1]])
     for part in ("tray", "pie0", "pie1", "pie2"):
@@ -263,10 +330,15 @@ def add_load(world, bench, kind, target):
                 fraction = float(geom.get("mass")) / (PIE + TIN)
                 geom.set("mass", str(fraction * (PIE + TIN - 0.025)))
         if part == "tray":
-            body.find("geom").set("name", kind + "_deck")
             for i, geom in enumerate(body.findall("geom")):
                 if float(geom.get("pos").split()[1]) < -0.152:
                     geom.set("name", f"{kind}_tab_{i}")
+                    # Select friction at the tray interface independently of
+                    # the latch. Keep the existing pad contact response.
+                    geom.set("priority", "3")
+                    geom.set("solref", ".0008 1")
+                    geom.set("friction", ".6 0 0")
+            split_tray(body, kind)
         world.append(body)
 
 
@@ -313,6 +385,13 @@ def scene(config, hz):
         )
     )
     add_oven(world)
+    # A deck rests across several nearly coplanar contacts. Give the steel
+    # supports a longer response than the tins to avoid impulsive edge loads.
+    for surface in world.findall("geom"):
+        if surface.get("name") in (*SHELF, "rack", "prep"):
+            surface.set("priority", "1")
+            surface.set("solref", ".003 1")
+            surface.set("solimp", ".90 .99 .0002")
     add_door(world, equality, config)
     for arm in ARMS:
         add_arm(
@@ -323,10 +402,48 @@ def scene(config, hz):
     return xml
 
 
-def build(config, hz):
-    return mj.MjModel.from_xml_string(
-        ET.tostring(scene(config, hz), encoding="unicode")
+def expand_baked_tray(xml, profile):
+    front, centre, rear = profile["scales"]
+    for name, scale in (("front", front), ("tray", centre), ("rear", rear)):
+        panel = xml.find(f".//body[@name='baked_{name}']")
+        joint = panel.find("joint")
+        translation = np.zeros(3)
+        if joint is not None:
+            pivot = np.fromstring(joint.get("pos"), sep=" ")
+            joint.set("pos", " ".join(map(str, pivot * centre)))
+            translation = pivot * (centre - scale)
+        for geom in panel.findall("geom"):
+            pos = np.fromstring(geom.get("pos"), sep=" ")
+            size = np.fromstring(geom.get("size"), sep=" ")
+            geom.set("pos", " ".join(map(str, pos * scale + translation)))
+            geom.set("size", " ".join(map(str, size * scale)))
+            # Keep the mass of each section constant as its volume changes.
+            if "density" in geom.attrib:
+                geom.set("density", str(float(geom.get("density")) / scale**3))
+
+
+def build(config, hz, *, profile=None):
+    xml = scene(config, hz)
+    if profile is not None:
+        expand_baked_tray(xml, profile)
+    return mj.MjModel.from_xml_string(ET.tostring(xml, encoding="unicode"))
+
+
+def empty_tin():
+    # Uniform sheet thickness. Approximate the tin with a disk and an open
+    # cylindrical wall. The model's first principal axis is vertical.
+    radius = 0.048
+    height = 0.033
+    wall = TIN * (2 * height) / (radius + 2 * height)
+    base = TIN - wall
+    centre = wall * height / (2 * TIN)
+    axial = (wall + base / 2) * radius**2
+    transverse = (
+        axial / 2
+        + wall * (height**2 / 12 + (height / 2 - centre) ** 2)
+        + base * centre**2
     )
+    return {"mass": TIN, "height": centre, "inertia": [axial, transverse, transverse]}
 
 
 def export():
@@ -344,8 +461,27 @@ def export():
         mesh.set("file", "../../" + source.relative_to(ROOT / "assets").as_posix())
     ET.indent(xml)
     ET.ElementTree(xml).write(files[0], encoding="utf-8")
-    setup = {key: path[key] for key in ("hz", "loader", "unloader", "targets")}
+    for name in ("hot", "uneven"):
+        heated = deepcopy(xml)
+        expand_baked_tray(heated, path[name])
+        file = folder / f"{name}.xml"
+        ET.ElementTree(heated).write(file, encoding="utf-8")
+        files.append(file)
+    setup = {
+        key: path[key]
+        for key in (
+            "hz",
+            "loader",
+            "unloader",
+            "targets",
+            "depth_gain",
+            "rack_gain",
+        )
+    }
+    setup["hot_offset"] = path["hot"]["offset"]
+    setup["uneven_offset"] = path["uneven"]["offset"]
     setup["velocity"] = VELOCITY.tolist()
+    setup["empty_tin"] = empty_tin()
     files[1].write_text(json.dumps(setup, separators=(",", ":"), allow_nan=False))
     manifest = {
         file.relative_to(ROOT).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()

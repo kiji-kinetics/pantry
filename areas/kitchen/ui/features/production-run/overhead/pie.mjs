@@ -7,6 +7,7 @@ const tinMetal = new THREE.MeshStandardMaterial({
   color: 0xb4bcc0,
   metalness: 0.84,
   roughness: 0.27,
+  side: THREE.DoubleSide,
 });
 // A narrow contact shadow under the tin fills the sub-pixel gap that screen-space
 // occlusion misses. The shadow travels with the measured tin, including slip.
@@ -29,7 +30,8 @@ function contactMaterial() {
 }
 const contact = contactMaterial();
 const footprint = new THREE.PlaneGeometry(0.126, 0.126);
-const tinWall = new THREE.CylinderGeometry(0.048, 0.045, 0.033, 144);
+const tinWall = new THREE.CylinderGeometry(0.048, 0.045, 0.033, 144, 1, true);
+const tinBase = new THREE.CircleGeometry(0.0455, 144);
 const wall = tinWall.attributes.position;
 for (let i = 0; i < wall.count; i++) {
   const phase = Math.atan2(wall.getZ(i), wall.getX(i));
@@ -39,7 +41,7 @@ for (let i = 0; i < wall.count; i++) {
 }
 tinWall.computeVertexNormals();
 
-export function makePie(cooked, index = 0) {
+export function makeTin() {
   const pie = new THREE.Group();
   const tin = new THREE.Mesh(tinWall, tinMetal);
   const lip = new THREE.Mesh(
@@ -50,7 +52,20 @@ export function makePie(cooked, index = 0) {
   pie.add(lip);
   tin.rotation.x = Math.PI / 2;
   tin.position.z = 0.0165;
-  pie.add(tin);
+  const base = new THREE.Mesh(tinBase, tinMetal);
+  base.position.z = 0.0005;
+  base.receiveShadow = true;
+  tin.receiveShadow = true;
+  tin.castShadow = true;
+  lip.castShadow = true;
+  const shade = new THREE.Mesh(footprint, contact);
+  shade.position.z = 0.00035;
+  pie.add(tin, base, shade);
+  return pie;
+}
+
+export function makePie(cooked, index = 0) {
+  const pie = makeTin();
   const pastry = cooked ? baked : fresh;
   // Turn each pastry inside the tin, keeping the body pose and tin axis intact.
   const top = new THREE.Group();
@@ -103,11 +118,6 @@ export function makePie(cooked, index = 0) {
     vent.rotation.z = -0.48;
     top.add(vent);
   }
-  tin.castShadow = true;
-  lip.castShadow = true;
   for (const part of top.children) part.castShadow = true;
-  const shade = new THREE.Mesh(footprint, contact);
-  shade.position.z = 0.00035;
-  pie.add(shade);
   return pie;
 }
