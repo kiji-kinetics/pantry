@@ -1,3 +1,4 @@
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   ArrowLeft,
   Activity,
@@ -178,7 +179,7 @@ function ComparisonFields({
   content,
   update,
 }: Readonly<{
-  content: Extract<Content, { kind: "target" | "alert" }>;
+  content: Variant<Content, "target" | "alert">;
   update: (content: Content) => void;
 }>) {
   const words = useMessages(PANEL_MESSAGES);
@@ -451,8 +452,7 @@ function firstDraft(
       const widgets = parseLayout(JSON.parse(stored));
       if (widgets) return widgets;
     }
-  } catch {
-  }
+  } catch {}
   return initialLayout(devices, history);
 }
 function PublishedVersions(
@@ -659,8 +659,7 @@ function DraftEditor(
     setBase({ revision: result.value, name, widgets });
     try {
       localStorage.removeItem(key);
-    } catch {
-    }
+    } catch {}
   };
   const keys = (event: React.KeyboardEvent) => {
     if (

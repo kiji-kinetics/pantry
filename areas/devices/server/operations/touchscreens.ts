@@ -1,3 +1,4 @@
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   defineOperation,
   type OperationCardContext,
@@ -85,9 +86,9 @@ const common = {
 
 async function change(
   { env, scope }: OperationContext<Env>,
-  command: Extract<
+  command: Variant<
     PanelCommand,
-    { kind: "save" | "remove" | "publish" | "rename" | "identify" }
+    "save" | "remove" | "publish" | "rename" | "identify"
   >,
 ): Promise<Result> {
   const reply = await panelCommand(env, scope.organisationId, command);

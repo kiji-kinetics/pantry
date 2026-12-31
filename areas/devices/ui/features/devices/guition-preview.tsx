@@ -1,3 +1,4 @@
+import type { Variant } from "@kiji-kinetics/type-utils";
 import initGuition from "../../../guition.wasm?init";
 import {
   createGuition,
@@ -18,9 +19,9 @@ import {
 import { propertyOf, type Sources } from "./panel-canvas";
 import { PANEL_MESSAGES } from "./panel-messages";
 
-type MeasureBinding = Extract<
-  Extract<Widget["content"], { kind: "alert" }>["binding"],
-  { kind: "measure" }
+type MeasureBinding = Variant<
+  Variant<Widget["content"], "alert">["binding"],
+  "measure"
 >;
 export type PreviewMode =
   | { kind: "normal" }
