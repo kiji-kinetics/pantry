@@ -1,3 +1,4 @@
+import { timerKey } from "./panel-timers";
 import React from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { isRecord } from "@kiji-kinetics/std";
@@ -39,8 +40,7 @@ function restoreTimer(key: string, initial: number): Timer {
       raw.end <= Date.now() + initial * 1000
     )
       return { kind: "running", end: raw.end };
-  } catch {
-  }
+  } catch {}
   return reset;
 }
 function TimerButton({
@@ -55,8 +55,7 @@ function TimerButton({
   React.useEffect(() => {
     try {
       localStorage.setItem(storageKey, JSON.stringify({ ...timer, initial }));
-    } catch {
-    }
+    } catch {}
   }, [storageKey, timer, initial]);
   const [now, setNow] = React.useState(Date.now);
   const seconds =
@@ -140,25 +139,6 @@ function Fact({
       />
     );
   return <em>{words.missing}</em>;
-}
-function timerKey(panelId: string, widgetId: string) {
-  return "pantry.timer." + panelId + "." + widgetId;
-}
-export function forgetPanelTimers(feed: PanelFeed, next: PanelFeed | null) {
-  for (const widget of feed.widgets) {
-    if (widget.content.kind !== "timer") continue;
-    if (
-      next?.panelId === feed.panelId &&
-      next.widgets.some(
-        (item) => item.id === widget.id && item.content.kind === "timer",
-      )
-    )
-      continue;
-    try {
-      localStorage.removeItem(timerKey(feed.panelId, widget.id));
-    } catch {
-    }
-  }
 }
 export function PanelDisplay({
   feed,

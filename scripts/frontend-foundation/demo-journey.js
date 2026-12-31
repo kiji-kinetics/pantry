@@ -322,6 +322,12 @@ async function demoJourney(page) {
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "devices") {
+      await tab.getByRole("button", { name: "Touchscreen designer" }).click();
+      await tab.getByRole("button", { name: "Preview", exact: true }).click();
+      await tab.locator(".guition-preview canvas").waitFor();
+      await tab.screenshot({ path: artifacts + "/touchscreen.png" });
+    }
     if (name === "discounts") {
       await tab
         .getByRole("button", { name: "Add discount", exact: true })

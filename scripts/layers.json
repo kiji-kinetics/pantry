@@ -115,6 +115,7 @@
     "areas/organisation/server/contract/",
     "areas/organisation/ui/pages/account-invitation-link.ts",
     "areas/devices/server/contract/",
+    "areas/devices/ui/features/devices/panel-timers.ts",
     "areas/cafe/ui/features/menu-boards/board-languages.ts",
     "packages/commerce-client",
     "packages/commerce-control-api",

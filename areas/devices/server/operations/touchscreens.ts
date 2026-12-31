@@ -200,8 +200,6 @@ export const removePanel = defineOperation({
     change(context, { kind: "remove", id }),
 });
 
-const nameSchema = Type.String({ minLength: 1, maxLength: 64, pattern: "\\S" });
-
 export const renamePanel = defineOperation({
   ...common,
   id: "touchscreen.rename",
@@ -209,7 +207,11 @@ export const renamePanel = defineOperation({
   description:
     "Change the name of a paired touchscreen without changing its published layout.",
   input: Type.Object(
-    { id: panelIdSchema, expectedName: nameSchema, name: nameSchema },
+    {
+      id: panelIdSchema,
+      expectedName: layoutNameSchema,
+      name: layoutNameSchema,
+    },
     strict,
   ),
   subject: ({ id }) => ({ type: "touchscreen", id }),
@@ -265,7 +267,7 @@ export const pairPanel = defineOperation({
     "Claim a one-time code shown by a bakery panel. Pairing does not publish a layout.",
   input: Type.Object(
     {
-      name: nameSchema,
+      name: layoutNameSchema,
       code: Type.String({ pattern: "^[A-HJ-NP-Z2-9]{6}$" }),
     },
     strict,

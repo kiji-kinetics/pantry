@@ -1,4 +1,10 @@
-import { createGuition, renderGuition, type Renderer } from "../../../guition";
+import initGuition from "../../../guition.wasm?init";
+import {
+  createGuition,
+  guitionImports,
+  renderGuition,
+  type Renderer,
+} from "../../../guition";
 import React from "react";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import {
@@ -108,8 +114,7 @@ function previewFeed(props: Props, now: number) {
 }
 
 async function loadRenderer() {
-  const url = new URL("../../../guition.wasm", import.meta.url);
-  return createGuition(await WebAssembly.compileStreaming(fetch(url)));
+  return createGuition(await initGuition(guitionImports));
 }
 
 let renderer: Promise<Renderer> | undefined;

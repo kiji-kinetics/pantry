@@ -11,16 +11,24 @@ const MESSAGES = defineMessages({
   en: {
     zoom: "Zoom",
     zoomOut: "Zoom out",
+    zoomOutTitle: "Zoom out (Ctrl −)",
     zoomTo100: "Zoom to 100%",
+    zoomTo100Title: "Zoom to 100% (Shift 0)",
     zoomIn: "Zoom in",
+    zoomInTitle: "Zoom in (Ctrl +)",
     zoomToFit: "Zoom to fit",
+    zoomToFitTitle: "Zoom to fit (Shift 1)",
   },
   ja: {
     zoom: "ズーム",
     zoomOut: "縮小",
+    zoomOutTitle: "縮小 (Ctrl −)",
     zoomTo100: "100%で表示",
+    zoomTo100Title: "100%で表示 (Shift 0)",
     zoomIn: "拡大",
+    zoomInTitle: "拡大 (Ctrl +)",
     zoomToFit: "全体を表示",
+    zoomToFitTitle: "全体を表示 (Shift 1)",
   },
 });
 
@@ -320,7 +328,7 @@ export function CanvasViewport(
           type="button"
           className="pantry-canvas-zoom-button"
           aria-label={messages.zoomOut}
-          title={`${messages.zoomOut} (Ctrl −)`}
+          title={messages.zoomOutTitle}
           onClick={() => zoomAt(1 / ZOOM_STEP, null)}
         >
           <Minus size={16} aria-hidden="true" />
@@ -329,7 +337,7 @@ export function CanvasViewport(
           type="button"
           className="pantry-canvas-zoom-level"
           aria-label={messages.zoomTo100}
-          title={`${messages.zoomTo100} (Shift 0)`}
+          title={messages.zoomTo100Title}
           onClick={() => zoomTo(1)}
         >
           {Math.round(view.zoom * 100)}%
@@ -338,7 +346,7 @@ export function CanvasViewport(
           type="button"
           className="pantry-canvas-zoom-button"
           aria-label={messages.zoomIn}
-          title={`${messages.zoomIn} (Ctrl +)`}
+          title={messages.zoomInTitle}
           onClick={() => zoomAt(ZOOM_STEP, null)}
         >
           <Plus size={16} aria-hidden="true" />
@@ -348,7 +356,7 @@ export function CanvasViewport(
           className="pantry-canvas-zoom-button"
           aria-label={messages.zoomToFit}
           aria-pressed={view.fit}
-          title={`${messages.zoomToFit} (Shift 1)`}
+          title={messages.zoomToFitTitle}
           onClick={fit}
         >
           <Maximize size={15} aria-hidden="true" />

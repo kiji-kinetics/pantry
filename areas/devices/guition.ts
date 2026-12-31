@@ -7,13 +7,14 @@ function noFileDescriptor() {
   return 8;
 }
 
-export function createGuition(module: WebAssembly.Module) {
-  const instance = new WebAssembly.Instance(module, {
-    wasi_snapshot_preview1: {
-      fd_close: noFileDescriptor,
-      fd_write: noFileDescriptor,
-    },
-  });
+export const guitionImports = {
+  wasi_snapshot_preview1: {
+    fd_close: noFileDescriptor,
+    fd_write: noFileDescriptor,
+  },
+};
+
+export function createGuition(instance: WebAssembly.Instance) {
   const { _initialize, init, input, render, labels, memory } = instance.exports;
   if (
     !(memory instanceof WebAssembly.Memory) ||

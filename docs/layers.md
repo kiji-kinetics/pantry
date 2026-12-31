@@ -363,7 +363,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/devices/ui/features/devices/`
 - Packages: `areas/devices`
 - Tables (7): `device_alert`, `device_alert_setting`, `device_camera_policy`, `device_enrollment`, `device_event`, `device_gateway`, `device_snapshot`
-- Public files: `areas/devices/server/contract/`
+- Public files: `areas/devices/server/contract/`, `areas/devices/ui/features/devices/panel-timers.ts`
 
 ## areas/devices/contract
 

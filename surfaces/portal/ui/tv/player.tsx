@@ -1,7 +1,5 @@
-import {
-  PanelDisplay,
-  forgetPanelTimers,
-} from "@kiji-kinetics/area-devices/ui/features/devices/panel-display";
+import { PanelDisplay } from "../page-code";
+import { forgetPanelTimers } from "@kiji-kinetics/area-devices/ui/features/devices/panel-timers";
 import {
   parsePanelFeed,
   type PanelFeed,
@@ -426,8 +424,7 @@ class Player {
         const previous = this.#stored.token && savedPanel(this.#stored.token);
         if (previous) forgetPanelTimers(previous, null);
         localStorage.removeItem(SAVED_PANEL);
-      } catch {
-      }
+      } catch {}
       this.#notify({ kind: "starting" });
     }
     this.#clearTimers();
@@ -588,8 +585,7 @@ function PanelSession({
           JSON.stringify({ ...shown, identifyUntil: 0, facts }),
         );
         cachedName.current = shown.name;
-      } catch {
-      }
+      } catch {}
       if (acknowledgedAlready) return;
       const response = await fetch("/v1/screens/panel", {
         method: "POST",
@@ -605,7 +601,9 @@ function PanelSession({
   );
   return (
     <>
-      <PanelDisplay feed={feed} online={online} applied={applied} />
+      <React.Suspense fallback={null}>
+        <PanelDisplay feed={feed} online={online} applied={applied} />
+      </React.Suspense>
       {online && feed && feed.identifyUntil > 0 ? (
         <PanelIdentity key={feed.identifyUntil} feed={feed} />
       ) : null}

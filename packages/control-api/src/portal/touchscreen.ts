@@ -1,3 +1,4 @@
+import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { KitchenDeviceView } from "../devices.ts";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -6,7 +7,7 @@ export const panelSize = { width: 480, height: 480 };
 export const headerHeight = 48;
 export const minimum = { width: 112, height: 80 };
 const strict = { additionalProperties: false };
-const id = Type.String({ minLength: 1, maxLength: 255 });
+const id = textLimit(Type.String({ minLength: 1, maxLength: 255 }));
 const binding = Type.Union([
   Type.Object({ kind: Type.Literal("unbound") }, strict),
   Type.Object({ kind: Type.Literal("device"), deviceId: id }, strict),
@@ -20,7 +21,7 @@ const content = Type.Union([
   Type.Object(
     {
       kind: Type.Literal("text"),
-      text: Type.String({ maxLength: 64, pattern: "^[^\\r\\n]*$" }),
+      text: textLimit(Type.String({ maxLength: 64, pattern: "^[^\\r\\n]*$" })),
     },
     strict,
   ),
@@ -59,7 +60,7 @@ const content = Type.Union([
 const widget = Type.Object(
   {
     id,
-    label: Type.String({ maxLength: 32 }),
+    label: textLimit(Type.String({ maxLength: 32 })),
     content,
     rect: Type.Object(
       {
@@ -144,11 +145,13 @@ export const initialLayoutId = "bench";
 export const layoutIdSchema = Type.String({
   pattern: "^(bench|layout_[a-f0-9]{32})$",
 });
-export const layoutNameSchema = Type.String({
-  minLength: 1,
-  maxLength: 64,
-  pattern: "\\S",
-});
+export const layoutNameSchema = textLimit(
+  Type.String({
+    minLength: 1,
+    maxLength: 64,
+    pattern: "\\S",
+  }),
+);
 export function isLayoutId(value: unknown): value is string {
   return Value.Check(layoutIdSchema, value);
 }
@@ -159,7 +162,7 @@ const contactSchema = Type.Union([
       kind: Type.Union([Type.Literal("online"), Type.Literal("offline")]),
       at: revisionSchema,
       firmware: Type.Union([
-        Type.String({ minLength: 1, maxLength: 64 }),
+        textLimit(Type.String({ minLength: 1, maxLength: 64 })),
         Type.Null(),
       ]),
     },

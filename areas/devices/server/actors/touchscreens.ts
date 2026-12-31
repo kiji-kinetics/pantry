@@ -1,5 +1,5 @@
 import guitionModule from "../../guition.wasm?module";
-import { createGuition, renderGuition } from "../../guition";
+import { createGuition, guitionImports, renderGuition } from "../../guition";
 import {
   ensurePanelLan,
   gatewayGrants,
@@ -530,7 +530,11 @@ export async function runPanelCommand(
           widgets,
           facts,
         };
-        if (!renderGuition(createGuition(guitionModule), feed, now))
+        const instance = new WebAssembly.Instance(
+          guitionModule,
+          guitionImports,
+        );
+        if (!renderGuition(createGuition(instance), feed, now))
           return { kind: "refused", code: "panel_invalid" };
       }
       const snapshot = JSON.stringify(widgets);
