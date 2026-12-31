@@ -16,6 +16,7 @@ import {
   requireKitchenDevice,
   startGateway,
   deviceShop,
+  deviceCommand,
   controlBase,
   send,
 } from "./device-fleet-support";
@@ -261,10 +262,11 @@ it("isolates draft changes, claims a panel once and waits for the exact applied 
       await readDeviceList(organisationId, owner.session),
       "Bench",
     );
-    const confirmed = await send(
-      controlBase(organisationId) + "/devices/" + deviceId + "/confirm",
+    const confirmed = await deviceCommand(
+      controlBase(organisationId),
       owner.session,
-      "POST",
+      deviceId,
+      "confirm",
       { name: "Bench", stationId: "station_bakery" },
     );
     expect(confirmed.status).toBe(200);
