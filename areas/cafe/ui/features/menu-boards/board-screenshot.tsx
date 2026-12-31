@@ -28,6 +28,10 @@ export async function showBoardScreenshot(
       <ScaledBoard
         fill
         content={content}
+        {...(input.pageId === undefined ? {} : { pageId: input.pageId })}
+        {...(input.sectionId === undefined
+          ? {}
+          : { stripSectionId: input.sectionId })}
         facts={{
           facts: input.facts,
           verified: input.facts !== null,

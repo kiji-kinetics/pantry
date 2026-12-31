@@ -26,6 +26,7 @@ import {
   parseMenuBoardState,
   type MenuBoardCrdtResult,
   type MenuBoardElement,
+  type MenuBoardElementProps,
   type MenuBoardFrameId,
   type MenuBoardImageFit,
   type MenuBoardItemRow,
@@ -42,7 +43,6 @@ import {
   type MenuBoardStart,
   type MenuBoardProductLook,
   menuBoardStartFits,
-  menuBoardStartStyle,
   type MenuBoardPlacement,
   type MenuBoardPresenceSelection,
   type MenuBoardRect,
@@ -89,7 +89,7 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
-import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import { startMenuBoard } from "@kiji-kinetics/menu-board-crdt/start";
 import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
 import {
   boardDraftAction,
@@ -102,6 +102,7 @@ import {
   crdtRefusal,
   type BoardEditOutcome,
   type MenuBoardChange,
+  type MenuBoardPart,
 } from "./menu-board-edit-outcome";
 import {
   isMenuBoardPageEdit,
@@ -196,6 +197,13 @@ export type MenuBoardEdit =
       mediaId: string;
       altText: string;
       fit: MenuBoardImageFit;
+      pageId?: string;
+    }>
+  | Readonly<{
+      kind: "add_part";
+      frameId: MenuBoardFrameId;
+      rect: MenuBoardRect | null;
+      part: MenuBoardPart;
       pageId?: string;
     }>
   | Readonly<{
@@ -760,7 +768,8 @@ export class MenuBoardRooms {
     const start = input.start ?? "template";
     if (!menuBoardStartFits(start, input.layout))
       return { ok: false, error: { code: "menu_board_unavailable" } };
-    const document = templateBoard(input.title, input.layout, input.menu, start);
+    const { title, layout, menu } = input;
+    const document = startMenuBoard({ title, layout, menu, start });
     if (!document.ok)
       return { ok: false, error: { code: "menu_board_unavailable" } };
     try {
@@ -1299,21 +1308,23 @@ function releaseCopy(
   const missing: string[] = [];
   const sections: MenuBoardReleaseSection[] = [];
   const itemIds = new Set<string>();
+  const show = (section: MenuDraftSnapshot["sections"][number]): void => {
+    if (sections.some((known) => known.sectionId === section.id)) return;
+    const ids = menu.items
+      .filter((item) => item.placement.sectionId === section.id)
+      .map((item) => item.id);
+    for (const id of ids) itemIds.add(id);
+    sections.push(releaseSection(section, ids));
+  };
+  if (board.elements.some((element) => element.kind === "strip"))
+    menu.sections.forEach(show);
   for (const element of board.elements) {
     if (element.kind === "section") {
       const section = menu.sections.find(
         (candidate) => candidate.id === element.sectionId,
       );
-      if (section === undefined) {
-        missing.push(element.id);
-        continue;
-      }
-      if (sections.some((known) => known.sectionId === section.id)) continue;
-      const ids = menu.items
-        .filter((item) => item.placement.sectionId === section.id)
-        .map((item) => item.id);
-      for (const id of ids) itemIds.add(id);
-      sections.push(releaseSection(section, ids));
+      if (section === undefined) missing.push(element.id);
+      else show(section);
     } else if (element.kind === "featured") {
       if (menu.items.some((item) => item.id === element.itemId))
         itemIds.add(element.itemId);
@@ -1329,42 +1340,6 @@ function releaseCopy(
     .filter((item) => itemIds.has(item.id))
     .map(releaseItem);
   return { ok: true, value: { sections, items } };
-}
-
-function templateBoard(
-  title: string,
-  layout: MenuBoardLayout,
-  menu: MenuDraftSnapshot,
-  start: MenuBoardStart,
-): MenuBoardCrdtResult<MenuBoardDoc> {
-  const created = MenuBoardDoc.create(title, layout);
-  if (!created.ok) return created;
-  const style = menuBoardStartStyle(start);
-  if (style !== null) {
-    const styled = created.value.setStyle(style);
-    if (!styled.ok) {
-      created.value.destroy();
-      return styled;
-    }
-  }
-  return addTemplateElements(
-    created.value,
-    templateElements(title, layout, menu, start),
-  );
-}
-
-function addTemplateElements(
-  document: MenuBoardDoc,
-  elements: readonly MenuBoardElement[],
-): MenuBoardCrdtResult<MenuBoardDoc> {
-  for (const element of elements) {
-    const added = document.addElement(element);
-    if (!added.ok) {
-      document.destroy();
-      return added;
-    }
-  }
-  return { ok: true, value: document };
 }
 
 function agentActivity(
@@ -1384,6 +1359,7 @@ function boardEditTarget(edit: MenuBoardEdit): string {
     case "add_text":
     case "add_item":
     case "add_image":
+    case "add_part":
     case "set_style":
     case "add_page":
     case "rename_page":
@@ -1772,6 +1748,7 @@ function boardEditUpdate(
   if (
     edit.kind === "add_item" ||
     edit.kind === "add_image" ||
+    edit.kind === "add_part" ||
     edit.kind === "add_text"
   )
     return addEditUpdate(document, snapshot, edit, menu, operationId);
@@ -2043,8 +2020,59 @@ function boardEditUpdate(
 
 type MenuBoardAddEdit = Variant<
   MenuBoardEdit,
-  "add_text" | "add_item" | "add_image"
+  "add_text" | "add_item" | "add_image" | "add_part"
 >;
+
+function addedRecordExists(
+  edit: Exclude<MenuBoardAddEdit, Readonly<{ kind: "add_image" }>>,
+  menu: MenuDraftSnapshot,
+): boolean {
+  switch (edit.kind) {
+    case "add_text":
+      return true;
+    case "add_item":
+      return menu.items.some((item) => item.id === edit.itemId);
+    case "add_part": {
+      const { part } = edit;
+      return (
+        part.kind !== "section" ||
+        menu.sections.some((section) => section.id === part.sectionId)
+      );
+    }
+    default:
+      return assertNever(edit);
+  }
+}
+
+function addedElement(
+  edit: MenuBoardAddEdit,
+): MenuBoardElementProps {
+  switch (edit.kind) {
+    case "add_text":
+      return { kind: "text", text: edit.text };
+    case "add_item":
+      return {
+        kind: "featured",
+        itemId: edit.itemId,
+        label: "",
+        note: "",
+        look: edit.look,
+      };
+    case "add_image":
+      return {
+        kind: "image",
+        mediaId: edit.mediaId,
+        altText: edit.altText,
+        fit: edit.fit,
+      };
+    case "add_part":
+      return edit.part.kind === "section"
+        ? { ...edit.part, note: "" }
+        : { ...edit.part, title: "", detail: "" };
+    default:
+      return assertNever(edit);
+  }
+}
 
 function addEditUpdate(
   document: MenuBoardDoc,
@@ -2065,8 +2093,7 @@ function addEditUpdate(
       ? canvas && isMenuBoardMediaId(edit.mediaId) && isMenuBoardText(edit.altText)
       : layoutHasFrame(snapshot.layout, frameId) &&
         canvas === (edit.rect !== null) &&
-        (edit.kind === "add_text" ||
-          menu.items.some((item) => item.id === edit.itemId));
+        addedRecordExists(edit, menu);
   if (!fits) return { ok: false, error: { code: "menu_board_edit_invalid" } };
   const id = `element_${operationId.slice(0, 16)}`;
   const existing = boardElement(snapshot, id);
@@ -2096,30 +2123,12 @@ function addEditUpdate(
         ? { frameId: "column_1", order }
         : { frameId, order };
   const onPage = edit.pageId === undefined ? {} : { pageId: edit.pageId };
-  const added = document.addElement(
-    edit.kind === "add_text"
-      ? { id, kind: "text", placement, text: edit.text, ...onPage }
-      : edit.kind === "add_item"
-        ? {
-            id,
-            kind: "featured",
-            placement,
-            itemId: edit.itemId,
-            label: "",
-            note: "",
-            look: edit.look,
-            ...onPage,
-          }
-        : {
-            id,
-            kind: "image",
-            placement,
-            mediaId: edit.mediaId,
-            altText: edit.altText,
-            fit: edit.fit,
-            ...onPage,
-          },
-  );
+  const added = document.addElement({
+    ...addedElement(edit),
+    id,
+    placement,
+    ...onPage,
+  } as MenuBoardElement);
   if (!added.ok) return crdtRefusal(added.error.code);
   const after = boardElement(document.read(), id);
   return {

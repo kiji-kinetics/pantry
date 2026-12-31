@@ -1,7 +1,8 @@
 # Plan 230 — A Pantry that each bakery shapes: the board as the unit
 
-Status: a study, not approved. Two first parts are built: the pages and tap targets of
-phase 1, and the two catalogue reads of phase 2. The owner asked for the study on
+Status: a study, not approved. Three first parts are built: the pages and tap targets of
+phase 1, the tablet designs Journal and Slip on them, and the two catalogue reads of
+phase 2. The owner asked for the study on
 31 December 2026. The facts are from `dev` `9f1877a32`, before the two parts. A second
 reader checked the document against the code on the same day, and its findings are in
 sections 3, 6, 7 and 12.
@@ -401,9 +402,11 @@ for decision 4.
 - The board document gets pages and tap targets. The player handles a tap and returns to
   the first page after a time with no touch.
 - The editor shows the pages. The picture tool and the fault report work for each page.
-- The four tablet concepts of 30 December 2026 (Journal, The Case, Marquee, Slip) need
-  this phase: pages, a detail page for one item, and a strip that moves sideways. They
-  need no later phase.
+- The owner chose Journal and Slip from the four tablet concepts of 30 December 2026.
+  Both are built in this phase, with a photo panel that follows the tapped item, a strip
+  that slides and a bar of names
+  ([CAFE-01](specs/areas/cafe/01-menus-boards-and-the-order-queue.md)). The Case and
+  Marquee are dropped.
 - It also measures the size of a change of the board document and the cost of a screen
   that plays, for the phases after it.
 - Done: a journey makes a board of three pages, publishes it, and a player in a browser

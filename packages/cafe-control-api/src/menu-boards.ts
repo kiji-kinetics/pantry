@@ -9,10 +9,10 @@ import {
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import {
-  menuBoardFirstPageContent,
   menuBoardPagesFit,
   parseMenuBoardPages,
 } from "@kiji-kinetics/menu-board-crdt/pages";
+import { menuBoardPlainContent } from "@kiji-kinetics/menu-board-crdt/plain";
 import {
   hasExactKeys,
   isNonNegativeInteger,
@@ -206,12 +206,10 @@ export type MenuScreenFeed = Readonly<{
 
 export const MENU_SCREEN_PAGES_HEADER = "x-pantry-screen-pages";
 
-export function menuBoardReleaseFirstPage(
+export function menuBoardPlainRelease(
   release: MenuBoardRelease,
 ): MenuBoardRelease {
-  return release.pages === undefined
-    ? release
-    : menuBoardFirstPageContent(release);
+  return menuBoardPlainContent(release);
 }
 
 export const MENU_SCREEN_SIGNAL = "menu_screen_changed";

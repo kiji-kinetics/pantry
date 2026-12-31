@@ -39,6 +39,8 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       text: "Text",
       image: "Image",
       stack: "Stack",
+      contents: "Page bar",
+      strip: "Sliding menu",
     } satisfies Record<MenuBoardElement["kind"], string>,
     itemRowNames: {
       line: "Name and price",
@@ -52,6 +54,7 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       thumbnail: "Small round photos",
       round: "Round photos",
       compact: "Short list in columns",
+      journal: "Large title with a quiet list",
     } satisfies Record<MenuBoardItemRow, string>,
     align: {
       left: "Left",
@@ -94,6 +97,8 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       text: "テキスト",
       image: "画像",
       stack: "スタック",
+      contents: "ページバー",
+      strip: "横に動くメニュー",
     },
     itemRowNames: {
       line: "名前と価格",
@@ -107,6 +112,7 @@ export const MENU_BOARD_MESSAGES = defineMessages({
       thumbnail: "小さな丸い写真",
       round: "丸い写真",
       compact: "段組みの短いリスト",
+      journal: "大きなタイトルと静かなリスト",
     },
     align: {
       left: "左揃え",

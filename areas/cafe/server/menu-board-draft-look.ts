@@ -34,24 +34,19 @@ export async function menuBoardCutText(
       : screenLanguages.slice(0, CHECKED_LANGUAGE_SETS);
   const pageIds: readonly (string | undefined)[] =
     pages === undefined ? [undefined] : pages.map((page) => page.id);
-  const pageContent = new Map<
+  const pageImages = new Map<
     string | undefined,
-    Promise<
-      Readonly<{
-        elements: readonly MenuBoardElement[];
-        images: Readonly<Record<string, string>>;
-      }>
-    >
+    Promise<Readonly<Record<string, string>>>
   >();
-  const contentOf = (pageId: string | undefined) => {
-    const known = pageContent.get(pageId);
+  const imagesOf = (pageId: string | undefined) => {
+    const known = pageImages.get(pageId);
     if (known !== undefined) return known;
-    const own = menuBoardPageElements(pages, elements, pageId);
-    const read = screenshotImages(env, organisationId, own).then((images) => ({
-      elements: own,
-      images,
-    }));
-    pageContent.set(pageId, read);
+    const read = screenshotImages(
+      env,
+      organisationId,
+      menuBoardPageElements(pages, elements, pageId),
+    );
+    pageImages.set(pageId, read);
     return read;
   };
   const wanted = pageIds.flatMap((pageId) =>
@@ -66,16 +61,24 @@ export async function menuBoardCutText(
   )
     looks.push(
       ...(await Promise.all(
-        wanted.slice(start, start + LOOKS_AT_ONE_TIME).map(async (look) => {
-          const content = await contentOf(look.pageId);
-          return takeMenuBoardScreenshot(env, {
-            board: { title, layout, style, elements: content.elements },
-            menu,
-            facts: published?.facts ?? null,
-            languages: look.languages,
-            images: content.images,
-          });
-        }),
+        wanted
+          .slice(start, start + LOOKS_AT_ONE_TIME)
+          .map(async ({ pageId, languages }) =>
+            takeMenuBoardScreenshot(env, {
+              board: {
+                title,
+                layout,
+                style,
+                ...(pages === undefined ? {} : { pages }),
+                elements,
+              },
+              ...(pageId === undefined ? {} : { pageId }),
+              menu,
+              facts: published?.facts ?? null,
+              languages,
+              images: await imagesOf(pageId),
+            }),
+          ),
       )),
     );
   const elementIds = new Set<string>();

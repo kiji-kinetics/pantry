@@ -7,7 +7,10 @@
     ".": "./src/index.ts",
     "./board": "./src/board.ts",
     "./pages": "./src/pages.ts",
+    "./plain": "./src/plain.ts",
     "./protocol": "./src/protocol.ts",
+    "./start": "./src/start.ts",
+    "./tablet-designs": "./src/tablet-designs.ts",
     "./templates": "./src/templates.ts"
   },
   "scripts": {

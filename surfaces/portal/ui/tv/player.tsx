@@ -139,6 +139,10 @@ export function TvPlayer(): React.ReactNode {
   }
 }
 
+type Visit = Readonly<{ number: number; pageId?: string; itemId?: string }>;
+
+const FIRST_VISIT: Visit = { number: 0 };
+
 function PlayingBoard(
   props: Readonly<{
     feed: MenuScreenFeed;
@@ -148,13 +152,11 @@ function PlayingBoard(
   }>,
 ): React.ReactNode {
   const { feed, release } = props;
-  const [pageId, setPageId] = React.useState<string | undefined>(undefined);
-  const firstPageId = release.pages?.[0]?.id;
-  const away = pageId !== undefined && pageId !== firstPageId;
+  const [visit, setVisit] = React.useState(FIRST_VISIT);
   React.useEffect(() => {
-    if (!away) return;
-    const back = (): void => setPageId(undefined);
-    let timer = setTimeout(back, FIRST_PAGE_AFTER_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const back = (): void =>
+      setVisit(({ number }) => ({ number: number + 1 }));
     const touched = (): void => {
       clearTimeout(timer);
       timer = setTimeout(back, FIRST_PAGE_AFTER_MS);
@@ -166,9 +168,11 @@ function PlayingBoard(
       window.removeEventListener("pointerdown", touched);
       window.removeEventListener("keydown", touched);
     };
-  }, [away]);
+  }, []);
+  const { number, ...shown } = visit;
   return (
     <ScaledBoard
+      key={number}
       content={localizeBoardContent(release, feed.screen.languages)}
       facts={{
         facts: feed.facts,
@@ -177,10 +181,14 @@ function PlayingBoard(
           (feed.facts !== null || release.elements.some(isPickupCodes)),
         pickup: props.pickup,
       }}
-      {...(pageId === undefined ? {} : { pageId })}
-      {...(release.pages === undefined
-        ? {}
-        : { onTap: (target) => setPageId(target.pageId) })}
+      {...shown}
+      onTap={(target) =>
+        setVisit(({ itemId: _itemId, ...rest }) =>
+          target.kind === "page"
+            ? { ...rest, pageId: target.pageId }
+            : { ...rest, itemId: target.itemId },
+        )
+      }
       fill
     />
   );

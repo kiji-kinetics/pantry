@@ -4,21 +4,30 @@ import type {
   MenuBoardRect,
   MenuBoardTapTarget,
 } from "@kiji-kinetics/menu-board-crdt/board";
-import { menuBoardPageElements } from "@kiji-kinetics/menu-board-crdt/pages";
+import {
+  menuBoardPageElements,
+  menuBoardPageName,
+} from "@kiji-kinetics/menu-board-crdt/pages";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { BoardContent } from "./board-languages";
 import "./board-tap.css";
 
-export type BoardTapHandler = (target: MenuBoardTapTarget) => void;
+type BoardTouch =
+  | MenuBoardTapTarget
+  | Readonly<{ kind: "item"; itemId: string }>;
+
+export type BoardTapHandler = (target: BoardTouch) => void;
 
 const TAP_WORDS = defineMessages({
   en: {
     open: (title: string) => `Open ${title}`,
     page: (number: number) => `page ${String(number)}`,
+    show: (name: string) => `Show ${name}`,
   },
   ja: {
     open: (title) => `${title}を開く`,
     page: (number) => `ページ${String(number)}`,
+    show: (name) => `${name}を表示`,
   },
 });
 
@@ -26,11 +35,28 @@ export function boardPageContent(
   content: BoardContent,
   pageId: string | undefined,
 ): BoardContent {
-  if (content.pages === undefined) return content;
+  const { pages, ...rest } = content;
+  if (pages === undefined) return content;
+  const shown = pages.find((page) => page.id === pageId) ?? pages[0];
   return {
-    ...content,
-    elements: menuBoardPageElements(content.pages, content.elements, pageId),
+    ...rest,
+    elements: menuBoardPageElements(pages, content.elements, shown?.id),
+    pageList: pages.map((page) => ({
+      id: page.id,
+      name: menuBoardPageName(page, content.elements, content.sections),
+      shown: page.id === shown?.id,
+    })),
   };
+}
+
+export function pageLabel(content: BoardContent, pageId: string): string | null {
+  const pages = content.pageList ?? [];
+  const index = pages.findIndex((page) => page.id === pageId);
+  if (index < 0) return null;
+  const name = pages[index]?.name ?? "";
+  return name.length > 0
+    ? name
+    : TAP_WORDS[content.language ?? "en"].page(index + 1);
 }
 
 export function BoardTap(
@@ -44,11 +70,8 @@ export function BoardTap(
   const { onTap } = props;
   const tap = props.element.tap;
   if (onTap === undefined || tap === undefined) return null;
-  const pages = props.content.pages ?? [];
-  const index = pages.findIndex((page) => page.id === tap.pageId);
-  if (index < 0) return null;
-  const words = TAP_WORDS[props.content.language ?? "en"];
-  const title = pages[index]?.title.trim() ?? "";
+  const label = pageLabel(props.content, tap.pageId);
+  if (label === null) return null;
   const { canvas } = props;
   return (
     <button
@@ -56,7 +79,7 @@ export function BoardTap(
       className="menu-board-tap"
       data-tap-for={props.element.id}
       data-tap-page={tap.pageId}
-      aria-label={words.open(title.length > 0 ? title : words.page(index + 1))}
+      aria-label={TAP_WORDS[props.content.language ?? "en"].open(label)}
       style={
         canvas === undefined
           ? undefined
@@ -71,6 +94,32 @@ export function BoardTap(
       onClick={(event) => {
         event.stopPropagation();
         onTap(tap);
+      }}
+    />
+  );
+}
+
+export function ItemTap(
+  props: Readonly<{
+    content: BoardContent;
+    itemId: string;
+    name: string;
+    shown: boolean;
+    onTap: BoardTapHandler | undefined;
+  }>,
+): React.ReactNode {
+  const { onTap, itemId } = props;
+  if (onTap === undefined) return null;
+  return (
+    <button
+      type="button"
+      className="menu-board-tap"
+      data-tap-item={itemId}
+      aria-label={TAP_WORDS[props.content.language ?? "en"].show(props.name)}
+      aria-pressed={props.shown}
+      onClick={(event) => {
+        event.stopPropagation();
+        onTap({ kind: "item", itemId });
       }}
     />
   );

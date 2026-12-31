@@ -1,7 +1,7 @@
 import {
   MENU_SCREEN_CODE_ALPHABET,
   MENU_SCREEN_PAGES_HEADER,
-  menuBoardReleaseFirstPage,
+  menuBoardPlainRelease,
   type MenuScreenFacts,
   type MenuScreenFeed,
   type MenuScreenPairing,
@@ -268,7 +268,7 @@ async function readFeed(request: Request, env: Env): Promise<Response> {
     release:
       release === null || request.headers.get(MENU_SCREEN_PAGES_HEADER) === "1"
         ? release
-        : menuBoardReleaseFirstPage(release),
+        : menuBoardPlainRelease(release),
     facts: await readMenuScreenFacts(env, screen.organisationId),
   };
   return controlJson(feed);

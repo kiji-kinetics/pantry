@@ -10,6 +10,7 @@ import {
   MENU_BOARD_PAGE_LIMIT,
   MENU_BOARD_ROOT_PAGE_ID,
   menuBoardElementPageId,
+  menuBoardPageName,
 } from "@kiji-kinetics/menu-board-crdt/pages";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { ConfirmInPlace } from "@kiji-kinetics/ui/index";
@@ -65,13 +66,25 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
+export type MenuSectionTitles = readonly Readonly<{
+  id: string;
+  title: string;
+}>[];
+
 function pageName(
   messages: Messages,
-  pages: readonly MenuBoardPage[],
+  board: MenuBoardSnapshot,
+  sections: MenuSectionTitles,
   page: MenuBoardPage,
 ): string {
-  const title = page.title.trim();
-  return title.length > 0 ? title : messages.page(pages.indexOf(page) + 1);
+  const name = menuBoardPageName(
+    page,
+    board.elements,
+    sections.map(({ id, title }) => ({ sectionId: id, title })),
+  );
+  return name.length > 0
+    ? name
+    : messages.page(board.pages.findIndex(({ id }) => id === page.id) + 1);
 }
 
 export function boardOnPage(
@@ -122,6 +135,7 @@ export function PageNotice(
 export function PageStrip(
   props: Readonly<{
     board: MenuBoardSnapshot;
+    sections: MenuSectionTitles;
     page: MenuBoardPage;
     editable: boolean;
     client: React.RefObject<MenuBoardClient | null>;
@@ -130,6 +144,7 @@ export function PageStrip(
 ): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const { pages } = props.board;
+  const nameOf = pageName.bind(null, messages, props.board, props.sections);
   const { page } = props;
   const index = pages.indexOf(page);
   const [removing, setRemoving] = React.useState<string | null>(null);
@@ -152,7 +167,7 @@ export function PageStrip(
       <div className="menu-board-float menu-board-pages">
         <ConfirmInPlace
           label={messages.removePage}
-          question={messages.removeQuestion(pageName(messages, pages, page))}
+          question={messages.removeQuestion(nameOf(page))}
           consequence={messages.removeConsequence(count)}
           confirmLabel={messages.remove}
           busy={false}
@@ -180,7 +195,7 @@ export function PageStrip(
             aria-pressed={each.id === page.id}
             onClick={() => props.onPage(each.id)}
           >
-            {pageName(messages, pages, each)}
+            {nameOf(each)}
           </button>
         ))}
       </div>
@@ -198,7 +213,7 @@ export function PageStrip(
       <input
         className="menu-board-pages-name"
         aria-label={messages.pageName}
-        placeholder={messages.page(index + 1)}
+        placeholder={nameOf({ ...page, title: "" })}
         value={page.title}
         maxLength={MENU_BOARD_TEXT_LIMIT}
         disabled={!props.editable}
@@ -248,7 +263,8 @@ export function ElementPageFields(
   props: Readonly<{
     element: MenuBoardElement;
     elements: readonly MenuBoardElement[];
-    pages: readonly MenuBoardPage[];
+    board: MenuBoardSnapshot;
+    sections: MenuSectionTitles;
     page: MenuBoardPage;
     editable: boolean;
     client: React.RefObject<MenuBoardClient | null>;
@@ -256,11 +272,12 @@ export function ElementPageFields(
   }>,
 ): React.ReactNode {
   const messages = useMessages(MESSAGES);
-  const { element, pages } = props;
+  const { element, board, sections } = props;
+  const { pages } = board;
   if (pages.length < 2) return null;
   const names = pages.map((page) => ({
     value: page.id,
-    label: pageName(messages, pages, page),
+    label: pageName(messages, board, sections, page),
   }));
   const targets = [
     { value: "", label: messages.nothing },

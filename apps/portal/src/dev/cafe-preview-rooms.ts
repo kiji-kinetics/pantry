@@ -1,8 +1,5 @@
-import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
-import {
-  menuBoardStartStyle,
-  type MenuBoardDesign,
-} from "@kiji-kinetics/menu-board-crdt/board";
+import type { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
+import type { MenuBoardDesign } from "@kiji-kinetics/menu-board-crdt/board";
 import {
   encodeMenuBoardServerMessage,
   parseMenuBoardClientMessage,
@@ -15,7 +12,7 @@ import {
   encodeMenuDraftServerMessage,
   parseMenuDraftClientMessage,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
-import { templateElements } from "@kiji-kinetics/menu-board-crdt/templates";
+import { startMenuBoard } from "@kiji-kinetics/menu-board-crdt/start";
 import {
   documentRoom,
   installRooms,
@@ -98,12 +95,13 @@ function boardDocument(
   menu: MenuDraftSnapshot,
   design: MenuBoardDesign = PREVIEW_DESIGN,
 ): MenuBoardDoc {
-  const created = MenuBoardDoc.create(title, PREVIEW_LAYOUT);
+  const created = startMenuBoard({
+    title,
+    layout: PREVIEW_LAYOUT,
+    menu,
+    start: design,
+  });
   if (!created.ok) throw new Error("The preview board could not be made.");
-  const style = menuBoardStartStyle(design);
-  if (style !== null) created.value.setStyle(style);
-  for (const element of templateElements(title, PREVIEW_LAYOUT, menu, design))
-    created.value.addElement(element);
   return created.value;
 }
 

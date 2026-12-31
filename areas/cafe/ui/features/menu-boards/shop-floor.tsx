@@ -3,7 +3,7 @@ import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
-import { OrderQr, money } from "./board-view";
+import { OrderQr, money } from "./board-parts";
 import "./shop-floor.css";
 
 export type ShopPlace = "kiosk" | "tv" | "table" | "qr";

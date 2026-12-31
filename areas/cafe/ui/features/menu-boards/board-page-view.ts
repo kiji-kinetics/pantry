@@ -81,6 +81,8 @@ function elementText(element: MenuBoardElement): string {
     case "featured":
       return `label: ${element.label}; note: ${element.note}`;
     case "order_qr":
+    case "contents":
+    case "strip":
       return `title: ${element.title}; detail: ${element.detail}`;
     case "pickup_codes":
       return `title: ${element.title}`;

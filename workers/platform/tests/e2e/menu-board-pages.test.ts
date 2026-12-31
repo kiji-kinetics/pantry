@@ -1,9 +1,7 @@
-import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   MENU_BOARD_SCREENSHOT_WINDOW,
   MENU_SCREEN_PAGES_HEADER,
-  parseMenuScreenFeed,
   type MenuBoardRelease,
 } from "@kiji-kinetics/cafe-control-api";
 import {
@@ -18,13 +16,7 @@ import {
   type MenuBoardElement,
 } from "@kiji-kinetics/menu-board-crdt";
 
-import { decodeBase64 } from "@kiji-kinetics/std";
-
-import type {
-  PlayerOptions,
-  PlayerResult,
-  PlayerStep,
-} from "../browser-player-adapter";
+import type { PlayerStep } from "../browser-player-adapter";
 import {
   publishMenuDraftAs,
   readMenuDraftAs,
@@ -33,12 +25,7 @@ import { NO_PICTURE_MARK } from "./browser-run-network";
 import { ChatSteps } from "./chat-steps-support";
 import { controlBase } from "./device-fleet-support";
 import { closeSocket } from "./hibernatable-socket-support";
-import {
-  BoardPeer,
-  ORIGIN,
-  feed,
-  pairScreen,
-} from "./menu-board-journey-support";
+import { BoardPeer, feed, pairScreen } from "./menu-board-journey-support";
 import {
   allow,
   boardOf,
@@ -47,6 +34,7 @@ import {
   lastPicture,
   makeBoard,
 } from "./menu-board-look-support";
+import { playBoard, screenFeed } from "./menu-board-player-support";
 import { createConversation, installMemoryFixture } from "./memory-support";
 import {
   activityCounts,
@@ -1031,23 +1019,12 @@ async function playTablet(
     { kind: "pass", ms: 2_000 },
     { kind: "read", name: "afterTheMinute", expression: SHOWN },
   ];
-  const played = await env.BROWSER_RUN_ADAPTER.fetch("http://adapter/player", {
-    method: "POST",
-    body: JSON.stringify({
-      viewport: SMALL_TABLET,
-      token,
-      feed: feedText,
-      steps,
-    } satisfies PlayerOptions),
+  const { reads, feedReads } = await playBoard(FOLDER, {
+    viewport: SMALL_TABLET,
+    token,
+    feed: feedText,
+    steps,
   });
-  const body = (await played.json()) as {
-    success: boolean;
-    result?: PlayerResult;
-    errors?: unknown;
-  };
-  if (!body.success || body.result === undefined)
-    throw new Error(`The player did not play: ${JSON.stringify(body.errors)}`);
-  const { reads, pictures, feedReads } = body.result;
   expect(feedReads[0]).toMatchObject({
     authorization: `Bearer ${token}`,
     [MENU_SCREEN_PAGES_HEADER]: "1",
@@ -1068,30 +1045,7 @@ async function playTablet(
   expect(reads.onDrinks).toEqual(ids(drinks));
   expect(reads.beforeTheMinute).toEqual(ids(drinks));
   expect(reads.afterTheMinute).toEqual(ids(MENU_BOARD_ROOT_PAGE_ID));
-  for (const [name, picture] of Object.entries(pictures)) {
-    const bytes = decodeBase64(picture);
-    if (bytes === null) throw new Error("The picture is not base64");
-    await keep(FOLDER, `${name}.jpg`, bytes);
-  }
   return { reads, feedReads: feedReads.length };
-}
-
-async function screenFeed(
-  token: string,
-  pages: boolean,
-): Promise<Readonly<{ text: string; release: MenuBoardRelease | null }>> {
-  const response = await exports.default.fetch(`${ORIGIN}/v1/screens/feed`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(pages ? { [MENU_SCREEN_PAGES_HEADER]: "1" } : {}),
-    },
-  });
-  expect(response.status).toBe(200);
-  const text = await response.text();
-  const parsed = parseMenuScreenFeed(JSON.parse(text));
-  if (parsed === null)
-    throw new Error(`The screen feed did not parse: ${text}`);
-  return { text, release: parsed.release };
 }
 
 function tapsOf(

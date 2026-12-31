@@ -14,6 +14,19 @@ import {
 import type { MenuBoardEditError } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
+export const MENU_BOARD_PART_KINDS = [
+  "section",
+  "order_qr",
+  "contents",
+  "strip",
+] as const;
+
+export type MenuBoardPart =
+  | Readonly<{ kind: "section"; sectionId: string }>
+  | Readonly<{
+      kind: Exclude<(typeof MENU_BOARD_PART_KINDS)[number], "section">;
+    }>;
+
 export type MenuBoardChange = Readonly<{
   elementId: string | null;
   pageId?: string;

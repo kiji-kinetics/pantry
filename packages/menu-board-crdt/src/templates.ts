@@ -4,8 +4,6 @@ import {
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
   type MenuBoardBandGrid,
-  type MenuBoardCanvasPlacement,
-  type MenuBoardConstraints,
   type MenuBoardDesign,
   type MenuBoardElement,
   type MenuBoardFramePlacement,
@@ -19,39 +17,63 @@ import {
 } from "./index.ts";
 import { isMenuBoardPickupLayout } from "./board.ts";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import { splitInOrder } from "./split-in-order.ts";
+import { journalTemplate, slipTemplate } from "./tablet-designs.ts";
+import {
+  elementId,
+  featuredElement,
+  heading,
+  itemCount,
+  orderQr,
+  placer,
+  sectionElement,
+  type MenuBoardTemplate,
+  type Placer,
+} from "./template-elements.ts";
 
-export function templateElements(
+
+export function boardTemplate(
   title: string,
   layout: MenuBoardLayout,
   menu: MenuDraftSnapshot,
   start: MenuBoardStart = "template",
-): MenuBoardElement[] {
-  if (start === "blank") return [];
-  if (start !== "template")
-    return designElements(title, layout, menu, start)
-      .map(withBoardRow.bind(null, MENU_BOARD_DESIGNS[start].itemRow));
-  if (isMenuBoardPickupLayout(layout)) return pickupElements(title);
-  return MENU_BOARD_LAYOUTS[layout].canvas
-    ? canvasElements(title, layout, menu)
-    : frameElements(title, layout, menu);
+): MenuBoardTemplate {
+  if (start === "blank") return { elements: [] };
+  if (start !== "template") {
+    const design = designTemplate(title, layout, menu, start);
+    return {
+      ...design,
+      elements: design.elements.map(withBoardRow.bind(null, MENU_BOARD_DESIGNS[start].itemRow)),
+    };
+  }
+  if (isMenuBoardPickupLayout(layout)) return { elements: pickupElements(title) };
+  return {
+    elements: MENU_BOARD_LAYOUTS[layout].canvas
+      ? canvasElements(title, layout, menu)
+      : frameElements(title, layout, menu),
+  };
 }
 
-function designElements(
+function designTemplate(
   title: string,
   layout: MenuBoardLayout,
   menu: MenuDraftSnapshot,
   start: MenuBoardDesign,
-): MenuBoardElement[] {
+): MenuBoardTemplate {
   const { arrangement, itemRow } = MENU_BOARD_DESIGNS[start];
   switch (arrangement) {
     case "pickup":
-      return canvasPickupElements(title, layout);
+      return { elements: canvasPickupElements(title, layout) };
     case "bands":
-      return photoCanvasElements(title, layout, menu, itemRow);
+      return { elements: photoCanvasElements(title, layout, menu, itemRow) };
     case "columns":
-      return priceListElements(title, layout, menu);
+      return { elements: priceListElements(title, layout, menu) };
     case "leaflet":
-      return leafletElements(title, layout, menu);
+      return { elements: leafletElements(title, layout, menu) };
+    case "journal":
+      return journalTemplate(menu);
+    case "strip":
+      return slipTemplate();
     default:
       return arrangement satisfies never;
   }
@@ -130,10 +152,6 @@ function sectionColumns(
 
 function columnRows(column: readonly SectionRows[]): number {
   return column.reduce((sum, section) => sum + section.rows, 0);
-}
-
-function itemCount(menu: MenuDraftSnapshot, sectionId: string): number {
-  return menu.items.filter((item) => item.placement.sectionId === sectionId).length;
 }
 
 const ITEM_HEIGHT = 40;
@@ -415,37 +433,6 @@ function priceListElements(
   ];
 }
 
-function splitInOrder<T extends Readonly<{ rows: number }>>(values: readonly T[], count: number): T[][] {
-  const runs = Math.min(count, values.length);
-  if (runs <= 1) return values.length === 0 ? [] : [[...values]];
-  const prefix = [0];
-  for (const value of values) prefix.push((prefix.at(-1) ?? 0) + value.rows);
-  const sum = (from: number, to: number): number => (prefix[to] ?? 0) - (prefix[from] ?? 0);
-  const largest = Array.from({ length: runs + 1 }, () => new Array<number>(values.length + 1).fill(Infinity));
-  const start = Array.from({ length: runs + 1 }, () => new Array<number>(values.length + 1).fill(0));
-  const row0 = largest[0];
-  if (row0 !== undefined) row0[0] = 0;
-  for (let j = 1; j <= runs; j++)
-    for (let i = j; i <= values.length; i++)
-      for (let from = j - 1; from < i; from++) {
-        const candidate = Math.max(largest[j - 1]?.[from] ?? Infinity, sum(from, i));
-        const current = largest[j];
-        if (current !== undefined && candidate < (current[i] ?? Infinity)) {
-          current[i] = candidate;
-          const starts = start[j];
-          if (starts !== undefined) starts[i] = from;
-        }
-      }
-  const result: T[][] = [];
-  let to = values.length;
-  for (let j = runs; j >= 1; j--) {
-    const from = start[j]?.[to] ?? 0;
-    result.unshift(values.slice(from, to));
-    to = from;
-  }
-  return result;
-}
-
 function leafletElements(
   title: string,
   layout: MenuBoardLayout,
@@ -479,49 +466,6 @@ function leafletElements(
       : [...bands, ...columnElements(menu, listBox, place, { count: portrait ? 2 : 1, row: "compact", sections: lists }).elements]),
     frame.qr(),
   ];
-}
-
-function heading(
-  title: string,
-  placement: MenuBoardElement["placement"],
-): MenuBoardElement {
-  return {
-    id: elementId(),
-    kind: "heading",
-    placement,
-    eyebrow: "",
-    title: title.slice(0, 280),
-    detail: "Prices include tax",
-  };
-}
-
-function featuredElement(itemId: string, placement: MenuBoardElement["placement"]): MenuBoardElement {
-  return { id: elementId(), kind: "featured", placement, itemId, label: "Today’s pick", note: "" };
-}
-
-function sectionElement(
-  sectionId: string,
-  placement: MenuBoardElement["placement"],
-  row?: MenuBoardItemRow,
-): MenuBoardElement {
-  return { id: elementId(), kind: "section", placement, sectionId, note: "", ...(row === undefined ? {} : { row }) };
-}
-
-type Placer = (rect: MenuBoardRect, constraints?: MenuBoardConstraints) => MenuBoardCanvasPlacement;
-
-function placer(): Placer {
-  let order = 0;
-  return (rect, constraints = MENU_BOARD_DEFAULT_CONSTRAINTS) => ({ frameId: "canvas", order: order++, rect, constraints });
-}
-
-function orderQr(placement: MenuBoardElement["placement"]): MenuBoardElement {
-  return {
-    id: elementId(),
-    kind: "order_qr",
-    placement,
-    title: "Order ahead",
-    detail: "Scan, pay, and collect at the counter with your pickup code.",
-  };
 }
 
 function canvasPickupElements(title: string, layout: MenuBoardLayout): MenuBoardElement[] {
@@ -589,8 +533,4 @@ function pickupElements(title: string): MenuBoardElement[] {
       title: "Ready",
     },
   ];
-}
-
-function elementId(): string {
-  return `element_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 }

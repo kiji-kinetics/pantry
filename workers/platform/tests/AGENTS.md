@@ -324,6 +324,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   one board room, for the changes that meet: a new text and a new order of the pages,
   a new text and the removal of its page, and a new page that another person filled.
   The artifacts are in `output/menu-board-pages/`.
+- `e2e/menu-board-tablet-designs.test.ts` is the journey of the designs Journal and Slip:
+  both starts on a menu with an empty section, a page that `add_part` completes, the
+  look of Sous Chef at each page and at one section of the strip, the player in a
+  browser (a page, an item and a section by a tap, and the minute with no touch), and
+  the feed for a player from before them. Read the place of a strip before the first
+  `pass`: the clock of the page then stops, and so does a smooth move. The artifacts are
+  in `output/menu-board-tablet-designs/`.
 - `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
   group in Japanese with English names, on a menu in Japanese with English. An English
   guest reads "Oat milk" and the source name of an untranslated option, orders oat

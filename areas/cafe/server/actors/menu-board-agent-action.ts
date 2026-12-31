@@ -23,6 +23,7 @@ export function boardEditAction(
         edit.kind === "add_text" ? "text" : null,
       );
     case "add_image":
+    case "add_part":
       return action("create", [created], edit.rect, null);
     case "stack_elements":
       return action(

@@ -2,7 +2,9 @@ import React from "react";
 import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import {
   MENU_BOARD_DESIGNS,
+  MENU_BOARD_LAYOUTS,
   MENU_BOARD_TEXT_LIMIT,
+  isMenuBoardTabletDesign,
   type MenuBoardDesign,
   type MenuBoardLayout,
   type MenuBoardStart,
@@ -100,11 +102,16 @@ const DESIGN_DETAILS_JA: Readonly<Record<MenuBoardDesign, string>> = {
   price_list: "小さな写真つきの段組み",
   leaflet: "丸い写真のあとにリスト",
   night_market: "受け取り番号とQRコード",
+  journal: "雑誌のような1ページずつのタブレットメニュー",
+  slip: "指で横に動かすタブレットメニュー",
 };
 
 const DESIGNS = Object.keys(MENU_BOARD_DESIGNS) as MenuBoardDesign[];
 const isPickup = (design: MenuBoardDesign): boolean => MENU_BOARD_DESIGNS[design].arrangement === "pickup";
-const designOption = (design: MenuBoardDesign): Option => ({ layout: CANVAS, start: design });
+const designOption = (design: MenuBoardDesign): Option => ({
+  layout: isMenuBoardTabletDesign(design) ? "canvas_tablet" : CANVAS,
+  start: design,
+});
 
 const STYLES: readonly Option[] = [
   ...DESIGNS.filter((design) => !isPickup(design)).map(designOption),
@@ -271,7 +278,7 @@ function MenuScreenStart(props: Readonly<{
   return <form className="menu-board-start-form" onSubmit={(event) => void submit(event)}>
     <div className="menu-board-start-step">
       <ShopPlaceStage
-        place="tv"
+        place={option !== undefined && MENU_BOARD_LAYOUTS[option.layout].shape === "tablet" ? "table" : "tv"}
         menu={props.menu}
         facts={props.facts}
         screen={option === undefined ? undefined : <StylePicture

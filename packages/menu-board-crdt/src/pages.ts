@@ -65,6 +65,23 @@ export function menuBoardElementPageId(element: PagedElement): string {
   return element.pageId ?? MENU_BOARD_ROOT_PAGE_ID;
 }
 
+export function menuBoardPageName(
+  page: MenuBoardPage,
+  elements: readonly MenuBoardElement[],
+  sections: readonly Readonly<{ sectionId: string; title: string }>[],
+): string {
+  const title = page.title.trim();
+  if (title.length > 0) return title;
+  return elements
+    .flatMap((element) =>
+      element.kind === "section" && menuBoardElementPageId(element) === page.id
+        ? sections.filter(({ sectionId }) => sectionId === element.sectionId)
+        : [],
+    )
+    .map((section) => section.title.trim())
+    .join(" · ");
+}
+
 export function menuBoardPageElements<Element extends PagedElement>(
   pages: readonly MenuBoardPage[] | undefined,
   elements: readonly Element[],

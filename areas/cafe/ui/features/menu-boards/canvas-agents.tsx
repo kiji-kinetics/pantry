@@ -136,6 +136,8 @@ function elementDetail(element: MenuBoardElement): string {
     case "heading":
     case "order_qr":
     case "pickup_codes":
+    case "contents":
+    case "strip":
       return element.title;
     case "text":
       return element.text;

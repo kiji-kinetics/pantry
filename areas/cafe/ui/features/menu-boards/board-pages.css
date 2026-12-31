@@ -17,6 +17,7 @@
 }
 
 .menu-board-pages-list > button {
+  flex: none;
   min-height: 30px;
   max-width: 160px;
   padding: 0 10px;

@@ -144,6 +144,7 @@ type Area = Readonly<{
 
 function visibleArea(board: HTMLElement, node: HTMLElement): Area {
   let area: Area = board.getBoundingClientRect();
+  const strip = node.closest('[data-scrolls="sideways"]');
   for (
     let box: HTMLElement | null = node;
     box !== null && box !== board;
@@ -163,7 +164,26 @@ function visibleArea(board: HTMLElement, node: HTMLElement): Area {
           : Math.min(area.bottom, rect.bottom),
     };
   }
-  return area;
+  return strip === null ? area : { ...area, ...sidewaysArea(strip, node) };
+}
+
+function sidewaysArea(
+  strip: Element,
+  node: HTMLElement,
+): Pick<Area, "left" | "right"> {
+  let left = -Infinity;
+  let right = Infinity;
+  for (
+    let box: HTMLElement | null = node;
+    box !== null && box !== strip;
+    box = box.parentElement
+  ) {
+    if (getComputedStyle(box).overflowX === "visible") continue;
+    const rect = box.getBoundingClientRect();
+    left = Math.max(left, rect.left);
+    right = Math.min(right, rect.right);
+  }
+  return { left, right };
 }
 
 function union(rects: readonly DOMRect[]): Area {

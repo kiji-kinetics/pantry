@@ -30,6 +30,7 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/board";
 import {
   menuBoardElementPageId,
+  menuBoardPagedContent,
   menuBoardPageElements,
 } from "@kiji-kinetics/menu-board-crdt/pages";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
@@ -119,11 +120,10 @@ export async function screenshotMenuBoardForEmbeddedHarness(
     throw new MenuBoardRequestError(
       "That page is not a page of the board. Call menu_board_read for its pages.",
     );
-  const elements = menuBoardPageElements(board.pages, board.elements, page.id);
   const images = await screenshotImages(
     env,
     execution.scope.organisationId,
-    elements,
+    menuBoardPageElements(board.pages, board.elements, page.id),
   );
   const facts = published?.facts ?? null;
   const taken = await takeMenuBoardScreenshot(env, {
@@ -131,8 +131,12 @@ export async function screenshotMenuBoardForEmbeddedHarness(
       title: board.title,
       layout: board.layout,
       style: board.style,
-      elements,
+      ...menuBoardPagedContent(board),
     },
+    pageId: page.id,
+    ...(request.sectionId === undefined
+      ? {}
+      : { sectionId: request.sectionId }),
     menu,
     facts,
     languages: request.languages,

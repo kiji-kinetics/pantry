@@ -21,6 +21,7 @@ export type MenuBoardScreenshotRequest = Readonly<{
   boardId: string;
   languages: readonly MenuLanguage[];
   pageId?: string;
+  sectionId?: string;
 }>;
 
 type MenuBoardScreenshotTool = (
@@ -118,7 +119,8 @@ export const menuBoardScreenshot = defineMenuTool({
     "faults lists what the page measured, for each elementId with its first texts and their count: text_cut_off (a box or the edge hides a part; hiddenWidth and hiddenHeight are the board units that the text goes past it), text_covered (the element coveredBy is in front of the text), low_contrast (the colour of the text is too close to its background: contrast is below needed), image_missing and font_missing (the fonts in families did not load, so the picture has other letters than a screen: look again before you judge the room of a text). An empty list does not prove that the menu looks good: look at the picture. A section that is too long for its box gets a smaller text, and then no descriptions: a larger box brings them back. " +
     "Call it after the last change of a board that you made or changed. Correct what is wrong with menu_board_edit, then call it again. Two or three rounds are enough. Only then tell the person that the menu is ready, and what you corrected. Also call it when a person asks how a menu looks. " +
     "Give boardId, and languages: the languages of the screen (the first sets the texts, a second one adds a smaller line), or an empty list for the language of the menu. The picture is of the draft, and only you see it. " +
-    "A board with pages: the picture shows one page, the first page when you give no pageId. Give pageId (from menu_board_read pages) for another page, and look at each page that you changed. A tap target shows no mark in the picture.",
+    "A board with pages: the picture shows one page, the first page when you give no pageId. Give pageId (from menu_board_read pages) for another page, and look at each page that you changed. A tap target shows no mark in the picture. " +
+    "A strip (a sliding menu) shows its first sections: give sectionId, a section id of the menu, for the picture with that section at the left. faults covers the whole strip.",
   input: Type.Object(
     {
       boardId: Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
@@ -127,6 +129,9 @@ export const menuBoardScreenshot = defineMenuTool({
         { maxItems: 2 },
       ),
       pageId: Type.Optional(
+        Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
+      ),
+      sectionId: Type.Optional(
         Type.String({ pattern: "^[A-Za-z0-9_:-]{1,128}$" }),
       ),
     },

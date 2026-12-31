@@ -121,6 +121,7 @@ const KIND: Readonly<Record<MenuBoardChangeKind, Words>> = {
   add_item: { en: "Add a product", ja: "商品を追加" },
   set_look: { en: "Change the look of a product", ja: "商品の見た目を変更" },
   add_image: { en: "Add an image", ja: "画像を追加" },
+  add_part: { en: "Add a part of the menu", ja: "メニューの部品を追加" },
   set_fit: { en: "Change how an image fills", ja: "画像の収め方を変更" },
   set_image_style: { en: "Change an image", ja: "画像を変更" },
   set_layer: { en: "Change the layer", ja: "重なり順を変更" },

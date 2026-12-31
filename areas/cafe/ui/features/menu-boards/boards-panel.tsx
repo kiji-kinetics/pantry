@@ -25,7 +25,7 @@ import {
   type MenuBoardRect,
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
-import { MENU_BOARD_ONE_PAGE, menuBoardElementPageId } from "@kiji-kinetics/menu-board-crdt/pages";
+import { MENU_BOARD_ONE_PAGE, menuBoardElementPageId, menuBoardPagedContent } from "@kiji-kinetics/menu-board-crdt/pages";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -38,6 +38,7 @@ import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
 import { CanvasEditor, CanvasPlacementFields, participantColor, unstackPlacements } from "./canvas-editor";
 import { BoardViewport } from "./board-viewport";
+import { boardPageContent } from "./board-tap";
 import { ElementPageFields, PageNotice, PageStrip, boardOnPage, elementOnPage } from "./board-pages";
 import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
@@ -137,6 +138,7 @@ const MESSAGES = defineMessages({
       row: "Row",
       tile: "Tile",
       price: "Big price",
+      story: "Photo panel",
     } satisfies Record<MenuBoardProductLook, string>,
     selected: (element: string) => `Selected ${element.toLowerCase()}`,
     smallLineAbove: "Small line above",
@@ -162,6 +164,13 @@ const MESSAGES = defineMessages({
     altTextNote:
       "Screens read this text aloud for people who cannot see the image.",
     detail: "Detail",
+    storyNote:
+      "On a tablet, a tap on an item of the page shows that item here.",
+    contentsNote:
+      "It shows each page of the menu. On a tablet, a tap opens the page. With a sliding menu, it shows the sections.",
+    stripNote:
+      "It shows each section of Menu items, side by side. On a tablet, people slide it. The title and the detail stand beside the order code at the end.",
+    showSection: "Show here",
     shows: "Shows",
     pickupNote:
       "The screen shows the shop's live order codes. These codes are examples.",
@@ -263,6 +272,7 @@ const MESSAGES = defineMessages({
       row: "行",
       tile: "タイル",
       price: "大きな価格",
+      story: "写真パネル",
     },
     selected: (element) => `選択中の${element}`,
     smallLineAbove: "上の小さな行",
@@ -287,6 +297,13 @@ const MESSAGES = defineMessages({
     altText: "画像の内容",
     altTextNote: "画像が見えない人のために、画面がこのテキストを読み上げます。",
     detail: "詳細",
+    storyNote:
+      "タブレットでは、ページの商品をタップすると、ここにその商品が表示されます。",
+    contentsNote:
+      "メニューの各ページを表示します。タブレットでは、タップでページが開きます。横に動くメニューでは、セクションを表示します。",
+    stripNote:
+      "メニュー項目のすべてのセクションを横に並べます。タブレットでは、指で横に動かします。タイトルと詳細は、最後の注文コードの横に表示されます。",
+    showSection: "ここに表示",
     shows: "表示する内容",
     pickupNote:
       "画面にはショップの最新の受け取り番号が表示されます。ここにある番号は例です。",
@@ -538,6 +555,7 @@ function BoardEditor(props: Readonly<{
   const shown = boardOnPage(view.board, pageId);
   const board = shown?.board ?? view.board;
   const page = shown?.page ?? MENU_BOARD_ONE_PAGE[0];
+  const [stripSectionId, setStripSectionId] = React.useState<string | undefined>(undefined);
   pageView.snapshot = {
     organisationId: props.organisationId,
     boardId: props.summary.boardId,
@@ -677,14 +695,14 @@ function BoardEditor(props: Readonly<{
       onAdd={(product) => void addProduct(product, null)}
     /> : null}
   </div>, props.layersHost);
-  const content = localizeBoardContent(
+  const content = boardPageContent(localizeBoardContent(
     draftBoardContent(
-      { title: board.title, layout: board.layout, style: board.style, elements: board.elements },
+      { title: board.title, layout: board.layout, style: board.style, ...menuBoardPagedContent(view.board) },
       props.menu,
       shopImages.mediaBase,
     ),
     language === null ? [] : [language],
-  );
+  ), page?.id);
   const boardFacts = { facts: props.facts, verified: true, pickup: SAMPLE_PICKUP };
   const pins = <CommentPins area={boardArea} threads={comments.threads} revision={board} onOpen={select} />;
   const others = view.participants.filter((participant) => !participant.isSelf);
@@ -720,12 +738,14 @@ function BoardEditor(props: Readonly<{
     paging={page === undefined ? null : <ElementPageFields
       element={element}
       elements={[...board.elements, ...board.unplaced]}
-      pages={view.board.pages}
+      board={view.board}
+      sections={props.menu.sections}
       page={page}
       editable={editable}
       client={client}
       onMoved={() => select(null)}
     />}
+    onShowSection={setStripSectionId}
     onClose={() => select(null)}
     onRemove={() => {
       if (element.kind === "stack") {
@@ -741,6 +761,7 @@ function BoardEditor(props: Readonly<{
     {canvas ? <CanvasEditor
       board={board}
       content={content}
+      stripSectionId={stripSectionId}
       facts={boardFacts}
       editable={editable}
       client={client}
@@ -910,7 +931,7 @@ function BoardEditor(props: Readonly<{
       </p> : null}
       {!editable ? <p className="menu-board-float menu-boards-hint">{messages.readOnly}</p> : null}
       <PageNotice notice={view.notice} />
-      {page === undefined ? null : <PageStrip board={view.board} page={page} editable={editable} client={client} onPage={showPage} />}
+      {page === undefined ? null : <PageStrip board={view.board} sections={props.menu.sections} page={page} editable={editable} client={client} onPage={showPage} />}
     </div>
   </div>;
 }
@@ -976,6 +997,7 @@ function ElementDrawer(props: Readonly<{
   designTools: boolean;
   elements: readonly MenuBoardElement[];
   paging: React.ReactNode;
+  onShowSection: (sectionId: string) => void;
   onClose: () => void;
   onRemove: () => void;
   nextOrder: (frameId: MenuBoardFramePlacement["frameId"]) => number;
@@ -1066,7 +1088,7 @@ function ElementDrawer(props: Readonly<{
       </label>
       {text("label", messages.label, element.label)}
       {text("note", messages.note, element.note)}
-      <p className="menu-boards-drawer-note">{messages.priceNote}</p>
+      <p className="menu-boards-drawer-note">{element.look === "story" ? messages.storyNote : messages.priceNote}</p>
     </> : null}
     {element.kind === "image" ? <>
       <div className="menu-board-looks" role="group" aria-label={messages.fit}>
@@ -1133,10 +1155,18 @@ function ElementDrawer(props: Readonly<{
       {text("altText", messages.altText, element.altText)}
       <p className="menu-boards-drawer-note">{messages.altTextNote}</p>
     </> : null}
-    {element.kind === "order_qr" ? <>
+    {element.kind === "order_qr" || element.kind === "contents" || element.kind === "strip" ? <>
       {text("title", messages.title, element.title)}
       {text("detail", messages.detail, element.detail)}
+      {element.kind === "order_qr" ? null : <p className="menu-boards-drawer-note">
+        {element.kind === "strip" ? messages.stripNote : messages.contentsNote}
+      </p>}
     </> : null}
+    {element.kind === "strip" ? <div className="menu-board-looks" data-of="sections" role="group" aria-label={messages.showSection}>
+      {props.menu.sections.map((section) => <button key={section.id} type="button" onClick={() => props.onShowSection(section.id)}>
+        {section.title}
+      </button>)}
+    </div> : null}
     {element.kind === "pickup_codes" ? <>
       <label>
         <span>{messages.shows}</span>
@@ -1239,6 +1269,10 @@ function newElement(
     }
     case "order_qr":
       return { id, kind, placement, title: "Order ahead", detail: "Scan to order and pay on your phone." };
+    case "contents":
+      return { id, kind, placement, title: "", detail: "" };
+    case "strip":
+      return { id, kind, placement, title: "", detail: "" };
     case "pickup_codes":
       return { id, kind, placement, stage: "ready", title: "Ready" };
     case "text":
