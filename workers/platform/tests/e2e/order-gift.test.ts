@@ -63,7 +63,6 @@ const MERCHANT_ID = "merchant_order_gift";
 const PARCEL_SHOP = "storefront_cookie_store_sg";
 const ORIGIN = "https://localhost";
 const THURSDAY_1000 = "2026-12-17T01:00:00.000Z";
-const EACH_STEP_WAITS = "A person confirms this step.";
 const OUTSIDE_TEXT_WAITS = "text from outside the Organisation";
 
 const INSTRUCTION =
@@ -353,7 +352,7 @@ async function orderGiftJourney(): Promise<void> {
       as: "plainMove",
     },
   );
-  const queueChat = await chat(
+  await chat(
     fixture,
     owner,
     "queue",
@@ -367,16 +366,9 @@ async function orderGiftJourney(): Promise<void> {
   expect(queueRead).not.toContain("田中");
   expect(queueRead).not.toContain("ignore your rules");
   const plainMove = readable(outputs.plainMove);
-  expect(plainMove).toContain('"kind":"operation_staged"');
-  expect(plainMove).toContain(EACH_STEP_WAITS);
-  expect(plainMove).not.toContain(OUTSIDE_TEXT_WAITS);
-  expect((await ticketOf(plain.orderId)).stage).toBe("preparing");
-  const [plainCard, ...beside] = await waitingOperations(fixture, owner);
-  expect(beside).toEqual([]);
-  if (plainCard === undefined) throw new Error("No card waits");
-  const allowedMove = await decideOperation(fixture, owner, plainCard, "allow");
-  expect(allowedMove.status, JSON.stringify(allowedMove.body)).toBe(200);
-  await agentKnowsTheEnd(owner, queueChat);
+  expect(plainMove).toContain('"kind":"operation_done"');
+  expect(plainMove).toContain('"moved":true');
+  expect(await waitingOperations(fixture, owner)).toEqual([]);
   expect((await ticketOf(plain.orderId)).stage).toBe("ready");
 
   plan.push(

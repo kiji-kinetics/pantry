@@ -589,9 +589,9 @@ of the provider, and no script of a provider runs on the page.
   (`entity-plane/buyer-text.ts`, FND-07), so a later step of that Session that changes
   something asks the person who asked. `order_queue_read` gives a gift as
   `{ noshi, card, noshiName }`, with no text of the buyer, so the read gives the turn no
-  text from outside. A queue move is an operation (`order_queue.advance`, FND-12): each
-  one waits for a card of the person who asked, and after a read of the buyer's text the
-  card says that the chat holds text from outside. The merchant skill "Pricing and promotions" says what a gift order is, and
+  text from outside. Start and Ready normally run immediately. Hand-over needs confirmation.
+  If the agent has read text from a buyer, the queue move waits for the person who asked.
+  The card explains that the chat contains outside text (FND-12). The merchant skill "Pricing and promotions" says what a gift order is, and
   that the packing slip of a gift has no price.
 
 ### Receipts and payment reads

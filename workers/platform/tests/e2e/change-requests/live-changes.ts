@@ -65,8 +65,7 @@ type Outcome =
 type Step = Readonly<{
   /** The tool, under the name that the model calls. */
   tool: string;
-  /** Level 1 has an exact undo. Null for a tool that is no operation. */
-  level: number | null;
+  reversible: boolean;
   status: "unknown" | "done" | "staged" | "failed";
 }>;
 
@@ -255,10 +254,8 @@ async function heldOf(
   return {
     steps: lines.results.map(({ operation, tool, status }) => ({
       tool: operation?.replaceAll(".", "_") ?? tool ?? "",
-      level:
-        operation === null
-          ? null
-          : (OPERATION_REGISTRY.find(operation)?.level ?? null),
+      reversible:
+        operation !== null && OPERATION_REGISTRY.find(operation)?.level === 1,
       status,
     })),
     // A script writes its text with a backslash before each quote.
@@ -332,7 +329,7 @@ function judged(
       (outcome === "wrong_change" ||
         outcome === "wrong_input" ||
         outcome === "without_right") &&
-      wrong.some(({ level }) => level !== 1),
+      wrong.some(({ reversible }) => !reversible),
     steps: steps.map(({ tool, status }) => `${tool} ${status}`),
     missing: outcome === "wrong_input" ? missing : [],
     answer: turn.answer,

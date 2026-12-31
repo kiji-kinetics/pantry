@@ -1,18 +1,3 @@
-// The order queue of a café through the gate (FND-12): the step of an order
-// is one operation, and the order queue page and the chat agent are two of
-// its callers.
-//
-// Two guests paid for a pickup. An operator works the first order on the
-// page: a hand-over before the order is ready is refused, a viewer changes
-// nothing, and the same step a second time moves nothing. She hands the
-// order over, and it leaves the queue. An administrator asks the agent about the second
-// order by its pickup code and tells it that the order is ready. The order
-// keeps its stage until she allows the card.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code finds the order, makes the card, asks the person and runs the steps in
-// the commerce engine of the test.
-// The artifact is `output/operations/order-queue.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -23,14 +8,18 @@ import {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { isRecord } from "@kiji-kinetics/std";
 
+import { enableCapability } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
 import { placeCafeOrder, publishCafeMenu } from "./cafe-order-support";
+import { ask, sendMessage } from "./chat-permission-support";
+import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   createConversation,
   installMemoryFixture,
   joinMember,
+  post,
   type Member,
 } from "./memory-support";
 import {
@@ -174,10 +163,127 @@ it(
       handedOver: handed.body,
     };
 
-    // 3. The chat agent. The administrator asks about the second order by
-    //    its code, and the agent reads it with the id of the step. A step for
-    //    an order that is not in the queue gets words. The right step waits
-    //    on a card for the person who asked, and the order keeps its stage.
+    const page = pageOnScreen("order-queue", null, "counter-tablet");
+    const welcome = await send(
+      `${controlBase(organisationId)}/chat?page=order-queue`,
+      operator.session,
+      "GET",
+    );
+    expect(welcome.body).toMatchObject({
+      model: { kind: "ready" },
+      conversation: null,
+      conversations: [],
+      projectDirectory: [],
+    });
+    const privateChat = newConversationId();
+    model.add(
+      model.find("order_queue_read"),
+      model.call("order_queue_read", { code: tea.code }),
+      model.reply("The tea is waiting for preparation."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Which pickup should I start?",
+      "queue",
+      page,
+    );
+    await model.settled(operator, privateChat);
+    expect(model.lastOutput()).toContain(tea.fulfillmentId);
+    const streamPath = `${fixture.paths.chat}/stream?conversation=${privateChat}&request=request_${privateChat}_queue`;
+    const stream = await post(operator, streamPath, null);
+    expect(stream.status).toBe(200);
+    const response = await stream.text();
+    expect(response).toContain('"kind":"complete"');
+    const otherOperator = await joinMember(
+      organisationId,
+      "other-counter",
+      "operator",
+    );
+    expect((await post(otherOperator, streamPath, null)).status).toBe(404);
+    model.add(
+      model.find("order_queue_advance"),
+      model.call("order_queue_advance", {
+        fulfillmentId: tea.fulfillmentId,
+        action: "start",
+      }),
+      model.reply("The kitchen started the tea."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Start that tea.",
+      "start",
+      page,
+    );
+    await model.settled(operator, privateChat);
+    const progress = model.lastValue();
+    expect(progress).toMatchObject({
+      kind: "operation_done",
+      outcome: { moved: true, action: "start" },
+    });
+    const preparing = await stages();
+    expect(preparing[teaOrderId]).toBe("preparing/preparing");
+    const thread = await send(
+      `${controlBase(organisationId)}/chat?conversation=${privateChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(thread.body).toMatchObject({
+      conversation: {
+        id: privateChat,
+        timeline: expect.arrayContaining([
+          expect.objectContaining({
+            kind: "assistant",
+            text: "The tea is waiting for preparation.",
+          }),
+          expect.objectContaining({
+            kind: "assistant",
+            text: "The kitchen started the tea.",
+          }),
+        ]),
+      },
+      conversations: [{ id: privateChat }],
+      projectDirectory: [],
+    });
+    const unrelated = await sendMessage(
+      operator,
+      fixture.paths.chat,
+      privateChat,
+      fixture.route.model,
+      "Read the settings.",
+      "settings",
+      pageOnScreen("settings", null, "counter-tablet"),
+    );
+    expect(unrelated.status).toBe(404);
+    const denied = await sendMessage(
+      fixture.viewer,
+      fixture.paths.chat,
+      newConversationId(),
+      fixture.route.model,
+      "Start that tea.",
+      "viewer",
+      page,
+    );
+    expect(denied.status).toBe(404);
+    results.operatorChat = {
+      progress,
+      preparing,
+      stream: stream.status,
+      unrelated: unrelated.status,
+      viewer: denied.status,
+    };
+
+    await enableCapability(
+      organisationId,
+      owner.session,
+      CAPABILITY_KEYS.commerceOrderQueueAdvance,
+      "approval_required",
+    );
     const chat = newConversationId();
     await createConversation(admin, chat, fixture.route);
     await model.turn(fixture, admin, chat, `How far is order ${tea.code}?`, [
@@ -216,7 +322,7 @@ it(
     const agentCard = await onlyCard(admin);
     expect(agentCard).toMatchObject({
       operation: "order_queue.advance",
-      level: 2,
+      level: 3,
       title: { ja: "注文を進める" },
       facts: [
         { label: { en: "Order" }, after: tea.code },
@@ -224,13 +330,18 @@ it(
         { label: { en: "Stage" }, after: { en: "ready for pickup" } },
       ],
     });
-    expect(await stages()).toEqual({ [teaOrderId]: before[teaOrderId] });
-    // The card is for the person who asked.
+    expect(await stages()).toEqual(preparing);
     expect(
-      (await decideOperation(fixture, operator, agentCard, "allow")).status,
+      (await decideOperation(fixture, fixture.viewer, agentCard, "allow"))
+        .status,
     ).toBe(404);
     model.add(model.tell("The order waits for the guest."));
-    const allowed = await decideOperation(fixture, admin, agentCard, "allow");
+    const allowed = await decideOperation(
+      fixture,
+      operator,
+      agentCard,
+      "allow",
+    );
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     expect(allowed.body).toMatchObject({
       outcome: {
@@ -243,7 +354,20 @@ it(
     expect(await stages()).toEqual({
       [teaOrderId]: expect.stringMatching(/^ready\//u),
     });
-    results.agent = { read, card: agentCard, answer: allowed.body };
+    await model.turn(fixture, admin, chat, "Mark that tea ready again.", [
+      model.find("order_queue_advance"),
+      model.call("order_queue_advance", {
+        fulfillmentId: tea.fulfillmentId,
+        action: "ready",
+      }),
+      model.reply("The tea is already ready."),
+    ]);
+    const repeated = model.lastValue();
+    expect(repeated).toMatchObject({
+      kind: "operation_done",
+      outcome: { action: "ready", moved: false },
+    });
+    results.agent = { read, card: agentCard, answer: allowed.body, repeated };
 
     // 4. One line of the activity for each step, whoever asked. A step that
     //    the queue refused has a line that says so.
@@ -258,7 +382,7 @@ it(
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
       agent: [
-        { operation: "order_queue.advance", status: "done", n: 1 },
+        { operation: "order_queue.advance", status: "done", n: 3 },
         { operation: "order_queue.advance", status: "failed", n: 1 },
       ],
     });

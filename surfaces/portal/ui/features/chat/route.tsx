@@ -8,7 +8,11 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { Language } from "@kiji-kinetics/std/language";
 import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
 import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
-import type { ConversationId, VoiceHeard } from "@kiji-kinetics/control-api";
+import {
+  isOperatorChatPage,
+  type ConversationId,
+  type VoiceHeard,
+} from "@kiji-kinetics/control-api";
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
 import { CHAT_REQUEST_TEXTS } from "@kiji-kinetics/control-api/texts/chat-requests";
 import { publishChatAgentRequest } from "./agent-request";
@@ -71,6 +75,7 @@ import {
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
 import {
   ChatAccessError,
+  type ChatReadTarget,
   markChatRead,
   readChat,
   updateChatConversation,
@@ -345,11 +350,13 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       this.setState({ draft: connectorDraft });
     }
     void this.refresh();
-    this.signals = new ChatSignalSocket(
-      this.props.organisationId,
-      this.acceptSignal.bind(this),
-      this.acceptSignal.bind(this),
-    );
+    if (this.props.canManage) {
+      this.signals = new ChatSignalSocket(
+        this.props.organisationId,
+        this.acceptSignal.bind(this),
+        this.acceptSignal.bind(this),
+      );
+    }
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     // The poll runs only while the signal socket is down.
     this.chatRefreshTimer = window.setInterval(
@@ -424,6 +431,8 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       await this.stop();
       return null;
     }
+    if (!this.props.canManage && chatWorkIsActive(conversation?.work))
+      return sentences.waitForSend;
     if (this.submissions.sending(this.conversationId) || this.state.sending)
       return sentences.waitForSend;
     const model = selectedModelFromState(
@@ -562,9 +571,20 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       if (!menu.contains(target)) menu.open = false;
     }
   }
-  async refresh(
-    mode: "reconnect" | "observe" = "reconnect",
-  ): Promise<void> {
+  readTarget(id: ConversationId | null): ChatReadTarget {
+    const { page } = this.props.context;
+    if (id === null && !this.props.canManage && isOperatorChatPage(page))
+      return { page };
+    return id;
+  }
+  async refresh(mode: "reconnect" | "observe" = "reconnect"): Promise<void> {
+    if (
+      !this.props.canManage &&
+      this.state.page.kind === "ready" &&
+      this.state.page.data.conversation === null &&
+      this.conversationId !== null
+    )
+      return;
     const selectionVersion = this.selectionVersion;
     if (this.loading) return;
     this.loading = true;
@@ -572,7 +592,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     try {
       const read = await readChat(
         this.props.organisationId,
-        this.conversationId,
+        this.readTarget(this.conversationId),
         this.state.threadQuery,
         mode,
       );
@@ -643,6 +663,14 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
    * reads now and then, so a signal that never came costs at most that wait.
    */
   private refreshVisibleChatsWithoutSignals(): void {
+    if (!this.props.canManage) {
+      const { page } = this.state;
+      if (
+        page.kind !== "ready" ||
+        !page.data.operationDecisions.some((card) => card.state === "waiting")
+      )
+        return;
+    }
     if (
       this.signals?.live() !== true ||
       Date.now() - this.lastReadAt >= SIGNAL_SAFETY_READ_MS
@@ -724,6 +752,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     });
   }
   private markConversationRead(): void {
+    if (!this.props.canManage) return;
     if (
       this.state.history !== "closed" ||
       this.state.forkConfirmation !== null ||
@@ -1494,7 +1523,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   render(): React.ReactNode {
     const text = this.text;
     const sidebarVisible =
-      this.context?.fullscreen === true && this.state.threadsExpanded;
+      this.props.canManage &&
+      this.context?.fullscreen === true &&
+      this.state.threadsExpanded;
     return (
       <>
         <div
@@ -1503,7 +1534,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           style={threadSidebarStyle(this.currentThreadsWidth())}
           data-threads-expanded={sidebarVisible}
         >
-          {this.context?.fullscreen === true
+          {this.props.canManage && this.context?.fullscreen === true
             ? this.renderThreadSidebar(false)
             : null}
           <div className="chat-main-panel">
@@ -1527,17 +1558,19 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                   <SquarePen size={18} aria-hidden="true" />
                 </a>
                 <ChatFullscreenButton onEnter={this.expandThreads.bind(this)} />
-                <button
-                  type="button"
-                  className="chat-underlay-close"
-                  aria-label={text.page.openHistory}
-                  title={text.page.openHistory}
-                  aria-haspopup="dialog"
-                  aria-controls="chat-history"
-                  onClick={this.openHistory.bind(this)}
-                >
-                  <History size={18} aria-hidden="true" />
-                </button>
+                {this.props.canManage ? (
+                  <button
+                    type="button"
+                    className="chat-underlay-close"
+                    aria-label={text.page.openHistory}
+                    title={text.page.openHistory}
+                    aria-haspopup="dialog"
+                    aria-controls="chat-history"
+                    onClick={this.openHistory.bind(this)}
+                  >
+                    <History size={18} aria-hidden="true" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="chat-underlay-close"
@@ -1622,8 +1655,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
   }
   private renderConversationPage(): React.ReactNode {
     const text = this.text;
-    if (!this.props.canManage)
-      return <p className="chat-panel-status">{text.page.adminOnly}</p>;
     if (this.state.page.kind === "loading")
       return (
         <p className="chat-panel-status" role="status">
@@ -1658,8 +1689,12 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     const inputBlocked =
       opening ||
       readOnly ||
+      (!this.props.canManage && active) ||
       conversation?.work.kind === "cancelling";
-    const needsRetry = !readOnly && chatWorkIsRetryable(conversation?.work);
+    const needsRetry =
+      this.props.canManage &&
+      !readOnly &&
+      chatWorkIsRetryable(conversation?.work);
     const cancelling = conversation?.work.kind === "cancelling";
     const retryStop =
       conversation?.work.kind === "cancelling" &&
@@ -1740,12 +1775,14 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       data.model.message,
                     )}
                     actions={
-                      <a
-                        className="primary-button button-link"
-                        href={this.props.integrationsPath}
-                      >
-                        {text.page.openIntegrations}
-                      </a>
+                      this.props.canManage ? (
+                        <a
+                          className="primary-button button-link"
+                          href={this.props.integrationsPath}
+                        >
+                          {text.page.openIntegrations}
+                        </a>
+                      ) : null
                     }
                   />
                 ) : null}
@@ -1754,28 +1791,34 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     <EmptyState
                       className="chat-empty"
                       title={text.page.emptyTitle}
-                      description={text.page.emptyDescription}
+                      description={
+                        this.props.canManage
+                          ? text.page.emptyDescription
+                          : text.page.askAboutPage
+                      }
                       actions={
-                        <>
-                          <button
-                            type="button"
-                            onClick={this.choosePrompt.bind(
-                              this,
-                              text.page.connectAppPrompt,
-                            )}
-                          >
-                            {text.page.connectApp}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={this.choosePrompt.bind(
-                              this,
-                              text.page.shipmentsPrompt,
-                            )}
-                          >
-                            {text.page.shipments}
-                          </button>
-                        </>
+                        this.props.canManage ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={this.choosePrompt.bind(
+                                this,
+                                text.page.connectAppPrompt,
+                              )}
+                            >
+                              {text.page.connectApp}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={this.choosePrompt.bind(
+                                this,
+                                text.page.shipmentsPrompt,
+                              )}
+                            >
+                              {text.page.shipments}
+                            </button>
+                          </>
+                        ) : null
                       }
                     />
                   )
@@ -1786,8 +1829,10 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                       conversationId: conversation.id,
                     }}
                   >
-                    {this.renderExpiryNotice(data, conversation)}
-                    {this.renderBranchNavigation(conversation)}
+                    {this.props.canManage &&
+                      this.renderExpiryNotice(data, conversation)}
+                    {this.props.canManage &&
+                      this.renderBranchNavigation(conversation)}
                     {renderChatTimeline(
                       conversation.timeline,
                       conversation.work,
@@ -1855,7 +1900,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     )}
                   </VoiceApprovalContext.Provider>
                 )}
-                {conversation === null ? null : (
+                {conversation === null || !this.props.canManage ? null : (
                   <ChatHeldStepPrompt
                     organisationId={this.props.organisationId}
                     conversationId={conversation.id}
@@ -1976,7 +2021,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                 </button>
               </aside>
             ) : null}
-            {conversation !== null ? (
+            {conversation !== null && this.props.canManage ? (
               <ChatGoalControl
                 key={`${this.props.organisationId}:${conversation.id}`}
                 ref={this.goal}
@@ -2055,6 +2100,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                 <div className="chat-composer-context">
                   <ScreenChip
                     chat={data.conversation}
+                    required={!this.props.canManage}
                     organisationId={this.props.organisationId}
                     draft={this.state.draft}
                     onNewChat={this.moveDraftToNewChat.bind(this)}
@@ -2096,60 +2142,64 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                     : ""}
                 </span>
                 <div className="chat-composer-toolbar">
-                  <details name="composer-menu" className="chat-add-menu">
-                    <summary
-                      aria-label={text.composer.addFilesAndContext}
-                      title={text.composer.addFilesAndContext}
-                    >
-                      <Plus size={20} aria-hidden="true" />
-                    </summary>
-                    <div className="chat-composer-menu">
-                      <p className="chat-menu-title">
-                        {text.composer.addContext}
-                      </p>
-                      <label className="chat-file-option">
-                        <Paperclip size={18} aria-hidden="true" />
-                        <span>
-                          {text.composer.kitchenFile}
-                          <small>{text.composer.kitchenFileHint}</small>
-                        </span>
-                        <input
-                          type="file"
-                          accept=".json"
-                          disabled={archived}
-                          onChange={this.attachBakeryFile.bind(this)}
-                          aria-label={text.composer.attachKitchenFile}
-                        />
-                      </label>
-                      <label className="chat-file-option">
-                        <Paperclip size={18} aria-hidden="true" />
-                        <span>
-                          {text.composer.files}
-                          <small>{text.composer.filesHint}</small>
-                        </span>
-                        <input
-                          type="file"
-                          multiple
-                          onChange={this.attachFiles.bind(this)}
-                          disabled={
-                            archived ||
-                            inputBlocked ||
-                            this.state.sending ||
-                            this.state.steering
-                          }
-                          aria-label={text.composer.attachFiles}
-                        />
-                      </label>
-                      <a href={this.props.integrationsPath}>
-                        <Plug size={18} aria-hidden="true" />
-                        <span>
-                          {text.composer.connectedApps}
-                          <small>{text.composer.manageIntegrations}</small>
-                        </span>
-                      </a>
-                    </div>
-                  </details>
-                  <WorkspaceAccessMenu accessPath={this.props.accessPath} />
+                  {this.props.canManage ? (
+                    <details name="composer-menu" className="chat-add-menu">
+                      <summary
+                        aria-label={text.composer.addFilesAndContext}
+                        title={text.composer.addFilesAndContext}
+                      >
+                        <Plus size={20} aria-hidden="true" />
+                      </summary>
+                      <div className="chat-composer-menu">
+                        <p className="chat-menu-title">
+                          {text.composer.addContext}
+                        </p>
+                        <label className="chat-file-option">
+                          <Paperclip size={18} aria-hidden="true" />
+                          <span>
+                            {text.composer.kitchenFile}
+                            <small>{text.composer.kitchenFileHint}</small>
+                          </span>
+                          <input
+                            type="file"
+                            accept=".json"
+                            disabled={archived}
+                            onChange={this.attachBakeryFile.bind(this)}
+                            aria-label={text.composer.attachKitchenFile}
+                          />
+                        </label>
+                        <label className="chat-file-option">
+                          <Paperclip size={18} aria-hidden="true" />
+                          <span>
+                            {text.composer.files}
+                            <small>{text.composer.filesHint}</small>
+                          </span>
+                          <input
+                            type="file"
+                            multiple
+                            onChange={this.attachFiles.bind(this)}
+                            disabled={
+                              archived ||
+                              inputBlocked ||
+                              this.state.sending ||
+                              this.state.steering
+                            }
+                            aria-label={text.composer.attachFiles}
+                          />
+                        </label>
+                        <a href={this.props.integrationsPath}>
+                          <Plug size={18} aria-hidden="true" />
+                          <span>
+                            {text.composer.connectedApps}
+                            <small>{text.composer.manageIntegrations}</small>
+                          </span>
+                        </a>
+                      </div>
+                    </details>
+                  ) : null}
+                  {this.props.canManage && (
+                    <WorkspaceAccessMenu accessPath={this.props.accessPath} />
+                  )}
                   <ContextWindowMenu
                     chat={data.conversation}
                     contextWindowTokens={

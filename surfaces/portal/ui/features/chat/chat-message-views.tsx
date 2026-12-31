@@ -170,7 +170,11 @@ export const chatMessageViews = {
         <ResponseActions
           key={eventId}
           text={text}
-          onFork={this.requestFork.bind(this, conversation.id, eventId)}
+          onFork={
+            this.props.canManage
+              ? this.requestFork.bind(this, conversation.id, eventId)
+              : undefined
+          }
           forkDisabled={!conversation.forkableResponseIds.includes(eventId)}
           forking={this.state.forking}
         />

@@ -172,7 +172,7 @@ stock, purchases to order, device faults and failed connections.
 | `roster.shifts_set`                   | `cafe.roster.save`                        | Operator                   |     1 | `roster.shifts_set`, the day before   | `value` | Hours & roster (CAFE-01)                           |
 | `shop_hours.change`                   | `organisation.shop_hours.propose`         | Operator                   |     2 | Final                                 | `value` | Hours & roster (CAFE-01)                           |
 | `menu_board.publish`                  | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `value` | The board editor (CAFE-01)                         |
-| `order_queue.advance`                 | `commerce.order_queue.advance`            | Operator                   |     2 | Final                                 | `value` | Order queue (CAFE-01)                              |
+| `order_queue.advance`                 | `commerce.order_queue.advance`            | Operator                   | Direct or 2 | Final                                 | `value` | Order queue (CAFE-01)                              |
 | `menu_draft.edit`                     | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_draft.edit_undo`                | `value` | The agent, a script (CAFE-01)                      |
 | `menu_draft.edit_undo`                | `commerce.menu_draft.edit`                | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
 | `menu_board.edit`                     | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board.edit_undo`                | `value` | The agent, a script (CAFE-01)                      |
@@ -328,10 +328,12 @@ because a confirm gives the mail agent more to read: the agent asks for a reject
 detach, and a confirm through the agent is refused before a card. Both read their records for the person who asked, with the labels of
 each record, so a record that this person may not read is absent.
 
-The step of an order has no undo: the buyer sees it on the pickup board, and the engine
-takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on
-the order queue page is the decision, also through a short voice command of the page
-(VOX-01); the agent gets a card.
+For `order_queue.advance`, the action determines who decides. Staff with queue access
+can report Start and Ready directly in chat. These steps update the pickup board and
+have no undo. Hand-over closes the pickup and needs level 2 confirmation. A shop
+approval rule, a question about private content or a workflow still requires a card.
+A press on the order queue page remains the decision, including a short voice command
+on that page (VOX-01).
 
 A step of the day whose other state takes it back is level 1: a sold-out mark, an ask
 after a sell-out and the pause of order ahead. The id of an ask comes from the caller,
@@ -376,6 +378,7 @@ of a board, and the restore of a saved version of a board, are such changes too:
 a record, and the `edit_undo` of its draft takes it back.
 One call of the `edit` operation of a draft holds all changes of one request, as a list:
 either each change is made, or none, with one card, one record and one undo.
+For menu drafts, boards and production plans, the card shows each change in the list, up to all 20.
 Each later change of a person stays. The undo of an undo is the change again. People
 change a draft through the socket of its room: those changes are not operations. The text
 of a change goes into a draft that each member reads, so in a private chat the person who
@@ -484,7 +487,7 @@ The Worker does not start with a wrong definition. `createOperationRegistry` ref
 - two operations with one id, or with one spoken sentence
 - a capability with `humanOnly`, or no capability without it
 - an undo that names no operation, and a level 1 operation with no undo
-- a level 1 operation with the repeat `key`: only a decision keeps the first key of an agent
+- an operation that can run immediately with the repeat `key`. Only a decision keeps the first key of an agent.
 - a capability for which an Organisation cannot ask for an approval (FND-06)
 - a `reaches` that differs from the exit check of the capability (FND-07)
 
@@ -567,7 +570,11 @@ through (`destination`: a mailbox or a number that the Organisation connected).
 6. **A lost outcome.** If the same step of the same chat ended as `unknown`, the gate finds
    its outcome first ("A repeated call" below).
 7. **The card.** If the step needs a decision, `card` reads the values of today. A step
-   that its store refuses today gets no card, but its refusal.
+   that its store refuses today gets no card. The person gets the reason.
+   If the queue, production request or purchase request already has the requested
+   state, the read can return `unchanged`. Pantry records the outcome for the person
+   without a new card or a write to the shop. This also applies if another member
+   completed the step while the card was open.
 8. **The activity line** starts with the status `unknown`.
 9. **The run**, or the decision. The outcome goes on the line and in the receipt.
 

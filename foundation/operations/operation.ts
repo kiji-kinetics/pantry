@@ -40,6 +40,9 @@ export type Words = OperationWords;
  */
 export type DecisionLevel = 1 | 2 | 3 | 4;
 
+type OperationLevel<Input> =
+  DecisionLevel | ((input: Input) => "immediate" | 2);
+
 type CapabilityKey = (typeof CAPABILITY_KEYS)[keyof typeof CAPABILITY_KEYS];
 
 /** The member who acts: what a step needs to know of them. */
@@ -213,8 +216,13 @@ export function refused<Refusal extends string>(
  * What the card shows, or the refusal that the step gets today: nobody then
  * gets a card for a step that cannot run.
  */
-export type OperationCard<Refusal extends string> =
+export type OperationCard<Refusal extends string, Outcome = never> =
   | Readonly<{ kind: "card"; facts: readonly OperationFact[] }>
+  | Readonly<{
+      kind: "unchanged";
+      facts: readonly OperationFact[];
+      outcome: Outcome;
+    }>
   | OperationRefused<Refusal>;
 
 /** What a spoken command asks for, or the refusal of its words. */
@@ -267,7 +275,7 @@ type OperationSpec<
    * An operation has one exactly when its content reaches outside.
    */
   destination?: (input: Static<Input>) => OperationDestination;
-  level: DecisionLevel;
+  level: OperationLevel<Static<Input>>;
   repeat: OperationRepeat;
   undo: OperationUndo<Static<Input>, Static<Outcome>>;
   /** The read tool that shows the subject after the change. */
@@ -293,7 +301,7 @@ type OperationSpec<
   card: (
     context: OperationCardContext<Bindings>,
     input: Static<Input>,
-  ) => Promise<OperationCard<Refusal>>;
+  ) => Promise<OperationCard<Refusal, Static<Outcome>>>;
   /** One spoken sentence from the facts, in each language. */
   say: Readonly<
     Record<
@@ -329,7 +337,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   authority: OperationSpec<Id, TSchema, TSchema, string, never>["authority"];
   content: OperationContent;
   destination: ((input: unknown) => OperationDestination) | null;
-  level: DecisionLevel;
+  level: OperationLevel<unknown>;
   repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
   readBack: string;
@@ -351,7 +359,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   card: (
     context: OperationCardContext<Bindings>,
     input: unknown,
-  ) => Promise<OperationCard<string>>;
+  ) => Promise<OperationCard<string, unknown>>;
   say: Readonly<
     Record<keyof Words, (outcome: unknown, input: unknown) => string>
   >;
@@ -382,6 +390,11 @@ function requireFacts(id: string, schema: unknown): void {
     if (Array.isArray(value))
       for (const entry of value) requireFacts(id, entry);
     else requireFacts(id, value);
+}
+
+function checkOutcome(id: string, schema: TSchema, outcome: unknown): void {
+  if (!Value.Check(schema, outcome))
+    throw new Error(`${id} returned an outcome outside its schema`);
 }
 
 type AdmittedInput =
@@ -441,7 +454,7 @@ export function defineOperation<
     throw new Error(`${spec.id} has too many words for its next step`);
   const typedInput = (value: unknown) => value as Static<Input>;
   const typedOutcome = (value: unknown) => value as Static<Outcome>;
-  const { undo } = spec;
+  const { undo, level } = spec;
   return {
     id: spec.id,
     title: spec.title,
@@ -455,7 +468,8 @@ export function defineOperation<
       destination === undefined
         ? null
         : (input) => destination(typedInput(input)),
-    level: spec.level,
+    level:
+      typeof level === "number" ? level : (input) => level(typedInput(input)),
     repeat: spec.repeat,
     undo:
       undo.kind === "final"
@@ -501,7 +515,12 @@ export function defineOperation<
         typedInput(input),
         outcome === null ? null : typedOutcome(outcome),
       ),
-    card: (context, input) => spec.card(context, typedInput(input)),
+    card: async (context, input) => {
+      const card = await spec.card(context, typedInput(input));
+      if (card.kind === "unchanged")
+        checkOutcome(spec.id, spec.outcome, card.outcome);
+      return card;
+    },
     say: {
       en: (outcome, input) =>
         spec.say.en(typedOutcome(outcome), typedInput(input)),
@@ -512,8 +531,8 @@ export function defineOperation<
       const result = await spec.run(context, typedInput(input));
       // An outcome that does not fit its schema is a fault of the area, and
       // the change happened: the caller must not hear "nothing changed".
-      if (result.kind === "done" && !Value.Check(spec.outcome, result.outcome))
-        throw new Error(`${spec.id} returned an outcome outside its schema`);
+      if (result.kind === "done")
+        checkOutcome(spec.id, spec.outcome, result.outcome);
       return result;
     },
   };

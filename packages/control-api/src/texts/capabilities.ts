@@ -76,8 +76,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "支払い済みの店頭の会計の全額を、ドロワーの現金で返したことを記録します。返金ごとにオーナーまたは管理者がカードで確認します。カードへの返金は行いません。このページでこの操作ができる人だけが使えます。",
   "Move orders through the shop's order queue":
     "ショップの注文キューで注文を進める",
-  "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.":
-    "スタッフが「注文キュー」のページで行うように、注文を開始し、準備完了にして、お渡しします。依頼した人がカードで各操作を確認します。このページでこの操作ができる人だけが使えます。",
+  "Start an order, mark it ready and hand it over, as staff do on the order queue page. Start and Ready normally run immediately. Hand-over needs confirmation. Only for a person who may do this on the page.":
+    "スタッフが「注文キュー」のページで行うように、注文を開始し、準備完了にして、お渡しします。通常、開始と準備完了はすぐに反映されます。お渡しには確認が必要です。このページでこの操作ができる人だけが使えます。",
   "Mark menu items sold out today": "メニュー項目を本日売り切れにする",
   "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page, and record a customer who asked for a sold-out item. Only for a person who may do this on the page.":
     "スタッフが「注文キュー」のページで行うように、メニュー項目をショップの次の深夜0時まで売り切れにするか、その表示を解除します。売り切れの商品を尋ねたお客様も記録します。このページでこの操作ができる人だけが使えます。",

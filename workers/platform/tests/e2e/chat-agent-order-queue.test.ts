@@ -1,14 +1,5 @@
-// The Portal chat agent works the shop's order queue and "sold out today" as
-// staff do on the page (Plan 81, Plan 40B phase 3), and reads the shop's
-// payments as the Payments page shows them. A real shop and a real paid order
-// on the production Worker and Commerce; only the model answers from a
-// script. An order moves through the queue, one step for each card that the
-// person allows (FND-12). An item goes sold out with no card, on the clock
-// of the shop, and checkout refuses it, a
-// declined card and two paid orders show in the payments read, and refused
-// requests change nothing.
 import { http, type HttpResponseResolver } from "msw";
-import { expect, it, type TestContext } from "vitest";
+import { expect, it } from "vitest";
 import {
   newConversationId,
   type ConversationId,
@@ -43,7 +34,7 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
-import { toolValue } from "./bake-support";
+import { toolValue, writeArtifact } from "./bake-support";
 import {
   activityCounts,
   agentKnowsTheEnd,
@@ -67,12 +58,6 @@ import {
   messageWord,
   startChat,
 } from "./chat-journey-support";
-
-declare module "vitest" {
-  interface TaskMeta {
-    chatAgentOrderQueue?: Record<string, unknown>;
-  }
-}
 
 const MERCHANT_ID = "merchant_chat_order_queue";
 const BUYER_EMAIL = "buyer-private@example.test";
@@ -180,7 +165,7 @@ function payoutDay(days: number): string {
 it(
   "lets the Portal chat agent move an order through the queue, mark an item sold out and read the payments with the person's checks and prompts",
   { timeout: 480_000 },
-  async ({ task }: TestContext): Promise<void> => {
+  async (): Promise<void> => {
     const fixture = await installMemoryFixture();
     const { author, viewer, paths } = fixture;
     await connectCommerceFixture(
@@ -285,17 +270,15 @@ it(
       return answer.body;
     };
 
-    // 2. The agent has no move. It asks once, and the owner allows it. The
-    //    step then waits on a card, and the order stays until she allows it.
-    const started = await chatThrough(fixture, author, "STARTORDER", {
+    await chatThrough(fixture, author, "STARTORDER", {
       action: "Move orders through the shop's order queue",
     });
-    expect(toolValue(lastOutput("STARTORDER"))).toMatchObject({
-      kind: "operation_staged",
-      operation: "order_queue.advance",
+    evidence.start = toolValue(lastOutput("STARTORDER"));
+    expect(evidence.start).toMatchObject({
+      kind: "operation_done",
+      outcome: { fulfillmentId, action: "start", moved: true },
     });
-    expect((await entry())?.preparation).not.toBe("preparing");
-    evidence.startAllowed = await allowCard(started.conversationId);
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(await entry()).toMatchObject({
       stage: "preparing",
       preparation: "preparing",
@@ -308,19 +291,20 @@ it(
     expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(await entry()).toMatchObject({ stage: "preparing" });
 
-    // 4. Ready, then the hand-over. Each one is a card of its own.
-    const ready = await chatDirect(fixture, author, "MAKEREADY");
-    expect(await entry()).toMatchObject({ stage: "preparing" });
-    expect(await allowCard(ready)).toMatchObject({
+    await chatDirect(fixture, author, "MAKEREADY");
+    evidence.ready = toolValue(lastOutput("MAKEREADY"));
+    expect(evidence.ready).toMatchObject({
+      kind: "operation_done",
       outcome: { fulfillmentId, action: "ready", moved: true },
     });
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(await entry()).toMatchObject({
       stage: "ready",
       preparation: "completed",
     });
     const passed = await chatDirect(fixture, author, "PASSORDER");
     expect(await entry()).toMatchObject({ stage: "ready" });
-    await allowCard(passed);
+    evidence.handOver = await allowCard(passed);
     expect(await entry()).toBeUndefined();
     const snapshot = await required(
       providerClient().readStockSnapshot(MERCHANT_ID),
@@ -336,7 +320,6 @@ it(
     expect(lastOutput("PASSAGAIN")).toContain("left the queue");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // The history holds one finished step for each card that she allowed.
     evidence.activity = await activityCounts(fixture, "agent");
     expect(evidence.activity).toContainEqual({
       operation: "order_queue.advance",
@@ -587,10 +570,12 @@ it(
     });
     expect(journey.modelRequests).toBe(spentBeforeViewer);
 
-    task.meta.chatAgentOrderQueue = {
-      ...evidence,
+    await writeArtifact("operations/chat-order-queue.json", {
+      substituted: ["model provider (scripted tool calls)"],
+      real: ["Portal chat", "Commerce test worker", "operation decisions"],
+      evidence,
       viewerPage,
-    };
+    });
   },
 );
 

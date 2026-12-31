@@ -3,6 +3,8 @@ import type { CodexAllowance } from "@kiji-kinetics/control-api";
 import {
   MESSAGE_ATTACHMENT_POLICY,
   isConversationId,
+  isOperatorChatPage,
+  type ConversationId,
   type ChatEffort,
 } from "@kiji-kinetics/control-api";
 import {
@@ -12,7 +14,6 @@ import {
 } from "@kiji-kinetics/conversation/chat/attachments";
 import {
   latestRequestCarriesOperatorPage,
-  operatorChatPage,
   withAdmittedScreenObservation,
 } from "../../chat/screen-observation-admission";
 import {
@@ -144,15 +145,19 @@ async function handlePortalChatRequest(
   if (canvasDocumentId !== null && request.method !== "POST")
     return controlError("method_not_allowed", 405);
   const observation = new URL(request.url).searchParams;
-  // An operator sends a message of a workspace canvas chat, or of a private
-  // chat that carries Café › Register, and reads that private chat (Plan 90
-  // D9). The message and the chat are checked when they are read.
+  const startPage =
+    request.method === "GET" &&
+    isOperatorChatPage(observation.get("page")) &&
+    !observation.has("conversation") &&
+    !observation.has("search") &&
+    !observation.has("view");
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     organisationIdRaw,
     canvasDocumentId === null &&
       request.method !== "POST" &&
+      !startPage &&
       observation.get("conversation") === null
       ? "admin"
       : "operator",
@@ -167,12 +172,15 @@ async function handlePortalChatRequest(
     userId: authorized.authenticated.session.userId,
   };
   const placement = authorized.executionScope;
-  if (
-    request.method === "GET" &&
-    operatorOnly &&
-    !(await operatorMayReadChat(placement.database, scope, observation))
-  )
-    return controlError("organisation_role_insufficient", 404);
+  if (request.method === "GET" && operatorOnly && !startPage) {
+    const id = observation.get("conversation");
+    if (
+      !isConversationId(id) ||
+      (observation.get("search") ?? "") !== "" ||
+      !(await operatorMayReadChat(placement.database, scope, id))
+    )
+      return controlError("organisation_role_insufficient", 404);
+  }
 
   if (request.method === "GET" && observation.get("view") === "state") {
     const id = observation.get("conversation");
@@ -343,7 +351,9 @@ async function handlePortalChatRequest(
             readActiveRevision,
           ),
       // Only a chat on the ChatGPT sign-in has a plan allowance to show.
-      model.ok && model.value.keySource === "organisation_subscription"
+      !operatorOnly &&
+      model.ok &&
+      model.value.keySource === "organisation_subscription"
         ? readChatGptAllowance({
             env,
             scope: readPlacement,
@@ -487,7 +497,10 @@ async function handlePortalChatRequest(
     canvasDocumentId === null &&
     operatorOnly &&
     !(
-      command.kind === "message" && operatorChatPage(command.surfaceObservation)
+      command.kind === "message" &&
+      isOperatorChatPage(command.surfaceObservation?.surface) &&
+      command.goalTokenBudget === undefined &&
+      submission.value.files.length === 0
     )
   )
     return controlError("organisation_role_insufficient", 404);
@@ -529,11 +542,11 @@ async function handlePortalChatRequest(
       stored.conversation.id,
     );
     if (access === null) return controlError("chat_not_found", 404);
-    // The Register page goes only to the operator's own private chat.
     if (
       canvasDocumentId === null &&
       operatorOnly &&
-      access.access.kind !== "private"
+      (access.access.kind !== "private" ||
+        !latestRequestCarriesOperatorPage(stored.conversation))
     )
       return controlError("organisation_role_insufficient", 404);
     if (
@@ -976,19 +989,11 @@ const OPERATOR_DIRECTORY = {
   old: [],
 } as const;
 
-/**
- * Whether an operator reads this chat: a private chat of their own whose
- * latest message carries Café › Register, the rule that admits their message
- * (Plan 90 D9). Another person's chat, a shared chat and a list are refused.
- */
-async function operatorMayReadChat(
+export async function operatorMayReadChat(
   db: OrganisationDatabase,
   scope: ConversationScope,
-  params: URLSearchParams,
+  id: ConversationId,
 ): Promise<boolean> {
-  const id = params.get("conversation");
-  if (!isConversationId(id) || (params.get("search") ?? "") !== "")
-    return false;
   const [access, stored] = await Promise.all([
     authorizeConversation(db, scope, id),
     readConversation(db, scope, id),

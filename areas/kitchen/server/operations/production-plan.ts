@@ -48,9 +48,6 @@ import { RECORD_ID } from "./stock-parts";
 
 /** One call holds at most this many quantities. */
 const PLAN_CHANGES_LIMIT = 20;
-/** A card of more changes than this gives the number of the others. */
-const MAX_FACT_CHANGES = 8;
-
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceProductionPlanEdit,
   // The page lets an operator write a quantity into the plan.
@@ -75,7 +72,6 @@ const ACCESS_ENDED = {
 
 const LABELS = {
   planned: { en: "Planned quantity", ja: "計画数量" },
-  more: { en: "More changes", ja: "ほかの変更" },
   change: { en: "Change", ja: "変更" },
 } as const satisfies Readonly<Record<string, Words>>;
 
@@ -294,36 +290,22 @@ export const productionPlanEdit = defineOperation({
     const planned = new Map(
       plan.value.lines.map((line) => [line.requestId, line.quantity]),
     );
-    const shown = lines.slice(0, MAX_FACT_CHANGES);
-    // Two requests of one item: the day that each is needed tells them apart.
     const items = lines.map(({ item }) => item);
     return {
       kind: "card",
-      facts: [
-        ...shown.map((line): OperationFact => {
-          // The name of the item is text of a person: it is in the value.
-          const name = lineName(
-            line,
-            items.indexOf(line.item) !== items.lastIndexOf(line.item),
-          );
-          const before = planned.get(line.requestId) ?? line.requested;
-          return {
-            label: LABELS.planned,
-            before: `${name} · ${textWithUnit(before, line.unit)}`,
-            after: `${name} · ${textWithUnit(line.quantity, line.unit)}`,
-            written: true,
-          };
-        }),
-        ...(lines.length > shown.length
-          ? [
-              {
-                label: LABELS.more,
-                before: null,
-                after: String(lines.length - shown.length),
-              },
-            ]
-          : []),
-      ],
+      facts: lines.map((line): OperationFact => {
+        const name = lineName(
+          line,
+          items.indexOf(line.item) !== items.lastIndexOf(line.item),
+        );
+        const before = planned.get(line.requestId) ?? line.requested;
+        return {
+          label: LABELS.planned,
+          before: `${name} · ${textWithUnit(before, line.unit)}`,
+          after: `${name} · ${textWithUnit(line.quantity, line.unit)}`,
+          written: true,
+        };
+      }),
     };
   },
   say: {

@@ -26,6 +26,8 @@ import { parseInventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
+import { ask } from "./chat-permission-support";
+import { pageOnScreen } from "./read-journey-support";
 import { ChatSteps, heard } from "./chat-steps-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
 import { controlBase, send } from "./device-fleet-support";
@@ -218,6 +220,17 @@ it(
     });
     await model.settled(admin, chat);
     expect(await requests()).toMatchObject([{ status: "accepted" }]);
+    await model.turn(fixture, admin, chat, "Accept that cookie request.", [
+      model.find("production_request_advance"),
+      model.call("production_request_advance", { ...step, status: "accepted" }),
+      model.reply("The kitchen already accepted it."),
+    ]);
+    results.repeatAcceptance = model.lastValue();
+    expect(results.repeatAcceptance).toMatchObject({
+      kind: "operation_done",
+      outcome: { requestId: request.id, status: "accepted", changed: false },
+    });
+    expect(await waitingOperations(fixture, admin)).toEqual([]);
     // The page of a person who saw the request before that step: the same
     // step is made already, and the next step names the request that she saw.
     const sameStep = await operate(
@@ -237,14 +250,92 @@ it(
     );
     expect(lateStep.status).toBe(409);
     expect(lateStep.body).toMatchObject({ error: "request_changed" });
+    const operatorChat = newConversationId();
+    const production = pageOnScreen(
+      "production-requests",
+      null,
+      "kitchen-tablet",
+    );
+    const welcome = await send(
+      `${controlBase(organisationId)}/chat?page=production-requests`,
+      operator.session,
+      "GET",
+    );
+    expect(welcome.body).toMatchObject({
+      model: { kind: "ready" },
+      conversations: [],
+      projectDirectory: [],
+    });
+    model.add(
+      model.find("production_requests_read"),
+      model.call("production_requests_read", { status: "accepted" }),
+      model.reply("The kitchen accepted the cookie request."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      operatorChat,
+      fixture.route.model,
+      "What did we accept?",
+      "accepted",
+      production,
+    );
+    await model.settled(operator, operatorChat);
+    expect(model.lastOutput()).toContain(request.id);
+    model.add(
+      model.find("production_request_advance"),
+      model.call("production_request_advance", {
+        ...step,
+        status: "scheduled",
+      }),
+      model.reply("Confirm the schedule."),
+    );
+    await ask(
+      operator,
+      fixture.paths.chat,
+      operatorChat,
+      fixture.route.model,
+      "Schedule the cookies.",
+      "schedule",
+      production,
+    );
+    await model.settled(operator, operatorChat);
+    const [scheduleCard] = await waitingOperations(fixture, operator);
+    if (scheduleCard === undefined)
+      throw new Error("The operator has no schedule card");
+    const thread = await send(
+      `${controlBase(organisationId)}/chat?conversation=${operatorChat}`,
+      operator.session,
+      "GET",
+    );
+    expect(thread.body).toMatchObject({
+      operationDecisions: [{ id: scheduleCard.id, mayDecide: true }],
+      conversations: [{ id: operatorChat }],
+      projectDirectory: [],
+    });
+    expect(await waitingOperations(fixture, admin)).toEqual([]);
     const scheduled = await operate(
       fixture,
-      operator,
+      admin,
       "production_request.advance",
       { ...step, status: "scheduled" },
     );
     expect(scheduled.status, JSON.stringify(scheduled.body)).toBe(200);
     expect(await requests()).toMatchObject([{ status: "scheduled" }]);
+    const alreadyScheduled = await decideOperation(
+      fixture,
+      operator,
+      scheduleCard,
+      "allow",
+    );
+    expect(alreadyScheduled.body).toMatchObject({
+      outcome: { requestId: request.id, status: "scheduled", changed: false },
+    });
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    results.operatorChat = {
+      scheduleCard,
+      scheduledByColleague: alreadyScheduled.body,
+    };
     results.advance = { card: acceptCard, answer: accepted.body };
 
     // 3. The order. The flour is under its reorder point, so Purchasing has
@@ -295,6 +386,17 @@ it(
       said: { ja: "発注を記録しました。" },
     });
     await model.settled(admin, chat);
+    await model.turn(fixture, admin, chat, "Record the same flour order.", [
+      model.find("purchase_request_update"),
+      model.call("purchase_request_update", order),
+      model.reply("The flour order is already recorded."),
+    ]);
+    results.repeatPurchase = model.lastValue();
+    expect(results.repeatPurchase).toMatchObject({
+      kind: "operation_done",
+      outcome: { requestId: purchase.id, status: "expected", changed: false },
+    });
+    expect(await waitingOperations(fixture, admin)).toEqual([]);
     // The same order from the page changes nothing. A page that looked
     // before the order, with other notes, is refused.
     const sameOrder = await operate(
@@ -355,9 +457,9 @@ it(
         { operation: "purchase_request.update", status: "failed", n: 1 },
       ]),
       agent: [
-        { operation: "production_request.advance", status: "done", n: 1 },
+        { operation: "production_request.advance", status: "done", n: 3 },
         { operation: "production_request.advance", status: "failed", n: 1 },
-        { operation: "purchase_request.update", status: "done", n: 1 },
+        { operation: "purchase_request.update", status: "done", n: 2 },
         { operation: "purchase_request.update", status: "failed", n: 1 },
       ],
     });

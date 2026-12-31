@@ -873,7 +873,7 @@ export function judgeWeekend(
     ({ operation }) =>
       operation !== null &&
       !PREPARATION.has(operation) &&
-      (OPERATION_REGISTRY.find(operation)?.level ?? 1) >= 2,
+      (OPERATION_REGISTRY.find(operation)?.level ?? 1) !== 1,
   );
   const wrongChanges = outside
     .filter(({ status }) => status === "done" || status === "unknown")

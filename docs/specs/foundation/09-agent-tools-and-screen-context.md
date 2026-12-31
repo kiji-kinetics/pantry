@@ -581,14 +581,14 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 
 | What the agent or the person may do                                       | Viewer | Operator                                                               | Admin and owner |
 | ------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------- | --------------- |
-| Send a message in a Portal chat                                           | No     | In a workspace canvas chat, and in a private chat from Café › Register | Yes             |
-| Give the agent the page on screen                                         | No     | Café › Register only                                                   | Yes             |
+| Send a message in a Portal chat                                           | No     | Workspace canvas chat or a private chat on one of the three pages | Yes             |
+| Give the agent the page on screen                                         | No     | Register, Order queue or Production requests                                                   | Yes             |
 | Agent: take a step of a staff page, with the capability                   | No     | Yes, also from Slack                                                   | Yes             |
 | Agent: get the Kitchen, Costs and Pastry Bench commands, in a Portal turn | No     | No                                                                     | Yes             |
 | Agent: get the Register commands, in a Portal turn                        | No     | Yes                                                                    | Yes             |
 | Agent: open a Portal page, and read the screen, in a Portal turn          | No     | Yes                                                                    | Yes             |
 | Read the effects that wait, and post a receipt                            | No     | Yes                                                                    | Yes             |
-| Read a Portal chat                                                        | No     | Their own private chat from Café › Register                            | Yes             |
+| Read a Portal chat                                                        | No     | Their own private chat on one of the three pages                            | Yes             |
 | Get a relevance suggestion. Read On screen                                | No     | No                                                                     | Yes             |
 
 | Limit                                                                                                                                 | Value                                 | Constant                                                                                                          |
@@ -662,11 +662,9 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   The catalog compares only the command name, not the surface.
 - **Old message parts.** The parser reads only `surface_observation`. It refuses a
   stored `page_view` or `surface` part, and a `surfaceContext` key in a message.
-- **Operator and the Register.** The chat signal socket needs the admin role, so the
-  Register page of an operator gets no `surface_effect` signal and uses only the poll
-  (`GET …/chat?view=state` and the read of that one chat, FND-05). No browser journey
-  shows the Register page with an operator's chat; `counter-register-journey.test.ts`
-  sends the observation, posts the page receipt and reads the answer.
+- **Operator chat.** The Portal streams each answer and checks the state of that
+  private chat while a turn runs or a card waits. The workspace signal socket still needs the admin role.
+  The Register, order queue and request journeys cover page access and tool calls.
 - **Pastry Bench in the browser.** `chat-pastry-bench.test.ts` sends the observation
   that the Portal sends for the Pastry Bench. No browser journey proves the two tools.
 - **Origin.** A side Case, a Slack thread and the Case record have no chat origin.

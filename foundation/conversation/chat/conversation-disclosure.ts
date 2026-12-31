@@ -55,16 +55,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { TurnDestination } from "@kiji-kinetics/agent/context/assembly/index";
 import type { InheritedChatHistory } from "@kiji-kinetics/agent/chat/fork-history";
 
-/**
- * Whether every source that the chat's turns read is the chat itself: its
- * own Case, the chat, and the chat's Project, whose flow label names its
- * readers and is checked again at each read. Content of another source
- * (Memory, a saved record, a connected resource, another Case or chat) came
- * into the chat under the grant of the Case context read, so its replay
- * needs that grant now. A Session that cannot be read counts as another
- * source.
- */
-async function readsOnlyOwnCase(
+async function readsWithoutCaseGrant(
   env: Env,
   history: Readonly<{ bindings: readonly Readonly<{ sessionId: string }>[] }>,
   own: Readonly<{
@@ -91,7 +82,10 @@ async function readsOnlyOwnCase(
       requestingOrganisationId: organisationId,
       sessionId: sessionId.value,
     });
-    if (sources === null || !sources.every(isOwnSource.bind(null, own)))
+    if (
+      sources === null ||
+      !sources.every(sourceNeedsNoCaseGrant.bind(null, own))
+    )
       return false;
   }
   return true;
@@ -101,8 +95,9 @@ function bindingSessionId(binding: Readonly<{ sessionId: string }>): string {
   return binding.sessionId;
 }
 
-function isOwnSource(
+function sourceNeedsNoCaseGrant(
   own: Readonly<{
+    organisationId: OrganisationId;
     caseId: string;
     conversationId: ConversationId;
     projectId: string | null;
@@ -116,6 +111,12 @@ function isOwnSource(
       return source.conversationId === own.conversationId;
     case "project":
       return source.projectId === own.projectId;
+    case "organisation_record":
+      return (
+        source.organisationId === own.organisationId &&
+        (source.recordId === "order_queue" ||
+          source.recordId === "production_requests")
+      );
     default:
       return false;
   }
@@ -348,15 +349,12 @@ export async function checkConversationDisclosure(
         organisationId: scope.organisationId,
       }),
     ]);
-    // The person's own private chat, with no inherited history, whose turns
-    // read only its own Case: the person reads it with no grant of the Case
-    // context read.
     const ownPrivateChat =
       access?.access.kind === "private" &&
       conversation.lineage.kind === "original" &&
       inherited.entries.length === 0 &&
       inherited.bindings.length === 0 &&
-      (await readsOnlyOwnCase(env, history, {
+      (await readsWithoutCaseGrant(env, history, {
         organisationId: scope.organisationId,
         caseId: identity.value.caseId,
         conversationId: conversation.id,

@@ -33,8 +33,8 @@ export function createOperationRegistry<Bindings>(
       throw new Error(`${id} names an undo that is no operation: ${undo.id}`);
     if (level === 1 && undo.kind === "final")
       throw new Error(`${id} is level 1 and has no undo`);
-    if (level === 1 && repeat === "key")
-      throw new Error(`${id} is level 1 and repeats by its key`);
+    if ((level === 1 || typeof level === "function") && repeat === "key")
+      throw new Error(`${id} can run immediately and repeats by its key`);
     const { capability } = authority;
     if (
       capability !== null &&

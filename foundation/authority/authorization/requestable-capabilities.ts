@@ -64,7 +64,7 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",
-    note: "; the person who asked still confirms each step",
+    note: "; the person who asked still confirms hand-over",
   },
   [CAPABILITY_KEYS.commerceCounterSaleTake]: {
     when: "When the work rings up a sale at the counter, records its cash, checks or cancels its card payment, or prints its receipt",

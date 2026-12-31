@@ -243,9 +243,10 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   The artifacts are `output/plan-90/counter-sale-cancel-*.json`.
 - `e2e/chat-agent-order-queue.test.ts` follows the Portal chat agent through
   the same queue and "sold out today" (Plan 81): a prompt for each missing read
-  and capability, an order from start to hand-over with one card for each step
+  and capability, an order from start to hand-over with one card for hand-over
   (FND-12), an early hand-over refused, and a mark that checkout refuses and a
-  clear that it accepts. `e2e/operation-decisions.test.ts` proves what the gate
+  clear that it accepts. The artifact is `output/operations/chat-order-queue.json`.
+  `e2e/operation-decisions.test.ts` proves what the gate
   does when a process is lost or a person loses the role.
 - `e2e/commerce-sales-shop-day.test.ts` is the journey of Plan 110 phase 2, slice 1:
   a café whose hours are in `Pacific/Auckland` sells at the Register and through its
@@ -352,7 +353,7 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   stage two financiers with no grant from the owner, the command reaches the
   operator's Register page and its receipt ends the turn, and the operator
   reads the answer through `GET …/chat`; a viewer's message, an operator's
-  message with no Register page, and the operator's read of the owner's chat,
+  message without an allowed page, and the operator's read of the owner's chat,
   of a shared chat and of the chat list are refused.
 - `e2e/chat-agent-message-link.test.ts` has the owner paste a link into a
   Portal chat: the agent reads the fake public page through the link read

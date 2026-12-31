@@ -84,9 +84,13 @@ const WHO_DECIDES = {
 function operationTool<Bindings, const Id extends string>(
   operation: Operation<Bindings, Id>,
 ): RegisteredTool<ToolNameOf<Id>, "operations", OperationToolServices> {
+  const decision =
+    typeof operation.level === "number"
+      ? WHO_DECIDES[operation.level]
+      : "Shop policy or private content can still require confirmation.";
   return defineOperationToolIn({
     name: operationToolName(operation.id),
-    description: `${operation.description} ${WHO_DECIDES[operation.level]} The result holds the facts after the change.`,
+    description: `${operation.description} ${decision} The result holds the facts after the change.`,
     input: operation.input,
     // The operation checks its own input, with its own words.
     decodeOnly: true,
