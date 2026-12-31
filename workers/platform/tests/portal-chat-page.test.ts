@@ -117,6 +117,13 @@ function createPage(work: Chat["work"]): ChatPage {
     integrationsPath: "/integrations",
     accessPath: "/access",
     canManage: true,
+    language: "en",
+    context: {
+      organisation: "Test",
+      workspace: "Test",
+      area: "Workspace",
+      view: "Chat",
+    },
   });
   Reflect.set(page, "mounted", true);
   page.state = {
