@@ -377,7 +377,10 @@ The independent Python reference uses the sibling Kiji Reflex checkout for compa
 One MuJoCo model advances both rail carriages, twelve arm joints, the jaws, two trays, six tins and the passive door and handle.
 The 500 Hz motion targets feed bounded servos. MuJoCo advances at 4 kHz and records the measured poses at 100 Hz.
 Each jaw motor has a 100 N force limit and an estimated 20 ms response time constant.
+Each spring-backed pad has its own displacement and contact force. The squeeze ramp starts after contact on both sides.
 Adjacent motions overlap during free travel. At pickup, both pads must sustain at least 40 N for 40 ms before lift.
+The controller separates jaw squeeze from vertical tray force. Each arm filters its own load and applies compensation at the combined mass centre.
+The heavy tray scenario adds 750 g to the fresh tray and changes its inertia. The baked tray stays unchanged.
 After set-down, the controller checks destination contact, upward force, tilt and vertical velocity before the jaws can open.
 The [exchange guide](../../../../scripts/bakery-robots/gantry/README.md#watch-the-overhead-exchange) gives the thresholds and fault cases.
 The station tops, legs, lower decks and rack shelves use the same dimensions in the scene and the collision model.
