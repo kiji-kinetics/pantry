@@ -2,11 +2,11 @@ import React from "react";
 import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Button, ViewSwitch } from "@kiji-kinetics/ui/index";
+import { useWallScreen } from "@kiji-kinetics/ui/wall-screen";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import { useArrivals, useTapGuard } from "./kitchen-arrivals";
-import { useKitchenDevice } from "./kitchen-device";
 import { useKitchenMoves } from "./kitchen-moves";
 import { LATE_AFTER, useLateAfter } from "./late-after";
 import {
@@ -16,6 +16,7 @@ import {
 import { OrderTicket, ticketLabel } from "./order-ticket";
 import { clockTime, orderTime, type OrderTime } from "./order-times";
 import type { OrderQueue } from "./use-order-queue";
+import "@kiji-kinetics/ui/wall-screen.css";
 import "./kitchen-screen.css";
 
 export function KitchenScreen(
@@ -25,7 +26,7 @@ export function KitchenScreen(
   const dialog = React.useRef<HTMLDialogElement>(null);
   const screen = React.useRef<HTMLDivElement>(null);
   const late = useLateAfter();
-  const device = useKitchenDevice();
+  const device = useWallScreen();
   const moves = useKitchenMoves(queue);
   const entries = queue.read.kind === "ready" ? queue.read.value : null;
   const arrivals = useArrivals(entries, device.chime);
@@ -52,7 +53,7 @@ export function KitchenScreen(
   return (
     <dialog
       ref={dialog}
-      className="kitchen-dialog"
+      className="wall-dialog kitchen-dialog"
       aria-label={messages.kitchenScreen}
       onCancel={cancelDialog.bind(null, leave)}
       onPointerDown={device.touched}

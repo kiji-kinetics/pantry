@@ -380,6 +380,7 @@
         "operation-callers",
         "operation-decisions",
         "operation-slack-card",
+        "kitchen-mode",
         "case-*",
         "change-requests-shop",
         "chat-*",

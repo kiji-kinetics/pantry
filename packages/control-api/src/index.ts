@@ -76,6 +76,7 @@ export * from "./email-review.ts";
 export * from "./chat-forks.ts";
 export * from "./chat-side-cases.ts";
 export * from "./chat-signals.ts";
+export * from "./decision-signals.ts";
 
 export {
   isConversationId,

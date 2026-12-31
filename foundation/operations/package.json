@@ -10,6 +10,7 @@
     }
   },
   "dependencies": {
+    "@kiji-kinetics/actor-runtime": "workspace:*",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",

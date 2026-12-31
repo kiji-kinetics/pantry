@@ -12,6 +12,7 @@ import {
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { ACTIVITY_RETENTION_MS } from "./activity";
+import { signalDecisions } from "./decision-signal";
 import type { DecisionLevel, OperationFact } from "./operation";
 
 export type DecisionReason = "level" | "policy" | "flow";
@@ -172,8 +173,10 @@ export async function stageOperationDecision(
       step.flow,
     )
     .run();
-  if (written.meta.changes === 1)
+  if (written.meta.changes === 1) {
+    signalDecisions(scope);
     return { decisionId, digest, state: "waiting", expiresAt };
+  }
   const stored = await readOperationDecision(
     scope.database,
     scope.organisationId,
@@ -391,9 +394,9 @@ export async function answerOperationDecision<
       decision.digest,
     )
     .run();
-  return written.meta.changes === 1
-    ? { ...decision, state, decidedAt: now, decidedByUserId: userId }
-    : null;
+  if (written.meta.changes !== 1) return null;
+  signalDecisions(scope);
+  return { ...decision, state, decidedAt: now, decidedByUserId: userId };
 }
 
 export type DecisionEnd =

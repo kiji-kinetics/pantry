@@ -1,4 +1,5 @@
 import React from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import type { HomeSnapshot } from "@kiji-kinetics/control-api/portal/home";
 import { parseHomeResponse } from "@kiji-kinetics/control-api/portal/home";
@@ -27,6 +28,7 @@ import {
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import {
   Button,
+  ButtonLink,
   WorkList,
   WorkRows,
   useLatestRead,
@@ -34,7 +36,9 @@ import {
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
 import { GlanceStrip } from "@kiji-kinetics/ui/charts";
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import { formatSince } from "@kiji-kinetics/ui/formatting";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
@@ -47,6 +51,8 @@ import type {
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
+import { KitchenMode } from "../features/kitchen-mode/kitchen-mode";
+import { KITCHEN_MODE_MESSAGES } from "../features/kitchen-mode/kitchen-mode-messages";
 import { WaitingOperations } from "../features/operation-decisions/waiting-operations";
 import { isPantryHomeAttention } from "./home-attention";
 import { WAITING_MESSAGES, waitingRows } from "./home-waiting";
@@ -157,6 +163,13 @@ type HomeLinks = Readonly<{
   operationsOnPage: boolean;
 }>;
 
+type KitchenView = Readonly<{
+  open: boolean;
+  link: ReturnType<typeof pageLink>;
+  close: () => void;
+  memberName: string;
+}>;
+
 export type TodayBlocks = Readonly<{
   frame: (content: React.ReactNode) => React.ReactNode;
   now: Readonly<{
@@ -185,6 +198,7 @@ export function HomePage(props: {
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
   readonly operationsOnPage: boolean;
+  readonly memberName: string;
   readonly refreshKey: string;
   readonly onWorkChange: () => void;
   readonly blocks: TodayBlocks;
@@ -192,7 +206,25 @@ export function HomePage(props: {
   const { organisationId, onWorkChange } = props;
   const messages = useMessages(MESSAGES);
   const common = useMessages(COMMON_MESSAGES);
-  const timed = { everyMs: REFRESH_MS, pauseWhenHidden: true };
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname, search } = pageAddress(location);
+  const day = pageLink(location, pathname);
+  const wall = pageLink(location, `${pathname}?view=kitchen`);
+  const kitchenOpen = new URLSearchParams(search).get("view") === "kitchen";
+  const closeKitchen = (): void =>
+    void navigate(day.to, { state: day.state, replace: true });
+  useSurfacePlace({
+    page: "overview",
+    tab: {
+      open: kitchenOpen ? "kitchen" : "day",
+      show: (tab) =>
+        tab === "kitchen"
+          ? void navigate(wall.to, { state: wall.state })
+          : closeKitchen(),
+    },
+  });
+  const timed = { everyMs: REFRESH_MS, pauseWhenHidden: !kitchenOpen };
   const readHome = React.useCallback(
     async () => parseHomeResponse(await controlRead(homePath(organisationId))),
     [organisationId],
@@ -262,6 +294,12 @@ export function HomePage(props: {
       blocks={props.blocks}
       commerceProblems={problems.kind === "ready" ? problems.value : []}
       waitingKinds={waitingKinds}
+      kitchen={{
+        open: kitchenOpen,
+        link: wall,
+        close: closeKitchen,
+        memberName: props.memberName,
+      }}
       messages={messages}
     />
   );
@@ -321,10 +359,12 @@ function HomeReady(props: {
   readonly blocks: TodayBlocks;
   readonly commerceProblems: readonly CommerceProblemCount[];
   readonly waitingKinds: Parameters<typeof waitingRows>[2];
+  readonly kitchen: KitchenView;
   readonly messages: HomeMessages;
 }): React.ReactNode {
   const { messages, snapshot } = props;
   const waitingMessages = useMessages(WAITING_MESSAGES);
+  const kitchenMessages = useMessages(KITCHEN_MODE_MESSAGES);
   const elsewhere = waitingRows(
     props.links,
     {
@@ -377,14 +417,41 @@ function HomeReady(props: {
           : renderHomeSources(snapshot.sourceObservations, messages)}
       </div>
     );
-  const { blocks } = props;
+  const { blocks, kitchen } = props;
+  if (kitchen.open)
+    return blocks.frame(
+      <KitchenMode
+        organisationId={snapshot.workspace.organisationId}
+        memberName={kitchen.memberName}
+        day={todayWords(snapshot.generatedAt, messages)}
+        blocks={{
+          tiles: (
+            <>
+              {blocks.now.kitchen}
+              {blocks.now.pack}
+              {blocks.now.counter}
+              {blocks.now.stock}
+              {blocks.now.sales}
+            </>
+          ),
+          counter: blocks.counter,
+        }}
+        elsewhere={workElsewhere(props.waitingKinds)}
+        close={kitchen.close}
+      />,
+    );
   return blocks.frame(
     <div className="today">
       {renderHomeFreshness(snapshot, props.state, messages)}
-      <p className="today-brief">
-        {todayWords(snapshot.generatedAt, messages)}
-        {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
-      </p>
+      <div className="today-head">
+        <p className="today-brief">
+          {todayWords(snapshot.generatedAt, messages)}
+          {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
+        </p>
+        <ButtonLink to={kitchen.link.to} state={kitchen.link.state}>
+          {kitchenMessages.name}
+        </ButtonLink>
+      </div>
       <GlanceStrip label={messages.shopNow}>
         {blocks.now.kitchen}
         {blocks.now.pack}
@@ -440,6 +507,13 @@ function HomeReady(props: {
       {renderHomeSources(snapshot.sourceObservations, messages)}
     </div>,
   );
+}
+
+function workElsewhere(read: Parameters<typeof waitingRows>[2]): number | null {
+  if (read.kind !== "ready") return null;
+  return read.value.waiting
+    .filter((entry) => entry.kind !== "operation" && entry.youMayAct)
+    .reduce((sum, entry) => sum + entry.count, 0);
 }
 
 function todayWords(generatedAt: number, messages: HomeMessages): string {

@@ -2083,6 +2083,9 @@ importers:
 
   foundation/operations:
     dependencies:
+      '@kiji-kinetics/actor-runtime':
+        specifier: workspace:*
+        version: link:../actor-runtime
       '@kiji-kinetics/authority':
         specifier: workspace:*
         version: link:../authority

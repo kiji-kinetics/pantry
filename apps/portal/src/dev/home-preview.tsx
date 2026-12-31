@@ -15,7 +15,7 @@ if (root === null || !import.meta.env.DEV)
 installTodayPreviewFetch(todayScenario(window.location.search));
 
 createRoot(root).render(
-  <MemoryRouter>
+  <MemoryRouter initialEntries={[`/${window.location.search}`]}>
     <div className="portal-shell portal-shell-workspace">
       <main className="portal-main">
         <div className="portal-main-inner">

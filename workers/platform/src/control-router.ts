@@ -317,7 +317,9 @@ import {
   pendingDecisionSources,
 } from "./control/pending-decision-parts";
 import {
+  handleDecisionSocketRoute,
   handlePendingDecisionsRoute,
+  matchDecisionSocketRoute,
   matchPendingDecisionsRoute,
 } from "@kiji-kinetics/control/worker/routes/pending-decisions";
 import {
@@ -416,6 +418,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchReadRoute, (request, env, route) =>
     handleReadRoute(READ_REGISTRY, request, env, route),
   ),
+  controlRouteFamily(matchDecisionSocketRoute, handleDecisionSocketRoute),
   controlRouteFamily(matchPendingDecisionsRoute, (request, env, route) =>
     handlePendingDecisionsRoute(
       request,

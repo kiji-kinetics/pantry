@@ -1,14 +1,3 @@
-.kitchen-dialog {
-  inline-size: 100vw;
-  block-size: 100dvh;
-  max-inline-size: none;
-  max-block-size: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: var(--pantry-ground);
-}
-
 .kitchen-screen {
   --kitchen-gap: 14px;
   box-sizing: border-box;

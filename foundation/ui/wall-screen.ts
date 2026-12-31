@@ -1,13 +1,13 @@
 import React from "react";
-import { playChime } from "@kiji-kinetics/ui/chime";
+import { playChime } from "./chime";
 
-type KitchenDevice = Readonly<{
+type WallScreen = Readonly<{
   start: (screen: HTMLElement | null) => void;
   chime: () => void;
   touched: () => void;
 }>;
 
-export function useKitchenDevice(): KitchenDevice {
+export function useWallScreen(): WallScreen {
   const audio = React.useRef<AudioContext | null>(null);
   const lock = React.useRef<WakeLockSentinel | null>(null);
   const started = React.useRef(false);

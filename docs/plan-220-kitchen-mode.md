@@ -1,0 +1,310 @@
+# Plan 220 — Kitchen mode: one decision at a time on a wall screen
+
+Status: proposed, 30 December 2026. The owner saw the mocks and the prototype the same day
+and asked for this plan. Phases 1 and 2 are built (31 December 2026) and on `dev`. They
+are not released. The build changed four points of
+the design, and each is marked "Built:" below. Phases 3 to 6 are not built. The facts are
+from `dev` `bef0a4cc2`.
+
+Owner: the Portal surface (`surfaces/portal`) owns the screen. The foundation
+(`foundation/operations`, `foundation/ui`) owns the decision, its signal and the shared
+parts of a wall screen. The Voice surface (`surfaces/voice`) owns the spoken path.
+Follows: [Plan 200](plan-200-agentic-native.md) (the operation, the decision, "what needs
+me") and [Plan 97](plan-97-kitchen-order-screen.md) (the first wall screen).
+Mock: [Kitchen mode](https://claude.ai/artifact/RMu3G5fVy6Nk55dX7nZhdk), six boards for an
+11-inch tablet in landscape. Board 6 is a prototype that a person can tap through.
+
+## Goal
+
+A baker has dough on both hands. The Portal is made for a person at a desk: a sidebar, a
+thread list, a composer, rows with small buttons. On a wall in the kitchen this costs a
+walk, a wash and a minute for each touch.
+
+Kitchen mode is a second view of the same shop for a wall screen. Its unit is **one
+decision**, not a thread:
+
+1. **Quiet.** The screen shows the shop at a glance and says "Nothing needs you now."
+2. **One decision.** A decision that waits fills the screen. Two large buttons answer it,
+   and a spoken phrase does the same. **Later** puts it aside.
+3. **Spoken command.** A person asks by voice. The first two sentences of the answer fill
+   the screen.
+
+The order of input is: no input, then voice, then one large tap. Nobody types. The screen
+has no sidebar, no thread list and no composer. Each chat stays in the Portal as history
+for the desk.
+
+The measure: on one shift, count the touches and the walks to a screen. The target is one
+touch or one sentence for each decision, and none for a question.
+
+## Economics
+
+- **Shop value.** Each decision that the baker answers from the bench saves the second
+  walk to the screen (Plan 200, section 2). An agent that asks at the correct time, on a
+  screen that the baker can read from 3 m, gets an answer in seconds. Today its card waits
+  in a chat that nobody opens during a shift.
+- **Shop cost.** None for the software. The shop needs a tablet on the wall. The kitchen
+  order screen of Plan 97 uses the same kind of tablet. Each gadget is optional (see "Not
+  in this plan").
+- **Platform cost.** An idle shop costs $0. A wall screen that is on day and night costs
+  about USD 0.2 in a month (see "Cost for one shop for 30 days").
+
+## Facts from the code
+
+1. **The decisions have one read.** `GET …/decisions` gives each decision that waits for
+   the reader (`PendingDecision`, `packages/control-api/src/pending-decisions.ts`). The
+   kind `operation` holds a title, the facts (a value before and after), the level, a
+   digest and `expiresAt`. A decision lives 1 hour when the person who asked decides, and
+   24 hours when each person with the role decides (FND-12).
+2. **Today shows them as cards.** `WaitingOperations`
+   (`surfaces/portal/ui/features/operation-decisions/waiting-operations.tsx`, 51 lines)
+   lists each `OperationCard` (220 lines). The button of a card names the change, and
+   **Don't change it** refuses it. The card reads the list once, when the page opens. It
+   has no timed read and no signal, so a new decision shows after a reload.
+3. **A card has no picture and no subject.** An operation names its record
+   (`OperationSubject`, a type and an id), but `PendingOperation` does not carry it.
+4. **The answer gives a sentence.** `answerOperationCard` returns the words of the outcome
+   or of the refusal. The card shows them.
+5. **A phrase decides level 2 at most** (`HIGHEST_SPOKEN_LEVEL`). `VoiceApprovalLine`
+   draws the phrase on a card. A tap on a page decides the levels 1 to 3, when the role of
+   the person permits it. No code knows that a device is shared.
+6. **"What needs me" counts the other work.** `needs_me.read` gives 16 kinds with a count
+   and a page (`packages/control-api/src/portal/needs-me.ts`). Today lists seven of them.
+7. **Today has the glance tiles.** `GlanceStrip` and `GlanceTile`
+   (`foundation/ui/charts.tsx`) draw them, "for a look from across the room" (PRT-01).
+8. **A wall screen exists.** The kitchen order screen (Plan 97) has the full screen, the
+   screen that does not sleep and the sound in `useKitchenDevice`
+   (`areas/cafe/ui/features/order-queue/kitchen-device.ts`, 96 lines). Its signal is a
+   hibernatable socket of the Organisation Actor that carries no data
+   (`ORDER_QUEUE_SOCKETS`, `SignalSocket`): the page reads at each signal and every
+   60 seconds.
+9. **Voice has a page session.** `voiceSessionFor(organisationId)` runs with the chat
+   closed (`surfaces/voice/ui/features/voice/`). A command starts with the wake phrase or
+   with a held key of a keyboard. A tablet has no such key. A spoken command opens the
+   chat beside the page. The Portal speaks the first two sentences of the answer (VOX-01).
+10. **Voice is off until a person turns it on**, for one browser profile and one
+    Organisation. Only an admin or an owner can put a spoken command in the chat. An
+    operator has no chat, and gets the short commands only (VOX-01).
+
+## The screen
+
+The mock shows each rule. The frame is 1194 × 834.
+
+1. **One address.** The address of Today with `?view=kitchen` opens the screen. Today gets one button,
+   **Kitchen mode**. The sidebar gets no entry. **Exit** returns to Today.
+2. **The first tap** gives the full screen, the sound and the screen that does not sleep,
+   as on the kitchen order screen.
+3. **Quiet.** The tiles of Today, the counter with a photo for each product, and one bar
+   with the microphone button and the name of the signed-in member. A figure is about
+   1.3 times the size of its label. No figure is a hero number. Built: the tiles and the
+   counter card of Today, 1.12 times larger on a tablet. The name of the member is in the
+   top line until phase 3 adds the bar.
+4. **A decision takes the screen** with one sound. The headline is the title of the
+   decision. The facts are lines under it. The photo is that of its record, when the
+   record has one.
+5. **Three buttons.** The first names the change. The second is **Don't change it**. The
+   third is **Later**. Each is 124 px high. With voice on, the phrase stands under them.
+   Built: the first button is **Change it**, because the title of the decision is the
+   headline above it. A new decision takes no tap for 0.7 seconds. The phrase is phase 3.
+6. **The order.** The decision that ends first shows first. The top line says how many
+   wait.
+7. **After an allow**, the screen says the outcome in one sentence, with who approved it
+   and when. **Undo** shows only when the operation has an undo. The next decision
+   follows after a tap or after 8 seconds. Built: no **Undo**. The answer of an allow
+   names no undo for a page, only for an agent. It needs that field first (phase 4).
+8. **After a refusal or Later**, the next decision shows at once.
+9. **Later is local.** The screen keeps the decision aside in its own memory. The quiet
+   screen says "1 decision waits for later" with **Show it**. A decision that ends is
+   gone, as everywhere.
+10. **No hidden work.** The headline counts what this screen can answer. One muted line
+    names the rest: "4 more wait at the desk" (the other kinds of `needs_me.read`).
+11. **A level 3 or 4 decision** shows its title and the sentence "Answer this on your own
+    device", with no button. A shared screen decides level 2 at most.
+12. **Facts that a person wrote** (`written`) do not show on a wall screen. The card says
+    "It is on your own screen". Each person in the kitchen can read the wall.
+13. **An old number says that it is old**, as on Today (`oldSince`).
+14. **A phone works too.** At 320 px the same view is one column, for a phone in a pocket.
+
+## Design
+
+### Where the code goes
+
+- `surfaces/portal/ui/features/kitchen-mode/`: the view, its three states, the texts in
+  English and Japanese, the CSS. It reads through the request modules that exist. It adds
+  no route and no operation: an answer is the decide call that the card uses.
+- `useKitchenDevice` moves to `foundation/ui/wall-screen.ts`. The kitchen order screen and
+  kitchen mode use the one hook. Plan 97 states the rule: the wall screen that lands second
+  moves the shared parts to `foundation/ui`.
+- The decision screen and `OperationCard` share one hook for the answer
+  (`use-operation-answer.ts`): busy state, the words, the refusal. No second copy.
+
+### The signal
+
+A new decision must show with no touch. The gate signals the open pages when it stages a
+decision, when a decision gets its answer, and when one ends by an answer elsewhere.
+
+- The Organisation Actor gets one signal kind, `decisions`, beside `orders` and
+  `sold_out`. The socket stays the one of Plan 97, renamed to the Portal signal socket.
+- A signal carries no decision. The page reads `GET …/decisions` through its checked
+  route.
+- The page also reads every 60 seconds, and at once when the socket comes back. Outside
+  the shop hours it reads every 10 minutes.
+- Today takes the same signal, so "Waiting for your answer" is current without a reload.
+
+Built: the decisions have a socket set of their own (`DECISION_SOCKETS`,
+`GET …/decisions/socket`), of the same class as the order queue and the chat
+(`SessionSignalSockets`). The order queue socket belongs to the café and takes the role
+of an operator, and a person with the role of a viewer reads decisions. One Portal socket
+for the three kinds is a refactor of its own. The slower read outside the shop hours is
+not built: it saves under USD 0.01 a month and needs a read of another area. A signal
+goes when a decision is staged and when a person answers one (FND-12).
+
+### The subject and the picture
+
+`PendingOperation` gets an optional `subject` (the type and the id that the operation
+names). Kitchen mode reads the photo of a product subject from the catalogue read that the
+counter row uses. Another type of subject shows no photo. The digest does not change: the
+subject adds no value to the card.
+
+The mock shows a sentence from the agent ("Hazelnut financiers sell out at about 11:40").
+This plan does not add free text from an agent to a decision. The operation gives typed
+facts ("On the counter: 6", "Sells out at about: 11:40"), and the screen shows them large.
+Typed facts pass the information flow rules that exist, and a spoken read-back can use
+them.
+
+### Voice on the screen
+
+- **A hold button.** The microphone button of the screen starts a capture on pointer down
+  and ends it on pointer up. It feeds the capture that the held key feeds.
+- **The answer in place.** Kitchen mode gives the voice session its own sink. The command
+  goes to the chat of the last spoken command, as today, but the chat does not open. The
+  screen shows what the person said and the first two sentences of the answer. The whole
+  answer is in the chat, at the desk.
+- **The quiet screen returns** after **Done**, or after 20 seconds with no touch and no
+  voice.
+- Kitchen mode works with voice off. Each step has a tap.
+- No ambient voice: the wake phrase or the button starts each command (Plan 200,
+  section 7).
+
+### The shared screen
+
+A tablet on a wall has one signed-in member, and each person in the kitchen can touch it.
+Rules 11 and 12 are rules of the view in phases 1 to 4. They are not a boundary: a person
+who leaves kitchen mode has the Portal of that member. Phase 5 makes the boundary: a
+sign-in that is marked as a shared screen. The gate then refuses a level above 2 for that
+session, and the session opens kitchen mode and the wall screens only.
+
+## Phases
+
+A size is the count of added and removed lines, without tests and documents, as in
+Plan 200. Each size is a first estimate, not a measurement.
+
+| Phase | Content                                                                                           | Size  | Needs             |
+| ----- | ------------------------------------------------------------------------------------------------- | ----- | ----------------- |
+| 1     | The screen by tap: quiet, one decision, the outcome, Later, the level and `written` rules, 320 px | 1,180 | Built             |
+| 2     | The signal: the decisions socket, the sound, the timed read, Today current                        | 330   | Built             |
+| 3     | Voice on the screen: the hold button, the answer in place, the phrase line                        | 700   | Phase 1           |
+| 4     | The subject and the picture: the contract field, the photo, the facts of a bake proposal          | 500   | Phase 1           |
+| 5     | The shared screen sign-in: the marked session, the level limit in the gate                        | 900   | An owner decision |
+| 6     | The bench button: two keys of a Bluetooth pad answer the decision on screen                       | 200   | Phase 1           |
+
+The sizes of phases 1 and 2 are measured: 1,512 lines together, where the estimate was
+2,100. The rest is about 2,300 lines. Phases 3, 4 and 6 are one session each and do not
+depend on each other. Phase 5 is two sessions.
+
+The spec changes go with each phase: PRT-01 (Today, kitchen mode), FND-12 (the signal,
+the subject), VOX-01 (the hold button, the answer in place).
+
+## Cost for one shop for 30 days
+
+- **An idle Organisation: $0.** The plan adds no alarm of its own, no cron trigger, no
+  queue and no stored row. With no open page nothing reads and nothing is swept. The
+  guard journey `tests/e2e/idle-tenant-cost.test.ts` passes with phase 2.
+- **No new write for a decision.** An answer writes what it writes today. Later is in the
+  memory of the browser. A signal writes nothing (measured in `kitchen-mode.test.ts`).
+- **An open page has a socket, and the sockets of an Organisation are swept.** While one
+  page with a signal socket is open, the Organisation Actor sweeps every 5 minutes and
+  writes 5 rows: 60 rows an hour, with one page or with many (measured in
+  `kitchen-order-signal.test.ts`). The alarm of the sweep ends when the last page closes.
+  A screen that is on day and night costs about 43,000 rows in 30 days: USD 0.04. Today
+  also keeps the socket now, while it is on screen: 8 hours a day are about 14,000 rows,
+  USD 0.01.
+- **The reads of a screen that is on day and night.** About 10 reads a minute (first
+  estimate): the timed reads of Today, which kitchen mode keeps, and the decisions. That
+  is about 430,000 requests in 30 days: USD 0.13 at USD 0.30 for a million requests, and
+  about USD 0.04 for the rows read. A screen that the shop turns off at night costs
+  about half.
+- **A signal** is one message to each open page of the Organisation, and one call of the
+  Organisation Actor. A shop with 200 decisions in a month sends about 400 signals.
+- **The total for one wall screen** is about USD 0.2 in a month, and less when the screen
+  is off at night.
+
+## Proof
+
+Phases 1 and 2 have two journeys.
+
+**The server**, `workers/platform/tests/e2e/kitchen-mode.test.ts` (artifact
+`output/kitchen-mode/decision-signal.json`). The wall of the owner and the Today of an
+administrator each keep a signal socket.
+
+1. A page of another site and a plain read get no socket. A screen that only reads hears
+   nothing.
+2. Sous Chef makes an offer for the owner. The step waits, and both screens hear it. The
+   owner reads the card. The administrator reads no card, because it waits for the owner.
+3. The owner allows it. Both screens hear the answer, the shop has the offer, and nothing
+   waits. The signal reached the wall 33 ms after the answer was sent.
+4. The owner refuses a second offer. Both screens hear it, and the shop has one offer.
+5. A signal to two open screens writes nothing.
+
+**The screen**, `python3 scripts/plan-220/run-browser.py` (pictures and
+`kitchen-mode-results.json` in `output/playwright/plan-220`). The page is the Today
+preview, and the browser answers the decisions and the socket.
+
+1. Today opens kitchen mode. With no decision, the screen is quiet, and no tile is a link.
+2. Two decisions are staged. With no touch and with a sound, the screen shows the one
+   that ends first, and it takes no tap at first.
+3. **Change it** sends the allow with the digest of that card. The outcome names the
+   sentence and the member.
+4. **Later** sends nothing, and the quiet screen brings the decision back.
+   **Don't change it** sends the refusal.
+5. A level 3 decision has no button but **Later**. A fact that a person wrote shows no
+   value. An allow that Pantry refuses shows the reason, the decision stays, and the next
+   answer names the new values.
+6. At 320 px the answers are one column, and nothing is cut.
+7. **Exit** goes back to Today, where the decision is a card.
+
+Not proved yet: a member with the role of a viewer on the wall, the screen in Japanese,
+and the boundary of phase 5. The first real check is one shift in a kitchen: count the
+touches and the walks.
+
+## Not in this plan
+
+- **An earpiece.** It needs no build. A Bluetooth headset is a microphone and a speaker of
+  the tablet, and the voice dialog has the choice of the input device.
+- **A watch**, glasses, a hand sign to the camera and a counter camera. They are drawn on
+  boards 4 and 5 of the mock. Each is a plan of its own.
+- **The take-over on the other wall screens.** A decision could also take the kitchen
+  order screen and the Bakes board. Decision D4 holds this.
+- **A spoken read-back of a new decision** ("Sous Chef asks …"). It is a part of Plan 200,
+  wave 6.
+- **A custom quiet screen** for each bakery. The owner set this aside on 24 December 2026.
+- **New operations.** Kitchen mode shows what the operations of Plan 200 stage.
+
+## Decisions for the owner
+
+1. **D1, the start.** Recommendation: build phases 1 and 2 first, then use the screen for
+   one shift before the other phases. Cost: two sessions, about 2,100 lines. Default: no
+   build starts without the owner's word.
+2. **D2, the member on the wall.** Recommendation: the tablet signs in as the owner until
+   phase 5, with the limit of level 2 as a rule of the view. Cost: each person in the
+   kitchen can leave kitchen mode and act as the owner. The other choice is a member for
+   the kitchen with the role of an operator: safer, but that member has no chat, so it
+   has no spoken question. Default: the owner's own session.
+3. **D3, questions from an operator.** Recommendation: in phase 5, a shared screen
+   session may ask Sous Chef the reads of its role by voice, and no change. Cost: one new
+   capability and its policy row. Default: not built before phase 5.
+4. **D4, the quiet screen.** Recommendation: the tiles and the counter, as in the mock.
+   Later, the decision can take the kitchen order screen and the Bakes board too, as one
+   shared layer (about 400 lines). Default: the tiles and the counter only.
+5. **D5, the bench button.** Recommendation: build phase 6 after one shift with the
+   screen, if the baker still walks to the wall. Cost: 200 lines, and a two-key Bluetooth
+   pad for each bench. Default: not built.

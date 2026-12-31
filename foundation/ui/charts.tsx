@@ -94,15 +94,23 @@ export function ChartLegend(
   );
 }
 
+const GlanceLinks = React.createContext(true);
+
 export function GlanceStrip(
-  props: Readonly<{ label: string; children: React.ReactNode }>,
+  props: Readonly<{
+    label: string;
+    links?: boolean;
+    children: React.ReactNode;
+  }>,
 ): React.ReactNode {
   return (
-    <div className="pantry-glance-frame">
-      <ul className="pantry-glance" aria-label={props.label}>
-        {props.children}
-      </ul>
-    </div>
+    <GlanceLinks.Provider value={props.links ?? true}>
+      <div className="pantry-glance-frame">
+        <ul className="pantry-glance" aria-label={props.label}>
+          {props.children}
+        </ul>
+      </div>
+    </GlanceLinks.Provider>
   );
 }
 
@@ -119,26 +127,30 @@ export function GlanceTile(
   }>,
 ): React.ReactNode {
   const oldSince = props.oldSince ?? null;
+  const links = React.useContext(GlanceLinks);
+  const face = (
+    <>
+      <span className="pantry-glance-title">{props.title}</span>
+      <span className="pantry-glance-figure">
+        <strong>{props.value ?? "–"}</strong>
+        {props.unit === undefined || props.value === null ? null : (
+          <span>{props.unit}</span>
+        )}
+      </span>
+      <div className="pantry-glance-picture" aria-hidden="true">
+        {props.children}
+      </div>
+      <span className="pantry-glance-note">
+        {oldSince === null ? props.note : <OldNote since={oldSince} />}
+      </span>
+    </>
+  );
   return (
     <li
       className="pantry-glance-tile"
       data-tone={oldSince === null ? props.tone : "old"}
     >
-      <Link to={props.to}>
-        <span className="pantry-glance-title">{props.title}</span>
-        <span className="pantry-glance-figure">
-          <strong>{props.value ?? "–"}</strong>
-          {props.unit === undefined || props.value === null ? null : (
-            <span>{props.unit}</span>
-          )}
-        </span>
-        <div className="pantry-glance-picture" aria-hidden="true">
-          {props.children}
-        </div>
-        <span className="pantry-glance-note">
-          {oldSince === null ? props.note : <OldNote since={oldSince} />}
-        </span>
-      </Link>
+      {links ? <Link to={props.to}>{face}</Link> : <div>{face}</div>}
     </li>
   );
 }

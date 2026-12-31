@@ -1,5 +1,15 @@
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { authorizeOrganisationRequest, memberReader } from "../authorization";
+import {
+  parseOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import { authorizeOrganisationSocket } from "../admission/organisation-socket";
+import {
+  authorizeOrganisationRequest,
+  memberReader,
+  type AuthorizedOrganisationRequest,
+} from "../authorization";
 import { controlError, controlJson } from "../http";
 import {
   listPendingDecisions,
@@ -50,4 +60,58 @@ export async function handlePendingDecisionsRoute(
   return decisions === null
     ? controlError("pending_decisions_unavailable", 503)
     : controlJson(decisions);
+}
+
+export type DecisionSocketRoute = Readonly<{ organisationId: OrganisationId }>;
+
+export function matchDecisionSocketRoute(
+  pathname: string,
+): DecisionSocketRoute | null {
+  const match =
+    /^\/v1\/control\/organisations\/([^/]+)\/decisions\/socket$/u.exec(
+      pathname,
+    );
+  if (match === null) return null;
+  let raw: string;
+  try {
+    raw = decodeURIComponent(match[1] ?? "");
+  } catch {
+    return null;
+  }
+  const organisationId = parseOrganisationId(raw);
+  return organisationId.ok ? { organisationId: organisationId.value } : null;
+}
+
+export function authorizeDecisionSocketRequest(
+  request: Request,
+  env: Env,
+  route: DecisionSocketRoute,
+): Promise<
+  AuthorizedOrganisationRequest | Readonly<{ ok: false; response: Response }>
+> {
+  return authorizeOrganisationSocket(
+    request,
+    env,
+    route.organisationId,
+    "viewer",
+  );
+}
+
+export async function handleDecisionSocketRoute(
+  request: Request,
+  env: Env,
+  route: DecisionSocketRoute,
+): Promise<Response> {
+  const authorized = await authorizeDecisionSocketRequest(request, env, route);
+  if (!authorized.ok) return authorized.response;
+  try {
+    const organisation = await requireActiveOrganisationActor({
+      env,
+      organisationId: route.organisationId,
+      now: Date.now(),
+    });
+    return await organisation.fetch(request);
+  } catch {
+    return controlError("decision_signal_unavailable", 503);
+  }
 }

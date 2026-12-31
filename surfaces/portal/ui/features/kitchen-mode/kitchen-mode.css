@@ -1,0 +1,207 @@
+.kitchen-mode {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2.6vh, 24px);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: clamp(16px, 4.8vh, 40px) clamp(16px, 4vw, 48px);
+  overflow-y: auto;
+  background: var(--pantry-ground);
+  color: var(--pantry-ink);
+  font-family: var(--pantry-font-sans);
+  font-size: clamp(17px, 1.7vw, 20px);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.kitchen-mode h1,
+.kitchen-mode p,
+.kitchen-mode dl,
+.kitchen-mode dd {
+  margin: 0;
+}
+
+.kitchen-mode h1 {
+  font-size: clamp(28px, 4.1vw, 50px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.kitchen-mode-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 22px);
+  min-block-size: 52px;
+}
+
+.kitchen-mode-status {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--pantry-ink-muted);
+  font-size: clamp(17px, 1.85vw, 22px);
+}
+
+.kitchen-mode-clock {
+  font-size: clamp(17px, 1.85vw, 22px);
+  font-weight: 600;
+}
+
+.kitchen-mode-header button.pantry-button {
+  min-block-size: 52px;
+  padding-inline: 22px;
+  font-size: clamp(17px, 1.7vw, 20px);
+}
+
+.kitchen-mode-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.kitchen-mode-headline button.pantry-button {
+  min-block-size: 68px;
+  padding-inline: 36px;
+  border-radius: 22px;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 600;
+}
+
+.kitchen-mode-elsewhere {
+  color: var(--pantry-ink-muted);
+}
+
+@media (min-width: 1000px) and (min-height: 780px) {
+  .kitchen-mode .pantry-glance-frame,
+  .kitchen-mode-counter {
+    zoom: 1.12;
+  }
+}
+
+.kitchen-mode-decision {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(14px, 2.6vh, 22px);
+  min-block-size: 0;
+}
+
+.kitchen-mode-decision h1 {
+  max-inline-size: 24em;
+}
+
+.kitchen-mode-outcome {
+  display: grid;
+  gap: clamp(14px, 2.6vh, 22px);
+}
+
+.kitchen-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: var(--pantry-radius-pill);
+  font-weight: 500;
+}
+
+.kitchen-mode-pill[data-tone="agent"] {
+  background: var(--pantry-agent-violet-fill);
+  color: var(--pantry-agent-violet-ink);
+}
+
+.kitchen-mode-pill[data-tone="ok"] {
+  background: var(--pantry-success-surface);
+  color: var(--pantry-success-text);
+}
+
+.kitchen-mode-facts {
+  display: grid;
+  gap: 8px;
+  font-size: clamp(19px, 2.2vw, 26px);
+}
+
+.kitchen-mode-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.kitchen-mode-facts dt,
+.kitchen-mode-facts dd[data-hidden="true"],
+.kitchen-mode-facts del,
+.kitchen-mode-note {
+  color: var(--pantry-ink-muted);
+}
+
+.kitchen-mode-facts dd {
+  font-weight: 600;
+}
+
+.kitchen-mode-facts dd[data-hidden="true"] {
+  font-weight: 400;
+}
+
+.kitchen-mode-facts del {
+  margin-inline-end: 12px;
+  font-weight: 400;
+}
+
+.kitchen-mode-note {
+  font-size: clamp(19px, 2vw, 24px);
+}
+
+.kitchen-mode-problem {
+  color: var(--pantry-danger-text);
+  font-size: clamp(19px, 2vw, 24px);
+}
+
+.kitchen-mode-answers {
+  display: flex;
+  flex: none;
+  gap: clamp(10px, 1.7vw, 20px);
+}
+
+.kitchen-mode-answers > button.pantry-button {
+  flex: 1.3;
+  min-inline-size: 0;
+  min-block-size: clamp(76px, 14.8vh, 124px);
+  padding-inline: 16px;
+  border-radius: 28px;
+  font-size: clamp(21px, 2.8vw, 34px);
+  font-weight: 600;
+}
+
+.kitchen-mode-answers > button.pantry-button[data-variant="primary"] {
+  flex: 1.5;
+}
+
+.kitchen-mode-answers > button.pantry-button[data-variant="secondary"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--pantry-ink);
+}
+
+.kitchen-mode-answers > button.kitchen-mode-later[data-variant="secondary"] {
+  flex: 0.7;
+  background: var(--pantry-surface);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .kitchen-mode-answers {
+    flex-direction: column;
+  }
+
+  .kitchen-mode-answers > button.pantry-button {
+    flex: none;
+    min-block-size: 68px;
+  }
+}
