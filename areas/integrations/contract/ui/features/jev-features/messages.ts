@@ -104,8 +104,6 @@ export const JEV_MESSAGES = defineMessages({
     limitStop: (highest: string) =>
       `At the limit, Jev stops until the next month. The highest limit is ${highest}.`,
     ownerOnlyPaidUse: "Only the owner can turn on paid use.",
-    settingsUnavailable: "Jev settings are unavailable.",
-    adminOnlySwitch: "Only an admin can change this switch.",
     featuresUnavailable: "Pantry could not reach the Jev settings. Try again.",
     changeFailed: "Pantry could not change this switch. Try again.",
   },
@@ -188,8 +186,6 @@ export const JEV_MESSAGES = defineMessages({
     limitStop: (highest) =>
       `上限額に達すると、Jev は来月まで停止します。設定できる上限額は最大 ${highest} です。`,
     ownerOnlyPaidUse: "有料利用をオンにできるのはオーナーだけです。",
-    settingsUnavailable: "Jev の設定を表示できません。",
-    adminOnlySwitch: "このスイッチを変更できるのは管理者だけです。",
     featuresUnavailable:
       "Pantry は Jev の設定を読み込めませんでした。もう一度お試しください。",
     changeFailed:

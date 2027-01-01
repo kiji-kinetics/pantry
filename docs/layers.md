@@ -413,7 +413,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 19
+- Folders: 20
+  - `areas/integrations/server/`
   - `areas/integrations/server/agent-tools/integrations/`
   - `areas/integrations/server/agent-tools/jev/`
   - `areas/integrations/server/contract/`

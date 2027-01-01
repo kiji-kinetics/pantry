@@ -39,6 +39,15 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "consumeGoogleApprovalCeremony",
     "deleteEndedGoogleOidcStates",
   ],
+  "foundation/control/worker/passkey/store.ts": [
+    "beginPasskeyCeremony",
+    "endPasskeyCeremony",
+    "listPasskeys",
+    "notePasskeyUse",
+    "readPasskeyCeremony",
+    "removePasskey",
+    "savePasskey",
+  ],
   "foundation/authority/credential-vault/root-rotation.ts": [
     "failVaultRootRotation",
     "hasActiveRotation",
@@ -104,8 +113,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "diagnoseChannelBindingFailure",
     "listSlackOrganisationRouting",
     "parseSlackOrganisationRoutingRow",
-    "prepareInitialChannelBinding",
-    "prepareReplacementChannelBinding",
+    "prepareChannelBinding",
     "prepareSlackRoutingAuditEvent",
     "readSlackChannelDefault",
     "resolveSlackInstallation",
@@ -116,6 +124,8 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "prepareSlackDmThreadClaim",
     "prepareSlackThreadRouteRead",
     "prepareSoleConnectionDmSelection",
+    "readSlackDmOrganisation",
+    "selectSlackDmOrganisation",
   ],
 };
 

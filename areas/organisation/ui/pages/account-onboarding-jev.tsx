@@ -1,14 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
 import type { JevFeature } from "@kiji-kinetics/control-api/portal/jev-features";
-import {
-  changeJevFeature,
-  jevFeatureErrorMessage,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { changeJevFeature } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
 import { JEV_MESSAGES } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { organisationPath, workspacePagePath } from "@kiji-kinetics/ui/route";
 
 const MESSAGES = defineMessages({
@@ -82,7 +80,7 @@ export async function turnOnJevFeatures(
       result.push({
         feature,
         label: labels[feature],
-        problem: jevFeatureErrorMessage(error, language),
+        problem: operationFailure(error, JEV_MESSAGES[language].changeFailed),
       });
     }
   }

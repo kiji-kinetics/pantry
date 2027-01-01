@@ -79,6 +79,7 @@ let view: JevFeaturesView = {
     limitReached: false,
     highestSpendingLimitMinor: 1_000,
     priced: previewCase !== "unpriced" && previewCase !== "own",
+    paymentReady: previewCase !== "unpriced" && previewCase !== "own",
   },
 };
 

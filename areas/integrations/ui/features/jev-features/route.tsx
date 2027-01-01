@@ -18,11 +18,8 @@ import {
   type SettingsFact,
 } from "@kiji-kinetics/ui/settings-card";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
-import {
-  changeJevFeature,
-  jevFeatureErrorMessage,
-  readJevFeatures,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { changeJevFeature } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
 import {
   JEV_PAID_USE_ID,
   microDollars,
@@ -33,11 +30,12 @@ import {
   type JevMessages,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
 import { JevUsePrompt, PaidUseSection, resetDate } from "./paid-use";
+import { readJevFeatures } from "./requests";
 import "./styles.css";
 
 type LoadState =
   | Readonly<{ kind: "loading" }>
-  | Readonly<{ kind: "failed"; error: unknown }>
+  | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "ready"; view: JevFeaturesView }>;
 
 type ChoosableMode = "metadata_only" | "shadow";
@@ -62,8 +60,8 @@ export function JevFeaturesRoute(props: {
   const read = React.useCallback(async () => {
     try {
       setLoad({ kind: "ready", view: await readJevFeatures(organisationId) });
-    } catch (error) {
-      setLoad({ kind: "failed", error });
+    } catch {
+      setLoad({ kind: "failed" });
     }
   }, [organisationId]);
 
@@ -116,7 +114,7 @@ export function JevFeaturesRoute(props: {
   if (load.kind === "failed")
     return (
       <p role="alert">
-        {jevFeatureErrorMessage(load.error, language)}{" "}
+        {messages.featuresUnavailable}{" "}
         <Button onClick={() => void reload()}>{messages.retry}</Button>
       </p>
     );
@@ -129,7 +127,7 @@ export function JevFeaturesRoute(props: {
     error:
       errors[feature] === undefined
         ? null
-        : jevFeatureErrorMessage(errors[feature], language),
+        : operationFailure(errors[feature], messages.changeFailed),
   });
 
   return (

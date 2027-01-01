@@ -145,9 +145,17 @@ export async function readJevFeaturesForOrganisation(
           jevSpendingLimitReached(spentMinor, paidUse.spendingLimitMinor),
         highestSpendingLimitMinor: readJevPlan(sql).highestSpendingLimitMinor,
         priced: jevStripeConfig(host.env) !== null,
+        paymentReady: paymentIsReady(sql, scope.organisationId),
       },
     },
   };
+}
+
+function paymentIsReady(
+  sql: SqlStorage,
+  organisationId: OrganisationId,
+): boolean {
+  return readJevPaymentAccount(sql, organisationId).paymentState === "active";
 }
 
 export async function manageJevPaidUseForOrganisation(
@@ -168,9 +176,7 @@ export async function manageJevPaidUseForOrganisation(
   if (command.enabled && !readJevPaidUse(sql, scope.organisationId).enabled) {
     if (jevStripeConfig(host.env) === null)
       return { ok: false, error: { code: "jev_paid_use_closed" } };
-    if (
-      readJevPaymentAccount(sql, scope.organisationId).paymentState !== "active"
-    )
+    if (!paymentIsReady(sql, scope.organisationId))
       return { ok: false, error: { code: "jev_payment_setup_required" } };
   }
   if (!(await isOrganisationExecutionActive(sql, scope)))

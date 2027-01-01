@@ -306,7 +306,8 @@
         "chat-documentation-link",
         "outside-written-*",
         "google-profile",
-        "reads-integrations"
+        "reads-integrations",
+        "integration-operations"
       ]
     },
     "devices": {

@@ -376,6 +376,16 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `mail_reply.send`                     | `inbox.mail_reply.send`                   | Admin                      |           2 | Final                                 | `key`   | Inbox: Send a reply (INB-01)                       |
 | `google_profile.location_set`         | `integration.google_profile.change`       | Admin                      |           2 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |           3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
+| `integration_account.disable`         | `integration.account.change`              | Admin                      |           3 | Final                                 | `value` | Integrations: Disable (INT-01)                     |
+| `integration_account.remove`          | `integration.account.change`              | Admin                      |           3 | Final                                 | `value` | Integrations: Remove (INT-01)                      |
+| `integration_account.default_set`     | `integration.account.change`              | Admin                      |           2 | Itself, with the account before       | `value` | Integrations: Make default (INT-01)                |
+| `integration_account.resources_refresh` | `integration.account.change`              | Admin                      |           2 | Final                                 | `value` | Integrations: Refresh (INT-01)                     |
+| `slack_channel.bind`                  | `integration.slack.change`                | Admin                      |           3 | Final                                 | `value` | Integrations: Slack channels (INT-01)              |
+| `slack_dm.choose`                     | `integration.slack.change`                | Operator                   |           2 | Final                                 | `value` | Integrations: Slack messages (INT-01)              |
+| `slack_effort.set`                    | `integration.slack.change`                | Admin                      |           2 | Itself, with the effort before        | `value` | Integrations: Slack answers (FND-04)               |
+| `ai_model.select`                     | `integration.ai_model.select`             | Admin                      |           3 | Itself; after a saved key, final      | `value` | Integrations: AI provider (FND-04)                 |
+| `jev_feature.set`                     | `jev.features.manage`                     | Admin                      |           2 | Itself, with the switch before        | `value` | Settings › Jev (ORG-02)                            |
+| `jev_paid_use.set`                    | `jev.features.manage`                     | Owner                      |           3 | Itself, with the limit before         | `value` | Settings › Jev: Paid use (ORG-02)                  |
 | `member.role_set`                     | `organisation.member.manage`              | Admin                      |           4 | Itself, with the role before          | `value` | Organisations › Members (FND-06)                   |
 | `member.remove`                       | `organisation.member.manage`              | Admin                      |           4 | Final                                 | `value` | Organisations › Members (FND-06)                   |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
@@ -458,6 +468,15 @@ The location of the Google Business Profile is level 2 (INT-01): the choice stay
 a new sign-in. The disconnect is level 3: the access of the shop to Google is gone, and
 only a new sign-in of a person at Google gives one again. The sign-in itself is a step
 of a person on the page, and no operation starts it.
+
+To stop or to remove a connected account is level 3 (INT-01): a part of the shop stops to
+work, and only a new sign-in of a person brings the account back. A channel of Slack and the
+AI that answers are level 3 too, because each member feels the change. The main account of a
+service, the effort in Slack and a Jev switch are level 2, and the same operation takes each
+one back. A refresh of the list of an account is level 2 and final: it only reads the provider
+again, so no state of before comes back. The shop that answers a person's direct messages in
+Slack is a choice of that person for that person only, so it is level 2 and an operator makes
+it. The paid use of Jev spends money, so only the owner asks for it (ORG-02).
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and the `edit_undo` operation of the draft takes one change back

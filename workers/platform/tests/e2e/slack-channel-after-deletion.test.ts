@@ -22,6 +22,7 @@ import { runScheduledOnboardingReconciliation } from "../../src/onboarding-recon
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { configurationVersion, readHeaders } from "./purge-support";
 import { type OrganisationClient } from "./organisation-fixture";
 
@@ -174,9 +175,16 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
   expect(recovered).toMatchObject({ lifecycle: { kind: "active" } });
 
   await markActive(fresh);
+  const listed = await operate(
+    fresh,
+    fresh.client,
+    "integration_account.resources_refresh",
+    { accountId: recovered.integration_account_id },
+  );
+  expect(listed.status, JSON.stringify(listed.body)).toBe(200);
   const before = await lifecycleState(fresh.organisationId);
-  const released = await bindChannel(fresh, connection, RELEASED_CHANNEL);
-  expect(released.status, await released.clone().text()).toBe(200);
+  const released = await bindChannel(fresh, RELEASED_CHANNEL);
+  expect(released.status, JSON.stringify(released.body)).toBe(200);
   expect(await lifecycleState(fresh.organisationId)).toEqual(before);
   expect(await channelCapabilities(fresh, RELEASED_CHANNEL)).toEqual([
     "context.case.read",
@@ -184,9 +192,9 @@ async function slackChannelAfterDeletionJourney({ task }: TestContext) {
     "message.link.read",
   ]);
 
-  const held = await bindChannel(fresh, connection, HELD_CHANNEL);
+  const held = await bindChannel(fresh, HELD_CHANNEL);
   expect(held.status).toBe(409);
-  expect(await held.json()).toMatchObject({
+  expect(held.body).toMatchObject({
     error: "slack_channel_default_conflict",
   });
 
@@ -444,21 +452,12 @@ async function activeConnection(owner: Owner): Promise<RoutingConnection> {
 
 function bindChannel(
   owner: Owner,
-  connection: RoutingConnection,
   channelId: string,
-): Promise<Response> {
-  return exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${owner.organisationId}/slack-routing/installations/${connection.installationId}/channels/${channelId}`,
-    {
-      method: "PUT",
-      headers: mutationHeaders(owner, `bind-${channelId}`, null),
-      body: JSON.stringify({
-        kind: "bind_unbound",
-        destinationOrganisationId: owner.organisationId,
-        destinationConnectionId: connection.connectionId,
-      }),
-    },
-  );
+): ReturnType<typeof operate> {
+  return operate(owner, owner.client, "slack_channel.bind", {
+    workspaceId: TEAM_ID,
+    channelId,
+  });
 }
 
 async function connectionLifecycle(

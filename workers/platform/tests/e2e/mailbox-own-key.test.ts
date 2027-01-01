@@ -19,6 +19,7 @@ import {
 import { FakeGemini } from "./gemini-support";
 import { installMemoryFixture } from "./memory-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import {
   arriveAndEvaluate,
   connectGmailMailbox,
@@ -168,18 +169,22 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
       accepted,
       "en",
     );
-  const useAccount = async (body: Readonly<Record<string, unknown>>) =>
+  const saveKey = async (source: string, apiKey: string) =>
     expect(
       await changeAiAccount(
         owner.session,
         organisationId,
         `own-key-${crypto.randomUUID()}`,
-        body,
+        { selection: { kind: source }, apiKey },
       ),
+    ).toMatchObject({ status: 200 });
+  const useAccount = async (account: "codex_subscription" | "claude_oauth") =>
+    expect(
+      await operate({ organisationId }, owner, "ai_model.select", { account }),
     ).toMatchObject({ status: 200 });
 
   const [first] = KEY_ACCOUNTS;
-  await useAccount({ selection: { kind: first.source }, apiKey: first.apiKey });
+  await saveKey(first.source, first.apiKey);
   await expect(turnOn(null)).rejects.toThrow();
   await turnOn(reviewOf(await plan()));
   expect((await plan())?.model).toMatchObject({
@@ -204,7 +209,7 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   expect(drafts(gmail)).toEqual([draftOf("openai")]);
 
   for (const { source, apiKey, label, review } of KEY_ACCOUNTS.slice(1)) {
-    await useAccount({ selection: { kind: source }, apiKey });
+    await saveKey(source, apiKey);
     const setup = await plan();
     expect(setup?.model).toMatchObject({ kind: "consent_needed", review });
     const waiting = drafts(gmail);
@@ -229,7 +234,7 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     userId: owner.userId,
     reconnect: false,
   });
-  await useAccount({ selection: { kind: "codex_subscription" } });
+  await useAccount("codex_subscription");
   const chatGptSetup = await plan();
   expect(chatGptSetup?.model).toMatchObject({
     kind: "consent_needed",
@@ -276,7 +281,7 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   ).toMatchObject({ status: 200 });
   anthropic.bearerToken = CLAUDE_OAUTH_TOKEN;
   claudeOAuthTurnStart = anthropic.requests.length;
-  await useAccount({ selection: { kind: "claude_oauth" } });
+  await useAccount("claude_oauth");
   const claudeSetup = await plan();
   expect(claudeSetup?.model).toMatchObject({
     kind: "consent_needed",

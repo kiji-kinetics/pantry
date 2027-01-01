@@ -33,7 +33,6 @@
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/area-brain-contract": "workspace:*",
-    "@kiji-kinetics/area-integrations-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
     "@kiji-kinetics/area-kitchen-contract": "workspace:*",
     "@kiji-kinetics/area-organisation-contract": "workspace:*",

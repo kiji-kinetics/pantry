@@ -1,21 +1,17 @@
-import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import {
-  parseJevFeaturesView,
-  type JevFeaturesView,
-} from "@kiji-kinetics/control-api/portal/jev-features";
-import { isRecord } from "@kiji-kinetics/std";
+import { parseJevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
 
-import { commerceHeaders } from "./commerce-support";
-import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
+import { change, features } from "./jev-journey-support";
+import { installMemoryFixture } from "./memory-support";
 import {
-  installMemoryFixture,
-  postJson,
-  type Member,
-  type MemoryFixture,
-} from "./memory-support";
+  activityCounts,
+  agentKnowsTheEnd,
+  answerOnlyCard,
+  decideOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
 import { changeMember } from "./passkey-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -31,36 +27,38 @@ const SCRIPTS: ScriptedTools = {
     ask: ["jev.features.read"],
   },
   SCREENOFF: {
-    tool: "jev_features_manage",
+    tool: "jev_feature_set",
     args: { feature: "screen_relevance", enabled: false, mode: null },
     ask: ["jev.features.manage"],
   },
   SCREENON: {
-    tool: "jev_features_manage",
+    tool: "jev_feature_set",
     args: { feature: "screen_relevance", enabled: true, mode: null },
     ask: ["jev.features.manage"],
   },
 };
 
 it(
-  "J5: the agent reads the Jev settings, turns screen relevance off after the admin approves the card, and a member who is not an admin changes nothing",
+  "J5: the agent reads the Jev settings, turns screen relevance off after the owner approves the card, and a member who is not an admin changes nothing",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
     const { author, reviewer, organisationId } = fixture;
     const journey = installScriptedModel(SCRIPTS);
+    const screenRelevance = async () =>
+      (await features(organisationId, author.session)).screenRelevance.enabled;
 
-    const on = await change(fixture, author, {
+    await change(organisationId, author.session, {
       feature: "screen_relevance",
       enabled: true,
     });
-    expect(on.screenRelevance.enabled).toBe(true);
+    expect(await screenRelevance()).toBe(true);
 
     await scriptedChat(fixture, author, "READJEV");
     const read = parseJevFeaturesView(
       toolValue(lastScriptedOutput(journey, "READJEV")),
     );
-    expect(read).toEqual(await features(fixture, author));
+    expect(read).toEqual(await features(organisationId, author.session));
     expect(read).toMatchObject({
       funding: "pantry_platform",
       keyAvailable: true,
@@ -68,108 +66,38 @@ it(
     });
 
     const off = await scriptedChat(fixture, author, "SCREENOFF");
-    expect(lastScriptedOutput(journey, "SCREENOFF")).toContain("configuration_drafted");
-    expect((await features(fixture, author)).screenRelevance.enabled).toBe(
-      true,
+    expect(lastScriptedOutput(journey, "SCREENOFF")).toContain(
+      "operation_staged",
     );
-    const offCard = await onlyDraft(fixture, author, off);
-    expect(offCard).toMatchObject({
-      summary: "Turn off Screen relevance in Settings › Jev.",
-      actionLabel: "Turn off Screen relevance",
-      state: "pending",
+    expect(await screenRelevance()).toBe(true);
+    expect(await waitingOperations(fixture, reviewer)).toEqual([]);
+    const { card, body } = await answerOnlyCard(fixture, author, "allow");
+    expect(JSON.stringify(card)).toContain("Screen relevance");
+    expect(body).toMatchObject({
+      outcome: { feature: "screen_relevance", enabled: false, changed: true },
     });
-    const approved = await draftAction(
-      fixture,
-      author,
-      off,
-      offCard,
-      "confirm",
-    );
-    expect(approved.status, await approved.clone().text()).toBe(200);
-    expect(await approved.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
-    expect((await features(fixture, author)).screenRelevance.enabled).toBe(
-      false,
-    );
+    await agentKnowsTheEnd(author, off);
+    expect(await screenRelevance()).toBe(false);
 
-    const onAgain = await scriptedChat(fixture, reviewer, "SCREENON");
-    const onCard = await onlyDraft(fixture, reviewer, onAgain);
-    expect(onCard.summary).toBe("Turn on Screen relevance in Settings › Jev.");
+    await scriptedChat(fixture, reviewer, "SCREENON");
+    const [onCard] = await waitingOperations(fixture, reviewer);
+    if (onCard === undefined) throw new Error("No card waits for the admin");
     const demoted = await changeMember(organisationId, author, reviewer, {
       role: "operator",
     });
     expect(demoted.status, JSON.stringify(demoted.body)).toBe(200);
-    const refused = await draftAction(
-      fixture,
-      reviewer,
-      onAgain,
-      onCard,
-      "confirm",
-    );
-    expect(refused.status, await refused.clone().text()).toBe(403);
-    expect(await refused.json()).toMatchObject({
-      error: "organisation_role_insufficient",
-    });
-    const direct = await controlFetch(fixture, reviewer, "jev-features", {
+    const refused = await decideOperation(fixture, reviewer, onCard, "allow");
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    const direct = await operate(fixture, reviewer, "jev_feature.set", {
       feature: "screen_relevance",
       enabled: true,
+      mode: null,
     });
     expect(direct.status).toBe(404);
-    expect((await features(fixture, author)).screenRelevance.enabled).toBe(
-      false,
-    );
-    const chatRead = await postJson(
-      reviewer,
-      `${fixture.paths.chat}?${new URLSearchParams({ conversation: onAgain })}`,
-      null,
-    );
-    expect(chatRead.body).toMatchObject({
-      error: "organisation_role_insufficient",
-    });
-
-    for (const name of journey.offered)
-      expect(name).not.toMatch(/^jev_features_(set|write|enable|disable)/u);
+    expect(await screenRelevance()).toBe(false);
+    expect(await activityCounts(fixture, "agent")).toEqual([
+      { operation: "jev_feature.set", status: "done", n: 1 },
+      { operation: "jev_feature.set", status: "staged", n: 1 },
+    ]);
   },
 );
-
-async function features(
-  fixture: MemoryFixture,
-  person: Member,
-): Promise<JevFeaturesView> {
-  const response = await controlFetch(fixture, person, "jev-features", null);
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (!isRecord(raw)) throw new Error("Invalid Jev settings answer");
-  return parseJevFeaturesView(raw.value);
-}
-
-async function change(
-  fixture: MemoryFixture,
-  person: Member,
-  body: unknown,
-): Promise<JevFeaturesView> {
-  const response = await controlFetch(fixture, person, "jev-features", body);
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (!isRecord(raw)) throw new Error("Invalid Jev settings answer");
-  return parseJevFeaturesView(raw.value);
-}
-
-function controlFetch(
-  fixture: MemoryFixture,
-  person: Member,
-  path: string,
-  body: unknown,
-): Promise<Response> {
-  const headers = commerceHeaders(person.session);
-  headers.set("idempotency-key", crypto.randomUUID());
-  return exports.default.fetch(
-    `${PUBLIC_ORIGIN}${fixture.paths.organisation}/${path}`,
-    {
-      method: body === null ? "GET" : "POST",
-      headers,
-      body: body === null ? null : JSON.stringify(body),
-    },
-  );
-}

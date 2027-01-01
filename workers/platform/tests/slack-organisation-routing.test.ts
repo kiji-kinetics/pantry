@@ -179,7 +179,7 @@ async function routesDmSelection(): Promise<void> {
     ),
   ).resolves.toEqual({
     ok: true,
-    value: { revision: 1, externalUserId: SLACK_USER },
+    value: { revision: 1, externalUserId: SLACK_USER, changed: true },
   });
   await expect(
     selectSlackDmOrganisation(
@@ -198,7 +198,7 @@ async function routesDmSelection(): Promise<void> {
     ),
   ).resolves.toEqual({
     ok: true,
-    value: { revision: 1, externalUserId: SLACK_USER },
+    value: { revision: 1, externalUserId: SLACK_USER, changed: false },
   });
   await expect(
     claimDmRoot(fixture.db, "1789300000.000020", CASE_B),

@@ -20,7 +20,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { discoverSlackChannels } from "./provider-adapters/slack";
 import { discoverSquareTerminalResources } from "./provider-adapters/square";
 
-export type AccountResourcesProblem =
+type AccountResourcesProblem =
   | "integration_account_not_found"
   | "integration_account_inactive"
   | "provider_account_ineligible"

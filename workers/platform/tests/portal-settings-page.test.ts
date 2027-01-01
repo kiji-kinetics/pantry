@@ -143,39 +143,7 @@ describe("Café settings page ownership", () => {
     ).toBe("7");
   });
 
-  it("removes a connected Slack workspace through the disable and erase lifecycle", async () => {
-    slackRemovalRequests = [];
-    slackRemovalMutationStorage = new Map();
-    vi.stubGlobal("document", { cookie: "pantry_csrf=csrf" });
-    vi.stubGlobal("sessionStorage", {
-      getItem: readSlackRemovalMutation,
-      setItem: writeSlackRemovalMutation,
-      removeItem: deleteSlackRemovalMutation,
-    });
-    vi.stubGlobal("crypto", { randomUUID: slackRemovalMutationId });
-    vi.stubGlobal("fetch", vi.fn(slackRemovalFetcher));
-
-    await executeIntegrationsRoute("organisation_cafe", "cafe", "central", 7, {
-      kind: "remove_connected_account",
-      integrationAccountId: "slack_account",
-    });
-
-    expect(slackRemovalRequests).toHaveLength(2);
-    expect(slackRemovalRequests.map(readSlackRemovalRequest)).toEqual([
-      {
-        path: "/v1/control/organisations/organisation_cafe/accounts/slack_account/disable",
-        method: "POST",
-        configurationVersion: "7",
-      },
-      {
-        path: "/v1/control/organisations/organisation_cafe/accounts/slack_account",
-        method: "DELETE",
-        configurationVersion: "8",
-      },
-    ]);
-  });
-
-  it("sends organisation OpenAI keys without storing them and preserves non-secret inference payloads", async () => {
+  it("sends organisation OpenAI keys without storing them", async () => {
     const storage = new Map<string, string>();
     const storedMutationValues: string[] = [];
     const requests: Array<{
@@ -241,25 +209,6 @@ describe("Café settings page ownership", () => {
     ).toBe("7");
     expect(storedMutationValues).toEqual([]);
 
-    await executeIntegrationsRoute("organisation_cafe", "cafe", "central", 8, {
-      kind: "select_inference",
-      selection: { kind: "pantry_platform" },
-    });
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const pantryRequest = requests[1];
-    expect(pantryRequest).toBeDefined();
-    if (pantryRequest === undefined)
-      throw new Error("Pantry inference selection request was not sent");
-    expect(pantryRequest.init?.method).toBe("PUT");
-    expect(pantryRequest.init?.body).toBe(
-      JSON.stringify({ selection: { kind: "pantry_platform" } }),
-    );
-    expect(
-      new Headers(pantryRequest.init?.headers).get(
-        "x-pantry-configuration-version",
-      ),
-    ).toBe("8");
     expect(storedMutationValues.join("\n")).not.toContain(organisationApiKey);
     expect(storage.size).toBe(0);
   });
@@ -647,57 +596,6 @@ describe("Café settings page ownership", () => {
     expect(markup).toContain("Remove this Slack workspace");
   });
 });
-
-let slackRemovalRequests: Array<{
-  readonly input: RequestInfo | URL;
-  readonly init: RequestInit | undefined;
-}> = [];
-let slackRemovalMutationStorage = new Map<string, string>();
-
-async function slackRemovalFetcher(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  slackRemovalRequests.push({ input, init });
-  const configurationVersion = slackRemovalRequests.length === 1 ? 8 : 9;
-  return Response.json({
-    kind: "success",
-    projection: { configuration_version: configurationVersion },
-  });
-}
-
-function readSlackRemovalMutation(key: string): string | null {
-  return slackRemovalMutationStorage.get(key) ?? null;
-}
-
-function writeSlackRemovalMutation(key: string, value: string): void {
-  slackRemovalMutationStorage.set(key, value);
-}
-
-function deleteSlackRemovalMutation(key: string): void {
-  slackRemovalMutationStorage.delete(key);
-}
-
-function slackRemovalMutationId(): string {
-  return "slack-removal-mutation";
-}
-
-function readSlackRemovalRequest(request: {
-  readonly input: RequestInfo | URL;
-  readonly init: RequestInit | undefined;
-}): {
-  readonly path: string;
-  readonly method: string | undefined;
-  readonly configurationVersion: string | null;
-} {
-  return {
-    path: String(request.input),
-    method: request.init?.method,
-    configurationVersion: new Headers(request.init?.headers).get(
-      "x-pantry-configuration-version",
-    ),
-  };
-}
 
 function ignoreConfirm(_key: string): void {}
 function ignoreRetry(): void {}

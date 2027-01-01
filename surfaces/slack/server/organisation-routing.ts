@@ -320,11 +320,7 @@ export async function selectSlackDmOrganisation(
       `SELECT revision FROM slack_dm_organisation_selection
      WHERE installation_id = ? AND external_user_id = ? AND connection_id = ?`,
     )
-    .bind(
-      input.installationId,
-      externalUserId,
-      input.destinationConnectionId,
-    )
+    .bind(input.installationId, externalUserId, input.destinationConnectionId)
     .first<{ readonly revision: unknown }>();
   if (
     row === null ||

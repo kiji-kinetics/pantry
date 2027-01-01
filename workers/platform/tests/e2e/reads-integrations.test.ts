@@ -79,6 +79,31 @@ it(
       more: false,
     });
 
+    const connected = await agent.ask(fixture, admin, {
+      question: "どのサービスとつながっていますか？",
+      tool: "integration_accounts_read",
+    });
+    expect(connected.found.slice(0, 3)).toContain("integration_accounts_read");
+    expect(rowsOf(connected.answer, "accounts")).toContainEqual(
+      expect.objectContaining({
+        accountId: slack.selectedIntegrationAccountId,
+        provider: "slack",
+        state: "active",
+      }),
+    );
+    const direct = await agent.ask(fixture, owner, {
+      question: "Which shop answers when I write to the agent in Slack?",
+      tool: "slack_direct_messages_read",
+    });
+    expect(direct.found.slice(0, 3)).toContain("slack_direct_messages_read");
+    expect(rowsOf(direct.answer, "workspaces")).toEqual([
+      {
+        workspaceId: connection.workspaceId,
+        name: "E2E Slack actor",
+        goTo: "not_linked",
+      },
+    ]);
+
     const seen = await agent.ask(fixture, admin, {
       question: "アプリから見えるSlackチャンネルの一覧を見せてください。",
       tool: "account_resources_read",
@@ -203,14 +228,14 @@ it(
       readOnPage(outsider, "vault_events.read", { itemId: login.itemId }),
       readOnPage(outsider, "ai_models.read", {}),
       readOnPage(outsider, "slack_routing.read", {}),
+      readOnPage(outsider, "integration_accounts.read", {}),
+      readOnPage(outsider, "slack_direct_messages.read", {}),
       readOnPage(outsider, "account_resources.read", {
         accountId: slack.selectedIntegrationAccountId,
         search: null,
       }),
     ]);
-    expect(closed.map(({ status }) => status)).toEqual([
-      404, 404, 404, 404, 404,
-    ]);
+    expect(closed.map(({ status }) => status)).toEqual(closed.map(() => 404));
     expect(JSON.stringify(closed)).not.toContain("supplier");
 
     const written = await env.JOURNEY_ARTIFACTS.fetch(
@@ -220,6 +245,8 @@ it(
         body: JSON.stringify({
           models: models.answer,
           slack: routing.answer,
+          accounts: connected.answer,
+          directMessages: direct.answer,
           channel: one.answer,
           vault: vault.answer,
           events: events.answer,

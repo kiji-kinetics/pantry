@@ -10,9 +10,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
-import {
-  type ControlRole,
-} from "@kiji-kinetics/tenancy/data/control-plane";
+import { type ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import type {
   ControlSessionId,
   OrganisationId,
@@ -1194,26 +1192,26 @@ function draftMutationScope(
         ? "bakery.workflow_change"
         : stored.command.family === "device_command"
           ? `device.${stored.command.command.kind}`
-            : stored.command.family === "hand_bake"
-              ? "kitchen.bake_hand_record.record"
-              : stored.command.family === "ledger_entry_reverse"
-                ? "books.entry.reverse"
-                : stored.command.family === "books_receipt_limit" ||
-                    stored.command.family === "books_office_rule" ||
-                    stored.command.family === "books_fixed_entry" ||
-                    stored.command.family === "books_asset"
-                  ? "books.settings.change"
-                  : stored.command.family === "books_payouts_post"
-                    ? "books.payouts.post"
-                    : stored.command.family === "books_bill_pay"
-                      ? "books.bills.pay"
-                      : stored.command.family === "books_year_close"
-                        ? "books.year.close"
-                        : stored.command.family === "shop_day_close"
-                          ? "kitchen.shop_day.close"
-                          : stored.command.family === "offer_price_allowance"
-                            ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                            : `agent.operations.${stored.command.operation.kind}`,
+          : stored.command.family === "hand_bake"
+            ? "kitchen.bake_hand_record.record"
+            : stored.command.family === "ledger_entry_reverse"
+              ? "books.entry.reverse"
+              : stored.command.family === "books_receipt_limit" ||
+                  stored.command.family === "books_office_rule" ||
+                  stored.command.family === "books_fixed_entry" ||
+                  stored.command.family === "books_asset"
+                ? "books.settings.change"
+                : stored.command.family === "books_payouts_post"
+                  ? "books.payouts.post"
+                  : stored.command.family === "books_bill_pay"
+                    ? "books.bills.pay"
+                    : stored.command.family === "books_year_close"
+                      ? "books.year.close"
+                      : stored.command.family === "shop_day_close"
+                        ? "kitchen.shop_day.close"
+                        : stored.command.family === "offer_price_allowance"
+                          ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                          : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 

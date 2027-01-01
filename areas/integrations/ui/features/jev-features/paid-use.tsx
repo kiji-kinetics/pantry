@@ -13,10 +13,7 @@ import {
   type SettingsFact,
 } from "@kiji-kinetics/ui/settings-card";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
-import {
-  changeJevPaidUse,
-  jevFeatureErrorMessage,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import {
   JEV_MESSAGES,
   jevSwitchState,
@@ -26,6 +23,7 @@ import {
   JEV_PAID_USE_ID,
   cents,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
+import { changeJevPaidUse } from "./requests";
 
 export function resetDate(allowance: JevAllowance, language: Language): string {
   const deviceLocale =
@@ -136,9 +134,7 @@ export function PaidUseSection(props: {
       await props.onChanged();
       setSaved(true);
     } catch (caught) {
-      setError(
-        jevFeatureErrorMessage(caught, props.language, "ownerOnlyPaidUse"),
-      );
+      setError(operationFailure(caught, messages.changeFailed));
     } finally {
       setBusy(false);
     }

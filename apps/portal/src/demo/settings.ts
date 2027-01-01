@@ -62,6 +62,7 @@ function jevFeatures(): JevFeaturesView {
       limitReached: false,
       highestSpendingLimitMinor: 1_000,
       priced: true,
+      paymentReady: true,
     },
   };
 }

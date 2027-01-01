@@ -401,10 +401,18 @@ async function paidUsePlan(
     stop:
       after.spendingLimitMinor > paidUse.highestSpendingLimitMinor
         ? "jev_paid_use_invalid"
-        : after.enabled && !enabled && !paidUse.priced
-          ? "jev_paid_use_closed"
+        : after.enabled && !enabled
+          ? paidUseIsClosed(paidUse)
           : null,
   };
+}
+
+function paidUseIsClosed({
+  priced,
+  paymentReady,
+}: JevFeaturesView["paidUse"]): PaidUseRefusal | null {
+  if (!priced) return "jev_paid_use_closed";
+  return paymentReady ? null : "jev_payment_setup_required";
 }
 
 const limitText = ({ spendingLimitMinor }: PaidUseState) =>

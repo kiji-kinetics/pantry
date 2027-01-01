@@ -126,13 +126,13 @@ export const slackDirectMessagesRead = defineRead({
   id: "slack_direct_messages.read",
   title: {
     en: "My Slack direct messages",
-    ja: "自分のSlackのダイレクトメッセージ",
+    ja: "Slackのダイレクトメッセージの届け先",
   },
   description:
     "Read which organisation answers the direct messages that the person who asks writes to the Pantry app in Slack. goTo here means this shop, another_organisation means that the person chose a different one, not_chosen means that the person must choose first, and not_linked means that Pantry does not know the Slack user of the person: then they write to the app in Slack and open the link that it sends. slack_dm_choose sends the messages to this shop. It is only about the person who asks, and it gives no message.",
   words: {
     en: "where do my Slack DMs go, who answers my direct messages, my DM in Slack goes to the wrong shop, am I linked to Slack",
-    ja: "自分のSlackのDMはどこに届きますか、ダイレクトメッセージに答えるのは誰ですか、DMが別の店舗に届く、自分のSlackはつながっていますか",
+    ja: "SlackのDMはどこに届きますか、ダイレクトメッセージに答えるのは誰ですか、DMが別の店舗に届く、Slackのユーザーはつながっていますか",
   },
   role: "viewer",
   readers: "asker",

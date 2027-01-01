@@ -35,6 +35,7 @@ import {
   deriveDirectCaseIdentities,
   type ConversationCaseActor,
 } from "@kiji-kinetics/conversation/actors/case-direct-processing";
+import { isPantryTurnRequest } from "@kiji-kinetics/conversation/actors/case/event-wake";
 import {
   resolveActiveCaseActorAtScope,
   resolveActiveSessionActorAtPlacement,
@@ -329,7 +330,12 @@ export async function resumeConversationExecution(
   if (
     !model.ok ||
     !workspaceModel.ok ||
-    !conversationUsesInferenceSource(stored.conversation, workspaceModel.value)
+    !(
+      conversationUsesInferenceSource(
+        stored.conversation,
+        workspaceModel.value,
+      ) || nextTurnIsPantryTurn(stored.conversation)
+    )
   ) {
     const work = stored.conversation.work;
     const failed =
@@ -632,6 +638,15 @@ async function drainQueuedConversation(
     if (!result.ok) return;
     conversationId = result.conversation.id;
   }
+}
+
+function nextTurnIsPantryTurn({ work, pendingInputs }: Conversation): boolean {
+  const next = nextPendingInput(pendingInputs);
+  return (
+    work.kind === "ready" &&
+    next !== undefined &&
+    isPantryTurnRequest(next.requestId)
+  );
 }
 
 function nextPendingInput(

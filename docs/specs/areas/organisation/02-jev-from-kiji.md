@@ -185,32 +185,34 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 
 The setup dialog has a step Jev between Prepare and Done
 (`areas/organisation/ui/pages/account-onboarding-jev.tsx`). It names TypeSafe as the processor
-and links to Settings › Jev. "Turn on Jev" turns on the three switches through the
-jev-features route. A switch that cannot turn on shows its reason, and the setup
+and links to Settings › Jev. "Turn on Jev" turns on the three switches with the
+operation `jev_feature.set`. A switch that cannot turn on shows its reason, and the setup
 continues. Skip leaves every switch off. A new Organisation has no Gmail mailbox, so
 only Screen relevance turns on there. ORG-01 owns the rest of the setup.
 
 ### Agents
 
-The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
+The read is the tool family `jev` in `areas/integrations/server/agent-tools/jev/`. Each
+change is an operation (FND-12) in `areas/integrations/server/operations/jev.ts`. The page,
+the setup step and the agent use the same one.
 
-| Tool                  | Capability            | Effect   | What it does                                                                                                                                                 |
-| --------------------- | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `jev_features_read`   | `jev.features.read`   | Read     | The view of Settings › Jev, from `readJevFeatures`: who pays, the key state, each switch, the mailboxes, the free use and paid use. Every member may read it |
-| `jev_features_manage` | `jev.features.manage` | Proposal | Takes `{ feature, enabled, mode }` and stages a `jev_feature` configuration draft. It changes nothing                                                        |
+| Tool or operation   | Capability            | Level | What it does                                                                                                                                                 |
+| ------------------- | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `jev_features_read` | `jev.features.read`   | Read  | The view of Settings › Jev, from `readJevFeatures`: who pays, the key state, each switch, the mailboxes, the free use and paid use. Every member may read it |
+| `jev_feature.set`   | `jev.features.manage` | 2     | Takes `{ feature, enabled, mode }` and turns one switch on or off. An owner or admin asks for it                                                             |
+| `jev_paid_use.set`  | `jev.features.manage` | 3     | Takes `{ enabled, spendingLimitMinor }`. Only an owner asks for it, and an owner allows it                                                                   |
 
-- Only an owner or admin can stage the card (`roleMayConfigure`). Only the person who
-  asked can confirm it (`operator_draft_actor_mismatch`), and that person must still be
-  an owner or admin.
-- The approval calls `manageJevFeature` as the person who asked. A switch that cannot
-  turn on settles the card with the page's reason: `jev_key_unavailable`,
-  `jev_feature_source_unavailable` or `jev_feature_unavailable`.
-- The card names the change and the data that goes to TypeSafe
-  (`presentJevDraftCommand`). A card that turns a switch on always says that the use
-  counts toward the Jev allowance, also for an Organisation on its own key. The receipt
-  scope is `jev.<feature>.on` or `jev.<feature>.off`.
-- The agent has no tool for payment setup, paid use or the spending limit. It reads the
-  billing state with `billing_account_read` (BIL-01).
+- The card names the change, the data that goes to TypeSafe and who pays. The card of the
+  paid use also shows the spending limit before and after.
+- A switch that cannot turn on is refused before the card, with the reason of the page:
+  `jev_key_unavailable`, `jev_feature_source_unavailable` or `jev_feature_unavailable`. The
+  paid use is refused the same way: `jev_payment_setup_required`, `jev_paid_use_closed` or
+  `jev_paid_use_invalid` (a limit above the plan).
+- The person who allows a card must still have the role at that moment.
+- The same state again writes nothing. Each operation is its own undo, with the state of
+  before.
+- The payment setup stays with the owner on the page (BIL-01). The agent reads the billing
+  state with `billing_account_read`.
 
 ## Contracts
 
@@ -261,8 +263,6 @@ The tools are in `areas/integrations/server/agent-tools/jev/`, the family `jev`.
 - The contract (`packages/control-api/src/portal/jev-features.ts`): `JevFeaturesView`,
   `JevAllowance`, `JevPaidUse`, `JevFeatureCommand` and `JevPaidUseCommand`, with their
   parsers.
-- The draft family `jev_feature` (`integrations/contract/jev-draft.ts`) in
-  `data/operator-configuration-draft.ts`.
 - The Worker secret `TYPESAFE_API_KEY` is in `env.production.secrets.required` of
   `workers/platform/wrangler.jsonc` and in `foundation/kernel/env.ts`.
 - The new databases loaded the baseline with the `funding` column, so the old
@@ -273,15 +273,12 @@ The control routes (`workers/platform/src/control/routes/`):
 | Route                                                             | Role   | Purpose                                                      |
 | ----------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
 | `GET /v1/control/organisations/:id/jev-features`                  | Viewer | The view                                                     |
-| `POST /v1/control/organisations/:id/jev-features`                 | Admin  | One `JevFeatureCommand`                                      |
-| `POST /v1/control/organisations/:id/jev-features/paid-use`        | Owner  | `{ enabled, spendingLimitMinor }`                            |
 | `GET`, `POST /v1/control/organisations/:id/integrations/typesafe` | Admin  | Read, connect, test or disconnect the Organisation's own key |
 
-A role below the route's role gets 404. On the jev-features routes, a body over 4,096
-bytes, a body that is not JSON and a body that is not an object give 400
-(`jev_feature_invalid`). An `_invalid` code from the Actor, such as a command that the
-parser refuses, gives 422. Another refusal gives 409, and a failure of the Actor gives
-503 (`jev_features_unavailable`).
+A role below the route's role gets 404, and so does a press of an operation by a person
+without its role. A failure of the Actor gives 503 on the read (`jev_features_unavailable`).
+A limit of the paid use above the plan gives 422, and another refusal of an operation gives
+409, with its words in both languages.
 
 ## Rules and limits
 

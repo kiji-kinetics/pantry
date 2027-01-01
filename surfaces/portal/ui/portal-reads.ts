@@ -406,7 +406,7 @@ function requireOrganisationMutationSuccess(raw: unknown): void {
     throw new Error(readApiError(raw, portalLanguage()));
 }
 
-export function readConfigurationVersionFromMutation(raw: unknown): number {
+function readConfigurationVersionFromMutation(raw: unknown): number {
   if (
     !isRecord(raw) ||
     raw.kind !== "success" ||

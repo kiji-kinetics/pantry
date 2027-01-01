@@ -70,6 +70,7 @@ type JevPaidUse = Readonly<{
   limitReached: boolean;
   highestSpendingLimitMinor: number;
   priced: boolean;
+  paymentReady: boolean;
 }>;
 
 export type JevPaidUseCommand = Readonly<{
@@ -187,7 +188,8 @@ function parseJevPaidUse(raw: unknown): JevPaidUse {
     !nonNegativeInteger(raw.spentMinor) ||
     typeof raw.limitReached !== "boolean" ||
     !nonNegativeInteger(raw.highestSpendingLimitMinor) ||
-    typeof raw.priced !== "boolean"
+    typeof raw.priced !== "boolean" ||
+    typeof raw.paymentReady !== "boolean"
   )
     throw new Error("Jev settings are unavailable.");
   return {
@@ -197,6 +199,7 @@ function parseJevPaidUse(raw: unknown): JevPaidUse {
     limitReached: raw.limitReached,
     highestSpendingLimitMinor: raw.highestSpendingLimitMinor,
     priced: raw.priced,
+    paymentReady: raw.paymentReady,
   };
 }
 

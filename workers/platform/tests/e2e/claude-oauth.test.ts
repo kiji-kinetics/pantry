@@ -21,6 +21,7 @@ import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { resolveOrganisationModelRouteAtScope } from "@kiji-kinetics/agent/models/route";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import {
   RecordingBoundary,
   sdkInput,
@@ -115,25 +116,13 @@ async function claudeOAuthJourney({ task }: TestContext): Promise<void> {
   ).toBe(200);
   expect((await request(session, "POST", completion)).status).toBe(409);
   expect(provider.exchanges).toBe(1);
-  const inferenceUrl = connectionUrl().replace("/claude", "");
-  const source = await exports.default.fetch(
-    new Request(inferenceUrl, { headers: headers(session) }),
+  const selected = await operate(
+    { organisationId: ORGANISATION_ID },
+    { session },
+    "ai_model.select",
+    { account: "claude_oauth" },
   );
-  const sourceBody = await source.json<{ configurationVersion: number }>();
-  const selectionHeaders = headers(session);
-  selectionHeaders.set(
-    "x-pantry-configuration-version",
-    String(sourceBody.configurationVersion),
-  );
-  selectionHeaders.set("idempotency-key", "claude-oauth-e2e-select");
-  const selected = await exports.default.fetch(
-    new Request(inferenceUrl, {
-      method: "PUT",
-      headers: selectionHeaders,
-      body: JSON.stringify({ selection: { kind: "claude_oauth" } }),
-    }),
-  );
-  expect(selected.status).toBe(200);
+  expect(selected.status, JSON.stringify(selected.body)).toBe(200);
 
   const scope = await requireOrganisationExecutionScope(env, ORGANISATION_ID);
   const route = await resolveOrganisationModelRouteAtScope({

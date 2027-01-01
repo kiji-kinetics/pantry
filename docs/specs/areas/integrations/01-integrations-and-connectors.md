@@ -98,12 +98,14 @@ any open state -> cancelled | failed | expired
   reconnect. No provider takes a supplied secret since Refactor 19 removed Shopify,
   Airtable and Notion, so Pantry has no command for one: a new credential comes
   through Reconnect.
-- **Disable** sets the account to `disabled` before it answers. Ingress, egress, tools
-  and readiness stop at once. Provider cleanup is a separate job.
-- **Removal** needs a disabled account that is not in use and has no open attempt
-  (`data/account-removal.ts`). A default account is refused
-  (`integration_account_is_default_for_provider`), unless it is a mailbox. Removal
-  writes a `provider_account_tombstone` with a hash of the provider account ID.
+- **Disable** (`integration_account.disable`) sets the account to `disabled` before it
+  answers. Ingress, egress, tools and readiness stop at once. The Slack connection of a
+  stopped account stops with it. Only a new sign-in of a person starts the account again.
+  Provider cleanup is a separate job.
+- **Removal** (`integration_account.remove`) stops the account first, then removes it, in
+  one step. An open attempt refuses it (`provider_attempt_in_progress`,
+  `data/account-removal.ts`). Removal releases the channels of a Slack account and writes a
+  `provider_account_tombstone` with a hash of the provider account ID.
 - `provider_account_cleanup` moves through `pending_provider_cleanup`,
   `running_provider_cleanup`, `retry_scheduled`, `manual_action_required` and
   `completed`. After five attempts or a permanent failure, it is
@@ -123,7 +125,14 @@ viewer, as its page is, and changes nothing.
   added each one, and the effort of the Slack answers. It gives no message.
 - `account_resources_read` gives what the last refresh found in one account, for example
   the channels of Slack or the locations of Square. It gives the first 50 names, with a
-  search by name, and says if more exist. The account ids come from `integration_list`.
+  search by name, and says if more exist. The account ids come from
+  `integration_accounts_read`.
+- `integration_accounts_read` gives each account as the Integrations page shows it: the
+  service, the name, the state, if it is the main account of its service, and the id that
+  an operation on the account needs. It gives no credential.
+- `slack_direct_messages_read` says, only to the person who asks, which shop answers that
+  person's direct messages in each Slack workspace. `goTo` is `here`,
+  `another_organisation`, `not_chosen` or `not_linked`. It does not name the other shop.
 - `vault_items_read` gives the name, the kind and the dates of each item, and the store. It
   leaves out the user name, the password, the sites and the contact details.
 - `vault_events_read` gives what happened to the items, when and by whom. It gives no value.
@@ -155,17 +164,16 @@ viewer, as its page is, and changes nothing.
 Connection routes (`control/routes/integrations.ts`) are under
 `/v1/control/organisations/:id`, except the callback:
 
-| Route                                                                                         | Role          | Purpose                                       |
-| --------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------- |
-| `POST /providers/:provider/start`                                                             | Admin         | Make an attempt; return the authorization URL |
-| `GET /provider-attempts/:a`; `POST …/cancel`                                                  | Viewer; admin | Read or cancel an attempt                     |
-| `GET /v1/control/providers/:provider/callback`                                                | The provider  | Consume the state; continue provisioning      |
-| `GET /accounts`; `GET /accounts/:id/resources`                                                | Viewer        | Accounts; discovered resources                |
-| `POST /accounts/:id/disable`, `/reconnect`, `/rotate`, `/default-for-provider`                | Admin         | Account lifecycle                             |
-| `POST /accounts/:id/revoke-credential`; `GET /credentials`                                    | Admin         | Revoke; the credential inventory              |
-| `GET /accounts/:id/file-resources`, `/google-drive-picker-config`; `POST …/resources/refresh` | Admin         | Files, Drive Picker settings, a new discovery |
-| `DELETE /accounts/:id`                                                                        | Admin         | Remove a disabled, unused account             |
-| `GET /slack-routing`, `POST …/dm-selection`; `PUT …/channels/:ch`, `POST …/disconnect`        | Viewer; admin | Slack routing                                 |
+| Route                                                             | Role          | Purpose                                       |
+| ----------------------------------------------------------------- | ------------- | --------------------------------------------- |
+| `POST /providers/:provider/start`                                 | Admin         | Make an attempt; return the authorization URL |
+| `GET /provider-attempts/:a`; `POST …/cancel`                      | Viewer; admin | Read or cancel an attempt                     |
+| `GET /v1/control/providers/:provider/callback`                    | The provider  | Consume the state; continue provisioning      |
+| `GET /accounts`; `GET /accounts/:id/resources`                    | Viewer        | Accounts; discovered resources                |
+| `POST /accounts/:id/reconnect`, `/rotate`                         | Admin         | A new sign-in for the same account            |
+| `POST /accounts/:id/revoke-credential`; `GET /credentials`        | Admin         | Revoke; the credential inventory              |
+| `GET /accounts/:id/file-resources`, `/google-drive-picker-config` | Admin         | Files, Drive Picker settings                  |
+| `GET /slack-routing`; `POST …/disconnect`                         | Viewer; admin | Slack routing; disconnect a workspace         |
 
 | Capability (`authorization/capability-catalogue.ts`)       | Target          | Policy modes      |
 | ---------------------------------------------------------- | --------------- | ----------------- |
@@ -177,7 +185,29 @@ Connection routes (`control/routes/integrations.ts`) are under
 | `integration_list`                                      | `integration.discovery.read`    | Read   | Connection metadata, never provider content                              |
 | `google_profile_read`                                   | `commerce.entity_plane.context` | Read   | The shop's Google Business Profile beside Pantry's shop facts (Plan 105) |
 
-The connection to the Google Business Profile has two operations (FND-12; Plan 105), in
+Each change of a connected account is an operation (FND-12), in
+`areas/integrations/server/operations/`. The page and the agent use the same one.
+
+| Operation                               | Level | Capability                    | What it does                                                                                   |
+| --------------------------------------- | ----: | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `integration_account.disable`           |     3 | `integration.account.change`  | Stops the account. The card names it and says what stops to work                               |
+| `integration_account.remove`            |     3 | `integration.account.change`  | Stops the account and deletes it from Pantry. The card also says what Pantry deletes           |
+| `integration_account.default_set`       |     2 | `integration.account.change`  | Makes it the main account of its service. The outcome holds the account before                 |
+| `integration_account.resources_refresh` |     2 | `integration.account.change`  | Reads the channels, locations or folders from the provider again. The same list writes nothing |
+| `slack_channel.bind`                    |     3 | `integration.slack.change`    | Gives a channel of the workspace to this shop. Pantry must see the channel in its list         |
+| `slack_dm.choose`                       |     2 | `integration.slack.change`    | The shop that answers the direct messages of the person who asks. It changes no other person   |
+| `slack_effort.set`                      |     2 | `integration.slack.change`    | The effort of the answers in Slack (FND-04)                                                    |
+| `ai_model.select`                       |     3 | `integration.ai_model.select` | The connected AI account that answers for the shop (FND-04)                                    |
+| `jev_feature.set`, `jev_paid_use.set`   |  2, 3 | `jev.features.manage`         | The Jev switches, and the paid use (ORG-02)                                                    |
+
+- A connect, a reconnect, a key and a secret stay with a person on the page. No operation
+  and no tool takes one, and a card tells the person where to connect again.
+- A channel that another shop uses is refused (`slack_channel_default_conflict`): that shop
+  removes Slack first.
+- The journey `integration-operations` proves the steps. An owner stops Slack by its name
+  from a chat, and the next message in Slack gets no answer.
+
+The connection to the Google Business Profile has two operations (Plan 105), in
 `areas/integrations/server/operations/google-profile.ts`. An admin asks for each, and
 the agent needs the capability `integration.google_profile.change`.
 
@@ -197,12 +227,13 @@ the agent needs the capability `integration.google_profile.change`.
 
 ## Rules and limits
 
-| Action                                                                               | Viewer and operator | Admin and owner | Agent                       |
-| ------------------------------------------------------------------------------------ | ------------------- | --------------- | --------------------------- |
-| See accounts, attempts, resources, Slack routing                                     | Yes                 | Yes             | `integration_list` metadata |
-| Select the Organisation for the person's own Slack DMs, with a linked Slack identity | Yes                 | Yes             | No                          |
-| Start, cancel, reconnect, rotate, disable or remove a connection                     | No                  | Yes             | No                          |
-| See the credential inventory and file resources                                      | No                  | Yes             | No                          |
+| Action                                                                               | Viewer and operator | Admin and owner | Agent                 |
+| ------------------------------------------------------------------------------------ | ------------------- | --------------- | --------------------- |
+| See accounts, attempts, resources, Slack routing                                     | Yes                 | Yes             | The reads, no attempt |
+| Select the Organisation for the person's own Slack DMs, with a linked Slack identity | Operator            | Yes             | `slack_dm.choose`     |
+| Disable or remove an account, make it the main one, refresh its list, bind a channel | No                  | Yes             | The operations above  |
+| Start, cancel, reconnect or rotate a connection, or revoke a credential              | No                  | Yes             | No                    |
+| See the credential inventory and file resources                                      | No                  | Yes             | No                    |
 
 | Limit                               | Value                        | Constant                                                                           |
 | ----------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------- |

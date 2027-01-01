@@ -11,7 +11,7 @@ import { operate } from "./operation-support";
 import { fixtureDatabase, organisationDatabase } from "./organisation-database";
 import { PlanJourney } from "./production-plan-support";
 
-export const PUBLIC_ORIGIN = "https://localhost";
+const PUBLIC_ORIGIN = "https://localhost";
 export const SQUARE = "https://connect.squareup.com";
 export const SELLER = "MLSQUARECAFE01";
 export const CAFE = "LSQUARECAFE01";
@@ -477,19 +477,13 @@ export async function refreshResources(
   session: IssuedControlSession,
   account: string,
 ): Promise<void> {
-  const refreshed = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/accounts/${account}/resources/refresh`,
-    {
-      method: "POST",
-      headers: {
-        ...configurationHeaders(session, "square-cafe-resources"),
-        "x-pantry-configuration-version":
-          await configurationVersion(organisationId),
-      },
-      body: JSON.stringify({}),
-    },
+  const refreshed = await operate(
+    { organisationId },
+    { session },
+    "integration_account.resources_refresh",
+    { accountId: account },
   );
-  expect(refreshed.status, await refreshed.clone().text()).toBe(200);
+  expect(refreshed.status, JSON.stringify(refreshed.body)).toBe(200);
 }
 
 export async function pairTerminal(

@@ -332,14 +332,14 @@ accept only the six providers.
 | `GET`    | `/provider-attempts/:attemptId`, `POST` `.../cancel` | read or cancel an attempt                       |
 | `GET`    | `/v1/control/providers/:provider/callback`           | consume the callback; continue provisioning     |
 | `GET`    | `/accounts`                                          | list provider accounts                          |
-| `POST`   | `/accounts/:id/disable`                              | disable an account at once                      |
 | `POST`   | `/accounts/:id/reconnect`, `/rotate`                 | authorize again for the same account            |
 | `POST`   | `/accounts/:id/revoke-credential`                    | revoke the credential                           |
-| `POST`   | `/accounts/:id/default-for-provider`                 | make the account the provider default           |
-| `GET`    | `/accounts/:id/resources`, `/file-resources`         | discover resources (`POST .../refresh`)         |
-| `DELETE` | `/accounts/:id`                                      | remove a disabled, unused account               |
+| `GET`    | `/accounts/:id/resources`, `/file-resources`         | read the discovered resources                   |
 
-Slack channel routing has its own routes under `/slack-routing`.
+Each other change of an account is an operation: disable, remove, make default and
+refresh the resources. [INT-01](../specs/areas/integrations/01-integrations-and-connectors.md)
+lists them. The Slack routing is read under `/slack-routing`, and a channel and the direct
+messages change through `slack_channel.bind` and `slack_dm.choose`.
 
 ### Attempt, OAuth state and browser completion
 
@@ -445,7 +445,7 @@ again, checks ownership and access, and records the provider revision.
 
 At most one account for each provider and environment has
 `is_default_for_provider = 1`. The field names Pantry's default, not a provider
-concept. A change through `default-for-provider` is a serialized mutation. It
+concept. A change through `integration_account.default_set` is a serialized mutation. It
 writes `provider_default_account_history` with the new `configuration_version`
 and invalidates [readiness](./onboarding.md#readiness). The previous default
 stays connected.
@@ -460,8 +460,8 @@ stays connected.
 - **Disable** sets the account to `disabled` before it returns. Ingress,
   egress, tools and activation dependencies stop at once. Provider cleanup is
   asynchronous and visible.
-- **Removal** needs a disabled account that is not the default, is not in use
-  and has no open attempt
+- **Removal** stops the account, then removes it, in one operation. An open
+  attempt refuses it
   ([`account-removal.ts`](../../areas/organisation/server/data/account-removal.ts)).
   It writes a `provider_account_tombstone` with a hash of the provider account
   ID.

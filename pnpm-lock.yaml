@@ -1347,9 +1347,6 @@ importers:
 
   areas/integrations/contract:
     dependencies:
-      '@kiji-kinetics/actor-runtime':
-        specifier: workspace:*
-        version: link:../../../foundation/actor-runtime
       '@kiji-kinetics/agent':
         specifier: workspace:*
         version: link:../../../foundation/agent
@@ -1735,9 +1732,6 @@ importers:
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../../commerce/contract
-      '@kiji-kinetics/area-integrations-contract':
-        specifier: workspace:*
-        version: link:../../integrations/contract
       '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../kitchen/contract
@@ -3205,9 +3199,6 @@ importers:
       '@kiji-kinetics/area-inbox-contract':
         specifier: workspace:*
         version: link:../../areas/inbox/contract
-      '@kiji-kinetics/area-integrations-contract':
-        specifier: workspace:*
-        version: link:../../areas/integrations/contract
       '@kiji-kinetics/area-kitchen-contract':
         specifier: workspace:*
         version: link:../../areas/kitchen/contract

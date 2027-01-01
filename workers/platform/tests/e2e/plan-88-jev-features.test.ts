@@ -12,6 +12,7 @@ import { WriteMeter } from "./write-meter";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import {
   change,
+  changeFeature,
   features,
   installFakes,
   PANTRY_KEY,
@@ -289,15 +290,10 @@ async function noKeyJourney(): Promise<void> {
   expect((await features(organisationId, operator.session)).funding).toBe(
     "pantry_platform",
   );
-  const refused = await controlFetch(
-    organisationId,
-    operator.session,
-    "jev-features",
-    {
-      feature: "related_cases",
-      enabled: true,
-    },
-  );
+  const refused = await changeFeature({ organisationId }, operator, {
+    feature: "related_cases",
+    enabled: true,
+  });
   expect(refused.status).toBe(404);
   expect((await features(organisationId, owner.session)).relatedCases).toEqual({
     enabled: false,
@@ -365,7 +361,7 @@ async function noKeyJourney(): Promise<void> {
   expect(screenOn.screenRelevance.enabled).toBe(true);
   expect(
     (
-      await controlFetch(organisationId, operator.session, "jev-features", {
+      await changeFeature({ organisationId }, operator, {
         feature: "screen_relevance",
         enabled: false,
       })

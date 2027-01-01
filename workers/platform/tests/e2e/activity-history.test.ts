@@ -16,7 +16,7 @@ import { organisationDatabase } from "./organisation-database";
 import { openReadShop, ReadAgent } from "./read-journey-support";
 
 const TOOL = "activity_read";
-const SLACK_EFFORT = "organisation.inference.slack_reasoning_effort";
+const SLACK_EFFORT = "slack_effort.set";
 const HOUR = 60 * MINUTE;
 const WHOLE_SHOP = { ...NO_FILTER, scope: "organisation" };
 
@@ -85,10 +85,10 @@ it(
     });
     expect(discount.status, JSON.stringify(discount.body)).toBe(200);
     for (let sent = 0; sent < 2; sent += 1) {
-      const slack = await send(
-        `${base}/inference/slack-reasoning-effort`,
-        admin.session,
-        "PUT",
+      const slack = await operate(
+        fixture,
+        admin,
+        SLACK_EFFORT,
         { effort: "low" },
         "history-slack",
       );
