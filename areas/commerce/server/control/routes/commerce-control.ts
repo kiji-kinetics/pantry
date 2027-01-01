@@ -36,7 +36,6 @@ import {
   handleCommerceCapabilities,
   handleCommerceSystem,
   handleCommerceSystemSync,
-  handlePantryCommerceDemo,
 } from "./commerce/system";
 
 export type CommerceControlRoute =
@@ -48,7 +47,6 @@ export type CommerceControlRoute =
       action: "activate" | "inactivate" | null;
     }>
   | Readonly<{ kind: "commerceSystemSync"; organisationIdRaw: string }>
-  | Readonly<{ kind: "builtInCommerceDemo"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceCueRefresh"; organisationIdRaw: string }>
   | Readonly<{ kind: "commercePublishedResources"; organisationIdRaw: string }>
   | Readonly<{ kind: "commerceExportPreset"; organisationIdRaw: string }>
@@ -144,12 +142,6 @@ export function matchCommerceControlRoute(
       action: null,
     };
   }
-  const demo = organisationPath(
-    pathname,
-    "commerce-system/builtin-commerce/demo",
-  );
-  if (demo !== null)
-    return { kind: "builtInCommerceDemo", organisationIdRaw: demo };
   const sync = organisationPath(pathname, "commerce-system/sync");
   if (sync !== null)
     return { kind: "commerceSystemSync", organisationIdRaw: sync };
@@ -341,8 +333,6 @@ export function handleCommerceControlRoute(
       );
     case "commerceSystemSync":
       return handleCommerceSystemSync(request, env, route.organisationIdRaw);
-    case "builtInCommerceDemo":
-      return handlePantryCommerceDemo(request, env, route.organisationIdRaw);
     case "commerceCueRefresh":
       return handleCommerceCueRefresh(request, env, route.organisationIdRaw);
     case "commercePublishedResources":

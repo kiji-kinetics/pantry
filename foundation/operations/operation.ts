@@ -93,7 +93,7 @@ type OperationUndo<Input, Outcome> =
 
 type OperationRepeat = "key" | "value";
 
-type HumanOnlyReason = "approval" | "secret" | "sign_in";
+type HumanOnlyReason = "approval" | "secret" | "sign_in" | "before_live";
 
 export type OperationRefusalDetail = Readonly<
   Record<string, string | number | null | readonly string[]>

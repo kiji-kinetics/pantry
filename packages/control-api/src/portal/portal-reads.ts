@@ -259,7 +259,7 @@ export function parseCommerceSystemResponse(
   return parseCommerceSystemView(raw.commerceSystem, raw.sync);
 }
 
-export function parseCommerceSystemIdentity(
+function parseCommerceSystemIdentity(
   raw: Record<string, unknown>,
 ): CommerceSystemIdentityView {
   if (

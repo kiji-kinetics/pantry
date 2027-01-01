@@ -235,6 +235,7 @@
         "purged-organisation-commerce",
         "checkout-payment-routes",
         "checkout-profile-operations",
+        "commerce-setup",
         "home-payment-failures",
         "komoju-*",
         "pi-checkout-design",

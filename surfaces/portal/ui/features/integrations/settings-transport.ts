@@ -43,7 +43,6 @@ import {
   fetchSlackDestinations,
   fetchSlackRouting,
   fetchSupportDiagnostics,
-  provisionPantryCommerceDemo,
   publishExportCoordination,
   queueCommerceSystemSync,
   readConfigurationVersionFromMutation,
@@ -265,7 +264,12 @@ export async function executeIntegrationsRoute(
       await queueCommerceSystemSync(organisationId);
       return { kind: "completed" };
     case "provision_commerce":
-      await provisionPantryCommerceDemo(organisationId);
+      await requestOperation(
+        organisationId,
+        "builtin_commerce.set_up",
+        {},
+        crypto.randomUUID(),
+      );
       return { kind: "completed" };
     case "publish_export_coordination":
       await publishExportCoordination(organisationId, configurationVersion);

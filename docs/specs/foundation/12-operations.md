@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 166 changes are operations. Each other change of Pantry still has its own
+definition. 167 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 166 changes
+### The 167 changes
 
 | Id                                    | Capability                                | Lowest role                |       Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----------: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -329,6 +329,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `checkout_profile.publish`            | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Checkout, the checkout builder (COM-04)            |
 | `checkout_profile.activate`           | None: `humanOnly`                         | Admin                      |           3 | Itself, with the profile before       | `value` | Checkout, the checkout builder (COM-04)            |
 | `checkout_profile.retire`             | `commerce.checkout_profile.change`        | Admin                      |           3 | Final                                 | `value` | Checkout: Retire (COM-04)                          |
+| `builtin_commerce.set_up`             | None: `humanOnly`                         | Admin                      |           2 | Final                                 | `value` | Integrations: Set up Kiji Checkout (COM-01)        |
 | `kitchen_floor_layout.save`           | `kitchen.scenario.edit`                   | Operator                   |           2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
 | `kitchen_floor_layout.delete`         | `kitchen.scenario.edit`                   | Operator                   |           2 | Final                                 | `value` | Simulator: floor layouts (KIT-01)                  |
 | `kitchen_scenario.save`               | `kitchen.scenario.edit`                   | Admin                      |           2 | Final                                 | `value` | Simulator: scenario form (KIT-01)                  |
@@ -570,7 +571,7 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 | `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                                                                                                                                                              |
 | `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                                                                                                                                                      |
 | `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                                                                                                                                                             |
-| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                                                                                       |
+| `humanOnly`            | `approval`, `secret`, `sign_in` or `before_live` (the shop has no agent before it goes live): the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                            |
 | `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                                                                                            |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
@@ -1023,7 +1024,7 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 219 in
+authorize a change. The baseline is 217 in
 119 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 

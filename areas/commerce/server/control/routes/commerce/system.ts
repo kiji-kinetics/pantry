@@ -1,13 +1,7 @@
 import { sendTraced } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import { installPantryCommerceApp } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type {
-  CommerceClientError,
-  CommerceDemoProfile,
-  CommerceMerchantSnapshotV1,
-} from "@kiji-kinetics/commerce-client";
 import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import { readCommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
 import {
@@ -26,37 +20,16 @@ import {
   type CommerceCapability,
   type CommerceCapabilityActivation,
 } from "../../../data/commerce-capability-activation";
-import { type OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
-  bindCommerceMerchant,
-  parseCommerceBindingId,
-  resolveOrganisationCommerceMerchantBinding,
-} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
-import {
-  parseExpectedCommerceSystemRevision,
   resolveOrganisationCommerceSystem,
   resolveOrganisationCommerceSystemAuthority,
-  selectOrganisationCommerceSystem,
   type CommerceSystem,
-  type CommerceSystemSelection,
 } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { commerceProvider } from "../../../commerce-providers";
-import {
-  newRequestId,
-  parseIntegrationAccountId,
-  type OrganisationId,
-  organisationIdUniquePart,
-} from "@kiji-kinetics/kernel/ids";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { type UserId } from "@kiji-kinetics/control-api/ids";
-import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import {
-  admitUserMutation,
-  controlMutationScope,
-  parseMutationBoundary,
-  replayControlMutation,
-  resolveMutationUser,
-} from "@kiji-kinetics/control/worker/admission/control-mutation";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationJsonPost,
   authorizeOrganisationRequest,
@@ -68,99 +41,43 @@ import {
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
-import {
-  ensureCreatedOrganisationActor,
-  readOrganisationEnvironment,
-} from "@kiji-kinetics/agent/control/organisation-runtime";
-import { assertNever, decodeBase64Url } from "@kiji-kinetics/std";
+import { assertNever } from "@kiji-kinetics/std";
 
 export async function handleCommerceSystem(
   request: Request,
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  if (request.method === "GET") {
-    const authorized = await authorizeOrganisationRequest(
-      request,
-      env,
-      organisationIdRaw,
-      "viewer",
-      false,
-    );
-    if (!authorized.ok) return authorized.response;
-    const resolved = await resolveOrganisationCommerceSystem({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-    });
-    if (!resolved.ok) {
-      return resolved.error.code === "commerce_system_not_found"
-        ? controlJson({ ok: true, commerceSystem: null, sync: null })
-        : controlError(resolved.error.code, 422);
-    }
-    const sync = await readCommerceSystemSyncStatus({
-      env,
-      organisationId: authorized.organisationId,
-      now: Date.now(),
-    });
-    return sync.ok
-      ? controlJson({
-          ok: true,
-          commerceSystem: commerceSystemWire(resolved.value),
-          sync: commerceSystemSyncWire(sync.value),
-        })
-      : controlError(sync.error.code, 503);
-  }
-  if (request.method !== "PUT") return controlError("method_not_allowed", 405);
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     organisationIdRaw,
-    "admin",
-    true,
+    "viewer",
+    false,
   );
   if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("commerce_system_invalid", 422);
-  const selection = parseCommerceSystemSelectionBody(body.value);
-  if (!selection.ok) return controlError(selection.error.code, 422);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "after_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce-system`,
-    operation: "commerce_system.select",
-  });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const now = Date.now();
-  const selected = await selectOrganisationCommerceSystem({
+  const resolved = await resolveOrganisationCommerceSystem({
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
-    selectedByUserId: authorized.authenticated.session.userId,
-    selection: selection.value,
-    now,
   });
-  if (!selected.ok) return commerceSystemErrorResponse(selected.error.code);
-  const responseBody = {
-    ok: true,
-    outcome: selected.value.kind,
-    commerceSystem: commerceSystemWire(selected.value.commerceSystem),
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
+  if (!resolved.ok) {
+    return resolved.error.code === "commerce_system_not_found"
+      ? controlJson({ ok: true, commerceSystem: null, sync: null })
+      : controlError(resolved.error.code, 422);
+  }
+  const sync = await readCommerceSystemSyncStatus({
+    env,
+    organisationId: authorized.organisationId,
+    now: Date.now(),
   });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
+  return sync.ok
+    ? controlJson({
+        ok: true,
+        commerceSystem: commerceSystemWire(resolved.value),
+        sync: commerceSystemSyncWire(sync.value),
+      })
+    : controlError(sync.error.code, 503);
 }
 
 type ConfigureCommerceCapabilityRequest = Readonly<{
@@ -564,36 +481,6 @@ export async function handleCommerceSystemSync(
   return controlJson(responseBody);
 }
 
-function parseCommerceSystemSelectionBody(
-  body: JsonRecord,
-): Result<
-  CommerceSystemSelection,
-  { readonly code: "commerce_system_invalid" }
-> {
-  const expectedRevision = parseExpectedCommerceSystemRevision(
-    body.expected_revision,
-  );
-  if (!expectedRevision.ok)
-    return { ok: false, error: { code: "commerce_system_invalid" } };
-  switch (body.kind) {
-    case "select_builtin_commerce": {
-      const bindingId = parseCommerceBindingId(body.commerce_binding_id);
-      return bindingId.ok
-        ? {
-            ok: true,
-            value: {
-              kind: "select_builtin_commerce",
-              expectedRevision: expectedRevision.value,
-              commerceBindingId: bindingId.value,
-            },
-          }
-        : { ok: false, error: { code: "commerce_system_invalid" } };
-    }
-    default:
-      return { ok: false, error: { code: "commerce_system_invalid" } };
-  }
-}
-
 function commerceSystemWire(system: CommerceSystem): unknown {
   return commerceProvider(system.kind).wire(system);
 }
@@ -611,245 +498,6 @@ function commerceSystemErrorResponse(code: string): Response {
     default:
       return controlError("commerce_system_invalid", 422);
   }
-}
-
-export async function handlePantryCommerceDemo(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const started = await authorizeOrganisationJsonPost(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-    "builtin_commerce_setup_invalid",
-  );
-  if (!started.ok) return started.response;
-  const { authorized, body } = started;
-  const demo = parsePantryCommerceDemoRequest(body);
-  if (demo === null) return controlError("builtin_commerce_setup_invalid", 422);
-  const boundary = await parseMutationBoundary(
-    request,
-    body,
-    "unversioned",
-  );
-  if (boundary instanceof Response) return boundary;
-  await ensureCreatedOrganisationActor({
-    env,
-    organisationId: authorized.organisationId,
-    now: Date.now(),
-  });
-  const scope = controlMutationScope(
-    authorized,
-    `/v1/control/organisations/${authorized.organisationId}/commerce-system/builtin-commerce/demo`,
-    "builtin_commerce.demo.provision",
-  );
-  const replayed = await replayControlMutation({
-    db: authorized.executionScope.database,
-    scope,
-    boundary,
-  });
-  if (replayed !== null) return replayed;
-  const identity = await resolveMutationUser(
-    env,
-    authorized.authenticated.session.userId,
-  );
-  if (identity instanceof Response) return identity;
-  const environment = await readOrganisationEnvironment(
-    authorized.executionScope.database,
-    authorized.organisationId,
-  );
-  if (environment === null) return controlError("organisation_not_found", 404);
-  const commerceEngine = createCommerceClient(env, undefined, {
-    kind: "operator",
-  });
-  if (commerceEngine === null)
-    return controlError("commerce_unavailable", 503);
-  const now = Date.now();
-  const suffix = organisationIdUniquePart(authorized.organisationId).replaceAll(
-    "-",
-    "_",
-  );
-  const merchantId = `merchant_pantry_${suffix}`;
-  const snapshot = await commerceEngine.provisionDemo({
-    schemaVersion: "commerce.provision-demo.v2",
-    externalReference: authorized.organisationId,
-    merchantId,
-    profile: demo.profile,
-    createdAt: new Date(now).toISOString(),
-  });
-  if (!snapshot.ok) return commerceDemoProvisionErrorResponse(snapshot.error);
-  if (
-    !(await installPantryCommerceApp(
-      commerceEngine,
-      String(authorized.organisationId),
-      merchantId,
-    ))
-  )
-    return controlError("commerce_unavailable", 503);
-  const existingBinding = await resolveOrganisationCommerceMerchantBinding({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    environment,
-  });
-  const binding = existingBinding.ok
-    ? existingBinding
-    : await bindDemoCommerceMerchant({
-        db: authorized.executionScope.database,
-        organisationId: authorized.organisationId,
-        environment,
-        merchantId,
-        suffix,
-        snapshot: snapshot.value,
-        now,
-      });
-  if (!binding.ok || binding.value.merchantId !== merchantId) {
-    return controlError("commerce_binding_conflict", 409);
-  }
-  const current = await resolveOrganisationCommerceSystem({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
-  const selected = await selectOrganisationCommerceSystem({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    selectedByUserId: authorized.authenticated.session.userId,
-    selection: {
-      kind: "select_builtin_commerce",
-      expectedRevision: current.ok ? current.value.revision : 0,
-      commerceBindingId: binding.value.bindingId,
-    },
-    now,
-  });
-  if (!selected.ok) return commerceSystemErrorResponse(selected.error.code);
-  try {
-    await sendTraced(
-      env,
-      env.EVENT_Q,
-      createCommerceOutboxReconcileQueueMessage({
-        requestId: newRequestId(),
-        receivedAt: now,
-        organisationId: authorized.organisationId,
-        integrationAccountId: binding.value.integrationAccountId,
-      }),
-      { contentType: "json" },
-    );
-  } catch {
-    return controlError("commerce_reconciliation_unavailable", 503);
-  }
-  const responseBody = {
-    ok: true,
-    profile: demo.profile,
-    commerceSystem: commerceSystemWire(selected.value.commerceSystem),
-    products: snapshot.value.resources.products.length,
-    orders: snapshot.value.resources.orders.length,
-    sync: "queued",
-  };
-  const recordedMutationReceipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!recordedMutationReceipt.ok)
-    return controlError(recordedMutationReceipt.error.code, 409);
-  return controlJson(responseBody);
-}
-
-type PantryCommerceDemoRequest = Readonly<{
-  profile: CommerceDemoProfile;
-}>;
-
-function parsePantryCommerceDemoRequest(
-  value: Readonly<Record<string, unknown>>,
-): PantryCommerceDemoRequest | null {
-  if (Object.keys(value).length !== 1) return null;
-  switch (value.profile) {
-    case "cafe_patisserie":
-    case "pantry_ecommerce":
-      return { profile: value.profile };
-    default:
-      return null;
-  }
-}
-
-function commerceDemoProvisionErrorResponse(
-  error: CommerceClientError,
-): Response {
-  switch (error.kind) {
-    case "http":
-      return error.status === 409
-        ? controlError("commerce_demo_profile_conflict", 409)
-        : controlError("commerce_demo_provision_failed", 503);
-    case "network":
-    case "invalid_response":
-      return controlError("commerce_demo_provision_failed", 503);
-    case "rejected":
-      return controlError("commerce_demo_profile_conflict", 409);
-    default:
-      return assertNever(error);
-  }
-}
-
-async function bindDemoCommerceMerchant(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    environment: OrganisationEnvironment;
-    merchantId: string;
-    suffix: string;
-    snapshot: CommerceMerchantSnapshotV1;
-    now: number;
-  }>,
-): Promise<Awaited<ReturnType<typeof bindCommerceMerchant>>> {
-  const signingKeyId = normalizedCommerceIdentity(
-    input.snapshot.deliverySigner.keyId,
-    "key_",
-  );
-  const signingPublicKey = decodeBase64Url(
-    input.snapshot.deliverySigner.publicKeyB64,
-  );
-  const integrationAccountId = parseIntegrationAccountId(
-    `integration_commerce_pantry_${input.suffix}`,
-  );
-  if (
-    signingKeyId === null ||
-    signingPublicKey === null ||
-    signingPublicKey.byteLength !== 32 ||
-    !integrationAccountId.ok
-  ) {
-    return {
-      ok: false,
-      error: { code: "commerce_binding_invalid", field: "demo" },
-    };
-  }
-  return bindCommerceMerchant({
-    db: input.db,
-    bindingId: `commerce_binding_pantry_${input.suffix}`,
-    organisationId: input.organisationId,
-    integrationAccountId: integrationAccountId.value,
-    merchantId: input.merchantId,
-    environment: input.environment,
-    deliverySigningKeyId: signingKeyId,
-    deliverySigningPublicKey: signingPublicKey,
-    now: input.now,
-  });
-}
-
-function normalizedCommerceIdentity(
-  value: unknown,
-  prefix: string,
-): string | null {
-  return typeof value === "string" &&
-    value.startsWith(prefix) &&
-    /^[a-z0-9_-]{8,160}$/u.test(value)
-    ? value
-    : null;
 }
 
 function requireCapabilityActivationRouteId(raw: string | null): string {

@@ -41,7 +41,7 @@ import { parseMemberships, parseOrganisationInvitation, parseOrganisationMember,
 import { readApiError } from "@kiji-kinetics/control-api/portal/api-error";
 import type { CommerceSystemView, Membership, OperatorOrganisationCase, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalOrganisation, PortalState, Provider, SessionSnapshot } from "./portal-types";
-import { parseCommerceSystemIdentity, parseCommerceSystemResponse, parseOperatorOrganisationCase, parseOrganisationSnapshot, parseProviderResourcePage, parseSlackRoutingConnection, parseSupportDiagnostics, parseSupportRole } from "@kiji-kinetics/control-api/portal/portal-reads";
+import { parseCommerceSystemResponse, parseOperatorOrganisationCase, parseOrganisationSnapshot, parseProviderResourcePage, parseSlackRoutingConnection, parseSupportDiagnostics, parseSupportRole } from "@kiji-kinetics/control-api/portal/portal-reads";
 
 type ProviderStartResult = {
   readonly authorizationUrl: string;
@@ -506,20 +506,6 @@ export async function fetchCommerceSystem(
   );
 }
 
-export async function provisionPantryCommerceDemo(
-  organisationId: string,
-): Promise<void> {
-  const raw = await controlMutation(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce-system/builtin-commerce/demo`,
-    "POST",
-    createPantryCommerceDemoRequest(),
-  );
-  if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.commerceSystem)) {
-    throw new Error(readApiError(raw, portalLanguage()));
-  }
-  parseCommerceSystemIdentity(raw.commerceSystem);
-}
-
 export async function publishExportCoordination(
   organisationId: string,
   configurationVersion: number,
@@ -533,14 +519,6 @@ export async function publishExportCoordination(
   if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.publication)) {
     throw new Error(readApiError(raw, portalLanguage()));
   }
-}
-
-type PantryCommerceDemoRequest = Readonly<{
-  readonly profile: "cafe_patisserie";
-}>;
-
-function createPantryCommerceDemoRequest(): PantryCommerceDemoRequest {
-  return { profile: "cafe_patisserie" };
 }
 
 export async function queueCommerceSystemSync(organisationId: string): Promise<void> {

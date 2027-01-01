@@ -78,14 +78,6 @@ export function parseCommerceSystemRevision(
     : invalid("revision");
 }
 
-export function parseExpectedCommerceSystemRevision(
-  value: unknown,
-): Result<number, CommerceSystemError> {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? { ok: true, value }
-    : invalid("expectedRevision");
-}
-
 export async function resolveOrganisationCommerceSystem(
   input: Readonly<{
     db: OrganisationQuerySource;

@@ -135,6 +135,7 @@ import {
   productDescriptionDraftEdit,
   productDescriptionDraftEditUndo,
 } from "@kiji-kinetics/area-commerce/server/operations/description-draft";
+import { builtinCommerceSetUp } from "@kiji-kinetics/area-commerce/server/operations/commerce-setup";
 import {
   deliveryScheduleSet,
   shopLocationSet,
@@ -423,6 +424,7 @@ export const AGENT_OPERATIONS = [
 
 export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   ...AGENT_OPERATIONS,
+  builtinCommerceSetUp,
   savePanel,
   pairPanel,
   renamePanel,

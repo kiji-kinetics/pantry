@@ -17,23 +17,19 @@ receipts. Two storefront configurations prove the model through the public API.
   `commerce`. The regional D1 tables allow no other kind.
 - The Integrations page of the Portal shows the system: "Products, stock and orders"
   for Kiji Checkout. With no system, an admin can set up Kiji Checkout.
-- An admin selects the system. The request gives the revision that the admin read. If
-  the current revision is different, Pantry refuses the request.
-- A selection is possible while the onboarding of the Organisation is `draft` or
-  `configuring`. After that, Pantry refuses a different system with
-  `commerce_system_switch_requires_migration`. No mode writes products, stock, orders,
-  payments or fulfillment to two systems.
+- The selection is possible while the onboarding of the Organisation is `draft` or
+  `configuring`, and an Organisation goes live only with a system. So a live shop never
+  changes its system, and no shop writes products, stock, orders, payments or
+  fulfillment to two systems.
 - For Kiji Checkout, a merchant binding connects the Organisation to one merchant of
   the engine. An Organisation has at most one binding for each environment
   (`development`, `production`).
-- An admin can make a demonstration shop. Pantry asks the engine for the merchant
-  `merchant_pantry_<organisation part>` with the profile `cafe_patisserie` or
-  `pantry_ecommerce`. Pantry then binds the merchant, selects Kiji Checkout and queues
-  a read. The Portal sends `cafe_patisserie` only.
-- The Portal has no request that selects Kiji Checkout with an existing binding
-  (`select_builtin_commerce`). Its choice of Kiji Checkout calls the demonstration
-  route. That route selects with the same rule, so a new selection is possible only
-  while the onboarding is `draft` or `configuring`.
+- **Set up Kiji Checkout** is the operation `builtin_commerce.set_up` (FND-12, for
+  people only, because no agent works before the shop is live). Pantry asks the engine
+  for the merchant `merchant_pantry_<organisation part>` with the example goods of the
+  profile `cafe_patisserie`. It then binds the merchant, selects Kiji Checkout and queues
+  a read. A second press changes nothing. A set-up that stopped in the middle continues
+  with the next press.
 - The card shows a sync state. It comes from the engine: the cursor of Pantry's feed
   consumer `pantry` and the first event after it (`readCommerceSystemSyncStatus`).
   `syncing` ("Syncing") means that Pantry has read no event of the shop yet and an event
@@ -314,15 +310,13 @@ packing slip and the orders, which need an operator.
 The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) are under
 `/v1/control/organisations/:id`:
 
-| Route                                                                    | Role   | Purpose                                                                                           |
-| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
-| `GET /commerce-system`                                                   | Viewer | The selected system and its sync state                                                            |
-| `PUT /commerce-system`                                                   | Admin  | Select Kiji Checkout (`select_builtin_commerce`, `commerce_binding_id`), with `expected_revision` |
-| `POST /commerce-system/sync`                                             | Admin  | Queue a read of the engine feed                                                                   |
-| `POST /commerce-system/builtin-commerce/demo`                            | Admin  | Make and select the demonstration shop                                                            |
-| `GET /commerce-capabilities`, `GET /commerce-capabilities/:activationId` | Viewer | Read the activations                                                                              |
-| `POST /commerce-capabilities`                                            | Admin  | Configure an activation                                                                           |
-| `POST /commerce-capabilities/:activationId/activate`, `/inactivate`      | Admin  | Change the state, with `expectedRevision`                                                         |
+| Route                                                                    | Role   | Purpose                                   |
+| ------------------------------------------------------------------------ | ------ | ----------------------------------------- |
+| `GET /commerce-system`                                                   | Viewer | The selected system and its sync state    |
+| `POST /commerce-system/sync`                                             | Admin  | Queue a read of the engine feed           |
+| `GET /commerce-capabilities`, `GET /commerce-capabilities/:activationId` | Viewer | Read the activations                      |
+| `POST /commerce-capabilities`                                            | Admin  | Configure an activation                   |
+| `POST /commerce-capabilities/:activationId/activate`, `/inactivate`      | Admin  | Change the state, with `expectedRevision` |
 
 - Each `PUT` and `POST` is a control mutation with an `Idempotency-Key`. The same key
   with the same body gives the first answer again. The same key with another body gives
@@ -456,7 +450,7 @@ Neighbours:
   commands), `lapsed-hold-journey.test.ts` and `expired-lot-journey.test.ts`. In
   `apps/storefront/tests/`: `storefront-cart-recovery.test.tsx`.
 - Other tests in `workers/platform/tests/`: `organisation-commerce-system.test.ts`,
-  `commerce-capability-activation.test.ts` and `pantry-commerce-demo-route.test.ts`.
+  `commerce-capability-activation.test.ts` and `e2e/commerce-setup.test.ts`.
   No file in `workers/platform/tests/e2e/` calls the selection route or the capability
   routes. The E2E fixtures write the selection row directly.
 - Scripts: `scripts/patisserie/run-storefront-journey.py`, and in `services/commerce/scripts/`
