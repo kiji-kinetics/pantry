@@ -442,7 +442,7 @@ of the provider, and no script of a provider runs on the page.
   One location has at most one active assignment. A new assignment retires the old one
   in the same batch. A Square payment attempt keeps its own binding, so it stays
   recoverable after a retirement. The record of a `gmo_stera` capture or decline on the
-  sale reads the active assignment, so an operator cannot retire a `lan_gateway_device`
+  sale reads the active assignment, so no one can retire a `lan_gateway_device`
   counter while its last collection is unresolved: the terminal still collects, its
   result is unknown, or the sale does not record the result yet. An admin cannot
   replace it with a Square target either (the Sandbox, pairing and Point of Sale app
@@ -479,8 +479,8 @@ of the provider, and no script of a provider runs on the page.
   with a Square terminal is Ready only when its Square account is connected and Commerce
   has linked its location. A terminal on the shop gateway needs no Square account: only a
   retired assignment stops it. One function gives this answer (`counterCardBlock`) to
-  this page, to the Register and to the reads of the agent, so the three agree. "Stop taking
-  payments" asks in place. One counter sale (`?counterSale=`) is under the list. The
+  this page, to the Register and to the reads of the agent, so the three agree. An admin or owner confirms "Stop taking
+  payments" in place. Operators can request a stop in chat. One counter sale (`?counterSale=`) is under the list. The
   page does not show the Square location, the assignment revision or the webhook state.
 - An admin adds a counter, or replaces what a counter uses, in the **Add a counter**
   drawer. Its one choice is the target: a Square Terminal or the Square app on an iPad
@@ -633,8 +633,8 @@ of the provider, and no script of a provider runs on the page.
 person who asks and the agent get them through one gate.
 
 `checkout_profiles_read` reads the checkout profiles, and four of the operations above
-prepare a draft or retire a profile. No agent tool publishes or activates a profile. No agent tool reads a key of a payment account or changes a payment account
-or a terminal assignment. No agent tool starts a collection.
+prepare a draft or retire a profile. No agent tool publishes or activates a profile. No agent tool reads a key of a payment account or changes a payment account.
+An agent can request a terminal change. No agent tool starts a collection.
 
 ## Contracts
 
@@ -692,9 +692,10 @@ and `terminal-retirement.ts`, and the definitions in
 | `counter_terminal.sandbox_set`       | Admin    | A test device of the Square sandbox takes the cards of a counter (development only)     |
 | `counter_terminal.square_app_assign` | Admin    | The Square Point of Sale app on a tablet takes the cards of a counter (production only) |
 | `counter_terminal.pair`              | Admin    | The Square Terminal that a person paired takes the cards of a counter. For people only  |
-| `counter_terminal.retire`            | Operator | The counter takes no card, after its last LAN collection is resolved                    |
+| `counter_terminal.retire`            | Operator | An admin or owner must approve. The last LAN collection must be resolved.               |
 
-- Each one is level 2: the person who asked decides. The card names the counter, what
+- Assignments use level 2. The person who asked confirms. A stop uses level 3.
+  An admin or owner decides. The card names the counter, what
   takes its cards before and after, and the Square location. The agent needs the
   capability `commerce.counter_terminal.change`.
 - A counter that has the terminal already keeps its assignment and its revision, and the
@@ -726,9 +727,9 @@ its receipt is in the Organisation's database (`recordCommerceMutationReceipt`).
 | Create or edit a draft of a profile, retire a profile                  | No     | No       | Yes                             | `checkout_profile_create`, `_edit`, `_edit_undo`, `_retire`, if the person is an admin or the owner. A draft change runs at once; a retirement waits for an owner or an admin |
 | Publish or activate a profile                                          | No     | No       | Yes                             | No tool. The proposals `commerce_propose_checkout_design` and `commerce_propose_payment_routes`, approved with a step-up                                                      |
 | Read payment accounts                                                  | No     | No       | Yes                             | No                                                                                                                                                                            |
-| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | No tool                                                                                                                                                                       |
-| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | No                                                                                                                                                                            |
-| Retire a counter's assignment                                          | No     | Yes      | Yes                             | No                                                                                                                                                                            |
+| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | `terminals_read`                                                                                                                                                                       |
+| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | An admin or owner can assign the Sandbox device or app. Pairing requires the page.                                                                                                                                                                            |
+| Retire a counter's assignment                                          | No     | Ask      | Yes                             | An admin or owner approves the stop                                                                                                                                                                            |
 | Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                                                                                                          |
 | Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                                                                                                                  |
 | Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                                                                                                              |

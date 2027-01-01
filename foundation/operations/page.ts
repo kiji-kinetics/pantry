@@ -388,7 +388,7 @@ async function decidableIds(
       !roleReaches(reader.membership.role, operation.authority.role)
     )
       continue;
-    const grant = requiredMemberGrant(operation);
+    const grant = requiredMemberGrant(operation, reader.membership.role);
     if (grant !== null) {
       const held =
         grants.get(grant) ?? (await memberHasCapability(reader, grant));

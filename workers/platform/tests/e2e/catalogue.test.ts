@@ -306,11 +306,35 @@ it(
       entryIn(rowsOf(ownerTurn.answer, "entries"), ROSTER_STEP),
     ).toMatchObject({ byPage: true, byAgent: true });
 
+    const snapshot = "device_snapshot.take";
+    const cameraBefore = await entryOf(operator, snapshot);
+    expect(cameraBefore.status).toBe(404);
+    await grantToRoles(owner, [CAPABILITY_KEYS.deviceCameraRead], ["operator"]);
+    const cameraGranted = await entryOf(operator, snapshot);
+    expect(cameraGranted.body).toMatchObject({
+      view: { id: snapshot, byPage: true, byAgent: false },
+    });
+
     const sizes = [...entries.values()].map((entry) => ({
       id: entry.id,
       bytes: new TextEncoder().encode(JSON.stringify(entry)).byteLength,
     }));
+    const access = [];
+    for (const operation of OPERATION_REGISTRY.list) {
+      const { id, authority, humanOnly } = operation;
+      const operators = byRole.operator?.find(hasId.bind(null, id));
+      access.push({
+        id,
+        role: authority.role,
+        decideRole: authority.decideRole ?? authority.role,
+        capability: authority.capability,
+        humanOnly,
+        operatorPage: operators?.byPage ?? false,
+        operatorChat: operators?.byAgent ?? false,
+      });
+    }
     await writeArtifact("plan-230/catalogue.json", {
+      access,
       roles: {
         ownerBeforeGrants: countsOf(ownerBefore),
         ...Object.fromEntries(
@@ -325,6 +349,7 @@ it(
         operations: AGENT_OPERATIONS.length,
         peopleOnly: PEOPLE_ONLY.map(({ id }) => id),
       },
+      camera: { before: cameraBefore.status, granted: cameraGranted.body },
       operationsByLevel: Object.fromEntries(
         [1, 2, 3, 4].map((level) => [
           level,
@@ -350,6 +375,10 @@ it(
     });
   },
 );
+
+function hasId(id: string, entry: ShortEntry): boolean {
+  return entry.id === id;
+}
 
 async function listed(
   person: Member,

@@ -54,8 +54,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the shared menu's title, sections and items, and the drafts of its screen boards. It can also ask to publish a board or the menu: the person who asked confirms a board, and an owner or an admin decides the menu. A price change is a separate right.":
     "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。画面やメニューの公開も依頼できます。画面の公開は依頼した人が確認し、メニューの公開はオーナーまたは管理者が決定します。価格の変更は別の権限です。",
   "Change the card terminal of a counter": "カウンターの決済端末を変更する",
-  "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. A person confirms each change on a card. It takes no payment and pairs no Square Terminal: a person types the pairing code. Only for a person who may do this on the page.":
-    "人が「カウンターと決済」で行うように、カウンターのカード決済をSquareサンドボックスのテスト端末またはタブレットのSquareアプリにし、カウンターの決済端末を停止します。各変更は人がカードで確認します。決済は行わず、Square Terminalのペアリングも行いません。ペアリングコードは人が入力します。ページで同じ操作ができる人だけが対象です。",
+  "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. An admin or owner confirms each change. Operators can request a stop. This takes no payment and pairs no Square Terminal. A person enters the pairing code.":
+    "人が「カウンターと決済」で行うように、カウンターのカード決済をSquareサンドボックスのテスト端末またはタブレットのSquareアプリにし、カウンターの決済端末を停止します。各変更は管理者またはオーナーが承認します。オペレーターは停止を申請できます。決済は行わず、Square Terminalのペアリングも行いません。ペアリングコードは人が入力します。",
   "Propose a change of the members": "メンバーの変更を提案する",
   "Propose the role of a member, the removal of a member, an invitation to the shop, or the end of an invitation, as an admin does on the Organisation settings. A person confirms each step: a change of a role or of the members needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.":
     "管理者が組織の設定で行うように、メンバーの役割の変更、メンバーの削除、店舗への招待、招待の取り消しを提案します。各操作は人が確認します。役割やメンバーの変更には、パスキーまたはGoogleでの再ログインが必要です。依頼した管理者またはオーナーだけが使えます。",
