@@ -10,7 +10,8 @@ import {
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { expect } from "vitest";
 import { drainCommerceFeed } from "../commerce-support";
-import { operate } from "../operation-support";
+import type { Member } from "../memory-support";
+import { grantOwnerPurchasing, operate } from "../operation-support";
 import { organisationDatabase } from "../organisation-database";
 import { LOCATION, type PlanJourney } from "../production-plan-support";
 import { AMOUNT_MINOR, PAYOUT_ID } from "../supplier-payout-support";
@@ -24,7 +25,7 @@ export const GIFT: OrderDetails = {
   gift: { message: CARD, noshi: { omotegaki: "oseibo", name: "田中" } },
 };
 
-export async function orderFlour(shop: PlanJourney) {
+export async function orderFlour(shop: PlanJourney, owner: Member) {
   const stock = await shop.stock();
   const recipe = stock.foodService.resources.recipeRevisions.find(
     ({ recipeId }) => recipeId === "recipe_sesame_cookie_stocked",
@@ -59,9 +60,10 @@ export async function orderFlour(shop: PlanJourney) {
     },
   });
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
-  const activated = await operate(shop, shop, "purchasing.activate", {});
+  await grantOwnerPurchasing(owner);
+  const activated = await operate(shop, owner, "purchasing.activate", {});
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);
-  const supplier = await operate(shop, shop, "supplier.create", {
+  const supplier = await operate(shop, owner, "supplier.create", {
     invoiceRegistrationNumber: null,
     displayName: "Acceptance mill",
     legalName: "Acceptance mill",
