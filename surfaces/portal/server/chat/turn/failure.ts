@@ -4,11 +4,8 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import {
-  conversationTimeline,
-  normalizeConversationTimeline,
-  type Conversation,
-} from "@kiji-kinetics/conversation/chat/conversation";
+import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
+import { stoppedConversation } from "@kiji-kinetics/conversation/chat/conversation-machine";
 import {
   readConversation,
   saveConversation,
@@ -16,7 +13,6 @@ import {
   type StoredConversation,
 } from "@kiji-kinetics/conversation/chat/store";
 import { assertNever } from "@kiji-kinetics/std";
-import { nextTimelineSequence } from "./timeline";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 const chatText = CHAT_TEXTS.text;
@@ -88,27 +84,18 @@ export function failedConversation(
   requestId: string,
   message: string,
 ): Conversation {
-  const timeline = conversationTimeline(conversation);
-  const failureId = `failure_${requestId}_${nextTimelineSequence(timeline)}`;
-  return normalizeConversationTimeline({
-    ...conversation,
+  return stoppedConversation(conversation, {
+    kind: "run_failed",
+    eventId: null,
+    requestId,
+    text: message,
+    stoppedAt: Date.now(),
     work: {
       kind: "failed",
       requestId,
       error: message,
       recovery: interruptedConversationRecovery(conversation.work, requestId),
     },
-    timeline: [
-      ...timeline,
-      {
-        kind: "run_failed",
-        eventId: failureId,
-        sequence: nextTimelineSequence(timeline),
-        requestId,
-        createdAt: Date.now(),
-        text: message,
-      },
-    ],
   });
 }
 

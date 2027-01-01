@@ -11,7 +11,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readWhatsAppIngressPolicy } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
-import { createGrant, enableCapability } from "./access-route-support";
 import { network } from "./network";
 import { readOnPage } from "./read-journey-support";
 import {
@@ -25,8 +24,10 @@ import {
   CUSTOMER_ID,
   PHONE_NUMBER_ID,
   PROPOSAL_ID,
+  allowWhatsAppRead,
   installFixture,
   limits,
+  readInboxList,
   type Fixture,
 } from "./whatsapp-connector-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
@@ -73,7 +74,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
     ),
   );
 
-  const refused = await readList(fixture.owner);
+  const refused = await readInboxList(fixture.owner);
   expect(JSON.stringify(refused)).not.toContain(CUSTOMER_TEXT);
   expect(refused.whatsapp).toMatchObject({ kind: "read", conversations: [] });
   const caseRead = await control(
@@ -92,9 +93,9 @@ async function inboxWhatsAppJourney(): Promise<void> {
     capabilityId: "whatsapp.support.read",
     grant: { target: { kind: "provider_resource" } },
   });
-  await allow(fixture.owner, permission);
+  await allowWhatsAppRead(fixture.owner, refused);
 
-  const listed = await readList(fixture.owner);
+  const listed = await readInboxList(fixture.owner);
   if (listed.whatsapp.kind !== "read") throw new Error(listed.whatsapp.kind);
   expect(listed.whatsapp.refused).toBeNull();
   expect(listed.whatsapp.conversations).toMatchObject([
@@ -129,7 +130,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(sends).toHaveLength(1);
   expect(sends[0]).toContain(REPLY);
   expect(sends[0]).toContain(CUSTOMER_ID);
-  const afterSend = await readList(fixture.owner);
+  const afterSend = await readInboxList(fixture.owner);
   expect(conversationOf(afterSend)).toMatchObject({
     proposalId: null,
     state: "agent_handled",
@@ -146,7 +147,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(await json(await caseStep(fixture, "return_to_agent"))).toMatchObject({
     outcome: { changed: true },
   });
-  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+  expect(conversationOf(await readInboxList(fixture.owner))).toMatchObject({
     ownership: "agent_active",
   });
   await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(2);
@@ -157,7 +158,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(await json(await caseStep(fixture, "take_over"))).toMatchObject({
     outcome: { changed: true },
   });
-  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+  expect(conversationOf(await readInboxList(fixture.owner))).toMatchObject({
     ownership: "human_owned",
     state: "person_replied",
   });
@@ -229,7 +230,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(JSON.stringify(await late.json())).not.toContain('"kind":"sent"');
   expect(sends).toHaveLength(3);
 
-  const closed = await readList(fixture.owner);
+  const closed = await readInboxList(fixture.owner);
   expect(conversationOf(closed)).toMatchObject({
     preview: null,
     state: "closed",
@@ -284,7 +285,7 @@ it(
 
 async function newMessageJourney({ task }: TestContext): Promise<void> {
   const fixture = await customerWritesAgain();
-  const listed = await readList(fixture.owner);
+  const listed = await readInboxList(fixture.owner);
   expect(conversationOf(listed)).toMatchObject({
     caseId: fixture.caseId,
     preview: SECOND_TEXT,
@@ -328,7 +329,7 @@ async function unansweredJourney({ task }: TestContext): Promise<void> {
   expect(notice).not.toContain("24-hour service window");
   expect(notice).not.toContain(SECOND_TEXT);
 
-  const listed = await readList(fixture.owner);
+  const listed = await readInboxList(fixture.owner);
   expect(conversationOf(listed)).toMatchObject({
     caseId: fixture.caseId,
     preview: SECOND_TEXT,
@@ -400,7 +401,7 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   expect(notices).toHaveLength(1);
   expect(notices[0]).toContain("daily agent token budget");
   expect(notices[0]).not.toContain(THIRD_TEXT);
-  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+  expect(conversationOf(await readInboxList(fixture.owner))).toMatchObject({
     preview: THIRD_TEXT,
     state: "no_reply_yet",
   });
@@ -410,7 +411,7 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   expect(sends).toHaveLength(2);
   expect(sends[1]).toContain("Agent reply 2");
   expect(notices).toHaveLength(1);
-  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+  expect(conversationOf(await readInboxList(fixture.owner))).toMatchObject({
     state: "agent_handled",
   });
 
@@ -558,7 +559,7 @@ async function removedModelJourney({
     PLATFORM_DEFAULT_PI_MODEL,
     PLATFORM_DEFAULT_PI_MODEL,
   ]);
-  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+  expect(conversationOf(await readInboxList(fixture.owner))).toMatchObject({
     state: "agent_handled",
   });
   task.meta.inboxWhatsAppRemovedModel = {
@@ -646,10 +647,9 @@ async function customerWritesAgain(
     inbox: true,
     ...options,
   });
-  const refused = await readList(fixture.owner);
-  await allow(
+  await allowWhatsAppRead(
     fixture.owner,
-    refused.whatsapp.kind === "read" ? refused.whatsapp.refused : null,
+    await readInboxList(fixture.owner),
   );
   const rejected = await control(
     fixture.owner,
@@ -693,19 +693,6 @@ async function closeWindow(
   );
 }
 
-async function allow(
-  session: IssuedControlSession,
-  permission: unknown,
-): Promise<void> {
-  const allowed = record(permission);
-  await enableCapability(
-    ORGANISATION_ID,
-    session,
-    String(allowed.capabilityId),
-  );
-  await createGrant(ORGANISATION_ID, session, record(allowed.grant));
-}
-
 function caseStep(
   fixture: Fixture,
   step: "take_over" | "return_to_agent" | "close",
@@ -720,17 +707,6 @@ function conversationOf(
 ): unknown {
   if (list.whatsapp.kind !== "read") throw new Error(list.whatsapp.kind);
   return list.whatsapp.conversations[0];
-}
-
-async function readList(
-  session: IssuedControlSession,
-): Promise<NonNullable<ReturnType<typeof parseInboxConversations>>> {
-  const response = await control(session, "GET", "inbox-conversations");
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  const parsed = parseInboxConversations(raw);
-  if (parsed === null) throw new Error(JSON.stringify(raw));
-  return parsed;
 }
 
 function control(

@@ -162,7 +162,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/conversation
 
-- Folders: 15
+- Folders: 16
   - `foundation/conversation/`
   - `foundation/conversation/actors/`
   - `foundation/conversation/actors/case/`
@@ -170,6 +170,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/conversation/case-context-discovery/`
   - `foundation/conversation/chat/`
   - `foundation/conversation/chat/turn/`
+  - `foundation/conversation/control/`
   - `foundation/conversation/control/admission/`
   - `foundation/conversation/control/routes/`
   - `foundation/conversation/control/routes/agents/`
@@ -247,7 +248,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/brain
 
-- Folders: 10
+- Folders: 11
+  - `areas/brain/server/`
   - `areas/brain/server/actors/`
   - `areas/brain/server/actors/connector/`
   - `areas/brain/server/case-execution/`

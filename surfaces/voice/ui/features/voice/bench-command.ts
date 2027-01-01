@@ -1,26 +1,31 @@
-import { holdsJapaneseScript, plainWords } from "@kiji-kinetics/control-api";
+import {
+  holdsJapaneseScript,
+  plainWords,
+  type VoiceHeard,
+} from "@kiji-kinetics/control-api";
 import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   isJapaneseQuestion,
   japaneseForm,
-  japaneseNameKey,
-  japaneseNameKeys,
   KANJI_NUMBER,
   kanjiNumber,
-  withoutParticle,
-} from "./japanese";
+} from "@kiji-kinetics/control-api/speech/japanese";
+
+import type { VoiceCommand } from "./command";
 
 export type BenchCommand =
   | Readonly<{ kind: "order"; action: "ready" | "hand_over"; code: string }>
   | Readonly<{ kind: "baked"; pieces: number; product: string }>
   | Readonly<{ kind: "sold_out"; product: string }>
-  | Readonly<{ kind: "undo" }>
-  | Readonly<{ kind: "sentence"; text: string }>;
+  | Readonly<{ kind: "undo" }>;
+
+export type SpokenAnswer = string | Readonly<{ say: string; speech: string }>;
 
 export type BenchCommandRunner = (
-  command: BenchCommand,
-) => Promise<string | null>;
+  command: Exclude<VoiceCommand, Readonly<{ kind: "empty" }>>,
+  heard: VoiceHeard,
+) => Promise<SpokenAnswer | null>;
 
 export const BENCH_UNDO_WORD: Readonly<Record<Language, string>> = {
   en: "Undo",
@@ -35,7 +40,8 @@ export const BENCH_COMMAND_EXAMPLES: Readonly<
     "Hand over K-486",
     "Baked 36 matcha financier",
     "Pear pastry sold out",
-    "Stop the discount SUMMER 10",
+    "We close at 3 on Friday",
+    "What needs me today?",
     BENCH_UNDO_WORD.en,
   ],
   ja: [
@@ -43,7 +49,8 @@ export const BENCH_COMMAND_EXAMPLES: Readonly<
     "J449 お渡し",
     "抹茶フィナンシェ 36個 焼けました",
     "洋梨のデニッシュ 売り切れ",
-    "割引 SUMMER10 を停止",
+    "金曜日は3時に閉めます",
+    "今日やることは？",
     BENCH_UNDO_WORD.ja,
   ],
 };
@@ -171,84 +178,4 @@ function readEnglishBenchCommand(text: string): BenchCommand | null {
 
 function codeOf(match: RegExpExecArray): string {
   return `${match[1] ?? ""}${match[2] ?? match[3] ?? ""}`.toUpperCase();
-}
-
-export function plainCode(code: string): string {
-  return code.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
-}
-
-export function entriesWithCode<Entry extends Readonly<{ code: string }>>(
-  entries: readonly Entry[],
-  spoken: string,
-): readonly Entry[] {
-  const lettered = /^\p{L}/u.test(spoken);
-  return entries.filter((entry) => {
-    const code = plainCode(entry.code);
-    return lettered ? code === spoken : code.replace(/^\p{L}+/u, "") === spoken;
-  });
-}
-
-function nameWords(name: string): readonly string[] {
-  return plainWords(name)
-    .split(/\s+/u)
-    .filter((word) => word !== "" && word !== "the" && word !== "a");
-}
-
-function wordForms(word: string): readonly string[] {
-  return [word, word.replace(/s$/u, ""), word.replace(/ies$/u, "y")];
-}
-
-function sameWord(left: string, right: string): boolean {
-  const forms = wordForms(right);
-  return wordForms(left).some((form) => forms.includes(form));
-}
-
-type NameTest = (name: string) => boolean;
-
-function wordTests(spoken: string): readonly NameTest[] {
-  const words = nameWords(spoken);
-  if (words.length === 0) return [];
-  const hasEach: NameTest = (name) => {
-    const own = nameWords(name);
-    return words.every((word) => own.some((one) => sameWord(one, word)));
-  };
-  return [
-    (name) => nameWords(name).length === words.length && hasEach(name),
-    hasEach,
-  ];
-}
-
-function japaneseTests(spoken: string): readonly NameTest[] {
-  const keys = japaneseNameKeys(spoken);
-  return [
-    ...keys.map(
-      (key): NameTest =>
-        (name) =>
-          japaneseNameKey(name) === key,
-    ),
-    ...keys.map(
-      (key): NameTest =>
-        (name) =>
-          japaneseNameKey(name).includes(key),
-    ),
-  ];
-}
-
-export function recordsNamed<Named>(
-  records: readonly Named[],
-  nameOf: (record: Named) => string,
-  spoken: string,
-): readonly Named[] {
-  const tests = holdsJapaneseScript(spoken)
-    ? japaneseTests(spoken)
-    : wordTests(spoken);
-  for (const test of tests) {
-    const found = records.filter((record) => test(nameOf(record)));
-    if (found.length > 0) return found;
-  }
-  return [];
-}
-
-export function spokenName(product: string): string {
-  return holdsJapaneseScript(product) ? withoutParticle(product) : product;
 }

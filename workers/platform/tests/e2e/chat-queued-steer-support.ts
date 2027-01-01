@@ -72,6 +72,28 @@ async function replyToModel(
   return model.first();
 }
 
+export async function cancelRunningTurn(
+  person: Member,
+  conversationId: ConversationId,
+): Promise<void> {
+  const stored = await storedConversation(person, conversationId);
+  if (stored?.conversation.work.kind !== "running")
+    throw new Error("Expected a running turn");
+  const { requestId, stream } = stored.conversation.work;
+  const response = await post(
+    person,
+    `${controlPaths(person.organisationId).chat}/cancel`,
+    {
+      conversationId,
+      requestId,
+      sessionId: stream.sessionId,
+      turnId: stream.turnId,
+      cancellationId: "cancel_journey",
+    },
+  );
+  expect(response.status, await response.clone().text()).toBe(200);
+}
+
 export function replyText(text: string): string {
   return JSON.stringify({ kind: "reply", text });
 }

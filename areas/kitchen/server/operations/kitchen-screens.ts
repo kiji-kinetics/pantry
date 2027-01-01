@@ -61,7 +61,7 @@ export const kitchenScreenPair = defineOperation({
   id: "kitchen_screen.pair",
   title: { en: "Pair a kitchen screen", ja: "キッチンの画面をペアリング" },
   description:
-    "Pair the tablet that shows a code as a shared kitchen screen. No person signs in on it. A person types the code of the tablet on the page Settings.",
+    "Pair the tablet or the shop Mac that shows a code as a shared kitchen device. No person signs in on it. A person types its code on the page Settings.",
   input: Type.Object(
     {
       code: Type.String(textLimit({ minLength: 1, maxLength: 16 })),
@@ -87,8 +87,8 @@ export const kitchenScreenPair = defineOperation({
     kitchen_screen_code_unknown: {
       status: 404,
       words: {
-        en: "No tablet shows that code now. A code is good for 10 minutes: read it from the tablet again.",
-        ja: "そのコードを表示しているタブレットがありません。コードの有効時間は10分です。タブレットでもう一度確認してください。",
+        en: "No device shows that code now. A code is good for 10 minutes: read it from the tablet or the Mac again.",
+        ja: "そのコードを表示している端末がありません。コードの有効時間は10分です。タブレットかMacでもう一度確認してください。",
       },
     },
     kitchen_screen_code_used: {
@@ -183,7 +183,7 @@ export const kitchenScreenRemove = defineOperation({
   id: "kitchen_screen.remove",
   title: { en: "Remove a kitchen screen", ja: "キッチンの画面を削除" },
   description:
-    "End the session of a shared kitchen screen. The tablet shows nothing of the shop from that moment.",
+    "End the session of a shared kitchen screen. The tablet or the Mac knows nothing of the shop from that moment.",
   input: Type.Object({ screenId }, { additionalProperties: false }),
   outcome: Type.Object({ screenId }, { additionalProperties: false }),
   refusals: {

@@ -1,6 +1,7 @@
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import {
   OPERATION_DECISION_STATES,
+  VOICE_HEARERS,
   type OperationDecisionView,
   type OperationValue,
   type OperationWords,
@@ -55,6 +56,9 @@ export function parsePendingOperation(raw: unknown): PendingOperation {
     ...parseSubject(raw.subject),
     facts: facts.map(parseFact),
     level,
+    spokenYes:
+      VOICE_HEARERS.find((hearers) => hearers === raw.spokenYes) ?? null,
+    heardBy: raw.heardBy === "shop" ? "shop" : "person",
     digest: raw.digest,
     caseId,
     createdAt: raw.createdAt,
@@ -70,7 +74,7 @@ function parseSubject(raw: unknown): Pick<PendingOperation, "subject"> {
     : {};
 }
 
-export function isDecisionLevel(
+function isDecisionLevel(
   raw: unknown,
 ): raw is PendingOperation["level"] {
   return raw === 1 || raw === 2 || raw === 3 || raw === 4;

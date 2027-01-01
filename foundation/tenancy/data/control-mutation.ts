@@ -13,6 +13,7 @@ export {
   prepareControlMutationReceiptAfterWrite,
   prepareControlMutationReceiptCompletion,
   readControlMutationReplay,
+  readLastControlMutation,
 } from "./shared-rows/mutation-receipt";
 
 export type ControlMutationBoundary =

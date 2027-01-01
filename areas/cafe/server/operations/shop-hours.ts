@@ -4,6 +4,7 @@ import {
   parseShopHoursSave,
   shopHoursChangeSchema,
   shopHoursOn,
+  shopLocalTime,
   shopHoursSaveSchema,
   type ShopHours,
   type ShopHoursChange,
@@ -18,6 +19,13 @@ import {
   type OperationFact,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import { refused } from "@kiji-kinetics/operations/operation";
+import { NOT_HEARD } from "@kiji-kinetics/operations/spoken";
+import {
+  heardDay,
+  heardTime,
+  minutesOf,
+} from "@kiji-kinetics/control-api/speech/slots";
 import { Type, type Static } from "typebox";
 import { hoursText } from "../clock-text";
 import { readShopHoursAt } from "../data/shop-hours";
@@ -123,6 +131,56 @@ export const shopHoursChange = defineOperation({
     ja: ({ changed, orderPage }) =>
       `${changed ? "営業時間を保存しました。" : "営業時間はすでにこの内容です。"}${orderPage === "failed" ? "注文ページには反映できませんでした。後でもう一度保存してください。" : ""}`,
   },
+  spoken: {
+    forms: {
+      en: [
+        "[we ][will |are going to ](close|closing) at {closes} (on|for) {day}",
+        "[we ][will |are going to ](close|closing) at {closes} {day:today|tomorrow}",
+        "[we ][will |are going to ]open at {opens} (on|for) {day}",
+        "[we ][will |are going to ]open at {opens} {day:today|tomorrow}",
+        "on {day} we [will ]close at {closes}",
+        "on {day} we [will ]open at {opens}",
+        "we (are|will be) closed (on|for) {day}",
+        "we (are|will be) closed {day:today|tomorrow}",
+      ],
+      ja: [
+        "{day}は{closes}[に|で](閉店|閉めます|閉まります)[します]",
+        "{day}は{opens}[に|から](開店|開けます|営業開始)[します]",
+        "{day}は(休み|お休み|休業|臨時休業|閉店)[します]",
+      ],
+    },
+    read: async ({ scope, now }, { day = "", closes, opens }) => {
+      const hours = await readShopHoursAt(
+        scope.database,
+        scope.organisationId,
+        now,
+      );
+      if (hours === null) return refused("shop_hours_not_set");
+      const date = heardDay(day, shopLocalTime(hours.timeZone, now).date);
+      if (date === null) return NOT_HEARD;
+      const { opensAtMinute, closesAtMinute } = shopHoursOn(hours, date);
+      const heard = (said: string | undefined, usual: number) =>
+        said === undefined ? usual : nearestMinute(said, usual);
+      const opensAt = heard(opens, opensAtMinute);
+      const closesAt = heard(closes, closesAtMinute);
+      if (opensAt === null || closesAt === null) return NOT_HEARD;
+      return {
+        kind: "input",
+        input: {
+          change: {
+            kind: "date",
+            date,
+            day: {
+              closed: opens === undefined && closes === undefined,
+              opensAtMinute: opensAt,
+              closesAtMinute: closesAt,
+            },
+            reason: "",
+          },
+        },
+      } as const;
+    },
+  },
   run: async (
     { env, scope, actor, now }: OperationContext<Env>,
     { change },
@@ -143,6 +201,14 @@ export const shopHoursChange = defineOperation({
       : { kind: "refused", code: saved.error };
   },
 });
+
+function nearestMinute(said: string, usual: number): number | null {
+  const time = heardTime(said);
+  if (time === null) return null;
+  const [first, second = first] = minutesOf(time);
+  if (first === undefined || second === undefined) return null;
+  return Math.abs(second - usual) < Math.abs(first - usual) ? second : first;
+}
 
 async function card(
   { scope, now }: OperationCardContext<Env>,

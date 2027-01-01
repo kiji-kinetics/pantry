@@ -78,6 +78,28 @@ export function factsForAgent(
 
 export const HIGHEST_SPOKEN_LEVEL = 2;
 
+export const VOICE_HEARERS = ["shop", "person"] as const;
+export const SHOP_HEARER_ROLE = "operator";
+export type VoiceHearers = (typeof VOICE_HEARERS)[number];
+
+export function hearersOf(raw: unknown): VoiceHearers {
+  return raw === "shop" ? "shop" : "person";
+}
+
+export function mayBeHeard(
+  heardBy: VoiceHearers,
+  hearers: VoiceHearers,
+): boolean {
+  return heardBy === "shop" || hearers === "person";
+}
+
+export function takesSpokenYes(
+  spokenYes: VoiceHearers | null,
+  hearers: VoiceHearers,
+): boolean {
+  return spokenYes === "shop" || spokenYes === hearers;
+}
+
 type PendingOperationSubject = Readonly<{ type: string; id: string }>;
 
 export type PendingOperation = Readonly<{
@@ -88,6 +110,8 @@ export type PendingOperation = Readonly<{
   subject?: PendingOperationSubject;
   facts: readonly PendingOperationFact[];
   level: 1 | 2 | 3 | 4;
+  spokenYes: VoiceHearers | null;
+  heardBy: VoiceHearers;
   digest: string;
   caseId: string | null;
   createdAt: number;

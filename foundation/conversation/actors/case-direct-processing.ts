@@ -1073,6 +1073,20 @@ export async function deriveDirectCaseIdentities(
   };
 }
 
+const TURN_ENTRY = /^(trigger:trigger|entry_assignment_case)_([0-9a-f]+)$/u;
+
+export function turnOfCaseEntry(
+  entryId: string,
+): Readonly<{ part: "asked" | "answered"; sessionId: string }> | null {
+  const [, name, digest] = TURN_ENTRY.exec(entryId) ?? [];
+  return digest === undefined
+    ? null
+    : {
+        part: name === "entry_assignment_case" ? "answered" : "asked",
+        sessionId: `session_case_${digest}`,
+      };
+}
+
 export async function deriveConversationTurnStream(
   stableIdentity: string,
   step: number,

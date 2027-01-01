@@ -374,6 +374,7 @@ function events(entry: Turn, index: number): readonly object[] {
     question(entry, base + 1),
     event(2, "progress", { text: entry.tool }),
     event(EVENTS, "assistant", {
+      heardBy: "shop",
       text: entry.answer,
       rating: null,
       usage: demoUsage(entry, index),
@@ -545,7 +546,7 @@ export function chatStream(query: URLSearchParams): Response {
         write({ kind: "progress", label: running.tool });
         await wait(900);
         for (const part of running.answer.match(ANSWER_PARTS) ?? []) {
-          write({ kind: "assistant_text_delta", text: part });
+          write({ kind: "assistant_text_delta", text: part, heardBy: "shop" });
           await wait(28);
         }
       }

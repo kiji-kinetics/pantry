@@ -42,7 +42,12 @@ import {
   parseWhatsAppCustomerId,
   parseWhatsAppPhoneNumberId,
 } from "@kiji-kinetics/connections/whatsapp/identifiers";
+import { parseInboxConversations } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { expect } from "vitest";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { createGrant, enableCapability } from "./access-route-support";
+import { controlBase, send } from "./device-fleet-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
   installSlackActorFixture,
@@ -355,6 +360,34 @@ export async function recordAgentDraft(
   });
   return bodyDigest;
 }
+
+type InboxList = NonNullable<ReturnType<typeof parseInboxConversations>>;
+
+export async function readInboxList(
+  session: IssuedControlSession,
+): Promise<InboxList> {
+  const { status, body } = await send(
+    `${controlBase(ORGANISATION_ID)}/inbox-conversations`,
+    session,
+    "GET",
+  );
+  expect(status, JSON.stringify(body)).toBe(200);
+  const list = parseInboxConversations(body);
+  if (list === null) throw new Error(JSON.stringify(body));
+  return list;
+}
+
+export async function allowWhatsAppRead(
+  session: IssuedControlSession,
+  { whatsapp }: InboxList,
+): Promise<void> {
+  const asked: unknown = whatsapp.kind === "read" ? whatsapp.refused : null;
+  if (!isRecord(asked) || !isRecord(asked.grant))
+    throw new Error("The inbox asks for no WhatsApp read");
+  await enableCapability(ORGANISATION_ID, session, String(asked.capabilityId));
+  await createGrant(ORGANISATION_ID, session, asked.grant);
+}
+
 function fixtureCaseId(fixture: Fixture): string {
   return fixture.caseId;
 }

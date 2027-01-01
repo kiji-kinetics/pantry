@@ -1,6 +1,7 @@
 import type {
   OperationWords,
   PendingOperation,
+  VoiceHearers,
 } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import type { VoiceApprovalEnd } from "@kiji-kinetics/surface-voice/ui/features/voice/session";
@@ -32,7 +33,7 @@ type OperationAnswer = Readonly<{
   problem: string | null;
   answer: (
     decision: "allow" | "refuse",
-    spoken: boolean,
+    spokenTo: VoiceHearers | null,
   ) => Promise<VoiceApprovalEnd>;
 }>;
 
@@ -49,7 +50,7 @@ export function useOperationAnswer(
 
   async function answer(
     decision: "allow" | "refuse",
-    spoken: boolean,
+    spokenTo: VoiceHearers | null,
   ): Promise<VoiceApprovalEnd> {
     if (busy) return text.busy;
     setBusy(true);
@@ -62,7 +63,7 @@ export function useOperationAnswer(
         organisationId,
         card,
         decision,
-        spoken,
+        spokenTo,
       );
       if (end.ok) ({ words, undo } = end);
       else failure = end.words?.[language] ?? text.notSent;
@@ -78,7 +79,7 @@ export function useOperationAnswer(
       () => undefined,
     );
     setBusy(false);
-    return failure ?? (words === null ? null : { said: words.en });
+    return failure ?? (words === null ? null : { said: words });
   }
 
   return { busy, said, problem, answer };

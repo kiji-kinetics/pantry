@@ -391,8 +391,12 @@
       "journeys": ["books-*", "ledger-*", "reads-books"]
     },
     "voice": {
-      "paths": ["surfaces/voice/", "services/shop-voice/"],
-      "journeys": ["voice-control"]
+      "paths": [
+        "surfaces/voice/",
+        "services/shop-voice/",
+        "packages/control-api/src/speech/"
+      ],
+      "journeys": ["voice-*"]
     },
     "outside-apps": {
       "paths": ["surfaces/outside-apps/"],

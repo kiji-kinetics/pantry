@@ -25,8 +25,8 @@ it("reports a non-JSON server interruption as its HTTP status", async function r
 
 it("reads chunked NDJSON records through a terminal event", async function readsChunkedStream() {
   const chunks = [
-    '{"kind":"assistant_text_delta","sequence":1,"te',
-    'xt":"Hel"}\n{"kind":"assistant_text_delta","sequence":2,"text":"lo"}\n',
+    '{"kind":"assistant_text_delta","sequence":1,"heardBy":"shop","te',
+    'xt":"Hel"}\n{"kind":"assistant_text_delta","sequence":2,"heardBy":"shop","text":"lo"}\n',
     '{"kind":"complete","sequence":3,"conversationRevision":2}\n',
   ];
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(chunkedResponse(chunks)));
@@ -40,8 +40,8 @@ it("reads chunked NDJSON records through a terminal event", async function reads
     accept: records.push.bind(records),
   });
   expect(records).toEqual([
-    { kind: "assistant_text_delta", sequence: 1, text: "Hel" },
-    { kind: "assistant_text_delta", sequence: 2, text: "lo" },
+    { kind: "assistant_text_delta", sequence: 1, text: "Hel", heardBy: "shop" },
+    { kind: "assistant_text_delta", sequence: 2, text: "lo", heardBy: "shop" },
     { kind: "complete", sequence: 3, conversationRevision: 2 },
   ]);
   expect(terminal).toEqual({

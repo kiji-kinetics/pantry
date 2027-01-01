@@ -130,7 +130,9 @@ it(
     const voiceCard = await cardOf("VOICE10");
     expect(asked.body).toMatchObject({
       decision: { decisionId: voiceCard.id, digest: voiceCard.digest },
-      asked: { en: "Stop a discount. State: from works to off." },
+      asked: {
+        en: "Stop a discount. Discount: Offer VOICE10 (VOICE10). State: off instead of works.",
+      },
     });
     const misheard = await allowBySpeaking(
       fixture,

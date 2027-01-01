@@ -21,6 +21,7 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import { NOT_HEARD, oneNamed } from "@kiji-kinetics/operations/spoken";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type, type Static, type TObject, type TProperties } from "typebox";
 import {
@@ -30,7 +31,7 @@ import {
   type DeviceCommand,
   type DeviceSubject,
 } from "../commands";
-import { listGatewayDevices } from "../store";
+import { listDevices, listGatewayDevices } from "../store";
 import { deviceActor } from "./actor";
 
 const DEVICE_ID = "^dev_[a-f0-9]{24}$";
@@ -142,6 +143,7 @@ type CommandSpec<Id extends string, Fields extends TProperties> = Readonly<{
     context: OperationCardContext<Env>,
   ) => Promise<readonly OperationFact[]> | readonly OperationFact[];
   say: Words;
+  spoken?: Readonly<Record<keyof Words, readonly string[]>>;
 }>;
 
 function deviceCommandOperation<
@@ -152,7 +154,7 @@ function deviceCommandOperation<
     spec.stands?.when(subject) ?? false;
   const said = (changed: boolean): Words =>
     changed ? spec.say : (spec.stands?.say ?? spec.say);
-  const { undo } = spec;
+  const { undo, spoken: forms } = spec;
   return defineOperation({
     id: spec.id,
     title: spec.title,
@@ -248,6 +250,28 @@ function deviceCommandOperation<
       en: ({ changed }) => said(changed).en,
       ja: ({ changed }) => said(changed).ja,
     },
+    ...(forms === undefined
+      ? {}
+      : {
+          spoken: {
+            forms,
+            read: async ({ scope }, { device }) => {
+              const devices = await listDevices(
+                scope.database,
+                scope.organisationId,
+              );
+              return (
+                oneNamed(
+                  devices.filter(({ enrollment }) => enrollment !== "revoked"),
+                  ({ name }) => name,
+                  device,
+                  ({ deviceId }) =>
+                    ({ deviceId }) as unknown as CommandInput<Fields>,
+                ) ?? NOT_HEARD
+              );
+            },
+          },
+        }),
     run: async (
       context: OperationContext<Env>,
       input,
@@ -316,6 +340,10 @@ export const devicePause = deviceCommandOperation({
   say: {
     en: "The device is paused. Emergency stop stays on the machine.",
     ja: "デバイスを一時停止しました。非常停止は機械本体で行ってください。",
+  },
+  spoken: {
+    en: ["(pause|stop) [the ]{device}"],
+    ja: ["{device}を(一時停止|停止|止めて)[します]"],
   },
 });
 

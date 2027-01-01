@@ -1,7 +1,9 @@
 import {
   KITCHEN_SURFACE,
+  pageForTheShop,
   parseSurfaceObservation,
   type SurfaceObservationV2,
+  type ChatInputMode,
 } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -17,6 +19,7 @@ type ScreenCommand = Readonly<{
   kind: string;
   conversationId?: string;
   browserContext?: BakeryBrowserContext;
+  inputMode?: ChatInputMode;
 }>;
 
 export async function sendChat(
@@ -50,6 +53,8 @@ async function withScreenObservation<T extends ScreenCommand>(
       : command;
   const observation = captureSurfaceMark(organisationId);
   if (observation === null) return command;
+  if (command.inputMode?.hearers === "shop")
+    return { ...command, surfaceObservation: pageForTheShop(observation) };
   if (
     observation.surface !== KITCHEN_SURFACE ||
     observation.commands.length > 0

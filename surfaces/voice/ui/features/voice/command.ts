@@ -1,12 +1,15 @@
 import {
+  holdsJapaneseScript,
   keptVoiceText,
-  normalizeVoicePhrase,
   plainWords,
   VOICE_ENGINES,
+  type ChatQuestion,
   type VoiceEngineId,
 } from "@kiji-kinetics/control-api";
-
-import { japaneseVoiceWord } from "./japanese";
+import { japaneseVoiceWord } from "@kiji-kinetics/control-api/speech/japanese";
+import { spokenChoice } from "@kiji-kinetics/control-api/speech/phrase";
+import { numberedChoices } from "@kiji-kinetics/control-api/speech/read-back";
+import { SPOKEN_CHOICES } from "@kiji-kinetics/control-api/speech/voice-turn";
 
 const SAMPLE_RATE = 16_000;
 
@@ -29,22 +32,6 @@ export function readVoiceCommand(
   if (/^(change|instead)\b/u.test(spoken) || japanese === "steer")
     return { kind: "steer", text };
   return { kind: "send", text };
-}
-
-export function isVoiceConfirmationAttempt(
-  transcript: string,
-  phrases: readonly string[],
-): boolean {
-  const spoken = normalizeVoicePhrase(transcript).split(" ");
-  return phrases.some((phrase) => {
-    const words = normalizeVoicePhrase(phrase).split(" ");
-    const noun = words[1];
-    return spoken.some(
-      (word, index) =>
-        word === noun &&
-        (index === spoken.length - 1 || /^\d+$/u.test(spoken[index + 1] ?? "")),
-    );
-  });
 }
 
 export function soundsLikeStop(text: string, engine: VoiceEngineId): boolean {
@@ -80,25 +67,79 @@ function sentencesOf(plain: string): readonly string[] {
   return (plain.trim().match(SENTENCE) ?? []).map((each) => each.trim());
 }
 
+const LISTED = /^\s*\d{1,2}[.)]\s+(?=\S)/mu;
+
+type AgentAnswer = Readonly<{ text: string; question?: ChatQuestion }>;
+
+function choicesOf({
+  text,
+  question,
+}: AgentAnswer): Readonly<{ prose: string; choices: readonly string[] }> {
+  if (question !== undefined)
+    return {
+      prose: [question.title, question.description]
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0)
+        .map((part) => (/[.!?:。！？：]$/u.test(part) ? part : `${part}.`))
+        .join(" "),
+      choices: question.options.map(({ label }) => label),
+    };
+  const list = LISTED.exec(text);
+  const asked = list === null ? "" : text.slice(0, list.index);
+  const lines = text
+    .slice(asked.length)
+    .split("\n")
+    .filter((line) => line.trim().length > 0);
+  return /[?？]/u.test(asked) &&
+    lines.length > 1 &&
+    lines.every((line) => LISTED.test(line))
+    ? {
+        prose: asked,
+        choices: lines.map((line) => withoutMarkup(line).trim()),
+      }
+    : { prose: text, choices: [] };
+}
+
 export function finishedSentences(partial: string): readonly string[] {
-  const plain = withoutMarkup(partial.split("```", 1)[0] ?? "");
+  const plain = withoutMarkup(
+    (partial.split("```", 1)[0] ?? "").split(LISTED, 1)[0] ?? "",
+  );
   const sentences = sentencesOf(plain);
   const finished = FINISHED.test(plain) ? sentences : sentences.slice(0, -1);
   return finished.slice(0, SPOKEN_SENTENCES);
 }
 
 export function spokenAnswer(
-  answer: string,
+  answer: AgentAnswer,
   more: string,
   spoken: readonly string[] = [],
 ): string {
-  const sentences = sentencesOf(withoutMarkup(answer));
+  const { prose, choices } = choicesOf(answer);
+  const sentences = sentencesOf(withoutMarkup(prose));
   const continues = spoken.every((part, index) => sentences[index] === part);
   const parts = sentences
     .slice(0, SPOKEN_SENTENCES)
     .slice(continues ? spoken.length : 0);
-  if (sentences.length > SPOKEN_SENTENCES) parts.push(more);
+  if (choices.length > 0)
+    parts.push(
+      numberedChoices(
+        holdsJapaneseScript(prose) ? "ja" : "en",
+        choices.slice(0, SPOKEN_CHOICES),
+      ),
+    );
+  if (sentences.length > SPOKEN_SENTENCES || choices.length > SPOKEN_CHOICES)
+    parts.push(more);
   return parts.join(" ");
+}
+
+export function answerToQuestion(
+  question: ChatQuestion | undefined,
+  text: string,
+): string {
+  const option = question?.options[spokenChoice(text) ?? -1];
+  return question === undefined || option === undefined
+    ? text
+    : `${question.title}\n\n${option.label}`;
 }
 
 export function encodeVoiceWav(pcm: Float32Array): Blob {

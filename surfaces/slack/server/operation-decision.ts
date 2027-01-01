@@ -68,7 +68,7 @@ async function decide(
     member,
     card: click.card,
     answer: click.answer,
-    factor: "card",
+    factor: { kind: "card" },
     signIn: null,
     now: Date.now(),
   });

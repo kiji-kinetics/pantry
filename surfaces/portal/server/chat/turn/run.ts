@@ -9,6 +9,12 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { chatUserMessage } from "@kiji-kinetics/conversation/chat/attachments";
 import { screenObservationReachesModel } from "../screen-observation-admission";
 import {
+  audienceOfShopSpeaker,
+  chatAnswerHeardBy,
+  type AnswerOfChat,
+} from "@kiji-kinetics/conversation/chat/answer-hearers";
+import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import {
   checkConversationDisclosure,
   conversationAudienceGate,
 } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
@@ -19,7 +25,9 @@ import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversa
 import type {
   ChatPermissionRequest,
   ChatReceiptReference,
+  VoiceHearers,
 } from "@kiji-kinetics/control-api";
+import { SHOP_HEARER_ROLE } from "@kiji-kinetics/control-api";
 import { bindCompletedChatHistory } from "@kiji-kinetics/conversation/chat/forks";
 import { currentProjectSnapshot } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/index";
@@ -33,6 +41,7 @@ import {
 } from "@kiji-kinetics/conversation/actors/case-direct-processing";
 import {
   parseRequestId,
+  parseSessionId,
   type ControlSessionId,
   type RequestId,
 } from "@kiji-kinetics/kernel/ids";
@@ -57,7 +66,10 @@ import {
   type ConversationDocument,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { ChatDocumentRead } from "@kiji-kinetics/conversation/chat/input-admission";
-import { buildAssistantTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
+import {
+  buildAssistantTimelineEvent,
+  nextTimelineSequence,
+} from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
   saveConversation,
@@ -104,14 +116,13 @@ import {
   addConversationModelUsage,
   appendBakerySurfaceTimelineEvents,
   appendMessageTimelineEvents,
-  appendModelUsageToLatestAssistant,
+  finishLatestAssistant,
   appendToolSettledTimelineEvent,
   appendToolStartedTimelineEvent,
   chatActionFlowSink,
   completedChatAction,
   documentationTool,
   emptyConversationModelUsage,
-  nextTimelineSequence,
   writtenDocumentationAction,
 } from "./timeline";
 
@@ -207,6 +218,8 @@ export async function runConversation(
         work.lease,
         step,
       );
+      const userMessage = currentUserMessage(conversation);
+      const onShopSpeaker = userMessage.inputMode?.hearers === "shop";
       const turnIdentity = await deriveDirectCaseIdentities(stableIdentity);
       if (!turnIdentity.ok) throw new Error(turnIdentity.error.code);
       const prompt =
@@ -228,8 +241,9 @@ export async function runConversation(
               await listActivity({
                 db: placement.database,
                 organisationId: scope.organisationId,
-                readerKey: activityReaderKey(authority),
-                role: null,
+                ...(onShopSpeaker
+                  ? { readerKey: "", role: SHOP_HEARER_ROLE }
+                  : { readerKey: activityReaderKey(authority), role: null }),
                 caseId: String(chatCase.value.caseId),
                 pageCommands: false,
                 exceptSessionId: String(turnIdentity.value.sessionId),
@@ -251,13 +265,19 @@ export async function runConversation(
         ))
       )
         return { ok: false, error: { kind: "conflict" } };
-      const userMessage = currentUserMessage(conversation);
-      const destinationMayReceive = conversationAudienceGate(
+      const readers = conversationAudienceGate(
         placement.database,
         placement.accountAccess,
         scope,
         conversation.id,
       );
+      const destinationMayReceive = onShopSpeaker
+        ? audienceOfShopSpeaker(
+            placement.database,
+            scope.organisationId,
+            readers,
+          )
+        : readers;
       const result = await processConversationCaseCommand(
         env,
         {
@@ -592,7 +612,7 @@ export async function runConversation(
           : conversation.completedRequests,
         work: nextWork,
         timeline: finished
-          ? appendModelUsageToLatestAssistant(
+          ? finishLatestAssistant(
               appendMessageTimelineEvents(
                 conversation,
                 messages,
@@ -601,6 +621,11 @@ export async function runConversation(
               ),
               work.requestId,
               turnUsage,
+              await finishedAnswerHeardBy(env, placement, {
+                organisationId: scope.organisationId,
+                binding: binding.value,
+                conversation,
+              }),
             )
           : appendMessageTimelineEvents(
               conversation,
@@ -947,4 +972,27 @@ function conversationStepIdentity(
 
 function documentRead(document: ConversationDocument): ChatDocumentRead {
   return { url: document.url, sha256: document.sha256 };
+}
+
+async function finishedAnswerHeardBy(
+  env: Env,
+  placement: OrganisationExecutionScope,
+  answer: Omit<AnswerOfChat, "session">,
+): Promise<VoiceHearers> {
+  const sessionId = parseSessionId(answer.binding.sessionId);
+  if (!sessionId.ok) return "person";
+  const session = await resolveActiveSessionActorAtPlacement({
+    env,
+    placement: placement.placement,
+    namespace: env.SESSION,
+    organisationId: answer.organisationId,
+    sessionId: sessionId.value,
+    now: Date.now(),
+  });
+  return session.ok
+    ? chatAnswerHeardBy(placement.database, {
+        ...answer,
+        session: session.value,
+      })
+    : "person";
 }

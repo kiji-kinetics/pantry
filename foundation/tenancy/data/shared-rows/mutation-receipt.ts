@@ -68,6 +68,48 @@ export async function readControlMutationReplay(input: {
   };
 }
 
+export type LastControlMutation = Readonly<{
+  route: string;
+  operation: string;
+  idempotencyKey: string;
+  responseBody: unknown;
+}>;
+
+export async function readLastControlMutation(
+  db: QuerySource,
+  made: Pick<ControlMutationReceiptScope, "userId" | "organisationScope"> &
+    Readonly<{
+      since: number;
+      operationRoute: string;
+      screenId: string | null;
+    }>,
+): Promise<LastControlMutation | null> {
+  const row = await db
+    .prepare(
+      `SELECT route, operation, idempotency_key AS idempotencyKey,
+              response_body AS responseBody
+         FROM control_mutation_receipt
+        WHERE user_id = ?1 AND organisation_scope = ?2 AND created_at > ?3
+          AND response_status BETWEEN 200 AND 299
+          AND CASE WHEN route = ?4
+            THEN json_extract(response_body, '$.screenId') IS ?5
+              AND ifnull(json_extract(response_body, '$.outcome.changed'), 1) <> 0
+            ELSE ?5 IS NULL END
+        ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    )
+    .bind(
+      made.userId,
+      made.organisationScope,
+      made.since,
+      made.operationRoute,
+      made.screenId,
+    )
+    .first<LastControlMutation & Readonly<{ responseBody: string }>>();
+  return row === null
+    ? null
+    : { ...row, responseBody: JSON.parse(row.responseBody) as unknown };
+}
+
 type ControlMutationReceiptInput = {
   readonly scope: ControlMutationReceiptScope;
   readonly boundary: ControlMutationBoundary;

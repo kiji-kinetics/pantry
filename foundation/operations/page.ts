@@ -3,6 +3,7 @@ import type {
   OperationDecisionView,
   PendingOperation,
 } from "@kiji-kinetics/control-api";
+import { spokenQuestion } from "@kiji-kinetics/control-api/speech/read-back";
 import {
   authorizeOrganisationRequest,
   memberHasCapability,
@@ -26,7 +27,6 @@ import {
 } from "@kiji-kinetics/control/worker/strong-sign-in";
 import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { personReaderKey } from "./activity";
 import { answerOperation, mayDecide, operationDecider } from "./answer";
 import {
   listOperationDecisions,
@@ -34,7 +34,6 @@ import {
   type OperationDecision,
 } from "./decisions";
 import {
-  runOperation,
   type AllowAnswer,
   type AllowRefusal,
   type GateAnswer,
@@ -45,13 +44,16 @@ import {
   requiredMemberGrant,
   type Operation,
   type OperationMember,
-  type PersonActor,
   type Words,
 } from "./operation";
 import type { OperationRegistry } from "./registry";
-import { answersOnSharedScreen } from "./shared-screen";
-import { matchSpokenOperation, spokenQuestion } from "./spoken";
+import {
+  answersOnSharedScreen,
+  heardByOf,
+  spokenYesOf,
+} from "./shared-screen";
 import { findUndo, undoAllowedOperation } from "./undo";
+import { runForPerson, runSpokenOperation } from "./spoken-run";
 
 type OperationControlRoute = Readonly<{
   kind: "operation";
@@ -118,12 +120,10 @@ export async function handleOperationControlRoute<Bindings extends Env>(
   const body = await readJsonRecord(request);
   if (!body.ok || !("input" in body.value))
     return controlError("operation_input_invalid", 422);
-  const answer = await runForPerson(
-    operation,
-    body.value.input,
-    { kind: "person", member: memberOf(authorized), through: "page" },
+  const answer = await runForPerson(operation, body.value.input, {
+    actor: { kind: "person", member: memberOf(authorized), through: "page" },
     context,
-  );
+  });
   return operationResponse(operation, answer);
 }
 
@@ -153,34 +153,24 @@ export async function handleSpokenOperationControlRoute<Bindings extends Env>(
     body.value.text.length > MAX_SENTENCE_CHARS
   )
     return controlError("operation_input_invalid", 422);
-  const match = matchSpokenOperation(registry.list, body.value.text);
-  const spoken = match?.operation.spoken ?? null;
-  if (match === null || spoken === null)
-    return controlJson({ ok: true, heard: false });
-  const { operation, heard } = match;
-  const actor: PersonActor = {
-    kind: "person",
-    member: memberOf(authorized),
-    through: "voice",
-  };
-  if (!roleReaches(actor.member.role, operation.authority.role))
-    return controlError("organisation_role_insufficient", 403);
-  const asked = await spoken.read({ ...context, actor }, heard);
-  return operationResponse(
-    operation,
-    asked.kind === "refused"
-      ? asked
-      : await runForPerson(operation, asked.input, actor, context),
-  );
+  const step = await runSpokenOperation(registry, body.value.text, {
+    actor: {
+      kind: "person",
+      member: memberOf(authorized),
+      through: "voice",
+    },
+    context,
+  });
+  return step.kind === "answer"
+    ? operationResponse(step.operation, step.answer)
+    : controlJson({ ok: true, heard: false });
 }
 
-type PersonContext<Bindings> = GateCall<Bindings>["context"];
-
-function personContext<Bindings extends Env>(
+export function personContext<Bindings extends Env>(
   request: Request,
   env: Bindings,
   authorized: AuthorizedOrganisationRequest,
-): PersonContext<Bindings> | null {
+): GateCall<Bindings>["context"] | null {
   const key = request.headers.get("idempotency-key");
   if (key === null || !/^[\w:.-]{1,200}$/u.test(key)) return null;
   return {
@@ -190,23 +180,6 @@ function personContext<Bindings extends Env>(
     now: Date.now(),
     guard: (call) => call,
   };
-}
-
-function runForPerson<Bindings>(
-  operation: Operation<Bindings>,
-  value: unknown,
-  actor: PersonActor,
-  context: PersonContext<Bindings>,
-): Promise<GateAnswer> {
-  return runOperation({
-    operation,
-    value,
-    actor,
-    context,
-    readerKey: personReaderKey(actor.member.personId),
-    turn: null,
-    flow: null,
-  });
 }
 
 export async function decideOperation(
@@ -225,7 +198,7 @@ export async function decideOperation(
   const body = await readJsonRecord(proof.request);
   if (!body.ok || typeof body.value.digest !== "string")
     return controlError("operation_decision_invalid", 422);
-  const { passkey, phrase, digest } = body.value;
+  const { passkey, phrase, hearers, digest } = body.value;
   const now = Date.now();
   const answered = await answerOperation(env, {
     scope: authorized.executionScope,
@@ -233,7 +206,16 @@ export async function decideOperation(
     member: memberOf(authorized),
     card: { decisionId: call.id, digest },
     answer: call.answer,
-    factor: phrase === true ? "phrase" : "card",
+    factor:
+      phrase === true
+        ? {
+            kind: "phrase",
+            hearers:
+              hearers === "person" && authorized.sharedScreen === null
+                ? "person"
+                : "shop",
+          }
+        : { kind: "card" },
     signIn: (card) =>
       proveStrongSignIn({
         request: proof.request,
@@ -512,9 +494,10 @@ function refusalWords(
 }
 
 function pendingOperation<Bindings>(
-  { title, subject }: Operation<Bindings>,
+  operation: Operation<Bindings>,
   decision: OperationDecision,
 ): PendingOperation {
+  const { title, subject } = operation;
   const { type, id } = subject(decision.input, null);
   return {
     kind: "operation",
@@ -524,6 +507,8 @@ function pendingOperation<Bindings>(
     ...(id === null ? {} : { subject: { type, id } }),
     facts: decision.facts,
     level: decision.level,
+    spokenYes: spokenYesOf(operation, decision.level),
+    heardBy: heardByOf(operation),
     digest: decision.digest,
     caseId: decision.caseId,
     createdAt: decision.createdAt,
@@ -557,7 +542,7 @@ export const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
   },
 };
 
-function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
+export function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
   return {
     personId: authorized.membership.personId,
     userId: authorized.authenticated.session.userId,
@@ -599,10 +584,14 @@ function operationResponse<Bindings>(
             title: operation.title,
             facts: answer.facts,
             level: answer.level,
+            spokenYes: spokenYesOf(operation, answer.level),
             expiresAt: answer.expiresAt,
             needsSignIn: answer.level === 4 && answer.askerPersonId !== null,
           },
-          asked: spokenQuestion(operation, answer.facts),
+          asked: spokenQuestion({
+            title: operation.title,
+            facts: answer.facts,
+          }),
         },
         202,
       );

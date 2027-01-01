@@ -9,7 +9,10 @@ import {
   recordSellOutAsk,
   type SellOutAskRequest,
 } from "@kiji-kinetics/area-cafe-contract/server/sell-outs";
-import { operationMerchant } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
+import {
+  hasMerchant,
+  operationMerchant,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { isIanaTimezone, type SoldOutItem } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -24,6 +27,7 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { orNull } from "@kiji-kinetics/operations/read";
+import { NOT_HEARD, oneNamed } from "@kiji-kinetics/operations/spoken";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 import { readShopTimeZone } from "../data/shop-hours";
@@ -166,7 +170,7 @@ export const soldOutMark = defineOperation({
     en: ({ soldOut, changed }) =>
       soldOut
         ? changed
-          ? "The item is sold out until the shop's next midnight."
+          ? "The item is sold out for today."
           : "The item was sold out already."
         : changed
           ? "The item is on sale again."
@@ -179,6 +183,44 @@ export const soldOutMark = defineOperation({
         : changed
           ? "この商品の販売を再開しました。"
           : "この商品に売り切れの表示はありません。",
+  },
+  spoken: {
+    forms: {
+      en: [
+        "mark [the |our ]{gone} [as ]sold out[ today| for today]",
+        "we (are|have|) sold out of [the ]{gone}",
+        "we sold out of [the ]{gone}",
+        "sold out of [the ]{gone}",
+        "we (are|ran|have run) out of [the ]{gone}",
+        "[the ]{gone} (is|are) (sold out|finished|all gone)[ today| for today]",
+        "[the ]{gone} sold out[ today| for today]",
+        "put [the ]{back} back on sale",
+        "[the ]{back} (is|are) (back on sale|on sale again|back)",
+        "we have [the ]{back} again",
+      ],
+      ja: [
+        "{back}(の販売を再開|を販売再開|は販売再開|販売再開)[しました|します]",
+        "{back}(をまた出せます|また出せます|がまたあります)",
+        "{gone}[は|が|を](売り切れ|売切れ|品切れ|完売)[に|しました|ました]",
+        "{gone}[は|が](なくなりました|もうありません)",
+      ],
+    },
+    read: async (context, { gone, back }) => {
+      if (!(await hasMerchant(context))) return NOT_HEARD;
+      const { menu } = await openMenu(context);
+      return (
+        oneNamed(
+          menu.items,
+          ({ variantId, title }) => menu.names.get(variantId) ?? title,
+          gone ?? back,
+          ({ variantId }) => ({
+            variantId,
+            soldOut: gone !== undefined,
+            deviceTimeZone: null,
+          }),
+        ) ?? NOT_HEARD
+      );
+    },
   },
   run: async (
     context: OperationContext<Env>,

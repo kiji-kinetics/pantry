@@ -16,6 +16,8 @@ async (page) => {
     ...(subject === undefined ? {} : { subject }),
     facts,
     level,
+    spokenYes: level < 3 ? "shop" : null,
+    heardBy: "shop",
     digest: `digest_${order}`,
     caseId: null,
     createdAt: Date.now() - order * 1_000,

@@ -1,4 +1,5 @@
-import type { VoiceMacView } from "@kiji-kinetics/control-api";
+import type { VoiceHearers, VoiceMacView } from "@kiji-kinetics/control-api";
+import type { Language } from "@kiji-kinetics/std/language";
 import { ArrowUp } from "lucide-react";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -151,9 +152,14 @@ function previewSession(): Readonly<{
   if (status.kind === "off") localStorage.removeItem(key);
   else localStorage.setItem(key, "on");
   const listeners = new Set<() => void>();
+  let language: Language = "en";
+  let hearers: VoiceHearers = "shop";
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
   const set = (next: VoiceStatus) => {
     status = next;
-    for (const listener of listeners) listener();
+    changed();
   };
   const fake = {
     subscribe: (listener: () => void) => {
@@ -161,8 +167,16 @@ function previewSession(): Readonly<{
       return () => listeners.delete(listener);
     },
     status: () => status,
-    voiceLanguage: () => "en",
-    chooseLanguage: () => undefined,
+    voiceLanguage: () => language,
+    chooseLanguage: (next: Language) => {
+      language = next;
+      changed();
+    },
+    hearers: () => hearers,
+    chooseHearers: (next: VoiceHearers) => {
+      hearers = next;
+      changed();
+    },
     macLanguageLimit: () => null,
     hostChoice: "shop_mac",
     chooseHost: () => undefined,

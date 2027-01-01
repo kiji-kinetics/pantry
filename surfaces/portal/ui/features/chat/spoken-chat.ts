@@ -132,16 +132,22 @@ export class SpokenChat {
     const requestId = crypto.randomUUID();
     const accepted = await sendChat(
       this.organisationId,
-      spokenChatCommand(command, heard, conversation?.work, {
-        conversationId,
-        requestId,
-        model,
-        browserContext: await captureBakeryBrowserContext(
-          this.organisationId,
+      spokenChatCommand(
+        command,
+        heard,
+        conversation,
+        {
           conversationId,
-        ),
-        effort: selectedEffortFromData(data),
-      }),
+          requestId,
+          model,
+          browserContext: await captureBakeryBrowserContext(
+            this.organisationId,
+            conversationId,
+          ),
+          effort: selectedEffortFromData(data),
+        },
+        this.voice.hearers(),
+      ),
     );
     noteVoiceConversation(this.organisationId, accepted.id);
     if (!this.#attached) return null;
@@ -225,6 +231,7 @@ export class SpokenChat {
       moreOnScreen: all.moreInChat,
       needsApproval: all.needsApprovalInChat,
       answerFailed: all.answerFailedInChat,
+      notAloud: all.notAloudInChat,
     };
     const next = speakVoiceAnswer(
       this.voice,

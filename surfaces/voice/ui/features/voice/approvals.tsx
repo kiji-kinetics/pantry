@@ -1,17 +1,19 @@
 import {
-  parseVoiceConfirmation,
+  takesSpokenYes,
+  type PendingOperation,
   type VoiceConfirmation,
   type VoiceConfirmationTarget,
+  type VoiceHearers,
 } from "@kiji-kinetics/control-api";
+import {
+  inOneBreath,
+  questionFor,
+} from "@kiji-kinetics/control-api/speech/read-back";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { Mic } from "lucide-react";
 import React from "react";
-import { useMessages } from "@kiji-kinetics/ui/language";
 
-import {
-  ControlApiError,
-  controlWrite,
-  readCookie,
-} from "@kiji-kinetics/control/portal/control-client";
+import { readPhrase } from "./requests";
 import {
   voiceIsListening,
   type VoiceApprovalEnd,
@@ -28,41 +30,51 @@ type VoiceApprovalScope = Readonly<{
 export const VoiceApprovalContext =
   React.createContext<VoiceApprovalScope | null>(null);
 
-export async function readPhrase(
-  scope: VoiceApprovalScope,
-  target: VoiceConfirmationTarget,
-): Promise<VoiceConfirmation | null> {
-  if (readCookie("pantry_csrf") === null) return null;
-  try {
-    return parseVoiceConfirmation(
-      await controlWrite(
-        `/v1/control/organisations/${encodeURIComponent(scope.session.organisation)}/voice/confirmations`,
-        "POST",
-        { conversationId: scope.conversationId, target },
-      ),
-    );
-  } catch (error) {
-    if (error instanceof ControlApiError && error.status !== null) return null;
-    throw error;
-  }
-}
+type Line = Readonly<{
+  target: VoiceConfirmationTarget;
+  question?: (session: VoiceSession) => string;
+  byPhrase?: (hearers: VoiceHearers) => boolean;
+  approve: () => Promise<VoiceApprovalEnd>;
+  refuse?: () => Promise<VoiceApprovalEnd>;
+}>;
 
-export function VoiceApprovalLine(
-  props: Readonly<{
-    target: VoiceConfirmationTarget;
-    approve: () => Promise<VoiceApprovalEnd>;
-  }>,
-): React.ReactNode {
+export function VoiceApprovalLine(props: Line): React.ReactNode {
   const scope = React.useContext(VoiceApprovalContext);
   return scope === null ? null : <ScopedLine {...props} scope={scope} />;
 }
 
-function ScopedLine(
+export function VoiceOperationLine(
   props: Readonly<{
-    scope: VoiceApprovalScope;
-    target: VoiceConfirmationTarget;
-    approve: () => Promise<VoiceApprovalEnd>;
+    card: Pick<
+      PendingOperation,
+      "id" | "digest" | "title" | "facts" | "spokenYes" | "heardBy"
+    >;
+    answer: (
+      decision: "allow" | "refuse",
+      hearers: VoiceHearers,
+    ) => Promise<VoiceApprovalEnd>;
   }>,
+): React.ReactNode {
+  const { card, answer } = props;
+  const scope = React.useContext(VoiceApprovalContext);
+  if (scope === null) return null;
+  const { session } = scope;
+  return (
+    <ScopedLine
+      scope={scope}
+      target={{ kind: "operation", id: `${card.id}.${card.digest}` }}
+      question={() =>
+        questionFor(card, session.hearers(), session.voiceLanguage())
+      }
+      byPhrase={(hearers) => takesSpokenYes(card.spokenYes, hearers)}
+      approve={() => answer("allow", session.hearers())}
+      refuse={() => answer("refuse", session.hearers())}
+    />
+  );
+}
+
+function ScopedLine(
+  props: Line & Readonly<{ scope: VoiceApprovalScope }>,
 ): React.ReactNode {
   const { scope, target } = props;
   const { session, conversationId } = scope;
@@ -72,24 +84,30 @@ function ScopedLine(
     session.subscribe,
     session.approvalEpoch,
   );
-  const spokenApprovals = React.useSyncExternalStore(
+  const language = React.useSyncExternalStore(
     session.subscribe,
-    session.takesSpokenApprovals,
+    session.voiceLanguage,
   );
-  const listening = voiceIsListening(status) && spokenApprovals;
+  const hearers = React.useSyncExternalStore(
+    session.subscribe,
+    session.hearers,
+  );
+  const listening = voiceIsListening(status);
+  const byPhrase = listening && (props.byPhrase?.(hearers) ?? true);
+  const byCard = listening && !byPhrase;
   const [confirmation, setConfirmation] =
     React.useState<VoiceConfirmation | null>(null);
   const [reread, setReread] = React.useState(0);
-  const approve = React.useRef(props.approve);
-  approve.current = props.approve;
+  const now = React.useRef(props);
+  now.current = props;
 
   React.useEffect(() => {
-    if (!listening) {
+    if (!byPhrase) {
       setConfirmation(null);
       return undefined;
     }
     let current = true;
-    void readPhrase(scope, target)
+    void readPhrase(session.organisation, { conversationId, target, language })
       .catch(() => null)
       .then((read) => {
         if (current) setConfirmation(read);
@@ -98,27 +116,44 @@ function ScopedLine(
       current = false;
     };
   }, [
-    listening,
+    byPhrase,
     epoch,
     reread,
     session,
+    language,
     conversationId,
     target.kind,
     target.id,
   ]);
 
-  const phrase = confirmation?.phrase ?? null;
+  const phrase = byPhrase ? (confirmation?.phrase ?? null) : null;
   const expiresAt = confirmation?.expiresAt ?? null;
   React.useEffect(() => {
-    if (phrase === null) return undefined;
-    session.announcePhrase(phrase);
+    if (phrase === null && !byCard) return undefined;
+    const { sentences } = session;
+    const question = now.current.question?.(session);
+    session.announceCard(
+      target,
+      phrase,
+      inOneBreath(
+        session.voiceLanguage(),
+        ...(question === undefined ? [] : [question]),
+        phrase === null
+          ? sentences.allowOnCard
+          : sentences.sayToConfirm(phrase),
+      ),
+    );
     return session.registerApproval({
       conversationId,
       target,
       phrase,
-      approve: () => approve.current(),
+      approve: () => now.current.approve(),
+      refuse:
+        now.current.refuse === undefined
+          ? null
+          : async () => (await now.current.refuse?.()) ?? null,
     });
-  }, [phrase, session, conversationId, target.kind, target.id]);
+  }, [phrase, byCard, session, conversationId, target.kind, target.id]);
   React.useEffect(() => {
     if (expiresAt === null) return undefined;
     const timer = window.setTimeout(

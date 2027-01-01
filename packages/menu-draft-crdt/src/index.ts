@@ -91,6 +91,7 @@ export {
   type MenuStockUnit,
 } from "./option-stock.ts";
 export {
+  newTranslation,
   parseMenuTranslationsJson,
   translatedText,
   translationState,

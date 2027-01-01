@@ -1,25 +1,22 @@
 import {
   holdsJapaneseScript,
-  normalizeVoicePhrase,
-  parseVoiceConfirmationCheck,
   type ChatTranscriptionPath,
+  type OperationWords,
   type VoiceConfirmationTarget,
   type VoiceHeard,
+  type VoiceHearers,
   type VoiceMacLanguageLimit,
 } from "@kiji-kinetics/control-api";
+import {
+  heardPhrase,
+  soundsLikePhrase,
+  spokenYesOrNo,
+} from "@kiji-kinetics/control-api/speech/phrase";
+import { speakable } from "@kiji-kinetics/control-api/speech/speakable";
 import type { Language } from "@kiji-kinetics/std/language";
 
-import {
-  controlAnswer,
-  controlWrite,
-} from "@kiji-kinetics/control/portal/control-client";
-import {
-  encodeVoiceWav,
-  isVoiceConfirmationAttempt,
-  readVoiceCommand,
-  type VoiceCommand,
-} from "./command";
-import { readBenchCommand, type BenchCommand } from "./bench-command";
+import { encodeVoiceWav, readVoiceCommand, type VoiceCommand } from "./command";
+import type { BenchCommandRunner, SpokenAnswer } from "./bench-command";
 import {
   closeVoiceAudio,
   connectVoiceMicrophone,
@@ -35,12 +32,15 @@ import {
 } from "./capture";
 import { addVoiceCount, addVoiceHeard } from "./counts";
 import { deleteVoiceModels } from "./model-cache";
+import { checkPhrase } from "./requests";
 import {
   readStored,
   rememberVoiceControl,
+  rememberVoiceHearers,
   rememberVoiceHost,
   rememberVoiceLanguage,
   voiceControlIsOn,
+  voiceHearersChoice,
   voiceHostChoice,
   voiceLanguageChoice,
   writeStored,
@@ -49,7 +49,6 @@ import { spokenSentences, type SpokenSentences } from "./spoken-sentences";
 import { StartAttempt } from "./start-attempt";
 import { VoiceTransport } from "./transport";
 import type { VoiceTalkKey } from "./voice-messages";
-import { WAKE_PHRASE } from "./wake-phrase";
 import type { VoiceWorkerEvent } from "./worker-protocol";
 
 const LOCK_NAME = "pantry-voice-control";
@@ -84,9 +83,16 @@ export type VoiceStatus =
 type VoiceApproval = Readonly<{
   conversationId: string;
   target: VoiceConfirmationTarget;
-  phrase: string;
+  phrase: string | null;
   approve: () => Promise<VoiceApprovalEnd>;
+  refuse: (() => Promise<VoiceApprovalEnd>) | null;
 }>;
+
+type Announcement = Readonly<{ card: string; text: string }>;
+
+function cardKey({ kind, id }: VoiceConfirmationTarget): string {
+  return `${kind}:${id}`;
+}
 
 export type VoiceTurn = Readonly<{
   id: number;
@@ -95,7 +101,8 @@ export type VoiceTurn = Readonly<{
   said: string;
 }>;
 
-export type VoiceApprovalEnd = string | null | Readonly<{ said: string }>;
+export type VoiceApprovalEnd =
+  string | null | Readonly<{ said: OperationWords }>;
 
 export function voiceIsListening(status: VoiceStatus): boolean {
   return (
@@ -152,8 +159,10 @@ export class VoiceSession {
   private readonly approvals = new Map<string, VoiceApproval>();
   private epoch = 0;
   private holdingAnnouncements = false;
-  private announcements: string[] = [];
-  private announced: string | null = null;
+  private announcements: Announcement[] = [];
+  private readonly announced = new Set<string>();
+  private asked: string | null = null;
+  readonly cardConversation = `conv_${crypto.randomUUID()}`;
   private lastTurn: VoiceTurn | null = null;
   private talking = false;
   private hold: { timer: number; started: boolean } | null = null;
@@ -199,8 +208,8 @@ export class VoiceSession {
     private readonly organisationId: string,
     private readonly sink: VoiceCommandSink,
     private readonly bench: (
-      command: BenchCommand,
-    ) => Promise<string | null> | null = () => null,
+      ...heard: Parameters<BenchCommandRunner>
+    ) => Promise<SpokenAnswer | null> | null = () => null,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -230,10 +239,11 @@ export class VoiceSession {
   readonly macLanguageLimit = (): VoiceMacLanguageLimit | null | undefined =>
     this.transport?.macLanguageLimit;
 
-  readonly takesSpokenApprovals = (): boolean => this.voiceLanguage() === "en";
+  readonly hearers = (): VoiceHearers =>
+    voiceHearersChoice(this.organisationId);
 
   registerApproval(approval: VoiceApproval): () => void {
-    const key = `${approval.target.kind}:${approval.target.id}`;
+    const key = cardKey(approval.target);
     this.approvals.set(key, approval);
     return () => {
       if (this.approvals.get(key) === approval) this.approvals.delete(key);
@@ -246,15 +256,33 @@ export class VoiceSession {
 
   releaseAnnouncements(): void {
     this.holdingAnnouncements = false;
-    for (const text of this.announcements.splice(0)) this.utter(text);
+    for (const waiting of this.announcements.splice(0)) this.ask(waiting);
   }
 
-  announcePhrase(phrase: string): void {
-    if (this.announced === phrase) return;
-    this.announced = phrase;
-    const text = `To confirm, say ${WAKE_PHRASE}, ${phrase}.`;
-    if (this.holdingAnnouncements) this.announcements.push(text);
-    else this.utter(text);
+  announceCard(
+    target: VoiceConfirmationTarget,
+    phrase: string | null,
+    text: string,
+  ): void {
+    if (!this.noteAnnounced(target, phrase)) return;
+    const card = cardKey(target);
+    if (this.holdingAnnouncements) this.announcements.push({ card, text });
+    else this.ask({ card, text });
+  }
+
+  noteAnnounced(
+    target: VoiceConfirmationTarget,
+    phrase: string | null,
+  ): boolean {
+    const key = `${cardKey(target)}:${phrase ?? ""}`;
+    if (this.announced.has(key)) return false;
+    this.announced.add(key);
+    return true;
+  }
+
+  private ask({ card, text }: Announcement): void {
+    this.asked = card;
+    this.utter(text);
   }
 
   private openTurn(words: string, approval: VoiceTurn["approval"]): void {
@@ -278,8 +306,12 @@ export class VoiceSession {
   private utter(sentence: string): void {
     if (this.stream === null || sentence.length === 0) return;
     const turn = this.speechTurn;
+    const words = speakable(
+      sentence,
+      holdsJapaneseScript(sentence) ? "ja" : "en",
+    );
     this.speechQueue = this.speechQueue.then(() =>
-      this.sayInOrder(sentence, turn).catch(() => undefined),
+      this.sayInOrder(words, turn).catch(() => undefined),
     );
   }
 
@@ -333,55 +365,87 @@ export class VoiceSession {
     this.answerSound = null;
   }
 
+  private answerToCard(
+    command: VoiceCommand,
+  ): ((heard: VoiceHeard) => Promise<string>) | null {
+    const card = this.asked;
+    this.asked = null;
+    if (command.kind === "stop" || command.kind === "empty") return null;
+    const { text } = command;
+    const waiting = [...this.approvals.values()].flatMap((approval) =>
+      approval.phrase === null ? [] : [{ ...approval, phrase: approval.phrase }],
+    );
+    if (
+      soundsLikePhrase(
+        text,
+        waiting.map(({ phrase }) => phrase),
+      )
+    ) {
+      const spoken = heardPhrase(text);
+      const said =
+        waiting.find(({ phrase }) => heardPhrase(phrase) === spoken) ??
+        waiting[0];
+      return said === undefined
+        ? null
+        : this.confirmSpoken.bind(this, text, said.conversationId);
+    }
+    const asked = card === null ? undefined : this.approvals.get(card);
+    if (asked === undefined) return null;
+    const { phrase, refuse } = asked;
+    switch (spokenYesOrNo(text)) {
+      case "yes":
+        this.asked = card;
+        return () =>
+          Promise.resolve(
+            phrase === null
+              ? this.sentences.allowOnCard
+              : this.sentences.sayToConfirm(phrase),
+          );
+      case "no":
+        return refuse === null ? null : () => this.refuseSpoken(refuse);
+      case null:
+        return null;
+    }
+  }
+
   private async confirmSpoken(
     transcript: string,
+    conversationId: string,
     heard: VoiceHeard,
   ): Promise<string> {
-    const waiting = [...this.approvals.values()];
-    const spoken = normalizeVoicePhrase(transcript);
-    const conversationId = (
-      waiting.find(({ phrase }) => normalizeVoicePhrase(phrase) === spoken) ??
-      waiting[0]
-    )?.conversationId;
-    if (conversationId === undefined) return "That card is gone.";
+    const { sentences } = this;
     try {
-      const answer = await controlAnswer(
-        controlWrite(
-          `/v1/control/organisations/${encodeURIComponent(this.organisationId)}/voice/confirmations/check`,
-          "POST",
-          {
-            conversationId,
-            transcript,
-            transcriptionPath: heard.path,
-            transcriptionEngine: heard.engine,
-          },
-        ),
+      const check = await checkPhrase(
+        this.organisationId,
+        { conversationId, transcript },
+        heard,
       );
-      const check = parseVoiceConfirmationCheck(answer.body);
-      if (check === null)
-        return this.sentences.refusal.transcription_unavailable;
+      if (check === null) return sentences.refusal.transcription_unavailable;
       if (check.outcome === "refused") {
         this.epoch += 1;
         this.notify();
-        return "That did not match. The card stays open.";
+        return sentences.phraseMissed;
       }
-      const approval = this.approvals.get(
-        `${check.target.kind}:${check.target.id}`,
-      );
-      if (approval === undefined) return "That card is gone.";
-      const end = await approval
-        .approve()
-        .catch(() => "That did not work. The card stays open.");
+      const approval = this.approvals.get(cardKey(check.target));
+      if (approval === undefined) return sentences.cardGone;
+      const end = await approval.approve().catch(() => sentences.cardFailed);
       if (end === null || typeof end !== "string") {
         this.changeTurn({ approval: "approved" });
-        return end?.said ?? "Done.";
+        return end?.said[this.voiceLanguage()] ?? sentences.done;
       }
       this.epoch += 1;
       this.notify();
       return end;
     } catch {
-      return this.sentences.refusal.transcription_unavailable;
+      return sentences.refusal.transcription_unavailable;
     }
+  }
+
+  private async refuseSpoken(
+    refuse: () => Promise<VoiceApprovalEnd>,
+  ): Promise<string> {
+    const end = await refuse().catch(() => this.sentences.cardFailed);
+    return typeof end === "string" ? end : this.sentences.refused;
   }
 
   private notify(): void {
@@ -415,6 +479,11 @@ export class VoiceSession {
   chooseLanguage(language: Language): void {
     rememberVoiceLanguage(this.organisationId, language);
     this.transport?.useLanguage(language);
+    this.notify();
+  }
+
+  chooseHearers(hearers: VoiceHearers): void {
+    rememberVoiceHearers(this.organisationId, hearers);
     this.notify();
   }
 
@@ -734,15 +803,10 @@ export class VoiceSession {
       if (command.kind === "empty") {
         this.heardNothing();
       } else {
-        const phrases = this.takesSpokenApprovals()
-          ? [...this.approvals.values()].map((approval) => approval.phrase)
-          : [];
-        if (
-          command.kind !== "stop" &&
-          isVoiceConfirmationAttempt(command.text, phrases)
-        ) {
-          this.openTurn(command.text, "asked");
-          const sentence = await this.confirmSpoken(command.text, result.heard);
+        const answerCard = this.answerToCard(command);
+        if (answerCard !== null) {
+          this.openTurn(result.text, "asked");
+          const sentence = await answerCard(result.heard);
           if (generation !== this.generation) return;
           this.speak(sentence);
         } else {
@@ -751,35 +815,36 @@ export class VoiceSession {
             "none",
           );
           this.holdAnnouncements();
-          let sentence = await this.runShort(command);
-          if (sentence === null) {
+          let answer = await this.runShort(command, result.heard);
+          if (answer === null) {
             this.releaseAnnouncements();
-            sentence = await this.sink(command, result.heard);
+            answer = await this.sink(command, result.heard);
           }
           if (generation !== this.generation) return;
-          if (sentence !== null) this.speak(sentence);
+          if (answer !== null) this.speak(answer);
         }
       }
     }
     this.listenAgain();
   }
 
-  private async runShort(command: VoiceCommand): Promise<string | null> {
-    if (command.kind !== "send") return null;
-    const { text } = command;
+  private async runShort(
+    command: Exclude<VoiceCommand, Readonly<{ kind: "empty" }>>,
+    heard: VoiceHeard,
+  ): Promise<SpokenAnswer | null> {
     try {
-      return await this.bench(
-        readBenchCommand(text) ?? { kind: "sentence", text },
-      );
+      return await this.bench(command, heard);
     } catch {
       return this.sentences.didNotWork;
     }
   }
 
-  speak(sentence: string): void {
+  speak(answer: SpokenAnswer): void {
+    const { say, speech } =
+      typeof answer === "string" ? { say: answer, speech: answer } : answer;
     if (this.stream !== null) this.cancelSpeech();
-    this.changeTurn({ said: sentence });
-    this.utter(sentence);
+    this.changeTurn({ said: say });
+    this.utter(speech);
     this.releaseAnnouncements();
   }
 

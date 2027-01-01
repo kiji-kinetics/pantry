@@ -1,4 +1,6 @@
 import {
+  cardShop,
+  hasMerchant,
   operationShop,
   type OperationShop,
 } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
@@ -18,8 +20,10 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { CODE_WORD, RECORD_ID, orNull } from "@kiji-kinetics/operations/read";
+import { NOT_HEARD, oneNamed } from "@kiji-kinetics/operations/spoken";
+import { heardMoney } from "@kiji-kinetics/control-api/speech/slots";
 import { Type, type Static } from "typebox";
-import { findMenuPriceItem } from "../menu-price-action";
+import { findMenuPriceItem, menuItemNames } from "../menu-price-action";
 import { signalCafeMenuScreens } from "../menu-screen-signal";
 import { productPagesChanged } from "./products";
 
@@ -125,6 +129,7 @@ export const menuItemPriceChange = defineOperation({
     role: "operator",
     decideRole: "admin",
     readRole: "viewer",
+    spokenYes: "on_personal_device",
   },
   content: {
     scope: "shop:products",
@@ -139,9 +144,7 @@ export const menuItemPriceChange = defineOperation({
     context: OperationCardContext<Env>,
     input,
   ): Promise<OperationCard<PriceRefusal>> => {
-    const shop = await operationShop(context);
-    if (shop === null) throw new Error("Commerce gave no records of the shop");
-    const planned = planPrice(shop, input);
+    const planned = planPrice(await cardShop(context), input);
     if (planned.kind === "refused") return planned;
     const { item, after } = planned;
     const { currency } = item.before.price;
@@ -183,6 +186,39 @@ export const menuItemPriceChange = defineOperation({
         : wasPriceMinor === null
           ? `価格を${moneyText(priceMinor, currency)}に変更しました。`
           : `価格を${moneyText(priceMinor, currency)}に変更しました。ボードには元の価格${moneyText(wasPriceMinor, currency)}も表示します。`,
+  },
+  spoken: {
+    forms: {
+      en: [
+        "(change|set|lower|raise|reduce|drop|put) the price of [the |our ]{item} to {price}",
+        "(change|set|lower|raise|reduce|drop|put) [the |our ]{item} to {price}",
+      ],
+      ja: [
+        "{item}の(価格|値段)を{price}に[変更|変更します]",
+        "{item}を{price}に[変更|変更します|値下げ|値上げ]",
+      ],
+    },
+    read: async (context, { item, price = "" }) => {
+      if (!(await hasMerchant(context))) return NOT_HEARD;
+      const { snapshot } = await cardShop(context);
+      const priced = menuItemNames(snapshot).flatMap((each) => {
+        const priceMinor = heardMoney(price, each.currency);
+        return priceMinor === null ? [] : [{ ...each, priceMinor }];
+      });
+      return (
+        oneNamed(
+          priced,
+          ({ names }) => names,
+          item,
+          ({ itemId, priceMinor }) => ({
+            itemId,
+            priceMinor,
+            deal: false,
+            expectedPriceMinor: null,
+          }),
+        ) ?? NOT_HEARD
+      );
+    },
   },
   run: async (
     context: OperationContext<Env>,

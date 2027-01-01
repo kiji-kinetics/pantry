@@ -2,24 +2,59 @@ async (page) => {
   const URL = "http://127.0.0.1:3198/home-preview.html?view=kitchen";
   const ARTIFACTS = JOURNEY_ARTIFACTS;
   const SPEECH = JOURNEY_SPEECH;
-  const words = (en) => ({ en, ja: en });
+  const words = (en, ja = en) => ({ en, ja });
   const decision = (order, title, minutes) => ({
     kind: "operation",
     id: `dec_${String(order).padStart(32, "0")}`,
     operation: `journey.step_${order}`,
-    title: words(title),
-    facts: [{ label: words("Code"), before: null, after: "MATCHA20" }],
+    title,
+    facts: [
+      { label: words("Code", "コード"), before: null, after: "MATCHA20" },
+      { label: words("Ends", "終了"), before: "18:00", after: "15:00" },
+    ],
     level: 2,
+    spokenYes: "shop",
+    heardBy: "shop",
     digest: `digest_${order}`,
     caseId: null,
     createdAt: Date.now() - order * 1_000,
     expiresAt: Date.now() + minutes * 60_000,
   });
-  const discount = decision(1, "Create a discount", 10);
-  const second = decision(2, "Change the shop hours", 20);
+  const discount = decision(1, words("Create a discount", "割引を作成"), 10);
+  const second = decision(2, words("Change the shop hours"), 20);
+  const hours = {
+    kind: "card",
+    source: "operation",
+    id: `dec_${"7".repeat(32)}`,
+    digest: "7".repeat(64),
+    phrase: "confirm change nine nine five",
+  };
+  const turn = (say, speech = say, waiting = null, changed = false) => ({
+    ok: true,
+    heard: true,
+    say,
+    speech,
+    changed,
+    waiting,
+  });
+  const turns = [];
+  const turnAnswer = ({ text, waiting, askedLast }) => {
+    if (/^we close at 3 on sunday/iu.test(text))
+      return turn(
+        "Change the opening hours. Sunday: 10:00–15:00. To confirm, say: confirm change nine nine five.",
+        undefined,
+        hours,
+      );
+    if (waiting?.id === hours.id && /^cancel$/iu.test(text))
+      return turn(
+        askedLast ? "I did not do it. Nothing changed." : "Not asked.",
+      );
+    return { ok: true, heard: false };
+  };
 
   let waiting = [];
   const sent = [];
+  const refused = [];
   const sockets = new Set();
   const signal = () => {
     for (const socket of sockets)
@@ -47,6 +82,16 @@ async (page) => {
     waiting = waiting.filter((each) => each.id !== id);
     return json(route, { ok: true, said: words("The discount works now.") });
   });
+  await context.route(/\/operation-decisions\/[^/]+\/refuse$/u, (route) => {
+    refused.push(route.request().postDataJSON());
+    waiting = [];
+    return json(route, { ok: true });
+  });
+  await context.route(/\/voice\/turns$/u, (route) => {
+    const asked = route.request().postDataJSON();
+    turns.push(asked);
+    return json(route, turnAnswer(asked));
+  });
   await context.addInitScript((speech) => {
     const network = window.fetch.bind(window);
     let preview = network;
@@ -61,7 +106,7 @@ async (page) => {
           globalThis.journeyChats += 1;
         if (/\/voice\/transcriptions$/u.test(url))
           globalThis.journeyTranscriptions += 1;
-        return /\/decisions$|\/operation-decisions\//u.test(url)
+        return /\/decisions$|\/operation-decisions\/|\/voice\/turns$/u.test(url)
           ? network(input, init)
           : preview(input, init);
       },
@@ -117,6 +162,20 @@ async (page) => {
       .waitFor({ timeout: 15_000 });
   const read = (name) => page.evaluate((key) => globalThis[key], name);
   const headline = () => wall.locator("h1").innerText();
+  const hears = (sentence) =>
+    page
+      .waitForFunction((each) => {
+        const at = globalThis.journeySaid.indexOf(each);
+        if (at < 0) return false;
+        globalThis.journeySaid.splice(0, at + 1);
+        return true;
+      }, sentence)
+      .catch(async () => {
+        const said = (await read("journeySaid")).slice(-3);
+        throw new Error(
+          `Pantry did not say "${sentence}", but ${JSON.stringify(said)}`,
+        );
+      });
   const press = async () => {
     const box = await wall.locator(".kitchen-mode-talk").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -226,6 +285,12 @@ async (page) => {
     ),
     "the phrase of the decision stands under its buttons",
   );
+  await hears(
+    "Create a discount. Code: MATCHA20. Ends: 3 PM instead of 6 PM. To confirm, say: confirm change three five seven.",
+  );
+  proved.push(
+    "Pantry reads the decision aloud: what changes, the values and the phrase",
+  );
   await shot("voice-5-phrase");
   await say("Confirm change three five nine.");
   await page.mouse.up();
@@ -294,6 +359,63 @@ async (page) => {
   );
   waiting = [];
   signal();
+  await view("quiet");
+
+  waiting = [{ ...discount, digest: "digest_no" }];
+  signal();
+  await view("decision");
+  await wall.getByText("confirm change three five seven").waitFor();
+  await say("No.");
+  await page.mouse.up();
+  await hears("I did not do it. Nothing changed.");
+  check(
+    refused.length === 1 && refused[0].digest === "digest_no",
+    `a spoken no refuses the decision that Pantry read last (${JSON.stringify(refused[0])})`,
+  );
+  await view("quiet");
+
+  await say("We close at 3 on Sunday.");
+  await page.mouse.up();
+  await hears(
+    "Change the opening hours. Sunday: 10 AM to 3 PM. To confirm, say: confirm change nine nine five.",
+  );
+  await say("Cancel.");
+  await page.mouse.up();
+  await hears("I did not do it. Nothing changed.");
+  const [close, cancel] = turns.slice(-2);
+  check(
+    close.waiting === null &&
+      cancel.waiting.phrase === hours.phrase &&
+      cancel.askedLast === true &&
+      cancel.hearers === "shop" &&
+      (await read("journeyChats")) === 2,
+    "a short sentence changes the hours after a yes, and the word cancel ends the question without the chat",
+  );
+
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith("pantry.voice.on."))
+        localStorage.setItem(
+          key.replace("pantry.voice.on.", "pantry.voice.language."),
+          "ja",
+        );
+  });
+  waiting = [{ ...discount, digest: "digest_ja" }];
+  signal();
+  await view("decision");
+  await wall.getByText("変更を確認 3 5 7").waitFor();
+  await shot("voice-8-japanese");
+  await hears(
+    "割引を作成。コード、MATCHA20。終了、15時。変更前は18時。確認するには「変更を確認 3 5 7」と言ってください。",
+  );
+  await say("変更を確認、三、五、七です。");
+  await page.mouse.up();
+  await view("outcome");
+  check(
+    sent.at(-1).digest === "digest_ja" && sent.at(-1).hearers === "shop",
+    "in Japanese, Pantry reads the values and the phrase, and the phrase allows the card",
+  );
+  await button("Back to the shop").click();
   await view("quiet");
 
   await page.setViewportSize({ width: 320, height: 690 });

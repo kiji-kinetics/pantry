@@ -106,6 +106,20 @@ export type CommerceShopHoursV1 = apiCommerceShopHoursV1;
 export type SetCommerceShopHoursV1 = apiSetCommerceShopHoursV1;
 export type CommerceShopHoursChangeV1 = apiCommerceShopHoursChangeV1;
 
+export function menuEntryNames(
+  entry: CommerceFoodServiceResourcesV1["menus"][number]["entries"][number],
+  productTitle: string | null | undefined,
+): readonly string[] {
+  const names = [
+    entry.name,
+    productTitle,
+    ...(entry.translations ?? []).map(({ name }) => name),
+  ];
+  return [...new Set(names)].filter(
+    (name): name is string => typeof name === "string" && name !== "",
+  );
+}
+
 export type PublishMenuCommand = CommandBase &
   Readonly<{
     schemaVersion: "commerce.publish-menu.v1";

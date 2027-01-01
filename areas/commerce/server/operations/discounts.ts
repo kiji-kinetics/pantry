@@ -4,7 +4,10 @@ import {
   type ShopDiscount,
   type ShopDiscountDraft,
 } from "@kiji-kinetics/control-api";
-import { operationMerchant } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
+import {
+  hasMerchant,
+  operationMerchant,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -17,9 +20,9 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
-import { heardKey } from "@kiji-kinetics/operations/spoken";
+import { NOT_HEARD, heardKey } from "@kiji-kinetics/operations/spoken";
 import { Type } from "typebox";
-import { moneyText } from "@kiji-kinetics/operations/card-text";
+import { momentText, moneyText } from "@kiji-kinetics/operations/card-text";
 import {
   createShopDiscount,
   readShopDiscounts,
@@ -256,6 +259,7 @@ export const discountTurnOff = defineOperation({
       ja: ["割引{code}を停止", "割引{code}を停止して", "割引{code}を止めて"],
     },
     read: async (context, { code = "" }) => {
+      if (!(await hasMerchant(context))) return NOT_HEARD;
       const named = (await discountsOfToday(context)).find(
         (each) => each.code !== null && heardKey(each.code) === heardKey(code),
       );
@@ -326,8 +330,14 @@ function draftFacts(draft: ShopDiscountDraft | null): readonly OperationFact[] {
         ? null
         : moneyText(minimumSubtotalMinor, "JPY"),
     ),
-    ...fact({ en: "Starts", ja: "開始" }, draft.startsAt),
-    ...fact({ en: "Ends", ja: "終了" }, draft.endsAt),
+    ...fact(
+      { en: "Starts", ja: "開始" },
+      draft.startsAt === null ? null : momentText(draft.startsAt),
+    ),
+    ...fact(
+      { en: "Ends", ja: "終了" },
+      draft.endsAt === null ? null : momentText(draft.endsAt),
+    ),
     ...fact(
       { en: "Use limit", ja: "利用上限" },
       usageLimit === null ? null : String(usageLimit),

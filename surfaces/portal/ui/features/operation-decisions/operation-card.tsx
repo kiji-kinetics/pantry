@@ -1,12 +1,11 @@
 import {
   factTexts,
-  HIGHEST_SPOKEN_LEVEL,
   type OperationDecisionState,
   type OperationDecisionView,
   type PendingOperationFact,
 } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
+import { VoiceOperationLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { ListChecks } from "lucide-react";
@@ -131,21 +130,16 @@ export function OperationCard(
           allow={{
             label: card.title[language],
             className: "primary-button",
-            onSelect: () => void answer("allow", false),
+            onSelect: () => void answer("allow", null),
           }}
           refuse={{
             label: text.refuse,
             className: "secondary-button",
-            onSelect: () => void answer("refuse", false),
+            onSelect: () => void answer("refuse", null),
           }}
         />
       ) : null}
-      {answers && card.level <= HIGHEST_SPOKEN_LEVEL ? (
-        <VoiceApprovalLine
-          target={{ kind: "operation", id: `${card.id}.${card.digest}` }}
-          approve={() => answer("allow", true)}
-        />
-      ) : null}
+      {answers ? <VoiceOperationLine card={card} answer={answer} /> : null}
       {problem === null ? null : (
         <p className="draft-message-error" role="alert">
           {problem}

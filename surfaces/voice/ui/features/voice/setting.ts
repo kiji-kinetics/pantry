@@ -1,4 +1,7 @@
-import type { ChatTranscriptionPath } from "@kiji-kinetics/control-api";
+import type {
+  ChatTranscriptionPath,
+  VoiceHearers,
+} from "@kiji-kinetics/control-api";
 import { isLanguage, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import React from "react";
@@ -11,6 +14,10 @@ function onKey(organisationId: string): string {
 
 function hostKey(organisationId: string): string {
   return `pantry.voice.host.${organisationId}`;
+}
+
+function hearersKey(organisationId: string): string {
+  return `pantry.voice.hearers.${organisationId}`;
 }
 
 function languageKey(organisationId: string): string {
@@ -77,4 +84,20 @@ export function rememberVoiceLanguage(
   language: Language,
 ): void {
   writeStored(languageKey(organisationId), language);
+}
+
+export function voiceHearersChoice(organisationId: string): VoiceHearers {
+  return readStored(hearersKey(organisationId)) === "person"
+    ? "person"
+    : "shop";
+}
+
+export function rememberVoiceHearers(
+  organisationId: string,
+  hearers: VoiceHearers,
+): void {
+  writeStored(
+    hearersKey(organisationId),
+    hearers === "person" ? hearers : null,
+  );
 }

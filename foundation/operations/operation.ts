@@ -12,8 +12,13 @@ import type {
 import type { AuthorizedSharedScreen } from "@kiji-kinetics/control/worker/authorization";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isRecord, sleep } from "@kiji-kinetics/std";
-import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
+import { canonicalJson, isRecord, sleep } from "@kiji-kinetics/std";
+import {
+  spokenForm,
+  type HeardWords,
+  type SpokenForm,
+  type SpokenInput,
+} from "./spoken";
 
 export type Words = OperationWords;
 
@@ -92,7 +97,7 @@ type OperationDestination = Readonly<{
   turnCapability: CapabilityKey;
 }>;
 
-type UndoStep = Readonly<{ id: string; input: unknown }>;
+export type UndoStep = Readonly<{ id: string; input: unknown }>;
 
 type OperationUndoSpec<Input, Outcome> =
   | Readonly<{ kind: "final" }>
@@ -165,9 +170,6 @@ export type OperationCard<Refusal extends string, Outcome = never> =
     }>
   | OperationRefused<Refusal>;
 
-type SpokenInput<Input, Refusal extends string> =
-  Readonly<{ kind: "input"; input: Input }> | OperationRefused<Refusal>;
-
 type OperationSpec<
   Id extends string,
   Input extends TSchema,
@@ -192,6 +194,7 @@ type OperationSpec<
     decideRole?: "admin";
     readRole: ControlRole | "asker";
     sharedScreen?: "may_decide";
+    spokenYes?: "on_personal_device";
   }>;
   content: OperationContent<Static<Input>>;
   destination?: (input: Static<Input>) => OperationDestination;
@@ -216,7 +219,7 @@ type OperationSpec<
     read: (
       context: OperationCardContext<Bindings>,
       heard: HeardWords,
-    ) => Promise<SpokenInput<Static<Input>, Refusal>>;
+    ) => Promise<SpokenInput<Static<Input>> | OperationRefused<Refusal>>;
   }>;
   humanOnly?: HumanOnlyReason;
   run: (
@@ -246,7 +249,7 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
     read: (
       context: OperationCardContext<Bindings>,
       heard: HeardWords,
-    ) => Promise<SpokenInput<unknown, string>>;
+    ) => Promise<SpokenInput<unknown> | OperationRefused<string>>;
   }> | null;
   humanOnly: HumanOnlyReason | null;
   admit: (value: unknown) => AdmittedInput;
@@ -492,14 +495,19 @@ export function requiredMemberGrant(
 }
 
 export function undoStepOf(
-  { undo }: Pick<Operation<never>, "undo">,
+  { id, undo }: Pick<Operation<never>, "id" | "undo">,
   input: unknown,
   outcome: unknown,
 ): UndoStep | null {
-  return undo.kind === "final" ||
+  if (
+    undo.kind === "final" ||
     (isRecord(outcome) && outcome.changed === false)
+  )
+    return null;
+  const step = undo.step(input, outcome);
+  return step?.id === id && canonicalJson(step.input) === canonicalJson(input)
     ? null
-    : undo.step(input, outcome);
+    : step;
 }
 
 export function onlyAskerDecides(

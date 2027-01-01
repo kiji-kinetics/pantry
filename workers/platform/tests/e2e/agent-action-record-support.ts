@@ -1,5 +1,7 @@
 import { isRecord } from "@kiji-kinetics/std";
 
+import { organisationDatabase } from "./organisation-database";
+
 export type ActionView = Readonly<Record<string, unknown>>;
 
 export const NO_FILTER = {
@@ -52,4 +54,17 @@ export function recordLines(request: string): readonly ActionView[] {
   const lines: unknown = JSON.parse(plain.slice(start, end + 2));
   if (!Array.isArray(lines)) throw new Error("The action record is no list");
   return lines.filter(isRecord);
+}
+
+export async function linesBecomeOlder(
+  organisationId: string,
+  ms: number,
+): Promise<void> {
+  await organisationDatabase(organisationId)
+    .prepare(
+      `UPDATE activity SET started_at = started_at - ?1,
+              settled_at = settled_at - ?1 WHERE organisation_id = ?2`,
+    )
+    .bind(ms, organisationId)
+    .run();
 }

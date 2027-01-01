@@ -573,6 +573,22 @@ async function agentPermissionRequestSummaries(
   }));
 }
 
+export async function readMissingPermissions(
+  scope: OrganisationExecutionScope,
+  requestId: string,
+): Promise<readonly string[] | null> {
+  const stored = await readAgentPermissionRequest(
+    scope.database,
+    scope.organisationId,
+    requestId,
+  );
+  const missing =
+    stored === null ? null : await missingItems(scope, stored, Date.now());
+  return missing === null
+    ? null
+    : [...missing.capabilityIds, ...missing.entityTypeReads];
+}
+
 export async function pendingPermissionRequests(
   authorized: MemberReader,
 ): Promise<readonly PendingPermissionRequest[]> {

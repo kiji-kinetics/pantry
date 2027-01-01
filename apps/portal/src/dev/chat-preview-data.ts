@@ -333,6 +333,7 @@ async function previewFetch(
               },
               {
                 kind: "assistant",
+                heardBy: "shop",
                 eventId: "two",
                 usage: {
                   requestId: "preview_request",
@@ -528,6 +529,7 @@ function startFailedPreviewStream(
         kind: "assistant_text_delta",
         sequence: 1,
         text: "This answer is unfinished.",
+        heardBy: "shop",
       }) + "\n",
     ),
   );
@@ -578,7 +580,12 @@ async function writePreviewStream(
 }
 
 function previewStreamDelta(text: string, index: number): ChatStreamRecord {
-  return { kind: "assistant_text_delta", sequence: index + 1, text };
+  return {
+    kind: "assistant_text_delta",
+    sequence: index + 1,
+    text,
+    heardBy: "shop",
+  };
 }
 
 function previewStreamAnswer(): import("@kiji-kinetics/control-api/portal/chat").ChatTimelineView[] {
@@ -586,6 +593,7 @@ function previewStreamAnswer(): import("@kiji-kinetics/control-api/portal/chat")
   return [
     {
       kind: "assistant",
+      heardBy: "shop",
       eventId: "streamed-answer",
       requestId: "preview_request",
       sequence: 7,
@@ -725,6 +733,7 @@ function freshPreviewTimeline(turns: readonly FreshPreviewTurn[]): import("@kiji
     },
     {
       kind: "assistant" as const,
+      heardBy: "shop" as const,
       eventId: `fresh-answer-${index}`,
       sequence: index * 2 + 2,
       requestId: turn.requestId,
@@ -813,6 +822,7 @@ function previewSentAnswer(): import("@kiji-kinetics/control-api/portal/chat").C
     },
     {
       kind: "assistant",
+      heardBy: "shop",
       eventId: "sent-answer",
       sequence: 7,
       requestId,

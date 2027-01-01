@@ -1,3 +1,4 @@
+import { cancelRunningTurn } from "./chat-queued-steer-support";
 import { fixtureDatabase } from "./organisation-database";
 import { exports } from "cloudflare:workers";
 import {
@@ -23,7 +24,6 @@ import {
   createConversation,
   installMemoryFixture,
   postJson,
-  storedConversation,
   workKind,
   type Member,
   type MemoryFixture,
@@ -466,7 +466,7 @@ it(
 
     const cancelledChat = newConversationId();
     await createConversation(author, cancelledChat, fixture.route);
-    journey.beforeTool = cancelTurn.bind(null, author, cancelledChat);
+    journey.beforeTool = cancelRunningTurn.bind(null, author, cancelledChat);
     await ask(
       author,
       fixture.paths.chat,
@@ -524,32 +524,6 @@ function receiptOf(body: unknown): Receipt {
   const holder = isRecord(body.current) ? body.current : body;
   if (!isRecord(holder.receipt)) throw new Error(JSON.stringify(body));
   return holder.receipt as Receipt;
-}
-
-async function cancelTurn(
-  person: Member,
-  conversationId: ConversationId,
-): Promise<void> {
-  const stored = await storedConversation(person, conversationId);
-  if (stored?.conversation.work.kind !== "running")
-    throw new Error("Expected a running turn");
-  const { requestId, stream } = stored.conversation.work;
-  const headers = commerceHeaders(person.session);
-  const response = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${person.organisationId}/chat/cancel`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        conversationId,
-        requestId,
-        sessionId: stream.sessionId,
-        turnId: stream.turnId,
-        cancellationId: "cancel_journey",
-      }),
-    },
-  );
-  expect(response.status, await response.clone().text()).toBe(200);
 }
 
 function requireDocument(body: unknown): BakeryWorkflowDocument {

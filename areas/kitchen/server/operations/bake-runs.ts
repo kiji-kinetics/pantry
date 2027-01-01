@@ -13,9 +13,17 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import {
+  NOT_HEARD,
+  oneNamed,
+  oneOfThese,
+} from "@kiji-kinetics/operations/spoken";
+import { nameForSpeech } from "@kiji-kinetics/control-api/speech/names";
 import { Type, type Static } from "typebox";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
+import { listBakeProposals } from "../bakes/records";
 import type { BakeCommandError } from "../bakes/rules";
+import { listBakeRuns } from "../bakes/run-records";
 import { bakeWords as words } from "./texts";
 
 const runInput = Type.Object(
@@ -294,6 +302,39 @@ export const bakeRunPause = defineOperation({
       pausedByRun === cobots
         ? `次の作業は送りません。${String(cobots)}台の協働ロボットすべてが一時停止中です。非常停止は機械で行ってください。`
         : `次の作業は送りません。${String(cobots)}台のうち${String(pausedByRun)}台が一時停止中で、${String(cobots - pausedByRun)}台は停止していません。今すぐ確認してください。非常停止は機械で行ってください。`,
+  },
+  spoken: {
+    forms: {
+      en: [
+        "(pause|stop) the (bake|baking|bake run|run)",
+        "(pause|stop) the {product} (bake|run)",
+      ],
+      ja: [
+        "焼成[の実行]を(一時停止|停止|止めて)[します]",
+        "{product}の焼成を(一時停止|停止|止めて)[します]",
+      ],
+    },
+    read: async ({ scope }, { product }) => {
+      const { database, organisationId } = scope;
+      const [runs, proposals] = await Promise.all([
+        listBakeRuns(database, organisationId),
+        listBakeProposals(database, organisationId, 200),
+      ]);
+      const open = runs.flatMap(({ proposalId, state }) => {
+        const proposal = proposals.find(
+          (each) => each.proposalId === proposalId,
+        );
+        return (state === "running" || state === "held") &&
+          proposal !== undefined
+          ? [{ proposalId, name: proposal.productName }]
+          : [];
+      });
+      return (
+        (product === undefined
+          ? oneOfThese(open, ({ name }) => nameForSpeech(name), sameRun)
+          : oneNamed(open, ({ name }) => name, product, sameRun)) ?? NOT_HEARD
+      );
+    },
   },
   run: runStep("pause"),
 });

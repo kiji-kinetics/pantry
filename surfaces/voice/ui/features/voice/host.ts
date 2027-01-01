@@ -1,6 +1,6 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 
-import type { BenchCommand, BenchCommandRunner } from "./bench-command";
+import type { BenchCommandRunner, SpokenAnswer } from "./bench-command";
 import { VoiceSession, type VoiceCommandSink } from "./session";
 
 type Command = Parameters<VoiceCommandSink>;
@@ -54,8 +54,10 @@ class VoiceHost {
     return this.cardScreens > 0;
   }
 
-  private runBench(command: BenchCommand): Promise<string | null> | null {
-    return this.bench === null ? null : this.bench(command);
+  private runBench(
+    ...heard: Parameters<BenchCommandRunner>
+  ): Promise<SpokenAnswer | null> | null {
+    return this.bench === null ? null : this.bench(...heard);
   }
 
   attachChat(sink: VoiceCommandSink): () => void {

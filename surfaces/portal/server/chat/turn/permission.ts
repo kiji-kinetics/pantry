@@ -38,7 +38,8 @@ import {
   type StoredConversation,
 } from "@kiji-kinetics/conversation/chat/store";
 import { conversationStreamIdentity } from "./run";
-import { nextTimelineSequence } from "./timeline";
+import { nextTimelineSequence } from "@kiji-kinetics/conversation/chat/timeline";
+import { stoppedConversation } from "@kiji-kinetics/conversation/chat/conversation-machine";
 
 const chatText = CHAT_TEXTS.text;
 
@@ -117,20 +118,13 @@ export async function decideConversationPermission(input: {
         ],
       });
     } else {
-      next = normalizeConversationTimeline({
-        ...latest.conversation,
+      next = stoppedConversation(latest.conversation, {
+        kind: "run_cancelled",
+        eventId: decisionEventId,
+        requestId: work.requestId,
+        text: chatText("Permission denied. The response stopped."),
+        stoppedAt: Date.now(),
         work: { kind: "ready" },
-        timeline: [
-          ...timeline,
-          {
-            kind: "run_cancelled",
-            eventId: decisionEventId,
-            sequence: nextTimelineSequence(timeline),
-            requestId: work.requestId,
-            createdAt: Date.now(),
-            text: chatText("Permission denied. The response stopped."),
-          },
-        ],
       });
     }
     const saved = await saveConversation(

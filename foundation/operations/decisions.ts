@@ -58,6 +58,7 @@ type DecisionFacts = Readonly<{
   reason: DecisionReason;
   requestedByPersonId: string | null;
   flow: string | null;
+  undoes: string | null;
   role: ControlRole;
   caseId: string | null;
   activityId: string;
@@ -82,6 +83,23 @@ export type DecisionIn<State extends DecisionState> =
 export type OperationDecision = DecisionIn<DecisionState>;
 
 export type PassedOnDecision = DecisionIn<"waiting"> & PassedOn;
+
+const UNDO_KEY = ":undo";
+
+export function undoKeyOf(changeKey: string): string {
+  return `${changeKey}${UNDO_KEY}`;
+}
+
+export function isUndoKey(key: string): boolean {
+  return key.endsWith(UNDO_KEY);
+}
+
+export function runKeyOf({
+  decisionId,
+  undoes,
+}: Pick<OperationDecision, "decisionId" | "undoes">): string {
+  return undoes === null ? decisionId : undoKeyOf(undoes);
+}
 
 const ASKER_LIFETIME_MS = 60 * 60 * 1_000;
 const ROLE_LIFETIME_MS = 24 * 60 * 60 * 1_000;
@@ -120,6 +138,7 @@ export async function stageOperationDecision(
     | "askerPersonId"
     | "requestedByPersonId"
     | "flow"
+    | "undoes"
     | "role"
     | "caseId"
     | "activityId"
@@ -143,9 +162,10 @@ export async function stageOperationDecision(
       `INSERT INTO operation_decision (
          organisation_id, decision_id, operation, input_json, input_digest,
          facts_json, level, reason, asker_person_id, role, case_id, activity_id,
-         state, created_at, expires_at, digest, requested_by_person_id, flow_json
+         state, created_at, expires_at, digest, requested_by_person_id, flow_json,
+         undoes
        ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'waiting', ?13, ?14,
-                ?18, ?19, ?20
+                ?18, ?19, ?20, ?21
        WHERE EXISTS (SELECT 1 FROM organisation_placement
          WHERE organisation_id = ?1 AND placement_epoch = ?15
            AND placement_cell_id = ?16 AND fence_token = ?17
@@ -173,6 +193,7 @@ export async function stageOperationDecision(
       digest,
       step.requestedByPersonId,
       step.flow,
+      step.undoes,
     )
     .run();
   if (written.meta.changes === 1) {
@@ -267,7 +288,7 @@ export async function openTwins(
   scope: OrganisationExecutionScope,
   step: Pick<
     OperationDecision,
-    "operation" | "input" | "caseId" | "requestedByPersonId"
+    "operation" | "input" | "caseId" | "requestedByPersonId" | "undoes"
   >,
   now: number,
 ): Promise<OpenTwins> {
@@ -275,6 +296,7 @@ export async function openTwins(
     .prepare(
       `SELECT ${COLUMNS} FROM operation_decision
         WHERE organisation_id = ?1 AND input_digest = ?2 AND case_id IS ?3
+          AND undoes IS ?7
           AND ((state = 'waiting' AND expires_at > ?4)
             OR (state IN ('allowed', 'unknown') AND decided_at > ?5
               AND (case_id IS NOT NULL OR requested_by_person_id IS ?6)))
@@ -287,6 +309,7 @@ export async function openTwins(
       now,
       now - RECOVERY_MS,
       step.requestedByPersonId,
+      step.undoes,
     )
     .all<Record<string, unknown>>();
   const twins = (rows.results ?? []).map((row) => parseDecision(row, now));
@@ -320,7 +343,7 @@ export async function takeForRecovery(
 const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
   digest, facts_json AS factsJson, level, reason,
   asker_person_id AS askerPersonId, role, case_id AS caseId,
-  requested_by_person_id AS requestedByPersonId, flow_json AS flowJson,
+  requested_by_person_id AS requestedByPersonId, flow_json AS flowJson, undoes,
   json_extract(flow_json, '$.askerAllowed') AS askerAllowed,
   activity_id AS activityId, state, refusal_code AS refusalCode,
   created_at AS createdAt, expires_at AS expiresAt, decided_at AS decidedAt,
@@ -341,6 +364,22 @@ export async function readOperationDecision(
     .bind(organisationId, decisionId)
     .first<Record<string, unknown>>();
   return row === null ? null : parseDecision(row, now);
+}
+
+export async function readUndoDecisions(
+  db: OrganisationDatabase,
+  organisationId: string,
+  undoes: string,
+  now: number,
+): Promise<readonly OperationDecision[]> {
+  const rows = await db
+    .prepare(
+      `SELECT ${COLUMNS} FROM operation_decision
+        WHERE organisation_id = ? AND undoes = ?`,
+    )
+    .bind(organisationId, undoes)
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).map((row) => parseDecision(row, now));
 }
 
 export async function listOperationDecisions(
@@ -538,6 +577,7 @@ function parseStep(row: Record<string, unknown>): DecisionStep {
         ? row.requestedByPersonId
         : null,
     flow: typeof row.flowJson === "string" ? row.flowJson : null,
+    undoes: typeof row.undoes === "string" ? row.undoes : null,
     role: row.role as ControlRole,
     caseId: typeof row.caseId === "string" ? row.caseId : null,
     activityId: String(row.activityId),

@@ -3299,6 +3299,9 @@ importers:
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
+      '@kiji-kinetics/operations':
+        specifier: workspace:*
+        version: link:../../foundation/operations
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std

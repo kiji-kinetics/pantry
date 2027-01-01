@@ -107,7 +107,8 @@ export class ChatSteps {
     await expect.poll(() => this.left(), TURN_TIMEOUT).toBe(0);
     await expect
       .poll(workKind.bind(null, person, chat), TURN_TIMEOUT)
-      .toBe("ready");
+      .toMatch(/^(?:ready|failed)$/u);
+    expect(await workKind(person, chat)).toBe("ready");
   }
 
   private async next({

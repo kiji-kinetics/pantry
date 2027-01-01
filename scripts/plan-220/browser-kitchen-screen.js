@@ -20,6 +20,8 @@ async (page) => {
       },
     ],
     level: 2,
+    spokenYes: "shop",
+    heardBy: "shop",
     digest: "digest_1",
     caseId: null,
     createdAt: Date.now(),
@@ -272,7 +274,7 @@ async (page) => {
   );
   const pair = section.getByRole("button", { name: "Pair" });
   const fill = async (code) => {
-    await section.getByLabel("Code on the tablet").fill(code);
+    await section.getByLabel("Code", { exact: true }).fill(code);
     await section.getByLabel("Name of the screen").fill("Oven wall");
   };
   await appears(section);
@@ -294,7 +296,7 @@ async (page) => {
   await shot("16-settings");
   await section.getByRole("button", { name: "Remove" }).click();
   await appears(
-    section.getByText("The tablet then shows nothing of the shop."),
+    section.getByText("The tablet or Mac then knows nothing of the shop."),
   );
   await section.getByRole("button", { name: "Remove" }).last().click();
   await section

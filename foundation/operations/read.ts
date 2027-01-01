@@ -11,7 +11,8 @@ import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
-import type { Language } from "@kiji-kinetics/std/language";
+import { LANGUAGES, type Language } from "@kiji-kinetics/std/language";
+import { spokenForm, type SpokenForm } from "./spoken";
 
 export { oneOf } from "@kiji-kinetics/contract-schema";
 
@@ -89,6 +90,22 @@ type ReadNames<Id extends string> = Readonly<{
   words: ReadWords;
 }>;
 
+type SpokenAnswer<View> = Readonly<
+  Record<Language, (view: View) => string>
+>;
+
+type ReadSpeech<View> = Readonly<{
+  spoken?: Readonly<{
+    forms: Readonly<Record<Language, readonly string[]>>;
+    say: SpokenAnswer<View>;
+  }>;
+}>;
+
+type SpokenRead = Readonly<{
+  forms: readonly SpokenForm[];
+  say: SpokenAnswer<unknown>;
+}>;
+
 export type ReadPart<View, Bindings> = OutsideApps &
   Readonly<{
     id: string;
@@ -114,6 +131,7 @@ export type Read<
     readers: ReadReaders | "parts";
     needs: ReadNeed<Bindings> | null;
     mayLeave: boolean;
+    spoken: SpokenRead | null;
     answer: (call: GateCall<Bindings>, input: unknown) => Promise<ReadAnswer>;
   }>;
 
@@ -129,6 +147,7 @@ export function defineRead<
   Bindings,
 >(
   spec: ReadNames<Id> &
+    ReadSpeech<Static<View>> &
     ReadPartSpec<Static<Input>, View, Bindings> &
     Readonly<{
       input: Input;
@@ -148,6 +167,7 @@ export function defineRead<
     readers: spec.readers,
     needs: spec.needs ?? null,
     mayLeave: mayLeave(spec),
+    spoken: readSpeech(spec),
     answer: async (call, value) => {
       const input = value as Static<Input>;
       if (!roleReaches(call.context.member.role, spec.role))
@@ -174,6 +194,7 @@ export function defineComposedRead<
   Bindings,
 >(
   spec: ReadNames<Id> &
+    ReadSpeech<Static<View>> &
     Readonly<{
       view: View;
       partView: PartView;
@@ -200,6 +221,7 @@ export function defineComposedRead<
     readers: "parts",
     needs: null,
     mayLeave: spec.parts.some(mayLeave),
+    spoken: readSpeech(spec),
     answer: async ({ context, flow }) => {
       const answers = new Map<string, ReadPartAnswer<Static<PartView>>>();
       const open = spec.parts.filter((part) => {
@@ -428,6 +450,17 @@ function readNames<Id extends string>(spec: ReadNames<Id>): ReadNames<Id> {
       : { sousChefNote: spec.sousChefNote }),
     words: spec.words,
   };
+}
+
+function readSpeech<View>({ spoken }: ReadSpeech<View>): SpokenRead | null {
+  return spoken === undefined
+    ? null
+    : {
+        forms: LANGUAGES.flatMap((language) =>
+          spoken.forms[language].map((form) => spokenForm(language, form)),
+        ),
+        say: spoken.say as SpokenAnswer<unknown>,
+      };
 }
 
 type TextWriter = "pantry" | "member" | "outside";

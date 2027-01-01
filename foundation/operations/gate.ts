@@ -33,8 +33,10 @@ import {
   operationDigest,
   passDecisionOn,
   refreshDecisionFacts,
+  runKeyOf,
   stageOperationDecision,
   takeForRecovery,
+  undoKeyOf,
   type DecisionEnd,
   type DecisionIn,
   type DecisionProof,
@@ -49,6 +51,7 @@ import {
   levelOf,
   onlyAskerDecides,
   requiredMemberGrant,
+  undoStepOf,
   type DecisionLevel,
   type Operation,
   type OperationActor,
@@ -73,6 +76,7 @@ export type GateCall<Bindings> = Readonly<{
   readerKey: string;
   turn: ActivityTurn | null;
   flow: ((input: unknown) => Promise<FlowCheck>) | null;
+  undoes?: string;
 }>;
 
 export type GateAnswer =
@@ -165,12 +169,15 @@ async function passGate<Bindings>(
   if (admitted.kind === "invalid") return admitted;
   if (admitted.kind === "refused") return admitted;
   const { input } = admitted;
+  const undoes = call.undoes ?? null;
+  const run =
+    undoes === null ? context : { ...context, key: undoKeyOf(undoes) };
   if (actor.kind === "person") {
     if (!roleReaches(actor.member.role, operation.authority.role))
       return { kind: "forbidden", because: "role" };
     if (!(await hasOperationGrant(operation, context.scope, actor.member)))
       return { kind: "forbidden", because: "grant" };
-    const replay = await readReceipt(operation, context, actor.member, input);
+    const replay = await readReceipt(operation, run, actor.member, input);
     if (replay !== null) return replay;
   }
   const flow = call.flow === null ? null : await call.flow(input);
@@ -196,6 +203,7 @@ async function passGate<Bindings>(
             caseId: call.turn?.caseId ?? null,
             requestedByPersonId:
               actor.kind === "person" ? actor.member.personId : null,
+            undoes,
           },
           context.now,
         ),
@@ -231,7 +239,7 @@ async function passGate<Bindings>(
   if (card?.kind === "unchanged" && actor.kind === "person")
     return recordOutcome(
       operation,
-      { ...context, actor },
+      { ...run, actor },
       input,
       activity,
       card.outcome,
@@ -245,7 +253,7 @@ async function passGate<Bindings>(
       activity,
     );
   if (actor.kind !== "person") throw new Error("A workflow cannot run a step");
-  const execution = { ...context, actor };
+  const execution = { ...run, actor };
   return operation.destination === null || activity.isNew
     ? execute(operation, execution, input, activity)
     : executeAfterTwin(operation, execution, input, activity);
@@ -307,9 +315,16 @@ async function recoverStep<Bindings>(
     actor: { kind: "person", member: decider, through: "page" },
   });
   if (answer.kind !== "done") return answer;
-  await keepRecords(operation, [
-    writeReceipt(operation, { ...context, actor }, lost.input, answer.outcome),
-  ]);
+  if (lost.undoes === null)
+    await keepRecords(operation, [
+      writeReceipt(
+        operation,
+        { ...context, actor },
+        lost.input,
+        answer.outcome,
+        answer.activityId,
+      ),
+    ]);
   return { ...answer, recovered: lost.decisionId };
 }
 
@@ -451,7 +466,7 @@ async function runAllowed<Bindings>(
     settle: (outcome) =>
       settleActivity(context.scope, activityId, outcome, Date.now()),
   };
-  const execution = { ...context, key: decision.decisionId };
+  const execution = { ...context, key: runKeyOf(decision) };
   const answer =
     card.kind === "unchanged"
       ? await recordOutcome(
@@ -548,7 +563,7 @@ async function readCard<Bindings>(
 }
 
 async function stage<Bindings>(
-  { operation, actor, context, turn }: GateCall<Bindings>,
+  { operation, actor, context, turn, undoes }: GateCall<Bindings>,
   input: unknown,
   {
     reason,
@@ -592,6 +607,7 @@ async function stage<Bindings>(
       requestedByPersonId:
         actor.kind === "person" ? actor.member.personId : null,
       flow,
+      undoes: undoes ?? null,
       role,
       caseId: turn?.caseId ?? null,
       activityId: activity.activityId,
@@ -663,7 +679,7 @@ async function recordOutcome<Bindings>(
       reference: null,
       subject: operation.subject(input, outcome),
     }),
-    writeReceipt(operation, context, input, outcome),
+    writeReceipt(operation, context, input, outcome, activityId),
   ]);
   return { kind: "done", outcome, input, activityId };
 }
@@ -681,6 +697,8 @@ async function keepRecords(
       });
 }
 
+export const OPERATION_RECEIPTS = "operations";
+
 function receiptScope(
   operation: Pick<Operation, "id">,
   organisationId: string,
@@ -689,12 +707,12 @@ function receiptScope(
   return {
     userId: member.userId,
     organisationScope: organisationId,
-    route: "operations",
+    route: OPERATION_RECEIPTS,
     operation: operation.id,
   };
 }
 
-export async function readReceipt<Bindings>(
+async function readReceipt<Bindings>(
   operation: Operation<Bindings>,
   context: Omit<OperationContext<Bindings>, "actor">,
   member: OperationMember,
@@ -718,8 +736,26 @@ export async function readReceipt<Bindings>(
     kind: "done",
     outcome: responseBody.outcome,
     input,
-    activityId: await activityIdOf(lineKey(operation, context.key)),
+    activityId:
+      typeof responseBody.activityId === "string"
+        ? responseBody.activityId
+        : await activityIdOf(lineKey(operation, context.key)),
   };
+}
+
+export async function readDecisionOutcome<Bindings>(
+  operation: Operation<Bindings>,
+  decision: Pick<OperationDecision, "decisionId" | "undoes" | "input">,
+  member: OperationMember,
+  context: Omit<OperationContext<Bindings>, "actor" | "key">,
+): Promise<Variant<GateAnswer, "done"> | null> {
+  const receipt = await readReceipt(
+    operation,
+    { ...context, key: runKeyOf(decision) },
+    member,
+    decision.input,
+  );
+  return receipt?.kind === "done" ? receipt : null;
 }
 
 async function writeReceipt<Bindings>(
@@ -727,6 +763,7 @@ async function writeReceipt<Bindings>(
   context: OperationContext<Bindings>,
   input: unknown,
   outcome: unknown,
+  activityId: string,
 ): Promise<void> {
   const { member } = context.actor;
   await prepareControlMutationReceipt(context.scope.database, {
@@ -742,6 +779,11 @@ async function writeReceipt<Bindings>(
       now: context.now,
     }),
     responseStatus: 200,
-    responseBody: { outcome },
+    responseBody: {
+      outcome,
+      activityId,
+      undo: undoStepOf(operation, input, outcome),
+      screenId: member.screen?.screenId ?? null,
+    },
   }).run();
 }

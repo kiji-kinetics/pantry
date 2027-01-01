@@ -10,6 +10,7 @@ import {
   canonicalJson,
   isRecord,
   parseJsonOrNull,
+  sha256Hex,
 } from "@kiji-kinetics/std";
 
 export const MAX_STEERING_TEXT_CHARS = 8_000;
@@ -48,6 +49,14 @@ export function steeringMessageHasNoFiles(message: UserMessage): boolean {
 
 function isTextOrLinkPart(part: UserMessagePart): boolean {
   return isRecord(part) && (part.kind === "text" || part.kind === "link");
+}
+
+export async function steeringInputId(requestId: string): Promise<string> {
+  return `steer_${(await sha256Hex(requestId)).slice(0, 32)}`;
+}
+
+export function steeringEntryId(inputId: string): string {
+  return `steer:${inputId}`;
 }
 
 export function turnTriggerEntryId(turnId: string): string | null {

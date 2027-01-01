@@ -125,6 +125,10 @@ import {
   handleVoiceRoute,
   matchVoiceRoute,
 } from "@kiji-kinetics/surface-voice/server/routes";
+import {
+  handleVoiceTurnRoute,
+  matchVoiceTurnRoute,
+} from "@kiji-kinetics/surface-voice/server/turn";
 import { handleMenuDraftRoute } from "@kiji-kinetics/area-cafe/server/control/routes/menu-draft";
 import { matchMenuDraftRoute } from "@kiji-kinetics/area-cafe/server/control/admission/menu-draft";
 import {
@@ -334,6 +338,7 @@ import {
   matchReadRoute,
 } from "@kiji-kinetics/operations/read-page";
 import { READ_REGISTRY } from "./reads";
+import { VOICE_PARTS } from "./voice-parts";
 
 const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchUserPreferencesRoute, handleUserPreferencesRoute),
@@ -377,6 +382,13 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchBrainRoute, handleBrainRoute),
   controlRouteFamily(matchCaseExecutionRoute, handleCaseExecutionRoute),
   controlRouteFamily(matchVoiceRoute, handleVoiceRoute),
+  controlRouteFamilyWith(
+    matchVoiceTurnRoute,
+    ({ request, env, execution }, route) =>
+      handleVoiceTurnRoute(VOICE_PARTS, request, env, route, (page) =>
+        handleControlRequest(page, env, execution),
+      ),
+  ),
   controlRouteFamily(matchMenuDraftRoute, handleMenuDraftRoute),
   controlRouteFamily(matchOrderQueueSocketRoute, handleOrderQueueSocketRoute),
   controlRouteFamily(matchMenuBoardSocketRoute, handleMenuBoardSocketRoute),

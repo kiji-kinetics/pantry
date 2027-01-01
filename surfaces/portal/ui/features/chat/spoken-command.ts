@@ -1,6 +1,8 @@
-import type { VoiceHeard } from "@kiji-kinetics/control-api";
+import type { VoiceHeard, VoiceHearers } from "@kiji-kinetics/control-api";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
+import { lastAssistantEvent } from "@kiji-kinetics/surface-voice/ui/features/voice/answer";
 import {
+  answerToQuestion,
   soundsLikeStop,
   type VoiceCommand,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/command";
@@ -27,22 +29,31 @@ export function isSpokenStop(
 export function spokenChatCommand(
   command: Exclude<SpokenCommand, Readonly<{ kind: "stop" }>>,
   heard: VoiceHeard,
-  work: Chat["work"] | undefined,
+  conversation: Chat | null,
   message: Pick<
     Variant<ChatCommand, "message">,
     "conversationId" | "requestId" | "model" | "browserContext" | "effort"
   >,
+  hearers: VoiceHearers,
 ): ChatCommand {
   const shared = {
     ...message,
-    text: command.text,
+    text:
+      conversation === null
+        ? command.text
+        : answerToQuestion(
+            lastAssistantEvent(conversation)?.question,
+            command.text,
+          ),
     inputMode: {
       kind: "voice",
       transcriptionPath: heard.path,
       transcriptionEngine: heard.engine,
+      hearers,
     },
   } as const;
-  if (!chatWorkIsActive(work)) return { kind: "message", ...shared };
+  if (!chatWorkIsActive(conversation?.work))
+    return { kind: "message", ...shared };
   const inputId = crypto.randomUUID();
   return command.kind === "steer"
     ? {

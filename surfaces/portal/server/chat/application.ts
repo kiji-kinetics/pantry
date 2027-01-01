@@ -26,7 +26,6 @@ import {
   browserContextFromParts,
   removePendingChatInput,
   conversationTimeline,
-  normalizeConversationTimeline,
   type Conversation,
 } from "@kiji-kinetics/conversation/chat/conversation";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -76,8 +75,8 @@ import {
   conversationTransition,
   conversationWorkAtRest,
   failConversationWork,
+  stoppedConversation,
 } from "@kiji-kinetics/conversation/chat/conversation-machine";
-import { nextTimelineSequence } from "./turn/timeline";
 
 const chatText = CHAT_TEXTS.text;
 
@@ -518,21 +517,13 @@ export async function settleCancellingConversation(
       ? { conversation: latest.conversation, revision: latest.revision }
       : null;
   }
-  const timeline = conversationTimeline(latest.conversation);
-  const cancelled = normalizeConversationTimeline({
-    ...latest.conversation,
+  const cancelled = stoppedConversation(latest.conversation, {
+    kind: "run_cancelled",
+    eventId: cancelling.cancellationId,
+    requestId: cancelling.requestId,
+    text: chatText("Response stopped."),
+    stoppedAt: Date.now(),
     work: { kind: "ready" },
-    timeline: [
-      ...timeline,
-      {
-        kind: "run_cancelled",
-        eventId: cancelling.cancellationId,
-        sequence: nextTimelineSequence(timeline),
-        requestId: cancelling.requestId,
-        createdAt: Date.now(),
-        text: chatText("Response stopped."),
-      },
-    ],
   });
   if (
     !(

@@ -226,7 +226,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `shop_location.set`                     | `commerce.shop_location.manage`           | Admin                      |           2 | Final                                 | `value` | Hours & roster (COM-04)                            |
 | `recipe.save`                           | `commerce.recipe.save`                    | Operator                   |           2 | Final                                 | `key`   | Recipes, Costs & margins                           |
 | `bake_level.set`                        | `kitchen.bake.propose`                    | Admin                      |           2 | Itself, or `bake_plan_step.withdraw`  | `key`   | Bakes › level drawer (KIT-05)                      |
-| `stock.receive`                         | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Receive supplies (COM-03)                   |
+| `stock.receive`                         | `commerce.stock.change`                   | Operator                   |           2 | `stock.adjust`, in the same lot       | `key`   | Stock: Receive supplies (COM-03)                   |
 | `stock.count`                           | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Count stock (COM-03)                        |
 | `stock.adjust`                          | `commerce.stock.change`                   | Operator                   |           2 | Final                                 | `key`   | Stock: Adjust stock (COM-03)                       |
 | `production_request.create`             | `commerce.stock_request.change`           | Operator                   |           2 | Final                                 | `key`   | Stock: Request production (COM-03)                 |
@@ -662,24 +662,24 @@ sheet through its own route (KIT-04).
 
 `defineOperation` (`foundation/operations/operation.ts`) takes these parts:
 
-| Part                   | What it says                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                                                                                                                                                                                                                                          |
-| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                                                                                                                                                                                                                                                   |
-| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                                                                                                                                                              |
-| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                                                                                                                                                                           |
-| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                                                                                                                                                                         |
-| `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests                                                                                                                                                 |
-| `words`                | The words of a person for the step, in English and Japanese: a request, and a statement of what happened ("the tarts are sold out", "the flour arrived"). `tool_search` finds the step by them and by its title, in each language. They do not take the tool out of the first request of a turn (FND-09). Optional: a step that people ask for with the words of its title needs none            |
-| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). `sharedScreen: "may_decide"` lets a shared kitchen screen answer with the role of the member who paired it ("A shared kitchen screen" below). The capability is `null` when `humanOnly` is set, and only then |
-| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                                                                                                                                                                            |
-| `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                                                                                                                                                              |
-| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                                                                                                                                                                     |
-| `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                                                                                                                                                                         |
-| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                                                                                                                                                                 |
-| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                                                                                                                                                                                                                                                                                        |
-| `humanOnly`            | `approval`, `secret`, `sign_in` or `before_live` (the shop has no agent before it goes live): the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                                       |
-| `run`                  | The change. It returns `done`, `refused` with a code, `OVERTAKEN` (another save came first) or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                                                                 |
+| Part                   | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                                                                                                                                                                                                                                                                                                                                                                                       |
+| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                                                                                                                                                                                                                                                                                                                                                                                  |
+| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                                                                                                                                                                                                                                                                                                                                                                               |
+| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `next`                 | For a step that does not finish what a person wants: what still waits after it, and the tool that continues. English, for the agent only. `production_plan.edit` has one: the plan is a draft, and `production_plan_accept` accepts its requests                                                                                                                                                                                                                                     |
+| `words`                | The words of a person for the step, in English and Japanese: a request, and a statement of what happened ("the tarts are sold out", "the flour arrived"). `tool_search` finds the step by them and by its title, in each language. They do not take the tool out of the first request of a turn (FND-09). Optional: a step that people ask for with the words of its title needs none                                                                                                |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). `sharedScreen: "may_decide"` lets a shared kitchen screen answer with the role of the member who paired it ("A shared kitchen screen" below). `spokenYes: "on_personal_device"` lets a phrase in a headset decide a level 3 step. The capability is `null` when `humanOnly` is set, and only then |
+| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                                                                                                                                                                                                                                                                |
+| `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                                                                                                                                                                                                                                                  |
+| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                                                                                                                                                                                                                                                     |
+| `say`, `spoken`        | The spoken sentence of the outcome, and the forms of the sentences that ask for the operation by voice ("Spoken commands" below)                                                                                                                                                                                                                                                                                                                                                     |
+| `humanOnly`            | `approval`, `secret`, `sign_in` or `before_live` (the shop has no agent before it goes live): the only reasons for an operation that no agent may ask for. Only such an operation can have the role viewer                                                                                                                                                                                                                                                                           |
+| `run`                  | The change. It returns `done`, `refused` with a code, `OVERTAKEN` (another save came first) or `unavailable` (nothing changed). A thrown error means "not known"                                                                                                                                                                                                                                                                                                                     |
 
 The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
 
@@ -852,7 +852,7 @@ the change, and the store writes nothing when it has that value.
 | Chat agent       | The tool `<record>_<verb>`. `operationTools` makes it from the list                                                                                                         | The turn and the call                |
 | Code Mode script | The same tool, in the script                                                                                                                                                | The turn and the nested call         |
 | Schedule, cue    | The same tool, in a turn with no person. The step waits for a person                                                                                                        | The turn and the call                |
-| Spoken command   | `POST …/spoken-operations` with the sentence. The Platform matches it with no model request                                                                                 | The `Idempotency-Key` of the request |
+| Spoken command   | `POST …/voice/turns` with the sentence (VOX-01). The Platform matches it with no model request                                                                              | The `Idempotency-Key` of the request |
 
 The tool answers the agent with one of three values, or with a refusal in words:
 
@@ -884,6 +884,8 @@ decide call (FND-06).
   the role decides. Nobody writes the expiry: the time in the row says it.
 - **One card.** The same step from the same chat for the same person gets the card that
   waits already.
+- **`undoes`** is the key of the change that the step takes back, for a step that is an
+  undo and waits. See "Undo".
 - **The server runs the step** after an allow. The agent does not call again.
 
 `allowOperation` checks each condition again before the change, because time passed:
@@ -895,14 +897,14 @@ decide call (FND-06).
 4. The values of the card. If one changed, nothing runs. The card gets the new values and
    a new digest, and the person answers again.
 
-| Place        | The card                                                                                                                                                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Portal chat  | Below the message of the agent, with each value, a button that names the change, and **Don't change it**                                                                 |
-| Today        | "Waiting for your answer": each card that waits for the person who reads, from every chat, thread and schedule                                                           |
-| Kitchen mode | One decision on the whole screen of a wall tablet, the one that ends first (PRT-01). It decides level 2 at most, and it shows no text that a person wrote                |
-| Slack thread | One card. The answer needs a Slack account that is linked to a member. If a fact holds text that a person wrote, the card has a link to the Portal in place of **Allow** |
-| Voice        | The Portal says the values and a phrase of that digest (VOX-01). A phrase decides level 2 at most (`HIGHEST_SPOKEN_LEVEL`). Text that a person wrote stays on the screen |
-| Agent        | `needs_me_read` lists what waits for the person who asks                                                                                                                 |
+| Place        | The card                                                                                                                                                                                                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portal chat  | Below the message of the agent, with each value, a button that names the change, and **Don't change it**                                                                                                                                                                          |
+| Today        | "Waiting for your answer": each card that waits for the person who reads, from every chat, thread and schedule                                                                                                                                                                    |
+| Kitchen mode | One decision on the whole screen of a wall tablet, the one that ends first (PRT-01). It decides level 2 at most, and it shows no text that a person wrote                                                                                                                         |
+| Slack thread | One card. The answer needs a Slack account that is linked to a member. If a fact holds text that a person wrote, the card has a link to the Portal in place of **Allow**                                                                                                          |
+| Voice        | Pantry says the values and a phrase of that digest, in English or Japanese (VOX-01). On the speaker of a shop, a phrase decides level 2 at most (`HIGHEST_SPOKEN_LEVEL`), and only a card that an operator may read. In a headset it also decides a level 3 step with `spokenYes` |
+| Agent        | `needs_me_read` lists what waits for the person who asks                                                                                                                                                                                                                          |
 
 **The signal.** When a decision is staged, and when a person answers one, Pantry tells
 the open pages of the Organisation that the decisions changed (`signalDecisions`, after
@@ -930,8 +932,11 @@ the values of the record. A step of a schedule starts no turn.
 **Undo.** The person who allowed a step can take it back for 10 minutes
 (`POST …/operation-decisions/:decision/undo`, `undoAllowedOperation`). The call names the
 decision alone. Pantry takes the outcome from the receipt of the allow, makes the input of
-the undo from it, and runs the undo as a press of that person. The key of the run comes
-from the decision, so a second call makes no second change.
+the undo from it, and runs the undo as a press of that person. Each undo of a change, from
+a page or by voice, now or after its own card, writes its receipt below one key
+(`undoKeyOf`), so a change is taken back one time. If a spoken undo of the change still
+waits, a press of **Undo** closes its card and runs the undo. A person can refuse the card
+of an undo and ask for the undo again.
 
 - The answer of an allow has `undo`: if this person can undo this step (`findUndo`). It is
   false when the step has no undo, when the undo is the step itself, when the person may
@@ -970,16 +975,30 @@ screen can undo only what it decided, and no person can undo that answer with **
 ### Spoken commands
 
 - The sentences are a part of the operation (`spoken.forms`), in English and Japanese.
-  `{code}` stands for the words that a person says there. A new command needs no code in
-  the browser.
+  `{code}` stands for the words that a person says there, `(a|b)` for one of the words and
+  `[a|b]` for a word that can be absent. A new command needs no code in the browser. Twelve
+  operations have forms. Each other operation is asked through the agent.
+- A read can have forms and a spoken answer too (`spoken` of `defineRead`). `needs_me.read`
+  has them.
 - The Platform compares one form of the text: one width, lower case, digits joined and no
   punctuation. In Japanese, spaces do not count.
 - `spoken.read` finds the input from the records of today, for example the discount with
-  that code.
+  that code. The shared readers of names, amounts, times and dates are in
+  `packages/control-api/src/speech/`. If two to five records fit, it gives the choices, and
+  Pantry asks for the number.
 - A sentence that no operation has gives `heard: false`. The Portal then sends it to the
   agent.
 - A microphone is not a press. A level 1 step runs at once. Each other step waits for a
-  phrase or a press.
+  phrase or a press (`spokenYesOf`, `foundation/operations/shared-screen.ts`).
+- **"Undo that".** `undoLastStep` runs the undo of the last change of the person, from a page
+  or by voice, for ten minutes. The gate keeps the undo step in the receipt of the change,
+  so the undo needs no memory of the browser. An undo above level 1 waits for its phrase as
+  a decision with `undoes`.
+- **"Read my cards".** `foundation/operations/waiting-cards.ts` is the contract for a card of
+  a page that is not an operation: its facts, its level, who may hear it, and the request of
+  its two buttons. The areas give their cards, and `workers/platform/src/voice-parts.ts`
+  lists them. An answer by voice runs the request of the button, so the activity keeps the
+  line of the page.
 
 ### The activity
 
@@ -1096,7 +1115,8 @@ and tells the person. No agent and no job asks for the state in between.
   after it: it moves the lines of the old table `agent_action` and drops that table. The
   Worker of before writes that table until the upload, so the order matters, and no line is
   lost. Each patch is safe to run two times, also on a database without `agent_action`. Between the two, the agent does not see its actions from
-  before the release. Apply `event-watch-regional-d1-patch.sql` before the upload.
+  before the release. Apply `event-watch-regional-d1-patch.sql` and
+  `plan-200-wave-6-undo-regional-d1-patch.sql` (the column `undoes`) before the upload.
 - **Contracts** in `packages/control-api/src/`: `PendingOperation` and
   `OperationDecisionView` (`pending-decisions.ts`), and the cards of a chat
   (`portal/operation-decisions.ts`).
@@ -1106,7 +1126,7 @@ The routes are under `/v1/control/organisations/:id`:
 | Route                                        | Role                                   | Purpose                                                                      |
 | -------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------- |
 | `POST /operations/:operation`                | The role of the operation              | `{ input }`: run one operation for the person. A step that waits answers 202 |
-| `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
+| `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command of a Portal from before the voice turns         |
 | `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
 | `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
 | `POST /operation-decisions/:decision/undo`   | Who allowed it and may undo it         | Run the undo of the step, for 10 minutes after the allow. Else 409           |
@@ -1142,15 +1162,15 @@ The reads:
 
 The changes:
 
-| Module                     | Files                                                                                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `undo.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
-| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                                      |
-| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`                      |
-| `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                                       |
-| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                                   |
-| Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts`            |
-| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                             |
+| Module                     | Files                                                                                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `undo.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` (the forms), `spoken-run.ts`, `waiting-cards.ts` |
+| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                                                                                       |
+| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`                                                                       |
+| `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                                                                                        |
+| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                                                                                    |
+| Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/turn.ts` and `confirmation.ts`                                               |
+| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                                                                              |
 
 ## Rules and limits
 
@@ -1221,10 +1241,9 @@ change through a transport prop or through the inventory access helper.
 - **A provider that a person connects.** The connection finishes at the callback of the
   provider, which is no request of a page. It has no line. `integration_list` gives the
   state.
-- **A value of a person's text** (a recipe step, a name) is not on a Slack card and is not
-  spoken. The person reads it in the Portal.
-- **Voice.** A phrase is English only. A person whose device listens for Japanese answers
-  with a press.
+- **A value of a person's text** (a recipe step, a name) is not on a Slack card. Voice says
+  it if it holds plain characters and no word of a voice command (VOX-01). Else the person
+  reads it in the Portal.
 - **An old page.** A page that was open before the release of an operation sends its
   change to the route that the operation replaced, and gets `method_not_allowed`: the
   Hours & roster page, the order queue page, the Register, the Menu items sheet and

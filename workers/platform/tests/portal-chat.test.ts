@@ -163,6 +163,9 @@ vi.mock(
               readConfirmedContextObservations: async function observations() {
                 return [];
               },
+              readSessionObservedSources: async function sources() {
+                return [];
+              },
             },
           };
         },

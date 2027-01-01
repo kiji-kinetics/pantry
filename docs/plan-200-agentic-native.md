@@ -1,8 +1,9 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
-Status: waves 1 to 5 are built and live since 1 January 2027. Open: the gate of wave 3 with a
-real model (section 9.1), wave 6 (voice, in build) and the changes that are not operations yet.
-Wave 7 is not approved. [FND-12](specs/foundation/12-operations.md) describes what is built: the
+Status: waves 1 to 5 are built and live since 1 January 2027. Wave 6 (voice) is built since
+2 January 2027 and not released, and its gate passes with a scripted model. Open: the gate of
+wave 3 with a real model (section 9.1), the live proof of wave 6 and the changes that are not
+operations yet. Wave 7 is not approved. [FND-12](specs/foundation/12-operations.md) describes what is built: the
 gate, the levels, the operations, the decisions and the activity record.
 
 Owner: the foundation owns the gate, the decision and the activity record. Each area owns
@@ -23,8 +24,15 @@ completes it, checks the result and reports what is open.
 
 ### Wave 6 — Voice
 
-Section 7. **Gate:** the shop day with no screen passes on the demo shop, in English and in
-Japanese.
+Built. [VOX-01](specs/surfaces/voice/01-voice-control.md) describes it: the voice turns, the
+phrases in English and Japanese, who hears an answer, "Undo that", "Read my cards" and the shop
+Mac that listens with no open page. The gate is in section 9.2. Open:
+
+- **A day with a real model and a real voice.** The journeys give each sentence as a text, and
+  the model is a script.
+- **A Mac in a shop** with service 0.7.0: a real microphone, its macOS prompt and a loud kitchen.
+- **More fast sentences.** Twelve operations and one read have their own forms. Each other step
+  goes through the agent, which takes a model request.
 
 ### Wave 7 — Remove the old paths
 
@@ -69,28 +77,6 @@ These changes do not become operations:
   connection of a provider, the start of an Organisation and the acceptance of an invitation.
 - **Too small:** the display options of a generic table. No agent reads these views.
 
-## 7. Voice
-
-After wave 6, each operation works by voice. A level 4 step ends with one tap on the phone. A step
-that takes a file, a picture or a drawing needs a screen.
-
-1. **Fast path.** A short command maps to an operation with no model request. The words of a
-   command are part of the operation, in English and in Japanese.
-2. **Spoken outcome.** The sentence is made from the typed outcome. Money, times, dates and names
-   have a spoken form in both languages.
-3. **Read-back and yes.** Pantry says what will change, with the values. The phrase is bound to the
-   digest of that content.
-4. **Who can hear.** The speaker of a shop is a destination of FND-07, and each role is its
-   audience. A headset has one person. Content that may not go to the speaker gets the sentence
-   "It is on your screen".
-5. **Undo.** "Undo that" runs the undo operation of the last change of that person.
-6. **Questions.** A question of the agent has numbered choices, and Pantry speaks them.
-7. **Limits of a shared device.** Each voice near it acts as the signed-in member. So it decides
-   level 2 at most.
-8. **Without an open page.** A shop device keeps a voice session that needs no Portal page.
-
-No ambient listening and no speaker check: the owner decided both (Plan 82B).
-
 ## 9. The finish line
 
 ### 9.1 The weekend that the agent prepares (after wave 3)
@@ -121,27 +107,18 @@ This gate is open. The first paid run completed 0 of 2 days, and its causes are 
 
 ### 9.2 A shop day with no screen (after wave 6)
 
-One journey on the demo shop. A person speaks, and the test asserts what the shop holds after it.
+A person speaks, and the test asserts what the shop holds after it. The gate passes in English and
+in Japanese, with a scripted model:
 
-| The person says                                           | Works after |
-| --------------------------------------------------------- | ----------- |
-| "What needs me today?"                                    | Wave 2      |
-| "What happened yesterday evening?"                        | Wave 2      |
-| "Did the fridge alarm clear?"                             | Wave 2      |
-| "Who changed the price of the lemon tart?"                | Wave 2      |
-| "What did you do this morning?"                           | Wave 2      |
-| "Croissants are sold out."                                | Today       |
-| "Put the new barista on Saturday from 8 to 2."            | Wave 1      |
-| "We close at 3 on the 24th."                              | Wave 1      |
-| "Lower the lemon tart to 480 yen, then publish the menu." | Wave 3      |
-| "Order K-486 pays 640 yen in cash."                       | Wave 3      |
-| "We got 10 kilos of flour."                               | Wave 3      |
-| "Undo that."                                              | Wave 3      |
-| "Refund order K-486." One tap on the phone                | Wave 5      |
-| "Post the bill of the miller."                            | Wave 4      |
-| "Answer the wedding customer: yes, Friday works."         | Wave 4      |
-| "Close the month."                                        | Wave 4      |
-| "Invite a new operator." One tap on the phone             | Wave 5      |
+- `e2e/voice-shop-day`: what waits, last evening, the fridge alarm, who changed a price, what the
+  agent did, sold out, the new barista, shorter hours, a lower price and the menu, a cash sale, an
+  order that is ready and handed over, a delivery, "Undo that" and a refund.
+- `e2e/voice-back-office`: what the shop owes, a bill, the reply to the wedding customer, the close
+  of the month and a new operator.
+
+A yes by voice is enough for each step, but for three. The refund and the close of the month take one
+press, and the invitation takes the passkey on the phone. A pickup code exists only after the
+payment, so the cash sale starts with "Ring up one maple financier."
 
 ### 9.3 Questions about each screen
 

@@ -119,6 +119,18 @@ the exit decides.
   place or a person with another role, the exit stops it and asks
   (`private_source`). Thus an answer that read the books waits in a public channel
   until an owner or an admin allows it.
+- **The speaker of a shop** is a place where the staff hears. It is no sink of its own: the
+  answer goes to the chat through the exit above, and the speaker is a second, smaller
+  audience after it. That audience is each person with the role operator or higher
+  (`SHOP_HEARER_ROLE`). `chatAnswerHeardBy` takes each observed source of the turn. The
+  answer may be spoken if each policy of each source reaches that audience, or if the
+  source is the person's own question, a sentence that the person adds while the turn runs,
+  or an earlier answer of the chat that the shop heard. A source
+  that it cannot place closes the answer for the speaker. A question on the speaker also
+  narrows the destination check of its turn to that audience (`audienceOfShopSpeaker`), so
+  Memory and a search result that the staff may not receive do not enter it. A card, a read and the outcome of
+  an operation use the read role of their record (`heardByOf`). A headset has one person,
+  who is the reader of the chat (VOX-01).
 - Each `tool_effect` also meets the Organisation's capability rules, also with an empty
   label (`organisation-authz.ts`). A denial wins over an approval rule. A label carries
   no tool rule.
@@ -355,17 +367,18 @@ The control routes are under `/v1/control/organisations/:id/access-control`, in
   `pnpm lint:tool-effects` (`scripts/check-tool-effects.mjs`) refuses a `draft`,
   `receipt` or `scheduled` tool with no `prepare`.
 
-| Work                       | Entry point in `workers/platform/src/`                                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Turn context               | `context/turn-context.ts` (`prepareTurnContext`, `assembleTurnContext`)                                                    |
-| Session observations       | `prepareSessionInformationFlow`, `admitSessionInformationFlowObservation`                                                  |
-| Slack delivery             | `actors/case-conversation-sink.ts`, `slack/conversation-facts.ts`                                                          |
-| Portal chat                | `chat/information-flow.ts` (`resolveNativeChatAudience`, `decideChatFlowSink`)                                             |
-| Held answers and steps     | `actors/case-output-hold.ts`, `actors/harness-follow-up.ts`, `slack/held-output-release.ts`, `slack/held-output-notice.ts` |
-| The action of a held step  | `agent-tools/effect-action.ts`                                                                                             |
-| Commerce reads and effects | `agent-tools/commerce/read-support.ts` (`admitCommerceReadObservation`), `commerce/provider-execution.ts`                  |
-| Mail sends                 | `authorizeEmailReplyReview`, `authorizeEmailProposalFlow`, `mail-inbox/direct-reply.ts`                                    |
-| Jev calls                  | `typesafe/disclosure.ts`                                                                                                   |
+| Work                       | Entry point in `workers/platform/src/`                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Turn context               | `context/turn-context.ts` (`prepareTurnContext`, `assembleTurnContext`)                                                         |
+| Session observations       | `prepareSessionInformationFlow`, `admitSessionInformationFlowObservation`                                                       |
+| Slack delivery             | `actors/case-conversation-sink.ts`, `slack/conversation-facts.ts`                                                               |
+| Portal chat                | `chat/information-flow.ts` (`resolveNativeChatAudience`, `decideChatFlowSink`)                                                  |
+| The speaker of a shop      | `chat/answer-hearers.ts` (`chatAnswerHeardBy`, `audienceOfShopSpeaker`), `foundation/operations/shared-screen.ts` (`heardByOf`) |
+| Held answers and steps     | `actors/case-output-hold.ts`, `actors/harness-follow-up.ts`, `slack/held-output-release.ts`, `slack/held-output-notice.ts`      |
+| The action of a held step  | `agent-tools/effect-action.ts`                                                                                                  |
+| Commerce reads and effects | `agent-tools/commerce/read-support.ts` (`admitCommerceReadObservation`), `commerce/provider-execution.ts`                       |
+| Mail sends                 | `authorizeEmailReplyReview`, `authorizeEmailProposalFlow`, `mail-inbox/direct-reply.ts`                                         |
+| Jev calls                  | `typesafe/disclosure.ts`                                                                                                        |
 
 `pnpm lint:ifc-boundaries` runs `scripts/check-ifc-destinations.mjs` and ESLint import
 rules. The script refuses a tool effect whose capability is in none of the four class

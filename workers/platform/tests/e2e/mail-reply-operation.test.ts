@@ -1,27 +1,15 @@
-import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { http, HttpResponse } from "msw";
+import { http } from "msw";
 import {
   newConversationId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
-import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
-import {
-  CAPABILITY_KEYS,
-  EMAIL_MAILBOX_RESOURCE_SCOPE,
-} from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import { encodeBase64Url, isRecord, sleep } from "@kiji-kinetics/std";
-import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { isRecord, sleep } from "@kiji-kinetics/std";
 import { enableCapability } from "./access-route-support";
 import { conversationCase, finished, toolOutput } from "./chat-journey-support";
 import { ask } from "./chat-permission-support";
-import {
-  connectGmailMailbox,
-  draftBody,
-  header,
-} from "./gmail-mailbox-support";
+import { draftBody, header } from "./gmail-mailbox-support";
 import {
   bindLinkFetch,
   PublicPage,
@@ -34,12 +22,17 @@ import {
   postJson,
   type Member,
 } from "./memory-support";
+import {
+  MAIL_REPLY_SEND,
+  replyShop,
+  SHOP_ADDRESS,
+  SUPPLIER_THREAD,
+} from "./mail-reply-shop-support";
 import { network } from "./network";
 import {
   agentKnowsTheEnd,
   allowWaitingOperation,
   decideOperation,
-  grantToRoles,
   operate,
   waitingOperations,
 } from "./operation-support";
@@ -52,11 +45,8 @@ import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { toolAnswer, toolValue } from "./tool-answer-support";
 import { createSharedProject, openSharedChat } from "./project-support";
 
-const ADDRESS = "shop@example.test";
-const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
-const SEND = CAPABILITY_KEYS.inboxMailReplySend;
 const REPLY = "Friday is fine. We wait for the boxes.";
-const SUBJECT = "Packaging delivery delayed";
+const SUBJECT = SUPPLIER_THREAD.subject;
 
 it(
   "sends the reply that a person asked the agent for one time, after that person confirms its card, and only with the rights for that mailbox",
@@ -77,10 +67,14 @@ it(
 );
 
 async function mailReplyJourney(): Promise<void> {
-  const { fixture, gmail, account, input } = await replyShop("replyop");
+  const { fixture, gmail, account, input } = await openReplyShop("replyop");
   const { organisationId, author: owner, reviewer: admin } = fixture;
   const journey = installScriptedModel({
-    ANSWERMAIL: { tool: "mail_reply_send", args: input, ask: [SEND] },
+    ANSWERMAIL: {
+      tool: "mail_reply_send",
+      args: input,
+      ask: [MAIL_REPLY_SEND],
+    },
   });
 
   const chat = await scriptedChat(fixture, owner, "ANSWERMAIL");
@@ -98,7 +92,7 @@ async function mailReplyJourney(): Promise<void> {
     operation: "mail_reply.send",
     level: 2,
     facts: [
-      { label: { en: "From" }, after: ADDRESS, written: true },
+      { label: { en: "From" }, after: SHOP_ADDRESS, written: true },
       { label: { en: "To" }, after: "supplier@example.test", written: true },
       { label: { en: "Subject" }, after: `Re: ${SUBJECT}`, written: true },
       { label: { en: "Reply" }, after: REPLY, written: true },
@@ -188,7 +182,7 @@ async function mailReplyJourney(): Promise<void> {
   await enableCapability(
     organisationId,
     owner.session,
-    SEND,
+    MAIL_REPLY_SEND,
     "approval_required",
   );
   await scriptedChat(fixture, owner, "ANSWERMAIL");
@@ -203,34 +197,10 @@ async function mailReplyJourney(): Promise<void> {
   expect(gmail.sends).toHaveLength(3);
 }
 
-async function replyShop(label: string) {
+async function openReplyShop(label: string) {
   const fixture = await installMemoryFixture();
-  const { organisationId, author: owner } = fixture;
-  const gmail = serveThread();
-  const account = await connectGmailMailbox(organisationId, owner, {
-    label,
-    address: ADDRESS,
-    capabilities: [
-      CAPABILITY_KEYS.emailMailboxRead,
-      CAPABILITY_KEYS.emailReplyPropose,
-    ],
-  });
-  for (const capabilityId of [
-    CAPABILITY_KEYS.emailMailboxRead,
-    CAPABILITY_KEYS.emailReplyPropose,
-  ]) {
-    await enableCapability(organisationId, owner.session, capabilityId);
-    await grantMailbox(organisationId, account, capabilityId);
-  }
-  await grantToRoles(owner, [SEND]);
-  const input = {
-    accountId: account,
-    threadId: "t1",
-    body: REPLY,
-    document: null,
-    attachments: [],
-  };
-  return { fixture, gmail, account, input };
+  const { gmail, account, input } = await replyShop(fixture, label);
+  return { fixture, gmail, account, input: { ...input, body: REPLY } };
 }
 
 const DOCUMENTATION = "https://docs.supplier.example.net/delivery";
@@ -241,7 +211,7 @@ const ASKS = "text from outside the Organisation";
 type Step = (body: Record<string, unknown>) => Response | Promise<Response>;
 
 async function outsideTextJourney(): Promise<void> {
-  const { fixture, gmail, input } = await replyShop("replyoutside");
+  const { fixture, gmail, input } = await openReplyShop("replyoutside");
   const { author: owner, reviewer: admin, paths } = fixture;
   const page = new PublicPage(PAGE_TEXT);
   const steps: Step[] = [];
@@ -345,10 +315,14 @@ async function outsideTextJourney(): Promise<void> {
 }
 
 async function sharedChatJourney(): Promise<void> {
-  const { fixture, gmail, input } = await replyShop("replyshared");
+  const { fixture, gmail, input } = await openReplyShop("replyshared");
   const { author: owner, reviewer: admin, paths, route } = fixture;
   const journey = installScriptedModel({
-    ANSWERMAIL: { tool: "mail_reply_send", args: input, ask: [SEND] },
+    ANSWERMAIL: {
+      tool: "mail_reply_send",
+      args: input,
+      ask: [MAIL_REPLY_SEND],
+    },
   });
   const projectId = await createSharedProject(
     owner,
@@ -390,99 +364,4 @@ async function sharedChatJourney(): Promise<void> {
   expect(JSON.stringify(seen)).not.toContain("Friday");
   expect(await waitingOperations(fixture, admin)).toEqual([]);
   expect(gmail.sends).toHaveLength(0);
-}
-
-async function grantMailbox(
-  organisationId: Member["organisationId"],
-  account: IntegrationAccountId,
-  capabilityId: string,
-): Promise<void> {
-  const scope = await requireOrganisationExecutionScope(env, organisationId);
-  const granted = await createAccessGrant({
-    db: scope.database,
-    organisationId,
-    grantId: `grant_reply_${capabilityId}`,
-    subject: { kind: "organisation_role", role: "owner" },
-    target: {
-      kind: "provider_resource",
-      capabilityId,
-      capabilityVersion: 1,
-      integrationAccountId: account,
-      resourceScope: EMAIL_MAILBOX_RESOURCE_SCOPE,
-    },
-    provenance: {
-      kind: "baseline",
-      profile: "read_and_propose",
-      profileVersion: 1,
-      materializationReceiptId: `receipt_reply_${capabilityId}`,
-    },
-    now: Date.now(),
-  });
-  if (!granted.ok) throw new Error(granted.error.code);
-}
-
-type SentReply = Readonly<{ raw: string; threadId: string }>;
-
-type ThreadMailbox = {
-  readonly sends: SentReply[];
-  knownMessageIds: boolean;
-  answers: Promise<void>;
-};
-
-function serveThread(): ThreadMailbox {
-  const mailbox: ThreadMailbox = {
-    sends: [],
-    knownMessageIds: false,
-    answers: Promise.resolve(),
-  };
-  const message = {
-    id: "m1",
-    threadId: "t1",
-    internalDate: "1790726400000",
-    sizeEstimate: 200,
-    labelIds: ["INBOX", "UNREAD"],
-    payload: {
-      mimeType: "text/plain",
-      headers: [
-        { name: "From", value: "Supplier <supplier@example.test>" },
-        { name: "Subject", value: SUBJECT },
-        { name: "Message-ID", value: "<m1@example.test>" },
-      ],
-      body: {
-        data: encodeBase64Url(
-          new TextEncoder().encode("The boxes arrive on Friday."),
-        ),
-      },
-    },
-  };
-  network.use(
-    http.get(`${GMAIL}/threads/t1`, () =>
-      HttpResponse.json({ id: "t1", messages: [message] }),
-    ),
-    http.get(`${GMAIL}/messages/m1`, () => HttpResponse.json(message)),
-    http.get(`${GMAIL}/messages`, () =>
-      HttpResponse.json({
-        messages: mailbox.knownMessageIds
-          ? [{ id: "found-1", threadId: "t1" }]
-          : [],
-      }),
-    ),
-    http.post(`${GMAIL}/messages/send`, async ({ request }) => {
-      const body: unknown = await request.json();
-      if (
-        !isRecord(body) ||
-        typeof body.raw !== "string" ||
-        typeof body.threadId !== "string"
-      )
-        return new Response("invalid", { status: 400 });
-      mailbox.sends.push({ raw: body.raw, threadId: body.threadId });
-      const id = `sent-${String(mailbox.sends.length)}`;
-      await mailbox.answers;
-      return HttpResponse.json({
-        id,
-        threadId: "t1",
-      });
-    }),
-  );
-  return mailbox;
 }

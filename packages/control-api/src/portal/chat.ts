@@ -32,7 +32,11 @@ import {
   type ChatContextDetails,
 } from "../index.ts";
 import type { ConfigurationDraftView } from "./configuration-drafts.ts";
-import type { OperationDecisionView } from "../pending-decisions.ts";
+import {
+  hearersOf,
+  type OperationDecisionView,
+  type VoiceHearers,
+} from "../pending-decisions.ts";
 import type { EmailReviewQueue } from "./email-review.ts";
 import type { SlackDraftView } from "./slack-drafts.ts";
 import type {
@@ -106,6 +110,7 @@ export type ChatTimelineView =
   | (ChatTimelineBase & {
       readonly kind: "assistant";
       readonly text: string;
+      readonly heardBy: VoiceHearers;
       readonly question?: ChatQuestion;
       readonly sources?: readonly ChatSource[];
       readonly usage?: ChatTurnUsage | null;
@@ -453,6 +458,7 @@ function parseChatTimelineEvent(raw: unknown): ChatTimelineView | null {
       ...base,
       kind: "assistant",
       text: raw.text,
+      heardBy: hearersOf(raw.heardBy),
       ...(question === undefined ? {} : { question }),
       sources: parseChatSources(raw.sources),
       usage: parseChatTurnUsage(raw.usage),

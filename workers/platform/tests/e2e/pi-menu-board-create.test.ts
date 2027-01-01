@@ -108,8 +108,8 @@ it(
       level: 2,
       facts: [
         { label: { en: "Menu board" }, after: "Window", written: true },
-        { label: { en: "Layout" }, after: "canvas_portrait" },
-        { label: { en: "Starts from" }, after: "gallery" },
+        { label: { en: "Layout" }, after: { en: "Free canvas · portrait TV" } },
+        { label: { en: "Starts from" }, after: "Gallery" },
       ],
     });
     if (card === undefined) throw new Error("No card waits");

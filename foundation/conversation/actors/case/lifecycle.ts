@@ -1,3 +1,4 @@
+import { steeringEntryId } from "@kiji-kinetics/agent/actors/harness-steering";
 import {
   GOAL_COMMAND_HELP,
   goalSnapshotMessage,
@@ -231,7 +232,7 @@ export function acceptCaseSteeringInput(
   if (!isOpen(meta.lifecycle_json)) return invalid("case_not_open");
   if (readAssignmentLifecycle(sql, input.assignmentId) === null)
     return invalid("case_assignment_missing");
-  const entryId = `steer:${input.inputId}`;
+  const entryId = steeringEntryId(input.inputId);
   const existing = sql
     .exec<Record<string, SqlStorageValue> & { digest: string }>(
       "SELECT digest FROM case_journal WHERE entry_id = ?",

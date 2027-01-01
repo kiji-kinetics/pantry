@@ -34,7 +34,8 @@ const MESSAGES = defineMessages({
     pairNote:
       "Nobody signs in on it. Each person in the kitchen can answer the baking decisions there, with your permission. It shows no sales, customers, chats or books.",
     address: "Open this address on the tablet. It shows a code.",
-    code: "Code on the tablet",
+    mac: "To give commands by voice on a shop Mac, run this command on the Mac. It shows a code too. The Mac has no screen page: it listens and it speaks.",
+    code: "Code",
     name: "Name of the screen",
     namePlaceholder: "Oven wall",
     pair: "Pair",
@@ -44,7 +45,7 @@ const MESSAGES = defineMessages({
     until: (day: string) => `Without use it signs out on ${day}.`,
     remove: "Remove",
     question: (name: string) => `Remove ${name}?`,
-    consequence: "The tablet then shows nothing of the shop.",
+    consequence: "The tablet or Mac then knows nothing of the shop.",
     sentences: (parts: readonly string[]) => parts.join(" "),
   },
   ja: {
@@ -56,7 +57,8 @@ const MESSAGES = defineMessages({
     pairNote:
       "この画面には誰もサインインしません。キッチンにいる全員が、あなたの権限で製造の判断に答えられます。売上、お客様、チャット、帳簿は表示されません。",
     address: "タブレットでこのアドレスを開くと、コードが表示されます。",
-    code: "タブレットのコード",
+    mac: "店舗のMacで音声コマンドを使うには、Macでこのコマンドを実行してください。同じようにコードが表示されます。Macには画面はなく、声を聞いて声で答えます。",
+    code: "コード",
     name: "画面の名前",
     namePlaceholder: "オーブン前",
     pair: "ペアリング",
@@ -69,7 +71,8 @@ const MESSAGES = defineMessages({
     until: (day) => `使わないと${day}にサインアウトします。`,
     remove: "削除",
     question: (name) => `${name}を削除しますか？`,
-    consequence: "削除すると、タブレットに店の情報は表示されなくなります。",
+    consequence:
+      "削除すると、そのタブレットやMacでは店の情報を使えなくなります。",
     sentences: (parts) => parts.join(""),
   },
 });
@@ -80,6 +83,7 @@ type Change = ReturnType<
 >;
 
 const PAIR = "pair";
+const MAC_COMMAND = "~/.pantry-voice/bin/pantry-voice listen";
 
 export function KitchenScreensSection(
   props: Readonly<{ organisationId: string }>,
@@ -147,6 +151,8 @@ function PairForm(props: Readonly<{ change: Change }>): React.ReactNode {
     >
       <p>{messages.address}</p>
       <CopyValue value={`${window.location.origin}${KITCHEN_SCREEN_ADDRESS}`} />
+      <p>{messages.mac}</p>
+      <CopyValue value={MAC_COMMAND} />
       <form
         className="inline-form kitchen-screens-pair"
         aria-labelledby="kitchen-screens-pair"

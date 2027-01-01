@@ -134,6 +134,7 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
         ...base,
         kind: event.kind,
         text: event.text,
+        heardBy: event.heardBy,
         sources: event.sources,
         usage: event.usage,
         ...(event.question === undefined ? {} : { question: event.question }),

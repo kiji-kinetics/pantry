@@ -1,11 +1,9 @@
 import type {
   OperationWords,
   PendingOperation,
+  VoiceHearers,
 } from "@kiji-kinetics/control-api";
-import {
-  isDecisionLevel,
-  parseWords,
-} from "@kiji-kinetics/control-api/portal/operation-decisions";
+import { parseWords } from "@kiji-kinetics/control-api/portal/operation-decisions";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   controlErrorTexts,
@@ -139,14 +137,14 @@ export async function answerOperationCard(
   organisationId: string,
   card: Pick<PendingOperation, "id" | "digest" | "level">,
   answer: "allow" | "refuse",
-  spoken: boolean,
+  spokenTo: VoiceHearers | null,
 ): Promise<OperationAnswerEnd> {
   const proof =
     answer === "allow" && card.level === 4
       ? await confirmIdentity(organisationId, card.id)
-      : spoken
-        ? { phrase: true }
-        : {};
+      : spokenTo === null
+        ? {}
+        : { phrase: true, hearers: spokenTo };
   if (proof === null) throw new Error(controlErrorTexts().signInCancelled);
   return cardEnd(sendAnswer(organisationId, card, answer, proof));
 }
@@ -170,63 +168,6 @@ async function cardEnd(sent: Promise<unknown>): Promise<OperationAnswerEnd> {
     const body = controlRefusal(error)?.body;
     if (isRecord(body) && isRecord(body.words))
       return { ok: false, words: parseWords(body.words), undo: false };
-    throw error;
-  }
-}
-
-export type SpokenOperationAnswer =
-  | Readonly<{ kind: "not_heard" }>
-  | Readonly<{ kind: "said"; words: OperationWords }>
-  | Readonly<{
-      kind: "asks";
-      words: OperationWords;
-      card: Pick<PendingOperation, "id" | "digest" | "level" | "expiresAt">;
-    }>;
-
-export async function sendSpokenOperation(
-  organisationId: string,
-  text: string,
-): Promise<SpokenOperationAnswer> {
-  const words = (raw: unknown): SpokenOperationAnswer => ({
-    kind: "said",
-    words: parseWords(raw),
-  });
-  try {
-    const raw = await controlMutation(
-      controlPath(organisationId, "spoken-operations"),
-      "POST",
-      { text },
-      undefined,
-      {
-        kind: "prepared",
-        idempotencyKey: `spoken-${crypto.randomUUID()}`,
-      },
-    );
-    if (isRecord(raw) && raw.heard === false) return { kind: "not_heard" };
-    if (isRecord(raw) && isRecord(raw.said)) return words(raw.said);
-    const decision = isRecord(raw) ? raw.decision : null;
-    if (
-      !isRecord(raw) ||
-      !isRecord(decision) ||
-      typeof decision.decisionId !== "string" ||
-      typeof decision.digest !== "string" ||
-      typeof decision.expiresAt !== "number" ||
-      !isDecisionLevel(decision.level)
-    )
-      throw new Error("The answer of the operation is not valid.");
-    return {
-      kind: "asks",
-      words: parseWords(raw.asked),
-      card: {
-        id: decision.decisionId,
-        digest: decision.digest,
-        level: decision.level,
-        expiresAt: decision.expiresAt,
-      },
-    };
-  } catch (error) {
-    const body = controlRefusal(error)?.body;
-    if (isRecord(body) && isRecord(body.words)) return words(body.words);
     throw error;
   }
 }

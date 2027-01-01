@@ -1,7 +1,10 @@
 import { isRecord } from "@kiji-kinetics/std";
 
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
+import {
+  menuEntryNames,
+  type CommerceStockSnapshot,
+} from "@kiji-kinetics/commerce-client";
 import type {
   ChangeMenuPriceAction,
   MenuPriceMoney,
@@ -158,6 +161,38 @@ type MenuPriceItem = Readonly<{
   before: MenuPriceSide;
   productTitle: string | null;
 }>;
+
+export function menuItemNames({
+  commerce,
+  foodService,
+}: CommerceStockSnapshot): readonly Readonly<{
+  itemId: string;
+  currency: string;
+  names: readonly string[];
+}>[] {
+  const { offers, products, variants } = commerce.resources;
+  const menu = foodService.resources.menus.find(
+    ({ menuId, lifecycle }) =>
+      menuId === CAFE_MENU_ID && lifecycle.state === "published",
+  );
+  return (menu?.entries ?? []).flatMap((entry) => {
+    const offer = offers.find(({ id }) => id === entry.offerId);
+    if (offer === undefined || entry.lifecycle !== "active") return [];
+    const productId = variants.find(
+      ({ id }) => id === offer.variantId,
+    )?.productId;
+    return [
+      {
+        itemId: entry.menuEntryId,
+        currency: offer.price.currency,
+        names: menuEntryNames(
+          entry,
+          products.find(({ id }) => id === productId)?.title,
+        ),
+      },
+    ];
+  });
+}
 
 export function findMenuPriceItem(
   stock: CommerceStockSnapshot,

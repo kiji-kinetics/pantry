@@ -224,6 +224,7 @@ export const cafeMenuPublish = defineOperation({
     role: "operator",
     decideRole: "admin",
     readRole: "viewer",
+    spokenYes: "on_personal_device",
   },
   content: {
     scope: "cafe:menu",
@@ -287,6 +288,29 @@ export const cafeMenuPublish = defineOperation({
       `The café menu is live with ${String(entries)} ${entries === 1 ? "item" : "items"} (revision ${String(revision)}).`,
     ja: ({ revision, entries }) =>
       `カフェメニューを公開しました（${String(entries)}品、リビジョン${String(revision)}）。`,
+  },
+  spoken: {
+    forms: {
+      en: ["publish the [café |cafe ]menu", "put the [new ]menu live"],
+      ja: ["[カフェの|カフェ]メニュー[を]公開[します]"],
+    },
+    read: async ({ env, scope, now }) => {
+      const { organisationId } = scope;
+      const organisation = await requireActiveOrganisationActor({
+        env,
+        organisationId,
+        now,
+      });
+      const draft = await organisation.readMenuDraft({ organisationId });
+      if (!draft.ok) throw new Error("The menu draft did not answer");
+      return {
+        kind: "input",
+        input: {
+          documentRevision: draft.value.revision,
+          hours: { kind: "keep" },
+        },
+      } as const;
+    },
   },
   run: async (
     context: OperationContext<Env>,

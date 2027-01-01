@@ -465,7 +465,7 @@ export {
   type ProductionRequestFields,
 } from "./production-request.ts";
 export { purchaseRequestAttributeValues } from "./purchase-request.ts";
-export { parseRecipeRevision } from "./food-service.ts";
+export { menuEntryNames, parseRecipeRevision } from "./food-service.ts";
 
 export {
   applyProductChanges,

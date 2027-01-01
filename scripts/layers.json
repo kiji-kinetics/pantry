@@ -545,6 +545,7 @@
     "workers/platform/src/worker-ports.ts": "workers/platform",
     "workers/platform/src/approval-follow-up.ts": "workers/platform",
     "workers/platform/src/control/operation-decider.ts": "workers/platform",
-    "workers/platform/src/operations.ts": "workers/platform"
+    "workers/platform/src/operations.ts": "workers/platform",
+    "workers/platform/src/voice-parts.ts": "workers/platform"
   }
 }

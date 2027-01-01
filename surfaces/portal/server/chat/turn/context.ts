@@ -18,7 +18,10 @@ import {
   type ChatMessage,
   type Conversation,
 } from "@kiji-kinetics/conversation/chat/conversation";
-import type { ChatTimelineEvent } from "@kiji-kinetics/conversation/chat/timeline";
+import {
+  nextTimelineSequence,
+  type ChatTimelineEvent,
+} from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
   saveConversation,
@@ -28,7 +31,6 @@ import {
 import type { BakerySurfaceTimelineEvent } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { timelineEventHasId } from "./admission";
-import { nextTimelineSequence } from "./timeline";
 
 const chatText = CHAT_TEXTS.text;
 

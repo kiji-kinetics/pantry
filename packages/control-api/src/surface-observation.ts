@@ -171,3 +171,22 @@ const SHARED_CHAT_PAGES: ReadonlySet<string> = new Set(["costs", "menus"]);
 export function sharedChatMayCarry(surface: string): boolean {
   return SHARED_CHAT_PAGES.has(surface);
 }
+
+export function pageMayBeHeard(observation: SurfaceObservationV2): boolean {
+  return (
+    sharedChatMayCarry(observation.surface) ||
+    (observation.record === null &&
+      observation.place === undefined &&
+      observation.view.length === 0 &&
+      observation.state === null &&
+      observation.sources.length === 0)
+  );
+}
+
+export function pageForTheShop(
+  observation: SurfaceObservationV2,
+): SurfaceObservationV2 {
+  if (pageMayBeHeard(observation)) return observation;
+  const { place: _, ...page } = observation;
+  return { ...page, record: null, view: [], state: null, sources: [] };
+}

@@ -3,6 +3,7 @@ import type {
   OrderQueueEntry,
   SoldOutItem,
 } from "@kiji-kinetics/control-api";
+import { menuEntryNames } from "@kiji-kinetics/commerce-client";
 import type {
   CommerceAdminClient,
   CommerceClientResult,
@@ -67,6 +68,7 @@ export type CafeSoldOutMenu = Readonly<{
   merchantRevision: number;
   timeZone: string | null;
   items: readonly SoldOutItem[];
+  names: ReadonlyMap<string, readonly string[]>;
 }>;
 
 const DEFAULT_STATION_ID = "station_counter";
@@ -366,7 +368,13 @@ export async function readCafeSoldOutMenu(
     (candidate) => candidate.menuId === CAFE_MENU_ID,
   );
   if (menu?.scope.kind !== "location")
-    return { locationId: "", merchantRevision, timeZone: null, items: [] };
+    return {
+      locationId: "",
+      merchantRevision,
+      timeZone: null,
+      items: [],
+      names: new Map(),
+    };
   const { locationId } = menu.scope;
   const timeZone =
     menu.validity.kind === "schedule" ? menu.validity.timeZone : null;
@@ -375,6 +383,7 @@ export async function readCafeSoldOutMenu(
   const { offers, variants, products } = resources;
   const counted = { resources, consumptionPlans, usable };
   const items = new Map<string, SoldOutItem>();
+  const names = new Map<string, readonly string[]>();
   for (const entry of menu.entries) {
     const offer = offers.find((candidate) => candidate.id === entry.offerId);
     const variant = variants.find(
@@ -384,6 +393,7 @@ export async function readCafeSoldOutMenu(
       (candidate) => candidate.id === variant?.productId,
     );
     if (variant === undefined || product === undefined) continue;
+    names.set(variant.id, menuEntryNames(entry, product.title));
     items.set(variant.id, {
       variantId: variant.id,
       title: product.title,
@@ -394,7 +404,13 @@ export async function readCafeSoldOutMenu(
         : { image: photos.get(variant.id) ?? null }),
     });
   }
-  return { locationId, merchantRevision, timeZone, items: [...items.values()] };
+  return {
+    locationId,
+    merchantRevision,
+    timeZone,
+    items: [...items.values()],
+    names,
+  };
 }
 
 function markUntil(

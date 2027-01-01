@@ -12,6 +12,7 @@ import {
   type OrderQueueAction,
   type OrderQueueEntry,
 } from "@kiji-kinetics/control-api";
+import { newTranslation } from "@kiji-kinetics/menu-draft-crdt";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -34,15 +35,17 @@ export function guestBuyer(): CommerceStorefrontClient {
   });
 }
 
-const CAFE_MENU_ITEMS = [
+type CafeMenuItem = Readonly<{ id: string; title: string; japanese?: string }>;
+
+const CAFE_MENU_ITEMS: readonly CafeMenuItem[] = [
   { id: "item_taro", title: "Taro Milk Tea" },
   { id: "item_cookie", title: "Taro Cookie" },
-] as const;
+];
 
 export async function publishCafeMenu(
   merchantId: string,
   validity?: CafeMenuValidity,
-  items: readonly Readonly<{ id: string; title: string }>[] = CAFE_MENU_ITEMS,
+  items: readonly CafeMenuItem[] = CAFE_MENU_ITEMS,
 ): Promise<void> {
   const client = providerClient();
   const storefront = await client.readStorefront(
@@ -63,18 +66,29 @@ export async function publishCafeMenu(
     if (product === undefined) throw new Error(`No product ${title}`);
     return product.id;
   };
-  const item = (id: string, title: string, order: number) => ({
+  const item = ({ id, title, japanese }: CafeMenuItem, order: number) => ({
     id,
     productId: productId(title),
     displayName: title,
     description: "",
     placement: { sectionId: "section_main", order },
+    ...(japanese === undefined
+      ? {}
+      : {
+          translations: {
+            ja: {
+              displayName: newTranslation(title, japanese, "person"),
+            },
+          },
+        }),
   });
   const plan = planCafeMenu(
     {
       title: "Café menu",
+      sourceLanguage: "en",
+      languages: ["ja"],
       sections: [{ id: "section_main", title: "Main", order: 0 }],
-      items: items.map((entry, order) => item(entry.id, entry.title, order)),
+      items: items.map(item),
     } as Parameters<typeof planCafeMenu>[0],
     stock.value,
     {

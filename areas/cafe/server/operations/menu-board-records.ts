@@ -4,7 +4,10 @@ import {
   type MenuBoardEditError,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import type { MenuBoardSummary } from "@kiji-kinetics/cafe-control-api";
+import {
+  MENU_BOARD_LAYOUT_NAMES,
+  type MenuBoardSummary,
+} from "@kiji-kinetics/cafe-control-api";
 import {
   DEFAULT_COLLABORATION_AGENT_NAME,
   resolveCanvasCollaborationAgent,
@@ -14,11 +17,13 @@ import type { MenuBoardCommentThread } from "@kiji-kinetics/control-api";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
+  MENU_BOARD_DESIGNS,
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_STARTS,
   isMenuBoardText,
   menuBoardStartFits,
   type MenuBoardLayout,
+  type MenuBoardStart,
 } from "@kiji-kinetics/menu-board-crdt";
 import {
   defineOperation,
@@ -86,6 +91,24 @@ async function readBoards(context: OperationCardContext<Env>): Promise<Boards> {
   const listed = await boardCommand(context, { kind: "list_boards" });
   if (!listed.ok) throw new Error(listed.error.code);
   return listed.value;
+}
+
+function layoutName(layout: MenuBoardLayout): Words {
+  return {
+    en: MENU_BOARD_LAYOUT_NAMES.en[layout],
+    ja: MENU_BOARD_LAYOUT_NAMES.ja[layout],
+  };
+}
+
+function startName(start: MenuBoardStart): Words | string {
+  switch (start) {
+    case "template":
+      return { en: "the shop's menu", ja: "お店のメニュー" };
+    case "blank":
+      return { en: "a blank canvas", ja: "白紙のキャンバス" };
+    default:
+      return MENU_BOARD_DESIGNS[start].name;
+  }
 }
 
 function boardFact(title: string): OperationFact {
@@ -180,8 +203,8 @@ export const menuBoardCreate = defineOperation({
       kind: "card",
       facts: [
         boardFact(title.trim()),
-        { label: LABELS.layout, before: null, after: layout },
-        { label: LABELS.start, before: null, after: start },
+        { label: LABELS.layout, before: null, after: layoutName(layout) },
+        { label: LABELS.start, before: null, after: startName(start) },
       ],
     };
   },

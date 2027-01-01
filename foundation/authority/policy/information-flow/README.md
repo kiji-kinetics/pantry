@@ -215,6 +215,7 @@ other readers.
 | ------------------------ | ----------------------------------------------------------------- |
 | Turn context             | `prepareTurnContext`, `assembleTurnContext` in `context/`         |
 | Portal chat              | `chat/information-flow.ts`, `resolveNativeChatAudience`           |
+| The speaker of a shop    | `chat/answer-hearers.ts`, `chatAnswerHeardBy`                     |
 | Session observations     | `prepareSessionInformationFlow`                                   |
 | Slack delivery           | `actors/case-conversation-sink.ts`, `slack/conversation-facts.ts` |
 | Held outputs and effects | `actors/case-output-hold.ts`, `actors/harness-follow-up.ts`       |

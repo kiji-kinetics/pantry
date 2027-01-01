@@ -11,15 +11,7 @@ import {
   readBakes,
   saveHandBake,
 } from "@kiji-kinetics/area-kitchen/ui/features/bakes/requests";
-import {
-  HIGHEST_SPOKEN_LEVEL,
-  type SoldOutItem,
-} from "@kiji-kinetics/control-api";
-import {
-  answerOperationCard,
-  sendSpokenOperation,
-  type SpokenOperationAnswer,
-} from "@kiji-kinetics/control/portal/operation-client";
+import type { VoiceHeard } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -27,37 +19,38 @@ import {
   plainCode,
   recordsNamed,
   spokenName,
+} from "@kiji-kinetics/control-api/speech/names";
+import {
+  OPERATION_CARD,
+  type VoiceWait,
+} from "@kiji-kinetics/control-api/speech/voice-turn";
+import {
+  readBenchCommand,
   type BenchCommand,
   type BenchCommandRunner,
+  type SpokenAnswer,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/bench-command";
-import { readPhrase } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
   attachVoiceBench,
   voiceCardsOnScreen,
   voiceSessionFor,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
-import { voiceLanguageChoice } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
+import { sendVoiceTurn } from "@kiji-kinetics/surface-voice/ui/features/voice/turn-request";
 import {
   spokenSentences,
   type SpokenSentences,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/spoken-sentences";
-import { WAKE_PHRASE } from "@kiji-kinetics/surface-voice/ui/features/voice/wake-phrase";
 
 const UNDO_MS = 120_000;
 const READ_LIMIT_MS = 10_000;
 
-type Undoable = Readonly<{ at: number }> &
-  (
-    | Readonly<{
-        kind: "baked";
-        recordId: string;
-        revision: number;
-        pieces: number;
-        name: string;
-      }>
-    | Readonly<{ kind: "sold_out"; item: SoldOutItem }>
-    | Readonly<{ kind: "order" }>
-  );
+type OwnBake = Readonly<{
+  at: number;
+  recordId: string;
+  revision: number;
+  pieces: number;
+  name: string;
+}>;
 
 function writeKey(): string {
   return `portal-${crypto.randomUUID()}`;
@@ -67,69 +60,43 @@ function namesToAsk(names: readonly string[]): readonly string[] {
   return names.slice(0, 3);
 }
 
+const CANCEL = { en: "Cancel", ja: "キャンセル" } as const;
+
 function voiceBenchRunner(organisationId: string): BenchCommandRunner {
-  let last: Undoable | null = null;
-  let forgetPhrase: () => void = () => undefined;
-  const conversationId = `conv_${crypto.randomUUID()}`;
+  let bake: OwnBake | null = null;
+  let card: VoiceWait | null = null;
+  let asked: VoiceWait | null = null;
 
   async function sentence(
-    { text }: Variant<BenchCommand, "sentence">,
-    say: SpokenSentences,
-  ): Promise<string | null> {
-    const language = voiceLanguageChoice(organisationId);
-    const answer = await sendSpokenOperation(organisationId, text);
-    switch (answer.kind) {
-      case "not_heard":
-        return null;
-      case "said":
-        return answer.words[language];
-      case "asks":
-        if (
-          answer.card.level <= HIGHEST_SPOKEN_LEVEL &&
-          voiceCardsOnScreen(organisationId)
-        )
-          return answer.words[language];
-        return `${answer.words[language]} ${await howToAnswer(answer.card, say)}`;
-      default:
-        return assertNever(answer);
-    }
-  }
-
-  async function howToAnswer(
-    card: Variant<SpokenOperationAnswer, "asks">["card"],
-    say: SpokenSentences,
-  ): Promise<string> {
+    text: string,
+    heard: VoiceHeard,
+  ): Promise<SpokenAnswer | null> {
     const session = voiceSessionFor(organisationId);
-    const target = {
-      kind: "operation",
-      id: `${card.id}.${card.digest}`,
-    } as const;
-    const confirmation =
-      session.takesSpokenApprovals() && card.level <= HIGHEST_SPOKEN_LEVEL
-        ? await readPhrase({ session, conversationId }, target)
-        : null;
-    if (confirmation === null) return say.waitsOnToday;
-    const { phrase } = confirmation;
-    forgetPhrase();
-    const forget = session.registerApproval({
-      conversationId,
-      target,
-      phrase,
-      approve: async () => {
-        forget();
-        const end = await answerOperationCard(
-          organisationId,
-          card,
-          "allow",
-          true,
-        );
-        const words = end.words?.en ?? null;
-        if (!end.ok) return words ?? say.didNotWork;
-        return words === null ? null : { said: words };
-      },
+    const question = asked;
+    asked = null;
+    const answer = await sendVoiceTurn(organisationId, {
+      text,
+      language: session.voiceLanguage(),
+      hearers: session.hearers(),
+      conversationId: session.cardConversation,
+      transcriptionPath: heard.path,
+      transcriptionEngine: heard.engine,
+      cards: voiceCardsOnScreen(organisationId) ? "here" : "today_page",
+      waiting: question ?? card,
+      askedLast: question !== null,
     });
-    forgetPhrase = forget;
-    return say.sayToConfirm(WAKE_PHRASE, phrase);
+    if (!answer.heard) return null;
+    if (answer.changed) bake = null;
+    asked = answer.waiting;
+    if (asked?.kind === "card") {
+      card = asked;
+      if (asked.source === OPERATION_CARD && asked.phrase !== null)
+        session.noteAnnounced(
+          { kind: "operation", id: `${asked.id}.${asked.digest}` },
+          asked.phrase,
+        );
+    }
+    return { say: answer.say, speech: answer.speech };
   }
 
   async function order(
@@ -153,7 +120,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
         { fulfillmentId: entry.fulfillmentId, action: "ready" },
         writeKey(),
       );
-      last = { kind: "order", at: Date.now() };
+      bake = null;
       const left =
         entries.filter((other) => other.stage === "preparing").length - 1;
       return say.ready(code, left);
@@ -164,7 +131,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       { fulfillmentId: entry.fulfillmentId, action: "hand_over" },
       writeKey(),
     );
-    last = { kind: "order", at: Date.now() };
+    bake = null;
     return say.handedOver(code);
   }
 
@@ -198,8 +165,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       writeKey(),
     );
     if (record.state === "refused") return say.bakeRefused(product.name);
-    last = {
-      kind: "baked",
+    bake = {
       at: Date.now(),
       recordId: record.recordId,
       revision: record.revision,
@@ -224,41 +190,28 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       return say.whichOne(namesToAsk(found.map((other) => other.title)));
     if (item.soldOutUntil !== null) return say.soldOutAlready(item.title);
     await writeSoldOut(organisationId, item, writeKey());
-    last = {
-      kind: "sold_out",
-      at: Date.now(),
-      item: { ...item, soldOutUntil: new Date().toISOString() },
-    };
+    bake = null;
     return say.soldOut(item.title);
   }
 
-  async function undo(say: SpokenSentences): Promise<string> {
-    const action = last;
-    if (action === null || Date.now() - action.at > UNDO_MS)
-      return say.nothingToUndo;
-    switch (action.kind) {
-      case "order":
-        return say.orderNoUndo;
-      case "baked":
-        await saveHandBake(
-          organisationId,
-          action.recordId,
-          { action: "undo", revision: action.revision },
-          writeKey(),
-        );
-        last = null;
-        return say.bakeUndone(action.pieces, action.name);
-      case "sold_out":
-        await writeSoldOut(organisationId, action.item, writeKey());
-        last = null;
-        return say.onSaleAgain(action.item.title);
-      default:
-        return assertNever(action);
-    }
+  async function undoBake(
+    { recordId, revision, pieces, name }: OwnBake,
+    say: SpokenSentences,
+  ): Promise<string> {
+    await saveHandBake(
+      organisationId,
+      recordId,
+      { action: "undo", revision },
+      writeKey(),
+    );
+    bake = null;
+    return say.bakeUndone(pieces, name);
   }
 
-  return (command) => {
-    const say = spokenSentences(organisationId);
+  function short(
+    command: BenchCommand,
+    say: SpokenSentences,
+  ): Promise<SpokenAnswer> | null {
     switch (command.kind) {
       case "order":
         return order(command, say);
@@ -267,12 +220,27 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
       case "sold_out":
         return soldOut(command, say);
       case "undo":
-        return undo(say);
-      case "sentence":
-        return sentence(command, say);
+        return bake === null || Date.now() - bake.at > UNDO_MS
+          ? null
+          : undoBake(bake, say);
       default:
         return assertNever(command);
     }
+  }
+
+  return (command, heard) => {
+    if (command.kind === "stop")
+      return asked === null
+        ? Promise.resolve(null)
+        : sentence(
+            CANCEL[voiceSessionFor(organisationId).voiceLanguage()],
+            heard,
+          );
+    const { text } = command;
+    const known = command.kind === "send" ? readBenchCommand(text) : null;
+    const answer =
+      known === null ? null : short(known, spokenSentences(organisationId));
+    return answer ?? sentence(text, heard);
   };
 }
 

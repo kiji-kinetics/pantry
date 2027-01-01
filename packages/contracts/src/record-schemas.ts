@@ -69,6 +69,7 @@ const portalChatStreamRecordSchema = Type.Union([
     kind: Type.Literal("assistant_text_delta"),
     sequence: Type.Number(),
     text: Type.String(),
+    heardBy: Type.Union([Type.Literal("shop"), Type.Literal("person")]),
   }),
   Type.Object({
     kind: Type.Literal("progress"),

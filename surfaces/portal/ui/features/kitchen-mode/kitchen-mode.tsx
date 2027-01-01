@@ -1,6 +1,6 @@
 import {
   factTexts,
-  HIGHEST_SPOKEN_LEVEL,
+  takesSpokenYes,
   type PendingOperation,
   type PendingOperationFact,
 } from "@kiji-kinetics/control-api";
@@ -21,7 +21,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import {
   VoiceApprovalContext,
-  VoiceApprovalLine,
+  VoiceOperationLine,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import {
   useOperationAnswer,
@@ -88,10 +88,12 @@ export function KitchenMode(
     "unused" | "open" | "closed"
   >("unused");
   const [phrase, setPhrase] = React.useState<HTMLSpanElement | null>(null);
-  const [cards] = React.useState(() => `conv_${crypto.randomUUID()}`);
   const cardScope = React.useMemo(
-    () => ({ session: voice.session, conversationId: cards }),
-    [voice.session, cards],
+    () => ({
+      session: voice.session,
+      conversationId: voice.session.cardConversation,
+    }),
+    [voice.session],
   );
 
   React.useEffect(() => {
@@ -378,13 +380,13 @@ function DecisionScreen(
     card,
     (end) => props.answered(card, end),
   );
-  const answers = card.level <= HIGHEST_SPOKEN_LEVEL;
+  const answers = takesSpokenYes(card.spokenYes, "shop");
   const failure = problem ?? props.problem;
   const { used: padUsed, takes } = props.pad;
   React.useEffect(() => {
     if (!answers) return undefined;
     takes((given) => {
-      if (!busy && settled) void answer(given, false);
+      if (!busy && settled) void answer(given, null);
     });
     return () => takes(null);
   });
@@ -425,14 +427,14 @@ function DecisionScreen(
             <Button
               variant="primary"
               disabled={busy || !settled}
-              onClick={() => void answer("allow", false)}
+              onClick={() => void answer("allow", null)}
             >
               {text.change}
               {padUsed ? <kbd>{text.leftKey}</kbd> : null}
             </Button>
             <Button
               disabled={busy || !settled}
-              onClick={() => void answer("refuse", false)}
+              onClick={() => void answer("refuse", null)}
             >
               {text.refuse}
               {padUsed ? <kbd>{text.rightKey}</kbd> : null}
@@ -449,10 +451,7 @@ function DecisionScreen(
       </div>
       {answers && settled && props.phrase !== null
         ? createPortal(
-            <VoiceApprovalLine
-              target={{ kind: "operation", id: `${card.id}.${card.digest}` }}
-              approve={() => answer("allow", true)}
-            />,
+            <VoiceOperationLine card={card} answer={answer} />,
             props.phrase,
           )
         : null}

@@ -1,20 +1,26 @@
-import {
-  normalizeVoicePhrase,
-  type VoiceConfirmation,
-  type VoiceConfirmationTarget,
-  type VoiceGrant,
-  type VoiceTranscription,
+import type {
+  VoiceConfirmation,
+  VoiceConfirmationTarget,
+  VoiceGrant,
+  VoiceTranscription,
 } from "@kiji-kinetics/control-api";
+import { heardPhrase } from "@kiji-kinetics/control-api/speech/phrase";
+import type { VoiceTurnAnswer } from "@kiji-kinetics/control-api/speech/voice-turn";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import type { DemoAnswer } from "../demo/answers";
 import { chatArea, chatStream } from "../demo/chat";
 import { DemoShop } from "../demo/shop";
 
-const PHRASE = "confirm change three five seven";
+const PHRASES = {
+  en: "confirm change three five seven",
+  ja: "変更を確認 3 5 7",
+} as const satisfies Readonly<Record<Language, string>>;
 const QUESTION = "What should I bake?";
 
 const shop = new DemoShop();
 let target: VoiceConfirmationTarget | null = null;
+let phrase: string = PHRASES.en;
 
 function spokenWords(): string {
   const words: unknown = Reflect.get(window, "previewSpeech");
@@ -37,23 +43,34 @@ function voiceAnswer(route: string, body: unknown): DemoAnswer {
           audioSeconds: 2,
         } satisfies VoiceTranscription,
       };
-    case "confirmations":
-      target = (body as { target: VoiceConfirmationTarget }).target;
+    case "turns":
+      return {
+        status: 200,
+        body: { ok: true, heard: false } satisfies VoiceTurnAnswer,
+      };
+    case "confirmations": {
+      const asked = body as Readonly<{
+        target: VoiceConfirmationTarget;
+        language: Language;
+      }>;
+      ({ target } = asked);
+      phrase = PHRASES[asked.language];
       return {
         status: 200,
         body: {
           confirmationId: "confirmation_preview",
-          phrase: PHRASE,
+          phrase,
           expiresAt: Date.now() + 1_800_000,
         } satisfies VoiceConfirmation,
       };
+    }
     case "confirmations/check": {
       const { transcript } = body as { transcript: string };
       return {
         status: 200,
         body:
           target !== null &&
-          normalizeVoicePhrase(transcript) === normalizeVoicePhrase(PHRASE)
+          heardPhrase(transcript) === heardPhrase(phrase)
             ? { outcome: "matched", target }
             : { outcome: "refused" },
       };
@@ -77,15 +94,13 @@ export async function voicePreviewAnswer(
     typeof init?.body === "string" ? JSON.parse(init.body) : null;
   const answer = path.startsWith("/voice/")
     ? voiceAnswer(path.slice("/voice/".length), body)
-    : path === "/spoken-operations"
-      ? { status: 200, body: { ok: true, heard: false } }
-      : chatArea({
-          method: init?.method ?? "GET",
-          path,
-          query: url.searchParams,
-          body,
-          shop,
-        });
+    : chatArea({
+        method: init?.method ?? "GET",
+        path,
+        query: url.searchParams,
+        body,
+        shop,
+      });
   return answer === null
     ? null
     : new Response(JSON.stringify(answer.body), {

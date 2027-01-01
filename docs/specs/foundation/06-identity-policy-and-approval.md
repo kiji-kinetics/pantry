@@ -52,13 +52,15 @@ A tablet on the kitchen wall has a control session that is no person
   `control/shared-screen.ts`). Each other address answers `shared_screen_refused` (403),
   also a new one. It reads the decisions, the bakes, the stock and the order queue. It
   answers a decision, moves an order, marks an item as sold out, records a bake and sends
-  a short spoken command. It reads no sales, no customer, no chat, no member and no book.
+  a voice turn. It reads no sales, no customer, no chat, no member and no book.
 - **Its role** is operator at most, also when an owner paired it. `resolveControlSession`,
   which each route for a person uses, refuses it. Only the decisions that FND-12 marks use
   the role of the member who paired it.
 - **Its end.** An admin removes it (`kitchen_screen.remove`). It also ends when the member
   who paired it leaves the Organisation: the next call answers
   `control_session_revoked` (401). A member with a lower role gives the screen that role.
+- **A shop Mac with no screen** is a kitchen screen too. It pairs with the same code and
+  sends only voice turns (VOX-01). The routes of a page card stay closed for it.
 - An Organisation has at most 20 kitchen screens. A screen that nobody paired writes one
   pairing row, and an idle Organisation writes none.
 

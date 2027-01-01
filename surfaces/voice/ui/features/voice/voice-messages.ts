@@ -1,3 +1,4 @@
+import type { VoiceHearers } from "@kiji-kinetics/control-api";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
@@ -64,14 +65,24 @@ export const VOICE_MESSAGES = defineMessages({
           : `Say "${wakePhrase}", then your command. Or hold ${key}, speak and release. This works while this page is in front.`
       } ${
         language === "ja"
-          ? `Speak your commands in Japanese. The wake phrase stays "${wakePhrase}", and an approval is a click on the screen.`
+          ? `Speak your commands in Japanese. The wake phrase stays "${wakePhrase}".`
           : "Speak your commands in English."
       }`,
     commandLanguage: "Command language",
+    hearers: "Who hears the answers",
+    hearersName: {
+      shop: "Everyone near the speaker",
+      person: "Only me, in a headset",
+    } satisfies Record<VoiceHearers, string>,
+    hearersNote: {
+      shop: "Pantry reads aloud what each person in the shop may know. Other answers stay on the screen.",
+      person:
+        "Pantry reads each answer to you. You can also confirm a menu price and a menu publication by voice.",
+    } satisfies Record<VoiceHearers, string>,
     termsFold: "How voice control handles audio",
     shortCommandsFold: "Short commands that Pantry does at once",
     shortCommandsLead: (undoWord: string) =>
-      `Pantry does these commands itself and says the result. "${undoWord}" takes back a bake or a sold-out mark for two minutes. With the admin role, any other speech goes to Sous Chef.`,
+      `Pantry does these commands itself and says the result. If a change needs a yes, Pantry reads the values and a phrase to say. "${undoWord}" takes back your last change. With the admin role, any other speech goes to Sous Chef.`,
     microphone: "Microphone",
     turnOff: "Turn off",
     turnOn: "Turn on",
@@ -225,14 +236,24 @@ export const VOICE_MESSAGES = defineMessages({
           : `「${wakePhrase}」と話しかけてから、コマンドを話してください。または${key}キーを押しながら話し、話し終えたら離してください。このページが前面にあるときに使えます。`
       }${
         language === "ja"
-          ? `コマンドは日本語で話してください。ウェイクワードは「${wakePhrase}」のままです。承認は画面をクリックして行います。`
+          ? `コマンドは日本語で話してください。ウェイクワードは「${wakePhrase}」のままです。`
           : "コマンドは英語で話してください。"
       }`,
     commandLanguage: "コマンドの言語",
+    hearers: "回答を聞く人",
+    hearersName: {
+      shop: "スピーカーの近くにいる全員",
+      person: "ヘッドセットの自分だけ",
+    },
+    hearersNote: {
+      shop: "店舗の全員が知ってよい内容だけを読み上げます。ほかの回答は画面に表示します。",
+      person:
+        "すべての回答を読み上げます。メニューの価格と公開も、声で確認できます。",
+    },
     termsFold: "音声操作での音声の扱い",
     shortCommandsFold: "Pantryがすぐに実行する短いコマンド",
     shortCommandsLead: (undoWord) =>
-      `次のコマンドはPantryが直接実行し、結果を声で伝えます。「${undoWord}」と言うと、焼成の記録や売り切れの設定を2分以内なら取り消せます。管理者の権限がある場合、ほかの言葉はSous Chefに送られます。`,
+      `次のコマンドはPantryが直接実行し、結果を声で伝えます。確認が必要な変更では、内容と確認の言葉を読み上げます。「${undoWord}」と言うと、最後の変更を取り消せます。管理者の権限がある場合、ほかの言葉はSous Chefに送られます。`,
     microphone: "マイク",
     turnOff: "オフにする",
     turnOn: "オンにする",

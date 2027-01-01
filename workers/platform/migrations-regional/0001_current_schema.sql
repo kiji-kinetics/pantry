@@ -3196,6 +3196,8 @@ CREATE TABLE operation_decision (
   -- The authority and the flow label of the turn that asked (FND-07), for the
   -- check after an allow. Null: no turn of an agent asked.
   flow_json TEXT CHECK (flow_json IS NULL OR json_valid(flow_json)),
+  -- The key of the change that this step takes back. Null: no undo.
+  undoes TEXT CHECK (undoes IS NULL OR length(undoes) BETWEEN 1 AND 400),
   -- Only this person decides. Null: each person with the role.
   asker_person_id TEXT,
   role TEXT NOT NULL CHECK (role IN ('operator', 'admin', 'owner')),
@@ -3235,6 +3237,9 @@ CREATE INDEX idx_operation_decision_waiting
 CREATE INDEX idx_operation_decision_case
   ON operation_decision (organisation_id, case_id, created_at)
   WHERE case_id IS NOT NULL;
+CREATE INDEX idx_operation_decision_undoes
+  ON operation_decision (organisation_id, undoes)
+  WHERE undoes IS NOT NULL;
 -- The events that a private chat waits for (FND-12). A row names the event, the
 -- record and the turn that asked: the chat or thread of that turn gets the wake.
 -- `wakes` counts the wakes of the UTC day `wake_day`. `remembered_events` holds

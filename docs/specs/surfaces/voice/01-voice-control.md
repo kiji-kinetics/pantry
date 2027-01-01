@@ -7,9 +7,12 @@ Portal sends the command to a Mac in the shop. If the Mac does not answer, the P
 sends the audio to the Platform, which uses Workers AI. The transcript enters the chat
 through the send path of typed text, so the same policy, approval, receipt and
 information-flow rules apply. A short command of the bench ("K-486 ready") does not go
-to the agent: the Portal runs it with the request of the page's own button. Pantry keeps
-no audio. Voice control takes English and Japanese commands. A shop Mac takes Japanese
-commands from service 0.6.0, with Whisper.
+to the agent: the Portal runs it with the request of the page's own button. Each other
+sentence goes to the Platform first, which answers it with no model request if it can
+("Voice turns"). Pantry keeps no audio. Voice control takes English and Japanese commands
+and approvals. A shop Mac takes Japanese commands from service 0.6.0, with Whisper. From
+service 0.7.0 a paired shop Mac also listens itself, with no open page ("A shop Mac as a
+kitchen device").
 
 ## What it does
 
@@ -40,10 +43,15 @@ short token that lets one member's device call one Mac.
   field: **English** or **日本語** (`pantry.voice.language.<organisationId>`, for one
   browser profile and one Organisation). Before a choice, it is the Portal language of the
   member. A change takes effect at the next command. The dialog's lead sentence says what
-  the language means. For Japanese it says that the wake phrase stays "Hey Sous Chef",
-  and that an approval is a click on the screen. If the shop Mac does not take Japanese
+  the language means. For Japanese it says that the wake phrase stays "Hey Sous Chef". If
+  the shop Mac does not take Japanese
   commands, the **Transcription** field shows **Cloud**, takes no choice, and its note
   says why. "Japanese commands" gives the rules.
+- A member says who hears the answers in the dialog's **Who hears the answers** field:
+  **Everyone near the speaker** (the default) or **Only me, in a headset**
+  (`pantry.voice.hearers.<organisationId>`, for one browser profile and one
+  Organisation). "Who hears the answers" gives the rules. A shared kitchen screen is
+  always a speaker of the shop.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
   The voice button beside **Ask** in the top row shows that voice listens, needs a tap or
   stopped, and it opens the voice dialog (`features/voice/page-button.tsx`). A quiet beam
@@ -130,9 +138,11 @@ the oldest chunk, so a capture can lose audio with no message to the person.
 | `stop`         | The whole text is "stop" or "cancel", or a Japanese stop word (see "Japanese commands") | The chat stops the turn and sends no message              |
 | Stop, by sound | A turn runs, and one word is in the engine's `heardAsStop` list                         | The same                                                  |
 | Confirm        | An approval card waits, and the text holds the card's noun at the end or before digits  | The Platform checks the phrase. Nothing goes to the agent |
+| Answer         | Pantry asked something last: a phrase, a number, yes or no                              | A voice turn answers it. It needs no new request          |
 | `steer`        | The text starts with "change" or "instead", or with 変更, 代わりに or かわりに          | A `steer` command while a turn runs, else a message       |
 | Short command  | The text is a short command of the bench (see below), and no card's phrase matches      | The Portal runs it. Nothing goes to the agent             |
-| `send`         | Any other text                                                                          | A message when the agent is idle, else `next`             |
+| Voice turn     | Any other text                                                                          | The Platform answers it, if it knows the sentence         |
+| `send`         | The voice turn did not know the sentence                                                | A message when the agent is idle, else `next`             |
 
 The message records `inputMode` with the host and the engine, and the timeline shows a
 microphone mark. A spoken command leaves the person's draft and attached files as they
@@ -168,14 +178,7 @@ records the change as it records the press of the button.
 | "Hand over K-486", "K-486 handed over / collected"       | `advance` with `hand_over`, only for an order at `ready` | "K 4 8 6 is handed over."                      |
 | "Baked 36 matcha financier", "36 matcha financier baked" | A hand bake record with 36 planned and 36 good pieces    | "36 Matcha financier recorded. Say undo to …"  |
 | "Pear pastry sold out", "sold out of pear pastry"        | The sold-out mark of the menu item, until midnight       | "Pear pastry is sold out today. Say undo to …" |
-| "Undo", "undo that"                                      | The undo of the last bake, or the mark removed           | "The bake of 36 Matcha financier is undone."   |
-
-**Commands of an operation.** Any other sentence goes to `POST …/spoken-operations` first.
-The Platform compares it with the words of the operations (FND-12), in English and
-Japanese, with no model request. "Stop the discount WELCOME10" and 「割引WELCOME10を停止」
-are the first ones. If no operation has the words, the sentence is a message for the
-agent, after this one request. A step above level 1 waits: the Portal says the values and
-the phrase of that card, or that the card is on Today.
+| "Undo", "undo that", for two minutes after a bake        | The undo of that hand bake                               | "The bake of 36 Matcha financier is undone."   |
 
 - A code is an optional letter and two to four digits. Digits alone name the order only
   when one order in the queue has them. A count is digits, or a word from one to twelve.
@@ -185,13 +188,85 @@ the phrase of that card, or that the card is on Today.
   counted products of the Bakes page, and the mark reads the items of "Sold out today".
 - If no order, product or item matches, the Portal says so and sends nothing. A sentence
   that starts as a question ("is the pear pastry sold out") is no short command.
-- "Undo" works for two minutes after the command, on the device that heard it, for the
-  last bake or mark. An order has no way back, and "undo" says so.
+- "Undo" takes back a hand bake for two minutes, on the device that heard it. Each other
+  "undo" is a voice turn.
 - A spoken approval comes first: while a card's phrase matches, the text is a
   confirmation attempt.
-- On a page without chat access, a member gets the short commands only. For other
-  speech the Portal says "Say a short command. For example: K-486 ready."
+- On a page without chat access, a member gets the short commands and the voice turns. For
+  other speech the Portal says "Say a short command. For example: K-486 ready."
 - If the request fails, the Portal says "That did not work. Look at the screen."
+
+### Voice turns
+
+A voice turn is one sentence that the Platform answers with no model request
+(`POST /voice/turns`, `surfaces/voice/server/turn.ts`). The browser and the shop Mac send
+the text, the language, who hears the answer, and what the last answer asked. The server
+runs the text check again and takes the wake phrase away. It then tries these parts, in
+this order:
+
+1. **The answer to a question.** If the last answer asked for a phrase, a number, or yes or
+   no, the sentence can be that answer. "Yes" alone confirms nothing: Pantry says a phrase
+   that still counts. "No" refuses the card that Pantry asked about last. If the values of
+   that card changed since, "no" refuses nothing: Pantry reads the new values. A number is
+   an answer only directly after the question.
+2. **"Undo that", 「元に戻して」.** It runs the undo of the last change of this person, from a
+   page or by voice, up to ten minutes after it (`undoLastStep`). On a shared device it
+   finds only a change of that device. An undo above level 1 asks for its own phrase. The
+   undo of a delivery is a stock correction of the same lot. If the last change has no
+   undo, Pantry says so, and it does not go back to an older change. A change is taken back
+   one time, by voice or with **Undo** on its card (FND-12).
+3. **"Read my cards", 「承認待ちを読んで」.** See "Spoken approvals".
+4. **An operation** (FND-12). The sentence has the form of an operation, and the records of
+   today give the input: "We close at 3 on Friday", "Maple financiers are sold out", "We got
+   10 kilos of flour". A level 1 step runs at once. Each other step is read back with its
+   values, and it waits for its phrase.
+5. **A read.** "What needs me today?" and 「今日やることは？」 get the counts of Today. If the
+   speaker may not hear each list, Pantry says that more can be on the Today page.
+6. Else the answer is `heard: false`, and the sentence goes to the agent as a message. On a
+   shared kitchen device there is no agent, so Pantry asks for a short command.
+
+- If a name or a code fits two to five records, Pantry says them with numbers: "Which one?
+  1: Maple financier. 2: Matcha financier. Say the number." A question of the agent with
+  choices is spoken with the same numbers, and "Number 2" answers it.
+- A name in Latin letters matches with and without its spaces, because Japanese text has
+  none: 「Maple financierが売り切れました」 names the "Maple financier".
+- An amount, a time, a date, a month, a unit, an order code and an address get a spoken form
+  in each language (`speech/speakable.ts`): "¥480" is "480 yen" and "480円", "15:00" is
+  "3 PM" and "15時", "2026-11" is "November 2026" and "2026年11月".
+- A voice turn has the rights of the signed-in member, and its activity line says `voice`.
+- If the records for a sentence cannot be read, Pantry says that it cannot do it now. In an
+  Organisation with no shop, a sentence about orders, prices or stock goes to the agent.
+
+### Who hears the answers
+
+The speaker of a shop is a destination (FND-07). Its audience is the staff: each person
+with the role operator or higher can be near it. A headset has one person.
+
+- **A card.** `heardBy` of a card is `shop` if the operation lets an operator read its
+  record, else `person`. On a speaker, a card for one person gives its title and "It is on
+  your screen." It gets no phrase there, because nobody heard the values.
+- **An answer of the agent.** The speaker says it only if each record that the turn read is
+  open to the staff. The person's own question, a sentence that the person adds while the
+  turn runs, and the earlier answers that the shop heard do not close it. An answer that
+  read the books, a mailbox, an attached file or a page view stays on the screen: "The
+  answer is on your screen." (`chatAnswerHeardBy`,
+  `foundation/conversation/chat/answer-hearers.ts`). An answer with a source that Pantry
+  cannot place stays on the screen too.
+- **Each spoken command** names who hears its answer (`hearers` of the input mode,
+  `spokenChatCommand`). For a speaker, the audience of the turn is the staff
+  (`audienceOfShopSpeaker`): what the person wrote in other chats, personal Memory and an
+  activity line that the staff may not read do not enter the turn. So they do not close
+  the answer, and the answer does not hold them. A headset turn reads them as typed text
+  does (FND-05).
+- **The mark of the answer.** The chat view and each part of a streamed answer carry
+  `heardBy`, and the browser speaks from that mark only. A turn that stopped keeps its
+  Session in the timeline (`stoppedConversation`), so its question does not close the next
+  answer.
+- **A question by voice on a speaker** sends the agent the name of the open page, and not
+  the record or the view of that page, so the answer can be spoken. A headset sends the
+  page as typed text does.
+- **A read** is spoken on a speaker only if its readers are the staff.
+- The chat shows each answer, spoken or not.
 
 ### Japanese commands
 
@@ -224,11 +299,12 @@ service 0.6.0:
   answer, and that tab would send each command to the fallback until a reload. From this
   release, the Portal's health shape takes fields that it does not know, so a later
   service can add one to the body.
-- The Mac's spoken answers stay English (Kokoro). A Japanese sentence goes to the
-  browser's voice (see "Spoken answers").
+- The Mac's spoken answers to the Portal stay English (Kokoro). A Japanese sentence goes to
+  the browser's voice (see "Spoken answers"). A Mac that listens itself speaks Japanese
+  with the system voice of macOS.
 
 The readers take both languages at once: a text with kana or kanji is read with the
-Japanese forms, and any other text with the English forms. `features/voice/japanese.ts`
+Japanese forms, and any other text with the English forms. `speech/japanese.ts` of `@kiji-kinetics/control-api`
 first makes one form of the text: NFKC (one width for letters and digits), lower case, and
 one space for each run of punctuation.
 
@@ -240,7 +316,7 @@ one space for each run of punctuation.
 | 「J449 お渡し」, 「H412にお渡ししました」, 「J449 受け取り済み」               | `advance` with `hand_over`         |
 | 「抹茶フィナンシェ 36個 焼けました」, 「36個の抹茶フィナンシェを焼きました」   | A hand bake record with 36 pieces  |
 | 「洋梨のデニッシュ 売り切れ」, 「エスプレッソが売り切れました」, 「…完売です」 | The sold-out mark of the menu item |
-| 取り消し, 取消し, 取り消して, 元に戻して                                       | The undo of the last bake or mark  |
+| 取り消し, 取消し, 取り消して, 元に戻して                                       | The undo of the last change        |
 
 - A stop word and an undo word can end with ください. A ready form ends with できました,
   出来ました, 準備できました, 完成, 完成です or 完成しました, or with a close form (できた,
@@ -262,8 +338,8 @@ one space for each run of punctuation.
   wrote in another script (マッチャラテ for 抹茶ラテ) matches no record.
 - The Portal speaks its own sentences in Japanese (see "Spoken answers"). It says a code
   as the page writes it, with no hyphen: "K486".
-- A spoken approval is an English phrase. In Japanese mode a card shows no phrase, the
-  Portal asks the Platform for none, and no speech is a confirmation attempt.
+- A spoken approval has a Japanese phrase: 「変更を確認 5 6 7」. Whisper can write its digits
+  as digits, as kanji or in hiragana (ご, ろく, なな), and the check takes each of them.
 
 **The measure (22 December 2026).** 87 commands: 29 Japanese phrases in three macOS voices,
 with clean audio, through Whisper large-v3-turbo with `language="ja"` and a shop
@@ -286,13 +362,13 @@ not measured.
 **Limits.** A code that a person reads digit by digit fails. Whisper can mishear a letter
 (H412 as H410 or A1412): such a code names no order, or another order if one has it. A
 name in another script fails. On the shop Mac, only Whisper hears Japanese, and the answer
-voice is English. A spoken approval has no Japanese phrase. No real voice and no shop
-noise is measured.
+voice for the Portal is English. No real voice and no shop noise is measured.
 
 ### The text check
 
 `keptVoiceText` (`packages/control-api/src/voice-text-check.ts`) runs in the Portal on the
-text of every host and engine, for both languages at once. A sentence ends at ".", "!"
+text of every host and engine, and on the server for each voice turn, for both languages
+at once. A sentence ends at ".", "!"
 or "?" with a space after it, or at 。, ！ or ？ with no space. The check drops a sentence
 with a subtitle credit, also the Japanese lines ご視聴ありがとうございました, チャンネル登録
 and 字幕. It also drops a list with "," or 、 when at least two parts, and at least half
@@ -308,8 +384,9 @@ screen." for a longer answer. On kitchen mode it says "The rest is in the chat."
 of a list ("-", "1.") and of bold text are not a part of a sentence. A wake phrase or a held key stops the speech. "Stop" or
 "cancel" leaves the rest unspoken. If an answer changes after its start, the Portal speaks
 the first two sentences of the new text. If the turn waits for a permission, the Portal
-says "This needs your approval on the screen." A sentence of the answer ends at ".", "!"
-or "?" with a space after it, or at 。, ！ or ？ with no space.
+says "This needs your approval." A sentence of the answer ends at ".", "!"
+or "?" with a space after it, or at 。, ！ or ？ with no space. "Who hears the answers"
+says which answers a speaker does not say.
 
 Each sentence that voice control speaks itself (a refusal, "More on screen.", the answer of
 a short command) is in one catalogue in English and Japanese
@@ -324,38 +401,62 @@ English only.
 
 ### Spoken approvals
 
-An approval card that a click can approve also shows a phrase while voice listens for
-English commands. A phrase is English only: a device whose command language is Japanese
-gets no phrase, and its approval is a click.
+An approval card that a click can approve also shows a phrase while voice listens, in the
+command language of the device.
 
-| Card (`target.kind`)  | Phrase                            |
-| --------------------- | --------------------------------- |
-| `configuration_draft` | "confirm change" and three digits |
-| `slack_draft`         | "send message" and three digits   |
-| `email_draft`         | "send email" and three digits     |
-| `operation`           | "confirm change" and three digits |
+| Card (`target.kind`)  | Phrase in English                 | Phrase in Japanese                    |
+| --------------------- | --------------------------------- | ------------------------------------- |
+| `configuration_draft` | "confirm change" and three digits | 「変更を確認」 and three digits       |
+| `slack_draft`         | "send message" and three digits   | 「メッセージを送信」 and three digits |
+| `email_draft`         | "send email" and three digits     | 「メールを送信」 and three digits     |
+| `operation`           | "confirm change" and three digits | 「変更を確認」 and three digits       |
 
 - The digits are three, five, six, seven and nine. The Portal shows and speaks the phrase,
   and it speaks each phrase one time. When a page shows the card of a short command
   (`showVoiceCards`), that card gives the phrase, and the short command says only the
   values.
-- The Platform compares the words after `normalizeVoicePhrase`, which ignores case and
-  punctuation and joins digits. Only an exact match passes.
+- The Platform compares the words after `heardPhrase` (`speech/phrase.ts`), which ignores
+  case and punctuation, joins digits and reads Japanese digits. Only an exact match passes.
 - A match spends the phrase. The Portal then runs the card's own click, so the card's
   route keeps its role check and receipt. If that click fails, the card shows a new
   phrase.
 - A phrase works one time, for one member, in one chat, for 30 minutes. Five refused
-  checks spend it. A refused check counts on each open phrase of the member in the chat.
-  The transcript of a refusal is not stored.
+  checks spend it, and the next question gives a new phrase. A refused check counts on each
+  open phrase of the member in the chat. The transcript of a refusal is not stored.
+- If the browser sends the sentence again because it lost the answer, the phrase of an
+  operation matches for 60 s more. Nothing runs again: Pantry says the result of the first
+  time (`answerAlreadyGiven`, `foundation/operations/answer.ts`).
 - The phrase of an operation belongs to the digest of its card, so it confirms the values
-  that the person heard and no other values. It decides level 2 at most: each voice near a
-  device can speak (FND-12). A value that a person wrote stays on the screen.
-- A permission prompt stays click only. A commerce approval has no phrase and keeps its
-  own step-up.
+  that the person heard and no other values. If the values changed since, Pantry says so,
+  reads the new values and gives a new phrase.
+- **The level.** A phrase decides level 2 at most on a speaker, because each voice near it
+  can speak (FND-12), and only for a card that the staff may hear. In a headset it also
+  decides the two level 3 steps with `authority.spokenYes: "on_personal_device"`
+  (`menu_item_price.change` and `cafe_menu.publish`) and a page card of level 3: a reply to
+  a customer, a held answer and a permission request. Each other level 3 step takes a press
+  ("Answer it on the Today page."). A level 4 step ends on the phone, with a passkey.
+- **"Read my cards."** Pantry reads what waits for this person: the cards of operations and
+  the cards of the pages (orders, mail, the kitchen, the books, drafts and permission
+  requests; `foundation/operations/waiting-cards.ts`). With two or more cards, it gives up
+  to five with numbers. With one, it reads the title, each value and the phrase, and "To
+  refuse it, say no." The yes of a page card runs the same request as the button of the
+  page, so its route keeps the role check, the receipt and the activity line. If the route
+  does not take the request, Pantry says what is true: the card is closed, the person has no
+  right, the sign-in must be new on the phone, or the answer needs the Today page.
+- **A card with no yes by voice:** the test message of a mailbox, and a permission request
+  while the agent still misses an item that an admin must turn on first. Pantry reads the
+  card, and the person answers on the Today page. "No" works.
+- A name, a subject or a title that a person wrote is marked `written`. It is spoken if it
+  holds plain characters, no more than 600, and no word of a voice command. Else Pantry says
+  "on your screen" for that value. The text that the person approves (a reply, a held answer,
+  a memory) and the place where it goes are read as they are, because one person in a headset
+  answers exactly these words. If such a text has more than 600 characters, the card gets no
+  phrase.
+- A commerce approval has no phrase and keeps its own step-up.
 
 ### The shop Mac
 
-`services/shop-voice` is a Python service (version 0.6.0) for Apple silicon and macOS 14
+`services/shop-voice` is a Python service (version 0.7.0) for Apple silicon and macOS 14
 or later. It runs as the `launchd` job `sh.kiji.pantry.shop-voice` from
 `~/.pantry-voice`, in the session of the person who installed it. The install needs no
 administrator.
@@ -401,6 +502,35 @@ Mac's private IPv4 address, and the Platform refuses a public address.
   and does not stop the service: it asks again at the next heartbeat. The
   revoke dialog says this: the Mac stops within about one minute and deletes its files
   within about five minutes.
+
+### A shop Mac as a kitchen device
+
+From service 0.7.0, a shop Mac can keep a voice session that needs no page and no browser.
+It is off until an owner or admin pairs the Mac:
+
+1. A person runs `~/.pantry-voice/bin/pantry-voice listen` on the Mac (`--language ja` for
+   Japanese). The Mac shows a code for 10 minutes.
+2. An owner or admin types the code on Settings, **Kitchen screens**. The Mac is then a
+   shared kitchen device (FND-06), and nobody signs in on it. **Remove** ends its session,
+   and the Mac then forgets it and closes the microphone.
+
+- **What it hears.** `ears.py` waits for "Hey Sous Chef" with the wake model and the limits
+  of the Portal. Nothing before the wake phrase reaches the speech engine. If Pantry asked
+  something, the next sentence needs no wake phrase, for 60 s.
+- **What it may do.** It sends each command as a voice turn with the rights of a paired
+  kitchen screen: the short commands, the decisions that the kitchen may take, "Undo that"
+  and "Read my cards". Its audience is always the shop. A question for the agent needs a
+  page or a phone, and a card for another person says "Finish it in Pantry on your phone."
+- **An order that is handed over** is a level 2 step there, so Pantry reads it back and asks
+  for the phrase. On a page of the Portal, the same words are the press of the page's
+  button.
+- **How it speaks.** English uses the Kokoro voice, and Japanese the Kyoko voice of macOS.
+- **A lost answer** is asked one more time with the same key, so nothing happens twice.
+- macOS gives a microphone only to an app with a name, so the service builds the small app
+  `KijiPantryVoice.app` for a paired Mac. macOS asks one time for the microphone.
+- The speech engine of a paired Mac stays in memory (Whisper: 2.5 GB).
+- The session is renewed each 12 hours. The Mac calls the Platform; the Platform never
+  calls the Mac.
 
 ### Speech engines
 
@@ -489,14 +619,16 @@ decision, and it has no chat.
 | `POST /transcriptions`               | Operator | Required              | The fallback. `x-pantry-voice-device` names the device, and `x-pantry-voice-language` the language (`en` or `ja`; no header means `en`) |
 | `GET /vocabulary`                    | Operator | Required              | The names for the text check                                                                                                            |
 | `GET /confirmations?conversationId=` | Operator | Not read              | The member's receipts in one chat                                                                                                       |
-| `POST /confirmations`                | Operator | Required              | The phrase of one card                                                                                                                  |
+| `POST /turns`                        | Operator | Required              | One sentence: `{ heard: false }`, or what Pantry says and what it then waits for. A shared kitchen screen may call it                   |
+| `POST /confirmations`                | Operator | Required              | The phrase of one card, in the `language` of the body (no language means English)                                                       |
 | `POST /confirmations/check`          | Operator | Required              | Check a transcript: `matched` or `refused`                                                                                              |
 | `GET /macs`, `POST /macs`            | Admin    | Not read              | List the Macs, or start an enrollment                                                                                                   |
 | `POST /macs/:macId/revoke`           | Admin    | Not read              | Revoke a Mac and remove its DNS names                                                                                                   |
 | `POST /macs/:macId/engine`           | Admin    | Not read              | Choose the engine of a Mac                                                                                                              |
 
 The refusals are `voice_disabled` (403); `voice_device_invalid`, `voice_language_invalid`,
-`voice_audio_invalid`, `voice_confirmation_invalid` and `voice_engine_invalid` (400);
+`voice_audio_invalid`, `voice_confirmation_invalid`, `voice_turn_invalid` and
+`voice_engine_invalid` (400);
 `voice_mac_not_found`
 (404); `voice_engine_unsupported` (409); `too_long` (413); `rate_limited` (429); and
 `transcription_unavailable`, `voice_vocabulary_unavailable` and `voice_dns_unavailable`
@@ -557,16 +689,20 @@ to the Platform. A grant has no authority at the Platform.
 | Part                                          | Path                                                                                       |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Shapes, engine catalogue, text check          | `packages/control-api/src/voice.ts`, `voice-engines.ts`, `voice-text-check.ts`             |
+| Phrases, names, amounts, spoken forms         | `packages/control-api/src/speech/`                                                         |
+| Voice turn, waiting cards, page requests      | `surfaces/voice/server/turn.ts`, `waiting-cards.ts`, `page-requests.ts`                    |
+| Who may hear an answer of the agent           | `foundation/conversation/chat/answer-hearers.ts`                                           |
 | Platform routes, records, engine, Mac rows    | `surfaces/voice/server/`                                                                   |
 | Portal session, path choice, commands, dialog | `surfaces/voice/ui/features/voice/session.ts`, `transport.ts`, `command.ts`, `control.tsx` |
 | Short commands: the reader and the runner     | `surfaces/voice/ui/features/voice/bench-command.ts`, `surfaces/portal/ui/voice-bench.tsx`  |
-| Japanese text forms, spoken sentences         | `surfaces/voice/ui/features/voice/japanese.ts`, `spoken-sentences.ts`                      |
+| Spoken sentences of the Portal                | `surfaces/voice/ui/features/voice/spoken-sentences.ts`                                     |
 | Device settings: voice on, host, language     | `surfaces/voice/ui/features/voice/setting.ts`                                              |
 | Listening worker and its files                | `surfaces/voice/ui/features/voice/wake-worker.ts`, `apps/portal/public/voice/`             |
 | Chat send of a spoken command                 | `acceptVoiceCommand` in `surfaces/portal/ui/features/chat/route.tsx`                       |
 | The answer with no chat page                  | `surfaces/portal/ui/features/chat/spoken-chat.ts`, `spoken-command.ts`                     |
 | The bar and the answer of kitchen mode        | `surfaces/portal/ui/features/kitchen-mode/`                                                |
 | Mac service and engines                       | `services/shop-voice/shop_voice/`, `shop_voice/engines/`                                   |
+| The Mac as a kitchen device                   | `shop_voice/listener.py`, `ears.py`, `kitchen.py`, `sound.py`                              |
 | Journeys, benches, wake model tools           | `scripts/shop-voice/`, `scripts/plan-82-g04/`                                              |
 
 ## Rules and limits
@@ -577,9 +713,10 @@ to the Platform. A grant has no authority at the Platform.
 | -------------------------------------------------- | ------ | ------------------------------- | ------------------------------- | ------------------------------ |
 | Get a grant, use the fallback, read the vocabulary | No     | Yes                             | Yes                             | No                             |
 | Give a short command                               | No     | The request of its page decides | The request of its page decides | No, it has the chat tools      |
-| Get or check a phrase                              | No     | For an operation (FND-12)       | Yes                             | No                             |
+| Give a sentence of an operation or a read          | No     | The role of the operation       | The role of the operation       | No, it has the same step       |
+| Get or check a phrase                              | No     | Only of an operation            | Yes                             | No                             |
 | Put a spoken command in the chat, or stop a turn   | No     | No                              | Yes                             | No                             |
-| Confirm a card with a phrase                       | No     | The card's route decides        | The card's route decides        | No                             |
+| Confirm a card with a phrase                       | No     | The role that decides the card  | The role that decides the card  | No                             |
 | List, enroll or revoke a Mac, choose its engine    | No     | No                              | Yes                             | No                             |
 | Read the Macs on the Devices page                  | Yes    | Yes                             | Yes, with the network address   | `device_read`, with no address |
 
@@ -601,6 +738,9 @@ commands.
 | Open fallback call, vocabulary wait, Workers AI wait | 60 s, 800 ms, 20 s                           | `IN_FLIGHT_MS`, `VOCABULARY_WAIT_MS`, `CALL_DEADLINE_MS`                                               |
 | Vocabulary cache, DNS record TTL                     | 5 minutes, 60 s                              | `CACHE_MS`, `RECORD_TTL_SECONDS`                                                                       |
 | Phrase, refusals before a new phrase                 | 30 minutes, 5                                | `PHRASE_TTL_MS`, `REFUSALS_BEFORE_NEW_PHRASE`                                                          |
+| Spoken undo, choices with numbers                    | 10 minutes, 5                                | `UNDO_MS`, `SPOKEN_CHOICES`                                                                            |
+| Spoken name, spoken value                            | 48, 600 characters                           | `NAME_LIMIT`, `HEARD_TEXT_MAX`                                                                         |
+| Listening Mac: an answer with no wake phrase         | 60 s                                         | `ANSWER_SECONDS`                                                                                       |
 | Device counts, use rows, unused engine files         | 14 newest days with counts, 90 days, 14 days | `COUNT_DAYS`, `USE_RETENTION_MS`, `UNUSED_ENGINE_SECONDS`                                              |
 | Mac heartbeat, vocabulary read, model unload         | 60 s, 5, 30 minutes                          | `DEFAULT_HEARTBEAT_SECONDS`, `VOCABULARY_SECONDS`, `DEFAULT_IDLE_UNLOAD_SECONDS`                       |
 | Mac slots and queue wait: commands, voice            | 3 and 6 s, 2 and 5 s                         | `COMMAND_SLOTS`, `COMMAND_QUEUE_WAIT_SECONDS`, `ANSWER_SLOTS`, `QUEUE_WAIT_SECONDS`                    |
@@ -621,6 +761,8 @@ commands.
 ### Information flow
 
 - The transcript is the member's own input. It enters the turn through chat admission.
+- The speaker of a shop is a destination whose audience is the staff. "Who hears the
+  answers" gives the rule, and FND-07 owns it.
 - The vocabulary holds names that every member reads from the viewer role up. It goes only
   to the Mac, to Workers AI and to the Portal's text check, so it adds no flow label.
 - The code has no flow label and no destination check on the vocabulary. Plan 82 requires
@@ -671,13 +813,17 @@ The talk key works only while the page is in front.
   and "hey, sue shell" (a measure of 2 December 2026), so a kitchen can give false wakes.
 - **Qwen3-ASR as the default.** It needs a room-sound recording in a shop and a week of
   use. If it passes, the Platform writes Qwen3-ASR as the choice of each new Mac.
+- **The shop Mac as a kitchen device.** Its journey uses the real wake model, Whisper and
+  the Platform routes, with the voice of macOS as the person and a stand-in for the
+  microphone and the speaker. No real microphone, no loud kitchen and no microphone prompt
+  of macOS is proven, and no Mac runs service 0.7.0 in a shop.
 - **Japanese.** Commands work on a shop Mac with Whisper and through the fallback (see
   "Japanese commands"). Open: the Mac journey and the Chrome journey did not run with the
   Japanese steps (`run-journey.py` has them; this Mac has no Qwen3-ASR files, and the
   journey installs packages from the internet); a real browser's preflight with the
   language header against a real Mac is not seen; Qwen3-ASR is not measured in Japanese;
-  the Mac's answer voice is English only; spoken approvals have no Japanese phrase bank
-  and no near-miss measure; the fallback's speed in Tokyo is not measured; no real voice
+  the Mac's answer voice for the Portal is English only; the Japanese phrases have no
+  near-miss measure; the fallback's speed in Tokyo is not measured; no real voice
   and no shop noise is measured. The browser's Japanese voice was not heard on a real
   device.
 - **Small checks.** A real Fn key press and the talk key with a real microphone are open.
@@ -700,8 +846,13 @@ The talk key works only while the page is in front.
 - Evidence in the archive: [Plan 82 Phase 0](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-82-phase-0.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `voice-control.test.ts`,
   `devices-page.test.ts` and `device-agent.test.ts`.
-- Journeys in `scripts/shop-voice/`: `run-journey.py` (the Mac), `run-portal-journey.py`
-  (Chrome) and `run-safari-journey.py` (the iOS Simulator). Benches:
+- A day with no screen, in English and Japanese: `voice-shop-day.test.ts` (the shop) and
+  `voice-back-office.test.ts` (the books, mail and an invitation). The parts:
+  `voice-turns.test.ts` and `voice-waiting-cards.test.ts`. The model of these journeys is
+  a script, and the sentences are texts.
+- Journeys in `scripts/shop-voice/`: `run-journey.py` (the Mac), `run-kitchen-mac-journey.py`
+  (the Mac as a kitchen device), `run-portal-journey.py` (Chrome) and
+  `run-safari-journey.py` (the iOS Simulator). Benches:
   `confidence-bench.py`, `phrase-bench.py`, `speech-gate.py`, and
   `scripts/plan-82-g04/compare.py`.
 - The held button and the answer in place: `scripts/plan-220/run-browser.py`.

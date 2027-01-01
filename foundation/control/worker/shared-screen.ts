@@ -21,7 +21,7 @@ const ORGANISATION_CHANGES: readonly RegExp[] = [
   /^operations\/(?:order_queue\.advance|sold_out\.mark)$/u,
   /^spoken-operations$/u,
   /^bakes\/hand-records\/[^/]+$/u,
-  /^voice\/(?:grants|transcriptions|confirmations|confirmations\/check)$/u,
+  /^voice\/(?:grants|transcriptions|turns|confirmations|confirmations\/check)$/u,
 ];
 
 export function sharedScreenMay(

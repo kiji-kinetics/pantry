@@ -1,7 +1,7 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
+  holdsJapaneseScript,
   isVoiceEngineId,
-  normalizeVoicePhrase,
   type VoiceEngineId,
   type ChatTranscriptionPath,
   type VoiceConfirmation,
@@ -10,26 +10,27 @@ import {
   type VoiceConfirmationTarget,
 } from "@kiji-kinetics/control-api";
 
+import {
+  heardPhrase,
+  voicePhrase,
+  type PhraseHead,
+} from "@kiji-kinetics/control-api/speech/phrase";
+import type { Language } from "@kiji-kinetics/std/language";
+
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 
-const PHRASE_HEAD: Readonly<Record<VoiceConfirmationTarget["kind"], string>> = {
-  configuration_draft: "confirm change",
-  slack_draft: "send message",
-  email_draft: "send email",
-  operation: "confirm change",
+const PHRASE_HEAD: Readonly<
+  Record<VoiceConfirmationTarget["kind"], PhraseHead>
+> = {
+  configuration_draft: "change",
+  slack_draft: "message",
+  email_draft: "email",
+  operation: "change",
 };
-const DIGIT_WORDS = ["three", "five", "six", "seven", "nine"] as const;
 const PHRASE_TTL_MS = 30 * 60_000;
 const REFUSALS_BEFORE_NEW_PHRASE = 5;
-
-function newPhrase(kind: VoiceConfirmationTarget["kind"]): string {
-  const digits = Array.from(
-    crypto.getRandomValues(new Uint8Array(3)),
-    (byte) => DIGIT_WORDS[byte % DIGIT_WORDS.length],
-  );
-  return `${PHRASE_HEAD[kind]} ${digits.join(" ")}`;
-}
+const HEARD_FOR_MS = 60_000;
 
 type Member = Readonly<{
   organisationId: OrganisationId;
@@ -39,14 +40,18 @@ type Member = Readonly<{
 
 export async function issueVoiceConfirmation(
   db: OrganisationDatabase,
-  input: Member & Readonly<{ target: VoiceConfirmationTarget; now: number }>,
+  input: Member &
+    Readonly<{
+      target: VoiceConfirmationTarget;
+      language: Language;
+      now: number;
+    }>,
 ): Promise<VoiceConfirmation> {
-  const existing = await db
+  const open = await db
     .prepare(
       `SELECT confirmation_id, phrase, expires_at FROM voice_confirmation
         WHERE organisation_id = ? AND user_id = ? AND conversation_id = ?
-          AND target_kind = ? AND target_id = ? AND state = 'open' AND expires_at > ?
-        LIMIT 1`,
+          AND target_kind = ? AND target_id = ? AND state = 'open' AND expires_at > ?`,
     )
     .bind(
       input.organisationId,
@@ -56,8 +61,11 @@ export async function issueVoiceConfirmation(
       input.target.id,
       input.now,
     )
-    .first<{ confirmation_id: string; phrase: string; expires_at: number }>();
-  if (existing !== null)
+    .all<{ confirmation_id: string; phrase: string; expires_at: number }>();
+  const existing = open.results.find(
+    ({ phrase }) => holdsJapaneseScript(phrase) === (input.language === "ja"),
+  );
+  if (existing !== undefined)
     return {
       confirmationId: existing.confirmation_id,
       phrase: existing.phrase,
@@ -65,7 +73,11 @@ export async function issueVoiceConfirmation(
     };
   const confirmation = {
     confirmationId: crypto.randomUUID(),
-    phrase: newPhrase(input.target.kind),
+    phrase: voicePhrase(
+      input.language,
+      PHRASE_HEAD[input.target.kind],
+      crypto.getRandomValues(new Uint8Array(3)),
+    ),
     expiresAt: input.now + PHRASE_TTL_MS,
   };
   await db
@@ -100,23 +112,37 @@ export async function checkVoiceConfirmation(
       now: number;
     }>,
 ): Promise<VoiceConfirmationCheck> {
-  const open = await db
+  const known = await db
     .prepare(
-      `SELECT confirmation_id, target_kind, target_id, phrase FROM voice_confirmation
-        WHERE organisation_id = ? AND user_id = ? AND conversation_id = ?
-          AND state = 'open' AND expires_at > ?`,
+      `SELECT confirmation_id, target_kind, target_id, phrase, state
+         FROM voice_confirmation
+        WHERE organisation_id = ?1 AND user_id = ?2 AND conversation_id = ?3
+          AND ((state = 'open' AND expires_at > ?4)
+            OR (state = 'matched' AND target_kind = 'operation'
+              AND matched_at > ?5))
+        ORDER BY state = 'matched'`,
     )
-    .bind(input.organisationId, input.userId, input.conversationId, input.now)
+    .bind(
+      input.organisationId,
+      input.userId,
+      input.conversationId,
+      input.now,
+      input.now - HEARD_FOR_MS,
+    )
     .all<{
       confirmation_id: string;
       target_kind: VoiceConfirmationTarget["kind"];
       target_id: string;
       phrase: string;
+      state: "open" | "matched";
     }>();
-  const spoken = normalizeVoicePhrase(input.transcript);
-  const match = open.results.find(
-    (row) => normalizeVoicePhrase(row.phrase) === spoken,
-  );
+  const spoken = heardPhrase(input.transcript);
+  const match = known.results.find((row) => heardPhrase(row.phrase) === spoken);
+  if (match?.state === "matched")
+    return {
+      outcome: "matched",
+      target: { kind: match.target_kind, id: match.target_id },
+    };
   if (match !== undefined) {
     const spent = await db
       .prepare(
@@ -157,8 +183,6 @@ export async function checkVoiceConfirmation(
     .run();
   return { outcome: "refused" };
 }
-
-const HEARD_FOR_MS = 60_000;
 
 export async function operationPhraseHeard(
   db: OrganisationDatabase,

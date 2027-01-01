@@ -305,6 +305,7 @@ async function issueConfirmation(
       userId: authorized.authenticated.session.userId,
       conversationId: body.conversationId,
       target: body.target,
+      language: body.language ?? "en",
       now: Date.now(),
     })) satisfies VoiceConfirmation,
   );

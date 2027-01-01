@@ -160,6 +160,8 @@ of that moment, and it sends the engine command.
      not arrived. With more than one, the person chooses. The read gives each request
      the name of its supplier from the Supplier Directory.
    - The expiry is a date. The record stores the end of that day in the person's zone.
+   - The undo of a delivery is a stock correction (`stock.adjust`) that takes the same
+     amount out of the same lot. A delivery that answers a purchase request has no undo.
    - The lot code and the delivery slip number are optional. Pantry makes one delivery
      number for each form, its day and six signs, and it takes the place of each empty
      field.

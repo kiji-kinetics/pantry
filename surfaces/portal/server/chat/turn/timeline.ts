@@ -12,6 +12,7 @@ import type {
   ChatReceiptReference,
   ChatToolView,
   ChatTurnUsage,
+  VoiceHearers,
 } from "@kiji-kinetics/control-api";
 import {
   bakerySurfaceTimelineResult,
@@ -35,6 +36,7 @@ import {
   buildAssistantTimelineEvent,
   buildTextTimelineEvent,
   buildUserTimelineEvent,
+  nextTimelineSequence,
 } from "@kiji-kinetics/conversation/chat/timeline";
 import {
   readConversation,
@@ -109,31 +111,34 @@ export function addConversationModelUsage(
   };
 }
 
-export function appendModelUsageToLatestAssistant(
+export function finishLatestAssistant(
   timeline: readonly ChatTimelineEvent[],
   requestId: string,
   usage: ConversationModelUsage,
+  heardBy: VoiceHearers,
 ): readonly ChatTimelineEvent[] {
-  if (usage.callsWithUsage === 0) return timeline;
   const lastAssistant = timeline.findLastIndex(
     (event) => event.kind === "assistant" && event.requestId === requestId,
   );
   if (lastAssistant < 0) return timeline;
   const event = timeline[lastAssistant];
   if (event === undefined || event.kind !== "assistant") return timeline;
-  const normalized: ChatTurnUsage = {
-    requestId,
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    cachedInputTokens: usage.cachedInputTokens,
-    totalTokens: usage.totalTokens,
-    contextTokens: usage.latestContext?.tokens ?? null,
-    instructionTokens: usage.latestContext?.instructionTokens ?? null,
-    measuredAt: Date.now(),
-  };
+  const normalized: ChatTurnUsage | null =
+    usage.callsWithUsage === 0
+      ? event.usage
+      : {
+          requestId,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          cachedInputTokens: usage.cachedInputTokens,
+          totalTokens: usage.totalTokens,
+          contextTokens: usage.latestContext?.tokens ?? null,
+          instructionTokens: usage.latestContext?.instructionTokens ?? null,
+          measuredAt: Date.now(),
+        };
   return [
     ...timeline.slice(0, lastAssistant),
-    { ...event, usage: normalized },
+    { ...event, heardBy, usage: normalized },
     ...timeline.slice(lastAssistant + 1),
   ];
 }
@@ -170,13 +175,6 @@ function timelineEventForMessage(
         text: message.text,
       });
   }
-}
-
-export function nextTimelineSequence(
-  timeline: readonly ChatTimelineEvent[],
-): number {
-  const last = timeline[timeline.length - 1];
-  return (last?.sequence ?? 0) + 1;
 }
 
 export function documentationTool(

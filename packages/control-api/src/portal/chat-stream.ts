@@ -1,6 +1,8 @@
 import type { PortalChatStreamRecord as ChatStreamRecord } from "@kiji-kinetics/contracts";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
+import { hearersOf } from "../pending-decisions.ts";
+
 export function parseChatStreamRecord(raw: unknown): ChatStreamRecord {
   if (
     !isRecord(raw) ||
@@ -16,6 +18,7 @@ export function parseChatStreamRecord(raw: unknown): ChatStreamRecord {
           kind: "assistant_text_delta",
           sequence: raw.sequence,
           text: raw.text,
+          heardBy: hearersOf(raw.heardBy),
         };
       break;
     case "progress":

@@ -1,6 +1,7 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import {
+  hasMerchant,
   operationListClient,
   operationShop,
   type OperationShop,
@@ -38,6 +39,12 @@ import {
   type Words,
   refused,
 } from "@kiji-kinetics/operations/operation";
+import { momentText } from "@kiji-kinetics/operations/card-text";
+import { NOT_HEARD, oneNamed } from "@kiji-kinetics/operations/spoken";
+import {
+  heardAmountOf,
+  quantityInUnit,
+} from "@kiji-kinetics/control-api/speech/slots";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { listEntryText } from "../purchasing/purchasing-lists";
@@ -62,6 +69,8 @@ type ReceiveInput = StockReceiveInput;
 type CountInput = StockCountInput;
 type AdjustInput = StockAdjustInput;
 type Place = StockPlaceName;
+
+const PANTRY_NUMBER = "^D-[0-9A-F]{10}$";
 
 const PLACE_PROPERTIES = {
   inventoryItemId: { type: "string", pattern: RECORD_ID },
@@ -98,6 +107,11 @@ const outcome = Type.Object(
       ),
       Type.Null(),
     ]),
+    inLots: Type.Boolean(),
+    pantryNumber: Type.Union([
+      Type.String({ pattern: PANTRY_NUMBER }),
+      Type.Null(),
+    ]),
   },
   { additionalProperties: false },
 );
@@ -107,6 +121,8 @@ type StockOutcome = Readonly<{
   locationId: string | null;
   inventoryPositionId: string | null;
   onHand: Quantity | null;
+  inLots: boolean;
+  pantryNumber: string | null;
 }>;
 
 const REFUSALS = {
@@ -294,13 +310,87 @@ export const stockReceive = defineOperation({
   content: STOCK_CONTENT,
   level: 2,
   repeat: "key",
-  undo: { kind: "final" },
+  undo: {
+    kind: "one_of",
+    ids: ["stock.adjust"],
+    step: (
+      { quantity, purchaseRequestEntryId, lotCode, deliveryNumber },
+      { inventoryItemId, locationId, inLots, pantryNumber },
+    ) =>
+      purchaseRequestEntryId === null
+        ? {
+            id: "stock.adjust",
+            input: {
+              inventoryItemId,
+              locationId,
+              quantity,
+              lotCode: inLots
+                ? (lotCode ?? deliveryNumber ?? pantryNumber)
+                : null,
+              direction: "decrease",
+              reason: "correction",
+              note: UNDO_NOTE.en,
+              expectedRevision: null,
+            },
+          }
+        : null,
+  },
   readBack: "inventory_read",
   card: (context: OperationCardContext<Env>, input) =>
     cardOf(context, (shop) => planReceive(context, shop, input, null)),
   say: {
     en: (outcome) => `The delivery is in stock.${onHandWords(outcome).en}`,
     ja: (outcome) => `入荷を記録しました。${onHandWords(outcome).ja}`,
+  },
+  spoken: {
+    forms: {
+      en: [
+        "we (got|received) [a delivery of ]{arrived}",
+        "{arrived} (arrived|came in|was delivered|were delivered)",
+      ],
+      ja: [
+        "{arrived}[が|を](届きました|届いた|入荷しました|入荷|納品されました)",
+      ],
+    },
+    read: async (context, { arrived = "" }) => {
+      const heard = heardAmountOf(arrived);
+      if (heard === null || !(await hasMerchant(context))) return NOT_HEARD;
+      const { snapshot } = await shopOf(context);
+      const { inventoryItems, inventoryPositions } =
+        snapshot.commerce.resources;
+      const takes = inventoryItems.flatMap((item) => {
+        const quantity = quantityInUnit(heard.quantity, item.baseUnit);
+        const places = inventoryPositions.filter(
+          ({ inventoryItemId }) => inventoryItemId === item.id,
+        );
+        return item.lifecycle === "active" &&
+          quantity !== null &&
+          places.length === 1 &&
+          !(
+            item.tracking.kind === "lot_tracked" &&
+            item.tracking.expiry === "required"
+          )
+          ? [{ id: String(item.id), name: item.name, quantity }]
+          : [];
+      });
+      return (
+        oneNamed(
+          takes,
+          ({ name }) => name,
+          heard.name,
+          ({ id, quantity }) => ({
+            inventoryItemId: id,
+            locationId: null,
+            quantity,
+            lotCode: null,
+            lotExpiresAt: null,
+            deliveryNumber: null,
+            purchaseRequestEntryId: null,
+            receivedAt: null,
+          }),
+        ) ?? NOT_HEARD
+      );
+    },
   },
   run: (context: OperationContext<Env>, input) =>
     runStock(context, input, (shop, nonce) =>
@@ -461,6 +551,11 @@ const REASONS = {
   damage: { en: "damage", ja: "破損" },
 } as const satisfies Readonly<Record<AdjustInput["reason"], Words>>;
 
+const UNDO_NOTE = {
+  en: "Undo of a delivery",
+  ja: "入荷の取り消し",
+} as const satisfies Words;
+
 const NAMED_BY_PANTRY: Words = {
   en: "Pantry names it",
   ja: "Pantryが付けます",
@@ -563,7 +658,13 @@ async function planReceive(
         : []),
       ...(input.lotExpiresAt === null
         ? []
-        : [{ label: LABELS.expiry, before: null, after: input.lotExpiresAt }]),
+        : [
+            {
+              label: LABELS.expiry,
+              before: null,
+              after: momentText(input.lotExpiresAt),
+            },
+          ]),
       ...(input.purchaseRequestEntryId === null
         ? []
         : [
@@ -659,17 +760,28 @@ function planReconcile(
         before: inventoryQuantity(before),
         after: inventoryQuantity(after),
       },
-      ...(input.note === null ? [] : [written(LABELS.note, input.note)]),
+      ...(input.note === null
+        ? []
+        : [
+            input.note === UNDO_NOTE.en
+              ? { label: LABELS.note, before: null, after: UNDO_NOTE }
+              : written(LABELS.note, input.note),
+          ]),
     ],
   };
+}
+
+async function shopOf(context: OperationCardContext<Env>): Promise<Shop> {
+  const shop = await operationShop(context);
+  if (shop === null) throw new Error("Commerce gave no stock");
+  return shop;
 }
 
 async function cardOf(
   context: OperationCardContext<Env>,
   plan: (shop: Shop) => Plan | Promise<Plan>,
 ): Promise<OperationCard<StockRefusal>> {
-  const shop = await operationShop(context);
-  const planned = shop === null ? null : await plan(shop);
+  const planned = await plan(await shopOf(context));
   if (planned === null) throw new Error("Commerce gave no stock");
   return planned.kind === "refused"
     ? planned
@@ -678,7 +790,7 @@ async function cardOf(
 
 async function runStock(
   context: OperationContext<Env>,
-  place: Place,
+  place: Place & Readonly<{ lotCode: string | null }>,
   plan: (shop: Shop, nonce: string) => Plan | Promise<Plan>,
 ): Promise<OperationRun<StockOutcome, StockRefusal>> {
   const { env, scope, actor, now } = context;
@@ -696,6 +808,11 @@ async function runStock(
   if (planned === null) return { kind: "unavailable" };
   const located = placeOf(snapshot, place);
   const position = located.kind === "place" ? located.position : null;
+  const delivery =
+    planned.kind === "planned" && planned.operation.kind === "receive_stock"
+      ? planned.operation
+      : null;
+  const number = delivery?.delivery?.receiptId;
   const done = (onHand: Quantity | null) =>
     ({
       kind: "done",
@@ -705,6 +822,14 @@ async function runStock(
           position === null ? place.locationId : String(position.locationId),
         inventoryPositionId: position === null ? null : String(position.id),
         onHand,
+        inLots:
+          delivery === null
+            ? place.lotCode !== null
+            : delivery.lot.kind === "tracked",
+        pantryNumber:
+          number !== undefined && new RegExp(PANTRY_NUMBER, "u").test(number)
+            ? number
+            : null,
       },
     }) as const;
   const madeBefore = async () => {

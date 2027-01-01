@@ -1,4 +1,5 @@
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   machineTransition,
   type MachineTransitionResult,
@@ -7,8 +8,10 @@ import {
   conversationTimeline,
   normalizeConversationTimeline,
   type Conversation,
+  type ConversationStream,
   type ConversationWork,
 } from "./conversation";
+import { nextTimelineSequence } from "./timeline";
 import {
   CONVERSATION_WORK_MACHINE,
   PERMISSION_WAIT_MS,
@@ -84,21 +87,60 @@ export function failConversationWork(
   message: string,
   failedAt: number,
 ): Conversation {
+  return stoppedConversation(conversation, {
+    kind: "run_failed",
+    eventId: null,
+    requestId,
+    text: message,
+    stoppedAt: failedAt,
+    work: { kind: "failed", requestId, error: message, recovery: null },
+  });
+}
+
+export function stoppedConversation(
+  conversation: Conversation,
+  stop: Readonly<{
+    kind: "run_failed" | "run_cancelled";
+    eventId: string | null;
+    requestId: string;
+    text: string;
+    stoppedAt: number;
+    work: ConversationWork;
+  }>,
+): Conversation {
   const timeline = conversationTimeline(conversation);
-  const sequence = (timeline[timeline.length - 1]?.sequence ?? 0) + 1;
+  const sequence = nextTimelineSequence(timeline);
   return normalizeConversationTimeline({
     ...conversation,
-    work: { kind: "failed", requestId, error: message, recovery: null },
+    work: stop.work,
     timeline: [
       ...timeline,
       {
-        kind: "run_failed",
-        eventId: `failure_${requestId}_${sequence}`,
+        kind: stop.kind,
+        eventId: stop.eventId ?? `failure_${stop.requestId}_${sequence}`,
         sequence,
-        requestId,
-        createdAt: failedAt,
-        text: message,
+        requestId: stop.requestId,
+        createdAt: stop.stoppedAt,
+        text: stop.text,
+        sessionId: streamOfWork(conversation.work)?.sessionId ?? null,
       },
     ],
   });
+}
+
+export function streamOfWork(
+  work: ConversationWork,
+): ConversationStream | null {
+  switch (work.kind) {
+    case "running":
+    case "cancelling":
+    case "awaiting_permission":
+      return work.stream;
+    case "failed":
+      return work.recovery?.stream ?? null;
+    case "ready":
+      return null;
+    default:
+      return assertNever(work);
+  }
 }

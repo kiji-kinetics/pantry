@@ -269,7 +269,7 @@ export const orderAheadPause = defineOperation({
     en: ({ paused, changed }) =>
       paused
         ? changed
-          ? "Order ahead is paused until the shop's next midnight."
+          ? "Order ahead is paused for today."
           : "Order ahead was paused already."
         : changed
           ? "The pause is over. Order ahead takes orders again."
@@ -282,6 +282,23 @@ export const orderAheadPause = defineOperation({
         : changed
           ? "停止を解除しました。事前注文を再開します。"
           : "事前注文は停止していません。",
+  },
+  spoken: {
+    forms: {
+      en: [
+        "{pause:pause|stop} [the ](order ahead|online orders|pickup orders)[ for today| today]",
+        "{resume:resume|restart|start|open} [the ](order ahead|online orders|pickup orders)[ again]",
+      ],
+      ja: [
+        "[本日の|今日の]事前注文[を]{pause:停止|一時停止|止めて|ストップ}",
+        "[本日の|今日の]事前注文[を]{resume:再開|開始}",
+      ],
+    },
+    read: (_, { pause }) =>
+      Promise.resolve({
+        kind: "input",
+        input: { paused: pause !== undefined },
+      }),
   },
   run: async (
     context: OperationContext<Env>,

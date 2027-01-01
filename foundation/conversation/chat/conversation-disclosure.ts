@@ -34,7 +34,8 @@ import { buildControlAuthority } from "@kiji-kinetics/authority/request-authorit
 import { authorizeProjectContextDisclosure } from "../projects/context";
 import { projectSnapshotFromParts } from "./project-context-binding";
 import type { ChatTimelineEvent } from "./timeline";
-import type { Conversation, ConversationStream } from "./conversation";
+import type { Conversation } from "./conversation";
+import { streamOfWork } from "./conversation-machine";
 import {
   authorizeConversation,
   conversationCaseIdentity,
@@ -84,7 +85,7 @@ async function readsWithoutCaseGrant(
     });
     if (
       sources === null ||
-      !sources.every(sourceNeedsNoCaseGrant.bind(null, own))
+      !sources.every(({ source }) => sourceNeedsNoCaseGrant(own, source))
     )
       return false;
   }
@@ -244,7 +245,7 @@ export async function checkConversationDisclosure(
   const decisions: string[] = [];
   try {
     const stream =
-      purpose === "viewing" ? disclosureStream(conversation.work) : null;
+      purpose === "viewing" ? streamOfWork(conversation.work) : null;
     const requests = new Set(
       conversation.historyBindings.map(historyRequestId),
     );
@@ -575,25 +576,8 @@ function terminalEventForRequest(
   );
 }
 
-function disclosureStream(
-  work: Conversation["work"],
-): ConversationStream | null {
-  switch (work.kind) {
-    case "running":
-    case "cancelling":
-    case "awaiting_permission":
-      return work.stream;
-    case "failed":
-      return work.recovery?.stream ?? null;
-    case "ready":
-      return null;
-    default:
-      return assertNever(work);
-  }
-}
-
 export function workspaceCanvasLabelAllowsReaders(
-  label: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel,
+  label: FlowLabel,
 ): boolean {
   for (const role of ["owner", "admin", "operator", "viewer"] as const) {
     if (!labelAllowsAudiences(label, [{ kind: "organisation_role", role }]))

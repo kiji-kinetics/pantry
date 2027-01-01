@@ -3,6 +3,7 @@ import React from "react";
 import { useChatAgentRequest } from "@kiji-kinetics/collaboration/portal/agent-request";
 import { History, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
 import {
+  MENU_BOARD_LAYOUT_NAMES,
   parseMenuBoardSummaries,
   parseMenuScreenFacts,
   type MenuBoardSummary,
@@ -71,17 +72,7 @@ type BoardsState =
 
 const MESSAGES = defineMessages({
   en: {
-    layouts: {
-      three_columns: "Three columns · landscape TV",
-      two_columns: "Two columns · landscape TV",
-      portrait_list: "List · portrait TV",
-      pickup_board: "Pickup codes · landscape TV",
-      tablet_two_columns: "Two columns · tablet",
-      portrait_pickup: "Pickup codes · portrait TV",
-      canvas_landscape: "Free canvas · landscape TV",
-      canvas_portrait: "Free canvas · portrait TV",
-      canvas_tablet: "Free canvas · tablet",
-    } satisfies Record<MenuBoardLayout, string>,
+    layouts: MENU_BOARD_LAYOUT_NAMES.en,
     pickupStages: {
       preparing: "Orders that staff prepare",
       ready: "Orders ready to collect",
@@ -205,17 +196,7 @@ const MESSAGES = defineMessages({
     } satisfies Record<MenuBoardFailureReason, string>,
   },
   ja: {
-    layouts: {
-      three_columns: "3列 · 横向きTV",
-      two_columns: "2列 · 横向きTV",
-      portrait_list: "リスト · 縦向きTV",
-      pickup_board: "受け取り番号 · 横向きTV",
-      tablet_two_columns: "2列 · タブレット",
-      portrait_pickup: "受け取り番号 · 縦向きTV",
-      canvas_landscape: "自由キャンバス · 横向きTV",
-      canvas_portrait: "自由キャンバス · 縦向きTV",
-      canvas_tablet: "自由キャンバス · タブレット",
-    },
+    layouts: MENU_BOARD_LAYOUT_NAMES.ja,
     pickupStages: {
       preparing: "準備中の注文",
       ready: "お渡し待ちの注文",

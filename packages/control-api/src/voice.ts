@@ -1,12 +1,17 @@
 import { Type, type Static, type TSchema } from "typebox";
-import { NonNegativeInteger, textLimit } from "@kiji-kinetics/contract-schema";
-import { isLanguage, type Language } from "@kiji-kinetics/std/language";
+import {
+  literalUnion,
+  NonNegativeInteger,
+  textLimit,
+} from "@kiji-kinetics/contract-schema";
+import { isLanguage, LANGUAGES, type Language } from "@kiji-kinetics/std/language";
 import { Value } from "typebox/value";
 
 import {
   VOICE_VOCABULARY_LIMITS,
   voiceEngineIdSchema,
 } from "./voice-engines.ts";
+import { VOICE_HEARERS } from "./pending-decisions.ts";
 
 export const VOICE_AUDIO_SECONDS_LIMIT = 15;
 export const VOICE_REQUEST_LIMIT = 60;
@@ -34,13 +39,15 @@ export function parseVoiceLanguage(header: string | null): Language | null {
   return isLanguage(header) ? header : null;
 }
 
+export const languageSchema = literalUnion(LANGUAGES);
+
 const strict = { additionalProperties: false } as const;
 const timestamp = NonNegativeInteger;
 const deviceId = Type.String({ pattern: "^[A-Za-z0-9_-]{16,64}$" });
 const macId = Type.String({ pattern: "^vmac_[a-f0-9]{24}$" });
 const shortText = textLimit(Type.String({ minLength: 1, maxLength: 64 }));
 
-const chatTranscriptionPathSchema = Type.Union([
+export const chatTranscriptionPathSchema = Type.Union([
   Type.Literal("shop_mac"),
   Type.Literal("workers_ai"),
 ]);
@@ -56,6 +63,7 @@ const chatInputModeSchema = Type.Object(
     kind: Type.Literal("voice"),
     transcriptionPath: chatTranscriptionPathSchema,
     transcriptionEngine: Type.Optional(voiceEngineIdSchema),
+    hearers: Type.Optional(literalUnion(VOICE_HEARERS)),
   },
   strict,
 );
@@ -271,7 +279,11 @@ export type VoiceConfirmationTarget = Static<
 const conversationId = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 
 const voiceConfirmationRequestSchema = Type.Object(
-  { conversationId, target: voiceConfirmationTargetSchema },
+  {
+    conversationId,
+    target: voiceConfirmationTargetSchema,
+    language: Type.Optional(languageSchema),
+  },
   strict,
 );
 

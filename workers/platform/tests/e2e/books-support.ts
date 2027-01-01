@@ -48,6 +48,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
 import { commerceHeaders } from "./commerce-support";
+import type { Member, MemoryFixture } from "./memory-support";
 import { operate } from "./operation-support";
 import { controlBase, send } from "./device-fleet-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -718,4 +719,16 @@ export async function confirmOlderCard(
     error: { code: "books_unavailable" },
   });
   return () => confirmIn(env);
+}
+
+export async function monthState(
+  fixture: MemoryFixture,
+  person: Member,
+  value: string,
+): Promise<string> {
+  const read = await books(fixture, person, "GET", "");
+  const { periods } = read.body as {
+    periods: { month: string; state: string }[];
+  };
+  return periods.find((each) => each.month === value)?.state ?? "none";
 }

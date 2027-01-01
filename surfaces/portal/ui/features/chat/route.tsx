@@ -65,7 +65,10 @@ import {
   speakVoiceAnswer,
   type VoiceAnswerWait,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/answer";
-import { VoiceControl, VoiceHeaderMark } from "@kiji-kinetics/surface-voice/ui/features/voice/control";
+import {
+  VoiceControl,
+  VoiceHeaderMark,
+} from "@kiji-kinetics/surface-voice/ui/features/voice/control";
 import { UserMessageMarks } from "./message-marks";
 import { ScreenChip } from "./screen-chip";
 import { ContextWindowMenu, WorkspaceAccessMenu } from "./composer-menus";
@@ -109,7 +112,11 @@ import { createConfigurationDraftActions } from "./configuration-drafts";
 import { configurationDraftInserts } from "./configuration-draft-cards";
 import { OperationCard } from "../operation-decisions/operation-card";
 import { createSideCaseActions } from "./side-cases";
-import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
+import { sideCaseInserts } from "./side-case-cards";
+import {
+  chatCommerceActionCards,
+  withoutCommerceActionLinks,
+} from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
 import "./styles.css";
 import type { ChatEffort, Project } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -433,16 +440,22 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           : (lastAssistantEvent(conversation)?.eventId ?? null);
       const accepted = await sendChat(
         this.props.organisationId,
-        spokenChatCommand(command, heard, conversation?.work, {
-          conversationId: started,
-          requestId,
-          model,
-          browserContext: capture.browserContext,
-          effort: selectedEffortFromState(
-            this.state.selectedEffort,
-            this.state.page.data,
-          ),
-        }),
+        spokenChatCommand(
+          command,
+          heard,
+          conversation,
+          {
+            conversationId: started,
+            requestId,
+            model,
+            browserContext: capture.browserContext,
+            effort: selectedEffortFromState(
+              this.state.selectedEffort,
+              this.state.page.data,
+            ),
+          },
+          this.voice.hearers(),
+        ),
       );
       if (this.mounted && selectionVersion === this.selectionVersion) {
         this.voiceAnswer = {
@@ -1147,8 +1160,16 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       >
         {message.kind === "assistant" ? (
           <>
-            <StreamingText text={withoutCommerceActionLinks(message.text)} trailing={sources.citations} />
-            {sources.details}{chatCommerceActionCards(message.text, this.props.organisationId, this.props.canManage)}
+            <StreamingText
+              text={withoutCommerceActionLinks(message.text)}
+              trailing={sources.citations}
+            />
+            {sources.details}
+            {chatCommerceActionCards(
+              message.text,
+              this.props.organisationId,
+              this.props.canManage,
+            )}
             <div className="chat-message-actions">
               {this.renderResponseActions(message.id, message.text)}
               {this.renderMessageTime(message.id)}
@@ -1158,7 +1179,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           <>
             <p>
               {message.text}
-              {event?.kind === "user" ? <UserMessageMarks event={event} /> : null}
+              {event?.kind === "user" ? (
+                <UserMessageMarks event={event} />
+              ) : null}
             </p>
             {event?.kind === "user" && event.attachments.length > 0 ? (
               <ul
@@ -1673,7 +1696,10 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
           <DotCloud placement="panel" strength={0.8} />
         ) : null}
         {this.state.selectedProject === null ? (
-          <section className="chat-thread" aria-label={text.page.aiConversation}>
+          <section
+            className="chat-thread"
+            aria-label={text.page.aiConversation}
+          >
             {opening ||
             conversation?.sharing?.visibility !== "shared" ? null : (
               <div className="chat-visibility" role="status">

@@ -99,9 +99,8 @@
     "surfaces/portal/ui/portal.tsx": 3,
     "surfaces/slack/server/control/routes/chat-slack-messages.ts": 1,
     "surfaces/voice/server/routes.ts": 1,
-    "surfaces/voice/ui/features/voice/approvals.tsx": 1,
     "surfaces/voice/ui/features/voice/control.tsx": 1,
-    "surfaces/voice/ui/features/voice/session.ts": 1,
+    "surfaces/voice/ui/features/voice/requests.ts": 2,
     "surfaces/voice/ui/features/voice/transport.ts": 2
   }
 }

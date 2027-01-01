@@ -661,6 +661,8 @@ function allPreviewDecisions(): readonly PreviewDecision[] {
     title,
     facts,
     level,
+    spokenYes: level < 3 ? "shop" : null,
+    heardBy: "shop",
     digest: `digest_${String(order)}`,
     caseId: `case_preview_${String(order)}`,
     createdAt: OPENED_AT - order * 60_000,

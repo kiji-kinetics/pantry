@@ -3,7 +3,10 @@ import {
   orderQueueMoveOfNow,
   type OrderQueueContext,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
-import { operationMerchant } from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
+import {
+  hasMerchant,
+  operationMerchant,
+} from "@kiji-kinetics/area-commerce-contract/server/operation-merchant";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { CommercePickupQueueEntryV2 } from "@kiji-kinetics/commerce-client";
 import type {
@@ -21,6 +24,11 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import {
+  holdsDigit,
+  NOT_HEARD,
+  oneCode,
+} from "@kiji-kinetics/operations/spoken";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { signalShopScreens } from "../menu-screen-signal";
@@ -195,6 +203,40 @@ export const orderQueueAdvance = defineOperation({
         : `The order was ${STAGE[AFTER[action]].en} already.`,
     ja: ({ action, moved }) =>
       `注文は${moved ? "" : "すでに"}${STAGE[AFTER[action]].ja}です。`,
+  },
+  spoken: {
+    forms: {
+      en: [
+        "start [order ]{start}",
+        "[order ]{ready} [is ]ready",
+        "ready [order ]{ready}",
+        "hand over [order ]{out}",
+        "[order ]{out} (is|was) (handed over|collected|picked up)",
+        "[order ]{out} (handed over|collected|picked up)",
+      ],
+      ja: [
+        "[注文]{start}[番][の準備](を開始|開始)[しました|します]",
+        "[注文]{ready}[番][は|が](できました|できた|出来ました|準備完了|準備できました|完成)",
+        "[注文]{out}[番][を|は](お渡し|お渡ししました|お渡し済み|渡しました|受け取り済み|受取済み)",
+      ],
+    },
+    read: async (context, { start, ready, out }) => {
+      const code = start ?? ready ?? out ?? "";
+      if (!holdsDigit(code) || !(await hasMerchant(context))) return NOT_HEARD;
+      const { entries } = await openQueue(context);
+      const action: OrderQueueAction =
+        start !== undefined
+          ? "start"
+          : ready !== undefined
+            ? "ready"
+            : "hand_over";
+      return (
+        oneCode(entries, code, ({ fulfillmentId }) => ({
+          fulfillmentId,
+          action,
+        })) ?? NOT_HEARD
+      );
+    },
   },
   run: async (
     context: OperationContext<Env>,

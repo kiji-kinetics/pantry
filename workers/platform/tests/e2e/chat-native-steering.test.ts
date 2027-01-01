@@ -121,9 +121,13 @@ async function steeringJourney(test: TestContext): Promise<void> {
   expect(model.requests).toHaveLength(3);
   expect(JSON.stringify(model.requests[2])).toContain(STEERING_TEXT);
   const last = await storedConversation(owner, conversationId);
-  expect(textsOf("assistant", last?.conversation.timeline ?? [])).toEqual([
-    ANSWER,
-    NOTED,
+  expect(
+    (last?.conversation.timeline ?? []).flatMap((event) =>
+      event.kind === "assistant" ? [[event.text, event.heardBy]] : [],
+    ),
+  ).toEqual([
+    [ANSWER, "shop"],
+    [NOTED, "shop"],
   ]);
 
   Object.assign(test.task.meta, {

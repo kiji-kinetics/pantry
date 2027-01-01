@@ -2,7 +2,11 @@ import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { linesIn, NO_FILTER } from "./agent-action-record-support";
+import {
+  linesBecomeOlder,
+  linesIn,
+  NO_FILTER,
+} from "./agent-action-record-support";
 import { declineCafeOrder } from "./cafe-order-support";
 import { controlBase, send } from "./device-fleet-support";
 import { activityOnPage, fridgeNight, MINUTE } from "./fridge-night-support";
@@ -299,19 +303,6 @@ async function activityLines(
     .bind(organisationId)
     .all<Record<string, unknown>>();
   return rows.results;
-}
-
-async function linesBecomeOlder(
-  organisationId: string,
-  ms: number,
-): Promise<void> {
-  await organisationDatabase(organisationId)
-    .prepare(
-      `UPDATE activity SET started_at = started_at - ?1,
-              settled_at = settled_at - ?1 WHERE organisation_id = ?2`,
-    )
-    .bind(ms, organisationId)
-    .run();
 }
 
 function sinceOf(answer: unknown): number {

@@ -817,6 +817,7 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
         kind: "voice",
         transcriptionPath: "workers_ai",
         transcriptionEngine: "whisper-large-v3-turbo",
+        hearers: "person",
       },
     ]),
   });
@@ -929,7 +930,7 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
   expect(spokenNext).toHaveLength(1);
   expect(spokenNext[0]).toMatchObject({
     parts: expect.arrayContaining([
-      { kind: "voice", transcriptionPath: "shop_mac" },
+      { kind: "voice", transcriptionPath: "shop_mac", hearers: "person" },
     ]),
   });
 

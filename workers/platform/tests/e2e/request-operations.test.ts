@@ -441,7 +441,10 @@ it(
           after: { en: "ordered, with a delivery day" },
         },
         { label: { en: "Ordered by" }, after: "Aki", written: true },
-        { label: { en: "Expected delivery" }, after: expectedDeliveryAt },
+        {
+          label: { en: "Expected delivery" },
+          after: `${expectedDeliveryAt.slice(0, 16).replace("T", " ")} UTC`,
+        },
         { label: { en: "Notes" }, after: "Two bags, by van.", written: true },
       ],
     });

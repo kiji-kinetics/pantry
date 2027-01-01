@@ -16,6 +16,8 @@ const THE_GATE = new Set([
   "foundation/control/worker/routes/passkeys.ts",
   "foundation/operations/page.ts",
   "foundation/operations/read-page.ts",
+  "surfaces/voice/server/turn.ts",
+  "surfaces/voice/ui/features/voice/turn-request.ts",
 ]);
 const PAGE_CHANGE =
   /(?<![\w.$])(?<!function )control(?:Mutation|Write|Upload|SecretMutation|Send)\s*(?:<[^()]*>)?\(/gu;

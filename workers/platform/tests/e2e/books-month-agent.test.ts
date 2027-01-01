@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { parseBooksMonthCloseView } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import { writeArtifact } from "./bake-support";
-import { books, month } from "./books-support";
+import { books, month, monthState } from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -174,14 +174,14 @@ it(
     expect(await refusedStep("CLOSEEARLY")).toContain(
       `Close ${firstMonth} first.`,
     );
-    expect(await stateOf(fixture, owner, ended)).toBe("open");
+    expect(await monthState(fixture, owner, ended)).toBe("open");
 
     expect(await step("CLOSEFIRST", "books_month.close", 3)).toMatchObject({
       month: firstMonth,
       closed: true,
       failed: [],
     });
-    expect(await stateOf(fixture, owner, firstMonth)).toBe("closed");
+    expect(await monthState(fixture, owner, firstMonth)).toBe("closed");
 
     expect(await refusedStep("CLOSEWAITS")).toContain("row(s) wait");
     const [waiting] = (await month(fixture, owner, ended)).drafts;
@@ -204,7 +204,7 @@ it(
       postingStarted: true,
       failed: [],
     });
-    expect(await stateOf(fixture, owner, ended)).toBe("closed");
+    expect(await monthState(fixture, owner, ended)).toBe("closed");
 
     const closedMonth = await month(fixture, owner, ended);
     expect(closedMonth.trialBalance.debitTotal).toBe(
@@ -283,7 +283,7 @@ it(
       months: { firstMonth, ended },
       cards,
       closed: {
-        state: await stateOf(fixture, owner, ended),
+        state: await monthState(fixture, owner, ended),
         entries: closedMonth.entries.map((entry) => ({
           bookDate: entry.bookDate,
           source: entry.source.kind,
@@ -299,18 +299,6 @@ it(
     });
   },
 );
-
-async function stateOf(
-  fixture: MemoryFixture,
-  person: Member,
-  value: string,
-): Promise<string> {
-  const read = await books(fixture, person, "GET", "");
-  const { periods } = read.body as {
-    periods: { month: string; state: string }[];
-  };
-  return periods.find((each) => each.month === value)?.state ?? "none";
-}
 
 async function closeView(
   fixture: MemoryFixture,

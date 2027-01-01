@@ -1,9 +1,10 @@
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
+import { chatAnswerHeardBy } from "@kiji-kinetics/conversation/chat/answer-hearers";
 import { workspaceCanvasLabelAllowsReaders } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { decideChatFlowDelivery } from "@kiji-kinetics/conversation/chat/information-flow";
 import { authorizeConversation } from "@kiji-kinetics/conversation/chat/conversation-access";
-import type { ConversationId } from "@kiji-kinetics/control-api";
+import type { ConversationId, VoiceHearers } from "@kiji-kinetics/control-api";
 import { applyAgentMessageAssemblyEvent } from "@kiji-kinetics/agent/actors/agent-message-assembly";
 import { resolveActiveSessionActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { SessionActor } from "@kiji-kinetics/agent/actors/session/session-actor";
@@ -39,6 +40,13 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { authorizeSessionTurnOrigin } from "@kiji-kinetics/conversation/chat/turn-access";
 
 const chatText = CHAT_TEXTS.text;
+
+type AnsweringSession = Pick<
+  SessionActor,
+  "readSessionTurnFlowBinding" | "readSessionObservedSources"
+>;
+
+type HearersByEvidence = Map<string, Promise<VoiceHearers>>;
 
 type StreamInput = {
   readonly env: Env;
@@ -286,7 +294,7 @@ async function projectAcceptedTurnReplay(
   stream: ConversationStream,
   replay: {
     readonly response: Response;
-    readonly session: Pick<SessionActor, "readSessionTurnFlowBinding">;
+    readonly session: AnsweringSession;
   },
 ): Promise<boolean> {
   const reader = replay.response.body?.getReader();
@@ -297,6 +305,7 @@ async function projectAcceptedTurnReplay(
   let assembly = { canonicalText: "", currentMessageText: "" };
   let projectedText = "";
   let replayClosed = false;
+  const hearers: HearersByEvidence = new Map();
   try {
     for (;;) {
       const chunk = await reader.read();
@@ -309,6 +318,7 @@ async function projectAcceptedTurnReplay(
         assembly,
         projectedText,
         session: replay.session,
+        hearers,
       });
       buffer = consumed.buffer;
       assembly = consumed.assembly;
@@ -352,7 +362,7 @@ async function openTurnReplay(
   stream: ConversationStream,
 ): Promise<{
   readonly response: Response;
-  readonly session: Pick<SessionActor, "readSessionTurnFlowBinding">;
+  readonly session: AnsweringSession;
 } | null> {
   for (let attempt = 0; attempt < TURN_START_ATTEMPTS; attempt += 1) {
     if (
@@ -403,7 +413,8 @@ type ConsumeTurnInput = {
     readonly currentMessageText: string;
   };
   readonly projectedText: string;
-  readonly session: Pick<SessionActor, "readSessionTurnFlowBinding">;
+  readonly session: AnsweringSession;
+  readonly hearers: HearersByEvidence;
 };
 
 type ConsumeTurnResult = {
@@ -465,7 +476,7 @@ async function consumeTurnLines(
       const label = agentProgressLabel(envelope.event);
       if (
         label !== null &&
-        (await canProjectAgentEvent(raw.input, raw.stream, raw.session))
+        (await deliverableBinding(raw.input, raw.stream, raw.session)) !== null
       ) {
         await writeRecord(raw.writer, raw.input.afterSequence, {
           kind: "progress",
@@ -508,13 +519,19 @@ async function consumeTurnLines(
       };
     const delta = projection.value.text.slice(projectedText.length);
     if (delta.length === 0) continue;
-    if (!(await canProjectAgentEvent(raw.input, raw.stream, raw.session)))
-      continue;
+    const binding = await deliverableBinding(
+      raw.input,
+      raw.stream,
+      raw.session,
+    );
+    if (binding === null) continue;
+    const heardBy = await streamedAnswerHeardBy(raw, binding);
     projectedText = projection.value.text;
     await writeRecord(raw.writer, raw.input.afterSequence, {
       kind: "assistant_text_delta",
       sequence: raw.stream.step * STEP_SEQUENCE_SIZE + envelope.sequence + 1,
       text: delta,
+      heardBy,
     });
   }
 }
@@ -547,7 +564,7 @@ function agentProgressLabel(
   }
 }
 
-async function canProjectAgentEvent(
+async function deliverableBinding(
   input: Pick<
     StreamInput,
     | "env"
@@ -558,8 +575,8 @@ async function canProjectAgentEvent(
     | "controlSessionId"
   >,
   stream: Pick<ConversationStream, "sessionId" | "turnId">,
-  session: Pick<SessionActor, "readSessionTurnFlowBinding">,
-): Promise<boolean> {
+  session: AnsweringSession,
+): Promise<FlowBinding | null> {
   const account = await input.placement.accountAccess.checkUser({
     userId: input.scope.userId,
     authority: {
@@ -568,7 +585,7 @@ async function canProjectAgentEvent(
     },
     action: "replay",
   });
-  if (!account.ok) return false;
+  if (!account.ok) return null;
   if (
     !(await authorizeSessionTurnOrigin(
       input.env.DB,
@@ -578,7 +595,7 @@ async function canProjectAgentEvent(
       stream.turnId,
     ))
   )
-    return false;
+    return null;
   if (
     (await authorizeConversation(
       input.placement.database,
@@ -586,15 +603,15 @@ async function canProjectAgentEvent(
       input.conversationId,
     )) === null
   )
-    return false;
+    return null;
   const persisted = await session.readSessionTurnFlowBinding({
     requestingOrganisationId: input.scope.organisationId,
     sessionId: stream.sessionId,
     turnId: stream.turnId,
   });
-  if (!persisted.ok) return false;
+  if (!persisted.ok) return null;
   const binding = await FlowBinding.restore(persisted.value);
-  if (!binding.ok) return false;
+  if (!binding.ok) return null;
   const access = await authorizeConversation(
     input.placement.database,
     input.scope,
@@ -605,15 +622,14 @@ async function canProjectAgentEvent(
     (access.access.kind === "workspace_canvas" &&
       !workspaceCanvasLabelAllowsReaders(binding.value.flowLabel))
   )
-    return false;
+    return null;
   const decision = await decideChatFlowDelivery(
     input.placement.database,
     input.placement.accountAccess,
     binding.value,
     input.requestAuthority,
   );
-  return (
-    decision.kind === "allow" &&
+  return decision.kind === "allow" &&
     (await authorizeSessionTurnOrigin(
       input.env.DB,
       input.placement.database,
@@ -621,7 +637,34 @@ async function canProjectAgentEvent(
       stream.sessionId,
       stream.turnId,
     ))
+    ? binding.value
+    : null;
+}
+
+function streamedAnswerHeardBy(
+  raw: ConsumeTurnInput,
+  binding: FlowBinding,
+): Promise<VoiceHearers> {
+  const evidence = binding.observationSetDigest;
+  const known = raw.hearers.get(evidence);
+  if (known !== undefined) return known;
+  const { placement, scope, conversationId } = raw.input;
+  const heardBy = readConversation(
+    placement.database,
+    scope,
+    conversationId,
+  ).then((stored) =>
+    stored === null
+      ? "person"
+      : chatAnswerHeardBy(placement.database, {
+          organisationId: scope.organisationId,
+          binding,
+          conversation: stored.conversation,
+          session: raw.session,
+        }),
   );
+  raw.hearers.set(evidence, heardBy);
+  return heardBy;
 }
 
 async function waitForConversationAdvance(

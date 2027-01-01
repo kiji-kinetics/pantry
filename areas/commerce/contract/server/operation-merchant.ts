@@ -53,6 +53,12 @@ export async function cardShop(context: StepContext): Promise<OperationShop> {
   return shop;
 }
 
+export async function hasMerchant({
+  scope,
+}: Pick<StepContext, "scope">): Promise<boolean> {
+  return (await readMerchantBinding(scope.database, scope.organisationId)).ok;
+}
+
 export function operationEntityPlane(
   context: StepContext,
 ): Promise<Merchant<CommerceEntityPlaneClient> | null> {

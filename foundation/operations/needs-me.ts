@@ -38,6 +38,87 @@ const needsMePartView = Type.Object({
 });
 type NeedsMePartView = Static<typeof needsMePartView>;
 
+const KIND_WORDS: Readonly<
+  Record<NeedsMeKind, Readonly<{ one: string; many: string; ja: string }>>
+> = {
+  action_approval: {
+    one: "action to approve",
+    many: "actions to approve",
+    ja: "承認待ちの操作",
+  },
+  held_step: { one: "held step", many: "held steps", ja: "保留中の手順" },
+  permission_request: {
+    one: "permission request",
+    many: "permission requests",
+    ja: "権限の依頼",
+  },
+  operation: {
+    one: "card to decide",
+    many: "cards to decide",
+    ja: "決定待ちのカード",
+  },
+  card_draft: {
+    one: "draft to confirm",
+    many: "drafts to confirm",
+    ja: "確認待ちの下書き",
+  },
+  device_fault: {
+    one: "device fault",
+    many: "device faults",
+    ja: "デバイスの異常",
+  },
+  integration_fault: {
+    one: "connection fault",
+    many: "connection faults",
+    ja: "連携の異常",
+  },
+  order_to_pack: {
+    one: "order to pack",
+    many: "orders to pack",
+    ja: "梱包する注文",
+  },
+  failed_payment: {
+    one: "failed payment",
+    many: "failed payments",
+    ja: "失敗した支払い",
+  },
+  delayed_shipment: {
+    one: "late shipment",
+    many: "late shipments",
+    ja: "遅れている配送",
+  },
+  bake_proposal: {
+    one: "bake to decide",
+    many: "bakes to decide",
+    ja: "決定待ちの焼成",
+  },
+  whatsapp_chat: {
+    one: "WhatsApp chat",
+    many: "WhatsApp chats",
+    ja: "WhatsAppの会話",
+  },
+  email_reply: {
+    one: "email reply",
+    many: "email replies",
+    ja: "メールの返信",
+  },
+  low_stock: {
+    one: "item low in stock",
+    many: "items low in stock",
+    ja: "在庫が少ない品目",
+  },
+  purchase_to_order: {
+    one: "purchase to order",
+    many: "purchases to order",
+    ja: "発注する品目",
+  },
+  books_draft: {
+    one: "draft of the books",
+    many: "drafts of the books",
+    ja: "帳簿の下書き",
+  },
+};
+
 const needsMeView = Type.Object({
   ...boundedList(
     "waiting",
@@ -109,6 +190,19 @@ export function defineNeedsMeRead<Bindings>(
       en: "what needs me today, what waits for me, what is waiting, my to-do list, open tasks, pending approvals, decisions, anything urgent, what must I do before the shop opens, what should I do first, what is wrong",
       ja: "今日やること、開店前にやること、対応が必要、承認待ち、確認待ち、未対応、保留中、判断待ち、緊急の問題、最初に何をすべき、残っている仕事、用件、私の承認を待っているもの",
     },
+    spoken: {
+      forms: {
+        en: [
+          "what (needs me|needs doing|do i need to do|must i do|should i do|is waiting for me|is waiting)[ today| first| this morning]",
+          "(read|tell me) my (list|to do list)",
+        ],
+        ja: [
+          "[今日|本日|今]{need:やること|やるべきこと|対応が必要なこと|対応が必要なもの}は[何|なに|何ですか|なんですか]",
+          "[今日|今日は|今]何を{need:すればいい|すればいいですか|しますか}",
+        ],
+      },
+      say: { en: needsMeInEnglish, ja: needsMeInJapanese },
+    },
     view: needsMeView,
     partView: needsMePartView,
     parts,
@@ -131,4 +225,70 @@ export function defineNeedsMeRead<Bindings>(
       };
     },
   });
+}
+
+type NeedsMeSpoken = Readonly<{
+  waiting: readonly Readonly<{
+    kind: NeedsMeKind;
+    youMayAct: boolean;
+    count: number;
+  }>[];
+  notRead: readonly NeedsMeKind[];
+  notShownHere: string | null;
+}>;
+
+function countsOf(view: NeedsMeSpoken) {
+  const { waiting } = view;
+  const total = (list: NeedsMeSpoken["waiting"]) =>
+    list.reduce((sum, { count }) => sum + count, 0);
+  const mine = waiting.filter(({ youMayAct }) => youMayAct);
+  return {
+    mine,
+    wholeShop: view.notRead.length === 0 && view.notShownHere === null,
+    count: total(mine),
+    others: total(waiting.filter(({ youMayAct }) => !youMayAct)),
+  };
+}
+
+function needsMeInEnglish(view: NeedsMeSpoken): string {
+  const { mine, count, others, wholeShop } = countsOf(view);
+  const kinds = mine.map(
+    ({ kind, count: each }) =>
+      `${String(each)} ${KIND_WORDS[kind][each === 1 ? "one" : "many"]}`,
+  );
+  return [
+    count === 0
+      ? wholeShop
+        ? "Nothing waits for you now."
+        : "I found nothing for you in the lists that I can read here."
+      : `${count === 1 ? "1 thing waits" : `${String(count)} things wait`} for you: ${new Intl.ListFormat("en").format(kinds)}.`,
+    ...(others === 0 ? [] : [`${String(others)} more for other people.`]),
+    ...(view.notRead.length === 0
+      ? []
+      : ["Pantry could not read each list, so more can wait."]),
+    ...(view.notShownHere === null ? [] : ["More can be on the Today page."]),
+  ].join(" ");
+}
+
+function needsMeInJapanese(view: NeedsMeSpoken): string {
+  const { mine, count, others, wholeShop } = countsOf(view);
+  const kinds = mine.map(
+    ({ kind, count: each }) => `${KIND_WORDS[kind].ja}${String(each)}件`,
+  );
+  return [
+    count === 0
+      ? wholeShop
+        ? "今、対応が必要なものはありません。"
+        : "ここで読める一覧には、対応が必要なものはありません。"
+      : `対応が必要なものは${String(count)}件です。${kinds.join("、")}。`,
+    ...(others === 0
+      ? []
+      : [`ほかの人の対応待ちが${String(others)}件あります。`]),
+    ...(view.notRead.length === 0
+      ? []
+      : ["読み取れない一覧があるため、ほかにもある可能性があります。"]),
+    ...(view.notShownHere === null
+      ? []
+      : ["ほかにも「今日」のページにある可能性があります。"]),
+  ].join("");
 }

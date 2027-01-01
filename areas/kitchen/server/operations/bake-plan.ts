@@ -21,6 +21,8 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
+import { heardAmountOf } from "@kiji-kinetics/control-api/speech/slots";
+import { NOT_HEARD, oneNamed } from "@kiji-kinetics/operations/spoken";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
@@ -31,7 +33,7 @@ import {
   withdrawBakePlanSteps,
   type BakePlanWriteError,
 } from "../bakes/plan-commands";
-import { readBakeStockLevel } from "../bakes/records";
+import { listBakeStockLevels, readBakeStockLevel } from "../bakes/records";
 import { RECORD_ID } from "./stock-parts";
 import {
   bakeWords as words,
@@ -518,6 +520,46 @@ export const handBakeRecord = defineOperation({
       changed
         ? `焼成を記録しました。${String(goodPieces)}個を店頭に出しました。`
         : "この焼成はすでに記録済みです。",
+  },
+  spoken: {
+    forms: {
+      en: [
+        "(we|i) [have ]baked {baked}",
+        "baked {baked}",
+        "{baked} (are|is|came) out of the oven",
+      ],
+      ja: [
+        "{baked}[が|を](焼けました|焼けた|焼きました|焼き上がりました|焼き上がり)",
+      ],
+    },
+    read: async ({ scope, now }, { baked = "" }) => {
+      const heard = heardAmountOf(baked);
+      const pieces = heard?.quantity.amount ?? 0;
+      if (
+        heard === null ||
+        !Number.isInteger(pieces) ||
+        pieces < 1 ||
+        (heard.quantity.unit ?? "each") !== "each"
+      )
+        return NOT_HEARD;
+      const levels = await listBakeStockLevels(
+        scope.database,
+        scope.organisationId,
+        now,
+      );
+      return (
+        oneNamed(
+          levels,
+          ({ productName: name }) => name,
+          heard.name,
+          ({ inventoryItemId }) => ({
+            inventoryItemId,
+            plannedPieces: pieces,
+            goodPieces: pieces,
+          }),
+        ) ?? NOT_HEARD
+      );
+    },
   },
   run: async (
     { env, scope, actor, key }: OperationContext<Env>,

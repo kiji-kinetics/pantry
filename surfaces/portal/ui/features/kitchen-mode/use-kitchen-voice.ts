@@ -49,10 +49,18 @@ export function useKitchenVoice(
     };
   }, [chat, organisationId, takes]);
 
+  const [lastBefore, setLastBefore] = React.useState(0);
+  const capturing = status.kind === "capturing";
+  React.useEffect(() => {
+    if (capturing) setLastBefore(session.turn()?.id ?? 0);
+  }, [capturing, session]);
+
   const open = turn !== null && turn.id > closed ? turn : null;
   const question =
     open !== null && open.words !== "" && open.approval === "none";
-  const working = question && (answering || status.kind === "transcribing");
+  const working =
+    question &&
+    (answering || (status.kind === "transcribing" && open.id > lastBefore));
   const noteId =
     open !== null && !question && open.approval !== "approved" ? open.id : null;
   React.useEffect(() => {

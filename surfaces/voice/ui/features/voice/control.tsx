@@ -4,11 +4,13 @@ import {
   parseVoiceMacEnrollmentStart,
   parseVoiceMacList,
   VOICE_ENGINES,
+  VOICE_HEARERS,
   VOICE_MAC_HEARTBEAT_FRESH_MS,
   VOICE_MAC_LANGUAGE_VERSION,
   voiceMacLanguageLimit,
   type ChatTranscriptionPath,
   type VoiceEngineId,
+  type VoiceHearers,
   type VoiceMacEnrollmentStart,
   type VoiceMacLanguageLimit,
   type VoiceMacView,
@@ -330,6 +332,10 @@ export function VoiceDialog(
   const shopMacs = useShopMacs(organisationId, open);
   const [host, setHost] = React.useState(() => session.hostChoice);
   const language = useVoiceLanguage(session);
+  const hearers = React.useSyncExternalStore(
+    session.subscribe,
+    session.hearers,
+  );
   const macLimit = useMacLanguageLimit(session, shopMacs.macs);
   const commandHost = macLimit === null ? host : "workers_ai";
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
@@ -476,6 +482,16 @@ export function VoiceDialog(
             value={language}
             choose={(next) => session.chooseLanguage(next)}
           />
+          <VoiceChoiceField
+            label={messages.hearers}
+            items={hearersItems(messages)}
+            value={hearers}
+            choose={(next) => session.chooseHearers(next)}
+          >
+            <p className="voice-note" data-voice-hearers-note="">
+              {messages.hearersNote[hearers]}
+            </p>
+          </VoiceChoiceField>
           <VoiceHostChoice
             host={commandHost}
             macLimit={macLimit}
@@ -582,6 +598,16 @@ function hostItems(messages: VoiceMessages): readonly Readonly<{
     { value: "shop_mac", label: messages.shopMac },
     { value: "workers_ai", label: messages.cloud },
   ];
+}
+
+function hearersItems(messages: VoiceMessages): readonly Readonly<{
+  value: VoiceHearers;
+  label: string;
+}>[] {
+  return VOICE_HEARERS.map((value) => ({
+    value,
+    label: messages.hearersName[value],
+  }));
 }
 
 function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {

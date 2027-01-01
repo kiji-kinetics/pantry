@@ -42,6 +42,7 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import { momentText } from "@kiji-kinetics/operations/card-text";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { listEntryText } from "../purchasing/purchasing-lists";
@@ -335,7 +336,11 @@ function planCreate({ shop }: Desk, input: ProductionRequestCreateInput) {
         before: null,
         after: inventoryQuantity(quantity),
       },
-      { label: LABELS.neededBy, before: null, after: input.neededBy },
+      {
+        label: LABELS.neededBy,
+        before: null,
+        after: momentText(input.neededBy),
+      },
       written(LABELS.recipe, recipe.name),
     ] satisfies readonly OperationFact[],
   } as const;
@@ -740,8 +745,17 @@ async function planUpdate(
     },
     {
       label: LABELS.delivery,
-      before: before.expectedDeliveryAt ?? NONE,
-      after: input.expectedDeliveryAt ?? NONE,
+      before:
+        before.expectedDeliveryAt === null
+          ? NONE
+          : momentText(
+              before.expectedDeliveryAt,
+              input.expectedDeliveryAt ?? undefined,
+            ),
+      after:
+        input.expectedDeliveryAt === null
+          ? NONE
+          : momentText(input.expectedDeliveryAt),
     },
     {
       label: LABELS.notes,

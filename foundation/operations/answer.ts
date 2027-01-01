@@ -1,10 +1,11 @@
 import type { StrongSignIn } from "@kiji-kinetics/authority/approval-authentication";
-import { HIGHEST_SPOKEN_LEVEL } from "@kiji-kinetics/control-api";
+import { takesSpokenYes, type VoiceHearers } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { settleActivity } from "./activity";
@@ -18,12 +19,13 @@ import { wakeWatches } from "./event-watch";
 import {
   allowOperation,
   hasOperationGrant,
+  readDecisionOutcome,
   type AllowAnswer,
   type FlowAnswer,
 } from "./gate";
 import type { Operation, OperationMember } from "./operation";
 import type { OperationRegistry } from "./registry";
-import { decidingMember } from "./shared-screen";
+import { decidingMember, spokenYesOf } from "./shared-screen";
 
 export type OperationEnd = "done" | "refused" | "unknown" | "denied";
 
@@ -56,6 +58,10 @@ export const operationDecider =
   definePort<OperationDecider<Env>>("operation_decider");
 
 export type OperationCardId = Readonly<{ decisionId: string; digest: string }>;
+
+type DecisionFactor =
+  | Readonly<{ kind: "card" }>
+  | Readonly<{ kind: "phrase"; hearers: VoiceHearers }>;
 
 type AnsweredOperation =
   | Readonly<{ kind: "not_found" }>
@@ -101,7 +107,7 @@ export async function answerOperation(
     member: OperationMember;
     card: OperationCardId;
     answer: "allow" | "refuse";
-    factor: "card" | "phrase";
+    factor: DecisionFactor;
     signIn: ((card: OperationCardId) => Promise<StrongSignIn | null>) | null;
     now: number;
   }>,
@@ -128,8 +134,9 @@ export async function answerOperation(
   )
     return { kind: "grant_required" };
   if (
-    factor === "phrase" &&
-    (decision.level > HIGHEST_SPOKEN_LEVEL ||
+    given.answer === "allow" &&
+    factor.kind === "phrase" &&
+    (!takesSpokenYes(spokenYesOf(operation, decision.level), factor.hearers) ||
       !(await phraseHeard(scope, { userId: member.userId, card, now })))
   )
     return { kind: "phrase_refused" };
@@ -139,7 +146,7 @@ export async function answerOperation(
         ? await answerOperationDecision(scope, decision, "denied", {
             userId: member.userId,
             screenId: member.screen?.screenId ?? null,
-            proof: { kind: factor },
+            proof: { kind: factor.kind },
             now,
           })
         : null;
@@ -173,6 +180,8 @@ export async function answerOperation(
     proof,
     flow: (stored) => flow(scope, operation, stored, decision.input),
   });
+  if (answer.kind === "done" && decision.undoes !== null)
+    await tellUndone(env, scope, decision.undoes, now);
   const end = endOf(answer);
   if (end !== null)
     await tellDecisionEnd(
@@ -187,13 +196,70 @@ export async function answerOperation(
   return { kind: "answered", operation, member, answer };
 }
 
+export async function answerAlreadyGiven(
+  env: Env,
+  given: Pick<
+    Parameters<typeof answerOperation>[1],
+    "scope" | "member" | "card" | "now"
+  >,
+): Promise<Variant<
+  AllowAnswer,
+  "done" | "refused" | "unavailable" | "unknown"
+> | null> {
+  const { scope, card, now } = given;
+  const decision = await readOperationDecision(
+    scope.database,
+    scope.organisationId,
+    card.decisionId,
+    now,
+  );
+  const operation =
+    decision === null
+      ? null
+      : operationDecider.use().registry.find(decision.operation);
+  const member =
+    decision === null || operation === null
+      ? null
+      : decidingMember(operation, decision, given.member);
+  if (
+    decision === null ||
+    operation === null ||
+    member === null ||
+    decision.digest !== card.digest ||
+    decision.state === "waiting" ||
+    decision.state === "expired" ||
+    decision.decidedByUserId !== member.userId
+  )
+    return null;
+  switch (decision.state) {
+    case "done":
+      return readDecisionOutcome(operation, decision, member, {
+        env,
+        scope,
+        now,
+        guard: (outbound) => outbound,
+      });
+    case "refused":
+      return decision.refusalCode in operation.refusals
+        ? { kind: "refused", code: decision.refusalCode }
+        : { kind: "unavailable" };
+    case "allowed":
+    case "unknown":
+      return { kind: "unknown", activityId: decision.activityId };
+    case "denied":
+      return null;
+    default:
+      return assertNever(decision);
+  }
+}
+
 async function proofOf(
   decision: OperationDecision,
   { card, factor, signIn }: Parameters<typeof answerOperation>[1],
 ): Promise<DecisionProof | null> {
   const allows =
     decision.state === "waiting" && decision.digest === card.digest;
-  if (decision.level < 4 || !allows) return { kind: factor };
+  if (decision.level < 4 || !allows) return { kind: factor.kind };
   const proved = signIn === null ? null : await signIn(card);
   return proved === null ? null : { kind: "strong_sign_in", signIn: proved };
 }
@@ -218,7 +284,27 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
   }
 }
 
-export async function tellDecisionEnd(
+export async function tellUndone(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  decisionId: string,
+  now: number,
+): Promise<void> {
+  const decision = await readOperationDecision(
+    scope.database,
+    scope.organisationId,
+    decisionId,
+    now,
+  );
+  const operation =
+    decision === null
+      ? null
+      : operationDecider.use().registry.find(decision.operation);
+  if (decision !== null && operation !== null)
+    await tellDecisionEnd(env, scope, operation, decision, "undone");
+}
+
+async function tellDecisionEnd(
   env: Env,
   scope: OrganisationExecutionScope,
   operation: Operation<Env>,

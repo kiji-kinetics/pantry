@@ -30,7 +30,9 @@ import {
   type ChatToolView,
   type ChatTurnUsage,
   parseChatQuestion,
+  hearersOf,
   parseChatTurnUsage,
+  type VoiceHearers,
 } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -42,6 +44,7 @@ export type ChatInputPart =
       readonly kind: "voice";
       readonly transcriptionPath: ChatTranscriptionPath;
       readonly transcriptionEngine?: VoiceEngineId;
+      readonly hearers?: VoiceHearers;
     }
   | {
       readonly kind: "surface_observation";
@@ -106,6 +109,7 @@ export type ChatTimelineEvent =
   | (TimelineBase & {
       readonly kind: "assistant";
       readonly text: string;
+      readonly heardBy: VoiceHearers;
       readonly sources: readonly ChatSource[];
       readonly question?: ChatQuestion;
       readonly usage: ChatTurnUsage | null;
@@ -137,7 +141,15 @@ export type ChatTimelineEvent =
   | (TimelineBase & {
       readonly kind: "run_failed" | "run_cancelled";
       readonly text: string;
+      readonly sessionId: string | null;
     });
+
+export function nextTimelineSequence(
+  timeline: readonly ChatTimelineEvent[],
+): number {
+  const last = timeline[timeline.length - 1];
+  return (last?.sequence ?? 0) + 1;
+}
 
 export function buildUserTimelineEvent(input: {
   readonly eventId: string;
@@ -175,6 +187,7 @@ export function buildAssistantTimelineEvent(input: {
     requestId: input.requestId,
     createdAt: input.createdAt,
     text: input.text,
+    heardBy: "person",
     sources: input.sources ?? [],
     ...(input.question === undefined ? {} : { question: input.question }),
     usage: input.usage ?? null,
@@ -237,6 +250,7 @@ export function parseChatTimelineEvent(
           ...base.value,
           kind: "assistant",
           text: raw.text,
+          heardBy: hearersOf(raw.heardBy),
           sources: sources.value,
           ...(question === undefined ? {} : { question }),
           usage: usage.value,
@@ -339,7 +353,12 @@ export function parseChatTimelineEvent(
     if (typeof raw.text === "string")
       return {
         ok: true,
-        value: { ...base.value, kind: raw.kind, text: raw.text },
+        value: {
+          ...base.value,
+          kind: raw.kind,
+          text: raw.text,
+          sessionId: typeof raw.sessionId === "string" ? raw.sessionId : null,
+        },
       };
   }
   return { ok: false, error: "timeline_event_invalid" };
@@ -401,6 +420,7 @@ export function parseInputParts(
         ...(isVoiceEngineId(item.transcriptionEngine)
           ? { transcriptionEngine: item.transcriptionEngine }
           : {}),
+        hearers: hearersOf(item.hearers),
       });
       continue;
     }

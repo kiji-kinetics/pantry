@@ -14,11 +14,17 @@ const SPOKEN_SENTENCES = defineMessages({
     } satisfies Record<VoiceRefusalCode, string>,
     moreOnScreen: "More on screen.",
     moreInChat: "The rest is in the chat.",
-    needsApproval: "This needs your approval on the screen.",
+    notAloud: "The answer is on your screen.",
+    notAloudInChat: "The answer is in the chat.",
+    needsApproval: "This needs your approval.",
     needsApprovalInChat: "This needs your approval in the chat.",
-    waitsOnToday: "Answer it on the Today page.",
-    sayToConfirm: (wake: string, phrase: string) =>
-      `To confirm, say ${wake}, ${phrase}.`,
+    allowOnCard: "Allow it on the card.",
+    sayToConfirm: (phrase: string) => `To confirm, say: ${phrase}.`,
+    cardGone: "That card is gone.",
+    phraseMissed: "That did not match. The card stays open.",
+    cardFailed: "That did not work. The card stays open.",
+    refused: "I did not do it. Nothing changed.",
+    done: "Done.",
     answerFailed: "That failed. Look at the screen.",
     answerFailedInChat: "That failed. Look at the chat.",
     stopped: "Stopped.",
@@ -55,11 +61,8 @@ const SPOKEN_SENTENCES = defineMessages({
     soldOutAlready: (title: string) => `${title} is sold out already.`,
     soldOut: (title: string) =>
       `${title} is sold out today. Say undo to take it back.`,
-    nothingToUndo: "There is nothing to undo.",
-    orderNoUndo: "An order does not go back. Look at the Order queue page.",
     bakeUndone: (pieces: number, name: string) =>
       `The bake of ${pieces} ${name} is undone.`,
-    onSaleAgain: (title: string) => `${title} is on sale again.`,
   },
   ja: {
     refusal: {
@@ -71,11 +74,19 @@ const SPOKEN_SENTENCES = defineMessages({
     },
     moreOnScreen: "続きは画面をご覧ください。",
     moreInChat: "続きはチャットをご覧ください。",
-    needsApproval: "画面で承認してください。",
+    notAloud: "答えは画面に表示しています。",
+    notAloudInChat: "答えはチャットに表示しています。",
+    needsApproval: "承認が必要です。",
     needsApprovalInChat: "チャットで承認してください。",
-    waitsOnToday: "「今日」のページで回答してください。",
-    sayToConfirm: (wake, phrase) =>
-      `確認するには、${wake}、${phrase}と言ってください。`,
+    allowOnCard: "カードで許可してください。",
+    sayToConfirm: (phrase) =>
+      `確認するには「${phrase}」と言ってください。`,
+    cardGone: "そのカードはもうありません。",
+    phraseMissed:
+      "確認の言葉が合いませんでした。カードはそのまま残っています。",
+    cardFailed: "うまくいきませんでした。カードはそのまま残っています。",
+    refused: "取りやめました。何も変更していません。",
+    done: "完了しました。",
     answerFailed: "失敗しました。画面を確認してください。",
     answerFailedInChat: "失敗しました。チャットを確認してください。",
     stopped: "停止しました。",
@@ -110,10 +121,7 @@ const SPOKEN_SENTENCES = defineMessages({
     soldOutAlready: (title) => `${title}は、すでに売り切れです。`,
     soldOut: (title) =>
       `${title}を本日売り切れにしました。取り消すには「取り消し」と言ってください。`,
-    nothingToUndo: "取り消せるものがありません。",
-    orderNoUndo: "注文は元に戻せません。注文キューのページを確認してください。",
     bakeUndone: (pieces, name) => `${name}${pieces}個の焼成を取り消しました。`,
-    onSaleAgain: (title) => `${title}の販売を再開しました。`,
   },
 });
 

@@ -198,21 +198,33 @@ export const linesInput = Type.Array(lineInput, { minItems: 2, maxItems: 40 });
 export const LINES_HELP =
   "lines: 2 to 40 lines, each with accountCode and subAccountCode (codes of ledger_read view overview; subAccountCode null for none), side debit or credit, and amount in yen with tax. The debits equal the credits. Give taxCategory, taxAmount, invoiceState and memo null: the books then take the tax category of the account and calculate the tax.";
 
-export function ledgerLines(
-  lines: Static<typeof linesInput>,
-): LedgerLineInput[] {
-  return lines.map((line) => ({
-    accountCode: line.accountCode,
-    side: line.side,
-    amount: line.amount,
-    ...(line.subAccountCode === null
-      ? {}
-      : { subAccountCode: line.subAccountCode }),
-    ...(line.taxCategory === null ? {} : { taxCategory: line.taxCategory }),
-    ...(line.taxAmount === null ? {} : { taxAmount: line.taxAmount }),
-    ...(line.invoiceState === null ? {} : { invoiceState: line.invoiceState }),
-    ...(line.memo === null ? {} : { memo: line.memo }),
-  }));
+type GivenLine = Readonly<
+  Pick<Static<typeof lineInput>, "accountCode" | "side" | "amount"> &
+    Partial<Omit<Static<typeof lineInput>, "accountCode" | "side" | "amount">>
+>;
+
+export function ledgerLines(lines: readonly GivenLine[]): LedgerLineInput[] {
+  return lines.map(
+    ({
+      accountCode,
+      side,
+      amount,
+      subAccountCode = null,
+      taxCategory = null,
+      taxAmount = null,
+      invoiceState = null,
+      memo = null,
+    }) => ({
+      accountCode,
+      side,
+      amount,
+      ...(subAccountCode === null ? {} : { subAccountCode }),
+      ...(taxCategory === null ? {} : { taxCategory }),
+      ...(taxAmount === null ? {} : { taxAmount }),
+      ...(invoiceState === null ? {} : { invoiceState }),
+      ...(memo === null ? {} : { memo }),
+    }),
+  );
 }
 
 export function balanced(

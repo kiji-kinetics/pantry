@@ -32,6 +32,7 @@ import {
   markSteeringInputWithdrawn,
   readSteeringInputByRequest,
   settledSteeringInput,
+  steeringInputId,
   steeringMessageHasNoFiles,
   steeringRequesterMatches,
   turnTriggerEntryId,
@@ -170,10 +171,7 @@ import {
   readSessionTurnFlowBinding as readPersistedSessionTurnFlowBinding,
 } from "../agent-session-information-flow";
 import { sameJson, sha256Hex } from "@kiji-kinetics/std";
-import type {
-  FlowSource,
-  ObservationEvidence,
-} from "@kiji-kinetics/authority/policy/information-flow/index";
+import type { ObservationEvidence } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { ActorImportSqlMigration } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import { type PlacedActorExportSource } from "@kiji-kinetics/actor-runtime/actors/lifecycle/placed-actor";
 import { sessionReachableAttachmentObjectKeys } from "./attachments";
@@ -221,6 +219,8 @@ import type {
   TurnStateInvalidError,
 } from "./types";
 import { SessionTurnRecovery } from "./session-turn-recovery";
+
+type ObservedSource = Pick<ObservationEvidence, "source" | "flowLabelDigest">;
 
 export abstract class SessionActor
   extends PlacedActor<null>
@@ -983,7 +983,7 @@ export abstract class SessionActor
     const steeringInput: readonly EmbeddedHarnessUserInput[] = [
       { kind: "text", text },
     ];
-    const inputId = `steer_${(await sha256Hex(requestId.value)).slice(0, 32)}`;
+    const inputId = await steeringInputId(requestId.value);
     const inputRef: AcceptedInputRef = {
       ...acceptedInput,
       inputId,
@@ -1276,7 +1276,7 @@ export abstract class SessionActor
   async readSessionObservedSources(input: {
     readonly requestingOrganisationId: OrganisationId;
     readonly sessionId: SessionId;
-  }): Promise<readonly FlowSource[] | null> {
+  }): Promise<readonly ObservedSource[] | null> {
     const session = await readCanonicalSessionForPersistence(
       this.shared.persistence,
       this.ctx.storage.sql,
@@ -1600,6 +1600,9 @@ function adapterOrNull(
   return selected.ok ? selected.value : null;
 }
 
-function observedSource(evidence: ObservationEvidence): FlowSource {
-  return evidence.source;
+function observedSource({
+  source,
+  flowLabelDigest,
+}: ObservationEvidence): ObservedSource {
+  return { source, flowLabelDigest };
 }

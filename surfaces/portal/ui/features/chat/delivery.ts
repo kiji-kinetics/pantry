@@ -1,4 +1,7 @@
-import type { ConversationId } from "@kiji-kinetics/control-api";
+import type {
+  ConversationId,
+  VoiceHearers,
+} from "@kiji-kinetics/control-api";
 import { readChatStatus } from "./api";
 import type { ChatWork } from "@kiji-kinetics/control-api/portal/chat";
 import { CHAT_TEXTS } from "@kiji-kinetics/control-api/texts/chat";
@@ -12,6 +15,7 @@ export type ChatStreamState =
       readonly requestId: string;
       readonly afterSequence: number;
       readonly text: string;
+      readonly heardBy: VoiceHearers;
       readonly progress: string | null;
     }
   | {
@@ -122,6 +126,7 @@ export class ChatDelivery {
           requestId,
           afterSequence: record.sequence,
           text: current.text + record.text,
+          heardBy: record.heardBy,
           progress: null,
         });
         return;
@@ -137,6 +142,7 @@ export class ChatDelivery {
             record.kind === "run_state" && record.run === "running"
               ? ""
               : current.text,
+          heardBy: current.heardBy,
           progress:
             record.kind === "progress"
               ? CHAT_TEXTS.in(portalLanguage(), record.label)
@@ -156,6 +162,7 @@ export class ChatDelivery {
       afterSequence:
         previous.kind === "reconnecting" ? previous.afterSequence : -1,
       text: previous.kind === "reconnecting" ? previous.text : "",
+      heardBy: previous.kind === "reconnecting" ? previous.heardBy : "person",
       progress: previous.kind === "reconnecting" ? previous.progress : null,
     });
     try {
@@ -186,6 +193,7 @@ export class ChatDelivery {
               requestId: this.identity.requestId,
               afterSequence: this.#state.afterSequence,
               text: this.#state.text,
+              heardBy: this.#state.heardBy,
               progress: this.#state.progress,
             });
           }

@@ -256,6 +256,7 @@ The link reader (`messages/link-reader.ts`) works as follows:
   search. The Session's check before inference and the read of the chat's own history
   (`authorizeForkHistoryAccess`, `own_private_chat`) take the same rule. The history
   read checks each source (`readsWithoutCaseGrant`, `readSessionObservedSources`).
+  The same observations say who may hear the answer by voice (`chatAnswerHeardBy`, VOX-01).
   A private chat can include its own Case, the chat, its Project, and the shop's
   order queue and production request lists. Each source must still pass the current
   audience check. Other records, Memory, connected resources, other chats and
@@ -266,7 +267,8 @@ The link reader (`messages/link-reader.ts`) works as follows:
   same person wrote in their other chats.
 - The reply of a Portal chat reaches each current reader of the chat, so the turn also
   passes the destination check of the chat (`destinationMayReceive`,
-  `conversationAudienceGate`, decided once for each label in one step). Memory and a
+  `conversationAudienceGate`, decided once for each label in one step). A question on the
+  speaker of a shop also needs each such source to be open to the staff (VOX-01). Memory and a
   search result from another Case or from a file enter the turn only when each reader
   may receive them. A private message of a person thus stays out of a shared chat, and
   the shared answer is not refused at delivery. The entries of the turn's own Case are
