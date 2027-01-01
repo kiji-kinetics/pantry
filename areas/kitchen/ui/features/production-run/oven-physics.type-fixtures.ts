@@ -7,6 +7,13 @@ import type {
 import type { OvenSave } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 
 type PickupRecovery = import("./overhead/run").Frame["recovery"];
+type TrayThermal = NonNullable<import("./overhead/run").Frame["thermal"]>;
+declare const deckOnly: Pick<TrayThermal, "deckC" | "rackC">;
+// @ts-expect-error A heated frame needs both the rim temperatures and free bend.
+export const missingWarp: TrayThermal = { ...deckOnly };
+declare const temperatures: Omit<TrayThermal, "freeBend">;
+// @ts-expect-error The panel angles at both hinges belong to each thermal sample.
+export const oneHinge: TrayThermal = { ...temperatures, freeBend: [0] };
 declare const rawRecovery: unknown;
 declare const measuredCorrection: { shiftMm: [number, number] };
 // @ts-expect-error An open gripper has not measured a correction yet.

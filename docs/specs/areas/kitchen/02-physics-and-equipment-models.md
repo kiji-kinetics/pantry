@@ -393,8 +393,12 @@ The simulated wrist camera supplies noisy horizontal offsets at 50 Hz with a 40 
 The controller needs three to five fresh readings with at most 0.25 mm spread. It reserves 0.15 mm of the 3 mm correction limit for uncertainty.
 A 2 mm depth error tests recovery. A 6 mm error stops the pickup. A blocked camera stops the retry with the jaws open.
 The baked tray expands from 20 °C to a uniform 180 °C or to 120, 160 and 180 °C from front to rear.
-Both models preserve mass and adjust the wrist at both stations. Temperatures stay fixed during the exchange.
-The misaligned cases displace the hot tray in two directions. The optional heat map shows the three sections in the uneven case.
+Both models preserve mass and adjust the wrist at both stations. The misaligned cases displace the hot tray in two directions.
+Cooling starts as the front clears the oven. At 100 Hz, each section exchanges heat with its rim, adjacent deck and room air.
+The rack takes heat from each section in proportion to its measured support impulse. The rack warms as the sheet cools.
+Different rates of contraction in the deck and rim change the two spring rest angles. MuJoCo solves the bend with the gripper and supports in contact.
+The heat map shows the temperatures and compares free thermal bend with actual bend. Only the side diagram magnifies vertical motion.
+The model uses estimated heat transfer rates, fixed in-plane dimensions after heating and reversible bending along one axis.
 The replay shows the torque that the pads apply about the tray’s front-to-back axis and the support force under each half.
 Each side must transfer at least 10% of the tray weight to the destination before the gripper can release.
 The replay shows upward forces at the source, gripper and destination. Each arm can pause at the measured pickup and set-down.

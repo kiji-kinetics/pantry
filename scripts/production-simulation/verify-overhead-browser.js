@@ -124,6 +124,27 @@ async function verifyOverheadBrowser(page) {
   await viewer.getByRole("button", { name: "Play", exact: true }).click();
   await viewer.getByText(/Grip confirmed on retry/).waitFor();
   await page.screenshot({ path: "overhead-recovered.png" });
+  const profile = viewer.locator(".overhead-temperature");
+  await seek.fill("20");
+  const inTransit = await profile.innerText();
+  const loadedShape = await profile
+    .locator("polyline")
+    .first()
+    .getAttribute("points");
+  await page.screenshot({ path: "overhead-carry-temperature.png" });
+  await viewer.getByRole("button", { name: "Rack", exact: true }).click();
+  await seek.fill("39.5");
+  const cooled = await profile.innerText();
+  if (
+    cooled === inTransit ||
+    loadedShape ===
+      (await profile.locator("polyline").first().getAttribute("points"))
+  )
+    throw Error("Heat map did not follow cooling and unloading");
+  await page.screenshot({ path: "overhead-cooled.png" });
+  await seek.fill("20");
+  if ((await profile.innerText()) !== inTransit)
+    throw Error("Seeking changed the tray temperature history");
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
   await chooseOption(page, scenario, { value: "blocked-view" });
   await run.click();
@@ -136,6 +157,8 @@ async function verifyOverheadBrowser(page) {
     throw Error(blocked);
   await page.screenshot({ path: "overhead-occluded.png" });
   return {
+    inTransit,
+    cooled,
     blocked,
     result: "passed",
     pickup,

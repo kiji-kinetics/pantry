@@ -93,7 +93,8 @@ The missing 455 g pie moves the mass centre 29 mm to the left. The empty tin rem
 Its mass and inertia use an estimated 25 g metal disk and wall of uniform thickness. The engine disables the pastry collision shape.
 **Retry pickup** places the baked tray 2 mm too deep. **Tray 6 mm too deep** exceeds the correction limit and stops the exchange.
 **Hot baked tray** starts at 180 °C. **Hot tray · misaligned** adds a 0.8 mm lateral offset and a 1.5 mm depth error.
-**Uneven heat · misaligned tray** uses the same offsets. Select **Heat map** to see the three temperatures on the baked tray.
+**Uneven heat · misaligned tray** uses the same offsets. Select **Heat map** on any heated run to follow the deck, rim and rack.
+Use **Unloader · Set-down** to inspect the first transfer of weight to the rack. Seek forward to see the supported tray cool.
 **Retry pickup · blocked camera** hides the tab after a miss. The jaws stay open and the tray stays on the oven rails.
 The other fault scenarios show a missed latch, a wrist collision, a low rack and a missing rack.
 With **Cooling rack 1 mm too low**, the tray touches the rack while the gripper still carries part of its weight.
@@ -202,14 +203,29 @@ The retry applies only to the initial oven pickup. It cannot override the slip, 
 
 #### Hot tray geometry
 
-The uniform model expands the tray from 20 to 180 °C. The uneven model holds the front at 120 °C, centre at 160 °C and rear at 180 °C.
+The uniform model starts at 180 °C. The uneven model starts at 120 °C at the front, 160 °C in the centre and 180 °C at the rear.
 The [ASM aluminium data hosted by NIST](https://materialsdata.nist.gov/bitstream/handle/11115/179/Properties%20of%20Wrought%20Aluminum.pdf?isAllowed=y&sequence=3) lists 24.5 µm/(m·K) for alloy 6063 over 20–200 °C.
 This alloy is a proxy. At a uniform 180 °C the scale factor of 1.00392 increases the 400 × 300 mm deck to 401.57 × 301.18 mm.
 The model scales the contact surfaces, tab and bend locations before MuJoCo computes inertia.
 The sheet density changes to preserve mass. The pies and tins remain separate bodies.
 The controller accounts for the tab shift at both stations. Each section expands from its joint. The cooler front expands less than the rear.
-The Portal scales only the baked tray. The heat map uses false colours to show the fixed temperatures.
-The model does not simulate cooling, thermal warping or changes in material stiffness with temperature.
+The model keeps these initial in-plane dimensions and the material stiffness throughout the short exchange.
+
+#### Cooling and bending
+
+As the leading edge clears the oven, the controller updates the temperature of each deck section and folded rim every 10 ms.
+The three sections exchange heat. Exposed metal loses heat to 22 °C air. The loss increases with measured tray speed.
+The centre has less exposed area under the tins. The model does not solve heat transfer inside the food.
+The [Hydro 6063 data sheet](https://www.hydro.com/Document/Doc/Hydro%20EN%20AW%206063.PDF?docId=7823#page=2) gives 901 J/(kg·K) and 201 W/(m·K) for T6 at room temperature.
+These values approximate the sheet over the whole temperature range. The [cooling inputs](exchange.mjs) are estimates.
+The air coefficient starts at 12 W/(m²·K), within the [typical free convection range](https://pages.mtu.edu/~fmorriso/cm3120/typical_values_heat_transfer_coefficient.pdf).
+The flow to the rack depends on the upward contact impulse on each section divided by the weight impulse over the same interval.
+At full support the assumed conductance is 2.5 W/K. The rack takes up this heat with a capacity of 1,000 J/K and loses heat to air at 4 W/K.
+
+The model estimates curvature from the difference in thermal strain between deck and rim over a 17 mm height.
+It averages the neighbouring curvatures over 102.5 mm to set each hinge's unloaded angle. MuJoCo solves the actual angles under gravity, grip and rack forces.
+The side view magnifies vertical displacement 150 times. The dashed line shows the shape from heat alone. The solid line shows the solved shape.
+The 3D tray uses the solved angles at true scale. This approximation covers reversible bending along the tray. It excludes twist and permanent deformation.
 
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
 The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
@@ -242,7 +258,7 @@ The floor and rear wall also participate in collision checks. The brackets, lamp
 
 In the Portal, window light and the oven lamp illuminate the moving equipment.
 On supported GPUs the renderer also darkens nearby surfaces where they block ambient light.
-The steam effect follows the door angle and replay time. The model does not simulate heat or airflow.
+The steam effect follows the door angle and replay time. It is independent of the tray heat model.
 
 The door and spring-loaded handle have no motors. The handle adapter stays level through a joint constraint.
 The fresh load is 2.330 kg. The baked load is 2.255 kg. Both include a 40 g tab. The tin spacing is 120 mm.
@@ -263,7 +279,7 @@ To repeat it, run `PYTHONPATH=../kiji-reflex/src scripts/bakery-robots/.venv/bin
 A failed check stops the simulation. It does not attempt automatic recovery.
 
 Servo gains, friction, spring preload, rail mass and drive limits are estimates. The collision checks cover the modeled workcell.
-The surrounding shops, people, heat transfer and latch locking mechanism remain outside this study.
+The surrounding shops, people, oven airflow and latch locking mechanism remain outside this study.
 The native fork-clamp cell and the fixed-arm rim-gripper model use different equipment.
 
 ### Compare bench measurements with the model

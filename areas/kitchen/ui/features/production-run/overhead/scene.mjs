@@ -247,18 +247,22 @@ function move(arm, loads, a, b, u) {
     body.quaternion.slerp(nextPose.quaternion, u);
   }
 }
-function traySection(parent, depth, z, material) {
-  block(parent, material, 0.4, 0.003, depth, 0, 0.0015, z, 0);
+function traySection(parent, depth, z, { deck, rim }) {
+  block(parent, deck, 0.4, 0.003, depth, 0, 0.0015, z, 0);
   for (const side of [-1, 1]) {
-    block(parent, material, 0.004, 0.019, depth, side * 0.198, 0.0115, z, 0);
+    block(parent, rim, 0.004, 0.019, depth, side * 0.198, 0.0115, z, 0);
   }
+}
+
+function trayMaterials() {
+  return { deck: aluminium.clone(), rim: aluminium.clone() };
 }
 
 function tray(parent, baked, emptyRight, profile) {
   const carrier = group(parent, baked ? "Baked" : "Fresh");
   const [front, centre, rear] = profile?.scales ?? [1, 1, 1];
   carrier.scale.setScalar(centre);
-  const materials = [aluminium.clone(), aluminium.clone(), aluminium.clone()];
+  const materials = [trayMaterials(), trayMaterials(), trayMaterials()];
   const pan = group(carrier, "Tray");
   pan.rotation.x = Math.PI / 2;
   traySection(pan, 0.11, 0, materials[1]);
@@ -272,11 +276,11 @@ function tray(parent, baked, emptyRight, profile) {
     const end = group(pivot, "Tray end");
     end.position.copy(pivot.position).negate();
     traySection(end, 0.095, side * 0.1025, material);
-    block(end, material, 0.4, 0.019, 0.004, 0, 0.0115, side * 0.148);
+    block(end, material.rim, 0.4, 0.019, 0.004, 0, 0.0115, side * 0.148);
     const lip = cylinder(end, steel, 0.0019, 0.396, 0, 0.019, side * 0.148);
     lip.rotation.z = Math.PI / 2;
     if (side === 1) {
-      block(end, material, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
+      block(end, material.deck, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
       gripper
         .addGripTab(end)
         .position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
@@ -409,19 +413,30 @@ export class OverheadScene extends SpannerStationScene {
     }
     if (!site) this.setCameraPreset("overview");
   }
+  heatMap = false;
+  heatColor(celsius) {
+    const heat = THREE.MathUtils.clamp((celsius - 105) / 75, 0, 1);
+    return `hsl(${238 + heat * 164}, 82%, 53%)`;
+  }
   setHeatMap(enabled) {
-    for (const [i, material] of this.baked.materials.entries()) {
-      material.color.set(enabled ? this.heatZones[i].color : aluminium.color);
-      material.metalness = enabled ? 0.08 : aluminium.metalness;
-      material.roughness = enabled ? 0.68 : aluminium.roughness;
+    this.heatMap = enabled;
+    for (const section of this.baked.materials) {
+      for (const material of [section.deck, section.rim]) {
+        material.color.copy(aluminium.color);
+        material.metalness = enabled ? 0.08 : aluminium.metalness;
+        material.roughness = enabled ? 0.68 : aluminium.roughness;
+      }
     }
+    this.drawHeat();
     this.host.requestFrame();
   }
-  heatZones = [
-    { color: "#6646b8", celsius: unevenTray.temperatures[0] },
-    { color: "#e3512b", celsius: unevenTray.temperatures[1] },
-    { color: "#ffb72c", celsius: unevenTray.temperatures[2] },
-  ];
+  drawHeat() {
+    if (!this.heatMap || !this.thermal) return;
+    for (const [i, { deck, rim }] of this.baked.materials.entries()) {
+      deck.color.setStyle(this.heatColor(this.thermal.deckC[i]));
+      rim.color.setStyle(this.heatColor(this.thermal.rimC[i]));
+    }
+  }
   release() {
     this.loader?.chain?.dispose();
     this.unloader?.chain?.dispose();
@@ -476,6 +491,8 @@ export class OverheadScene extends SpannerStationScene {
     const cursor = THREE.MathUtils.clamp(frame.time * hz, 0, frames.length - 1);
     const index = Math.floor(cursor);
     const a = frames[index];
+    this.thermal = a.thermal;
+    this.drawHeat();
     this.retried = a.recovery.kind !== "none";
     const b = frames[Math.min(index + 1, frames.length - 1)];
     const u = cursor - index;

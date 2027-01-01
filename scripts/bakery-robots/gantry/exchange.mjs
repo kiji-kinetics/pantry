@@ -16,8 +16,9 @@ export const cell = {
   },
 };
 const { Oven, Prep, Rack } = cell.targets;
+const expansionPerK = 24.5e-6;
 function expansion(celsius) {
-  return 1 + 24.5e-6 * (celsius - 20);
+  return 1 + expansionPerK * (celsius - 20);
 }
 
 function heatedTray(front, centre, rear) {
@@ -31,6 +32,22 @@ function heatedTray(front, centre, rear) {
 
 export const hotTray = heatedTray(180, 180, 180);
 export const unevenTray = heatedTray(120, 160, 180);
+
+export const cooling = {
+  room: 22,
+  specific_heat: 901,
+  deck_area: [0.076, 0.066, 0.076],
+  rim_area: [0.022, 0.008, 0.022],
+  rim_fraction: [0.16, 0.09, 0.18],
+  deck_link: (201 * 0.4 * 0.0023) / 0.1025,
+  rim_link: [5, 2, 5],
+  air_still: 12,
+  air_motion: 9,
+  rack_link: 2.5,
+  rack_capacity: 1000,
+  rack_air: 4,
+  bend_per_k: (expansionPerK * 0.1025) / 0.017,
+};
 function station(name, [x, top, z], width, depth) {
   const parts = [];
   parts.push({
