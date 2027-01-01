@@ -89,6 +89,7 @@ describe("portal commerce entity-plane presentation", () => {
       readPublishedCommerceResources("organisation_export", async () =>
         Response.json({
           ok: true,
+          canManagePurchasing: true,
           metadata: {
             kind: "enumerated",
             organisationId: "organisation_other",
