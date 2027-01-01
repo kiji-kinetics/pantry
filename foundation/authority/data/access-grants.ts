@@ -1,4 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 import type {
   AccessGrant,
   AccessGrantLifecycle,
@@ -146,6 +147,84 @@ export function parseAccessGrantRow(
   };
 }
 
+export function prepareAccessGrantCreation(
+  db: OrganisationQuerySource,
+  grant: Omit<CreateAccessGrantInput, "db">,
+): D1PreparedStatement[] {
+  const { organisationId, grantId, subject, target, provenance, now } = grant;
+  const created = db
+    .prepare(
+      `INSERT INTO access_grant (
+         organisation_id, grant_id, subject_json, target_json, lifecycle,
+         revision, reason, provenance_json, changed_at
+       ) VALUES (?, ?, ?, ?, 'active', 1, NULL, ?, ?)`,
+    )
+    .bind(
+      organisationId,
+      grantId,
+      JSON.stringify(subject),
+      JSON.stringify(target),
+      JSON.stringify(provenance),
+      now,
+    );
+  return target.kind === "file_resource"
+    ? [
+        created,
+        fileGrantParts.use().prepareNewFileGrantSync(db, {
+          organisationId,
+          grantId,
+          integrationAccountId: target.integrationAccountId,
+          now,
+        }),
+      ]
+    : [created];
+}
+
+export function prepareAccessGrantRevocation(
+  db: OrganisationQuerySource,
+  { organisationId, grantId, target, lifecycle }: AccessGrant,
+  change: Readonly<{
+    reason: string;
+    provenance: GrantProvenance;
+    now: number;
+  }>,
+): readonly [D1PreparedStatement, ...D1PreparedStatement[]] {
+  const revoked = db
+    .prepare(
+      `UPDATE access_grant
+          SET lifecycle = 'revoked', revision = revision + 1,
+              reason = ?, provenance_json = ?, changed_at = ?
+        WHERE organisation_id = ? AND grant_id = ? AND revision = ?
+          AND lifecycle = 'active'`,
+    )
+    .bind(
+      change.reason,
+      JSON.stringify(change.provenance),
+      change.now,
+      organisationId,
+      grantId,
+      lifecycle.revision,
+    );
+  if (target.kind !== "file_resource") return [revoked];
+  const integrationAccountId = parseIntegrationAccountId(
+    target.integrationAccountId,
+  );
+  if (!integrationAccountId.ok)
+    throw new Error("The stored account of a file grant is invalid");
+  const files = fileGrantParts.use();
+  return [
+    revoked,
+    ...files.prepareRevokedFileGrantRows(db, { organisationId, grantId }),
+    files.supersedeUnadmittedFileProjectionsStatement({
+      db,
+      organisationId,
+      integrationAccountId: integrationAccountId.value,
+      reason: "grant_revoked",
+      now: change.now,
+    }),
+  ];
+}
+
 export async function createAccessGrant(
   input: CreateAccessGrantInput,
 ): Promise<Result<AccessGrant, AccessGrantDataError>> {
@@ -157,21 +236,6 @@ export async function createAccessGrant(
   }
 
   try {
-    const create = input.db
-      .prepare(
-        `INSERT INTO access_grant (
-         organisation_id, grant_id, subject_json, target_json, lifecycle,
-         revision, reason, provenance_json, changed_at
-       ) VALUES (?, ?, ?, ?, 'active', 1, NULL, ?, ?)`,
-      )
-      .bind(
-        input.organisationId,
-        input.grantId,
-        JSON.stringify(input.subject),
-        JSON.stringify(input.target),
-        JSON.stringify(input.provenance),
-        input.now,
-      );
     if (input.target.kind === "file_resource") {
       const validAccount = await fileGrantAccountIsActive({
         db: input.db,
@@ -187,18 +251,8 @@ export async function createAccessGrant(
           },
         };
       }
-      await input.db.batch([
-        create,
-        fileGrantParts.use().prepareNewFileGrantSync(input.db, {
-          organisationId: input.organisationId,
-          grantId: input.grantId,
-          integrationAccountId: input.target.integrationAccountId,
-          now: input.now,
-        }),
-      ]);
-    } else {
-      await create.run();
     }
+    await input.db.batch(prepareAccessGrantCreation(input.db, input));
   } catch (error) {
     return storeFailure(error);
   }
@@ -292,55 +346,13 @@ export async function revokeAccessGrant(
   }
 
   try {
-    const revoke = input.db
-      .prepare(
-        `UPDATE access_grant
-          SET lifecycle = 'revoked',
-              revision = revision + 1,
-              reason = ?,
-              changed_at = ?
-        WHERE organisation_id = ?
-          AND grant_id = ?
-          AND revision = ?
-          AND lifecycle = 'active'`,
-      )
-      .bind(
-        input.reason.trim(),
-        input.now,
-        input.organisationId,
-        input.grantId,
-        input.expectedRevision,
-      );
-    if (existing.value.target.kind === "file_resource") {
-      const integrationAccountId = parseIntegrationAccountId(
-        existing.value.target.integrationAccountId,
-      );
-      if (!integrationAccountId.ok) {
-        return {
-          ok: false,
-          error: {
-            code: "access_grant_store_failed",
-            detail: "file integration account is invalid",
-          },
-        };
-      }
-      await input.db.batch([
-        ...fileGrantParts.use().prepareRevokedFileGrantRows(input.db, {
-          organisationId: input.organisationId,
-          grantId: input.grantId,
-        }),
-        fileGrantParts.use().supersedeUnadmittedFileProjectionsStatement({
-          db: input.db,
-          organisationId: input.organisationId,
-          integrationAccountId: integrationAccountId.value,
-          reason: "grant_revoked",
-          now: input.now,
-        }),
-        revoke,
-      ]);
-    } else {
-      await revoke.run();
-    }
+    await input.db.batch([
+      ...prepareAccessGrantRevocation(input.db, existing.value, {
+        reason: input.reason.trim(),
+        provenance: existing.value.provenance,
+        now: input.now,
+      }),
+    ]);
   } catch (error) {
     return storeFailure(error);
   }

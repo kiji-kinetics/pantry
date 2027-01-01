@@ -14,6 +14,7 @@ import PermissionRequestsDrawer from "@kiji-kinetics/area-organisation/ui/featur
 import { UNAVAILABLE_ACCESS } from "@kiji-kinetics/area-organisation-contract/ui/features/access/unavailable-access";
 import { createAccessRouteTransport } from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
 import { controlMutation, controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 registerPortalBoardChat();
 const root = document.getElementById("root");
@@ -27,8 +28,11 @@ const userId = search.get("preferenceUser");
 const descriptor = workspacePageDescriptor("menus");
 const access =
   search.get("access") === "live"
-    ? createAccessRouteTransport(controlRead, controlMutation, () =>
-        Promise.resolve(null),
+    ? createAccessRouteTransport(
+        controlRead,
+        controlMutation,
+        requestOperation,
+        () => Promise.resolve(null),
       )
     : UNAVAILABLE_ACCESS;
 

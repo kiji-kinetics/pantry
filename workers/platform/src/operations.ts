@@ -1,4 +1,13 @@
 import {
+  accessChange,
+  accessDefaultsApply,
+} from "@kiji-kinetics/area-organisation/server/operations/access";
+import { aiBudgetSet } from "@kiji-kinetics/area-organisation/server/operations/ai-budget";
+import {
+  invitationRevoke,
+  memberInvite,
+} from "@kiji-kinetics/area-organisation/server/operations/invitations";
+import {
   memberRemove,
   memberRoleSet,
 } from "@kiji-kinetics/area-organisation/server/operations/members";
@@ -261,8 +270,13 @@ import {
 } from "@kiji-kinetics/surface-outside-apps/server/operations/outside-apps";
 
 export const AGENT_OPERATIONS = [
+  memberInvite,
+  invitationRevoke,
   memberRoleSet,
   memberRemove,
+  accessChange,
+  accessDefaultsApply,
+  aiBudgetSet,
   discountCreate,
   discountTurnOff,
   productPriceChange,

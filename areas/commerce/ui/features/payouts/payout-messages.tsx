@@ -84,8 +84,6 @@ export const PAYOUT_MESSAGES = defineMessages({
         allow: "Allow",
         notNow: "Not now",
         footnote: "You can take this away on the Access page.",
-        roleMissing:
-          "Your role is not available in Access settings. Refresh and try again.",
       },
     },
     bank: {
@@ -244,8 +242,6 @@ export const PAYOUT_MESSAGES = defineMessages({
         allow: "許可",
         notNow: "後で",
         footnote: "この許可は「アクセス」ページで取り消せます。",
-        roleMissing:
-          "あなたの役割がアクセスの設定にありません。更新して、もう一度お試しください。",
       },
     },
     bank: {

@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, vi, type TestContext } from "vitest";
 import { assertNever } from "@kiji-kinetics/std";
@@ -9,21 +9,20 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
-import {
-  issueControlSession,
-  type IssuedControlSession,
-} from "@kiji-kinetics/tenancy/data/control-plane";
 import { createActiveConnectedIntegration } from "@kiji-kinetics/connections/data/integration-account";
 import {
   newControlMutationIdentity,
   readControlMutationReplay,
+  type ControlMutation,
   type ControlMutationIdentity,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
-  applyVersionedAccessDefaults,
-  changeVersionedCapabilityPolicy,
-} from "@kiji-kinetics/authority/access-control/capability-mutations";
+  planAccessChanges,
+  planAccessDefaults,
+  settleAccessChanges,
+  settleAccessDefaults,
+} from "@kiji-kinetics/authority/access-control/access-changes";
 import {
   parseSetupSelection,
   selectSetupTemplates,
@@ -65,7 +64,6 @@ type GrantWriterRequest = {
   userId: UserId;
   revision: number;
   configurationVersion: number;
-  capabilityRevision: number;
   whatsappAccountId: IntegrationAccountId;
   merchantId: string;
   identity: ControlMutationIdentity;
@@ -88,12 +86,6 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
     )
     .bind(ORGANISATION_ID)
     .run();
-  const session = await issueControlSession({
-    db: env.DB,
-    userId,
-    now: Date.now(),
-    ttlMs: 1_800_000,
-  });
   await requireActiveOrganisationActor({
     env,
     organisationId: ORGANISATION_ID,
@@ -143,10 +135,9 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
         interceptPlacementSession.bind(null, race, withSession),
       );
     try {
-      expect(await invokeWriter(request)).toMatchObject({
-        ok: false,
-        error: { code: "organisation_placement_conflict" },
-      });
+      expect(await invokeWriter(request)).toMatchObject(
+        placementConflict(request),
+      );
       expect(race.phase.kind).toBe("frozen");
       expect(await grantRows(ORGANISATION_ID)).toEqual(before);
     } finally {
@@ -159,10 +150,9 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
       throw new Error("Writer never reached its commit race");
     const relocationId = race.phase.relocationId;
     await completeRetainedPlacement(relocationId);
-    expect(await invokeWriter(request)).toMatchObject({
-      ok: false,
-      error: { code: "organisation_placement_conflict" },
-    });
+    expect(await invokeWriter(request)).toMatchObject(
+      placementConflict(request),
+    );
     expect(await grantRows(ORGANISATION_ID)).toEqual(before);
     const fresh = await requireOrganisationExecutionScope(env, ORGANISATION_ID);
     if (operation === "capability" || operation === "export") {
@@ -183,29 +173,14 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
           .run();
       }
     }
-    if (operation === "capability" || operation === "defaults") {
-      const response = await writerHttp(session, request);
-      expect(response.status, await response.clone().text()).toBe(200);
-      const accepted: unknown = await response.json();
-      const replay = await writerHttp(session, request);
-      expect(replay.status).toBe(200);
-      expect(await replay.json()).toEqual(accepted);
-    } else {
-      expect(await invokeWriter({ ...request, scope: fresh })).toMatchObject({
-        ok: true,
+    expect(await invokeWriter({ ...request, scope: fresh })).toMatchObject({
+      ok: true,
+    });
+    if (operation !== "whatsapp")
+      expect(await receiptOf(request)).toMatchObject({
+        kind: "replay",
+        receipt: { responseStatus: 200 },
       });
-      if (operation !== "whatsapp") {
-        const replay = await readControlMutationReplay({
-          db: fixtureDatabase(),
-          scope: mutationScope(request),
-          boundary: versionedBoundary(request),
-        });
-        expect(replay).toMatchObject({
-          kind: "replay",
-          receipt: { responseStatus: 200 },
-        });
-      }
-    }
     if (operation === "defaults") {
       expect(
         await fixtureDatabase()
@@ -215,16 +190,9 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
           .bind(ORGANISATION_ID)
           .first("lifecycle"),
       ).toBe("revoked");
-      const complete = await writerRequest(
-        "defaults",
-        userId,
-        whatsappAccountId,
-        merchantId,
-      );
-      const result = await invokeWriter(complete);
-      expect(result).toMatchObject({
-        ok: true,
-        value: { changed: false, projectionRevision: complete.revision },
+      expect(await planAccessDefaults(fresh)).toMatchObject({
+        modes: [],
+        grants: [],
       });
     }
     if (operation === "export") {
@@ -236,12 +204,7 @@ async function grantWritersJourney({ task }: TestContext): Promise<void> {
         merchantId,
       );
       expect(await invokeWriter(repeated)).toMatchObject({ ok: true });
-      const replay = await readControlMutationReplay({
-        db: fixtureDatabase(),
-        scope: mutationScope(repeated),
-        boundary: versionedBoundary(repeated),
-      });
-      expect(replay).toMatchObject({ kind: "replay" });
+      expect(await receiptOf(repeated)).toMatchObject({ kind: "replay" });
       const after = await grantRows(ORGANISATION_ID);
       const { receipts: previousReceipts, ...previousRows } = accepted;
       const { receipts: currentReceipts, ...currentRows } = after;
@@ -352,21 +315,13 @@ async function writerRequest(
     )
     .bind(ORGANISATION_ID)
     .first<{ version: number; revision: number }>();
-  const policy = await fixtureDatabase()
-    .prepare(
-      "SELECT revision FROM organisation_capability_policy WHERE organisation_id = ? AND capability_id = ?",
-    )
-    .bind(ORGANISATION_ID, CAPABILITY_KEYS.fileRead)
-    .first<number>("revision");
-  if (row === null || policy === null)
-    throw new Error("Missing mutation state");
+  if (row === null) throw new Error("Missing mutation state");
   return {
     operation,
     scope: await requireOrganisationExecutionScope(env, ORGANISATION_ID),
     userId,
     revision: row.revision,
     configurationVersion: row.version,
-    capabilityRevision: policy,
     whatsappAccountId,
     merchantId,
     identity: newControlMutationIdentity({
@@ -377,28 +332,36 @@ async function writerRequest(
   };
 }
 
-function invokeWriter(request: GrantWriterRequest) {
+async function invokeWriter(request: GrantWriterRequest) {
+  const { scope } = request;
   switch (request.operation) {
-    case "capability":
-      return changeVersionedCapabilityPolicy({
-        scope: request.scope,
-        actorUserId: request.userId,
-        identity: request.identity,
-        boundary: unversionedBoundary(request),
-        expectedProjectionRevision: request.revision,
-        expectedCapabilityRevision: request.capabilityRevision,
-        capabilityId: CAPABILITY_KEYS.fileRead,
-        capabilityVersion: 1,
-        mode: "disabled",
+    case "capability": {
+      const plan = await planAccessChanges({
+        scope,
+        changes: [
+          {
+            kind: "mode",
+            capabilityId: CAPABILITY_KEYS.fileRead,
+            mode: "disabled",
+          },
+        ],
       });
-    case "defaults":
-      return applyVersionedAccessDefaults({
-        scope: request.scope,
-        actorUserId: request.userId,
-        identity: request.identity,
-        boundary: unversionedBoundary(request),
-        expectedProjectionRevision: request.revision,
+      if (!plan.ok) throw new Error(plan.error);
+      return settleAccessChanges({
+        scope,
+        plan: plan.value,
+        mutation: accessMutation(request),
       });
+    }
+    case "defaults": {
+      const plan = await planAccessDefaults(scope);
+      if (plan === null) throw new Error("Missing access state");
+      return settleAccessDefaults({
+        scope,
+        plan,
+        mutation: accessMutation(request),
+      });
+    }
     case "setup":
       return selectSetupTemplates({
         scope: request.scope,
@@ -445,12 +408,37 @@ function invokeWriter(request: GrantWriterRequest) {
   }
 }
 
-function unversionedBoundary(request: GrantWriterRequest) {
+function placementConflict({ operation }: GrantWriterRequest) {
   return {
-    kind: "unversioned" as const,
-    idempotencyKey: `p55-${request.operation}-${request.revision}`,
-    requestHash: "p55-grant-writer-request",
+    ok: false,
+    error:
+      operation === "capability" || operation === "defaults"
+        ? "access_conflict"
+        : { code: "organisation_placement_conflict" },
   };
+}
+function accessMutation(
+  request: GrantWriterRequest,
+): ControlMutation<"unversioned"> {
+  return {
+    scope: mutationScope(request),
+    boundary: {
+      kind: "unversioned",
+      idempotencyKey: `p55-${request.operation}-${request.revision}`,
+      requestHash: "p55-grant-writer-request",
+    },
+    identity: request.identity,
+  };
+}
+function receiptOf(request: GrantWriterRequest) {
+  return readControlMutationReplay({
+    db: fixtureDatabase(),
+    scope: mutationScope(request),
+    boundary:
+      request.operation === "capability" || request.operation === "defaults"
+        ? accessMutation(request).boundary
+        : versionedBoundary(request),
+  });
 }
 function versionedBoundary(request: GrantWriterRequest) {
   return {
@@ -460,17 +448,20 @@ function versionedBoundary(request: GrantWriterRequest) {
     expectedConfigurationVersion: request.configurationVersion,
   };
 }
-function mutationScope(request: GrantWriterRequest) {
-  const route =
-    request.operation === "setup" ? "setup" : "commerce/export-preset";
+const MUTATION_OPERATIONS: Readonly<Record<Operation, string>> = {
+  capability: "access.change",
+  defaults: "access_defaults.apply",
+  setup: "setup.save",
+  export: "commerce_export_preset.publish",
+  whatsapp: "whatsapp.assign",
+};
+function mutationScope({ operation, userId }: GrantWriterRequest) {
+  const route = operation === "setup" ? "setup" : "commerce/export-preset";
   return {
-    userId: request.userId,
+    userId,
     organisationScope: ORGANISATION_ID,
     route: `/v1/control/organisations/${ORGANISATION_ID}/${route}`,
-    operation:
-      request.operation === "setup"
-        ? "setup.save"
-        : "commerce_export_preset.publish",
+    operation: MUTATION_OPERATIONS[operation],
   };
 }
 function setupSelection() {
@@ -481,38 +472,6 @@ function setupSelection() {
       cuePresetId: "observe_commerce",
       cueTarget: { workspaceId: WORKSPACE_ID, channelId: CHANNEL_ID },
     }),
-  );
-}
-function writerHttp(
-  session: IssuedControlSession,
-  request: GrantWriterRequest,
-) {
-  const body =
-    request.operation === "capability"
-      ? {
-          expectedRevision: request.revision,
-          capabilityRevision: request.capabilityRevision,
-          capabilityVersion: 1,
-          mode: "disabled",
-        }
-      : { expectedRevision: request.revision };
-  const route =
-    request.operation === "capability"
-      ? `capabilities/${CAPABILITY_KEYS.fileRead}`
-      : "defaults/apply";
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/access-control/${route}`,
-    {
-      method: "POST",
-      headers: {
-        cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
-        origin: "https://localhost",
-        "content-type": "application/json",
-        "x-pantry-csrf": session.csrfToken,
-        "idempotency-key": `p55-${request.operation}-${request.revision}`,
-      },
-      body: JSON.stringify(body),
-    },
   );
 }
 async function freezeActiveCheck(

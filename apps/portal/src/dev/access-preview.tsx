@@ -22,11 +22,14 @@ import type {
   AccessControlView,
   AccessControlCapabilityView,
   AccessExplainResult,
-  AccessMutationCommand,
   AccessResult,
   AccessRouteTransport,
   AccessSubview,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import type {
+  AccessChangeRequest,
+  AccessPlace,
+} from "@kiji-kinetics/control-api/portal/access-changes";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -235,16 +238,6 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "platform",
     NONE,
     "enabled_disabled",
-  ),
-  seed(
-    "commerce.order.cancel",
-    "Cancel an order",
-    "Cancel an approved order in Kiji Checkout.",
-    "commerce",
-    "external_effect",
-    "provider_resource",
-    COMMERCE,
-    "approval_required_disabled",
   ),
 ];
 
@@ -699,52 +692,44 @@ type PreviewAccessState = {
   revision: number;
 };
 
-function applyPreviewMutation(
+function applyPreviewChange(
   state: PreviewAccessState,
-  command: AccessMutationCommand,
+  change: AccessChangeRequest,
 ): void {
-  switch (command.kind) {
-    case "create_grant":
-      state.grants.push(previewGrant(state, command));
-      break;
-    case "revoke_grant":
-      state.grants = state.grants.map((entry) =>
-        entry.grantId === command.grantId
-          ? {
-              ...entry,
-              revision: entry.revision + 1,
-              lifecycle: {
-                kind: "revoked",
-                revision: entry.lifecycle.revision + 1,
-                revokedAt: NOW,
-                reason: command.reason,
-              },
-              actions: { kind: "read_only" },
-            }
-          : entry,
-      );
-      break;
-    case "change_capability_mode":
-    case "apply_defaults":
-      return;
-  }
-  state.revision += 1;
+  if (change.kind === "grant") state.grants.push(previewGrant(state, change));
+  if (change.kind === "revoke")
+    state.grants = state.grants.map((entry) =>
+      entry.grantId === change.grantId
+        ? {
+            ...entry,
+            revision: entry.revision + 1,
+            lifecycle: {
+              kind: "revoked",
+              revision: entry.lifecycle.revision + 1,
+              revokedAt: NOW,
+              reason: "Revoked after operator review.",
+            },
+            actions: { kind: "read_only" },
+          }
+        : entry,
+    );
 }
 
 function previewGrant(
   state: PreviewAccessState,
-  command: Variant<AccessMutationCommand, "create_grant">,
+  { capabilityId, holder, target }: Variant<AccessChangeRequest, "grant">,
 ): AccessControlGrantView {
-  const definition = definitionById(command.target.capabilityRef.capabilityId);
+  const definition = definitionById(capabilityId);
   const subject = Object.values(SUBJECTS).find(
-    (entry) => entry.subjectRefId === command.subjectRef.subjectRefId,
+    (entry) =>
+      "subjectRefId" in holder && entry.subjectRefId === holder.subjectRefId,
   );
   if (subject === undefined) throw new Error("missing preview subject");
   return grant(
     `grant_preview_${state.grants.length + 1}`,
     subject,
     definition,
-    previewResource(definition, command.target),
+    previewResource(definition, target),
     OPERATOR_GRANT,
     ACTIVE,
     "populated",
@@ -753,11 +738,10 @@ function previewGrant(
 
 function previewResource(
   definition: CapabilityDefinition,
-  target: Variant<AccessMutationCommand, "create_grant">["target"],
+  target: AccessPlace | undefined,
 ): AccessControlGrantView["resource"] {
+  if (target === undefined) return PLATFORM_RESOURCE(definition);
   switch (target.kind) {
-    case "platform":
-      return PLATFORM_RESOURCE(definition);
     case "provider_resource": {
       const option = resourceOptions(target.integrationRef).find(
         (entry) => entry.refId === target.resourceRef,
@@ -1069,7 +1053,7 @@ function buildTransport(scenario: Scenario): AccessRouteTransport {
       if (
         new URLSearchParams(window.location.search).get("grantFailure") ===
           "stale" &&
-        command.kind === "create_grant"
+        command.kind === "change"
       ) {
         return {
           ok: false,
@@ -1078,21 +1062,16 @@ function buildTransport(scenario: Scenario): AccessRouteTransport {
             controlKind: "configuration_conflict",
             message:
               "The connector account changed. Reload the account and choose its current operation.",
+            words: null,
           },
         };
       }
       await new Promise((resolve) => setTimeout(resolve, 350));
-      if (command.expectedRevision !== access.revision) {
-        return {
-          ok: false,
-          error: {
-            kind: "control",
-            controlKind: "configuration_conflict",
-            message: "Access changed. Refresh the controls and try again.",
-          },
-        };
+      if (command.kind === "change") {
+        for (const change of command.changes)
+          applyPreviewChange(access, change);
+        access.revision += 1;
       }
-      applyPreviewMutation(access, command);
       return accessSuccess(undefined);
     },
     explain: async () => {

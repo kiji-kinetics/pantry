@@ -230,7 +230,7 @@ export async function allowWithPasskey(
   );
 }
 
-async function operateSignedIn(
+export async function operateSignedIn(
   organisationId: string,
   person: Person,
   operation: string,

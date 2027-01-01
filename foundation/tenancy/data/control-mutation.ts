@@ -55,6 +55,15 @@ export type ControlMutationReceiptScope = {
   readonly operation: string;
 };
 
+export type ControlMutation<
+  Kind extends ControlMutationBoundary["kind"] =
+    ControlMutationBoundary["kind"],
+> = Readonly<{
+  boundary: Variant<ControlMutationBoundary, Kind>;
+  scope: ControlMutationReceiptScope;
+  identity: ControlMutationIdentity;
+}>;
+
 export type StoredControlMutationReceipt = {
   readonly responseStatus: number;
   readonly responseBody: unknown;

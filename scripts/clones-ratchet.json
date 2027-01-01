@@ -1,5 +1,5 @@
 {
-  "total": {"copies":459,"lines":7353},
+  "total": {"copies":453,"lines":7217},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -154,9 +154,7 @@
     "foundation/agent/messages/link-egress.ts = foundation/agent/messages/link-reader.ts": {"copies":1,"lines":23},
     "foundation/agent/models/codex-connection.ts = foundation/agent/models/codex-connection.ts": {"copies":1,"lines":12},
     "foundation/agent/typesafe/connection.ts = foundation/agent/typesafe/connection.ts": {"copies":1,"lines":16},
-    "foundation/authority/access-control/capability-mutations.ts = foundation/authority/access-control/grant-mutations.ts": {"copies":1,"lines":32},
     "foundation/authority/access-control/decision-explanation.ts = foundation/authority/access-control/decision-explanation.ts": {"copies":1,"lines":14},
-    "foundation/authority/access-control/grant-mutations.ts = foundation/authority/access-control/grant-mutations.ts": {"copies":2,"lines":49},
     "foundation/authority/actors/action-ledger.ts = foundation/authority/actors/action-ledger.ts": {"copies":1,"lines":13},
     "foundation/authority/authorization/access-grants/turn-authority.ts = foundation/authority/authorization/access-grants/turn-authority.ts": {"copies":2,"lines":35},
     "foundation/authority/credential-vault/backup.ts = foundation/authority/credential-vault/root-rotation.ts": {"copies":1,"lines":18},
@@ -167,8 +165,6 @@
     "foundation/authority/policy/information-flow/source-labels.ts = foundation/authority/policy/information-flow/source-labels.ts": {"copies":1,"lines":15},
     "foundation/connections/data/integration-account.ts = foundation/connections/data/integration-account.ts": {"copies":1,"lines":12},
     "foundation/connections/data/provider-attempt.ts = foundation/connections/data/provider-attempt.ts": {"copies":5,"lines":87},
-    "foundation/control/worker/routes/access-control-mutations.ts = foundation/control/worker/routes/access-control-mutations.ts": {"copies":2,"lines":27},
-    "foundation/control/worker/routes/access-control-mutations.ts = packages/control-api/src/portal/access-models.ts": {"copies":1,"lines":28},
     "foundation/conversation/actors/case-walking-path.ts = foundation/conversation/actors/case-walking-path.ts": {"copies":1,"lines":20},
     "foundation/conversation/actors/case/proposals.ts = foundation/conversation/actors/case/proposals.ts": {"copies":3,"lines":60},
     "foundation/conversation/actors/case/record-parsers.ts = foundation/conversation/actors/connector/ingress-parsers.ts": {"copies":1,"lines":15},

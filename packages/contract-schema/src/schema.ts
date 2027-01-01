@@ -46,6 +46,10 @@ export function literalUnion<const Values extends readonly string[]>(
   );
 }
 
+export function oneOf<const Values extends readonly string[]>(values: Values) {
+  return Type.Unsafe<Values[number]>({ type: "string", enum: values });
+}
+
 export function StrictObject<Properties extends TProperties>(
   properties: Properties,
   options: Omit<TObjectOptions, "additionalProperties"> & {

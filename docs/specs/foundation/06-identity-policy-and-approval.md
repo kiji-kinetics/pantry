@@ -53,13 +53,16 @@ records each answer.
   `activating`, `archived`, `purging` or `purged` Organisation answers
   `organisation_lifecycle_conflict`.
 - **Invitations.** An admin or an owner invites an email with the role `admin`,
-  `operator` or `viewer`. Pantry answers one time with a random 32-byte token and keeps
-  only its SHA-256 hash. The Portal shows a link, and the person who invites copies
-  it. Pantry sends no email. While the email has an open invitation, a new invite
-  answers that invitation without its link and changes nothing. The first link stays
-  valid, and the members section says that a link exists and that a revoke makes a new
-  one. An invitation of the email that expired closes with the next invite. An
-  invitation ends after 7 days. A revoke keeps the person who revoked
+  `operator` or `viewer` (`member.invite`, level 4). The operation gives no link. The
+  link is a step of its own that only a person can do on the page
+  (`…/invitations/:id/link`): Pantry makes a random 32-byte token, answers it one time
+  and keeps only its SHA-256 hash. The page takes this step after **Invite**, and again
+  with **New link** at an open invitation. Each new link ends the link before it. The
+  person who invites copies the link. Pantry sends no email. While the email has an
+  open invitation, a new invite with the same role answers that invitation and changes
+  nothing. Another role is refused until a person revokes the open one. An invitation of
+  the email that expired closes with the next invite. An invitation ends after 7 days.
+  A revoke (`invitation.revoke`, level 3) keeps the person who revoked
   (`revoked_by_user_id`).
 - **Accept.** The person signs in and sends the token. The verified Google email must
   equal the invitation email. A wrong token answers as a missing invitation. One batch
@@ -105,16 +108,20 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 
 ### Capabilities, policy and grants
 
-- **Catalogue.** `CAPABILITY_CATALOGUE` has 82 capabilities, each at version 1. A
+- **Catalogue.** `CAPABILITY_CATALOGUE` has 103 capabilities, each at version 1. A
   capability has a label, a description, a category, a risk (`read`, `propose` or
   `external_effect`), a target kind, a provider dependency and its policy modes.
 - **Policy mode.** Each Organisation has one `organisation_capability_policy` row for
   each capability: `enabled`, `approval_required` or `disabled`. The catalogue gives the
-  modes that a capability accepts (`capability_policy_mode_unsupported`). 62
+  modes that a capability accepts (`access_mode_unsupported`). 40
   capabilities accept `enabled` or `disabled`, 7 accept `approval_required` or
-  `disabled`, and 12 accept each mode. The capability of an operation accepts each mode:
+  `disabled`, and 56 accept each mode. The capability of an operation accepts each mode:
   `approval_required` raises its operations to level 3 (FND-12).
-- **Access defaults.** `…/defaults/apply` adds the missing rows of the baseline
+- **A change of the access.** `access.change` (level 4) takes one list of policy modes,
+  new grants and revokes, so that one save needs one sign-in. The card names each
+  capability and holder, and says what the holder can do after the change. The list goes
+  in as one batch or not at all. A list that changes nothing writes nothing.
+- **Access defaults.** `access_defaults.apply` (level 4) adds the missing rows of the baseline
   `read_and_propose` version 1: one policy row for each capability (9 `enabled`, the
   others `disabled`) and thirteen grants. The owner role and the admin role hold
   `context.case.read`, `integration.discovery.read` and `message.link.read`. The owner,
@@ -143,7 +150,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   ledger proposal.
 - **AI budget.** `workspace_ai_budget` limits one run: 500,000 tokens, 180 s of active
   time and 20 tool calls. An admin can raise it to 1,000,000 tokens, 600 s and 200
-  calls. A change publishes a new policy snapshot.
+  calls (`ai_budget.set`, level 3). A change publishes a new policy snapshot.
 - **Prompt in place.** A Portal action outside the grants of a person answers 403
   `…_permission_required`, with the capability and the `person` grant that it needs.
 
@@ -359,44 +366,44 @@ remove a passkey.
 - **Receipts and audit.** A mutation with a receipt carries an `Idempotency-Key`
   header, and a member change also `x-pantry-configuration-version`.
   `control_mutation_receipt` keeps the answer for a replay. A role change and a removal
-  write an `onboarding_audit_event`. An invitation issue, revoke and accept take only
+  write an `onboarding_audit_event`. An invitation issue, link, revoke and accept take only
   the `Idempotency-Key`, and each writes its receipt and one `onboarding_audit_event`
-  (`target_kind` `invitation`) in the batch of its change. The receipt of an issue
-  keeps the invitation without its token, so a replay answers without the link. A
+  (`target_kind` `invitation`) in the batch of its change. The receipt of a
+  new link keeps no token, so a replay answers without the link. A
   replay of an accept answers the person's membership as it is now.
 
 The control routes are under `/v1/control`. `…` is `/v1/control/organisations/:id`.
 
-| Route                                                                                           | Role                                  | Purpose                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------- |
-| `GET /auth/google/start`, `GET /auth/google/callback`                                           | None. Operator for `purpose=approval` | Sign-in and a new sign-in                           |
-| `GET`, `POST /passkeys`, `DELETE /passkeys/:id`                                                 | A session                             | The passkeys of the person                          |
-| `POST …/strong-sign-in`                                                                         | Operator, and who decides             | Ask for the passkey of one step                     |
-| `GET /session`, `POST /session/rotate`, `POST /logout`                                          | A session                             | Read, rotate and end the session                    |
-| `GET`, `POST /organisations`                                                                    | A session                             | The memberships of the person; make an Organisation |
-| `GET …/members`                                                                                 | Viewer                                | The members                                         |
-| `GET`, `POST …/invitations`                                                                     | Viewer, admin                         | List the open invitations, invite                   |
-| `POST …/invitations/:id/revoke`                                                                 | Admin                                 | Close an invitation                                 |
-| `POST …/invitations/:id/accept`                                                                 | A session, no role                    | Accept with the token                               |
-| `GET …/access-control`, `GET …/access-control/options`, `POST …/access-control/explain`         | Viewer                                | The Access page and the reason of a decision        |
-| `POST …/access-control/grants`, `…/grants/:id/revoke`, `…/capabilities/:id`, `…/defaults/apply` | Admin                                 | Change grants and policy modes                      |
-| `GET`, `POST …/access-control/ai-budget`                                                        | Viewer, admin                         | Read or change the AI budget                        |
-| `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id`      | Viewer                                | Permission requests and held outputs                |
-| `POST …/access-control/permission-requests/:id/decision`                                        | Admin                                 | Allow or deny a permission request                  |
-| `GET …/decisions`                                                                               | Viewer                                | The one read of the decisions                       |
-| `POST …/operation-decisions/:id/allow`, `/refuse`                                               | Operator, and who decides (FND-12)    | Answer an operation that waits                      |
-| `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                             | Admin                                 | Decide and run a commerce action                    |
-| `GET`, `POST /v1/admin/person-roles`                                                            | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
+| Route                                                                                      | Role                                  | Purpose                                             |
+| ------------------------------------------------------------------------------------------ | ------------------------------------- | --------------------------------------------------- |
+| `GET /auth/google/start`, `GET /auth/google/callback`                                      | None. Operator for `purpose=approval` | Sign-in and a new sign-in                           |
+| `GET`, `POST /passkeys`, `DELETE /passkeys/:id`                                            | A session                             | The passkeys of the person                          |
+| `POST …/strong-sign-in`                                                                    | Operator, and who decides             | Ask for the passkey of one step                     |
+| `GET /session`, `POST /session/rotate`, `POST /logout`                                     | A session                             | Read, rotate and end the session                    |
+| `GET`, `POST /organisations`                                                               | A session                             | The memberships of the person; make an Organisation |
+| `GET …/members`                                                                            | Viewer                                | The members                                         |
+| `GET …/invitations`                                                                        | Viewer                                | List the open invitations                           |
+| `POST …/invitations/:id/link`                                                              | Admin                                 | Make a new link of an open invitation               |
+| `POST …/invitations/:id/accept`                                                            | A session, no role                    | Accept with the token                               |
+| `GET …/access-control`, `GET …/access-control/options`, `POST …/access-control/explain`    | Viewer                                | The Access page and the reason of a decision        |
+| `POST …/access-control/grants`, `…/capabilities/:id`                                       | Admin                                 | One grant or one mode, for the mailbox setup        |
+| `GET …/access-control/ai-budget`                                                           | Viewer                                | Read the AI budget                                  |
+| `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id` | Viewer                                | Permission requests and held outputs                |
+| `POST …/access-control/permission-requests/:id/decision`                                   | Admin                                 | Allow or deny a permission request                  |
+| `GET …/decisions`                                                                          | Viewer                                | The one read of the decisions                       |
+| `POST …/operation-decisions/:id/allow`, `/refuse`                                          | Operator, and who decides (FND-12)    | Answer an operation that waits                      |
+| `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                        | Admin                                 | Decide and run a commerce action                    |
+| `GET`, `POST /v1/admin/person-roles`                                                       | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
 
 The main files, under `workers/platform/src/`:
 
-| Topic                        | Files                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, sessions            | `control/oidc.ts`, `control/routes/sessions.ts`, `control/authorization.ts`, `data/control-plane.ts`                                                                                                                                                                                                                                                                                     |
-| Accounts                     | `organisation-access/access.ts`, `organisation-access/creation.ts`, `organisation-access/invitations.ts`, `control/routes/onboarding.ts`                                                                                                                                                                                                                                                 |
-| Capabilities, grants, policy | `authorization/capability-catalogue.ts`, `authorization/requestable-capabilities.ts`, `authorization/access-grants/compiler.ts`, `authorization/access-grants/turn-authority.ts`, `request-authority/index.ts`, `policy-snapshot.ts`, `actors/organisation/organisation-policy.ts`, `data/capability-policy.ts`, `access-control/capability-mutations.ts`, `data/workspace-ai-budget.ts` |
-| Ledger, approval             | `actors/action-ledger.ts`, `approval-authentication.ts`, `control/routes/commerce/actions.ts`, `slack/commerce-approval.ts`                                                                                                                                                                                                                                                              |
-| Decisions                    | `control/pending-decisions.ts`, `control/decide-pending-decision.ts`, `control/pending-decision-parts.ts`, `control/routes/pending-decisions.ts`, `control/routes/agent-permission-requests.ts`, `control/routes/held-output-requests.ts`, `slack/decision-card.ts`, `slack/permission-request-deny.ts`                                                                                  |
+| Topic                        | Files                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, sessions            | `control/oidc.ts`, `control/routes/sessions.ts`, `control/authorization.ts`, `data/control-plane.ts`                                                                                                                                                                                                                                                                                |
+| Accounts                     | `organisation-access/access.ts`, `organisation-access/creation.ts`, `organisation-access/invitations.ts`, `control/routes/onboarding.ts`                                                                                                                                                                                                                                            |
+| Capabilities, grants, policy | `authorization/capability-catalogue.ts`, `authorization/requestable-capabilities.ts`, `authorization/access-grants/compiler.ts`, `authorization/access-grants/turn-authority.ts`, `request-authority/index.ts`, `policy-snapshot.ts`, `actors/organisation/organisation-policy.ts`, `data/capability-policy.ts`, `access-control/access-requests.ts`, `data/workspace-ai-budget.ts` |
+| Ledger, approval             | `actors/action-ledger.ts`, `approval-authentication.ts`, `control/routes/commerce/actions.ts`, `slack/commerce-approval.ts`                                                                                                                                                                                                                                                         |
+| Decisions                    | `control/pending-decisions.ts`, `control/decide-pending-decision.ts`, `control/pending-decision-parts.ts`, `control/routes/pending-decisions.ts`, `control/routes/agent-permission-requests.ts`, `control/routes/held-output-requests.ts`, `slack/decision-card.ts`, `slack/permission-request-deny.ts`                                                                             |
 
 The Portal files are `areas/organisation/ui/features/access/` (the Access page and the
 prompts), `features/integrations/workspace.tsx` (members and invitations),
@@ -420,10 +427,10 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 
 | Action                                                       | Viewer                                             | Operator                  | Admin                                            | Owner                                            | Agent                           |
 | ------------------------------------------------------------ | -------------------------------------------------- | ------------------------- | ------------------------------------------------ | ------------------------------------------------ | ------------------------------- |
-| Read members, invitations, Access and the AI budget          | Yes                                                | Yes                       | Yes                                              | Yes                                              | No tool                         |
+| Read members, invitations, Access and the AI budget          | Yes                                                | Yes                       | Yes                                              | Yes                                              | Yes, as the person              |
 | Pass the access check for `execute`                          | No                                                 | Yes                       | Yes                                              | Yes                                              | Under the authority of its turn |
-| Invite, revoke an invitation, change a role, remove a member | No                                                 | No                        | Yes                                              | Yes                                              | No                              |
-| Change a grant, a policy mode or the AI budget               | No                                                 | No                        | Yes                                              | Yes                                              | Asks with `request_permission`  |
+| Invite, revoke an invitation, change a role, remove a member | No                                                 | No                        | Yes                                              | Yes                                              | Asks. A person confirms         |
+| Change a grant, a policy mode or the AI budget               | No                                                 | No                        | Yes                                              | Yes                                              | Asks. A person confirms         |
 | Allow or deny a permission request                           | No                                                 | No                        | Yes                                              | Yes                                              | No                              |
 | Approve a governed action                                    | No                                                 | No                        | With a step-up, or on a Slack card for six kinds | With a step-up, or on a Slack card for six kinds | No. It proposes                 |
 | Decide a held output                                         | No                                                 | By the reason of the hold | By the reason of the hold                        | By the reason of the hold                        | No                              |
@@ -453,10 +460,10 @@ prompts), `features/integrations/workspace.tsx` (members and invitations),
 - **No authority from input.** A display name, a provider alias, a browser value, a
   prompt or a tool name gives no authority. The tool identity comes from the accepted
   catalogue. An approval binds one action digest and cannot approve a later change.
-- **Accounts are for people.** Only `control/routes/onboarding.ts` calls the functions
-  that make an Organisation, issue, revoke or accept an invitation, change a role or
-  remove a member. No file under `agent-tools/` calls them. Each of these changes who
-  can act.
+- **Accounts are for people.** An agent changes nobody's rights alone. An invitation, a
+  role, a removal, a grant and a policy mode are level 4 operations: the agent can ask,
+  and the person who asked confirms with a sign-in. Only a person makes the link of an
+  invitation, or accepts one (`control/routes/onboarding.ts`).
 - **Audit records.** `onboarding_audit_event` and `person_authz_audit` have columns for
   identities, operations, versions and reason codes, and no column for a credential.
   `control_mutation_receipt` keeps the answer body of a mutation. A route that answers
@@ -516,7 +523,7 @@ The boundaries:
 - Where a source differs from the code, this spec follows the code. E2E journeys in
   `workers/platform/tests/e2e/`. Accounts:
   `organisation-setup.test.ts`, `sign-in-retention.test.ts`,
-  `organisation-invitation.test.ts`,
+  `organisation-invitation.test.ts`, `access-operations.test.ts`,
   `member-removal-access.test.ts`, `organisation-archive-access.test.ts`,
   `slack-viewer-refusal.test.ts` and `bakery-agent-canvas.test.ts`. Grants and policy:
   `grant-placement.test.ts`, `grant-writers-placement.test.ts`,

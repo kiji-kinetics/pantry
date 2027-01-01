@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
 import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
-import { READ_AND_PROPOSE_ORGANISATION_GRANT_IDS } from "@kiji-kinetics/authority/data/capability-policy";
+import { READ_AND_PROPOSE_ORGANISATION_GRANTS } from "@kiji-kinetics/authority/data/capability-policy";
 import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/index";
 import {
   newSlackInstallationId,
@@ -184,7 +184,7 @@ async function createsInstallAccessControls(): Promise<void> {
     .bind(organisationId)
     .all<{ grant_id: string }>();
   expect(grants.results.map(readGrantId).sort()).toEqual(
-    [...READ_AND_PROPOSE_ORGANISATION_GRANT_IDS].sort(),
+    READ_AND_PROPOSE_ORGANISATION_GRANTS.map(({ grantId }) => grantId).sort(),
   );
 }
 

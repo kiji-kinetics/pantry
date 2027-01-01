@@ -10,6 +10,7 @@ import { storeVaultSecret } from "@kiji-kinetics/authority/credential-vault/inde
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { createOrganisationInstall } from "@kiji-kinetics/tenancy/data/organisation";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { enableCapability } from "./access-route-support";
 import { commerceHeaders } from "./commerce-support";
 import {
   installMemoryFixture,
@@ -167,7 +168,7 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
     CAPABILITY_KEYS.integrationDiscoveryRead,
     CAPABILITY_KEYS.slackMessagePropose,
   ])
-    await setCapabilityMode(author, capability, "enabled");
+    await enableCapability(author.organisationId, author.session, capability);
 
   const refused = newConversationId();
   const refusedOutputs = await draft(
@@ -520,48 +521,4 @@ function slackAccountRef(outputs: readonly string[]): string | null {
     if (match?.[1] !== undefined) return match[1];
   }
   return null;
-}
-
-async function setCapabilityMode(
-  person: Member,
-  capabilityId: string,
-  mode: "enabled" | "disabled",
-): Promise<void> {
-  const base = `/v1/control/organisations/${person.organisationId}/access-control`;
-  const read = await postJson(person, base, null);
-  const view =
-    isRecord(read.body) && isRecord(read.body.accessControl)
-      ? read.body.accessControl
-      : null;
-  const capability = Array.isArray(view?.capabilities)
-    ? view.capabilities.find(
-        (candidate: unknown) =>
-          isRecord(candidate) &&
-          isRecord(candidate.definition) &&
-          candidate.definition.capabilityId === capabilityId,
-      )
-    : undefined;
-  if (
-    view === null ||
-    !isRecord(capability) ||
-    !isRecord(capability.definition)
-  )
-    throw new Error(`The Access view has no ${capabilityId}`);
-  if (capability.mode === mode) return;
-  const headers = commerceHeaders(person.session);
-  headers.set("idempotency-key", `slack-draft-${capabilityId}-${mode}`);
-  const changed = await exports.default.fetch(
-    `https://localhost${base}/capabilities/${capabilityId}`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: capability.definition.capabilityVersion,
-        mode,
-      }),
-    },
-  );
-  expect(changed.status, await changed.clone().text()).toBe(200);
 }

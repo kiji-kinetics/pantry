@@ -7,12 +7,9 @@ import {
   type User,
 } from "../data/control-plane";
 import {
-  prepareControlMutationReceipt,
   prepareControlMutationReceiptAfterWrite,
   prepareOnboardingAuditEventAfterWrite,
-  type ControlMutationBoundary,
-  type ControlMutationIdentity,
-  type ControlMutationReceiptScope,
+  type ControlMutation,
 } from "../data/control-mutation";
 import type { OrganisationQuerySource } from "../data/query-source";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
@@ -37,14 +34,9 @@ export type PendingInvitation = Readonly<{
 export type RevokedInvitation = Omit<PendingInvitation, "kind"> &
   Readonly<{ kind: "revoked"; revokedAt: number; revokedByUserId: UserId }>;
 
-export type IssuedInvitation =
-  | Readonly<{ kind: "issued"; invitation: PendingInvitation; token: string }>
-  | Readonly<{ kind: "open"; invitation: PendingInvitation }>;
-
-export type InvitationMutation = Readonly<{
-  boundary: ControlMutationBoundary;
-  scope: ControlMutationReceiptScope;
-  identity: ControlMutationIdentity;
+export type IssuedInvitation = Readonly<{
+  kind: "issued" | "open";
+  invitation: PendingInvitation;
 }>;
 
 export type InvitationError = Readonly<{
@@ -93,27 +85,17 @@ export async function issueInvitation(
     role: InvitationRole;
     invitedBy: UserId;
     now: number;
-    mutation: InvitationMutation;
+    mutation: ControlMutation;
   }>,
 ): Promise<Result<IssuedInvitation, InvitationError>> {
   const db = scope.database.withSession("first-primary");
   const open = await readOpenInvitation(db, scope, input.email);
-  if (open !== null && open.expiresAt > input.now) {
-    const invitation = pendingInvitation(open);
-    await db.batch([
-      scope.prepareMutationFence(),
-      prepareControlMutationReceipt(db, {
-        ...input.mutation,
-        responseStatus: 200,
-        responseBody: { ok: true, invitation },
-      }),
-    ]);
-    if (!(await scope.isActive()))
-      return { ok: false, error: { code: "organisation_placement_conflict" } };
-    return { ok: true, value: { kind: "open", invitation } };
-  }
+  if (open !== null && open.expiresAt > input.now)
+    return {
+      ok: true,
+      value: { kind: "open", invitation: pendingInvitation(open) },
+    };
   const audit = await auditState(db, scope);
-  const token = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const invitation: PendingInvitation = {
     organisationInvitationId: `invitation_${crypto.randomUUID()}`,
     invitedEmail: input.email,
@@ -151,7 +133,7 @@ export async function issueInvitation(
         invitation.organisationInvitationId,
         input.email,
         input.role,
-        await sha256Hex(token),
+        await sha256Hex(newInvitationToken()),
         input.invitedBy,
         input.now,
         invitation.expiresAt,
@@ -185,7 +167,56 @@ export async function issueInvitation(
           value: { kind: "open", invitation: pendingInvitation(raced) },
         };
   }
-  return { ok: true, value: { kind: "issued", invitation, token } };
+  return { ok: true, value: { kind: "issued", invitation } };
+}
+
+export async function renewInvitationLink(
+  scope: OrganisationExecutionScope,
+  input: Readonly<{
+    invitationId: string;
+    renewedBy: UserId;
+    now: number;
+    mutation: ControlMutation;
+  }>,
+): Promise<Result<string, InvitationError>> {
+  const db = scope.database.withSession("first-primary");
+  const row = await readInvitation(db, scope, input.invitationId);
+  if (row === null)
+    return { ok: false, error: { code: "organisation_invitation_not_found" } };
+  const token = newInvitationToken();
+  const [, renewed] = await db.batch([
+    scope.prepareMutationFence(),
+    db
+      .prepare(
+        `UPDATE organisation_invitation SET token_hash = ?
+         WHERE organisation_id = ? AND invitation_id = ? AND state = 'pending'
+           AND expires_at > ?`,
+      )
+      .bind(
+        await sha256Hex(token),
+        scope.organisationId,
+        input.invitationId,
+        input.now,
+      ),
+    prepareControlMutationReceiptAfterWrite(db, {
+      ...input.mutation,
+      responseStatus: 200,
+      responseBody: { ok: true, invitationId: input.invitationId },
+    }),
+    prepareOnboardingAuditEventAfterWrite(db, input.mutation.identity, {
+      ...(await auditState(db, scope)),
+      actorUserId: input.renewedBy,
+      operation: "organisation.invitation.link",
+      targetKind: "invitation",
+      targetId: input.invitationId,
+      oldLifecycle: "pending",
+      newLifecycle: "pending",
+      reasonCode: "invitation_link_renewed",
+    }),
+  ]);
+  return renewed?.meta.changes === 1
+    ? { ok: true, value: token }
+    : { ok: false, error: { code: "organisation_invitation_closed" } };
 }
 
 export async function revokeInvitation(
@@ -194,7 +225,7 @@ export async function revokeInvitation(
     invitationId: string;
     revokedBy: UserId;
     now: number;
-    mutation: InvitationMutation;
+    mutation: ControlMutation;
   }>,
 ): Promise<Result<RevokedInvitation, InvitationError>> {
   const db = scope.database.withSession("first-primary");
@@ -252,7 +283,7 @@ export async function acceptInvitation(
     token: string;
     user: User;
     now: number;
-    mutation: InvitationMutation;
+    mutation: ControlMutation;
   }>,
 ): Promise<Result<ActiveOrganisationMembership, InvitationError>> {
   const primary = scope.database.withSession("first-primary");
@@ -390,6 +421,10 @@ export async function acceptInvitation(
   )
     return { ok: false, error: { code: "organisation_invitation_closed" } };
   return currentMembership(scope, input.user.userId);
+}
+
+function newInvitationToken(): string {
+  return encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 async function currentMembership(

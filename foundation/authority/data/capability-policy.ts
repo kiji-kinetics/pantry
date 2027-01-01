@@ -102,8 +102,8 @@ const BASELINE_ROLE_GRANTS = [
   ],
 ] as const;
 type BaselineRoleGrant = (typeof BASELINE_ROLE_GRANTS)[number];
-export const READ_AND_PROPOSE_ORGANISATION_GRANT_IDS = BASELINE_ROLE_GRANTS.map(
-  ([grantId]) => grantId,
+export const READ_AND_PROPOSE_ORGANISATION_GRANTS = BASELINE_ROLE_GRANTS.map(
+  ([grantId, role, capabilityId]) => ({ grantId, role, capabilityId }),
 );
 const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.contextCaseRead,
@@ -394,6 +394,16 @@ export function prepareCapabilityPolicyWrite(
     );
 }
 
+export function readAndProposeMode(
+  capabilityId: string,
+): "enabled" | "disabled" {
+  return BASELINE_ENABLED_CAPABILITIES.has(
+    requireActiveCapabilityId(capabilityId),
+  )
+    ? "enabled"
+    : "disabled";
+}
+
 export function prepareReadAndProposeCapabilityPolicies(
   input: Readonly<{
     readonly source: Pick<OrganisationDatabase, "prepare">;
@@ -414,11 +424,7 @@ export function prepareReadAndProposeCapabilityPolicies(
       prepareCapabilityPolicyWrite(input.source, input.admission, {
         kind: "materialize",
         capabilityId: requireActiveCapabilityId(definition.capabilityId),
-        mode: BASELINE_ENABLED_CAPABILITIES.has(
-          requireActiveCapabilityId(definition.capabilityId),
-        )
-          ? "enabled"
-          : "disabled",
+        mode: readAndProposeMode(definition.capabilityId),
         provenance,
         now: input.now,
       }),
@@ -600,7 +606,7 @@ function parseCapabilityPolicyRow(
     return invalid("capabilityVersion");
   if (
     !isCapabilityMode(row.mode) ||
-    !supportsMode(definition.policyModes, row.mode)
+    !supportsCapabilityMode(definition.policyModes, row.mode)
   ) {
     return invalid("mode");
   }
@@ -657,7 +663,8 @@ function validateCapabilityPolicyWrite(
   write: CapabilityPolicyWrite,
 ): Result<true, CapabilityPolicyError> {
   const definition = capabilityDefinitionById(write.capabilityId);
-  if (!supportsMode(definition.policyModes, write.mode)) return invalid("mode");
+  if (!supportsCapabilityMode(definition.policyModes, write.mode))
+    return invalid("mode");
   if (!isNonNegativeInteger(write.now)) return invalid("changedAt");
   if (write.kind === "change" && !isPositiveInteger(write.expectedRevision)) {
     return invalid("expectedRevision");
@@ -665,7 +672,7 @@ function validateCapabilityPolicyWrite(
   return { ok: true, value: true };
 }
 
-function supportsMode(
+export function supportsCapabilityMode(
   policyModes: CapabilityPolicyModes,
   mode: CapabilityMode,
 ): boolean {

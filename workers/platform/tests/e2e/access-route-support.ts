@@ -1,65 +1,69 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
+import { applyAccessRequests } from "@kiji-kinetics/authority/access-control/access-requests";
+import { operationMutation } from "@kiji-kinetics/control/worker/admission/operation-mutation";
+import {
+  accessGrantRequest,
+  type AccessChangeRequest,
+} from "@kiji-kinetics/control-api/portal/access-changes";
 import { isRecord } from "@kiji-kinetics/std";
 
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { requireOrganisationId } from "../test-ids";
 import { commerceHeaders } from "./commerce-support";
 
 export function accessControlPath(organisationId: string): string {
   return `https://localhost/v1/control/organisations/${organisationId}/access-control`;
 }
 
-export async function enableCapability(
+export async function changeAccess(
+  organisationId: string,
+  session: IssuedControlSession,
+  changes: readonly AccessChangeRequest[],
+): Promise<void> {
+  const scope = await requireOrganisationExecutionScope(
+    env,
+    requireOrganisationId(organisationId),
+  );
+  const applied = await applyAccessRequests(
+    env,
+    scope,
+    changes,
+    await operationMutation(
+      {
+        env,
+        scope,
+        actor: { member: { userId: session.session.userId } },
+        key: crypto.randomUUID(),
+        now: Date.now(),
+      },
+      "access.change",
+      { changes },
+    ),
+  );
+  expect(applied.ok, JSON.stringify({ changes, applied })).toBe(true);
+}
+
+export function enableCapability(
   organisationId: string,
   session: IssuedControlSession,
   capabilityId: string,
   mode: "enabled" | "approval_required" | "disabled" = "enabled",
 ): Promise<void> {
-  const view = await readAccess(organisationId, session);
-  const capability = Array.isArray(view.capabilities)
-    ? view.capabilities.find(
-        (candidate: unknown) =>
-          isRecord(candidate) &&
-          isRecord(candidate.definition) &&
-          candidate.definition.capabilityId === capabilityId,
-      )
-    : undefined;
-  if (!isRecord(capability)) throw new Error("Capability missing in Access");
-  const response = await exports.default.fetch(
-    `${accessControlPath(organisationId)}/capabilities/${capabilityId}`,
-    {
-      method: "POST",
-      headers: mutationHeaders(session),
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: 1,
-        mode,
-      }),
-    },
-  );
-  expect(response.status).toBe(200);
+  return changeAccess(organisationId, session, [
+    { kind: "mode", capabilityId, mode },
+  ]);
 }
 
-export async function createGrant(
+export function createGrant(
   organisationId: string,
   session: IssuedControlSession,
-  grant: Record<string, unknown>,
+  grant: unknown,
 ): Promise<void> {
-  const view = await readAccess(organisationId, session);
-  const response = await exports.default.fetch(
-    `${accessControlPath(organisationId)}/grants`,
-    {
-      method: "POST",
-      headers: mutationHeaders(session),
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        subjectRef: grant.subjectRef,
-        target: grant.target,
-      }),
-    },
-  );
-  expect(response.status).toBe(200);
+  return changeAccess(organisationId, session, [
+    accessGrantRequest(grant as Parameters<typeof accessGrantRequest>[0]),
+  ]);
 }
 
 export function revokeProductRead(
@@ -104,19 +108,9 @@ export async function revokeGrant(
   );
   if (!isRecord(grant) || typeof grant.grantId !== "string")
     throw new Error(`${capabilityId} grant missing`);
-  const response = await exports.default.fetch(
-    `${accessControlPath(organisationId)}/grants/${encodeURIComponent(grant.grantId)}/revoke`,
-    {
-      method: "POST",
-      headers: mutationHeaders(session),
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        grantRevision: grant.revision,
-        reason: `The journey takes ${capabilityId} away.`,
-      }),
-    },
-  );
-  expect(response.status, await response.clone().text()).toBe(200);
+  await changeAccess(organisationId, session, [
+    { kind: "revoke", grantId: grant.grantId },
+  ]);
 }
 
 export async function readAccess(

@@ -10,7 +10,9 @@ import { requireOrganisationExecutionScope } from "../organisation-execution-fix
 import { platformConversation } from "./chat-journey-support";
 import { commerceClient, commerceHeaders } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { fixtureDatabase } from "./organisation-database";
+import { operateSignedIn } from "./passkey-support";
 import {
   ORGANISATION_ID,
   installSlackActorFixture,
@@ -27,7 +29,7 @@ const MODEL = "moonshotai/kimi-k3";
 const BASE = `/v1/control/organisations/${ORGANISATION_ID}/invitations`;
 
 it(
-  "admits only the invited email, makes one membership for a repeated accept, keeps the first link of a double invite, names who revoked, and refuses an expired or revoked invitation and a viewer",
+  "admits only the invited email, makes one membership for a repeated accept, keeps one invitation of a double invite and only its newest link, names who revoked, and refuses an expired or revoked invitation and a viewer",
   invitationJourney,
   90_000,
 );
@@ -47,9 +49,11 @@ async function invitationJourney(context: TestContext): Promise<void> {
   const invited = await commerceClient(`invite-a-${crypto.randomUUID()}`);
   const stranger = await commerceClient(`invite-b-${crypto.randomUUID()}`);
 
-  const issued = await invite(ownerSession, invited.identity.email, "admin");
-  expect(issued.status, JSON.stringify(issued.body)).toBe(201);
-  const link = invitationLink(issued);
+  const invitee = invited.identity.email;
+  const link = await linkOf(
+    ownerSession,
+    await invite(ownerSession, invitee, "admin"),
+  );
   const pending = await send(ownerSession, BASE, null);
   expect(pending.status).toBe(200);
   expect(JSON.stringify(pending.body)).toContain(link.invitationId);
@@ -122,62 +126,40 @@ async function invitationJourney(context: TestContext): Promise<void> {
   });
 
   const twice = await commerceClient(`invite-d-${crypto.randomUUID()}`);
-  const firstKey = `invite-first-${crypto.randomUUID()}`;
-  const first = await invite(ownerSession, twice.identity.email, "operator", firstKey);
-  expect(first.status).toBe(201);
-  const firstLink = invitationLink(first);
+  const first = await invite(ownerSession, twice.identity.email, "operator");
+  const firstLink = await linkOf(ownerSession, first);
   const second = await invite(ownerSession, twice.identity.email, "operator");
-  const replayed = await invite(
-    ownerSession,
-    twice.identity.email,
-    "operator",
-    firstKey,
-  );
-  for (const answer of [second, replayed]) {
-    expect(answer.body).toMatchObject({
-      ok: true,
-      invitation: { organisationInvitationId: firstLink.invitationId },
-    });
-    expect(answer.body).not.toHaveProperty("token");
-  }
-  expect([second.status, replayed.status]).toEqual([200, 201]);
-  const twiceAccepted = await accept(twice.session, firstLink);
+  expect(outcomeOf(second)).toEqual({ ...outcomeOf(first), already: true });
+  const otherRole = await invite(ownerSession, twice.identity.email, "admin");
+  expect(otherRole).toMatchObject({ status: 409, code: "other_role_open" });
+  const newestLink = await linkOf(ownerSession, second);
+  expect(newestLink.token).not.toBe(firstLink.token);
+  expect(await accept(twice.session, firstLink)).toMatchObject({
+    status: 404,
+    code: "organisation_invitation_not_found",
+  });
+  const twiceAccepted = await accept(twice.session, newestLink);
   expect(twiceAccepted.status, JSON.stringify(twiceAccepted.body)).toBe(200);
   expect(twiceAccepted.body).toMatchObject({ member: { role: "operator" } });
 
   const revokedPerson = await commerceClient(`invite-c-${crypto.randomUUID()}`);
-  const toRevoke = invitationLink(
+  const toRevoke = await linkOf(
+    ownerSession,
     await invite(ownerSession, revokedPerson.identity.email, "viewer"),
   );
-  const revokeKey = `revoke-${crypto.randomUUID()}`;
-  const revoked = await send(
-    invited.session,
-    `${BASE}/${toRevoke.invitationId}/revoke`,
-    {},
-    revokeKey,
-  );
+  const revoked = await revoke(invited.session, toRevoke.invitationId);
   expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
-  expect(revoked.body).toMatchObject({
-    invitation: {
-      organisationInvitationId: toRevoke.invitationId,
-      kind: "revoked",
-      revokedByUserId: invited.identity.userId,
-    },
+  expect(await revoke(invited.session, toRevoke.invitationId)).toMatchObject({
+    status: 404,
+    code: "invitation_not_found",
   });
-  expect(
-    await send(
-      invited.session,
-      `${BASE}/${toRevoke.invitationId}/revoke`,
-      {},
-      revokeKey,
-    ),
-  ).toEqual(revoked);
   expect(await accept(revokedPerson.session, toRevoke)).toMatchObject({
     status: 409,
     code: "organisation_invitation_closed",
   });
 
-  const renewed = invitationLink(
+  const renewed = await linkOf(
+    ownerSession,
     await invite(ownerSession, revokedPerson.identity.email, "viewer"),
   );
   expect(renewed.invitationId).not.toBe(toRevoke.invitationId);
@@ -185,18 +167,21 @@ async function invitationJourney(context: TestContext): Promise<void> {
   expect(viewerJoined.body).toMatchObject({ member: { role: "viewer" } });
 
   const pendingBeforeViewer = await send(ownerSession, BASE, null);
-  const viewerInvite = await invite(
-    revokedPerson.session,
-    `viewer-pick-${crypto.randomUUID()}@example.test`,
-    "admin",
-  );
-  expect(viewerInvite.status).toBe(404);
-  const viewerRevoke = await send(
-    revokedPerson.session,
-    `${BASE}/${expired.invitationId}/revoke`,
-    {},
-  );
-  expect(viewerRevoke.status).toBe(404);
+  const viewerAnswers = [
+    await operate(
+      { organisationId: ORGANISATION_ID },
+      revokedPerson,
+      "member.invite",
+      { email: `viewer-pick-${crypto.randomUUID()}@example.test`, role: "admin" },
+    ),
+    await revoke(revokedPerson.session, expired.invitationId),
+    await send(
+      revokedPerson.session,
+      `${BASE}/${expired.invitationId}/link`,
+      {},
+    ),
+  ].map(({ status }) => status);
+  expect(viewerAnswers).toEqual([404, 404, 404]);
   expect(await send(ownerSession, BASE, null)).toEqual(pendingBeforeViewer);
 
   const audit = await fixtureDatabase()
@@ -223,26 +208,32 @@ async function invitationJourney(context: TestContext): Promise<void> {
   expect([...audit.results].sort(byTarget)).toEqual(
     [
       row("issue", owner, link.invitationId),
+      row("link", owner, link.invitationId),
       row("accept", invited.identity.userId, link.invitationId),
       row("issue", owner, firstLink.invitationId),
+      row("link", owner, firstLink.invitationId),
+      row("link", owner, firstLink.invitationId),
       row("accept", twice.identity.userId, firstLink.invitationId),
       row("issue", owner, toRevoke.invitationId),
+      row("link", owner, toRevoke.invitationId),
       row("revoke", invited.identity.userId, toRevoke.invitationId),
       row("issue", owner, renewed.invitationId),
+      row("link", owner, renewed.invitationId),
       row("accept", revokedPerson.identity.userId, renewed.invitationId),
     ].sort(byTarget),
   );
   const receipts = await fixtureDatabase()
     .prepare(
       `SELECT response_body AS body FROM control_mutation_receipt
-       WHERE organisation_scope = ? AND operation LIKE 'organisation.invitation.%'`,
+       WHERE organisation_scope = ?`,
     )
     .bind(ORGANISATION_ID)
     .all<{ body: string }>();
-  expect(receipts.results.length).toBe(9);
-  for (const token of [link, firstLink, toRevoke, renewed].map((l) => l.token))
-    for (const receipt of receipts.results)
-      expect(receipt.body).not.toContain(token);
+  const written = JSON.stringify(receipts.results);
+  for (const each of [link, firstLink, newestLink, toRevoke, renewed]) {
+    expect(written).toContain(each.invitationId);
+    expect(written).not.toContain(each.token);
+  }
 
   const members = await fixtureDatabase()
     .prepare(
@@ -255,7 +246,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     expect(memberIds).not.toContain(refused.identity.userId);
 
   context.task.meta.organisationInvitation = {
-    issued: issued.status,
     wrongPerson,
     wrongToken,
     accepted: accepted.status,
@@ -265,37 +255,61 @@ async function invitationJourney(context: TestContext): Promise<void> {
     chatTurn: message.status,
     modelCalls: model.calls(),
     expired: "organisation_invitation_expired",
-    doubleInvite: { first: first.status, second: second.status },
+    doubleInvite: [first, second, otherRole].map(({ status }) => status),
     revokedBy: revoked.body,
-    viewerRefused: [viewerInvite, viewerRevoke],
+    viewerRefused: viewerAnswers,
     auditRows: audit.results,
   };
 }
 
 type Link = Readonly<{ invitationId: string; token: string }>;
 
-function invitationLink(answer: Answer): Link {
-  const body = answer.body;
-  if (
-    !isRecord(body) ||
-    !isRecord(body.invitation) ||
-    typeof body.invitation.organisationInvitationId !== "string" ||
-    typeof body.token !== "string"
-  )
-    throw new Error(`Invalid invitation answer: ${JSON.stringify(body)}`);
-  return {
-    invitationId: body.invitation.organisationInvitationId,
-    token: body.token,
-  };
-}
-
-function invite(
+async function invite(
   owner: IssuedControlSession,
   email: string,
   role: "admin" | "operator" | "viewer",
-  idempotencyKey?: string,
 ): Promise<Answer> {
-  return send(owner, BASE, { email, role }, idempotencyKey);
+  return coded(
+    await operateSignedIn(ORGANISATION_ID, { session: owner }, "member.invite", {
+      email,
+      role,
+    }),
+  );
+}
+
+function outcomeOf({ body }: Answer): Record<string, unknown> {
+  if (!isRecord(body) || !isRecord(body.outcome))
+    throw new Error(`Invalid invitation answer: ${JSON.stringify(body)}`);
+  return body.outcome;
+}
+
+async function linkOf(
+  owner: IssuedControlSession,
+  invited: Answer,
+): Promise<Link> {
+  const invitationId = String(outcomeOf(invited).invitationId);
+  const { status, body } = await send(
+    owner,
+    `${BASE}/${invitationId}/link`,
+    {},
+  );
+  if (status !== 200 || !isRecord(body) || typeof body.token !== "string")
+    throw new Error(`No invitation link: ${status} ${JSON.stringify(body)}`);
+  return { invitationId, token: body.token };
+}
+
+async function revoke(
+  person: IssuedControlSession,
+  invitationId: string,
+): Promise<Answer> {
+  return coded(
+    await operate(
+      { organisationId: ORGANISATION_ID },
+      { session: person },
+      "invitation.revoke",
+      { invitationId },
+    ),
+  );
 }
 
 function accept(session: IssuedControlSession, link: Link): Promise<Answer> {
@@ -334,23 +348,27 @@ async function send(
   session: IssuedControlSession,
   path: string,
   body: unknown,
-  idempotencyKey: string = `invitation-${crypto.randomUUID()}`,
 ): Promise<Answer> {
   const headers = commerceHeaders(session);
-  if (body !== null) headers.set("idempotency-key", idempotencyKey);
+  if (body !== null)
+    headers.set("idempotency-key", `invitation-${crypto.randomUUID()}`);
   const response = await exports.default.fetch(`https://localhost${path}`, {
     method: body === null ? "GET" : "POST",
     headers,
     ...(body === null ? {} : { body: JSON.stringify(body) }),
   });
-  const parsed: unknown = await response.json();
+  return coded({ status: response.status, body: await response.json() });
+}
+
+function coded({
+  status,
+  body,
+}: Readonly<{ status: number; body: unknown }>): Answer {
   return {
-    status: response.status,
-    body: parsed,
+    status,
+    body,
     code:
-      isRecord(parsed) && typeof parsed.error === "string"
-        ? parsed.error
-        : null,
+      isRecord(body) && typeof body.error === "string" ? body.error : null,
   };
 }
 

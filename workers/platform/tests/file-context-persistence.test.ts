@@ -25,10 +25,9 @@ import {
   scheduleFileReconciliationHint,
   settleFileGrantReady,
 } from "@kiji-kinetics/agent/context/files/index";
-import { revokeVersionedAccessGrant } from "@kiji-kinetics/authority/access-control/grant-mutations";
+import { revokeAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { d1Database } from "./sqlite-d1";
 import {
-  requireUserId,
   requireIntegrationAccountId,
   requireOrganisationId,
 } from "./test-ids";
@@ -184,59 +183,15 @@ describe("file context persistence", () => {
       now: NOW,
     });
     insertReadyFileProjection(fixture);
-    fixture.sqlite.exec(`
-      INSERT INTO organisation_onboarding (
-        organisation_id, environment, lifecycle, capability_profile,
-        configuration_version, projection_revision, updated_at
-      ) VALUES (
-        'organisation_files', 'development', 'configuring', 'read_and_propose',
-        1, 1, ${NOW}
-      );
-    `);
-    const placement = parseInitialOrganisationPlacement({
-      kind: "affinity",
-      placementEpoch: 1,
-      placementCellId: "files",
-      locationHint: "wnam",
-    });
-    if (!placement.ok) throw new Error(placement.error.code);
-    await ensureInitialOrganisationPlacement({
+    const revoked = await revokeAccessGrant({
       db: fixture.db,
       organisationId: fixture.organisationId,
-      placement: placement.value,
-      environment: "development",
-      now: NOW,
-    });
-    const scope = await OrganisationExecutionScope.resolve(
-      {
-        DB: fixture.db,
-        PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: placement.value.kind, placementCellId: placement.value.placementCellId, locationHint: placement.value.locationHint }),
-      },
-      fixture.organisationId,
-    );
-    if (!scope.ok) throw new Error(scope.error.code);
-    const revoked = await revokeVersionedAccessGrant({
-      scope: scope.value,
       grantId: "grant_files",
-      expectedProjectionRevision: 1,
-      expectedGrantRevision: 1,
+      expectedRevision: 1,
       reason: "operator_revoked",
-      actorUserId: requireUserId("user_dab01be4-5d2a-5eb0-ad17-377ebd580df4"),
-      identity: {
-        receiptId: "receipt_files_revoke",
-        auditEventId: "audit_files_revoke",
-        correlationId: "files",
-        causationId: "files",
-        portalSubjectHash: "files",
-        createdAt: NOW + 1,
-      },
-      boundary: {
-        kind: "unversioned",
-        idempotencyKey: "files_revoke",
-        requestHash: "files_revoke",
-      },
+      now: NOW + 1,
     });
-    expect(revoked.ok && revoked.value.grant.lifecycle.kind).toBe("revoked");
+    expect(revoked.ok && revoked.value.lifecycle.kind).toBe("revoked");
     expect(
       fixture.sqlite
         .prepare(

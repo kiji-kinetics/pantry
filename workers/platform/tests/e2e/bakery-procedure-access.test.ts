@@ -2,17 +2,22 @@ import {
   createCurrentObservedSourceFlowLabel,
   integrationResourceScopeForGrant,
 } from "@kiji-kinetics/authority/policy/information-flow/index";
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-client";
 import {
   commerceClient,
   commerceWorkspace,
-  commerceHeaders,
   connectCommerceFixture,
 } from "./commerce-support";
+import {
+  changeAccess,
+  createGrant,
+  enableCapability,
+} from "./access-route-support";
 import { activateOrganisation } from "./organisation-fixture";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { opaqueSubjectReference } from "@kiji-kinetics/authority/access-control/references";
@@ -20,6 +25,7 @@ import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import {
   readActiveOrganisationMembershipRevision,
   readActiveOrganisationMembership,
+  type IssuedControlSession,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readNamedCommerceQuery } from "@kiji-kinetics/area-commerce/server/entity-plane/context-read";
@@ -30,7 +36,7 @@ import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/conne
 import { createFinancierSample } from "@kiji-kinetics/area-kitchen/server/bakery/sample";
 
 it(
-  "grants a custom procedure source through Access, preserves replay, and refuses reads after revocation",
+  "grants a custom procedure source through Access, keeps one grant on a second press, and refuses reads after revocation",
   procedureAccessJourney,
   60000,
 );
@@ -119,47 +125,8 @@ async function procedureAccessJourney({ task }: TestContext): Promise<void> {
     ok: false,
     error: { code: "commerce_context_authority_denied" },
   });
-  const base = `https://localhost/v1/control/organisations/${organisationId}/access-control`;
-  const subjectRefId = await opaqueSubjectReference(organisationId, {
-    kind: "organisation_role",
-    firstId: "owner",
-    secondId: null,
-    revision: 1,
-  });
-  const projection = await scope.database
-    .prepare(
-      "SELECT projection_revision AS revision FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ revision: number }>();
-  if (projection === null) throw new Error("Missing access revision");
-  const body = {
-    expectedRevision: projection.revision,
-    subjectRef: { subjectRefId, revision: 1 },
-    target: {
-      kind: "commerce_entity_type",
-      capabilityRef: {
-        capabilityId: "commerce.entity.read",
-        capabilityVersion: 1,
-      },
-      entityTypeId: { origin: "custom", typeId: "bakery_procedure" },
-    },
-  };
-  const headers = commerceHeaders(owner.session);
-  headers.set("idempotency-key", "procedure-source-grant");
-  const granted = await exports.default.fetch(`${base}/grants`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-  const grantReply: unknown = await granted.json();
-  expect(granted.status, JSON.stringify(grantReply)).toBe(200);
-  const replayed = await exports.default.fetch(`${base}/grants`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-  expect(await replayed.json()).toEqual(grantReply);
+  await grantProcedureRead(organisationId, owner.session, "owner");
+  await grantProcedureRead(organisationId, owner.session, "owner");
   const read = await readSource(scope, source);
   expect(read.ok).toBe(true);
   const grants = await listAccessGrants({ db: scope.database, organisationId });
@@ -171,32 +138,12 @@ async function procedureAccessJourney({ task }: TestContext): Promise<void> {
   await verifyEmptyRoleAudience(
     scope,
     owner.session,
-    base,
     commerce.value.integrationAccountId,
     grant,
   );
-  const current = await scope.database
-    .prepare(
-      "SELECT projection_revision AS revision FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ revision: number }>();
-  if (current === null) throw new Error("Missing access revision");
-  const revokeHeaders = commerceHeaders(owner.session);
-  revokeHeaders.set("idempotency-key", "procedure-source-revoke");
-  const revoked = await exports.default.fetch(
-    `${base}/grants/${grant.grantId}/revoke`,
-    {
-      method: "POST",
-      headers: revokeHeaders,
-      body: JSON.stringify({
-        expectedRevision: current.revision,
-        grantRevision: grant.lifecycle.revision,
-        reason: "End procedure acceptance",
-      }),
-    },
-  );
-  expect(revoked.status, await revoked.clone().text()).toBe(200);
+  await changeAccess(organisationId, owner.session, [
+    { kind: "revoke", grantId: grant.grantId },
+  ]);
   expect(await readSource(scope, source)).toMatchObject({
     ok: false,
     error: { code: "commerce_context_authority_denied" },
@@ -208,7 +155,7 @@ async function procedureAccessJourney({ task }: TestContext): Promise<void> {
       grantId: grant.grantId,
       before: "denied",
       after: "read accepted",
-      replay: "same receipt, one grant",
+      again: "one grant",
       revoked: "read denied",
     },
   });
@@ -241,52 +188,16 @@ function isProcedureGrant(grant: AccessGrant): boolean {
 
 async function verifyEmptyRoleAudience(
   scope: OrganisationExecutionScope,
-  session: import("@kiji-kinetics/tenancy/data/control-plane").IssuedControlSession,
-  base: string,
+  session: IssuedControlSession,
   integrationAccountId: string,
   grant: AccessGrant,
 ): Promise<void> {
-  const policyHeaders = commerceHeaders(session);
-  policyHeaders.set("idempotency-key", "enable-procedure-source-read");
-  const policy = await exports.default.fetch(
-    `${base}/capabilities/commerce.entity.read`,
-    {
-      method: "POST",
-      headers: policyHeaders,
-      body: JSON.stringify({
-        expectedRevision: await accessRevision(scope),
-        capabilityRevision: 1,
-        capabilityVersion: 1,
-        mode: "enabled",
-      }),
-    },
+  await enableCapability(
+    scope.organisationId,
+    session,
+    CAPABILITY_KEYS.commerceEntityRead,
   );
-  expect(policy.status, await policy.clone().text()).toBe(200);
-  const subjectRefId = await opaqueSubjectReference(scope.organisationId, {
-    kind: "organisation_role",
-    firstId: "viewer",
-    secondId: null,
-    revision: 1,
-  });
-  const headers = commerceHeaders(session);
-  headers.set("idempotency-key", "grant-empty-viewer-procedure-source");
-  const response = await exports.default.fetch(`${base}/grants`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      expectedRevision: await accessRevision(scope),
-      subjectRef: { subjectRefId, revision: 1 },
-      target: {
-        kind: "commerce_entity_type",
-        capabilityRef: {
-          capabilityId: "commerce.entity.read",
-          capabilityVersion: 1,
-        },
-        entityTypeId: { origin: "custom", typeId: "bakery_procedure" },
-      },
-    }),
-  });
-  expect(response.status, await response.clone().text()).toBe(200);
+  await grantProcedureRead(scope.organisationId, session, "viewer");
   const resourceScope = integrationResourceScopeForGrant(grant);
   if (resourceScope === null) throw new Error("Missing source scope");
   const label = await createCurrentObservedSourceFlowLabel(scope.database, {
@@ -305,15 +216,28 @@ async function verifyEmptyRoleAudience(
   );
 }
 
-async function accessRevision(
-  scope: OrganisationExecutionScope,
-): Promise<number> {
-  const current = await scope.database
-    .prepare(
-      "SELECT projection_revision AS revision FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(scope.organisationId)
-    .first<{ revision: number }>();
-  if (current === null) throw new Error("Missing access revision");
-  return current.revision;
+async function grantProcedureRead(
+  organisationId: OrganisationExecutionScope["organisationId"],
+  session: IssuedControlSession,
+  role: "owner" | "viewer",
+): Promise<void> {
+  await createGrant(organisationId, session, {
+    subjectRef: {
+      subjectRefId: await opaqueSubjectReference(organisationId, {
+        kind: "organisation_role",
+        firstId: role,
+        secondId: null,
+        revision: 1,
+      }),
+      revision: 1,
+    },
+    target: {
+      kind: "commerce_entity_type",
+      capabilityRef: {
+        capabilityId: CAPABILITY_KEYS.commerceEntityRead,
+        capabilityVersion: 1,
+      },
+      entityTypeId: { origin: "custom", typeId: "bakery_procedure" },
+    },
+  });
 }

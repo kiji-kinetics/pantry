@@ -2,7 +2,6 @@ export {
   encodeCapabilityKey,
   encodeProviderCapabilityKey,
   parseCapabilityKey,
-  parseFileResourceScope,
 } from "./capability-key";
 export {
   compileEffectiveGrantSet,

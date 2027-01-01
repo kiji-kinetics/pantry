@@ -625,37 +625,27 @@ export async function executeWorkspaceSettingsRoute(
       );
       return { kind: "applied" };
     case "revoke_invitation":
-      await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/invitations/${encodeURIComponent(command.invitationId)}/revoke`,
-        "POST",
-        {},
-        configurationVersion,
+      await requestOperation(
+        organisationId,
+        "invitation.revoke",
+        { invitationId: command.invitationId },
+        crypto.randomUUID(),
       );
       return { kind: "applied" };
+    case "renew_invitation_link":
+      return renewInvitationLink(organisationId, command.invitationId);
     case "invite_member": {
-      const raw = await controlMutation(
-        `/v1/control/organisations/${encodeURIComponent(organisationId)}/invitations`,
-        "POST",
+      const { invitationId, already } = await requestOperation(
+        organisationId,
+        "member.invite",
         { email: command.email, role: command.role },
-        configurationVersion,
+        crypto.randomUUID(),
       );
-      if (
-        !isRecord(raw) ||
-        raw.ok !== true ||
-        !isRecord(raw.invitation) ||
-        !isNonEmptyString(raw.invitation.organisationInvitationId)
-      ) {
-        throw new Error("Pantry did not return an invitation link.");
-      }
-      if (!isNonEmptyString(raw.token)) return { kind: "invitation_open" };
-      return {
-        kind: "invitation_created",
-        acceptanceHref: accountInvitationHref(
-          organisationId,
-          raw.invitation.organisationInvitationId,
-          raw.token,
-        ),
-      };
+      if (already === true || !isNonEmptyString(invitationId))
+        return { kind: "invitation_open" };
+      return renewInvitationLink(organisationId, invitationId).catch(
+        (): WorkspaceSettingsCommandResult => ({ kind: "invitation_open" }),
+      );
     }
     case "archive_workspace":
       await controlMutation(
@@ -676,4 +666,25 @@ export async function executeWorkspaceSettingsRoute(
     default:
       return assertNever(command, "Unexpected portal state");
   }
+}
+
+async function renewInvitationLink(
+  organisationId: string,
+  invitationId: string,
+): Promise<WorkspaceSettingsCommandResult> {
+  const answer = await controlMutation(
+    `/v1/control/organisations/${encodeURIComponent(organisationId)}/invitations/${encodeURIComponent(invitationId)}/link`,
+    "POST",
+    {},
+  );
+  if (!isRecord(answer) || !isNonEmptyString(answer.token))
+    throw new Error("Pantry did not return an invitation link.");
+  return {
+    kind: "invitation_link",
+    acceptanceHref: accountInvitationHref(
+      organisationId,
+      invitationId,
+      answer.token,
+    ),
+  };
 }

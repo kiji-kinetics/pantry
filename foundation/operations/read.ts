@@ -13,6 +13,8 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 
+export { oneOf } from "@kiji-kinetics/contract-schema";
+
 type ReadWords = Readonly<Record<Language, string>>;
 
 type ReadMember = Pick<OrganisationMember, "personId" | "userId" | "role">;
@@ -443,10 +445,6 @@ export const ISO_DAY = Type.String({ pattern: "^\\d{4}-\\d\\d-\\d\\d$" });
 
 export function orNull<Schema extends TSchema>(schema: Schema) {
   return Type.Union([schema, Type.Null()]);
-}
-
-export function oneOf<const Values extends readonly string[]>(values: Values) {
-  return Type.Unsafe<Values[number]>({ type: "string", enum: values });
 }
 
 export function boundedList<const Name extends string, Item extends TSchema>(

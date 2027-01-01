@@ -1,18 +1,17 @@
 import { expect, it, type TestContext } from "vitest";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
-import {
-  PROPOSE,
-  accessCapability,
-  accessMutation,
-  propose,
-} from "./commerce-propose-support";
+import { createGrant, enableCapability } from "./access-route-support";
+import { PROPOSE, propose } from "./commerce-propose-support";
 import {
   MERCHANT,
   PRODUCT,
   installEffectAuthority,
 } from "./pi-sdk-effect-support";
-import { installSlackActorFixture } from "./slack-journey-support";
+import {
+  ORGANISATION_ID,
+  installSlackActorFixture,
+} from "./slack-journey-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -33,16 +32,7 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
     "listing",
   );
 
-  const on = await accessCapability(session);
-  expect(on.mode).toBe("enabled");
-  await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
-    expectedRevision: revision,
-    capabilityRevision: on.revision,
-    capabilityVersion: 1,
-    mode: "disabled",
-  }));
-  const off = await accessCapability(session);
-  expect(off.mode).toBe("disabled");
+  await enableCapability(ORGANISATION_ID, session, PROPOSE, "disabled");
 
   const refused = await sendForApproval(session, "first");
   expect(refused.status).toBe(403);
@@ -58,16 +48,8 @@ async function proposePermissionJourney({ task }: TestContext): Promise<void> {
 
   const permission = (refused.body as { permission: { grant: object } })
     .permission;
-  await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
-    expectedRevision: revision,
-    capabilityRevision: off.revision,
-    capabilityVersion: 1,
-    mode: "enabled",
-  }));
-  await accessMutation(session, "/grants", (revision) => ({
-    expectedRevision: revision,
-    ...permission.grant,
-  }));
+  await enableCapability(ORGANISATION_ID, session, PROPOSE);
+  await createGrant(ORGANISATION_ID, session, permission.grant);
 
   const proposed = await sendForApproval(session, "second");
   expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);

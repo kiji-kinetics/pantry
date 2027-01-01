@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -8,11 +8,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  accessControlPath,
-  mutationHeaders,
-  readAccess,
-} from "./access-route-support";
+import { enableCapability, readAccess } from "./access-route-support";
 import {
   commerceClient,
   patchCommerceEntry,
@@ -88,7 +84,7 @@ async function listEntryPermissionJourney({
   });
   const before = await quantity(shop, requestId);
 
-  await changeMode(organisationId, owner.session, LIST_ENTRY_PATCH, "enabled");
+  await enableCapability(organisationId, owner.session, LIST_ENTRY_PATCH);
 
   const moved = await patchCommerceEntry(
     organisationId,
@@ -191,32 +187,4 @@ async function capabilityOf(
     : undefined;
   if (!isRecord(capability)) throw new Error("Capability missing in Access");
   return { view, capability };
-}
-
-async function changeMode(
-  organisationId: string,
-  session: IssuedControlSession,
-  capabilityId: string,
-  mode: "enabled",
-): Promise<void> {
-  const { view, capability } = await capabilityOf(
-    organisationId,
-    session,
-    capabilityId,
-  );
-  if (capability.mode === mode) return;
-  const response = await exports.default.fetch(
-    `${accessControlPath(organisationId)}/capabilities/${capabilityId}`,
-    {
-      method: "POST",
-      headers: mutationHeaders(session),
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: 1,
-        mode,
-      }),
-    },
-  );
-  expect(response.status, await response.clone().text()).toBe(200);
 }

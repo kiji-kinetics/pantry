@@ -2,13 +2,12 @@ import type {
   AccessControlCapabilityView,
   AccessControlView,
   AccessError,
-  AccessGrantTargetSelection,
   AccessRouteTransport,
 } from "@kiji-kinetics/control-api/portal/access-models";
-import type { AccessSubjectRef } from "@kiji-kinetics/contracts";
+import type { AccessChangeRequest } from "@kiji-kinetics/control-api/portal/access-changes";
 import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
-import { accessTransportText } from "./api";
+import { accessErrorText } from "./api";
 
 const MESSAGES = defineMessages({
   en: {
@@ -29,59 +28,41 @@ export type RequestedCapability = Readonly<{
   label: string;
 }>;
 
-type RequestedGrant = Readonly<{
-  subjectRef: AccessSubjectRef;
-  target: AccessGrantTargetSelection;
-}>;
-
 type AccessMutations = Pick<AccessRouteTransport, "read" | "mutate">;
 
-export async function enableCapabilities(
+export async function allowAccess(
   access: AccessMutations,
   organisationId: string,
-  items: readonly RequestedCapability[],
+  requested: Readonly<{
+    capabilities: readonly RequestedCapability[];
+    grants?: readonly AccessChangeRequest[];
+  }>,
   language: Language,
 ): Promise<string | null> {
-  for (const item of items) {
-    const read = await access.read(organisationId, null, null);
-    if (!read.ok) return accessErrorMessage(read.error, language);
+  const read = await access.read(organisationId, null, null);
+  if (!read.ok) return accessErrorMessage(read.error, language);
+  const turnedOff = new Set<string>();
+  for (const item of requested.capabilities) {
     const capability = findCapability(read.value, item);
     if (capability === null)
       return MESSAGES[language].notAvailable(
         CAPABILITY_TEXTS.in(language, item.label),
       );
-    if (capability.mode === "enabled") continue;
-    const changed = await access.mutate(organisationId, {
-      kind: "change_capability_mode",
-      expectedRevision: read.value.revision,
-      capabilityId: item.capabilityId,
-      capabilityVersion: item.capabilityVersion,
-      capabilityRevision: capability.revision,
-      mode: "enabled",
-    });
-    if (!changed.ok) return accessErrorMessage(changed.error, language);
+    if (capability.mode !== "enabled") turnedOff.add(item.capabilityId);
   }
-  return null;
-}
-
-export async function createGrants(
-  access: AccessMutations,
-  organisationId: string,
-  grants: readonly RequestedGrant[],
-  language: Language,
-): Promise<string | null> {
-  for (const grant of grants) {
-    const read = await access.read(organisationId, null, null);
-    if (!read.ok) return accessErrorMessage(read.error, language);
-    const created = await access.mutate(organisationId, {
-      kind: "create_grant",
-      expectedRevision: read.value.revision,
-      subjectRef: grant.subjectRef,
-      target: grant.target,
-    });
-    if (!created.ok) return accessErrorMessage(created.error, language);
-  }
-  return null;
+  const changes: readonly AccessChangeRequest[] = [
+    ...[...turnedOff].map(
+      (capabilityId) =>
+        ({ kind: "mode", capabilityId, mode: "enabled" }) as const,
+    ),
+    ...(requested.grants ?? []),
+  ];
+  if (changes.length === 0) return null;
+  const changed = await access.mutate(organisationId, {
+    kind: "change",
+    changes,
+  });
+  return changed.ok ? null : accessErrorMessage(changed.error, language);
 }
 
 export function mayEnableEvery(
@@ -103,13 +84,10 @@ function mayEnable(
   );
 }
 
-export function accessErrorMessage(
-  error: AccessError,
-  language: Language,
-): string {
+function accessErrorMessage(error: AccessError, language: Language): string {
   return error.kind === "decode"
     ? MESSAGES[language].unreadable
-    : accessTransportText(error.message, language);
+    : accessErrorText(error, language);
 }
 
 function findCapability(

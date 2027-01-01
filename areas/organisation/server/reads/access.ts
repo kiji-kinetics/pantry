@@ -33,6 +33,7 @@ const PLACES = 5;
 
 const MODE = oneOf(["enabled", "approval_required", "disabled"]);
 const HOLDER = Type.Object({
+  grantId: CODE_WORD,
   kind: oneOf([
     "organisation_role",
     "person",
@@ -53,7 +54,7 @@ export const accessRead = defineRead({
   id: "access.read",
   title: { en: "Who may do what", ja: "だれが何をできるか" },
   description:
-    "Read who may use which permission (a capability). search finds capabilities by their name or description in English or Japanese, or by capabilityId, for example payout. personId, from members_read, gives what one person may do through their role or in person. holders are the roles, people, mailboxes and chats that hold it. mode disabled means that nobody can use it now, and approval_required means that a person must approve each use. With no search and no person it gives the names and the counts only. To explain one refusal call access_reason_read.",
+    "Read who may use which permission (a capability). search finds capabilities by their name or description in English or Japanese, or by capabilityId, for example payout. personId, from members_read, gives what one person may do through their role or in person. holders are the roles, people, mailboxes and chats that hold it. mode disabled means that nobody can use it now, and approval_required means that a person must approve each use. With no search and no person it gives the names and the counts only. access_change changes a mode, gives a permission, or ends one by its grantId. To explain one refusal call access_reason_read.",
   words: {
     en: "who may do this, who can approve payouts, who is allowed to, permissions, access rights, what may the staff do, what is Aiko allowed to do, which permissions does the agent have, which roles may change it, which role is allowed to change the menu",
     ja: "だれができますか、権限、アクセス権、支払いを承認できる人、スタッフは何ができますか、Pantryで何ができますか、この人は何をしてよいですか、エージェントの権限、許可、どの役割ができますか、変更する権限、承認する権限があるのはだれ",
@@ -142,7 +143,7 @@ export const accessReasonRead = defineRead({
   id: "access_reason.read",
   title: { en: "Why a person may not do this", ja: "できない理由" },
   description:
-    "Explain why one person may or may not use one capability, in words that you can repeat. capabilityId comes from access_read or from a refusal, and personId from members_read; null is the person who asks. missing says what to change: grant means that neither the role nor the person holds the permission, switched_off means that the capability is off for everybody, connection means that the account behind it does not work. heldBy says who holds the permission now, and changedBy says which roles can give it on the Access page. If answer is allowed and the page still refuses, the page needs a higher role.",
+    "Explain why one person may or may not use one capability, in words that you can repeat. capabilityId comes from access_read or from a refusal, and personId from members_read; null is the person who asks. missing says what to change: grant means that neither the role nor the person holds the permission, switched_off means that the capability is off for everybody, connection means that the account behind it does not work. heldBy says who holds the permission now, and changedBy says which roles can give it, with access_change or on the Access page. If answer is allowed and the page still refuses, the page needs a higher role.",
   words: {
     en: "why can I not do this, why was I refused, permission denied, not allowed, who can give me access, what permission is missing, why can the agent not do it, access denied, why may I not, permission required",
     ja: "なぜできませんか、権限がありません、拒否された理由、許可されていません、だれに頼めばいいですか、足りない権限、エージェントができない理由、アクセスできません、なぜ私はできないのですか、シフトを変更できない、メニューを公開できない、支払いを承認できない、仕入先に支払えない、拒否されたのはなぜ",
@@ -366,7 +367,8 @@ function capabilityMatches(
 function holdersOf(access: AccessControlView, capabilityId: string) {
   return access.grants.items
     .filter(({ capability }) => capability.capabilityId === capabilityId)
-    .map(({ subject, resource, lifecycle }) => ({
+    .map(({ grantId, subject, resource, lifecycle }) => ({
+      grantId,
       kind: subject.kind,
       name: subject.label,
       place: placeOf(resource),

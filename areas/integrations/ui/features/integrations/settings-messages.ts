@@ -19,9 +19,12 @@ export const SETTINGS_MESSAGES = defineMessages({
     invitationCreated: (email: string) => `Invitation created for ${email}.`,
     invitationInvalid: "Enter a valid email and team role.",
     invitationOpen:
-      "This email already has an invitation link. Revoke the invitation to make a new link.",
+      "This email has an open invitation. Choose New link at the invitation to get a link.",
     invitationShare:
       "Share this link with the invited person. They must accept it with their Google account.",
+    invitationNewShare:
+      "Share this new link with the invited person. The link before it does not work any more.",
+    invitationLinkReady: "New invitation link ready.",
     invitationLink: "Invitation link",
   },
   ja: {
@@ -43,9 +46,12 @@ export const SETTINGS_MESSAGES = defineMessages({
     invitationCreated: (email) => `${email} への招待を作成しました。`,
     invitationInvalid: "有効なメールアドレスと役割を入力してください。",
     invitationOpen:
-      "このメールアドレスには招待リンクがすでにあります。新しいリンクを作るには、招待を取り消してください。",
+      "このメールアドレスには有効な招待があります。招待の「新しいリンク」を選ぶと、リンクを作成できます。",
     invitationShare:
       "招待する相手にこのリンクを共有してください。相手は Google アカウントで招待を承諾します。",
+    invitationNewShare:
+      "招待する相手にこの新しいリンクを共有してください。前のリンクは使えなくなりました。",
+    invitationLinkReady: "新しい招待リンクを作成しました。",
     invitationLink: "招待リンク",
   },
 });

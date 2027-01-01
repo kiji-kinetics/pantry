@@ -43,6 +43,8 @@ const MESSAGES = defineMessages({
     confirmRemoval: "Confirm removal",
     invitedAs: (role: string, until: string) =>
       `Invited as ${role} · until ${until}`,
+    newLink: "New link",
+    newLinkFor: (email: string) => `New link for ${email}`,
     revoke: "Revoke",
     confirmRevoke: "Confirm revoke",
     archiveTitle: "Archive workspace",
@@ -62,6 +64,8 @@ const MESSAGES = defineMessages({
     roleFor: (name) => `${name} の役割`,
     confirmRemoval: "削除を確定",
     invitedAs: (role, until) => `${role}として招待 · ${until}まで有効`,
+    newLink: "新しいリンク",
+    newLinkFor: (email) => `${email} の新しいリンク`,
     revoke: "取り消し",
     confirmRevoke: "取り消しを確定",
     archiveTitle: "ワークスペースのアーカイブ",
@@ -147,6 +151,7 @@ export function WorkspaceSettingsPage(
           {renderOrganisationInvitations(
             props.invitations,
             props.actions.revokeInvitation,
+            props.actions.renewInvitationLink,
             props.mutations,
             props.pendingConfirm,
             props.requestConfirm,
@@ -312,6 +317,7 @@ function renderOrganisationMember(
 function renderOrganisationInvitations(
   invitations: readonly OrganisationInvitation[],
   revoke: SettingsMouseHandler,
+  renewLink: SettingsMouseHandler,
   mutations: MutationLedger,
   pendingConfirm: string | null,
   requestConfirm: (key: string) => void,
@@ -329,17 +335,28 @@ function renderOrganisationInvitations(
   return invitations
     .filter(isPendingInvitation)
     .map(
-      renderOrganisationInvitationRow.bind(null, revoke, controls, canManage),
+      renderOrganisationInvitationRow.bind(
+        null,
+        revoke,
+        renewLink,
+        controls,
+        canManage,
+      ),
     );
 }
 
 function renderOrganisationInvitationRow(
   revoke: SettingsMouseHandler,
+  renewLink: SettingsMouseHandler,
   controls: RowControls,
   canManage: boolean,
   invitation: Variant<OrganisationInvitation, "pending">,
 ): React.ReactNode {
   const messages = controls.messages;
+  const rowBusy = isInvitationMutation(
+    controls.mutations,
+    invitation.organisationInvitationId,
+  );
   return (
     <div className="account-row" key={invitation.organisationInvitationId}>
       <span>
@@ -352,20 +369,27 @@ function renderOrganisationInvitationRow(
         </small>
       </span>
       {canManage ? (
-        <ConfirmButton
-          confirmKey={`revoke:${invitation.organisationInvitationId}`}
-          pendingConfirm={controls.pendingConfirm}
-          requestConfirm={controls.requestConfirm}
-          onConfirmed={revoke}
-          disabled={isInvitationMutation(
-            controls.mutations,
-            invitation.organisationInvitationId,
-          )}
-          label={messages.revoke}
-          confirmLabel={messages.confirmRevoke}
-          name={invitation.invitedEmail}
-          data={{ "invitation-id": invitation.organisationInvitationId }}
-        />
+        <div className="account-actions">
+          <Button
+            aria-label={messages.newLinkFor(invitation.invitedEmail)}
+            data-invitation-id={invitation.organisationInvitationId}
+            disabled={rowBusy}
+            onClick={renewLink}
+          >
+            {messages.newLink}
+          </Button>
+          <ConfirmButton
+            confirmKey={`revoke:${invitation.organisationInvitationId}`}
+            pendingConfirm={controls.pendingConfirm}
+            requestConfirm={controls.requestConfirm}
+            onConfirmed={revoke}
+            disabled={rowBusy}
+            label={messages.revoke}
+            confirmLabel={messages.confirmRevoke}
+            name={invitation.invitedEmail}
+            data={{ "invitation-id": invitation.organisationInvitationId }}
+          />
+        </div>
       ) : null}
       {renderMutationFeedback(controls.feedback, {
         kind: "invitation",

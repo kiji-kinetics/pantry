@@ -481,6 +481,7 @@ export type WorkspaceSettingsPageActions = {
   readonly changeMemberRole: SettingsSelectHandler;
   readonly removeMember: SettingsMouseHandler;
   readonly revokeInvitation: SettingsMouseHandler;
+  readonly renewInvitationLink: SettingsMouseHandler;
   readonly inviteMember: SettingsFormHandler;
   readonly archiveOrganisation: () => Promise<void>;
   readonly restoreOrganisation: () => Promise<void>;
@@ -494,6 +495,7 @@ export type WorkspaceSettingsCommand =
     }
   | { readonly kind: "remove_member"; readonly personId: string }
   | { readonly kind: "revoke_invitation"; readonly invitationId: string }
+  | { readonly kind: "renew_invitation_link"; readonly invitationId: string }
   | {
       readonly kind: "invite_member";
       readonly email: string;
@@ -528,7 +530,7 @@ export type WorkspaceSettingsRouteData = {
 
 export type WorkspaceSettingsCommandResult =
   | Readonly<{ kind: "applied"; acceptanceHref?: never }>
-  | Readonly<{ kind: "invitation_created"; acceptanceHref: string }>
+  | Readonly<{ kind: "invitation_link"; acceptanceHref: string }>
   | Readonly<{ kind: "invitation_open"; acceptanceHref?: never }>;
 
 export type WorkspaceSettingsRouteTransport = {

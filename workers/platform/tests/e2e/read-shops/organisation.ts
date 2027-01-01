@@ -6,6 +6,8 @@ import { isRecord } from "@kiji-kinetics/std";
 import { requireOrganisationExecutionScope } from "../../organisation-execution-fixture";
 import { enableCapability, mutationHeaders } from "../access-route-support";
 import { type Member } from "../memory-support";
+import { operate } from "../operation-support";
+import { inviteAsOwner } from "../organisation-fixture";
 import { rowsOf } from "../read-journey-support";
 
 export const SHIFT = CAPABILITY_KEYS.rosterSave;
@@ -136,7 +138,12 @@ export async function openOffice(
     return answer;
   };
   await enableCapability(organisationId, owner.session, SHIFT);
-  await change("/invitations", { email: INVITED, role: "operator" });
-  await change("/access-control/ai-budget", { expectedRevision: 1, limits });
+  await inviteAsOwner(organisationId, INVITED, "operator");
+  const budget = await operate(owner, owner, "ai_budget.set", {
+    tokens: limits.maxTokens,
+    seconds: limits.maxWallMs / 1_000,
+    toolCalls: limits.maxToolCalls,
+  });
+  expect(budget.status, JSON.stringify(budget.body)).toBe(200);
   return morningAgent(owner, (command) => change("/operations", command));
 }

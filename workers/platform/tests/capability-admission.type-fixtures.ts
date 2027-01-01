@@ -1,7 +1,4 @@
-import {
-  applyVersionedAccessDefaults,
-  changeVersionedCapabilityPolicy,
-} from "@kiji-kinetics/authority/access-control/capability-mutations";
+import { settleAccessDefaults } from "@kiji-kinetics/authority/access-control/access-changes";
 import {
   prepareReadAndProposeAccessDefaults,
   writeOrganisationCapabilityPolicy,
@@ -15,8 +12,7 @@ import {
   ensureWhatsAppSupportContextGrant,
 } from "@kiji-kinetics/area-inbox/server/data/whatsapp";
 
-declare const change: Parameters<typeof changeVersionedCapabilityPolicy>[0];
-declare const defaults: Parameters<typeof applyVersionedAccessDefaults>[0];
+declare const defaults: Parameters<typeof settleAccessDefaults>[0];
 declare const policy: Parameters<typeof writeOrganisationCapabilityPolicy>[0];
 declare const setup: Parameters<typeof selectSetupTemplates>[0];
 declare const publication: Parameters<typeof publishCommerceExportPreset>[0];
@@ -38,21 +34,18 @@ declare const materialize: Extract<
   { kind: "materialize" }
 >;
 
-const { scope, ...unscopedChange } = change;
-const { scope: defaultsScope, ...unscopedDefaults } = defaults;
+const { scope, ...unscopedDefaults } = defaults;
 const { scope: policyScope, ...unscopedPolicy } = policy;
 const { scope: setupScope, ...unscopedSetup } = setup;
 const { scope: publicationScope, ...unscopedPublication } = publication;
 const { scope: bindingScope, ...unscopedBinding } = binding;
 const { scope: repairScope, ...unscopedRepair } = repair;
-const { identity, ...unsettledChange } = change;
+const { mutation, ...unsettledDefaults } = defaults;
 const { admission, ...unadmittedBaseline } = baseline;
 const { auditEventId, ...unacceptedMutation } = accepted;
 
-// @ts-expect-error Every capability mutation carries captured placement.
-changeVersionedCapabilityPolicy(unscopedChange);
 // @ts-expect-error Baseline application carries captured placement.
-applyVersionedAccessDefaults(unscopedDefaults);
+settleAccessDefaults(unscopedDefaults);
 // @ts-expect-error Direct policy changes carry captured placement.
 writeOrganisationCapabilityPolicy(unscopedPolicy);
 // @ts-expect-error Setup materialization carries captured placement.
@@ -64,9 +57,9 @@ assignWhatsAppSupportAgent(unscopedBinding);
 // @ts-expect-error Grant repair carries captured placement.
 ensureWhatsAppSupportContextGrant(unscopedRepair);
 // @ts-expect-error Policy and its receipt must settle together.
-changeVersionedCapabilityPolicy(unsettledChange);
+settleAccessDefaults(unsettledDefaults);
 // @ts-expect-error A spread loses the private scope authority.
-applyVersionedAccessDefaults({ ...defaults, scope: { ...scope } });
+settleAccessDefaults({ ...defaults, scope: { ...scope } });
 writeOrganisationCapabilityPolicy({
   ...policy,
   // @ts-expect-error An independent organisation identity cannot override captured scope.

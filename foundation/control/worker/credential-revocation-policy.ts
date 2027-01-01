@@ -1,11 +1,10 @@
-import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   activateCredentialRevocationPolicy,
   type CredentialRevocationCommit,
 } from "@kiji-kinetics/authority/credential-vault/index";
+import { publishOrganisationPolicy } from "@kiji-kinetics/authority/publish-policy";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
 export async function activateRevocationPolicy(
   env: Env,
@@ -13,30 +12,18 @@ export async function activateRevocationPolicy(
   committed: CredentialRevocationCommit,
   now: number,
 ): Promise<{ readonly ok: boolean }> {
-  const organisationId = scope.organisationId;
+  const published = await publishOrganisationPolicy(env, scope, now);
+  if (published === null) return { ok: false };
+  const { head, consumers, delivered, pending } = published.activation;
   try {
-    const organisation = await requireActiveOrganisationActorAtPlacement({
-      env,
-      organisationId,
-      placement: scope.placement,
-      now,
-    });
-    const published = await compilePublishAndActivateOrganisationPolicy({
-      bindings: { db: scope.database, kv: env.POLICY_KV },
-      organisationId,
-      organisation,
-      now,
-    });
-    if (!published.ok) return { ok: false };
-
     await activateCredentialRevocationPolicy({
       db: scope.database,
       commit: committed,
-      policyVersion: published.value.activation.head.activeVersion,
-      restrictionVersion: published.value.activation.head.restrictionVersion,
-      targetConsumerCount: published.value.activation.consumers,
-      acknowledgedConsumerCount: published.value.activation.delivered,
-      pendingConsumerCount: published.value.activation.pending,
+      policyVersion: head.activeVersion,
+      restrictionVersion: head.restrictionVersion,
+      targetConsumerCount: consumers,
+      acknowledgedConsumerCount: delivered,
+      pendingConsumerCount: pending,
       activatedAt: now,
     });
     return { ok: true };

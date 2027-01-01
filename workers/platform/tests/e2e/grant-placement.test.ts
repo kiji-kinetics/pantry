@@ -2,27 +2,27 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, vi, type TestContext } from "vitest";
 import {
-  createVersionedAccessGrant,
-  revokeVersionedAccessGrant,
-} from "@kiji-kinetics/authority/access-control/grant-mutations";
+  planAccessChanges,
+  settleAccessChanges,
+  type AccessChange,
+} from "@kiji-kinetics/authority/access-control/access-changes";
 import { readAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
-import { readControlMutationReplay } from "@kiji-kinetics/tenancy/data/control-mutation";
+import {
+  readControlMutationReplay,
+  type ControlMutation,
+} from "@kiji-kinetics/tenancy/data/control-mutation";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
-import { parseOrganisationPlacementMoveTarget } from "@kiji-kinetics/tenancy/data/organisation-placement";
 import {
-  startActorRelocation,
-  resumeActorRelocation,
-  type ActorRelocationId,
-} from "@kiji-kinetics/actor-runtime/actors/actor-relocation";
+  completeRetainedPlacement,
+  interceptPlacementSession,
+  type PlacementRace,
+} from "./placement-race-support";
 import {
   installDiscoveryActorFixture,
   ORGANISATION_ID,
   OTHER_ORGANISATION_ID,
 } from "./slack-journey-support";
-
-const isScopeActive = OrganisationExecutionScope.prototype.isActive;
-type Race = { relocationId: ActorRelocationId | null };
 
 it(
   "settles grants atomically across cleanup failure, freeze and relocation",
@@ -42,59 +42,17 @@ async function grantPlacementJourney({ task }: TestContext) {
   if (!supplier.ok) throw new Error(supplier.error.code);
   const otherBefore = await organisationEvidence(OTHER_ORGANISATION_ID);
   const initialRevision = await revision();
-  const create = {
-    scope: source,
-    grantId: "grant_plan55_file",
-    expectedProjectionRevision: initialRevision,
+  const allow: AccessChange = {
+    kind: "grant",
     subject: supplier.value.subject,
     target: supplier.value.target,
-    actorUserId: operator,
-    ...settlement("create"),
   };
-  const created = await createVersionedAccessGrant(create);
-  expect(created).toMatchObject({
-    ok: true,
-    value: {
-      projectionRevision: initialRevision + 1,
-      grant: { lifecycle: { kind: "active", revision: 1 } },
-    },
-  });
-  expect(await grantSyncCount(create.grantId)).toBe(1);
-  expect(
-    await receiptReplay(operator, "create", create.grantId, create.boundary),
-  ).toMatchObject({
-    kind: "replay",
-    receipt: {
-      responseStatus: 200,
-      responseBody: { grant: { grantId: create.grantId } },
-    },
-  });
-  expect(await createVersionedAccessGrant(create)).toMatchObject({
-    ok: true,
-    value: { recovered: true },
-  });
-  const afterCreate = await organisationEvidence(ORGANISATION_ID);
-  expect(
-    await createVersionedAccessGrant({
-      ...create,
-      grantId: "grant_plan55_stale",
-      ...settlement("stale_create"),
-    }),
-  ).toMatchObject({
-    ok: false,
-    error: { code: "access_control_revision_conflict" },
-  });
-  expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterCreate);
-
-  const revoke = {
-    scope: source,
+  const revokeSupplier: AccessChange = {
+    kind: "revoke",
     grantId: supplier.value.grantId,
-    expectedProjectionRevision: initialRevision + 1,
-    expectedGrantRevision: 1,
-    actorUserId: operator,
-    reason: "Operator removed file access",
-    ...settlement("revoke_supplier"),
   };
+
+  const first = await planned(source, [revokeSupplier]);
   const beforeCleanup = await organisationEvidence(ORGANISATION_ID);
   await fixtureDatabase()
     .prepare(
@@ -103,33 +61,32 @@ async function grantPlacementJourney({ task }: TestContext) {
     BEGIN SELECT RAISE(ABORT, 'grant_cleanup_failure'); END`,
     )
     .run();
+  const failed = settlement(operator, "revoke_supplier");
   try {
-    expect(await revokeVersionedAccessGrant(revoke)).toMatchObject({
-      ok: false,
-      error: { code: "access_grant_mutation_failed" },
-    });
+    expect(
+      await settleAccessChanges({
+        scope: source,
+        plan: first,
+        mutation: failed,
+      }),
+    ).toEqual({ ok: false, error: "access_write_failed" });
   } finally {
     await fixtureDatabase().prepare("DROP TRIGGER grant_cleanup_failure").run();
   }
   expect(await organisationEvidence(ORGANISATION_ID)).toEqual(beforeCleanup);
+  expect(await receiptReplay(failed)).toEqual({ kind: "absent" });
+
   expect(
-    await receiptReplay(operator, "revoke", revoke.grantId, revoke.boundary),
-  ).toEqual({ kind: "absent" });
-  const revoked = await revokeVersionedAccessGrant(revoke);
-  expect(revoked).toMatchObject({
-    ok: true,
-    value: {
-      projectionRevision: initialRevision + 2,
-      grant: { lifecycle: { kind: "revoked", revision: 2 } },
-    },
-  });
-  expect(await grantSyncCount(revoke.grantId)).toBe(0);
+    await settleAccessChanges({ scope: source, plan: first, mutation: failed }),
+  ).toEqual({ ok: true, value: [] });
+  expect(await revision()).toBe(initialRevision + 1);
+  expect(await grantSyncCount(supplier.value.grantId)).toBe(0);
   expect(
     await fixtureDatabase()
       .prepare(
         "SELECT count(*) AS count FROM file_grant_admission WHERE organisation_id = ? AND grant_id = ?",
       )
-      .bind(ORGANISATION_ID, revoke.grantId)
+      .bind(ORGANISATION_ID, supplier.value.grantId)
       .first(),
   ).toEqual({ count: 0 });
   expect(
@@ -140,93 +97,65 @@ async function grantPlacementJourney({ task }: TestContext) {
       .bind(ORGANISATION_ID)
       .first(),
   ).toEqual({ lifecycle: "superseded", superseded_reason: "grant_revoked" });
-  expect(
-    await receiptReplay(operator, "revoke", revoke.grantId, revoke.boundary),
-  ).toMatchObject({
+  expect(await receiptReplay(failed)).toMatchObject({
     kind: "replay",
-    receipt: { responseBody: { grant: { lifecycle: { kind: "revoked" } } } },
-  });
-  expect(await revokeVersionedAccessGrant(revoke)).toMatchObject({
-    ok: true,
-    value: { recovered: true },
+    receipt: { responseBody: { revoked: [supplier.value.grantId] } },
   });
   const afterRevoke = await organisationEvidence(ORGANISATION_ID);
   expect(
-    await revokeVersionedAccessGrant({
-      ...revoke,
-      ...settlement("distinct_revoke"),
+    await settleAccessChanges({
+      scope: source,
+      plan: first,
+      mutation: settlement(operator, "stale_revoke"),
     }),
-  ).toMatchObject({
-    ok: false,
-    error: { code: "access_control_revision_conflict" },
-  });
+  ).toEqual({ ok: false, error: "access_conflict" });
   expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterRevoke);
 
-  const race: Race = { relocationId: null };
-  const pause = vi
-    .spyOn(OrganisationExecutionScope.prototype, "isActive")
-    .mockImplementationOnce(
-      freezeAfterCheck.bind(null, source, race, "e2e-cleanup-live"),
-    );
-  try {
-    expect(
-      await createVersionedAccessGrant({
-        ...create,
-        grantId: "grant_plan55_frozen",
-        expectedProjectionRevision: initialRevision + 2,
-        ...settlement("frozen_create"),
-      }),
-    ).toMatchObject({ ok: false });
-    expect(pause).toHaveBeenCalled();
-  } finally {
-    pause.mockRestore();
-  }
-  expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterRevoke);
-  await recover(race);
-  expect(
-    await createVersionedAccessGrant({
-      ...create,
-      grantId: "grant_plan55_retired",
-      expectedProjectionRevision: initialRevision + 2,
-      ...settlement("retired_create"),
-    }),
-  ).toMatchObject({
-    ok: false,
-    error: { code: "access_grant_mutation_failed" },
+  const creation = settlement(operator, "create");
+  const created = await settleAccessChanges({
+    scope: source,
+    plan: await planned(source, [allow]),
+    mutation: creation,
   });
+  const grantId = created.ok ? created.value[0]?.grantId : undefined;
+  if (grantId === undefined) throw new Error(JSON.stringify(created));
+  expect(await revision()).toBe(initialRevision + 2);
+  expect(await grantSyncCount(grantId)).toBe(1);
+  expect(await receiptReplay(creation)).toMatchObject({
+    kind: "replay",
+    receipt: { responseStatus: 200, responseBody: { grants: [{ grantId }] } },
+  });
+  const afterCreate = await organisationEvidence(ORGANISATION_ID);
+
+  const revokeCreated: AccessChange = { kind: "revoke", grantId };
+  const relocationId = await freezeDuring(source, [revokeCreated], operator);
+  expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterCreate);
+  await completeRetainedPlacement(relocationId);
+  expect(
+    await settleAccessChanges({
+      scope: source,
+      plan: await planned(source, [revokeCreated]),
+      mutation: settlement(operator, "retired_revoke"),
+    }),
+  ).toMatchObject({ ok: false });
   const target = await currentScope();
-  const targetRevoke = {
-    ...revoke,
-    scope: target,
-    grantId: create.grantId,
-    expectedProjectionRevision: initialRevision + 2,
-    ...settlement("target_revoke"),
-  };
-  const revokeRace: Race = { relocationId: null };
-  const revokePause = vi
-    .spyOn(OrganisationExecutionScope.prototype, "isActive")
-    .mockImplementationOnce(
-      freezeAfterCheck.bind(null, target, revokeRace, "e2e-cleanup-recovery"),
-    );
-  try {
-    expect(await revokeVersionedAccessGrant(targetRevoke)).toMatchObject({
-      ok: false,
-    });
-  } finally {
-    revokePause.mockRestore();
-  }
-  expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterRevoke);
-  await recover(revokeRace);
+  const secondRelocationId = await freezeDuring(
+    target,
+    [revokeCreated, allow],
+    operator,
+  );
+  expect(await organisationEvidence(ORGANISATION_ID)).toEqual(afterCreate);
+  await completeRetainedPlacement(secondRelocationId);
+  const live = await currentScope();
   expect(
-    await revokeVersionedAccessGrant({
-      ...targetRevoke,
-      scope: await currentScope(),
+    await settleAccessChanges({
+      scope: live,
+      plan: await planned(live, [revokeCreated]),
+      mutation: settlement(operator, "target_revoke"),
     }),
-  ).toMatchObject({
-    ok: true,
-    value: { projectionRevision: initialRevision + 3 },
-  });
-  expect(await grantSyncCount(create.grantId)).toBe(0);
+  ).toEqual({ ok: true, value: [] });
+  expect(await revision()).toBe(initialRevision + 3);
+  expect(await grantSyncCount(grantId)).toBe(0);
   expect(await organisationEvidence(OTHER_ORGANISATION_ID)).toEqual(
     otherBefore,
   );
@@ -235,11 +164,10 @@ async function grantPlacementJourney({ task }: TestContext) {
       create:
         "grant, file sync, revision, receipt and audit committed together",
       replay:
-        "committed create and revoke replay; stale distinct operations have no effects",
+        "committed create and revoke have a receipt; a stale plan has no effects",
       cleanupFailure:
         "projection failure rolls back revocation, cleanup, revision, receipt and audit",
-      freeze:
-        "create and revoke rejected after active-scope check; no dependent writes",
+      freeze: "changes rejected after the plan was read; no dependent writes",
       recovery:
         "retired scope rejected; fresh scope completed revocation after two relocations",
       isolation: "other organisation unchanged",
@@ -248,10 +176,63 @@ async function grantPlacementJourney({ task }: TestContext) {
   });
 }
 
-function settlement(name: string) {
+async function planned(
+  scope: OrganisationExecutionScope,
+  changes: readonly AccessChange[],
+) {
+  const plan = await planAccessChanges({ scope, changes });
+  if (!plan.ok) throw new Error(plan.error);
+  return plan.value;
+}
+
+async function freezeDuring(
+  scope: OrganisationExecutionScope,
+  changes: readonly AccessChange[],
+  operator: UserId,
+) {
+  const plan = await planned(scope, changes);
+  const race: PlacementRace = {
+    organisationId: ORGANISATION_ID,
+    phase: { kind: "waiting" },
+  };
+  const withSession = fixtureDatabase().withSession.bind(fixtureDatabase());
+  const intercepted = vi
+    .spyOn(fixtureDatabase(), "withSession")
+    .mockImplementation(
+      interceptPlacementSession.bind(null, race, withSession),
+    );
+  try {
+    expect(
+      await settleAccessChanges({
+        scope,
+        plan,
+        mutation: settlement(operator, `frozen_${scope.fenceToken}`),
+      }),
+    ).toEqual({ ok: false, error: "access_conflict" });
+  } finally {
+    intercepted.mockRestore();
+    await env.DB.prepare(
+      "DROP TRIGGER IF EXISTS lifecycle_interrupt_publication",
+    ).run();
+  }
+  if (race.phase.kind !== "frozen")
+    throw new Error("The change never reached its commit race");
+  return race.phase.relocationId;
+}
+
+function settlement(
+  userId: UserId,
+  name: string,
+): ControlMutation<"unversioned"> {
   return {
+    scope: {
+      userId,
+      organisationScope: ORGANISATION_ID,
+      route: "operation:access.change",
+      operation: "access.change",
+    },
     boundary: {
-      kind: "unversioned" as const,
+      kind: "unversioned",
       idempotencyKey: `p55_grant_${name}`,
       requestHash: `p55_grant_${name}`,
     },
@@ -304,23 +285,8 @@ async function grantSyncCount(grantId: string) {
       .first<{ count: number }>()
   )?.count;
 }
-function receiptReplay(
-  userId: UserId,
-  operation: "create" | "revoke",
-  grantId: string,
-  boundary: ReturnType<typeof settlement>["boundary"],
-) {
-  const base = `/v1/control/organisations/${ORGANISATION_ID}/access-control/grants`;
-  return readControlMutationReplay({
-    db: fixtureDatabase(),
-    scope: {
-      userId,
-      organisationScope: ORGANISATION_ID,
-      route: operation === "create" ? base : `${base}/${grantId}/revoke`,
-      operation: `access_control.grant.${operation}`,
-    },
-    boundary,
-  });
+function receiptReplay({ scope, boundary }: ControlMutation<"unversioned">) {
+  return readControlMutationReplay({ db: fixtureDatabase(), scope, boundary });
 }
 async function organisationEvidence(organisationId: typeof ORGANISATION_ID) {
   const [grants, onboarding, receipts, audits, admissions, sync, projections] =
@@ -374,49 +340,4 @@ async function organisationEvidence(organisationId: typeof ORGANISATION_ID) {
 function statementRows(result: D1Result | undefined) {
   if (!result) throw new Error("Missing evidence query result");
   return result.results;
-}
-async function freezeAfterCheck(
-  scope: OrganisationExecutionScope,
-  race: Race,
-  placementCellId: "e2e-cleanup-live" | "e2e-cleanup-recovery",
-) {
-  const active = await isScopeActive.call(scope);
-  expect(active).toBe(true);
-  const target = parseOrganisationPlacementMoveTarget({
-    kind: "affinity",
-    placementCellId,
-    locationHint: "wnam",
-  });
-  if (!target.ok) throw new Error(target.error.code);
-  const move = await startActorRelocation({
-    env,
-    organisationId: ORGANISATION_ID,
-    target: target.value,
-    now: Date.now(),
-  });
-  if (!move.ok) throw new Error(JSON.stringify(move.error));
-  race.relocationId = move.value.relocationId;
-  await env.DB.prepare(
-    `CREATE TRIGGER grant_race_hold BEFORE UPDATE OF status ON state_object_relocation
-    WHEN NEW.status = 'published' BEGIN SELECT RAISE(ABORT, 'grant_race_hold'); END`,
-  ).run();
-  await expect(
-    resumeActorRelocation({
-      env,
-      relocationId: move.value.relocationId,
-      now: Date.now(),
-    }),
-  ).rejects.toThrow("grant_race_hold");
-  return active;
-}
-async function recover(race: Race) {
-  if (race.relocationId === null) throw new Error("Placement was not frozen");
-  await env.DB.prepare("DROP TRIGGER grant_race_hold").run();
-  expect(
-    await resumeActorRelocation({
-      env,
-      relocationId: race.relocationId,
-      now: Date.now(),
-    }),
-  ).toMatchObject({ ok: true, value: { status: "retained" } });
 }

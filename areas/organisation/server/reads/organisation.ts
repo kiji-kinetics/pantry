@@ -13,6 +13,7 @@ import {
 import { readActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readWorkspaceAiBudget } from "@kiji-kinetics/tenancy/data/workspace-ai-budget";
 import { Type } from "typebox";
+import { aiBudgetLimits } from "../operations/ai-budget";
 import {
   buildOnboardingProjection,
   type OnboardingProjection,
@@ -134,7 +135,7 @@ export const aiBudgetRead = defineRead({
   id: "ai_budget.read",
   title: { en: "AI limits of a run", ja: "AIの上限" },
   description:
-    "Read the limits that the shop set for one run of an agent: the tokens, the seconds and the tool calls after which the run stops. They are limits of each run, not of a day or a month, so nothing is used up between runs. active false means that a new limit is saved and does not apply yet; before gives the limits that apply until then. For the use and the cost of the month call billing_account_read. An owner or an admin changes the limits on the Access page.",
+    "Read the limits that the shop set for one run of an agent: the tokens, the seconds and the tool calls after which the run stops. They are limits of each run, not of a day or a month, so nothing is used up between runs. active false means that a new limit is saved and does not apply yet; before gives the limits that apply until then. For the use and the cost of the month call billing_account_read. An owner or an admin changes the limits with ai_budget_set or on the Access page.",
   words: {
     en: "AI budget, token limit, why did the agent stop early, how long may the agent work, tool call limit, limit of a run, AI spending limit",
     ja: "AIの予算、トークンの上限、エージェントが途中で止まる理由、エージェントは何分まで働けますか、ツールの回数の上限、作業時間、1回の実行の上限",
@@ -166,24 +167,10 @@ export const aiBudgetRead = defineRead({
     return {
       kind: "found",
       view: {
-        ...limitsView(budget.value.limits),
+        ...aiBudgetLimits(budget.value.limits),
         active,
-        before: active ? null : limitsView(budget.value.previousLimits),
+        before: active ? null : aiBudgetLimits(budget.value.previousLimits),
       },
     };
   },
 });
-
-function limitsView(
-  limits: Readonly<{
-    maxTokens: number;
-    maxWallMs: number;
-    maxToolCalls: number;
-  }>,
-) {
-  return {
-    tokens: limits.maxTokens,
-    seconds: limits.maxWallMs / 1_000,
-    toolCalls: limits.maxToolCalls,
-  };
-}
