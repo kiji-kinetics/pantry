@@ -68,6 +68,53 @@ function shownPassage(text: string): string | null {
     : `${text.slice(0, SHOWN_PASSAGE)}…`;
 }
 
+const SHOWN_TEXT = 1_500;
+
+const TEXT_NOT_SHOWN: Words = {
+  en: "Characters of the text that this card does not show",
+  ja: "このカードに表示していない文字数",
+};
+
+function changedLines(text: string, other: string): string {
+  const lines = text.split("\n");
+  const others = other.split("\n");
+  const shorter = Math.min(lines.length, others.length);
+  let start = 0;
+  while (start < shorter && lines[start] === others[start]) start += 1;
+  let end = 0;
+  while (
+    end < shorter - start &&
+    lines[lines.length - 1 - end] === others[others.length - 1 - end]
+  )
+    end += 1;
+  return lines.slice(start, lines.length - end).join("\n");
+}
+
+export function longTextFacts(
+  label: Words,
+  before: string | null,
+  after: string,
+): readonly OperationFact[] {
+  const shown = {
+    before: before === null ? "" : changedLines(before, after),
+    after: before === null ? after : changedLines(after, before),
+  };
+  const cut =
+    Math.max(0, shown.before.length - SHOWN_TEXT) +
+    Math.max(0, shown.after.length - SHOWN_TEXT);
+  return [
+    {
+      label,
+      before: shown.before.slice(0, SHOWN_TEXT) || null,
+      after: shown.after.slice(0, SHOWN_TEXT) || null,
+      written: true,
+    },
+    ...(cut === 0
+      ? []
+      : [{ label: TEXT_NOT_SHOWN, before: null, after: String(cut) }]),
+  ];
+}
+
 export function unchangedPassage(
   edits: readonly Readonly<{ oldText: string; newText: string }>[],
 ): number {

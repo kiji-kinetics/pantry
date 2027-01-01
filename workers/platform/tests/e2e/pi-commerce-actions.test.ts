@@ -828,7 +828,7 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   if (answered === undefined) throw new Error("The model got no request");
   const told = toolOutputs(answered);
   expect(told.at(-2)).toContain(
-    "No setup change was staged, and nothing changed (agent_operation_invalid).",
+    "No setup change was staged, and nothing changed (operator_draft_invalid).",
   );
   expect(told.at(-1)).toContain(
     `Nothing was proposed, and nothing changed. This turn has not read the offer ${offer.id}`,

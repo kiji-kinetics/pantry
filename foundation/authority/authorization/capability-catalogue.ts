@@ -88,6 +88,7 @@ export const CAPABILITY_KEYS = {
   billingAccountManage: "billing.account.manage",
   organisationLogoChange: "organisation.logo.change",
   organisationMemberManage: "organisation.member.manage",
+  organisationAgentManage: "organisation.agent.manage",
   bakeRead: "kitchen.bake.read",
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
@@ -282,7 +283,7 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityPlaneContext]: {
-    label: capabilityText("Read scoped commerce context"),
+    label: capabilityText("Read the commerce data of the shop"),
     description: capabilityText(
       "Read the scoped commerce graph assembled for an agent.",
     ),
@@ -879,6 +880,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of the members"),
     description: capabilityText(
       "Propose the role of a member, the removal of a member, an invitation to the shop, or the end of an invitation, as an admin does on the Organisation settings. A person confirms each step: a change of a role or of the members needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.organisationAgentManage]: {
+    label: capabilityText("Propose a change of the agents"),
+    description: capabilityText(
+      "Propose an area of work, a skill, an agent or its schedule, the event that starts an agent, its token limit, or a run of an agent, as an admin does on the Agents page. A person confirms each step: a new permission of an agent needs a passkey or a new Google sign-in. Only for an admin or the owner who asked.",
     ),
     category: "agent_operations",
     risk: "propose",

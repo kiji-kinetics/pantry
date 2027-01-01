@@ -1338,17 +1338,19 @@ function submitNewAgent(
   }
   steps.push({
     kind: "create_agent_definition",
-    build: (current, initial) => ({
+    build: (current) => ({
       kind: "create_agent_definition",
       displayName,
       role,
       purpose,
       instructions,
       requestedCapabilities,
-      skillRefs: includeSkill ? newSkillRefs(current, initial) : [],
+      skillRefs: includeSkill ? skillRefsNamed(current, skillTitle) : [],
     }),
   });
-  steps.push(...activateAgentSteps(newDefinition));
+  steps.push(
+    ...activateAgentSteps((current) => definitionNamed(current, displayName)),
+  );
   void props
     .run(
       NEW_AGENT_FORM_KEY,
@@ -1364,31 +1366,36 @@ function navigateWhenCreated(onCreated: () => void, created: boolean): void {
   if (created) onCreated();
 }
 
-function newDefinition(
-  current: AgentOperationsSnapshot,
-  initial: AgentOperationsSnapshot,
+function definitionNamed(
+  { definitions }: AgentOperationsSnapshot,
+  name: string,
 ): AgentDefinition | null {
-  const known = new Set(
-    initial.definitions.map((definition) => definition.agentDefinitionId),
-  );
   return (
-    current.definitions.find(
-      (definition) => !known.has(definition.agentDefinitionId),
+    definitions.find(
+      ({ displayName, lifecycle }) =>
+        lifecycle === "active" && sameText(displayName, name),
     ) ?? null
   );
 }
 
-function newSkillRefs(
-  current: AgentOperationsSnapshot,
-  initial: AgentOperationsSnapshot,
+function skillRefsNamed(
+  { skills }: AgentOperationsSnapshot,
+  name: string,
 ): readonly AgentSkillRef[] {
-  const known = new Set(initial.skills.map((skill) => skill.skillId));
-  return current.skills
-    .filter((skill) => !known.has(skill.skillId))
-    .map((skill) => ({
-      skillId: skill.skillId,
-      revision: skill.currentRevision.revision,
+  return skills
+    .filter(
+      ({ title, lifecycle }) =>
+        lifecycle === "published" && sameText(title, name),
+    )
+    .slice(0, 1)
+    .map(({ skillId, currentRevision }) => ({
+      skillId,
+      revision: currentRevision.revision,
     }));
+}
+
+function sameText(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
 export function SkillsLibraryPage(props: AgentsPageProps): React.ReactNode {

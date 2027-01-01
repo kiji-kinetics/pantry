@@ -89,6 +89,8 @@ export async function handleAgentOperations(
   if (!body.ok) return controlError("agent_operation_invalid", 422);
   const parsed = parseAgentOperationInput(body.value);
   if (!parsed.ok) return agentOperationsErrorResponse(parsed.error);
+  const prefix = mailboxSetupPrefix(parsed.value);
+  if (prefix === null) return controlError("agent_operation_invalid", 422);
   const admitted = await admitUserMutation({
     request,
     env,
@@ -115,7 +117,7 @@ export async function handleAgentOperations(
         controlSessionId: authorized.authenticated.session.controlSessionId,
       },
     },
-    operationId: operationIdFor(parsed.value.kind, boundary.requestHash),
+    operationId: `${prefix}_${boundary.requestHash.slice(0, 32)}`,
     now,
   });
   if (!applied.ok) {
@@ -126,7 +128,7 @@ export async function handleAgentOperations(
   const enriched = await readAgentOperationsWithActivity(
     env,
     authorized.organisationId,
-    applied.value,
+    applied.value.operations,
   );
   if (enriched === null)
     return controlError("agent_operations_unavailable", 503);
@@ -149,27 +151,19 @@ export async function handleAgentOperations(
   return controlJson(responseBody, 201);
 }
 
-function operationIdFor(
-  kind: AgentOperationInput["kind"],
-  requestHash: string,
-): string {
-  const prefix =
-    kind === "create_area"
-      ? "area"
-      : kind === "create_skill"
-        ? "skill"
-        : kind === "publish_skill_revision"
-          ? "skill_revision"
-          : kind === "dispatch_manual_run"
-            ? "manual_run"
-            : kind === "create_agent_definition"
-              ? "agent_definition"
-              : kind === "publish_agent_definition_revision"
-                ? "agent_definition_revision"
-                : kind === "install_agent"
-                  ? "installation"
-                  : "binding";
-  return `${prefix}_${requestHash.slice(0, 32)}`;
+function mailboxSetupPrefix(command: AgentOperationInput): string | null {
+  switch (command.kind) {
+    case "create_area":
+      return "area";
+    case "create_agent_definition":
+      return command.requestedCapabilities.length === 0
+        ? "agent_definition"
+        : null;
+    case "install_agent":
+      return command.grantedCapabilities.length === 0 ? "installation" : null;
+    default:
+      return null;
+  }
 }
 
 function agentOperationsErrorResponse(

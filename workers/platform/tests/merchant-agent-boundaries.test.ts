@@ -6,20 +6,12 @@ import {
   readAgentOperations,
 } from "@kiji-kinetics/agent/data/agent-operations";
 import {
-  confirmOperatorConfigurationDraft,
-  createOperatorConfigurationDraft,
-} from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
-import { previewCode } from "@kiji-kinetics/surface-slack/server/configuration-presentation";
-import {
   installMerchantAgent,
   merchantAgentDefaultSkills,
   merchantAgentInstallationId,
 } from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
 import { merchantAgentAgentId } from "@kiji-kinetics/agent/data/merchant-agent-ids";
-import {
-  createAgentOperationsDatabase,
-  proposalFixtureAuthority,
-} from "./agent-operations-database";
+import { createAgentOperationsDatabase } from "./agent-operations-database";
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_boundary");
@@ -28,58 +20,6 @@ const OWNER = "user_fbe449f6-7995-538c-a3a8-81b0623a641e";
 const NOW = 1_000;
 
 describe("Urk release boundaries", () => {
-  it("produces the same result whether a change arrives from the Portal or Slack", async () => {
-    const command = {
-      kind: "configure_installation_governance" as const,
-      installationId: merchantAgentInstallationId(ORGANISATION),
-      maxSessionBudgetTokens: 30_000,
-    };
-
-    const portalDb = await installedDatabase();
-    const portal = await applyAgentOperation(portalDb, ORGANISATION, {
-      ...command,
-      operationId: "mutation_shared",
-      actorUserId: OWNER,
-      now: NOW,
-    });
-    if (!portal.ok) throw new Error(`portal path failed: ${portal.error.code}`);
-
-    const slackDb = await installedDatabase();
-    const draft = await createOperatorConfigurationDraft({
-      ...(await proposalFixtureAuthority(slackDb, ORGANISATION)),
-      draftId: "draft_shared",
-      caseId: "case_shared",
-      actorUserId: OWNER,
-      actorPersonId: "person_owner",
-      rawCommand: command,
-      mutationId: "mutation_shared",
-      now: NOW,
-      expiresAt: NOW + 60_000,
-    });
-    if (!draft.ok)
-      throw new Error(`slack draft failed: ${JSON.stringify(draft.error)}`);
-    const confirmed = await confirmOperatorConfigurationDraft({
-      db: slackDb,
-      env: { DB: slackDb, PANTRY_ORGANISATION_PLACEMENT_PROFILE: JSON.stringify({ databaseBinding: "DB", kind: "affinity", placementCellId: "test", locationHint: "wnam" }) } as unknown as import("@kiji-kinetics/kernel/env").Env,
-      organisationId: ORGANISATION,
-      draftId: draft.value.draftId,
-      actorUserId: OWNER,
-      actorRole: "owner",
-      previewCode: previewCode(draft.value.commandDigest),
-      now: NOW,
-    });
-    if (!confirmed.ok)
-      throw new Error(`slack path failed: ${JSON.stringify(confirmed.error)}`);
-
-    expect(confirmed.value.snapshot.governance).toEqual(
-      portal.value.governance,
-    );
-    expect(confirmed.value.snapshot.installations).toEqual(
-      portal.value.installations,
-    );
-  });
-
-
   it("keeps an installed Urk to the access it was granted", async () => {
     const db = await installedDatabase();
     const snapshot = await readAgentOperations(db, ORGANISATION);

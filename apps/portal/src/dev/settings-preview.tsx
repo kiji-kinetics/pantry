@@ -156,7 +156,7 @@ async function refuseInPreview(): Promise<never> {
 
 const AREAS_TRANSPORT: AreasProps["transport"] = {
   read: async () => ({ ok: true, operations: AREAS }),
-  mutate: refuseInPreview,
+  change: refuseInPreview,
   readRevisions: refuseInPreview,
 };
 

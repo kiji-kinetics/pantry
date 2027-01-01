@@ -14,6 +14,7 @@ import {
   admitOperatorControlTurnFixture,
   requireOrganisationExecutionScope,
 } from "../organisation-execution-fixture";
+import { receiptLimitCommand } from "../receipt-limit-draft";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
 type Boundary = "origin" | "placement" | "release";
@@ -211,11 +212,7 @@ function createProposal(
     caseId: `case_${id}`,
     actorUserId,
     actorPersonId: "person_fixture",
-    rawCommand: {
-      kind: "create_area",
-      name: "Operations",
-      purpose: "Review the bakery workload.",
-    },
+    rawCommand: receiptLimitCommand(3_300),
     mutationId: `mutation_${id}`,
     now,
     expiresAt: now + 600_000,

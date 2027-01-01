@@ -11,7 +11,7 @@ import {
   createExecutionContext,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import gateway from "../../src/integration-gateway";
 import {
   issueControlSession,
@@ -87,17 +87,21 @@ export async function exerciseRegionalExecution(
     },
   };
   expect((await runAgentOperation(command)).ok).toBe(true);
+  const batch = scope.database.batch.bind(scope.database);
+  const frozen = scope.database
+    .prepare(
+      "UPDATE organisation_placement SET status = 'frozen', frozen_at = ? WHERE organisation_id = ?",
+    )
+    .bind(Date.now(), scope.organisationId);
+  const race = vi
+    .spyOn(scope.database, "batch")
+    .mockImplementationOnce((statements) => batch([frozen, ...statements]));
   const raced = await runAgentOperation({
     ...command,
     operationId: "area_regional_raced",
-    trailing: [
-      scope.database
-        .prepare(
-          "UPDATE organisation_placement SET status = 'frozen', frozen_at = ? WHERE organisation_id = ?",
-        )
-        .bind(Date.now(), scope.organisationId),
-    ],
   });
+  expect(race).toHaveBeenCalled();
+  race.mockRestore();
   expect(raced).toMatchObject({ ok: false });
   expect(await scope.isActive()).toBe(true);
   await revokeControlSession({

@@ -80,7 +80,7 @@ const requests = [
     items: [
       platformItem(
         "commerce.entity_plane.context",
-        "Read scoped commerce context",
+        "Read the commerce data of the shop",
         "Read orders, stock and catalogue context that this conversation may see.",
       ),
     ],

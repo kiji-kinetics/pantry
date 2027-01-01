@@ -3,6 +3,7 @@ import type { ToolCall } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import {
   operationToolName,
+  refusalForAgent,
   type OperationToolValue,
 } from "@kiji-kinetics/agent-tools/operations/operations";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
@@ -149,12 +150,10 @@ function toolValue(
         operation: operation.id,
         note: `The step started, and Kiji Pantry cannot confirm if the change happened. Call this tool one more time with the same input: Kiji Pantry then finds the first outcome and makes no second change. If the answer is the same, call ${operation.readBack} and tell the person what is there.`,
       };
-    case "refused": {
-      const refusal = operation.refusals[answer.code];
+    case "refused":
       throw new ToolRequestError(
-        `${refusal?.words.en ?? answer.code} Nothing changed. ${refusal?.agent ?? "Tell the person."}${answer.detail === undefined ? "" : ` ${JSON.stringify(answer.detail)}`}`,
+        `${refusalForAgent(operation, answer.code, "Tell the person.")}${answer.detail === undefined ? "" : ` ${JSON.stringify(answer.detail)}`}`,
       );
-    }
     case "invalid":
       throw new ToolRequestError(
         `${answer.detail}. Nothing changed. Correct the input.`,

@@ -98,7 +98,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
   ),
   seed(
     "commerce.entity_plane.context",
-    "Read scoped commerce context",
+    "Read the commerce data of the shop",
     "Read the scoped commerce graph assembled for an agent.",
     "commerce",
     "read",

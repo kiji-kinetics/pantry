@@ -358,7 +358,8 @@
         "claude-model-choice-portal",
         "platform-model-change",
         "shared-organisation-rows",
-        "reads-organisation"
+        "reads-organisation",
+        "agent-operations"
       ]
     },
     "slack": {

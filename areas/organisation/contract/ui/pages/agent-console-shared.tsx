@@ -46,7 +46,6 @@ export type AgentOperationStep = {
   readonly kind: AgentOperationKind;
   readonly build: (
     current: AgentOperationsSnapshot,
-    initial: AgentOperationsSnapshot,
   ) => AgentOperationCommand | null;
 };
 
@@ -64,10 +63,7 @@ const DEFAULT_AREA = {
 } as const;
 
 export function activateAgentSteps(
-  find: (
-    current: AgentOperationsSnapshot,
-    initial: AgentOperationsSnapshot,
-  ) => AgentDefinition | null,
+  find: (current: AgentOperationsSnapshot) => AgentDefinition | null,
 ): readonly AgentOperationStep[] {
   return [
     {
@@ -79,8 +75,8 @@ export function activateAgentSteps(
     },
     {
       kind: "install_agent",
-      build: (current, initial) => {
-        const definition = find(current, initial);
+      build: (current) => {
+        const definition = find(current);
         const area = current.areas.find(areaIsActive);
         if (definition === null || area === undefined) return null;
         return {

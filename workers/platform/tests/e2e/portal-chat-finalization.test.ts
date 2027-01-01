@@ -113,12 +113,6 @@ import type { CaseDO } from "../../src/actors/case";
 import { readLatestHarnessCheckpoint } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
 import { ObservationEvidence } from "@kiji-kinetics/authority/policy/information-flow/oac";
 import { requireConversationId } from "../test-ids";
-import {
-  installMerchantAgent,
-  merchantAgentDefaultSkills,
-  merchantAgentInstallationId,
-} from "@kiji-kinetics/area-commerce/server/data/merchant-agent-preset";
-import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import { readPortalOutput } from "./full-worker";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
@@ -391,16 +385,15 @@ async function respondToSessionOrigin(
   );
 }
 
-it.for(["case", "agent"] as const)(
-  "retains the originating control session for manual %s dispatch after revocation and Actor eviction",
+it(
+  "retains the originating control session for a manual Case after revocation and Actor eviction",
   { timeout: 45_000 },
   manualSessionOriginJourney,
 );
 
-async function manualSessionOriginJourney(
-  surface: "case" | "agent",
-  { task }: TestContext,
-): Promise<void> {
+async function manualSessionOriginJourney({
+  task,
+}: TestContext): Promise<void> {
   const { session, scope } = await fixture();
   const fresh = await issueControlSession({
     db: env.DB,
@@ -408,17 +401,6 @@ async function manualSessionOriginJourney(
     now: Date.now(),
     ttlMs: 1_800_000,
   });
-  if (surface === "agent") {
-    const installed = await installMerchantAgent({
-      db: fixtureDatabase(),
-      organisationId: ORGANISATION_ID,
-      actorUserId: scope.userId,
-      policyRevision: 1,
-      skills: merchantAgentDefaultSkills(),
-      now: Date.now(),
-    });
-    if (!installed.ok) throw new Error(installed.error.code);
-  }
   const model: SessionOriginModel = {
     response: "output",
     phase: "pending",
@@ -431,9 +413,9 @@ async function manualSessionOriginJourney(
       respondToSessionOrigin.bind(null, model),
     ),
   );
-  const path = `/v1/control/organisations/${ORGANISATION_ID}/${surface === "case" ? "cases/commands" : "operations"}`;
-  const body = manualOriginCommand(surface, "Inspect my bakery workspace.");
-  const key = `p55_origin_${surface}`;
+  const path = `/v1/control/organisations/${ORGANISATION_ID}/cases/commands`;
+  const body = { instruction: "Inspect my bakery workspace." };
+  const key = "p55_origin_case";
   const pending = dispatchManualOrigin(session, path, key, body);
   try {
     await expect
@@ -453,8 +435,7 @@ async function manualSessionOriginJourney(
       .run();
     model.phase = "released";
     const rejected = await pending;
-    const failureStatus = surface === "case" ? 503 : 500;
-    expect(rejected.status).toBe(failureStatus);
+    expect(rejected.status).toBe(503);
     expect(await rejected.text()).not.toContain(REVOKED_TEXT);
     expect(model.calls).toBe(1);
     const oldSessionId = parseSessionId(origin.session_id);
@@ -475,59 +456,25 @@ async function manualSessionOriginJourney(
       }),
     ).toEqual({ ok: true, value: { kind: "present", state: "failed" } });
     expect((await dispatchManualOrigin(fresh, path, key, body)).status).toBe(
-      failureStatus,
+      503,
     );
     expect(await readOriginBinding(origin.session_id, origin.turn_id)).toBe(
       session.session.controlSessionId,
     );
     expect(model.calls).toBe(1);
     model.phase = "fresh";
-    const authorized = await dispatchManualOrigin(
-      fresh,
-      path,
-      `${key}_fresh`,
-      manualOriginCommand(surface, "Inspect my bakery workspace again."),
-    );
-    expect(authorized.status).toBe(surface === "case" ? 200 : 201);
+    const authorized = await dispatchManualOrigin(fresh, path, `${key}_fresh`, {
+      instruction: "Inspect my bakery workspace again.",
+    });
+    expect(authorized.status).toBe(200);
     await authorized.arrayBuffer();
     expect(model.calls).toBe(2);
-    if (surface === "agent") {
-      const slack = await runAgentOperation({
-        env,
-        scope: await requireOrganisationExecutionScope(env, ORGANISATION_ID),
-        operation: {
-          kind: "dispatch_manual_run",
-          installationId: merchantAgentInstallationId(ORGANISATION_ID),
-          instructionBody: "Run the confirmed Slack instruction.",
-        },
-        actor: {
-          userId: scope.userId,
-          personId: "person_e2e-slack-actor",
-          role: "admin",
-          origin: { kind: "slack" },
-        },
-        operationId: "p55_origin_slack",
-        now: Date.now(),
-      });
-      expect(slack.ok).toBe(true);
-      expect(model.calls).toBe(3);
-      expect(
-        await fixtureDatabase()
-          .prepare(
-            "SELECT control_session_id FROM session_turn_access WHERE organisation_id = ? AND origin_kind = 'slack_operator'",
-          )
-          .bind(ORGANISATION_ID)
-          .first(),
-      ).toEqual({ control_session_id: null });
-    }
     Object.assign(task.meta, {
       manualOriginAcceptance: {
-        surface,
         revokedResponsePublished: false,
         evictedSessionRebound: false,
         duplicateInference: false,
         freshCommandCompleted: true,
-        slackOrigin: surface === "agent" ? "verified" : "not_applicable",
       },
     });
   } finally {
@@ -535,16 +482,6 @@ async function manualSessionOriginJourney(
       model.phase = "released";
     await pending;
   }
-}
-
-function manualOriginCommand(surface: "case" | "agent", instruction: string) {
-  return surface === "case"
-    ? { instruction }
-    : {
-        kind: "dispatch_manual_run",
-        installationId: merchantAgentInstallationId(ORGANISATION_ID),
-        instructionBody: instruction,
-      };
 }
 
 function dispatchManualOrigin(

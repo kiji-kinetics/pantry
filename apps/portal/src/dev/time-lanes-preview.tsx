@@ -343,7 +343,7 @@ function sampleRuns(
 
 const SAMPLE_OPERATIONS: AgentOperationsTransport = {
   read: () => Promise.resolve({ ok: true, operations: SNAPSHOT }),
-  mutate: () => Promise.reject(new Error("The sample changes nothing.")),
+  change: () => Promise.reject(new Error("The sample changes nothing.")),
   readRevisions: () => Promise.resolve({ ok: true, revisions: [] }),
 };
 

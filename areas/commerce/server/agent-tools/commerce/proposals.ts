@@ -14,11 +14,11 @@ import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 export const configurationProposal = defineCommerceTool({
   name: "configuration_propose",
   description:
-    "Stage one setup change the operator asked for, so they can confirm it. " +
-    "Use it only when the operator directly asked to change this workspace's setup. " +
+    "Stage one change of a price allowance that the operator asked for, so they can confirm it. " +
+    "Use it only when the operator directly asked for that change. " +
     "It applies nothing: it writes a draft. In a Portal chat the person who asked confirms it on a card; in Slack they confirm it in their own words. " +
-    "Pass the command exactly as the Portal would submit it. " +
-    "For a price allowance, pass { kind: 'set_offer_price_allowance', offerId, expectedRevision, maxMovementBps } or { kind: 'withdraw_offer_price_allowance', offerId, expectedRevision }, with the canonical offer id. expectedRevision is the offer's price_policy_revision from commerce_entity_context, and is null or left out when no allowance exists. maxMovementBps is the band in basis points, up to 10000. " +
+    "It takes no other change: an agent, a skill, an area, a schedule or a limit has its own tool. " +
+    "Pass { kind: 'set_offer_price_allowance', offerId, expectedRevision, maxMovementBps } or { kind: 'withdraw_offer_price_allowance', offerId, expectedRevision }, with the canonical offer id. expectedRevision is the offer's price_policy_revision from commerce_entity_context, and is null or left out when no allowance exists. maxMovementBps is the band in basis points, up to 10000. " +
     "Call as tools.configuration_propose({ request: { command } }).",
   input: jsonSchema({
     type: "object",

@@ -245,12 +245,16 @@ export type AgentRevisionTarget = {
   readonly id: string;
 };
 
+export type AgentChange = Readonly<{
+  operation: string;
+  input: Readonly<Record<string, unknown>>;
+}>;
+
 export type AgentOperationsTransport = {
   readonly read: (organisationId: string) => Promise<unknown>;
-  readonly mutate: (
+  readonly change: (
     organisationId: string,
-    command: AgentOperationCommand,
-    mutationIntent: string,
+    change: AgentChange,
   ) => Promise<unknown>;
   readonly readRevisions: (
     organisationId: string,
@@ -728,7 +732,6 @@ function parseCueBindingForm(values: FormData): AgentOperationFormResult {
   const scopeIds = formList(values, "scopeIds");
   if (
     areaId === null ||
-    scopeIds.length === 0 ||
     installationId === null ||
     cueSource === null ||
     cueEventType === null
@@ -755,12 +758,7 @@ function parseScheduleBindingForm(values: FormData): AgentOperationFormResult {
   const installationId = formText(values, "installationId");
   const scopeIds = formList(values, "scopeIds");
   const spec = parseScheduleSpecForm(values);
-  if (
-    areaId === null ||
-    scopeIds.length === 0 ||
-    installationId === null ||
-    spec === null
-  ) {
+  if (areaId === null || installationId === null || spec === null) {
     return invalidForm();
   }
   return {

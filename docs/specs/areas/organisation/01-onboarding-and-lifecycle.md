@@ -356,8 +356,11 @@ viewer, as its page is, and changes nothing.
   page (`access-control/read-model.ts`, `decision-explanation.ts`).
 - `ai_budget_read` gives the limits of one run: tokens, time and tool calls. The use of the
   month is in `ai_use_read` for Kiji AI and in `billing_account_read` for Jev (BIL-01).
-- `agents_read` gives the agents with their places, schedules and skills. `agent_read` gives
-  one agent with its instructions, its permissions and its versions.
+- `agents_read` gives the agents with their schedules and skills, the areas with their
+  records, and the skills of the shop. `agent_read` gives one agent with its whole
+  instructions, its places, its permissions, its versions and its open suggestions.
+  `agent_skill_read` gives one skill with its text. It gives no text of a sensitive skill.
+  The changes are in COM-05.
 - `preferences_read` gives the language and the look of Pantry for the person who asks, and
   only for that person. A person who chose nothing gets the defaults, and no row is stored.
 - `support_reference_read` says what failed behind one number that starts with `PANTRY-`,
