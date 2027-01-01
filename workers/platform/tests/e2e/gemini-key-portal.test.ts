@@ -146,7 +146,7 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
   ).toMatchObject({ status: 200 });
   await expect
     .poll(readWork.bind(null, session, SPENT_CHAT), { timeout: 30_000 })
-    .not.toBe("working");
+    .toBe("failed");
   const spentState = await readWork(session, SPENT_CHAT);
   expect(gemini.refusals).toBe(1);
   gemini.creditSpent = false;
