@@ -187,7 +187,11 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
     )
     stage.set("euler", f"{math.pi} 0 {clock + math.pi}")
     ET.SubElement(
-        stage, "inertial", pos="0 -.32 .10", mass="1.05", diaginertia=".012 .012 .003"
+        stage,
+        "inertial",
+        pos="0 -.3236 .1324",
+        mass=".75",
+        diaginertia=".009 .0085 .0023",
     )
     stage.append(ET.fromstring(box((0, -reach, 0.078), (0.061, 0.054, 0.15))))
     wrist.append(stage)
@@ -250,6 +254,41 @@ def add_arm(world, drives, equality, robot, bench, arm, config):
         pad.set("solref", ".0008 1")
         pad.set("pos", "0 0 0")
         insert.append(pad)
+    # Split the 1.05 kg tool at the bearing. The guide and both linked
+    # fingers pivot about the centre of the pickup pocket.
+    guide = ET.Element("body", name=arm + "_guide")
+    ET.SubElement(
+        guide,
+        "joint",
+        name=arm + "_trim",
+        type="hinge",
+        axis="0 1 0",
+        pos="0 -.164 .019",
+        range="-.012 .012",
+        armature=".0003",
+        solreflimit=".001 1",
+    )
+    ET.SubElement(
+        guide,
+        "inertial",
+        pos="0 -.311 .019",
+        mass=".30",
+        diaginertia=".00021 .00063 .00063",
+    )
+    for part in [stage.find("geom"), *stage.findall("body")]:
+        stage.remove(part)
+        guide.append(part)
+    stage.append(guide)
+    ET.SubElement(
+        drives,
+        "position",
+        name=arm + "_trim",
+        joint=arm + "_trim",
+        kp="650",
+        kv="1.9",
+        ctrlrange="-.008 .008",
+        forcerange="-2.4 2.4",
+    )
     ET.SubElement(
         equality,
         "joint",
@@ -430,10 +469,27 @@ def expand_baked_tray(xml, profile):
                 geom.set("density", str(float(geom.get("density")) / scale**3))
 
 
-def build(config, hz, *, profile=None):
+def bend_tab(xml, roll):
+    # Rotate the pocket walls, flares and contact faces as one rigid part.
+    front = xml.find(".//body[@name='baked_front']")
+    core = front.find("geom[@name='baked_tab_core']")
+    origin = np.fromstring(core.get("pos"), sep=" ")
+    c, s = math.cos(roll), math.sin(roll)
+    rotation = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    for geom in front.findall("geom"):
+        if geom.get("name").startswith("baked_tab_"):
+            pos = np.fromstring(geom.get("pos"), sep=" ")
+            yaw = geom.get("euler", "0 0 0").split()[2]
+            geom.set("pos", " ".join(map(str, origin + rotation @ (pos - origin))))
+            geom.set("euler", f"0 {roll} {yaw}")
+
+
+def build(config, hz, *, profile=None, tab_roll=0):
     xml = scene(config, hz)
     if profile is not None:
         expand_baked_tray(xml, profile)
+    if tab_roll:
+        bend_tab(xml, tab_roll)
     return mj.MjModel.from_xml_string(ET.tostring(xml, encoding="unicode"))
 
 
@@ -469,9 +525,11 @@ def export():
         mesh.set("file", "../../" + source.relative_to(ROOT / "assets").as_posix())
     ET.indent(xml)
     ET.ElementTree(xml).write(files[0], encoding="utf-8")
-    for name in ("hot", "uneven"):
+    for name in ("hot", "uneven", *path["tabRolls"]):
         heated = deepcopy(xml)
-        expand_baked_tray(heated, path[name])
+        expand_baked_tray(heated, path["hot" if name == "hot" else "uneven"])
+        if name in path["tabRolls"]:
+            bend_tab(heated, path["tabRolls"][name])
         file = folder / f"{name}.xml"
         ET.ElementTree(heated).write(file, encoding="utf-8")
         files.append(file)

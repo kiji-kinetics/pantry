@@ -36,6 +36,8 @@ pub enum Scenario {
     Cycle1,
     #[serde(rename = "cycle-12")]
     Cycle12,
+    WarpedTab,
+    BentTab,
     BlockedView,
     MissedLatch,
     CarriageConflict,
@@ -263,6 +265,9 @@ pub struct Frame {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ArmFrame {
+    trim: f64,
+    trim_target: f64,
+    trim_torque_nm: f64,
     pad_force_n: [f64; 2],
     compression: [f64; 2],
     shear: [f64; 2],
@@ -347,6 +352,7 @@ struct Forces {
 
 const CONFIRM: usize = HZ * 40 / 1000;
 const RELAX: usize = HZ * 90 / 1000;
+const SEATED_TORQUE_NM: f64 = 0.12;
 
 fn support_steps(previous: usize, [left, right]: [f64; 2], weight: f64, still: bool) -> usize {
     if still && left.min(right) >= 0.1 * weight && (left + right - weight).abs() < 0.1 * weight {
@@ -408,7 +414,35 @@ impl GripSensor {
     }
 }
 
+struct RollGuide {
+    position: usize,
+    actuator: usize,
+    torque: f64,
+    aligned_steps: usize,
+}
+
+impl RollGuide {
+    fn drive(&mut self, data: &mut Data, forces: &Forces, weight: f64, gap: f64, gripping: bool) {
+        const PERIOD: f64 = DT * STRIDE as f64;
+        const STEP: f64 = 0.035 * PERIOD;
+        let measured = data.actuator_force()[self.actuator];
+        self.torque += PERIOD / (0.012 + PERIOD) * (measured - self.torque);
+        let target = &mut data.ctrl_mut()[self.actuator];
+        if gripping && forces.pads[0].min(forces.pads[1]) >= 5. && gap > 0.043 && gap < 0.045 {
+            // Only relieve torque while a surface takes load. In flight a
+            // displaced centre of mass needs a sustained counter-moment.
+            let supported = forces.source.iter().sum::<f64>() + forces.support.iter().sum::<f64>();
+            let rate = -0.08 * self.torque * (supported / weight).min(1.);
+            *target = (*target + PERIOD * rate.clamp(-0.035, 0.035)).clamp(-0.008, 0.008);
+        } else if gap > 0.055 {
+            // Clear the pocket before returning to centre.
+            *target -= target.clamp(-STEP, STEP);
+        }
+    }
+}
+
 struct Arm {
+    guide: RollGuide,
     forces: Forces,
     sensor: GripSensor,
     touch_steps: usize,
@@ -534,6 +568,12 @@ impl Arm {
         let [x, y, z] = destination;
         Ok(Self {
             forces: Forces::default(),
+            guide: RollGuide {
+                position: Joint::bind(model, &format!("{arm}_trim"))?.pos,
+                actuator: required(model, Object::Actuator, &format!("{arm}_trim"), "overhead")?,
+                torque: 0.,
+                aligned_steps: 0,
+            },
             sensor: GripSensor {
                 tab: required(model, Object::Geom, &format!("{load}_tab_core"), "overhead")?,
                 state: 191 + index as u32,
@@ -603,7 +643,18 @@ impl Arm {
             data.ctrl_mut()[axis.actuator] =
                 axis.filtered + (torque + axis.kv * velocity) / axis.kp;
         }
-        let command = self.jaw_force(tick, self.gap(data));
+        let gap = self.gap(data);
+        if tick.is_multiple_of(STRIDE) {
+            let carry = &self.grasps[self.carry];
+            self.guide.drive(
+                data,
+                &self.forces,
+                self.mass * 9.81,
+                gap,
+                (carry.close..carry.release).contains(&tick),
+            );
+        }
+        let command = self.jaw_force(tick, gap);
         for motor in self.jaw_motors {
             data.ctrl_mut()[motor] = command;
         }
@@ -672,17 +723,27 @@ impl Arm {
         } else {
             self.pinched_steps = 0;
         }
+        let aligned = self.guide.torque.abs() < SEATED_TORQUE_NM;
+        if aligned && weakest >= 40. {
+            self.guide.aligned_steps += 1;
+        } else {
+            self.guide.aligned_steps = 0;
+        }
         let still = forces.lift.abs() < 0.1 * weight
             && self.tilt < 0.1
             && model.body_velocity(data, self.bodies[0])[5].abs() < 0.005;
         self.source_steps = support_steps(self.source_steps, forces.source, weight, still);
-        self.seated_steps = support_steps(self.seated_steps, forces.support, weight, still);
+        self.seated_steps =
+            support_steps(self.seated_steps, forces.support, weight, still && aligned);
         self.report.peak_support_n = self.report.peak_support_n.max(support);
         self.forces = forces;
     }
 
     fn frame(&self, data: &Data) -> ArmFrame {
         ArmFrame {
+            trim: data.qpos()[self.guide.position],
+            trim_target: data.ctrl()[self.guide.actuator],
+            trim_torque_nm: self.guide.torque,
             pad_force_n: self.forces.pads,
             compression: self.inserts.map(|pos| data.qpos()[pos]),
             shear: self.shear.map(|pos| data.qpos()[pos]),
@@ -743,6 +804,10 @@ impl Arm {
             );
             if tick == g.hold {
                 ensure!(self.pinched_steps >= CONFIRM, "Grip force not established");
+                ensure!(
+                    !carrying || self.guide.aligned_steps >= CONFIRM,
+                    "Gripper could not align with tray tab"
+                );
             }
             ensure!(
                 if carrying {
@@ -1053,6 +1118,8 @@ impl Exchange {
         let heat = match scenario {
             Scenario::HotTray | Scenario::HotOffset => TrayHeat::Uniform,
             Scenario::UnevenHeat | Scenario::Cycle1 | Scenario::Cycle12 => TrayHeat::Uneven,
+            Scenario::WarpedTab => TrayHeat::WarpedTab,
+            Scenario::BentTab => TrayHeat::BentTab,
             _ => TrayHeat::Ambient,
         };
         let (xml, setup, hash) = assets.overhead(heat)?;
@@ -1074,6 +1141,8 @@ impl Exchange {
             | Scenario::UnevenHeat
             | Scenario::Cycle1
             | Scenario::Cycle12
+            | Scenario::WarpedTab
+            | Scenario::BentTab
             | Scenario::BlockedView
             | Scenario::HotOffset => {}
             Scenario::OffCentre => {
@@ -1176,7 +1245,7 @@ impl Exchange {
         let profile = match heat {
             TrayHeat::Ambient => None,
             TrayHeat::Uniform => Some(setup.hot),
-            TrayHeat::Uneven => Some(setup.uneven),
+            TrayHeat::Uneven | TrayHeat::WarpedTab | TrayHeat::BentTab => Some(setup.uneven),
         };
         let cooling = profile.map(|tray| {
             unloader.align_wrist(
@@ -1196,7 +1265,9 @@ impl Exchange {
             );
             let cycles = match scenario {
                 Scenario::Cycle1 => vec![setup.cycles[0]],
-                Scenario::Cycle12 => setup.cycles.to_vec(),
+                Scenario::Cycle12 | Scenario::WarpedTab | Scenario::BentTab => {
+                    setup.cycles.to_vec()
+                }
                 _ => Vec::new(),
             };
             TrayCooling::new(&model, unloader, setup.cooling, tray.temperatures, cycles)

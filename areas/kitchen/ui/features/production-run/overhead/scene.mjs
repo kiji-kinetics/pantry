@@ -33,6 +33,7 @@ import {
   cell,
   hotTray,
   unevenTray,
+  tabRolls,
   stations,
   wallZ,
 } from "../../../../../../scripts/bakery-robots/gantry/exchange.mjs";
@@ -55,7 +56,7 @@ function tracksMotion(view) {
 
 function followGrip(scene, arm) {
   const { camera, orbit } = scene.host;
-  const head = arm.fingers[0].jaw.parent;
+  const head = arm.head;
   const reach = forkOffset - gripInterface.tabDistance;
   const target = head.localToWorld(orbit.target.set(0, 0, reach));
   const side = arm === scene.loader ? 1 : -1;
@@ -219,7 +220,13 @@ function carriage(parent, robot, name, color) {
     mount.dark,
     mount.orange,
   );
-  return { trolley, joints, fingers, seat: mount.seat };
+  return {
+    trolley,
+    joints,
+    head: fingers[0].jaw.parent,
+    fingers: fingers.reverse(),
+    seat: mount.seat,
+  };
 }
 function move(arm, loads, a, b, u) {
   arm.trolley.position.x = THREE.MathUtils.lerp(a.rail, b.rail, u);
@@ -227,6 +234,7 @@ function move(arm, loads, a, b, u) {
   for (const [i, joint] of arm.joints.entries()) {
     joint.rotation.set(0, THREE.MathUtils.lerp(a.angles[i], b.angles[i], u), 0);
   }
+  arm.head.rotation.z = THREE.MathUtils.lerp(a.trim, b.trim, u);
   for (const [i, finger] of arm.fingers.entries()) {
     const stroke = THREE.MathUtils.lerp(a.jaws[i], b.jaws[i], u);
     finger.jaw.position.x = finger.side * (0.05 - stroke);
@@ -263,7 +271,7 @@ function trayMaterials() {
   return { deck: aluminium.clone(), rim: aluminium.clone() };
 }
 
-function tray(parent, baked, emptyRight, profile) {
+function tray(parent, baked, emptyRight, profile, tabRoll) {
   const carrier = group(parent, baked ? "Baked" : "Fresh");
   const [front, centre, rear] = profile?.scales ?? [1, 1, 1];
   carrier.scale.setScalar(centre);
@@ -286,9 +294,9 @@ function tray(parent, baked, emptyRight, profile) {
     lip.rotation.z = Math.PI / 2;
     if (side === 1) {
       block(end, material.deck, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
-      gripper
-        .addGripTab(end)
-        .position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
+      const tab = gripper.addGripTab(end);
+      tab.position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
+      tab.rotation.z = -tabRoll;
     }
   }
   const bodies = [carrier];
@@ -403,7 +411,8 @@ export class OverheadScene extends SpannerStationScene {
     this.beam = rail(this.root, site?.height ?? 2.7, site);
     const loads = group(this.root, "Tray contact replay");
     loads.rotation.x = -Math.PI / 2;
-    this.fresh = tray(loads, false, replay?.scenario === "off-centre", null);
+    this.fresh = tray(loads, false, replay?.scenario === "off-centre", null, 0);
+    const tabRoll = tabRolls[replay?.scenario] ?? 0;
     let profile = null;
     if (replay?.scenario === "hot-tray" || replay?.scenario === "hot-offset") {
       profile = hotTray;
@@ -411,10 +420,11 @@ export class OverheadScene extends SpannerStationScene {
     if (
       replay?.scenario === "uneven-heat" ||
       replay?.scenario === "cycle-1" ||
-      replay?.scenario === "cycle-12"
+      replay?.scenario === "cycle-12" ||
+      tabRoll !== 0
     )
       profile = unevenTray;
-    this.baked = tray(loads, true, false, profile);
+    this.baked = tray(loads, true, false, profile, tabRoll);
     station(this.root, "Prep", stations.prep);
     station(this.root, "Oven base", stations.stand);
     if (replay?.scenario !== "missing-rack") {

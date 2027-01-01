@@ -43,6 +43,19 @@ def cycle_control(path, contacts):
     }
 
 
+def reverse_tab(path):
+    # Mirror only the bracket. Leave the panel's thermal twist unchanged.
+    trial = deepcopy(path)
+    trial["tabRolls"]["warped-tab"] *= -1
+    run = simulate(trial, payload="warped-tab")
+    pickup = run["frames"][14 * run["hz"]]["unloader"]
+    release = run["frames"][round(22.16 * run["hz"])]["unloader"]
+    assert abs(pickup["trim"] - trial["tabRolls"]["warped-tab"]) < 0.0004
+    assert min(pickup["padForceN"]) > 40
+    assert min(release["supportN"]) > 9 and abs(release["rollTorqueNm"]) < 0.12
+    return {"pickup": pickup, "release": release}
+
+
 def verify():
     path = program()
     conflict = deepcopy(path)
@@ -204,7 +217,11 @@ def verify():
                 "lowFriction": reduced["report"],
                 "offCentre": uneven["report"],
                 "ovenPickups": oven_runs,
-                "cycleControls": {"mirrored": mirrored, "unforced": unforced},
+                "cycleControls": {
+                    "mirrored": mirrored,
+                    "unforced": unforced,
+                    "reverseTab": reverse_tab(path),
+                },
             },
             indent=2,
         )

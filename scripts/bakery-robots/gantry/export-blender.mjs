@@ -61,6 +61,7 @@ function record(scene, objects) {
   const channels = [];
   for (const arm of [scene.loader, scene.unloader]) {
     channels.push([arm.trolley, "position", []]);
+    channels.push([arm.head, "quaternion", []]);
     for (const joint of arm.joints) channels.push([joint, "quaternion", []]);
     for (const { jaw, pad } of arm.fingers) {
       channels.push([jaw, "position", []]);

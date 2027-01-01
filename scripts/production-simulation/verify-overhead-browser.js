@@ -159,6 +159,35 @@ async function verifyOverheadBrowser(page) {
   if ((await profile.innerText()) !== inTransit)
     throw Error("Seeking changed the tray temperature history");
   await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await chooseOption(page, scenario, { value: "warped-tab" });
+  await run.click();
+  await viewer
+    .locator(
+      '[data-state="completed"],[data-state="stopped"],[data-state="failed"]',
+    )
+    .waitFor({ timeout: 150000 });
+  if ((await result.getAttribute("data-state")) !== "completed")
+    throw Error(await result.innerText());
+  await viewer.getByRole("button", { name: "Review alignment" }).click();
+  await viewer
+    .getByRole("button", { name: "Unloader", exact: true, pressed: true })
+    .waitFor();
+  const head = viewer.locator(".overhead-angle b").first();
+  await seek.fill("14");
+  const matched = parseFloat(await head.innerText());
+  if (!(Math.abs(matched - 0.25) < 0.02))
+    throw Error("Head did not follow the warped tab at pickup");
+  await page.screenshot({ path: "overhead-tab-aligned.png" });
+  await viewer.getByRole("button", { name: "Unloader · Set-down" }).click();
+  await seek.fill("22.16");
+  const seated = parseFloat(await head.innerText());
+  if (!(seated > matched && seated < 0.3))
+    throw Error("Gripper did not adjust as the rack took the load");
+  await page.screenshot({ path: "overhead-tab-seated.png" });
+  await seek.fill("23");
+  if (parseFloat(await head.innerText()) !== 0)
+    throw Error("The empty gripper did not return to centre");
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
   await chooseOption(page, scenario, { value: "blocked-view" });
   await run.click();
   await viewer.locator('[data-state="stopped"]').waitFor({ timeout: 150000 });
@@ -170,6 +199,8 @@ async function verifyOverheadBrowser(page) {
     throw Error(blocked);
   await page.screenshot({ path: "overhead-occluded.png" });
   return {
+    matched,
+    seated,
     firstCycle,
     twelveCycles,
     inTransit,

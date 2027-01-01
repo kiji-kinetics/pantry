@@ -44,6 +44,8 @@ const MESSAGES = defineMessages({
       "uneven-heat": "Uneven heat · misaligned tray",
       "cycle-1": "Restrained cooling · 1 prior cycle",
       "cycle-12": "Restrained cooling · 12 prior cycles",
+      "warped-tab": "Warped tab · 0.25° after 12 cycles",
+      "bent-tab": "Bent tab · 1° after 12 cycles",
       "blocked-view": "Retry pickup · blocked camera",
       "missed-pickup": "Tray 6 mm too deep",
       "missed-latch": "Missed door latch",
@@ -74,9 +76,20 @@ const MESSAGES = defineMessages({
     unsupported:
       "The destination cannot support the tray. The jaws stayed closed.",
     weakGrip: "The pads did not establish a stable grip.",
+    misaligned:
+      "The gripper could not align with the tab. The tray stayed on the oven rails.",
+    tabNote:
+      "This test adds a bent pickup tab to a tray after 12 heat cycles. Use the unloader camera to watch the head pivot as the pads close.",
+    head: "Head roll",
+    motor: "Pivot",
+    motorHint:
+      "Filtered motor torque at the pivot. The guide relieves torque while the rails or rack support the tray.",
+    target: "Target",
+    angleScale: "Angle ×40",
     slip: "The tray tab slipped past the 0.65 mm limit. The jaws stayed closed.",
     reviewStop: "Review last second",
     reviewRetry: "Review retry",
+    reviewAlignment: "Review alignment",
     cameraLost: "The wrist camera lost sight of the tab. The jaws stayed open.",
     cameraUncertain: "The tab position estimates disagree. The arm stopped.",
     samples: "samples",
@@ -173,6 +186,8 @@ const MESSAGES = defineMessages({
       "uneven-heat": "温度差のある天板（位置ずれ）",
       "cycle-1": "拘束冷却を1回行った天板",
       "cycle-12": "拘束冷却を12回行った天板",
+      "warped-tab": "拘束冷却12回・タブの傾き 0.25°",
+      "bent-tab": "拘束冷却12回・タブの傾き 1°",
       "blocked-view": "再把持（カメラの視界不良）",
       "missed-pickup": "天板が奥に6 mmずれた場合",
       "missed-latch": "取っ手の把持失敗",
@@ -203,9 +218,20 @@ const MESSAGES = defineMessages({
     unsupported:
       "天板を支える面がないため、グリッパーを閉じたまま停止しました。",
     weakGrip: "両側の把持力が安定しませんでした。",
+    misaligned:
+      "グリッパーがタブの傾きに追従できません。天板は炉内レール上にあります。",
+    tabNote:
+      "12回の加熱冷却後、把持タブに傾きを加えた試験です。取り出し側のカメラで、パッドを閉じる際のヘッドの動きを確認できます。",
+    head: "ヘッド角度",
+    motor: "軸トルク",
+    motorHint:
+      "回転軸のモータートルクの平滑値。レールやラックが天板を支える間にトルクを減らします。",
+    target: "目標",
+    angleScale: "角度40倍",
     slip: "天板のタブの滑りが上限の0.65 mmに達したため、グリッパーを閉じたまま停止しました。",
     reviewStop: "停止前の1秒を再生",
     reviewRetry: "再把持を再生",
+    reviewAlignment: "角度調整を再生",
     cameraLost:
       "手首カメラがタブを見失ったため、グリッパーを開いたまま停止しました。",
     cameraUncertain: "タブの位置の推定値が一致しないため停止しました。",
@@ -307,6 +333,8 @@ const scenarios: readonly Scenario[] = [
   "uneven-heat",
   "cycle-1",
   "cycle-12",
+  "warped-tab",
+  "bent-tab",
   "blocked-view",
   "missed-latch",
   "missed-pickup",
@@ -315,8 +343,19 @@ const scenarios: readonly Scenario[] = [
   "wrist-conflict",
 ];
 
+function damagedTab(scenario: Scenario) {
+  return scenario === "warped-tab" || scenario === "bent-tab";
+}
+
 function cycled(scenario: Scenario) {
-  return scenario === "cycle-1" || scenario === "cycle-12";
+  return (
+    scenario === "cycle-1" || scenario === "cycle-12" || damagedTab(scenario)
+  );
+}
+
+function trialNote(text: Text, scenario: Scenario) {
+  if (damagedTab(scenario)) return text.tabNote;
+  return cycled(scenario) ? text.cycleNote : text.intro;
 }
 
 function option(text: Text, value: Scenario) {
@@ -331,7 +370,7 @@ export function OverheadExchange() {
       <RecipeAuthorForm
         text={{
           label: text.title,
-          notes: [cycled(scenario) ? text.cycleNote : text.intro],
+          notes: [trialNote(text, scenario)],
           prepare: text.run,
         }}
         submit={start.bind(null, toggle)}
@@ -380,6 +419,8 @@ function explanation(text: Text, reason: string) {
       return text.unsupported;
     case "Grip force not established":
       return text.weakGrip;
+    case "Gripper could not align with tray tab":
+      return text.misaligned;
     case "Tray slip limit":
       return text.slip;
     case "Missed latch tab":
@@ -443,6 +484,10 @@ function recoveryLabel(text: Text, recovery: Frame["recovery"]) {
 
 function openingFrame(frame: Frame) {
   return frame.recovery.kind === "opening";
+}
+
+function tabContact(frame: Frame) {
+  return Math.min(...frame.unloader.padForceN) >= 5;
 }
 
 function supportForce(arm: Frame[Arm]) {
@@ -678,6 +723,48 @@ function TrayProfile({
   );
 }
 
+function degrees(radians: number) {
+  return (Math.round((radians * 180000) / Math.PI) / 1000).toFixed(3) + "°";
+}
+
+function HeadAngle({ arm, text }: { arm: Frame[Arm]; text: Text }) {
+  const scale = (40 * 180) / Math.PI;
+  return (
+    <div className="overhead-angle">
+      <div>
+        {text.head} <b>{degrees(arm.trim)}</b>
+      </div>
+      <svg viewBox="0 0 148 68" aria-hidden="true">
+        <path d="M6 34H142 M74 18V50" stroke="#b6c5c5" />
+        <g transform={`rotate(${arm.trim * scale} 74 34)`} fill="#176f66">
+          <rect x="21" y="32" width="106" height="4" rx="2" />
+          <rect x="18" y="24" width="8" height="20" rx="2" />
+          <rect x="122" y="24" width="8" height="20" rx="2" />
+        </g>
+        <path
+          d="M9 34H139"
+          stroke="#df8834"
+          strokeWidth="2"
+          strokeDasharray="5 4"
+          transform={`rotate(${arm.trimTarget * scale} 74 34)`}
+        />
+        <circle
+          cx="74"
+          cy="34"
+          r="4"
+          stroke="#176f66"
+          strokeWidth="2"
+          fill="white"
+        />
+      </svg>
+      <div>
+        {text.target} <b>{degrees(arm.trimTarget)}</b>
+      </div>
+      <small>{text.angleScale}</small>
+    </div>
+  );
+}
+
 function ArmReadings({
   frame,
   side,
@@ -782,6 +869,13 @@ function ArmReadings({
             {arm.sensedLiftN.toFixed(1)} {text.newtons}
           </b>
         </span>
+        <span>
+          {text.head} <b>{degrees(arm.trim)}</b>
+        </span>
+        <span title={text.motorHint}>
+          {text.motor}{" "}
+          <b>{(Math.round(arm.trimTorqueNm * 100) / 100).toFixed(2)} N·m</b>
+        </span>
       </div>
       <div className="overhead-share" title={text.share} aria-hidden="true">
         <i style={{ flexGrow: arm.sourceForceN }} />
@@ -820,7 +914,7 @@ class Viewer extends React.Component<Props, State> {
     playing: true,
     slow: false,
     details: false,
-    heatMap: cycled(this.props.scenario),
+    heatMap: cycled(this.props.scenario) && !damagedTab(this.props.scenario),
     view:
       (this.props.scenario === "exchange" ||
         this.props.scenario === "heavy-tray" ||
@@ -960,10 +1054,13 @@ class Viewer extends React.Component<Props, State> {
     this.setState({ slow: true }, this.toggle);
   }
   private reviewStop = () => {
+    if (damagedTab(this.props.scenario)) this.camera("unloader");
     this.reviewFrom(this.end() - 1);
   };
-  private reviewRetry = () => {
-    const first = this.frames.findIndex(openingFrame);
+  private reviewGrip = () => {
+    const first = this.frames.findIndex(
+      damagedTab(this.props.scenario) ? tabContact : openingFrame,
+    );
     if (first < 0) return;
     this.camera("unloader");
     this.reviewFrom(first / 100 - 0.25);
@@ -1031,7 +1128,9 @@ class Viewer extends React.Component<Props, State> {
     const retry =
       frame && status.kind !== "stopped" && recoveryLabel(text, frame.recovery);
     const canReview =
-      report && this.frames.at(-1)?.recovery.kind === "recovered";
+      report &&
+      (damagedTab(scenario) ||
+        this.frames.at(-1)?.recovery.kind === "recovered");
     const inspect = status.kind === "completed" ? this.inspect : null;
     const active = status.kind === "running" || status.kind === "starting";
     const ended = time >= this.end() && !active;
@@ -1069,6 +1168,11 @@ class Viewer extends React.Component<Props, State> {
             onPointerDownCapture={this.freeCamera}
             onWheelCapture={this.freeCamera}
           />
+          {frame &&
+            (this.state.view === "loader" ||
+              this.state.view === "unloader") && (
+              <HeadAngle arm={frame[this.state.view]} text={text} />
+            )}
           {frame?.thermal && (
             <div className="overhead-heat">
               <button
@@ -1108,9 +1212,12 @@ class Viewer extends React.Component<Props, State> {
                 <button
                   type="button"
                   className="overhead-review"
-                  onClick={this.reviewRetry}
+                  onClick={this.reviewGrip}
                 >
-                  <RotateCcw size={14} /> {text.reviewRetry}
+                  <RotateCcw size={14} />{" "}
+                  {damagedTab(scenario)
+                    ? text.reviewAlignment
+                    : text.reviewRetry}
                 </button>
               )}
             </div>

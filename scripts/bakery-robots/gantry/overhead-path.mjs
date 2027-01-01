@@ -5,6 +5,7 @@ import {
   exchange,
   hotTray,
   unevenTray,
+  tabRolls,
   stations,
   wallZ,
 } from "./exchange.mjs";
@@ -53,6 +54,7 @@ console.log(
     rack_gain: depthGain(22),
     hot: hotTray,
     uneven: unevenTray,
+    tabRolls,
     cooling,
     loader,
     unloader,
