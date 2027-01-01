@@ -11,24 +11,16 @@ import {
   WHATSAPP_SEND_ATTEMPT_LEASE_MS,
   type WhatsAppProposalState,
 } from "./whatsapp-reply-proposal-transition";
+import type { WhatsAppIngressLimits } from "@kiji-kinetics/control-api";
 import type {
   WhatsAppOperatorNotice,
   WhatsAppPauseReason,
 } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
 export type { WhatsAppPauseReason } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
+export type { WhatsAppIngressLimits };
 
 const WHATSAPP_SERVICE_WINDOW_MS = 24 * 3_600_000;
-
-export type WhatsAppIngressLimits = {
-  readonly maxActiveCases: number;
-  readonly maxMessagesPerHour: number;
-  readonly dailyAgentTokenBudget: number;
-  readonly maxMessageBytes: number;
-  readonly maxActiveCaseMessages: number;
-  readonly maxActiveCaseBytes: number;
-  readonly debounceSeconds: number;
-};
 
 type WhatsAppProcessingState =
   | { readonly kind: "waiting" }

@@ -28,10 +28,6 @@ import {
 import { authorizeOrganisationRequest } from "../authorization";
 import { controlError, controlJson } from "../http";
 import {
-  handleAccessSetupRoute,
-  type AccessSetupRoute,
-} from "./access-control-setup";
-import {
   handleAccessControlExplainRoute,
   type AccessControlExplainRoute,
 } from "./access-control-explain";
@@ -60,8 +56,7 @@ export type AccessControlRoute =
   | Readonly<{ kind: "accessControl"; organisationIdRaw: string }>
   | Readonly<{ kind: "accessControlOptions"; organisationIdRaw: string }>
   | AccessControlExplainRoute
-  | Readonly<{ kind: "accessControlBudget"; organisationIdRaw: string }>
-  | AccessSetupRoute;
+  | Readonly<{ kind: "accessControlBudget"; organisationIdRaw: string }>;
 
 type AggregateCursor = Readonly<{
   kind: "grants" | "sources";
@@ -141,21 +136,6 @@ export function matchAccessControlRoute(
     );
   if (explain !== null)
     return { kind: "accessControlExplain", organisationIdRaw: decode(explain[1]) };
-  const grants =
-    /^\/v1\/control\/organisations\/([^/]+)\/access-control\/grants$/u.exec(pathname);
-  if (grants !== null)
-    return { kind: "accessControlGrantCreate", organisationIdRaw: decode(grants[1]) };
-  const capability =
-    /^\/v1\/control\/organisations\/([^/]+)\/access-control\/capabilities\/([^/]+)$/u.exec(
-      pathname,
-    );
-  if (capability !== null) {
-    return {
-      kind: "accessControlCapabilityChange",
-      organisationIdRaw: decode(capability[1]),
-      capabilityId: decode(capability[2]),
-    };
-  }
   const options =
     /^\/v1\/control\/organisations\/([^/]+)\/access-control\/options$/u.exec(
       pathname,
@@ -182,13 +162,8 @@ export async function handleAccessControlRoute(
   route: AccessControlRoute,
   url: URL,
 ): Promise<Response> {
-  switch (route.kind) {
-    case "accessControlExplain":
-      return handleAccessControlExplainRoute(request, env, route);
-    case "accessControlGrantCreate":
-    case "accessControlCapabilityChange":
-      return handleAccessSetupRoute(request, env, route);
-  }
+  if (route.kind === "accessControlExplain")
+    return handleAccessControlExplainRoute(request, env, route);
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,

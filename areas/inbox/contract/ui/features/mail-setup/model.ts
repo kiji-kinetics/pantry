@@ -1,6 +1,8 @@
-import type {
-  MailboxModelReview,
-  MailboxSetupPlan,
+import {
+  mailboxModelConsentRequest,
+  sameMailboxModel,
+  type MailboxModelReview,
+  type MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
@@ -33,6 +35,19 @@ export function mailboxModelConsent(
   return plan.model.kind === "consent_needed" ? plan.model.review : null;
 }
 
+export function mailboxTurnOnInput(
+  accountId: string,
+  agentId: string | null,
+  accepted: MailboxModelReview | null,
+) {
+  return {
+    accountId,
+    agent: agentId,
+    acceptedModel:
+      accepted === null ? null : mailboxModelConsentRequest(accepted),
+  };
+}
+
 export function mailboxCanTurnOn(
   plan: MailboxSetupPlan,
   accepted: MailboxModelReview | null,
@@ -53,11 +68,16 @@ export function sameModelReview(
   right: MailboxModelReview,
 ): boolean {
   return (
-    left.keySource === right.keySource &&
-    left.provider === right.provider &&
-    left.model === right.model &&
-    left.termsUrl === right.termsUrl &&
+    sameMailboxModel(left, right) &&
     left.reviewExpiresAt === right.reviewExpiresAt
+  );
+}
+
+export function mailboxSetupUnfinished({
+  requirements,
+}: MailboxSetupPlan): boolean {
+  return requirements.some(
+    ({ id, state }) => id !== "model" && state === "missing",
   );
 }
 

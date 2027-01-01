@@ -4,6 +4,7 @@ import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import { decodeBase64, encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 import {
+  mailboxModelConsentRequest,
   parseMailboxSetupPlan,
   type MailboxModelReview,
   type MailboxSetupPlan,
@@ -32,13 +33,9 @@ import {
   type IntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import {
-  runMailboxSetup,
-  type MailboxSetupTransport,
-} from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
-import { acceptMailboxModelTerms } from "../mailbox-model-consent-fixture";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { operate } from "./operation-support";
+import { operateSignedIn } from "./passkey-support";
 import { commerceHeaders } from "./commerce-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import type { Member } from "./memory-support";
@@ -147,41 +144,93 @@ export async function connectGmailMailbox(
   return account.value;
 }
 
-export function portalSetupTransport(
-  person: Member,
-  made: (path: string, body: unknown) => void = () => {},
-): MailboxSetupTransport {
-  return {
-    read: async (path) => {
-      const response = await exports.default.fetch(`https://localhost${path}`, {
-        headers: commerceHeaders(person.session),
-      });
-      const body: unknown = await response.json();
-      if (!response.ok) throw new Error(JSON.stringify(body));
-      return body;
-    },
-    mutate: async (path, _method, body) => {
-      const sent = await sendAs(person, path, body);
-      if (sent.status !== 200 && sent.status !== 201)
-        throw new Error(JSON.stringify(sent));
-      made(path, body);
-      return sent.body;
-    },
-  };
+type Answer = Readonly<{ status: number; body: unknown }>;
+
+export function turnOnMailbox(
+  person: Pick<Member, "session">,
+  organisationId: OrganisationId,
+  account: IntegrationAccountId,
+  accepted: MailboxModelReview | null,
+  agent: string | null = null,
+): Promise<Answer> {
+  return operateSignedIn(organisationId, person, "agent_mailbox.turn_on", {
+    accountId: account,
+    agent,
+    acceptedModel:
+      accepted === null ? null : mailboxModelConsentRequest(accepted),
+  });
+}
+
+export type MailboxLimitsGiven = Readonly<
+  Partial<
+    Record<
+      | "activeCases"
+      | "messagesEachHour"
+      | "tokensEachDay"
+      | "messageBytes"
+      | "attachmentBytes",
+      number
+    >
+  >
+>;
+
+export function limitMailbox(
+  person: Pick<Member, "session">,
+  organisationId: OrganisationId,
+  account: IntegrationAccountId,
+  limits: MailboxLimitsGiven,
+): Promise<Answer> {
+  return operateSignedIn(organisationId, person, "agent_mailbox.limits_set", {
+    accountId: account,
+    activeCases: null,
+    messagesEachHour: null,
+    tokensEachDay: null,
+    messageBytes: null,
+    attachmentBytes: null,
+    ...limits,
+  });
 }
 
 export async function setUpMailbox(
-  person: Member,
+  person: Pick<Member, "session">,
   organisationId: OrganisationId,
   account: IntegrationAccountId,
+  limits: MailboxLimitsGiven | null = null,
 ): Promise<void> {
-  const plan = await runMailboxSetup(
-    portalSetupTransport(person),
-    { organisationId, integrationAccountId: account },
-    { kind: "automatic" },
-    "en",
+  const { plan } = await readPlan(
+    person,
+    `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}/setup`,
   );
-  expect(plan.next).toBeNull();
+  const on = await turnOnMailbox(
+    person,
+    organisationId,
+    account,
+    plan?.model.kind === "consent_needed" ? plan.model.review : null,
+  );
+  expect(on, JSON.stringify(on.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { turnedOn: true } },
+  });
+  if (limits === null) return;
+  const limited = await limitMailbox(person, organisationId, account, limits);
+  expect(limited, JSON.stringify(limited.body)).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: true } },
+  });
+}
+
+export function linkMailSender(
+  person: Pick<Member, "session">,
+  organisationId: OrganisationId,
+  account: string,
+  address: string,
+  supplierId: string | null,
+): Promise<Answer> {
+  return operate({ organisationId }, person, "mail_sender_supplier.set", {
+    accountId: account,
+    address,
+    supplierId,
+  });
 }
 
 export async function sendAs(
@@ -189,7 +238,7 @@ export async function sendAs(
   path: string,
   body: unknown,
   idempotencyKey: string = crypto.randomUUID(),
-): Promise<Readonly<{ status: number; body: unknown }>> {
+): Promise<Answer> {
   const headers = commerceHeaders(person.session);
   headers.set("idempotency-key", idempotencyKey);
   const response = await exports.default.fetch(`https://localhost${path}`, {
@@ -215,7 +264,7 @@ export async function checkMailbox(
   person: Member,
   mailboxPath: string,
   idempotencyKey?: string,
-): Promise<Readonly<{ status: number; body: unknown }>> {
+): Promise<Answer> {
   const { organisationId, accountId } = mailboxOfPath(mailboxPath);
   const answer = await operate(
     { organisationId },
@@ -238,7 +287,7 @@ export async function checkMailbox(
 export function resumeMailbox(
   person: Member,
   mailboxPath: string,
-): Promise<Readonly<{ status: number; body: unknown }>> {
+): Promise<Answer> {
   const { organisationId, accountId } = mailboxOfPath(mailboxPath);
   return operate({ organisationId }, person, "agent_mailbox.resume", {
     accountId,
@@ -249,7 +298,7 @@ export function resumeMailbox(
 export function turnOffMailbox(
   person: Member,
   mailboxPath: string,
-): Promise<Readonly<{ status: number; body: unknown }>> {
+): Promise<Answer> {
   const { organisationId, accountId } = mailboxOfPath(mailboxPath);
   return operate({ organisationId }, person, "agent_mailbox.turn_off", {
     accountId,
@@ -385,17 +434,6 @@ function base64UrlJson(value: unknown): string {
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/u, "");
-}
-
-export async function acceptMailboxModel(
-  organisationId: OrganisationId,
-  owner: Pick<Member, "userId">,
-): Promise<void> {
-  await acceptMailboxModelTerms({
-    env,
-    scope: await requireOrganisationExecutionScope(env, organisationId),
-    userId: owner.userId,
-  });
 }
 
 export async function runDueMailWork(
@@ -709,7 +747,7 @@ export function reviewOf(plan: MailboxSetupPlan | null): MailboxModelReview {
 }
 
 export async function readPlan(
-  person: Member,
+  person: Pick<Member, "session">,
   path: string,
 ): Promise<Readonly<{ status: number; plan: MailboxSetupPlan | null }>> {
   const response = await exports.default.fetch(`https://localhost${path}`, {

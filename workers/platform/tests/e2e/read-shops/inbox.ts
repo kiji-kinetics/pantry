@@ -1,18 +1,15 @@
 import { env } from "cloudflare:workers";
 import { http } from "msw";
-import { expect } from "vitest";
 import { projectEmailOperationalProposal } from "@kiji-kinetics/area-inbox/server/data/email-operational";
 import { requireOrganisationExecutionScope } from "../../organisation-execution-fixture";
 import { runAlarmHandler } from "../durable-object-alarm-support";
 import {
-  acceptMailboxModel,
   arriveAndEvaluate,
   connectGmailMailbox,
   DraftingAgent,
   FakeGmailMailbox,
   finishReplyTurns,
   mailboxConnector,
-  sendAs,
   setUpMailbox,
 } from "../gmail-mailbox-support";
 import { seedMailSuppliers } from "../mail-purchasing-support";
@@ -59,24 +56,13 @@ export async function openMailbox(
     label: "orders",
     address: ADDRESS,
   });
-  await setUpMailbox(owner, ORGANISATION_ID, account);
+  await setUpMailbox(owner, ORGANISATION_ID, account, {
+    activeCases: 5,
+    tokensEachDay: 200_000,
+  });
   if (commerce === "connect")
     await seedMailSuppliers(ORGANISATION_ID, owner.userId);
   const path = `${base}/agent-mailboxes/${account}`;
-  const on = await sendAs(owner, `${path}/policy`, {
-    policy: {
-      kind: "enabled",
-      maxActiveCases: 5,
-      maxMessagesPerHour: 20,
-      dailyTokenBudget: 200_000,
-      maxMessageBytes: 262_144,
-      maxAttachmentBytes: 5_242_880,
-      debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-      overflow: "pause_and_notify",
-    },
-  });
-  expect(on.status, JSON.stringify(on.body)).toBe(200);
-  await acceptMailboxModel(ORGANISATION_ID, owner);
   const connector = await mailboxConnector(ORGANISATION_ID, account);
   await runAlarmHandler(connector);
   gmail.arrive("customer_message", "customer_thread", {

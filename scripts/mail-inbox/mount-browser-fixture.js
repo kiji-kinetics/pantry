@@ -240,11 +240,16 @@ async function mountMailInbox(page) {
           application_configured: true,
           accounts: [state.account],
         });
-      if (url.pathname.match(/\/whatsapp-accounts\/[^/]+\/policy$/)) {
-        const body = JSON.parse(init.body);
-        state.actions.push(`agent:${body.agent.agentMode}`);
-        state.account.policy = { ...state.account.policy, ...body.agent };
-        return Response.json({ ok: true });
+      if (url.pathname.endsWith("/operations/whatsapp_account.settings_set")) {
+        const { accountId, settings } = JSON.parse(init.body).input;
+        state.actions.push(`agent:${settings.agentMode}`);
+        for (const key of ["agentMode", "alwaysWaitTopics"])
+          state.account.settings[key] =
+            settings[key] ?? state.account.settings[key];
+        return Response.json({
+          ok: true,
+          outcome: { accountId, changed: true },
+        });
       }
       return null;
     }
@@ -689,37 +694,38 @@ async function mountMailInbox(page) {
           );
         return Response.json({
           ok: true,
-          link: window.mailSenderLink ?? { supplier: null, revision: 0 },
+          link: window.mailSenderLink ?? { supplier: null },
         });
       }
-      if (url.pathname.endsWith("/sender-links")) {
-        const command = JSON.parse(init.body);
+      if (url.pathname.endsWith("/operations/mail_sender_supplier.set")) {
+        const command = JSON.parse(init.body).input;
         window.mailSenderLinkCommands = [
           ...(window.mailSenderLinkCommands ?? []),
           command,
         ];
-        const current = window.mailSenderLink ?? {
-          supplier: null,
-          revision: 0,
-        };
-        if (command.expectedRevision !== current.revision)
-          return Response.json(
-            { ok: false, error: "mailbox_sender_link_changed" },
-            { status: 409 },
-          );
         const supplier = MAIL_SUPPLIERS.find(function chosen(entry) {
           return entry.supplierId === command.supplierId;
         });
         if (supplier === undefined)
           return Response.json(
-            { ok: false, error: "mailbox_sender_supplier_missing" },
+            {
+              ok: false,
+              error: "mail_sender_supplier_missing",
+              words: { en: "This supplier is not in the shop." },
+            },
             { status: 404 },
           );
         window.mailSenderLink = {
           supplier: { supplierId: supplier.supplierId, name: supplier.name },
-          revision: current.revision + 1,
         };
-        return Response.json({ ok: true, link: window.mailSenderLink });
+        return Response.json({
+          ok: true,
+          outcome: {
+            accountId: command.accountId,
+            supplierId: supplier.supplierId,
+            changed: true,
+          },
+        });
       }
       if (url.pathname.endsWith("/commerce/graph")) {
         window.mailSupplierReads = (window.mailSupplierReads ?? 0) + 1;
@@ -796,15 +802,19 @@ async function mountMailInbox(page) {
         window.mailChecks = (window.mailChecks ?? 0) + 1;
         return Response.json({ kind: "scheduled", at: Date.now() + 30_000 });
       }
+      if (url.pathname.includes("/operations/agent_mailbox.")) {
+        const { accountId } = JSON.parse(init.body).input;
+        window.mailAgentCommands = [
+          ...(window.mailAgentCommands ?? []),
+          url.pathname.split("agent_mailbox.").at(-1),
+        ];
+        window.mailAgentFixture = "on";
+        return Response.json({
+          ok: true,
+          outcome: { accountId, changed: true },
+        });
+      }
       if (url.pathname.includes("/agent-mailboxes/")) {
-        if (init.method === "POST") {
-          window.mailAgentCommands = [
-            ...(window.mailAgentCommands ?? []),
-            url.pathname.split("/").at(-1),
-          ];
-          window.mailAgentFixture = "on";
-          return Response.json({ ok: true });
-        }
         if (window.mailAgentFixture === "unreadable")
           return Response.json(
             { error: "agent_mailbox_not_connected" },

@@ -10,7 +10,6 @@ import {
   assignAgentMailbox,
   bindEmailMessageReceiptContact,
   emailMessageReceiptMatches,
-  parseMailboxIngressPolicyPublishRequest,
   publishMailboxIngressPolicy,
   readAgentMailboxBinding,
   readEmailMailboxAccount,
@@ -50,10 +49,6 @@ function emailMailboxSuite(): void {
   it(
     "resolves missing policy to disabled_by_default and appends published revisions",
     policyRevisionTest,
-  );
-  it(
-    "rejects invalid mailbox policy publish requests at the boundary",
-    policyBoundaryTest,
   );
   it(
     "appends immutable binding revisions with a current pointer",
@@ -176,43 +171,6 @@ async function policyRevisionTest(): Promise<void> {
     .bind(fixture.integrationAccountId)
     .first<{ readonly total: number }>();
   expect(revisions?.total).toBe(2);
-}
-
-function policyBoundaryTest(): void {
-  expect(
-    parseMailboxIngressPolicyPublishRequest({ kind: "disabled_by_operator" })
-      .ok,
-  ).toBe(true);
-  expect(
-    parseMailboxIngressPolicyPublishRequest(enabledPublishRequest()).ok,
-  ).toBe(true);
-  expect(parseMailboxIngressPolicyPublishRequest({ kind: "enabled" }).ok).toBe(
-    true,
-  );
-
-  const invalidCases: readonly unknown[] = [
-    null,
-    { kind: "enabled_by_default" },
-    { kind: "disabled_by_operator", maxActiveCases: 1 },
-    { ...enabledPublishRequest(), maxActiveCases: 0 },
-    { ...enabledPublishRequest(), maxMessagesPerHour: -5 },
-    { ...enabledPublishRequest(), dailyTokenBudget: 1.5 },
-    { ...enabledPublishRequest(), maxMessageBytes: "1024" },
-    { ...enabledPublishRequest(), maxAttachmentBytes: undefined },
-    { ...enabledPublishRequest(), unexpected: true },
-    {
-      ...enabledPublishRequest(),
-      debounce: { kind: "push_triggered", coalesceSeconds: 60 },
-    },
-    {
-      ...enabledPublishRequest(),
-      debounce: { kind: "fixed_five_minutes", coalesceSeconds: 30 },
-    },
-    { ...enabledPublishRequest(), overflow: "drop_oldest" },
-  ];
-  for (const raw of invalidCases) {
-    expect(parseMailboxIngressPolicyPublishRequest(raw).ok).toBe(false);
-  }
 }
 
 async function bindingRevisionTest(): Promise<void> {

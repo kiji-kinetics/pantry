@@ -221,6 +221,16 @@ import {
   whatsappAccountTurnOff,
 } from "@kiji-kinetics/area-inbox/server/operations/channel-agents";
 import {
+  agentMailboxLimitsSet,
+  agentMailboxTurnOn,
+} from "@kiji-kinetics/area-inbox/server/operations/mailbox-setup";
+import { mailSenderSupplierSet } from "@kiji-kinetics/area-inbox/server/operations/sender-supplier";
+import {
+  whatsappAccountResume,
+  whatsappAccountSettingsSet,
+  whatsappAccountTurnOn,
+} from "@kiji-kinetics/area-inbox/server/operations/whatsapp-setup";
+import {
   mailClassificationCorrect,
   mailRulesPause,
   mailRulesResume,
@@ -475,13 +485,19 @@ export const AGENT_OPERATIONS = [
   rosterPeopleSet,
   emailDraftEdit,
   emailDraftEditUndo,
+  agentMailboxTurnOn,
+  agentMailboxLimitsSet,
   agentMailboxTurnOff,
   agentMailboxResume,
   agentMailboxCheck,
   agentMailboxReconnect,
+  whatsappAccountTurnOn,
+  whatsappAccountSettingsSet,
+  whatsappAccountResume,
   whatsappAccountTurnOff,
   mailRulesPause,
   mailRulesResume,
+  mailSenderSupplierSet,
   mailClassificationCorrect,
   whatsappCaseTakeOver,
   whatsappCaseReturnToAgent,

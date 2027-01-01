@@ -5,14 +5,8 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-export type MailboxSetupAgentChoice =
-  | Readonly<{ kind: "automatic" }>
-  | Readonly<{ kind: "installation"; installationId: string }>
-  | Readonly<{ kind: "definition"; agentDefinitionId: string }>
-  | Readonly<{ kind: "new" }>;
-
 export type MailboxSetupAgent = Readonly<{
-  choice: Exclude<MailboxSetupAgentChoice, { kind: "automatic" }>;
+  agentId: string | null;
   name: string;
   state: "assigned" | "ready" | "inactive" | "absent";
 }>;
@@ -23,29 +17,10 @@ export type MailboxSetupRequirementId =
 export const MAILBOX_SETUP_REQUIREMENTS: readonly MailboxSetupRequirementId[] =
   ["agent", "reply_drafts", "agent_context", "review", "model"];
 
-export type MailboxSetupRequirement = Readonly<{
+type MailboxSetupRequirement = Readonly<{
   id: MailboxSetupRequirementId;
   state: "met" | "missing";
 }>;
-
-export type MailboxSetupChange =
-  | Readonly<{
-      kind: "agent_operation";
-      body: Readonly<Record<string, unknown>>;
-    }>
-  | Readonly<{
-      kind: "assign_agent";
-      body: Readonly<{ installationId: string }>;
-    }>
-  | Readonly<{
-      kind: "enable_action";
-      capabilityId: string;
-      body: Readonly<Record<string, unknown>>;
-    }>
-  | Readonly<{
-      kind: "grant_access";
-      body: Readonly<Record<string, unknown>>;
-    }>;
 
 export type MailboxModelReview = Readonly<{
   keySource: string;
@@ -81,77 +56,34 @@ export function mailboxModelConsentRequest(
   };
 }
 
-export function parseMailboxModelConsentRequest(
-  raw: unknown,
-): MailboxModelConsentRequest | null {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["keySource", "provider", "model", "termsUrl"]) ||
-    !isNonBlankString(raw.keySource) ||
-    !isNonBlankString(raw.provider) ||
-    !isNonBlankString(raw.model) ||
-    !isNonBlankString(raw.termsUrl)
-  )
-    return null;
-  return {
-    keySource: raw.keySource,
-    provider: raw.provider,
-    model: raw.model,
-    termsUrl: raw.termsUrl,
-  };
+export function sameMailboxModel(
+  left: MailboxModelConsentRequest,
+  right: MailboxModelConsentRequest,
+): boolean {
+  return (
+    left.keySource === right.keySource &&
+    left.provider === right.provider &&
+    left.model === right.model &&
+    left.termsUrl === right.termsUrl
+  );
 }
 
 export type MailboxSetupPlan = Readonly<{
   agent: MailboxSetupAgent;
   requirements: readonly MailboxSetupRequirement[];
-  next: MailboxSetupChange | null;
   model: MailboxSetupModel;
 }>;
-
-export function encodeMailboxSetupAgentChoice(
-  choice: MailboxSetupAgentChoice,
-): string {
-  switch (choice.kind) {
-    case "automatic":
-    case "new":
-      return choice.kind;
-    case "installation":
-      return `installation:${choice.installationId}`;
-    case "definition":
-      return `definition:${choice.agentDefinitionId}`;
-  }
-}
-
-export function parseMailboxSetupAgentChoice(
-  raw: string | null,
-): MailboxSetupAgentChoice | null {
-  if (raw === null || raw === "automatic") return { kind: "automatic" };
-  if (raw === "new") return { kind: "new" };
-  const separator = raw.indexOf(":");
-  const id = separator < 0 ? "" : raw.slice(separator + 1);
-  if (!/^[A-Za-z0-9_-]{1,200}$/u.test(id)) return null;
-  switch (raw.slice(0, separator)) {
-    case "installation":
-      return { kind: "installation", installationId: id };
-    case "definition":
-      return { kind: "definition", agentDefinitionId: id };
-    default:
-      return null;
-  }
-}
 
 export function parseMailboxSetupPlan(raw: unknown): MailboxSetupPlan | null {
   if (
     !isRecord(raw) ||
-    !hasExactKeys(raw, ["agent", "requirements", "next", "model"]) ||
+    !hasExactKeys(raw, ["agent", "requirements", "model"]) ||
     !Array.isArray(raw.requirements)
   )
     return null;
   const agent = parseAgent(raw.agent);
   const model = parseModel(raw.model);
-  const next = raw.next === null ? null : parseChange(raw.next);
-  if (agent === null || model === null || (raw.next !== null && next === null))
-    return null;
+  if (agent === null || model === null) return null;
   const requirements: MailboxSetupRequirement[] = [];
   for (const entry of raw.requirements) {
     if (
@@ -163,7 +95,7 @@ export function parseMailboxSetupPlan(raw: unknown): MailboxSetupPlan | null {
       return null;
     requirements.push({ id: entry.id, state: entry.state });
   }
-  return { agent, requirements, next, model };
+  return { agent, requirements, model };
 }
 
 function isRequirementId(raw: unknown): raw is MailboxSetupRequirementId {
@@ -173,45 +105,21 @@ function isRequirementId(raw: unknown): raw is MailboxSetupRequirementId {
 function parseAgent(raw: unknown): MailboxSetupAgent | null {
   if (
     !isRecord(raw) ||
-    !hasExactKeys(raw, ["choice", "name", "state"]) ||
+    !hasExactKeys(raw, ["agentId", "name", "state"]) ||
     !isNonBlankString(raw.name) ||
-    !isRecord(raw.choice)
+    (raw.agentId !== null && !isNonBlankString(raw.agentId))
   )
     return null;
-  const { state, choice } = raw;
-  if (
-    state !== "assigned" &&
-    state !== "ready" &&
-    state !== "inactive" &&
-    state !== "absent"
-  )
-    return null;
-  if (choice.kind === "new" && hasExactKeys(choice, ["kind"]))
-    return { choice: { kind: "new" }, name: raw.name, state };
-  if (
-    choice.kind === "installation" &&
-    hasExactKeys(choice, ["kind", "installationId"]) &&
-    isNonBlankString(choice.installationId)
-  )
-    return {
-      choice: { kind: "installation", installationId: choice.installationId },
-      name: raw.name,
-      state,
-    };
-  if (
-    choice.kind === "definition" &&
-    hasExactKeys(choice, ["kind", "agentDefinitionId"]) &&
-    isNonBlankString(choice.agentDefinitionId)
-  )
-    return {
-      choice: {
-        kind: "definition",
-        agentDefinitionId: choice.agentDefinitionId,
-      },
-      name: raw.name,
-      state,
-    };
-  return null;
+  const { agentId, name, state } = raw;
+  switch (state) {
+    case "assigned":
+    case "ready":
+    case "inactive":
+    case "absent":
+      return { agentId, name, state };
+    default:
+      return null;
+  }
 }
 
 function parseModel(raw: unknown): MailboxSetupModel | null {
@@ -235,18 +143,7 @@ function parseModel(raw: unknown): MailboxSetupModel | null {
 }
 
 function parseModelReview(raw: unknown): MailboxModelReview | null {
-  const route = parseMailboxModelConsentRequest(
-    isRecord(raw)
-      ? {
-          keySource: raw.keySource,
-          provider: raw.provider,
-          model: raw.model,
-          termsUrl: raw.termsUrl,
-        }
-      : null,
-  );
   if (
-    route === null ||
     !isRecord(raw) ||
     !hasExactKeys(raw, [
       "keySource",
@@ -257,46 +154,23 @@ function parseModelReview(raw: unknown): MailboxModelReview | null {
       "termsUrl",
       "reviewExpiresAt",
     ]) ||
+    !isNonBlankString(raw.keySource) ||
+    !isNonBlankString(raw.provider) ||
+    !isNonBlankString(raw.model) ||
     !isNonBlankString(raw.name) ||
     !isNonBlankString(raw.recipients) ||
+    !isNonBlankString(raw.termsUrl) ||
     !isNonNegativeInteger(raw.reviewExpiresAt)
   )
     return null;
+  const { keySource, provider, model, name, recipients, termsUrl } = raw;
   return {
-    ...route,
-    name: raw.name,
-    recipients: raw.recipients,
+    keySource,
+    provider,
+    model,
+    name,
+    recipients,
+    termsUrl,
     reviewExpiresAt: raw.reviewExpiresAt,
   };
-}
-
-function parseChange(raw: unknown): MailboxSetupChange | null {
-  if (!isRecord(raw) || !isRecord(raw.body)) return null;
-  switch (raw.kind) {
-    case "agent_operation":
-    case "grant_access":
-      return hasExactKeys(raw, ["kind", "body"])
-        ? { kind: raw.kind, body: raw.body }
-        : null;
-    case "assign_agent":
-      return hasExactKeys(raw, ["kind", "body"]) &&
-        hasExactKeys(raw.body, ["installationId"]) &&
-        isNonBlankString(raw.body.installationId)
-        ? {
-            kind: "assign_agent",
-            body: { installationId: raw.body.installationId },
-          }
-        : null;
-    case "enable_action":
-      return hasExactKeys(raw, ["kind", "capabilityId", "body"]) &&
-        isNonBlankString(raw.capabilityId)
-        ? {
-            kind: "enable_action",
-            capabilityId: raw.capabilityId,
-            body: raw.body,
-          }
-        : null;
-    default:
-      return null;
-  }
 }

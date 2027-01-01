@@ -275,6 +275,7 @@
         "mail-*",
         "mailbox-*",
         "gmail-*",
+        "channel-agent-setup",
         "inbox-whatsapp",
         "whatsapp-*",
         "slack-email-draft-label",

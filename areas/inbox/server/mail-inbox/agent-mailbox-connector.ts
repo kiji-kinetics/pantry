@@ -9,7 +9,7 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   listEnabledMailboxAccounts,
-  type MailboxIngressPolicy,
+  type MailboxLimits,
 } from "../data/email-mailbox";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -22,17 +22,8 @@ import {
   type IntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import type { Variant } from "@kiji-kinetics/type-utils";
 
-export function emailLimitsFromPolicy(
-  policy: Variant<MailboxIngressPolicy, "enabled">,
-): {
-  readonly maxActiveCases: number;
-  readonly maxMessagesPerHour: number;
-  readonly dailyTokenBudget: number;
-  readonly maxMessageBytes: number;
-  readonly maxAttachmentBytes: number;
-} {
+export function emailLimitsFromPolicy(policy: MailboxLimits): MailboxLimits {
   return {
     maxActiveCases: policy.maxActiveCases,
     maxMessagesPerHour: policy.maxMessagesPerHour,

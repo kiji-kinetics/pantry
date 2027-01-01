@@ -27,16 +27,10 @@ import {
   readSenderSupplier,
   senderLinkAddress,
 } from "../mail-inbox/sender-supplier-link";
+import { CHANNEL_AGENT, channelWork, installedAgent } from "./channel-agent";
 
 const MAILBOXES = 20;
 const RULES = 8;
-
-export const INSTALLED_AGENT = orNull(
-  Type.Object({
-    agentId: RECORD_ID,
-    name: orNull(writtenText("member", 120)),
-  }),
-);
 
 export const mailboxesRead = defineRead({
   id: "mailboxes.read",
@@ -45,7 +39,7 @@ export const mailboxesRead = defineRead({
     ja: "メールボックスと担当エージェント",
   },
   description:
-    "Read the connected mailboxes of the shop and the agent of each one: whether it reads new mail (on), what it does now, why it paused, its limits and its use. pausedMessageId is the message that is too large, which agent_mailbox_resume can skip. agentWork none means that no agent ever worked there. model says whether the shop accepted the terms of the model for mail: new mail waits until model is approved. connection reauth_required means that a person must sign in to Google again. It gives no mail; for that call inbox_conversations_read. Its accountId goes into mail_rules_read and mail_sender_supplier_read.",
+    "Read the connected mailboxes of the shop and the agent of each one: whether it reads new mail (on), what it does now, why it paused, its limits and its use. pausedMessageId is the message that is too large, which agent_mailbox_resume can skip. agentWork none means that no agent ever worked there. model says whether the shop accepted the terms of the model for mail: new mail waits until model is approved, and termsToAccept then names the model, who gets the mail text, and the terms that a person must read and accept (agent_mailbox_turn_on). connection reauth_required means that a person must sign in to Google again. It gives no mail; for that call inbox_conversations_read. Its accountId goes into mail_rules_read and mail_sender_supplier_read.",
   words: {
     en: "mailbox agent, is the email agent on, does the agent read our mail, why did the mail agent stop, paused mailbox, email address of the shop, Gmail connected, mail limits",
     ja: "メール担当エージェント、メールの自動返信は動いていますか、メールボックス、メールの接続、なぜ止まっていますか、店のメールアドレス、Gmail、メールの上限",
@@ -68,21 +62,11 @@ export const mailboxesRead = defineRead({
             activeCases: Type.Integer(),
             messagesEachHour: Type.Integer(),
             tokensEachDay: Type.Integer(),
+            messageBytes: Type.Integer(),
+            attachmentBytes: Type.Integer(),
           }),
         ),
-        agent: INSTALLED_AGENT,
-        agentWork: oneOf([
-          "none",
-          "did_not_answer",
-          "waiting",
-          "scheduled",
-          "evaluating",
-          "paused",
-          "off",
-        ]),
-        pausedBecause: orNull(CODE_WORD),
-        pausedMessageId: orNull(RECORD_ID),
-        pausedAt: orNull(ISO_TIME),
+        ...CHANNEL_AGENT,
         lastLookedAt: orNull(ISO_TIME),
         use: orNull(
           Type.Object({
@@ -98,6 +82,15 @@ export const mailboxesRead = defineRead({
           "unavailable",
         ]),
         modelName: orNull(writtenText("pantry", 160)),
+        termsToAccept: orNull(
+          Type.Object({
+            keySource: CODE_WORD,
+            provider: CODE_WORD,
+            model: writtenText("pantry", 160),
+            recipients: writtenText("pantry", 400),
+            termsUrl: writtenText("pantry", 510),
+          }),
+        ),
       }),
       MAILBOXES,
     ),
@@ -140,8 +133,6 @@ function mailboxView(
   names: ReadonlyMap<string, string>,
 ) {
   const status = runtime.kind === "read" ? runtime.status : null;
-  const paused =
-    status?.processing.kind === "paused" ? status.processing : null;
   return {
     accountId: account.integrationAccountId,
     address: mailbox.observedAddress,
@@ -157,20 +148,13 @@ function mailboxView(
             activeCases: policy.maxActiveCases,
             messagesEachHour: policy.maxMessagesPerHour,
             tokensEachDay: policy.dailyTokenBudget,
+            messageBytes: policy.maxMessageBytes,
+            attachmentBytes: policy.maxAttachmentBytes,
           }
         : null,
     agent: installedAgent(binding?.installationId ?? null, names),
-    agentWork:
-      status === null
-        ? runtime.kind === "unreachable"
-          ? ("did_not_answer" as const)
-          : ("none" as const)
-        : status.disabledAt !== null
-          ? ("off" as const)
-          : status.processing.kind,
-    pausedBecause: paused?.reason.kind ?? null,
+    ...channelWork(runtime),
     pausedMessageId: status === null ? null : pausedMailboxMessageId(status),
-    pausedAt: isoTimeOrNull(paused?.pausedAt),
     lastLookedAt: isoTimeOrNull(status?.lastEvaluationStartedAt),
     use:
       status === null
@@ -187,16 +171,17 @@ function mailboxView(
         : model.kind === "not_reviewed"
           ? model.name
           : model.review.name,
+    termsToAccept:
+      model.kind === "consent_needed"
+        ? {
+            keySource: model.review.keySource,
+            provider: model.review.provider,
+            model: model.review.model,
+            recipients: model.review.recipients,
+            termsUrl: model.review.termsUrl,
+          }
+        : null,
   };
-}
-
-export function installedAgent(
-  installationId: string | null,
-  names: ReadonlyMap<string, string>,
-) {
-  return installationId === null
-    ? null
-    : { agentId: installationId, name: names.get(installationId) ?? null };
 }
 
 const MAILBOX_INPUT = { accountId: RECORD_ID } as const;
@@ -278,7 +263,7 @@ export const mailSenderSupplierRead = defineRead({
   id: "mail_sender_supplier.read",
   title: { en: "Supplier of a mail sender", ja: "送信者の仕入先" },
   description:
-    "Read which supplier the mail address of a sender is linked to in one mailbox. Give the accountId of mailboxes_read and the address of the sender. supplierId null means that a person linked the address to no supplier, so mail from it is not taken as mail of a supplier. The answer gives the id of the supplier, and the reads of the suppliers give its name. Only a person who may read the mailbox gets an answer.",
+    "Read which supplier the mail address of a sender is linked to in one mailbox. Give the accountId of mailboxes_read and the address of the sender. supplierId null means that a person linked the address to no supplier, so mail from it is not taken as mail of a supplier; mail_sender_supplier_set makes, changes or removes the link. The answer gives the id of the supplier, and the reads of the suppliers give its name. Only a person who may read the mailbox gets an answer.",
   words: {
     en: "who is this sender, which supplier sent this email, is this address linked to a supplier, supplier email address, link of a sender",
     ja: "このメールの仕入先、送信者は誰ですか、仕入先のメールアドレス、このアドレスは仕入先に紐づいていますか、差出人",
@@ -316,7 +301,7 @@ export const mailSenderSupplierRead = defineRead({
           view: {
             accountId: accountId.value,
             address,
-            supplierId: read.link.supplierId,
+            supplierId: read.supplierId,
           },
         }
       : read;

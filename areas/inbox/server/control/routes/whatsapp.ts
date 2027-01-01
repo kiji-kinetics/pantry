@@ -5,15 +5,13 @@ import {
   pathCaptures,
 } from "@kiji-kinetics/control/worker/path-match";
 import {
-  handleWhatsAppAccount,
+  handleWhatsAppAccountRevoke,
   handleWhatsAppAccounts,
   handleWhatsAppCase,
   handleWhatsAppReply,
   handleWhatsAppReplyQueue,
-  isWhatsAppAccountAction,
   isWhatsAppCaseAction,
   isWhatsAppReplyAction,
-  type WhatsAppAccountAction,
   type WhatsAppCaseAction,
   type WhatsAppReplyAction,
 } from "./agents/whatsapp";
@@ -23,10 +21,9 @@ import { assertNever } from "@kiji-kinetics/std";
 export type WhatsAppControlRoute =
   | Readonly<{ kind: "whatsappAccounts"; organisationIdRaw: string }>
   | Readonly<{
-      kind: "whatsappAccount";
+      kind: "whatsappAccountRevoke";
       organisationIdRaw: string;
       integrationAccountIdRaw: string;
-      action: WhatsAppAccountAction;
     }>
   | Readonly<{ kind: "whatsappReplyQueue"; organisationIdRaw: string }>
   | Readonly<{
@@ -50,14 +47,13 @@ export function matchWhatsAppControlRoute(
     return { kind: "whatsappAccounts", organisationIdRaw: whatsappAccounts };
   const whatsappAccount = pathCaptures(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/whatsapp-accounts\/([^/]+)\/([a-z-]+)$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/whatsapp-accounts\/([^/]+)\/revoke$/u,
   );
-  if (whatsappAccount !== null && isWhatsAppAccountAction(whatsappAccount[2])) {
+  if (whatsappAccount !== null) {
     return {
-      kind: "whatsappAccount",
+      kind: "whatsappAccountRevoke",
       organisationIdRaw: decodeCapture(whatsappAccount[0]),
       integrationAccountIdRaw: decodeCapture(whatsappAccount[1]),
-      action: whatsappAccount[2],
     };
   }
   const whatsappReply = matchWhatsAppReply(pathname);
@@ -137,13 +133,12 @@ export function handleWhatsAppControlRoute(
   switch (route.kind) {
     case "whatsappAccounts":
       return handleWhatsAppAccounts(request, env, route.organisationIdRaw);
-    case "whatsappAccount":
-      return handleWhatsAppAccount(
+    case "whatsappAccountRevoke":
+      return handleWhatsAppAccountRevoke(
         request,
         env,
         route.organisationIdRaw,
         route.integrationAccountIdRaw,
-        route.action,
       );
     case "whatsappReplyQueue":
       return handleWhatsAppReplyQueue(request, env, route.organisationIdRaw);

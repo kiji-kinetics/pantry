@@ -5,6 +5,7 @@ import type {
 import {
   WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS,
   type WhatsAppAgentMode,
+  type WhatsAppSettings,
 } from "@kiji-kinetics/control-api";
 import { listOrganisationActorRegistryEntries } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
@@ -43,7 +44,6 @@ import {
   exhaustiveList,
   isRecord,
   parseJsonOrNull,
-  positiveIntegerOrNull,
 } from "@kiji-kinetics/std";
 import type { WhatsAppProviderHealth } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -71,9 +71,27 @@ type OperatorDestination = {
   readonly kind: "organisation_communication_destination";
 };
 
+const OPERATOR_DESTINATION: OperatorDestination = {
+  kind: "organisation_communication_destination",
+};
+
 type WhatsAppIngressOverflow = "pause_and_notify";
-const WHATSAPP_RELEVANT_MESSAGE_TOPICS_MAX_CHARS = 2_000;
-const WHATSAPP_AUTOMATIC_ACKNOWLEDGEMENT_MAX_CHARS = 1_000;
+
+const DEFAULT_WHATSAPP_SETTINGS: WhatsAppSettings = {
+  maxActiveCases: 5,
+  maxMessagesPerHour: 60,
+  dailyAgentTokenBudget: 200_000,
+  maxMessageBytes: 4_096,
+  maxActiveCaseMessages: 40,
+  maxActiveCaseBytes: 65_536,
+  debounceSeconds: 15,
+  relevantMessageTopics:
+    "Kiji Pantry, café automation, café and bakery operations, orders, menus, opening hours, and integrations.",
+  automaticAcknowledgementText:
+    "Thanks for your message. We’ve received it and will get back to you shortly.",
+  agentMode: "answer",
+  alwaysWaitTopics: WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS,
+};
 
 export type WhatsAppIngressPolicy =
   | { readonly kind: "disabled_by_default"; readonly connectedAt: number }
@@ -83,44 +101,18 @@ export type WhatsAppIngressPolicy =
       readonly publishedBy: string;
       readonly publishedAt: number;
     }
-  | {
+  | (WhatsAppSettings & {
       readonly kind: "enabled";
       readonly policyVersion: number;
-      readonly maxActiveCases: number;
-      readonly maxMessagesPerHour: number;
-      readonly dailyAgentTokenBudget: number;
-      readonly maxMessageBytes: number;
-      readonly maxActiveCaseMessages: number;
-      readonly maxActiveCaseBytes: number;
-      readonly debounceSeconds: number;
-      readonly relevantMessageTopics: string;
-      readonly automaticAcknowledgementText: string;
-      readonly agentMode: WhatsAppAgentMode;
-      readonly alwaysWaitTopics: string;
       readonly overflow: WhatsAppIngressOverflow;
       readonly notificationDestination: OperatorDestination;
       readonly publishedBy: string;
       readonly publishedAt: number;
-    };
+    });
 
 export type WhatsAppIngressPolicyPublishRequest =
   | { readonly kind: "disabled_by_operator" }
-  | {
-      readonly kind: "enabled";
-      readonly maxActiveCases: number;
-      readonly maxMessagesPerHour: number;
-      readonly dailyAgentTokenBudget: number;
-      readonly maxMessageBytes: number;
-      readonly maxActiveCaseMessages: number;
-      readonly maxActiveCaseBytes: number;
-      readonly debounceSeconds: number;
-      readonly relevantMessageTopics: string;
-      readonly automaticAcknowledgementText: string;
-      readonly agentMode: WhatsAppAgentMode;
-      readonly alwaysWaitTopics: string;
-      readonly overflow: WhatsAppIngressOverflow;
-      readonly notificationDestination: OperatorDestination;
-    };
+  | (WhatsAppSettings & { readonly kind: "enabled" });
 
 export type WhatsAppConversationOwnership =
   | { readonly kind: "agent_active" }
@@ -227,8 +219,6 @@ type WhatsAppPolicyPublishError =
   | { readonly code: "whatsapp_account_missing" }
   | { readonly code: "whatsapp_policy_publish_conflict" };
 
-const WHATSAPP_MIN_DEBOUNCE_SECONDS = 10;
-const WHATSAPP_MAX_DEBOUNCE_SECONDS = 30;
 
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
@@ -809,10 +799,8 @@ export async function publishWhatsAppIngressPolicy(input: {
           enabled?.debounceSeconds ?? null,
           enabled?.relevantMessageTopics ?? null,
           enabled?.automaticAcknowledgementText ?? null,
-          enabled?.overflow ?? null,
-          enabled === null
-            ? null
-            : JSON.stringify(enabled.notificationDestination),
+          enabled === null ? null : "pause_and_notify",
+          enabled === null ? null : JSON.stringify(OPERATOR_DESTINATION),
           input.publishedBy,
           input.now,
           enabled?.agentMode ?? "answer",
@@ -852,15 +840,7 @@ export async function publishWhatsAppIngressPolicy(input: {
     : { ok: true, value: stored };
 }
 
-export async function readWhatsAppIngressPolicy(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly connectedAt: number;
-}): Promise<WhatsAppIngressPolicy> {
-  const row = await input.db
-    .prepare(
-      `SELECT revision.policy_version AS policyVersion,
+const WHATSAPP_POLICY_COLUMNS = `revision.policy_version AS policyVersion,
             revision.processing AS processing,
             revision.max_active_cases AS maxActiveCases,
             revision.max_messages_per_hour AS maxMessagesPerHour,
@@ -876,7 +856,17 @@ export async function readWhatsAppIngressPolicy(input: {
             revision.published_by_user_id AS publishedBy,
             revision.published_at AS publishedAt,
             revision.agent_mode AS agentMode,
-            revision.always_wait_topics AS alwaysWaitTopics
+            revision.always_wait_topics AS alwaysWaitTopics`;
+
+export async function readWhatsAppIngressPolicy(input: {
+  readonly db: OrganisationDatabase;
+  readonly organisationId: OrganisationId;
+  readonly integrationAccountId: IntegrationAccountId;
+  readonly connectedAt: number;
+}): Promise<WhatsAppIngressPolicy> {
+  const row = await input.db
+    .prepare(
+      `SELECT ${WHATSAPP_POLICY_COLUMNS}
        FROM whatsapp_ingress_policy AS policy
        JOIN whatsapp_ingress_policy_revision AS revision
          ON revision.integration_account_id = policy.integration_account_id
@@ -885,13 +875,39 @@ export async function readWhatsAppIngressPolicy(input: {
     )
     .bind(input.integrationAccountId, input.organisationId)
     .first<Record<string, unknown>>();
+  return whatsAppPolicyOf(row, input.connectedAt);
+}
+
+export async function readWhatsAppSettings(input: {
+  readonly db: OrganisationDatabase;
+  readonly organisationId: OrganisationId;
+  readonly integrationAccountId: IntegrationAccountId;
+}): Promise<WhatsAppSettings> {
+  const row = await input.db
+    .prepare(
+      `SELECT ${WHATSAPP_POLICY_COLUMNS}
+       FROM whatsapp_ingress_policy_revision AS revision
+      WHERE revision.integration_account_id = ? AND revision.organisation_id = ?
+        AND revision.processing = 'enabled'
+      ORDER BY revision.policy_version DESC LIMIT 1`,
+    )
+    .bind(input.integrationAccountId, input.organisationId)
+    .first<Record<string, unknown>>();
+  const last = whatsAppPolicyOf(row, 0);
+  return last.kind === "enabled" ? last : DEFAULT_WHATSAPP_SETTINGS;
+}
+
+function whatsAppPolicyOf(
+  row: Record<string, unknown> | null,
+  connectedAt: number,
+): WhatsAppIngressPolicy {
   if (
     row === null ||
     typeof row.policyVersion !== "number" ||
     typeof row.publishedBy !== "string" ||
     typeof row.publishedAt !== "number"
   ) {
-    return { kind: "disabled_by_default", connectedAt: input.connectedAt };
+    return { kind: "disabled_by_default", connectedAt };
   }
   if (row.processing !== "enabled") {
     return {
@@ -915,7 +931,7 @@ export async function readWhatsAppIngressPolicy(input: {
     typeof row.automaticAcknowledgementText !== "string" ||
     destination === null
   ) {
-    return { kind: "disabled_by_default", connectedAt: input.connectedAt };
+    return { kind: "disabled_by_default", connectedAt };
   }
   return {
     kind: "enabled",
@@ -938,91 +954,6 @@ export async function readWhatsAppIngressPolicy(input: {
     publishedAt: row.publishedAt,
   };
 }
-
-export function parseWhatsAppIngressPolicyPublishRequest(
-  raw: unknown,
-): Result<WhatsAppIngressPolicyPublishRequest, WhatsAppFieldError> {
-  if (!isRecord(raw)) return invalidField("policy");
-  if (raw.kind === "disabled_by_operator") {
-    return Object.keys(raw).length === 1
-      ? { ok: true, value: { kind: "disabled_by_operator" } }
-      : invalidField("policy");
-  }
-  if (raw.kind !== "enabled") return invalidField("kind");
-  const maxActiveCases = positiveIntegerOrNull(raw.maxActiveCases);
-  const maxMessagesPerHour = positiveIntegerOrNull(raw.maxMessagesPerHour);
-  const dailyAgentTokenBudget = positiveIntegerOrNull(
-    raw.dailyAgentTokenBudget,
-  );
-  const maxMessageBytes = positiveIntegerOrNull(raw.maxMessageBytes);
-  const maxActiveCaseMessages = positiveIntegerOrNull(
-    raw.maxActiveCaseMessages,
-  );
-  const maxActiveCaseBytes = positiveIntegerOrNull(raw.maxActiveCaseBytes);
-  const debounceSeconds = positiveIntegerOrNull(raw.debounceSeconds);
-  const relevantMessageTopics = normalizeRelevantMessageTopics(
-    raw.relevantMessageTopics,
-  );
-  const automaticAcknowledgementText = normalizeAutomaticAcknowledgementText(
-    raw.automaticAcknowledgementText,
-  );
-  const notificationDestination = parseOperatorDestination(
-    raw.notificationDestination,
-  );
-  if (maxActiveCases === null) return invalidField("maxActiveCases");
-  if (maxMessagesPerHour === null) return invalidField("maxMessagesPerHour");
-  if (dailyAgentTokenBudget === null)
-    return invalidField("dailyAgentTokenBudget");
-  if (maxMessageBytes === null) return invalidField("maxMessageBytes");
-  if (maxActiveCaseMessages === null)
-    return invalidField("maxActiveCaseMessages");
-  if (maxActiveCaseBytes === null) return invalidField("maxActiveCaseBytes");
-  if (
-    debounceSeconds === null ||
-    debounceSeconds < WHATSAPP_MIN_DEBOUNCE_SECONDS ||
-    debounceSeconds > WHATSAPP_MAX_DEBOUNCE_SECONDS
-  ) {
-    return invalidField("debounceSeconds");
-  }
-  if (relevantMessageTopics === null)
-    return invalidField("relevantMessageTopics");
-  if (automaticAcknowledgementText === null) {
-    return invalidField("automaticAcknowledgementText");
-  }
-  if (raw.overflow !== "pause_and_notify") return invalidField("overflow");
-  if (notificationDestination === null)
-    return invalidField("notificationDestination");
-  const agentMode = raw.agentMode ?? "answer";
-  if (!isWhatsAppAgentMode(agentMode)) return invalidField("agentMode");
-  const alwaysWaitTopics =
-    raw.alwaysWaitTopics ?? WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS;
-  if (
-    typeof alwaysWaitTopics !== "string" ||
-    alwaysWaitTopics.length > WHATSAPP_ALWAYS_WAIT_TOPICS_MAX
-  )
-    return invalidField("alwaysWaitTopics");
-  return {
-    ok: true,
-    value: {
-      kind: "enabled",
-      maxActiveCases,
-      maxMessagesPerHour,
-      dailyAgentTokenBudget,
-      maxMessageBytes,
-      maxActiveCaseMessages,
-      maxActiveCaseBytes,
-      debounceSeconds,
-      relevantMessageTopics,
-      automaticAcknowledgementText,
-      agentMode,
-      alwaysWaitTopics: alwaysWaitTopics.trim(),
-      overflow: "pause_and_notify",
-      notificationDestination,
-    },
-  };
-}
-
-const WHATSAPP_ALWAYS_WAIT_TOPICS_MAX = 2000;
 
 function isWhatsAppAgentMode(value: unknown): value is WhatsAppAgentMode {
   return value === "off" || value === "draft" || value === "answer";
@@ -1942,28 +1873,6 @@ function isProposalLifecycleKind(
   );
 }
 
-function normalizeAutomaticAcknowledgementText(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  return text.length > 0 &&
-    Array.from(text).length <= WHATSAPP_AUTOMATIC_ACKNOWLEDGEMENT_MAX_CHARS
-    ? text
-    : null;
-}
-
-function normalizeRelevantMessageTopics(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const topics = value.trim();
-  return topics.length > 0 &&
-    Array.from(topics).length <= WHATSAPP_RELEVANT_MESSAGE_TOPICS_MAX_CHARS
-    ? topics
-    : null;
-}
-
 function isPresent<T>(value: T | null): value is T {
   return value !== null;
-}
-
-function invalidField(field: string): Result<never, WhatsAppFieldError> {
-  return { ok: false, error: { code: "invalid_field", field } };
 }

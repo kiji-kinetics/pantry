@@ -3,6 +3,7 @@ import React from "react";
 import type { MailSenderLink } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { inboxText } from "./inbox-messages";
 import {
   linkMailSender,
@@ -158,24 +159,25 @@ export class MailSenderSupplier extends React.Component<Props, State> {
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
-    const link = this.state.link;
+    const { choice } = this.state;
     const supplierId = new FormData(event.currentTarget).get("supplier");
-    if (link.kind !== "ready" || typeof supplierId !== "string") return;
+    const supplier =
+      choice.kind === "ready"
+        ? choice.value?.find((option) => option.supplierId === supplierId)
+        : undefined;
+    if (supplier === undefined) return;
     this.setState({ saving: true, problem: null });
     try {
-      const value = await linkMailSender(
+      await linkMailSender(
         this.props.organisationId,
         this.props.accountId,
-        {
-          address: this.props.address,
-          supplierId,
-          expectedRevision: link.value.revision,
-        },
+        this.props.address,
+        supplier.supplierId,
       );
       if (this.disposed) return;
       this.setState(
         {
-          link: { kind: "ready", value },
+          link: { kind: "ready", value: { supplier } },
           choice: { kind: "closed" },
           saving: false,
           linked: true,
@@ -378,5 +380,5 @@ function renderOption(option: MailSupplierOption): React.ReactNode {
 }
 
 function problem(error: unknown): string {
-  return error instanceof Error ? error.message : supplierText().failed;
+  return operationFailure(error, supplierText().failed);
 }

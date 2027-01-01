@@ -1,6 +1,7 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
 import { readIntegrationAccountReasonCode } from "@kiji-kinetics/connections/data/integration-account-reads";
+import type { WhatsAppPhoneNumber } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
@@ -47,10 +48,10 @@ import {
 } from "../mail-inbox/agent-mailbox-projection";
 import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../mail-inbox/gmail-inference-eligibility";
 
-const ACCOUNT_ID = "^[A-Za-z0-9_:-]{1,128}$";
-const MESSAGE_ID = "^[A-Za-z0-9_:.=-]{1,256}$";
+export const ACCOUNT_ID = "^[A-Za-z0-9_:-]{1,128}$";
+export const MESSAGE_ID = "^[A-Za-z0-9_:.=-]{1,256}$";
 
-const LABELS = {
+export const LABELS = {
   mailbox: { en: "Mailbox", ja: "メールボックス" },
   number: { en: "WhatsApp number", ja: "WhatsAppの番号" },
   reads: {
@@ -70,7 +71,7 @@ const LABELS = {
   connection: { en: "Connection", ja: "接続" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-const WORDS = {
+export const WORDS = {
   yes: { en: "yes", ja: "はい" },
   no: { en: "no", ja: "いいえ" },
   paused: { en: "paused", ja: "一時停止中" },
@@ -81,7 +82,7 @@ const WORDS = {
   broken: { en: "not working", ja: "停止中" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-const MAILBOX_MISSING = {
+export const MAILBOX_MISSING = {
   status: 404,
   words: {
     en: "That mailbox is not connected. Nothing changed.",
@@ -90,22 +91,38 @@ const MAILBOX_MISSING = {
   agent: "Call mailboxes_read for the mailboxes. Do not guess an accountId.",
 } as const;
 
-const MAILBOX_OFF = {
+export const MAILBOX_OFF = {
   status: 409,
   words: {
-    en: "The agent of this mailbox is off. A person turns it on in the Inbox. Nothing changed.",
-    ja: "このメールボックスのエージェントはオフです。受信トレイで人がオンにします。変更していません。",
+    en: "The agent of this mailbox is off. Turn it on first. Nothing changed.",
+    ja: "このメールボックスのエージェントはオフです。先にオンにしてください。変更していません。",
   },
-  agent: "Tell the person. Do not call the tool again in this turn.",
+  agent: "Offer agent_mailbox_turn_on. Do not turn it on without a request.",
 } as const;
 
-const mailboxContent = {
+export const WHATSAPP_MISSING = {
+  status: 404,
+  words: {
+    en: "That WhatsApp number is not connected. Nothing changed.",
+    ja: "そのWhatsAppの番号は接続されていません。変更していません。",
+  },
+  agent:
+    "Call whatsapp_accounts_read for the numbers. Do not guess an accountId.",
+} as const;
+
+export const mailboxContent = {
   scope: "inbox:mailbox-agent",
   reaches: "organisation",
   readers: "asker",
 } as const;
 
-const authority = {
+export const whatsappContent = {
+  scope: "inbox:whatsapp-agent",
+  reaches: "organisation",
+  readers: "asker",
+} as const;
+
+export const authority = {
   capability: CAPABILITY_KEYS.channelAgentControl,
   role: "admin",
   readRole: "viewer",
@@ -116,9 +133,9 @@ const mailboxInput = Type.Object(
   { additionalProperties: false },
 );
 
-type StepContext = OperationCardContext<Env>;
+export type StepContext = OperationCardContext<Env>;
 
-async function mailboxOf(
+export async function mailboxOf(
   { env, scope }: StepContext,
   accountId: string,
 ): Promise<Readonly<{
@@ -131,7 +148,7 @@ async function mailboxOf(
   return state === null ? null : { id: id.value, state };
 }
 
-function mailboxFact({ mailbox }: AgentMailboxState): OperationFact {
+export function mailboxFact({ mailbox }: AgentMailboxState): OperationFact {
   return {
     label: LABELS.mailbox,
     before: null,
@@ -202,7 +219,7 @@ export const agentMailboxTurnOff = defineOperation({
   description:
     "Turn off the agent of one connected mailbox, as a person does in the Inbox. Give an accountId from mailboxes_read. " +
     "The agent then reads no new mail of this mailbox and writes no reply. The mailbox stays connected, and its mail stays in Gmail. " +
-    "No tool turns the agent on again: a person does that in the Inbox, and accepts the terms of the mail model again when no other mailbox is on. Only when an admin or the owner asks.",
+    "agent_mailbox_turn_on turns it on again. The person then accepts the terms of the mail model again when no other mailbox is on. Only when an admin or the owner asks.",
   input: mailboxInput,
   outcome: Type.Object(
     {
@@ -683,7 +700,7 @@ export const whatsappAccountTurnOff = defineOperation({
   description:
     "Turn off the agent of one WhatsApp number of the shop, as a person does on the Integrations page. Give an accountId from whatsapp_accounts_read. " +
     "The agent then answers no customer on this number and drafts no reply: people answer alone. The number stays connected. " +
-    "No tool turns the agent on again: a person does that in the Inbox. Only when an admin or the owner asks.",
+    "whatsapp_account_turn_on turns it on again with the same settings. To let the agent only draft, use whatsapp_account_settings_set. Only when an admin or the owner asks.",
   input: mailboxInput,
   outcome: Type.Object(
     {
@@ -693,15 +710,7 @@ export const whatsappAccountTurnOff = defineOperation({
     { additionalProperties: false },
   ),
   refusals: {
-    whatsapp_account_missing: {
-      status: 404,
-      words: {
-        en: "That WhatsApp number is not connected. Nothing changed.",
-        ja: "そのWhatsAppの番号は接続されていません。変更していません。",
-      },
-      agent:
-        "Call whatsapp_accounts_read for the numbers. Do not guess an accountId.",
-    },
+    whatsapp_account_missing: WHATSAPP_MISSING,
     whatsapp_account_unselected: {
       status: 409,
       words: {
@@ -713,11 +722,7 @@ export const whatsappAccountTurnOff = defineOperation({
   },
   subject: ({ accountId }) => ({ type: "whatsapp_account", id: accountId }),
   authority,
-  content: {
-    scope: "inbox:whatsapp-agent",
-    reaches: "organisation",
-    readers: "asker",
-  },
+  content: whatsappContent,
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -733,12 +738,7 @@ export const whatsappAccountTurnOff = defineOperation({
     return {
       kind: "card",
       facts: [
-        {
-          label: LABELS.number,
-          before: null,
-          after: found.account.displayPhoneNumber,
-          written: true,
-        },
+        numberFact(found.account),
         {
           label: LABELS.answers,
           before: found.on ? WORDS.yes : WORDS.no,
@@ -799,7 +799,21 @@ export const whatsappAccountTurnOff = defineOperation({
   },
 });
 
-async function whatsappNumberOf({ scope }: StepContext, accountId: string) {
+export function numberFact({
+  displayPhoneNumber,
+}: Pick<WhatsAppPhoneNumber, "displayPhoneNumber">): OperationFact {
+  return {
+    label: LABELS.number,
+    before: null,
+    after: displayPhoneNumber,
+    written: true,
+  };
+}
+
+export async function whatsappNumberOf(
+  { scope }: StepContext,
+  accountId: string,
+) {
   const id = parseIntegrationAccountId(accountId);
   if (!id.ok) return null;
   const target = {
@@ -812,6 +826,11 @@ async function whatsappNumberOf({ scope }: StepContext, accountId: string) {
     readWhatsAppIngressPolicy({ ...target, connectedAt: 0 }),
   ]);
   return account.ok
-    ? { id: id.value, account: account.value, on: policy.kind === "enabled" }
+    ? {
+        id: id.value,
+        account: account.value,
+        policy,
+        on: policy.kind === "enabled",
+      }
     : null;
 }

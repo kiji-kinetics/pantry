@@ -139,10 +139,11 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
   whole word.
 - In `draft` and in a held `answer` turn, the agent's instructions say that a person
   approves the reply.
-- A number needs message handling turned on in Integrations first
-  (`whatsapp_policy_not_enabled`).
+- A number needs its agent turned on in Integrations first. The sheet changes the
+  setting of a number that is on, with the operation `whatsapp_account.settings_set`.
 - To turn the mailbox agent on from "No agent", the sheet opens the Turn on flow. That
-  flow sends `model-consent` and then `policy`.
+  flow sends one operation, `agent_mailbox.turn_on`, with the terms that the person
+  accepted.
 
 ### The mailbox agent
 
@@ -178,7 +179,7 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
   - `email_no_reply`: for mail that needs no answer.
 - Only a supplier contact of the same mailbox counts as verified (`verified-sender.ts`).
   So each reply to a customer waits for a person. An owner or admin links a sender to a
-  supplier with **Link sender to a supplier** (`sender-links`).
+  supplier with **Link sender to a supplier** (`mail_sender_supplier.set`).
 - Gmail reports new mail by a Pub/Sub push. **Refresh** also asks for the operation
   `agent_mailbox.check`, which reads the mailbox's history id and admits it as a push.
   Only an `enabled` mailbox accepts a check.
@@ -205,10 +206,9 @@ card, which names the mailbox or the number in a value.
 | `agent_mailbox.reconnect`   |     2 | Starts the mailbox again after its connection to Gmail broke              |
 | `whatsapp_account.turn_off` |     2 | The agent of the number answers no customer and drafts no reply           |
 
-- **No step gives an agent more to read or to send.** A person turns a mailbox on, binds
-  it to an agent, accepts the terms of the model and removes it, on the page. Those
-  steps keep their routes, and so do the policy of a WhatsApp number and its other
-  steps.
+- **None of these five gives an agent more to read or to send.** The steps that do are
+  in the next section. The removal of a mailbox and of a number is not an operation: it
+  also takes the access back at Google or at Meta, and it reports what is left there.
 - **Turn off** stops the Connector first and then saves the policy
   `disabled_by_operator`, so the agent never works under a policy that says off. A
   second run finds the agent off and writes nothing. For a mailbox it also ends each
@@ -226,6 +226,50 @@ card, which names the mailbox or the number in a value.
   first, because the Connector gets the credential only for an active account, and it is
   as before when the Connector refuses. The sign-in at Google is a step of a person.
 - A step whose Connector did not answer changed nothing and answers `unavailable`.
+
+### The steps that put an agent to work
+
+Six more steps are operations (`server/operations/mailbox-setup.ts`,
+`whatsapp-setup.ts` and `sender-supplier.ts`). They have the same capability, the same
+role and the same callers as the five above. A level 4 step needs a strong sign-in: the
+passkey of the person (FND-06).
+
+| Operation                       | Level | What it does                                                                       |
+| ------------------------------- | ----: | ---------------------------------------------------------------------------------- |
+| `agent_mailbox.turn_on`         |     4 | The agent, its rights, the accepted terms of the model and the policy, in one step |
+| `agent_mailbox.limits_set`      |     4 | The five limits of a mailbox that is on. Null keeps a limit                        |
+| `mail_sender_supplier.set`      |     2 | Links one mail address to a supplier, or removes the link                          |
+| `whatsapp_account.turn_on`      |     4 | The number comes into use, with its agent and its settings, in one step            |
+| `whatsapp_account.settings_set` |     4 | The agent, what it does, the topics, the first text and the limits. Null keeps     |
+| `whatsapp_account.resume`       |     2 | A paused agent works again. It can skip the one message at which it paused         |
+
+- **The card of a turn on shows each step**: the mailbox or the number, the agent, each
+  permission that the shop allows now, the model with the recipients and the terms, and
+  each limit that changes. The plan of the page (`GET …/setup`) and the card come from
+  one function (`readMailboxSetup`, `mail-inbox/mailbox-setup.ts`).
+- **The agent of a mailbox.** `agent` is null for the agent that the mailbox has, or
+  else the first one of the shop. A shop with no agent gets a mail agent. A name or an
+  id of `agents_read` or `mailboxes_read` chooses another one (`channel-agent.ts`).
+- **The terms.** `acceptedModel` names the key source, the provider, the model and the
+  address of the terms that the person accepted. The step refuses before any change when
+  the shop must accept terms and the input has none (`mailbox_model_terms_needed`), or
+  when they are not the terms of now. The chat agent tells the person the terms of
+  `termsToAccept` and asks first, and the card names them again.
+- **A turn on of a mailbox that is on** completes its setup, changes its agent or accepts
+  the terms of a new model. With nothing to change it writes nothing.
+- **The limits and the settings stay.** A turn on starts from the last limits of the
+  mailbox and from the last settings of the number, not from the defaults. The defaults
+  are for a mailbox or a number that had none.
+- **The limits** have no form in the Portal. A person asks the chat agent for a change.
+- **A sender link** is for a mailbox that the person may read (`authorizeMailSource`). It
+  applies to new mail, and its undo gives the supplier of before. Another contact record
+  that already verifies the address refuses the step.
+- **The settings of a number** change only when the agent of the number is on
+  (`whatsapp_account_off`). Each field that is null keeps its value, so a change of the
+  limits keeps the mode and the topics. The undo gives the values of before, but not
+  after a change of a text, because the record of the step holds no text.
+- **The undo of a turn on is the turn off.** A turn off is final: a new turn on needs the
+  sign-in of a person.
 
 ### The reply of a person, as an operation
 
@@ -331,7 +375,7 @@ is refused by the gate (`organisation_role_insufficient`, 404). The capability i
 
 - An owner or admin confirms sending new mail to the selected model with one checkbox
   above **Turn on**. It names the model, the recipients and the provider terms link. The
-  acceptance and its receipt are one batch in `gmail_inference_eligibility`
+  acceptance is a part of `agent_mailbox.turn_on` and a row of `gmail_inference_eligibility`
   (`consent_reference`, `consented_at`, `consented_by_user_id`).
 - Each mail turn reads the row against the list (`readGmailInferenceEligibility`). A new
   model, new terms, a route that leaves the list, an ended review or a withdrawn
@@ -370,11 +414,12 @@ or opens an approval.
   page and the read use `mail-inbox/conversations.ts` and `whatsapp/conversations.ts`.
 - `mailboxes_read` gives each mailbox with its agent, its limits, its use and why it
   paused, with the id of the message that is too large when that is the reason. A
-  mailbox where no agent ever worked answers `none`. It gives no mail.
+  mailbox where no agent ever worked answers `none`. `termsToAccept` has the terms of
+  the model that a person must accept first. It gives no mail.
 - `mail_rules_read` gives the rules of one mailbox and how much mail waits for them.
 - `mail_sender_supplier_read` gives the id of the supplier that an address is linked to.
-- `whatsapp_accounts_read` gives each number with its agent, its mode, its topics and its
-  limits. It gives no chat.
+- `whatsapp_accounts_read` gives each number with its agent, its mode, its topics, its
+  limits, what the agent does now and why it paused. It gives no chat.
 - `outgoing_emails_read` gives the emails that an agent wrote to a supplier or a customer:
   the record of the recipient, the state (for example `awaiting_approval` or `sent`) and
   the version. It leaves out the subject and the text, which a person reads in the Inbox.
@@ -407,8 +452,8 @@ or opens an approval.
   `agent-sheet.tsx`, `turn-on-sheet.tsx`). `draft-sources.tsx` and `claim-trace.tsx`
   are in `areas/inbox/contract/ui/features/mail-inbox/`, because the chat draft cards
   show them too.
-  `areas/integrations/ui/pages/whatsapp.tsx` keeps the number's connection, binding, policy
-  and reconnect. It says that conversations and replies are in the Inbox.
+  `areas/integrations/ui/pages/whatsapp.tsx` keeps the number's connection, its agent, its
+  settings and reconnect. It says that conversations and replies are in the Inbox.
 
 Control routes under `/v1/control/organisations/:id/`:
 
@@ -425,14 +470,14 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET email-replies/:id/draft/socket`                                                                | Viewer; the room checks the grant            | The shared reply draft                                                                  |
 | `GET agent-mailboxes/:account`                                                                      | Viewer                                       | The mailbox agent state                                                                 |
 | `GET agent-mailboxes/:account/setup`                                                                | Admin                                        | The setup plan                                                                          |
-| `POST agent-mailboxes/:account/{bind,policy,revoke,model-consent}`                                  | Admin                                        | The mailbox agent. Turn off, resume, check and reconnect are operations                 |
-| `POST agent-mailboxes/:account/sender-links`, `…/sender-links/read`                                 | Admin; viewer and the mailbox grant          | Link a sender to a supplier; read the link                                              |
+| `POST agent-mailboxes/:account/revoke`                                                              | Admin                                        | Remove the mailbox. Each other step is an operation                                     |
+| `POST agent-mailboxes/:account/sender-links/read`                                                   | Viewer and the mailbox grant                 | The supplier of a sender                                                                |
 | `GET email-operational/:id`                                                                         | Admin, or viewer and the mailbox grant       | One outbound mail that the agent proposes, and an approval challenge                    |
 | `POST email-operational/:id/{approve,reject,edit,attest-present,attest-absent}`                     | Admin                                        | Decide or change the proposed mail                                                      |
 | `GET whatsapp-cases/:id`, `GET whatsapp-replies/:id`                                                | Viewer and `whatsapp.support.read`           | The Case panel; one proposal                                                            |
 | `POST whatsapp-cases/:id/human-reply`                                                               | Admin                                        | A person's reply. Take over, return and close are operations                            |
 | `POST whatsapp-replies/:id/{approve,reject,edit,resolve}`                                           | Admin                                        | Decide a proposal                                                                       |
-| `POST whatsapp-accounts/:account/{select,bind,policy,…}`                                            | Admin                                        | The number, and `{agent: {agentMode, alwaysWaitTopics}}`. Turn off is an operation      |
+| `POST whatsapp-accounts/:account/revoke`                                                            | Admin                                        | Remove the connection. Each other step is an operation                                  |
 
 The preview of an operational draft shows the recipient, the subject and the body
 (`mayReadOperationalEmailDraft`). An owner or an admin reads it, because they decide
@@ -556,17 +601,17 @@ exact Case and body, and the customer gets nothing before the Allow.
 
 ## Rules and limits
 
-| Action                                   | Viewer, operator                                    | Admin and owner             | Chat agent                          |
-| ---------------------------------------- | --------------------------------------------------- | --------------------------- | ----------------------------------- |
-| See the list and the summary             | Yes                                                 | Yes                         | No list tool                        |
-| Read a mailbox's mail and drafts         | With an `email.mailbox.read` grant on that mailbox  | With the grant              | `email_mailbox_search`              |
-| Read WhatsApp text                       | With a `whatsapp.support.read` grant on that number | With the grant              | `whatsapp_support_read`             |
-| Edit a shared draft                      | Read only                                           | Yes, with the mailbox grant | `email_reply_draft_edit`            |
-| Approve, reject or save a draft          | No                                                  | Yes                         | No                                  |
-| Write and send a person's reply          | No                                                  | Yes                         | No                                  |
-| Take over, return, close a WhatsApp Case | No                                                  | Yes                         | No                                  |
-| Change the agent setting                 | No                                                  | Yes                         | No                                  |
-| Accept the Gmail model terms             | No                                                  | Yes, in a Portal session    | No tool and no Code Mode capability |
+| Action                                   | Viewer, operator                                    | Admin and owner             | Chat agent                   |
+| ---------------------------------------- | --------------------------------------------------- | --------------------------- | ---------------------------- |
+| See the list and the summary             | Yes                                                 | Yes                         | No list tool                 |
+| Read a mailbox's mail and drafts         | With an `email.mailbox.read` grant on that mailbox  | With the grant              | `email_mailbox_search`       |
+| Read WhatsApp text                       | With a `whatsapp.support.read` grant on that number | With the grant              | `whatsapp_support_read`      |
+| Edit a shared draft                      | Read only                                           | Yes, with the mailbox grant | `email_reply_draft_edit`     |
+| Approve, reject or save a draft          | No                                                  | Yes                         | No                           |
+| Write and send a person's reply          | No                                                  | Yes                         | No                           |
+| Take over, return, close a WhatsApp Case | No                                                  | Yes                         | No                           |
+| Change the agent setting                 | No                                                  | Yes                         | Each step is an operation    |
+| Accept the Gmail model terms             | No                                                  | Yes, with a strong sign-in  | It asks; the person signs in |
 
 - A member without the role sees the draft with no actions.
 - The baseline policy leaves `whatsapp.support.read` and the `email.*` capabilities

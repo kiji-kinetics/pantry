@@ -10,6 +10,7 @@ import type {
 import React from "react";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import type {
+  WhatsAppAccountView,
   WhatsAppPolicyDraft,
   WhatsAppSurface,
 } from "@kiji-kinetics/control-api/portal/whatsapp";
@@ -32,7 +33,6 @@ import type { IntegrationRouteId } from "./route-id";
 import type {
   MailboxModelReview,
   MailboxSetupAgent,
-  MailboxSetupAgentChoice,
   MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
 import type { ReadMailboxSetup } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
@@ -64,17 +64,12 @@ export type MailboxSetupRequest = {
 export type WhatsAppPanelActions = {
   readonly connect: () => Promise<void>;
   readonly cancelConnection: () => void;
-  readonly select: (integrationAccountId: string) => Promise<void>;
-  readonly bindAgent: (
-    integrationAccountId: string,
-    installationId: string,
-  ) => Promise<void>;
-  readonly publishPolicy: (
-    integrationAccountId: string,
-    draft: WhatsAppPolicyDraft,
+  readonly save: (
+    account: WhatsAppAccountView,
+    agentId: string,
+    settings: WhatsAppPolicyDraft,
   ) => Promise<void>;
   readonly disable: (integrationAccountId: string) => Promise<void>;
-  readonly reconnect: (integrationAccountId: string) => Promise<void>;
   readonly revoke: (integrationAccountId: string) => Promise<void>;
   readonly resume: (integrationAccountId: string) => Promise<void>;
 };
@@ -231,9 +226,18 @@ export type IntegrationsCommand =
   | {
       readonly kind: "set_up_mailbox";
       readonly integrationAccountId: string;
-      readonly agent: MailboxSetupAgentChoice;
-      readonly turnOn: boolean;
+      readonly agentId: string | null;
       readonly accepted: MailboxModelReview | null;
+    }
+  | {
+      readonly kind: "turn_on_whatsapp" | "save_whatsapp";
+      readonly integrationAccountId: string;
+      readonly agentId: string;
+      readonly settings: WhatsAppPolicyDraft;
+    }
+  | {
+      readonly kind: "resume_whatsapp" | "disable_whatsapp" | "revoke_whatsapp";
+      readonly integrationAccountId: string;
     }
   | { readonly kind: "resume_mailbox"; readonly integrationAccountId: string }
   | {
@@ -412,18 +416,7 @@ export type IntegrationsRouteTransport = {
     organisationId: string,
     proposalId: string,
   ) => Promise<EmailOperationalPreviewResult>;
-  readonly whatsapp: WhatsAppRouteTransport;
   readonly komojuSetup: KomojuSetupPart;
-};
-
-export type WhatsAppRouteTransport = {
-  readonly connect: (organisationId: string) => Promise<void>;
-  readonly accountAction: (
-    organisationId: string,
-    integrationAccountId: string,
-    action: string,
-    body: Record<string, unknown>,
-  ) => Promise<void>;
 };
 
 export type IntegrationsRouteProps = Omit<

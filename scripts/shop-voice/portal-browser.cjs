@@ -598,6 +598,22 @@ async function holdToTalk(browser, input, chatUrl) {
   }
 }
 
+async function setMode(
+  { worker, organisationId, ownerId },
+  capabilityId,
+  mode,
+) {
+  const response = await fetch(`${worker}/test/access`, {
+    method: "POST",
+    body: JSON.stringify({
+      organisationId,
+      userId: ownerId,
+      changes: [{ kind: "mode", capabilityId, mode }],
+    }),
+  });
+  require_(response.ok, `The mode of ${capabilityId}: ${response.status}`);
+}
+
 async function spokenApproval(browser, input, chatUrl) {
   const { context, page, spoken, sayAndHear, say } = await speakingPage(
     browser,
@@ -609,37 +625,7 @@ async function spokenApproval(browser, input, chatUrl) {
     await page
       .getByRole("button", { name: "Voice control", exact: true })
       .click();
-    const enabled = await page.evaluate(
-      async ({ organisationId, csrf }) => {
-        const base = `/v1/control/organisations/${organisationId}/access-control`;
-        const view = (await (await fetch(base)).json()).accessControl;
-        const capability = view.capabilities.find(
-          (candidate) =>
-            candidate.definition?.capabilityId === "commerce.action.propose",
-        );
-        if (capability.mode === "enabled") return 200;
-        const changed = await fetch(
-          `${base}/capabilities/commerce.action.propose`,
-          {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-pantry-csrf": csrf,
-              "idempotency-key": crypto.randomUUID(),
-            },
-            body: JSON.stringify({
-              expectedRevision: view.revision,
-              capabilityRevision: capability.revision,
-              capabilityVersion: 1,
-              mode: "enabled",
-            }),
-          },
-        );
-        return changed.status;
-      },
-      { organisationId: input.organisationId, csrf: input.csrf },
-    );
-    require_(enabled === 200, `The proposal capability: ${enabled}`);
+    await setMode(input, "commerce.action.propose", "enabled");
     await page.getByRole("button", { name: "Turn on" }).click();
     await waitFor(
       "listening",
@@ -1569,22 +1555,7 @@ async function main() {
       return;
     }
 
-    const access = (await api("GET", "access-control")).body.accessControl;
-    const capability = access.capabilities.find(
-      (candidate) =>
-        candidate.definition?.capabilityId === "voice.transcription",
-    );
-    const off = await api(
-      "POST",
-      "access-control/capabilities/voice.transcription",
-      {
-        expectedRevision: access.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: 1,
-        mode: "disabled",
-      },
-    );
-    require_(off.status === 200, `policy: ${JSON.stringify(off)}`);
+    await setMode(input, "voice.transcription", "disabled");
     await page.getByRole("button", { name: "Turn on" }).click();
     await page
       .getByRole("button", { name: "Allow" })

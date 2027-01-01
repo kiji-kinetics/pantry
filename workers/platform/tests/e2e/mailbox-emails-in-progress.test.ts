@@ -3,12 +3,10 @@ import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
 import { commerceHeaders } from "./commerce-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
 import {
-  acceptMailboxModel,
   arriveAndEvaluate,
   connectGmailMailbox,
   DraftingAgent,
@@ -16,7 +14,7 @@ import {
   finishReplyTurns,
   mailboxConnector,
   mailProcessing,
-  portalSetupTransport,
+  setUpMailbox,
   readReplyTurns,
   runDueMailWork,
   resumeMailbox,
@@ -56,16 +54,7 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
     address: ADDRESS,
   });
   const mailboxPath = `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}`;
-  await acceptMailboxModel(organisationId, owner);
-
-  await setUpMailbox(
-    portalSetupTransport(owner),
-    { organisationId, integrationAccountId: account },
-    { kind: "automatic" },
-    true,
-    null,
-    "en",
-  );
+  await setUpMailbox(owner, organisationId, account);
   const policy = await mailboxPolicy(owner, mailboxPath);
   expect(policy).toMatchObject({ kind: "enabled", maxActiveCases: 3 });
   const connector = await mailboxConnector(organisationId, account);

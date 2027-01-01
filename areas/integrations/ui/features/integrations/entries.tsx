@@ -500,6 +500,8 @@ function integrationEntries(
             ])}
             canManage={props.canManage}
             actions={props.whatsappActions}
+            mutations={props.mutations}
+            feedback={props.feedback}
           />
         </>
       ),

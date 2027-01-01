@@ -115,22 +115,10 @@ const policyWithoutDebounce: WhatsAppIngressPolicyPublishRequest = {
   maxMessageBytes: 1,
   maxActiveCaseMessages: 1,
   maxActiveCaseBytes: 1,
-  overflow: "pause_and_notify",
-  notificationDestination: { kind: "organisation_communication_destination" },
-};
-
-const unknownOverflow: WhatsAppIngressPolicyPublishRequest = {
-  kind: "enabled",
-  maxActiveCases: 1,
-  maxMessagesPerHour: 1,
-  dailyAgentTokenBudget: 1,
-  maxMessageBytes: 1,
-  maxActiveCaseMessages: 1,
-  maxActiveCaseBytes: 1,
-  debounceSeconds: 15,
-  // @ts-expect-error overflow is a closed union
-  overflow: "drop_oldest",
-  notificationDestination: { kind: "organisation_communication_destination" },
+  relevantMessageTopics: "Bakery orders",
+  automaticAcknowledgementText: "Thank you.",
+  agentMode: "answer",
+  alwaysWaitTopics: "",
 };
 
 const defaultPolicy: WhatsAppIngressPolicy = {
@@ -195,7 +183,6 @@ export type WhatsAppTypeFixtures = {
   readonly rejectedWithoutDisposal: typeof rejectedWithoutDisposal;
   readonly autonomousSend: typeof autonomousSend;
   readonly policyWithoutDebounce: typeof policyWithoutDebounce;
-  readonly unknownOverflow: typeof unknownOverflow;
   readonly defaultPolicyLimit: typeof defaultPolicyLimit;
   readonly acceptedWithoutId: typeof acceptedWithoutId;
   readonly partialSend: typeof partialSend;

@@ -2,8 +2,9 @@ import type { SqlStorage } from "@cloudflare/workers-types";
 
 import {
   parseMailboxProcessingPauseReason,
-  type MailboxProcessingPauseReason,
   type MailboxIngressDebounce,
+  type MailboxLimits,
+  type MailboxProcessingPauseReason,
 } from "../data/email-mailbox";
 import { compareGmailHistoryIds } from "../mail/gmail-adapter";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -20,12 +21,7 @@ import { createEmailProposalSourceSchema } from "./email-proposal-sources";
 
 export const EMAIL_EVALUATION_INTERVAL_MS = 30_000;
 
-export type EmailIngressLimits = {
-  readonly maxActiveCases: number;
-  readonly maxMessagesPerHour: number;
-  readonly dailyTokenBudget: number;
-  readonly maxMessageBytes: number;
-  readonly maxAttachmentBytes: number;
+export type EmailIngressLimits = MailboxLimits & {
   readonly debounce: MailboxIngressDebounce;
 };
 

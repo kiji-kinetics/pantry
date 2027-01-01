@@ -44,13 +44,7 @@ export type ControlErrorKind =
   | "codex_plan_usage_not_allowed"
   | "codex_sign_in_unavailable"
   | "agent_mailbox_missing"
-  | "agent_mailbox_not_processing"
-  | "agent_mailbox_unassigned"
-  | "agent_mailbox_not_paused"
   | "mailbox_sender_link_invalid"
-  | "mailbox_sender_supplier_missing"
-  | "mailbox_sender_link_changed"
-  | "mailbox_sender_link_conflict"
   | "mailbox_sender_link_unavailable"
   | "email_reply_missing"
   | "email_reply_stale"
@@ -198,20 +192,8 @@ function controlErrorKind(code: string | null): ControlErrorKind {
     case "agent_mailbox_not_connected":
     case "agent_mailbox_missing":
       return "agent_mailbox_missing";
-    case "agent_mailbox_not_processing":
-      return "agent_mailbox_not_processing";
-    case "agent_mailbox_unassigned":
-      return "agent_mailbox_unassigned";
-    case "agent_mailbox_not_paused":
-      return "agent_mailbox_not_paused";
     case "mailbox_sender_link_invalid":
       return "mailbox_sender_link_invalid";
-    case "mailbox_sender_supplier_missing":
-      return "mailbox_sender_supplier_missing";
-    case "mailbox_sender_link_changed":
-      return "mailbox_sender_link_changed";
-    case "mailbox_sender_link_conflict":
-      return "mailbox_sender_link_conflict";
     case "mailbox_sender_link_unavailable":
       return "mailbox_sender_link_unavailable";
     case "email_reply_not_found":
@@ -327,21 +309,9 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "ChatGPT did not allow Kiji Pantry to use your plan. Select Connect ChatGPT and allow plan usage.",
       codex_sign_in_unavailable:
         "OpenAI did not answer. Paste the same address again in a moment.",
-      agent_mailbox_not_processing:
-        "This mailbox is off. Turn it on to let its agent read new mail.",
       agent_mailbox_missing: "This mailbox is not connected to the workspace.",
-      agent_mailbox_unassigned:
-        "Assign an agent to this mailbox before enabling processing.",
-      agent_mailbox_not_paused:
-        "Mailbox processing is not paused right now. Refresh to see the current state.",
       mailbox_sender_link_invalid:
         "This sender cannot be linked. Its address is not valid or belongs to this mailbox.",
-      mailbox_sender_supplier_missing:
-        "This supplier no longer exists. Choose another supplier.",
-      mailbox_sender_link_changed:
-        "The supplier link changed in another session. Refresh and try again.",
-      mailbox_sender_link_conflict:
-        "Another contact record already verifies this address, so the Inbox cannot change its link.",
       mailbox_sender_link_unavailable:
         "Pantry could not read or change the supplier link. Try again.",
       email_reply_missing:
@@ -448,22 +418,10 @@ export const CONTROL_ERROR_TEXTS = defineMessages<ControlErrorTexts>({
         "ChatGPT は、Kiji Pantry によるプランの利用を許可しませんでした。「ChatGPT を接続」を選んで、プランの利用を許可してください。",
       codex_sign_in_unavailable:
         "OpenAI から応答がありませんでした。少し待ってから、同じアドレスをもう一度貼り付けてください。",
-      agent_mailbox_not_processing:
-        "このメールボックスはオフです。エージェントが新しいメールを読めるように、オンにしてください。",
       agent_mailbox_missing:
         "このメールボックスはワークスペースに接続されていません。",
-      agent_mailbox_unassigned:
-        "処理を有効にする前に、このメールボックスにエージェントを割り当ててください。",
-      agent_mailbox_not_paused:
-        "メールボックスの処理は、現在一時停止していません。更新して、現在の状態を確認してください。",
       mailbox_sender_link_invalid:
         "この送信者はリンクできません。アドレスが正しくないか、このメールボックスのアドレスです。",
-      mailbox_sender_supplier_missing:
-        "この仕入れ先はもう存在しません。別の仕入れ先を選んでください。",
-      mailbox_sender_link_changed:
-        "仕入れ先とのリンクが別のセッションで変更されました。更新してから、もう一度お試しください。",
-      mailbox_sender_link_conflict:
-        "別の連絡先の記録がすでにこのアドレスを確認済みのため、受信トレイではリンクを変更できません。",
       mailbox_sender_link_unavailable:
         "Pantry は仕入れ先とのリンクを読み込むことも、変更することもできませんでした。もう一度お試しください。",
       email_reply_missing:

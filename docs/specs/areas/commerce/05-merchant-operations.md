@@ -349,11 +349,6 @@ gives each one its lookup, its refusals and its run through
   its open suggestions. `agent_skill.read` gives one skill with its text, and no text for
   a `sensitive` skill (ORG-01).
 
-The setup of a mailbox (INB-01) still sends three commands to `POST operations`:
-`create_area`, `create_agent_definition` with no requested permission, and
-`install_agent` with no granted permission. The route refuses each other command
-(`agent_operation_invalid`).
-
 Some changes wait as an `operator_configuration_draft`, not as an operation and not as a
 configuration proposal record. `configuration_propose` stages a price allowance. Other
 tools stage a device command, a workflow change, a Jev switch, a hand bake or a step of
@@ -617,7 +612,6 @@ admits an owner.
 | `POST commerce/actions/:nonce/approval`, `/rejection`, `/execute` | Admin    | Decide and run (FND-06)                                                     |
 | `POST commerce/operations/tracking-batches/preview`               | Viewer   | Freeze a tracking batch                                                     |
 | `GET operations`                                                  | Viewer   | The configuration, the active Cases, the ledger and the commerce exceptions |
-| `POST operations`                                                 | Admin    | One of the three commands of the mailbox setup                              |
 | `GET operations/(definitions\|skills)/:id/revisions`              | Viewer   | At most 50 revisions, newest first                                          |
 | `POST operations/purchasing.activate`                             | Admin    | Publish the purchasing preset, then make the purchase list (FND-12)         |
 | `POST operations/purchasing.reconcile`                            | Operator | Make the purchase list again from the stock (FND-12)                        |

@@ -70,6 +70,14 @@ export type MailboxIngressDebounce = {
 
 type MailboxIngressOverflow = "pause_and_notify";
 
+export type MailboxLimits = {
+  readonly maxActiveCases: number;
+  readonly maxMessagesPerHour: number;
+  readonly dailyTokenBudget: number;
+  readonly maxMessageBytes: number;
+  readonly maxAttachmentBytes: number;
+};
+
 export type MailboxIngressPolicy =
   | {
       readonly kind: "disabled_by_default";
@@ -81,32 +89,22 @@ export type MailboxIngressPolicy =
       readonly publishedBy: string;
       readonly publishedAt: number;
     }
-  | {
+  | (MailboxLimits & {
       readonly kind: "enabled";
       readonly policyVersion: number;
-      readonly maxActiveCases: number;
-      readonly maxMessagesPerHour: number;
-      readonly dailyTokenBudget: number;
-      readonly maxMessageBytes: number;
-      readonly maxAttachmentBytes: number;
       readonly debounce: MailboxIngressDebounce;
       readonly overflow: MailboxIngressOverflow;
       readonly publishedBy: string;
       readonly publishedAt: number;
-    };
+    });
 
 export type MailboxIngressPolicyPublishRequest =
   | { readonly kind: "disabled_by_operator" }
-  | {
+  | (MailboxLimits & {
       readonly kind: "enabled";
-      readonly maxActiveCases: number;
-      readonly maxMessagesPerHour: number;
-      readonly dailyTokenBudget: number;
-      readonly maxMessageBytes: number;
-      readonly maxAttachmentBytes: number;
       readonly debounce: MailboxIngressDebounce;
       readonly overflow: MailboxIngressOverflow;
-    };
+    });
 
 export type MailboxProcessingPauseReason =
   | IngressLimitPauseReason
@@ -772,87 +770,47 @@ export async function publishMailboxIngressPolicy(input: {
   };
 }
 
-const DEFAULT_MAILBOX_LIMITS = {
+export const DEFAULT_MAILBOX_LIMITS: MailboxLimits = {
   maxActiveCases: 3,
   maxMessagesPerHour: 20,
   dailyTokenBudget: 1_000_000,
   maxMessageBytes: 262_144,
   maxAttachmentBytes: 5_242_880,
-} as const;
+};
 
-export function parseMailboxIngressPolicyPublishRequest(
-  raw: unknown,
-): Result<MailboxIngressPolicyPublishRequest, EmailFieldError> {
-  if (!isRecord(raw)) return invalid("policy");
-  if (raw.kind === "disabled_by_operator") {
-    return hasOnlyKeys(raw, ["kind"])
-      ? { ok: true, value: { kind: "disabled_by_operator" } }
-      : invalid("policy");
-  }
-  if (raw.kind !== "enabled") return invalid("policy.kind");
-  if (hasOnlyKeys(raw, ["kind"])) {
-    return {
-      ok: true,
-      value: {
-        kind: "enabled",
-        ...DEFAULT_MAILBOX_LIMITS,
-        debounce: {
-          kind: "push_triggered",
-          coalesceSeconds: EMAIL_CUE_COALESCE_SECONDS,
-        },
-        overflow: "pause_and_notify",
-      },
-    };
-  }
-  if (
-    !hasOnlyKeys(raw, [
-      "kind",
-      "maxActiveCases",
-      "maxMessagesPerHour",
-      "dailyTokenBudget",
-      "maxMessageBytes",
-      "maxAttachmentBytes",
-      "debounce",
-      "overflow",
-    ])
-  ) {
-    return invalid("policy");
-  }
-  const maxActiveCases = positiveIntegerOrNull(raw.maxActiveCases);
-  const maxMessagesPerHour = positiveIntegerOrNull(raw.maxMessagesPerHour);
-  const dailyTokenBudget = positiveIntegerOrNull(raw.dailyTokenBudget);
-  const maxMessageBytes = positiveIntegerOrNull(raw.maxMessageBytes);
-  const maxAttachmentBytes = positiveIntegerOrNull(raw.maxAttachmentBytes);
-  if (maxActiveCases === null) return invalid("policy.maxActiveCases");
-  if (maxMessagesPerHour === null) return invalid("policy.maxMessagesPerHour");
-  if (dailyTokenBudget === null) return invalid("policy.dailyTokenBudget");
-  if (maxMessageBytes === null) return invalid("policy.maxMessageBytes");
-  if (maxAttachmentBytes === null) return invalid("policy.maxAttachmentBytes");
-  if (
-    !isRecord(raw.debounce) ||
-    !hasOnlyKeys(raw.debounce, ["kind", "coalesceSeconds"]) ||
-    raw.debounce.kind !== "push_triggered" ||
-    raw.debounce.coalesceSeconds !== EMAIL_CUE_COALESCE_SECONDS
-  ) {
-    return invalid("policy.debounce");
-  }
-  if (raw.overflow !== "pause_and_notify") return invalid("policy.overflow");
+export function mailboxPolicyWithLimits(
+  limits: MailboxLimits,
+): MailboxIngressPolicyPublishRequest {
   return {
-    ok: true,
-    value: {
-      kind: "enabled",
-      maxActiveCases,
-      maxMessagesPerHour,
-      dailyTokenBudget,
-      maxMessageBytes,
-      maxAttachmentBytes,
-      debounce: {
-        kind: "push_triggered",
-        coalesceSeconds: EMAIL_CUE_COALESCE_SECONDS,
-      },
-      overflow: "pause_and_notify",
+    kind: "enabled",
+    ...limits,
+    debounce: {
+      kind: "push_triggered",
+      coalesceSeconds: EMAIL_CUE_COALESCE_SECONDS,
     },
+    overflow: "pause_and_notify",
   };
+}
+
+export async function readLastMailboxLimits(input: {
+  readonly db: OrganisationDatabase;
+  readonly organisationId: OrganisationId;
+  readonly integrationAccountId: IntegrationAccountId;
+}): Promise<MailboxLimits | null> {
+  return input.db
+    .prepare(
+      `SELECT max_active_cases AS maxActiveCases,
+              max_messages_per_hour AS maxMessagesPerHour,
+              daily_token_budget AS dailyTokenBudget,
+              max_message_bytes AS maxMessageBytes,
+              max_attachment_bytes AS maxAttachmentBytes
+         FROM mailbox_ingress_policy_revision
+        WHERE organisation_id = ? AND integration_account_id = ?
+          AND kind = 'enabled'
+        ORDER BY policy_version DESC LIMIT 1`,
+    )
+    .bind(input.organisationId, input.integrationAccountId)
+    .first<MailboxLimits>();
 }
 
 export function parseMailboxProcessingPauseReason(

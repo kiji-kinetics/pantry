@@ -1,5 +1,5 @@
 {
-  "total": {"copies":440,"lines":6983},
+  "total": {"copies":436,"lines":6929},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -59,7 +59,7 @@
     "areas/inbox/server/agent-tools/channels/handlers.ts = areas/inbox/server/agent-tools/channels/handlers.ts": {"copies":6,"lines":104},
     "areas/inbox/server/agent-tools/channels/handlers.ts = surfaces/slack/server/agent-tools/slack/handlers.ts": {"copies":1,"lines":17},
     "areas/inbox/server/control/routes/agents/mailbox.ts = areas/integrations/server/control/routes/integrations/credentials.ts": {"copies":2,"lines":28},
-    "areas/inbox/server/control/routes/agents/whatsapp.ts = areas/inbox/server/control/routes/agents/whatsapp.ts": {"copies":5,"lines":67},
+    "areas/inbox/server/control/routes/agents/whatsapp.ts = areas/inbox/server/control/routes/agents/whatsapp.ts": {"copies":1,"lines":13},
     "areas/inbox/server/control/routes/mail-assistant.ts = areas/inbox/server/control/routes/mail-organization.ts": {"copies":1,"lines":11},
     "areas/inbox/server/data/email-mailbox.ts = areas/inbox/server/data/email-mailbox.ts": {"copies":1,"lines":23},
     "areas/inbox/server/mail-inbox/email-operational-lifecycle.ts = areas/inbox/server/mail-inbox/email-operational-lifecycle.ts": {"copies":1,"lines":14},

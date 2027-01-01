@@ -5,19 +5,16 @@ import {
   installMemoryFixture,
   joinMember,
   type Member,
-  type MemoryFixture,
 } from "./memory-support";
 import {
   activityCounts,
-  agentKnowsTheEnd,
-  decideOperation,
   operate,
   waitingOperations,
 } from "./operation-support";
-import { allowWithPasskey } from "./passkey-support";
 import { readOnPage, rowsOf } from "./read-journey-support";
 import { connectSquare } from "./read-shops/integrations";
 import {
+  allowAgentStep,
   installScriptedModel,
   lastScriptedOutput,
   scriptedChat,
@@ -76,15 +73,11 @@ async function administrationJourney(context: TestContext): Promise<void> {
   };
   installScriptedModel(scripts);
 
-  const invited = await byAgent(fixture, owner, "INVITEHARU");
-  const roleSet = await byAgent(fixture, owner, "MAKEBAKER");
-  const stopped = await byAgent(fixture, owner, "STOPSQUARE");
-  expect(
-    [invited, roleSet, stopped].map(({ level, taps }) => [level, taps]),
-  ).toEqual([
-    [4, 1],
-    [4, 1],
-    [3, 0],
+  const invited = await allowAgentStep(fixture, owner, "INVITEHARU");
+  const roleSet = await allowAgentStep(fixture, owner, "MAKEBAKER");
+  const stopped = await allowAgentStep(fixture, owner, "STOPSQUARE");
+  expect([invited, roleSet, stopped].map(({ card }) => card.level)).toEqual([
+    4, 4, 3,
   ]);
 
   const members = await viewOf(owner, "members.read");
@@ -108,9 +101,9 @@ async function administrationJourney(context: TestContext): Promise<void> {
   expect(again.body).toMatchObject({ outcome: { changed: false } });
 
   context.task.meta.administrationByAgent = {
-    invited,
-    roleSet,
-    stopped,
+    invited: invited.answer,
+    roleSet: roleSet.answer,
+    stopped: stopped.answer,
     byAgent: await activityCounts(owner, "agent"),
   };
 }
@@ -119,34 +112,4 @@ async function viewOf(person: Member, id: string): Promise<unknown> {
   const { status, body } = await readOnPage(person, id, {});
   expect(status, JSON.stringify(body)).toBe(200);
   return isRecord(body) ? body.view : null;
-}
-
-async function byAgent(
-  fixture: MemoryFixture,
-  owner: Member,
-  word: string,
-): Promise<Readonly<{ level: number; taps: number; answer: unknown }>> {
-  const chat = await scriptedChat(fixture, owner, word);
-  const [card, ...others] = await waitingOperations(owner, owner);
-  expect(others).toEqual([]);
-  if (card === undefined) throw new Error(`No card waits for ${word}`);
-  const pressed = await decideOperation(owner, owner, card, "allow");
-  if (card.level === 4) {
-    expect(pressed).toMatchObject({
-      status: 401,
-      body: { error: "approval_step_up_required" },
-    });
-    expect(await waitingOperations(owner, owner)).toHaveLength(1);
-  }
-  const allowed =
-    card.level === 4
-      ? await allowWithPasskey(owner.organisationId, owner, card)
-      : pressed;
-  expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
-  await agentKnowsTheEnd(owner, chat);
-  return {
-    level: card.level,
-    taps: card.level === 4 ? 1 : 0,
-    answer: allowed.body,
-  };
 }

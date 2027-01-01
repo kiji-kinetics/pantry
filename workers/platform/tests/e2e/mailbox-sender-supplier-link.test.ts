@@ -13,12 +13,11 @@ import { seedMailSuppliers } from "./mail-purchasing-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
 import {
-  acceptMailboxModel,
   connectGmailMailbox,
   draftReplyTurn,
   FakeGmailMailbox,
   runDueMailWork,
-  sendAs,
+  linkMailSender,
   setUpMailbox,
   evaluateAt,
   mailboxConnector,
@@ -76,22 +75,8 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   const base = `/v1/control/organisations/${organisationId}`;
   const mailboxPath = `${base}/agent-mailboxes/${account}`;
   const linksPath = `${mailboxPath}/sender-links`;
-  await setUpMailbox(owner, organisationId, account);
+  await setUpMailbox(owner, organisationId, account, { activeCases: 5 });
   const merchantId = await seedMailSuppliers(organisationId, owner.userId);
-  const on = await sendAs(owner, `${mailboxPath}/policy`, {
-    policy: {
-      kind: "enabled",
-      maxActiveCases: 5,
-      maxMessagesPerHour: 20,
-      dailyTokenBudget: 200_000,
-      maxMessageBytes: 262_144,
-      maxAttachmentBytes: 5_242_880,
-      debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-      overflow: "pause_and_notify",
-    },
-  });
-  expect(on).toMatchObject({ status: 200, body: { ok: true } });
-  await acceptMailboxModel(organisationId, owner);
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   const scope = await requireOrganisationExecutionScope(env, organisationId);
@@ -176,7 +161,7 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   const unlinked = await read(owner, linksPath, SENDER);
   expect(unlinked).toEqual({
     status: 200,
-    body: { ok: true, link: { supplier: null, revision: 0 } },
+    body: { ok: true, link: { supplier: null } },
   });
   await admit("before_message", "before_thread");
   expect(await senderOf("before_thread", "before_message")).toEqual({
@@ -195,35 +180,27 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   );
   expect(beforeLearning?.kind).toBe("cancelled");
 
-  const linkBody = (supplierId: string, expectedRevision: number) => ({
-    address: SENDER,
-    supplierId,
-    expectedRevision,
-  });
+  const link = (
+    person: Member,
+    supplierId: string | null,
+    address = SENDER,
+    mailbox: string = account,
+  ) => linkMailSender(person, organisationId, mailbox, address, supplierId);
   const refusals = {
-    viewer: await sendAs(viewer, linksPath, linkBody(FIRST_SUPPLIER.id, 0)),
-    outsider: await sendAs(outsider, linksPath, linkBody(FIRST_SUPPLIER.id, 0)),
-    missingSupplier: await sendAs(
+    viewer: await link(viewer, FIRST_SUPPLIER.id),
+    outsider: await link(outsider, FIRST_SUPPLIER.id),
+    missingSupplier: await link(admin, "supplier_absent"),
+    invalidAddress: await link(admin, FIRST_SUPPLIER.id, "not-an-address"),
+    mailboxAddress: await link(admin, FIRST_SUPPLIER.id, ADDRESS),
+    unknownMailbox: await link(
       admin,
-      linksPath,
-      linkBody("supplier_absent", 0),
-    ),
-    invalidAddress: await sendAs(admin, linksPath, {
-      ...linkBody(FIRST_SUPPLIER.id, 0),
-      address: "not an address",
-    }),
-    mailboxAddress: await sendAs(admin, linksPath, {
-      ...linkBody(FIRST_SUPPLIER.id, 0),
-      address: ADDRESS,
-    }),
-    unknownMailbox: await sendAs(
-      admin,
-      `${base}/agent-mailboxes/integration_account_unknown/sender-links`,
-      linkBody(FIRST_SUPPLIER.id, 0),
+      FIRST_SUPPLIER.id,
+      SENDER,
+      "integration_account_unknown",
     ),
     outsiderRead: await read(outsider, linksPath, SENDER),
   };
-  expect(refusals).toEqual({
+  expect(refusals).toMatchObject({
     viewer: {
       status: 404,
       body: { ok: false, error: "organisation_role_insufficient" },
@@ -234,15 +211,15 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     },
     missingSupplier: {
       status: 404,
-      body: { ok: false, error: "mailbox_sender_supplier_missing" },
+      body: { ok: false, error: "mail_sender_supplier_missing" },
     },
     invalidAddress: {
       status: 422,
-      body: { ok: false, error: "mailbox_sender_link_invalid" },
+      body: { ok: false, error: "mail_sender_address_invalid" },
     },
     mailboxAddress: {
       status: 422,
-      body: { ok: false, error: "mailbox_sender_link_invalid" },
+      body: { ok: false, error: "mail_sender_address_invalid" },
     },
     unknownMailbox: {
       status: 404,
@@ -255,24 +232,27 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   });
   expect(await read(owner, linksPath, SENDER)).toEqual(unlinked);
 
-  const key = crypto.randomUUID();
-  const linked = await sendAs(
-    admin,
-    linksPath,
-    linkBody(FIRST_SUPPLIER.id, 0),
-    key,
-  );
+  const linked = await link(admin, FIRST_SUPPLIER.id);
   const firstLink = {
     ok: true,
     link: {
       supplier: { supplierId: FIRST_SUPPLIER.id, name: FIRST_SUPPLIER.name },
-      revision: 1,
     },
   };
-  expect(linked).toEqual({ status: 200, body: firstLink });
-  expect(
-    await sendAs(admin, linksPath, linkBody(FIRST_SUPPLIER.id, 0), key),
-  ).toEqual(linked);
+  expect(linked).toMatchObject({
+    status: 200,
+    body: {
+      outcome: {
+        supplierId: FIRST_SUPPLIER.id,
+        supplierBefore: null,
+        changed: true,
+      },
+    },
+  });
+  expect(await link(admin, FIRST_SUPPLIER.id)).toMatchObject({
+    status: 200,
+    body: { outcome: { changed: false } },
+  });
   expect(await read(owner, linksPath, SENDER.toUpperCase())).toEqual({
     status: 200,
     body: firstLink,
@@ -349,24 +329,23 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
   const afterDiscovery = await senderOf("before_thread", "before_message");
   expect(afterDiscovery).toEqual({ kind: "none" });
 
-  const stale = await sendAs(admin, linksPath, linkBody(SECOND_SUPPLIER.id, 0));
-  expect(stale).toEqual({
-    status: 409,
-    body: { ok: false, error: "mailbox_sender_link_changed" },
-  });
-  const relinked = await sendAs(
-    owner,
-    linksPath,
-    linkBody(SECOND_SUPPLIER.id, 1),
-  );
+  const relinked = await link(owner, SECOND_SUPPLIER.id);
   const secondLink = {
     ok: true,
     link: {
       supplier: { supplierId: SECOND_SUPPLIER.id, name: SECOND_SUPPLIER.name },
-      revision: 2,
     },
   };
-  expect(relinked).toEqual({ status: 200, body: secondLink });
+  expect(relinked).toMatchObject({
+    status: 200,
+    body: {
+      outcome: {
+        supplierId: SECOND_SUPPLIER.id,
+        supplierBefore: FIRST_SUPPLIER.id,
+        changed: true,
+      },
+    },
+  });
   expect(await read(owner, linksPath, SENDER)).toEqual({
     status: 200,
     body: secondLink,
@@ -381,20 +360,27 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
     relink: { kind: "supplier", supplierId: SECOND_SUPPLIER.id, revision: 2 },
     after: { kind: "none" },
   });
-  expect(
-    await sendAs(admin, linksPath, linkBody(SECOND_SUPPLIER.id, 2)),
-  ).toEqual({ status: 200, body: secondLink });
-  expect(await read(owner, linksPath, SENDER)).toEqual({
+  expect(await link(admin, null)).toMatchObject({
     status: 200,
-    body: secondLink,
+    body: { outcome: { supplierId: null, changed: true } },
+  });
+  expect(await read(owner, linksPath, SENDER)).toEqual(unlinked);
+  await admit("removed_message", "removed_thread");
+  await holdDiscovery(connector);
+  const afterRemoval = {
+    removed: await senderOf("removed_thread", "removed_message"),
+    relink: await senderOf("relink_thread", "relink_message"),
+  };
+  expect(afterRemoval).toEqual({
+    removed: { kind: "none" },
+    relink: { kind: "none" },
   });
 
   const record = (value: unknown): unknown =>
     JSON.parse(JSON.stringify(value).replaceAll(account, "<account>"));
   Object.assign(task.meta, {
     mailboxSenderSupplierLink: {
-      route:
-        "POST /v1/control/organisations/:organisationId/agent-mailboxes/:integrationAccountId/sender-links[/read]",
+      operation: "mail_sender_supplier.set",
       substituted: ["Gmail", "the model provider (OpenRouter)"],
       real: [
         "Platform Worker and Actors",
@@ -407,7 +393,7 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
         learningTurn: beforeLearning,
       },
       refusals,
-      link: { response: linked.body, retryAnsweredFromReceipt: true },
+      link: linked.body,
       afterAdmission,
       learned: record({
         statement: candidate?.statement,
@@ -422,10 +408,10 @@ async function senderSupplierLinkJourney({ task }: TestContext): Promise<void> {
         sender: afterDiscovery,
       },
       relink: {
-        staleRevision: stale.body,
         response: relinked.body,
         afterRelink,
       },
+      afterRemoval,
       modelRequests: {
         replyTurns: model.replyTurns,
         learningTurns: model.learningTurns,

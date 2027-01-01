@@ -184,6 +184,8 @@ async function verifyOneInbox(page) {
         policy: {
           kind: "enabled",
           policyVersion: 1,
+        },
+        settings: {
           maxActiveCases: 5,
           maxMessagesPerHour: 60,
           dailyAgentTokenBudget: 200000,

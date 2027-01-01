@@ -2,17 +2,21 @@ import { exports } from "cloudflare:workers";
 import { HttpResponse, http } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
+import {
+  CAPABILITY_KEYS,
+  EMAIL_MAILBOX_RESOURCE_SCOPE,
+} from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { GMAIL_FULL_MAILBOX_SCOPES } from "@kiji-kinetics/connections/mail/gmail-authorization";
 import type {
   IntegrationAccountId,
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
+import { changeAccess } from "./access-route-support";
 import { commerceHeaders } from "./commerce-support";
 import {
   connectGmailMailbox,
   googleIdToken,
   sendAs,
-  setUpMailbox,
 } from "./gmail-mailbox-support";
 import { installMemoryFixture, type Member } from "./memory-support";
 import { network } from "./network";
@@ -55,7 +59,23 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
     address: ADDRESS,
     accessExpiresAt: Date.now() - 60_000,
   });
-  await setUpMailbox(owner, organisationId, account);
+  await changeAccess(organisationId, owner.session, [
+    {
+      kind: "mode",
+      capabilityId: CAPABILITY_KEYS.emailMailboxRead,
+      mode: "enabled",
+    },
+    ...(["owner", "admin"] as const).map((role) => ({
+      kind: "grant" as const,
+      capabilityId: CAPABILITY_KEYS.emailMailboxRead,
+      holder: { role },
+      target: {
+        kind: "provider_resource" as const,
+        integrationRef: `integration:${account}`,
+        resourceRef: `provider_resource:${EMAIL_MAILBOX_RESOURCE_SCOPE}`,
+      },
+    })),
+  ]);
   expect(await mailboxes(owner)).toEqual([
     { integrationAccountId: account, displayName: ADDRESS, access: "readable" },
   ]);

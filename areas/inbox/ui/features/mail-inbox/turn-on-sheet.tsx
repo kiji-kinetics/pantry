@@ -2,10 +2,7 @@ import React from "react";
 
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
 import { ProviderTile } from "@kiji-kinetics/ui/page-components";
 import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import {
@@ -16,11 +13,8 @@ import {
   MailboxModelConsent,
   useMailboxModelConsent,
 } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model-consent";
-import {
-  readMailboxSetup,
-  type MailboxSetupTransport,
-} from "../mail-setup/run";
-import { setUpMailbox } from "../mail-setup/turn-on";
+import { readMailboxSetup } from "../mail-setup/api";
+import { turnOnMailbox } from "./api";
 import { useMailboxSetup } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
 import { INBOX_TEXT } from "./inbox-messages";
 
@@ -44,11 +38,6 @@ const TURN_ON_TEXT = defineMessages({
   },
 });
 
-const TRANSPORT: MailboxSetupTransport = {
-  read: controlRead,
-  mutate: controlMutation,
-};
-
 type Run =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "running" }>
@@ -70,15 +59,9 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
   const words = INBOX_TEXT[language];
   const [run, setRun] = React.useState<Run>({ kind: "idle" });
   const [revision, setRevision] = React.useState(0);
-  const read = React.useCallback(
-    (integrationAccountId: string) =>
-      readMailboxSetup(
-        TRANSPORT,
-        { organisationId: props.organisationId, integrationAccountId },
-        { kind: "automatic" },
-        language,
-      ),
-    [props.organisationId, language],
+  const read = React.useMemo(
+    () => readMailboxSetup.bind(null, props.organisationId),
+    [props.organisationId],
   );
   const setup = useMailboxSetup(
     read,
@@ -92,16 +75,11 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
     if (plan === null || !mailboxCanTurnOn(plan, consent.accepted)) return;
     setRun({ kind: "running" });
     try {
-      await setUpMailbox(
-        TRANSPORT,
-        {
-          organisationId: props.organisationId,
-          integrationAccountId: props.accountId,
-        },
-        plan.agent.choice,
-        true,
+      await turnOnMailbox(
+        props.organisationId,
+        props.accountId,
+        plan.agent.agentId,
         consent.accepted,
-        language,
       );
       setRun({ kind: "idle" });
       setRevision(nextRevision);
@@ -109,7 +87,7 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
     } catch (error) {
       setRun({
         kind: "failed",
-        message: error instanceof Error ? error.message : text.failed,
+        message: operationFailure(error, text.failed),
       });
       setRevision(nextRevision);
     }

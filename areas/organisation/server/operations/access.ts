@@ -13,10 +13,7 @@ import {
 import { readAccessControlView } from "@kiji-kinetics/authority/access-control/read-model";
 import type { AccessControlView } from "@kiji-kinetics/authority/access-control/view";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import {
-  CAPABILITY_CATALOGUE,
-  CAPABILITY_KEYS,
-} from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import { publishOrganisationPolicy } from "@kiji-kinetics/authority/publish-policy";
 import { operationMutation } from "@kiji-kinetics/control/worker/admission/operation-mutation";
@@ -26,7 +23,6 @@ import {
   accessChangeSchema,
 } from "@kiji-kinetics/control-api/portal/access-changes";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
-import { CAPABILITY_TEXTS } from "@kiji-kinetics/control-api/texts/capabilities";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
@@ -39,6 +35,10 @@ import {
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
+import {
+  capabilityName,
+  MODE_NAMES,
+} from "@kiji-kinetics/operations/permission-words";
 import { CODE_WORD, oneOf } from "@kiji-kinetics/operations/read";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import { Type } from "typebox";
@@ -50,12 +50,6 @@ const GRANT = Type.Object(
   { grantId: CODE_WORD, capabilityId: CODE_WORD },
   { additionalProperties: false },
 );
-
-const MODE_NAMES: Readonly<Record<CapabilityMode, Words>> = {
-  enabled: { en: "Allowed", ja: "許可" },
-  approval_required: { en: "Ask first", ja: "事前に確認" },
-  disabled: { en: "Off", ja: "オフ" },
-};
 
 const MODE_EFFECTS: Readonly<Record<CapabilityMode, Words>> = {
   enabled: {
@@ -170,13 +164,6 @@ const ACCESS_STEP = {
   },
   repeat: "value",
 } as const;
-
-function capabilityName(capabilityId: string): Words {
-  const en =
-    CAPABILITY_CATALOGUE.find((each) => each.capabilityId === capabilityId)
-      ?.label ?? capabilityId;
-  return { en, ja: CAPABILITY_TEXTS.in("ja", en) };
-}
 
 function holderEffect(holder: Words, mode: CapabilityMode): Words {
   switch (mode) {

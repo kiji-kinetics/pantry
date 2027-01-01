@@ -8,10 +8,7 @@ import {
   PageSkeleton,
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
-import type {
-  WhatsAppPolicyDraft,
-  WhatsAppSurface,
-} from "@kiji-kinetics/control-api/portal/whatsapp";
+import type { WhatsAppSurface } from "@kiji-kinetics/control-api/portal/whatsapp";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import {
   parseIntegrationRouteSelection,
@@ -55,6 +52,7 @@ import {
   retryWorkspaceSettingsRoute,
 } from "./route-loading";
 import { isGmailAccount } from "./settings-support";
+import { createWhatsAppPanelActions } from "./whatsapp-actions";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import {
   INTEGRATIONS_ROUTE_MESSAGES,
@@ -294,8 +292,7 @@ export function IntegrationsRoute(
         retry={route.retry}
         retryDetail={route.retryDetail}
         whatsappActions={createWhatsAppPanelActions(
-          props,
-          route.retry,
+          route.mutationContext,
           route.pageActions,
         )}
         actions={route.pageActions}
@@ -452,94 +449,6 @@ function mailboxSettingsBody(
       page
     />
   );
-}
-
-function createWhatsAppPanelActions(
-  props: IntegrationsRouteProps,
-  refresh: () => void,
-  pageActions: IntegrationsPageActions,
-): WhatsAppPanelActions {
-  const transport = props.transport.whatsapp;
-  const organisationId = props.organisationId;
-  const after = async (work: Promise<unknown>): Promise<void> => {
-    await work;
-    refresh();
-  };
-  return {
-    connect: pageActions.connectWhatsApp,
-    cancelConnection: pageActions.cancelProviderAuthorization,
-    select: (integrationAccountId) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "select",
-          {},
-        ),
-      ),
-    bindAgent: (integrationAccountId, installationId) =>
-      after(
-        transport.accountAction(organisationId, integrationAccountId, "bind", {
-          installationId,
-        }),
-      ),
-    publishPolicy: (integrationAccountId, draft: WhatsAppPolicyDraft) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "policy",
-          {
-            policy: {
-              kind: "enabled",
-              ...draft,
-              overflow: "pause_and_notify",
-              notificationDestination: {
-                kind: "organisation_communication_destination",
-              },
-            },
-          },
-        ),
-      ),
-    disable: (integrationAccountId) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "disable",
-          {},
-        ),
-      ),
-    reconnect: (integrationAccountId) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "reconnect",
-          {},
-        ),
-      ),
-    revoke: (integrationAccountId) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "revoke",
-          {
-            confirmed: true,
-          },
-        ),
-      ),
-    resume: (integrationAccountId) =>
-      after(
-        transport.accountAction(
-          organisationId,
-          integrationAccountId,
-          "resume",
-          {},
-        ),
-      ),
-  };
 }
 
 function useRequestedIntegration(): IntegrationRouteSelection {

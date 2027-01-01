@@ -19,7 +19,6 @@ import {
   closeWhatsAppCaseConversationWindow,
   listWhatsAppPhoneNumberAccounts,
   openWhatsAppCaseConversationWindow,
-  parseWhatsAppIngressPolicyPublishRequest,
   publishWhatsAppIngressPolicy,
   readOpenWhatsAppCaseConversationWindow,
   readWhatsAppIngressPolicy,
@@ -80,10 +79,6 @@ function whatsappPersistenceSuite(): void {
   it(
     "resolves missing policy to disabled and appends published revisions",
     policyTest,
-  );
-  it(
-    "rejects invalid ingress policy publish requests at the boundary",
-    policyBoundaryTest,
   );
   it(
     "keeps one open conversationWindow per customer and starts a new Case after the window",
@@ -436,51 +431,6 @@ async function policyTest(): Promise<void> {
     kind: "degraded",
     reasonCode: "whatsapp_subscription_failed",
   });
-}
-
-function policyBoundaryTest(): void {
-  const enabled = {
-    kind: "enabled",
-    maxActiveCases: 3,
-    maxMessagesPerHour: 20,
-    dailyAgentTokenBudget: 100_000,
-    maxMessageBytes: 4_096,
-    maxActiveCaseMessages: 20,
-    maxActiveCaseBytes: 32_768,
-    debounceSeconds: 15,
-    relevantMessageTopics:
-      "Café, cafe automation, cafe, bakery, and products.",
-    automaticAcknowledgementText:
-      "Thanks for your message. We’ll get back to you shortly.",
-    overflow: "pause_and_notify",
-    notificationDestination: { kind: "organisation_communication_destination" },
-  } as const;
-  expect(parseWhatsAppIngressPolicyPublishRequest(enabled).ok).toBe(true);
-  expect(
-    parseWhatsAppIngressPolicyPublishRequest({ kind: "disabled_by_operator" })
-      .ok,
-  ).toBe(true);
-
-  const invalid: readonly unknown[] = [
-    null,
-    { kind: "enabled" },
-    { kind: "enabled_by_default" },
-    { kind: "disabled_by_operator", maxActiveCases: 1 },
-    { ...enabled, maxActiveCases: 0 },
-    { ...enabled, maxMessagesPerHour: -1 },
-    { ...enabled, dailyAgentTokenBudget: 1.5 },
-    { ...enabled, maxMessageBytes: "4096" },
-    { ...enabled, debounceSeconds: 9 },
-    { ...enabled, debounceSeconds: 31 },
-    { ...enabled, relevantMessageTopics: "" },
-    { ...enabled, automaticAcknowledgementText: "" },
-    { ...enabled, overflow: "drop_oldest" },
-    { ...enabled, notificationDestination: { kind: "slack_channel" } },
-    { ...enabled, notificationDestination: null },
-  ];
-  for (const raw of invalid) {
-    expect(parseWhatsAppIngressPolicyPublishRequest(raw).ok).toBe(false);
-  }
 }
 
 async function conversationWindowTest(): Promise<void> {

@@ -54,7 +54,6 @@ import { issueControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { network } from "./network";
 import { pendingDecisionsOf } from "./access-route-support";
 import {
-  acceptMailboxModel,
   connectGmailMailbox,
   sendAs,
   setUpMailbox,
@@ -642,25 +641,7 @@ async function draftReply() {
     ],
   });
   model.account = account;
-  await setUpMailbox(owner, organisationId, account);
-  const policy = await sendAs(
-    owner,
-    `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}/policy`,
-    {
-      policy: {
-        kind: "enabled",
-        maxActiveCases: 5,
-        maxMessagesPerHour: 20,
-        dailyTokenBudget: 200_000,
-        maxMessageBytes: 262_144,
-        maxAttachmentBytes: 5_242_880,
-        debounce: { kind: "push_triggered", coalesceSeconds: 30 },
-        overflow: "pause_and_notify",
-      },
-    },
-  );
-  expect(policy).toMatchObject({ status: 200, body: { ok: true } });
-  await acceptMailboxModel(organisationId, owner);
+  await setUpMailbox(owner, organisationId, account, { activeCases: 5 });
   const connector = await mailboxConnector(organisationId, account);
   await runAlarmHandler(connector);
   await grantOwnerReplyTools(organisationId, account);

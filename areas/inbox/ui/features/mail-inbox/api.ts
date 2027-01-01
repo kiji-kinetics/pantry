@@ -10,9 +10,12 @@ import {
   type PermissionRequired,
   type MailInboxCommand,
   type MailInboxResult,
+  type MailboxModelReview,
   type MailSenderLink,
-  type MailSenderLinkRequest,
+  type WhatsAppSettings,
 } from "@kiji-kinetics/control-api";
+import { mailboxTurnOnInput } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
+import { whatsappSettingsInput } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -22,7 +25,6 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import {
   ControlApiError,
-  controlMutation,
   controlRead,
   controlSignal,
   controlWrite,
@@ -183,17 +185,44 @@ export async function readMailSenderLink(
   );
 }
 
+export async function turnOnMailbox(
+  organisationId: string,
+  accountId: string,
+  agentId: string | null,
+  accepted: MailboxModelReview | null,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "agent_mailbox.turn_on",
+    mailboxTurnOnInput(accountId, agentId, accepted),
+    crypto.randomUUID(),
+  );
+}
+
 export async function linkMailSender(
   organisationId: string,
   accountId: string,
-  request: MailSenderLinkRequest,
-): Promise<MailSenderLink> {
-  return parseMailSenderLinkResponse(
-    await controlMutation(
-      `${mailAgentPath(organisationId, accountId)}/sender-links`,
-      "POST",
-      request,
-    ),
+  address: string,
+  supplierId: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "mail_sender_supplier.set",
+    { accountId, address, supplierId },
+    crypto.randomUUID(),
+  );
+}
+
+export async function setWhatsAppAgent(
+  organisationId: string,
+  accountId: string,
+  settings: Pick<WhatsAppSettings, "agentMode" | "alwaysWaitTopics">,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "whatsapp_account.settings_set",
+    whatsappSettingsInput(accountId, null, settings),
+    crypto.randomUUID(),
   );
 }
 

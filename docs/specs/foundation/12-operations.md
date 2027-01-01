@@ -338,11 +338,17 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `kitchen_scenario.restore`              | `kitchen.scenario.edit`                   | Admin                      |           1 | Itself, with the version before       | `value` | Simulator: versions (KIT-01)                       |
 | `kitchen_product_workflow.bind`         | `kitchen.product_workflow.edit`           | Admin                      |           2 | Final                                 | `value` | Simulator: product links (KIT-01)                  |
 | `kitchen_product_workflow.unbind`       | `kitchen.product_workflow.edit`           | Admin                      |           2 | Final                                 | `value` | Simulator: product links (KIT-01)                  |
+| `agent_mailbox.turn_on`                 | `inbox.channel_agent.control`             | Admin                      |           4 | `agent_mailbox.turn_off`              | `value` | Inbox, Integrations: Turn on (INB-01)              |
 | `agent_mailbox.turn_off`                | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `value` | Inbox: the agent setting (INB-01)                  |
+| `agent_mailbox.limits_set`              | `inbox.channel_agent.control`             | Admin                      |           4 | Itself, with the limits before        | `value` | The agent (INB-01)                                 |
 | `agent_mailbox.resume`                  | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `value` | Inbox: Resume (INB-01)                             |
 | `agent_mailbox.check`                   | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `key`   | Inbox: Refresh (INB-01)                            |
 | `agent_mailbox.reconnect`               | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `value` | Integrations: Reconnect (INB-01)                   |
+| `whatsapp_account.turn_on`              | `inbox.channel_agent.control`             | Admin                      |           4 | `whatsapp_account.turn_off`           | `value` | Integrations: WhatsApp (INB-01)                    |
+| `whatsapp_account.settings_set`         | `inbox.channel_agent.control`             | Admin                      |           4 | Itself, with the settings before      | `value` | Inbox, Integrations: WhatsApp (INB-01)             |
+| `whatsapp_account.resume`               | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `value` | Integrations: WhatsApp (INB-01)                    |
 | `whatsapp_account.turn_off`             | `inbox.channel_agent.control`             | Admin                      |           2 | Final                                 | `value` | Integrations: WhatsApp (INB-01)                    |
+| `mail_sender_supplier.set`              | `inbox.channel_agent.control`             | Admin                      |           2 | Itself, with the supplier before      | `value` | Inbox: Link sender to a supplier (INB-01)          |
 | `ledger_entry.post`                     | `books.entry.post`                        | Admin                      |           2 | Final                                 | `key`   | Books: the journal (BKS-01)                        |
 | `ledger_entry.reverse`                  | `books.entry.reverse`                     | Admin                      |           2 | Final                                 | `key`   | Books: Reverse (BKS-01)                            |
 | `ledger_entry.correct`                  | `books.entry.reverse`                     | Admin                      |           2 | Final                                 | `key`   | Books: Save changes (BKS-01)                       |
@@ -430,10 +436,12 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 
 The steps that stop or repair the agent of a mailbox or of a WhatsApp number are level 2:
-no step turns an agent on again, a resume and a check let the agent answer a customer
-earlier, and one admin can answer for each. No operation gives an agent more to read or
-to send: a mailbox is turned on, bound to an agent and removed by a person on its page
-(INB-01).
+a resume and a check let the agent answer a customer earlier, and one admin can answer
+for each. The steps that give an agent more to read or to send are level 4: the turn on
+of a mailbox or of a number, the limits of a mailbox and the settings of a number. One
+card shows the agent, its rights, the terms of the model and the limits, and the person
+answers it with a strong sign-in. The link of a sender to a supplier is level 2, and its
+undo gives the supplier of before (INB-01).
 
 The rules of a mailbox and the WhatsApp conversations are level 2 too. A pause loses the
 sorting of the mail that comes meanwhile, and a resume lets the classifier read new mail

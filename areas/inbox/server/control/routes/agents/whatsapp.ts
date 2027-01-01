@@ -1,6 +1,4 @@
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { readInstallationPins } from "@kiji-kinetics/control/worker/installation-pins";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import {
   authorizeOrganisationRequest,
@@ -10,39 +8,27 @@ import {
 import {
   controlError,
   controlJson,
-  isBoundedIdentifier,
   noStoreJson,
   readJsonRecord,
   type JsonRecord,
 } from "@kiji-kinetics/control/worker/http";
+import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
-  parseControlMutationBoundary,
-  readControlMutationReplay,
-  type UnversionedControlMutationBoundary,
-  type ControlMutationReceiptScope,
-} from "@kiji-kinetics/tenancy/data/control-mutation";
-import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  assignWhatsAppSupportAgent,
-  ensureWhatsAppSupportContextGrant,
   listWhatsAppReplyProposalProjections,
-  parseWhatsAppIngressPolicyPublishRequest,
   projectWhatsAppReplyProposal,
   readWhatsAppCaseConversationWindowByCaseId,
-  readWhatsAppIngressPolicy,
   readWhatsAppPhoneNumberAccount,
-  selectWhatsAppPhoneNumberAccount,
   readWhatsAppReplyProposalProjection,
-  readWhatsAppSupportBinding,
-  publishWhatsAppIngressPolicy,
   revokeWhatsAppConnection,
   type WhatsAppIngressPolicy,
   type WhatsAppPhoneNumber,
 } from "../../../data/whatsapp";
+import type { WhatsAppSettings } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { permissionRequiredResponse } from "@kiji-kinetics/control/worker/permission-required";
 import { whatsappConnector } from "../../../mail-inbox/agent-mailbox-connector";
 import { listWhatsAppAccountSettings } from "../../../whatsapp/accounts";
+import { readChannelRevoke } from "./channel-revoke";
 import {
   authorizeWhatsAppSupportRead,
   whatsappSupportReadPermission,
@@ -51,39 +37,15 @@ import { parseIntegrationAccountId, type IntegrationAccountId } from "@kiji-kine
 import { resolveWhatsAppApplicationConfiguration } from "@kiji-kinetics/connections/whatsapp/application";
 import { resolveWhatsAppOrganisationCredential } from "../../../whatsapp/credential";
 import { unsubscribeWhatsAppApp } from "@kiji-kinetics/connections/whatsapp/graph";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { hasExactKeys, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 
 const WHATSAPP_MAX_REPLY_CHARS = 4_000;
 const WHATSAPP_QUEUE_LIMIT = 50;
 const WHATSAPP_HUMAN_REPLY_TTL_MS = 60 * 60_000;
 
-export type WhatsAppAccountAction =
-  | "select"
-  | "bind"
-  | "policy"
-  | "resume"
-  | "skip-and-resume"
-  | "reconnect"
-  | "revoke";
-
 export type WhatsAppReplyAction = "approve" | "reject" | "edit" | "resolve";
 
 export type WhatsAppCaseAction = "human-reply";
-
-export function isWhatsAppAccountAction(
-  raw: string | undefined,
-): raw is WhatsAppAccountAction {
-  return (
-    raw === "select" ||
-    raw === "bind" ||
-    raw === "policy" ||
-    raw === "resume" ||
-    raw === "skip-and-resume" ||
-    raw === "reconnect" ||
-    raw === "revoke"
-  );
-}
 
 export function isWhatsAppReplyAction(
   raw: string | undefined,
@@ -101,31 +63,10 @@ export function isWhatsAppCaseAction(
   );
 }
 
-function whatsappLimitsFromPolicy(
-  policy: Variant<WhatsAppIngressPolicy, "enabled">,
-): {
-  readonly maxActiveCases: number;
-  readonly maxMessagesPerHour: number;
-  readonly dailyAgentTokenBudget: number;
-  readonly maxMessageBytes: number;
-  readonly maxActiveCaseMessages: number;
-  readonly maxActiveCaseBytes: number;
-  readonly debounceSeconds: number;
-} {
-  return {
-    maxActiveCases: policy.maxActiveCases,
-    maxMessagesPerHour: policy.maxMessagesPerHour,
-    dailyAgentTokenBudget: policy.dailyAgentTokenBudget,
-    maxMessageBytes: policy.maxMessageBytes,
-    maxActiveCaseMessages: policy.maxActiveCaseMessages,
-    maxActiveCaseBytes: policy.maxActiveCaseBytes,
-    debounceSeconds: policy.debounceSeconds,
-  };
-}
-
 function projectAccount(
   account: WhatsAppPhoneNumber,
   policy: WhatsAppIngressPolicy,
+  settings: WhatsAppSettings,
   binding: {
     readonly supportBindingId: string;
     readonly currentRevision: number;
@@ -143,7 +84,23 @@ function projectAccount(
     verified_name: account.verifiedName,
     provider_health: account.providerHealth,
     selected_at: account.selectedAt,
-    policy,
+    policy:
+      policy.kind === "disabled_by_default"
+        ? { kind: policy.kind }
+        : { kind: policy.kind, policyVersion: policy.policyVersion },
+    settings: {
+      maxActiveCases: settings.maxActiveCases,
+      maxMessagesPerHour: settings.maxMessagesPerHour,
+      dailyAgentTokenBudget: settings.dailyAgentTokenBudget,
+      maxMessageBytes: settings.maxMessageBytes,
+      maxActiveCaseMessages: settings.maxActiveCaseMessages,
+      maxActiveCaseBytes: settings.maxActiveCaseBytes,
+      debounceSeconds: settings.debounceSeconds,
+      relevantMessageTopics: settings.relevantMessageTopics,
+      automaticAcknowledgementText: settings.automaticAcknowledgementText,
+      agentMode: settings.agentMode,
+      alwaysWaitTopics: settings.alwaysWaitTopics,
+    },
     binding:
       binding === null
         ? null
@@ -171,23 +128,20 @@ export async function handleWhatsAppAccounts(
   );
   if (!authorized.ok) return authorized.response;
   const projected: JsonRecord[] = [];
-  for (const { account, policy, binding } of await listWhatsAppAccountSettings(
-    authorized.executionScope,
-  )) {
-    const connector = await whatsappConnector(
-      env,
-      authorized.organisationId,
-      account.integrationAccountId,
-    );
-    const inspected = connector.ok
-      ? await connector.value.stub.inspectWhatsAppRuntime()
-      : null;
+  for (const {
+    account,
+    policy,
+    settings,
+    binding,
+    runtime,
+  } of await listWhatsAppAccountSettings(env, authorized.executionScope)) {
     projected.push(
       projectAccount(
         account,
         policy,
+        settings,
         binding,
-        inspected !== null && inspected.ok ? inspected.value : null,
+        runtime.kind === "read" ? runtime.status : null,
       ),
     );
   }
@@ -199,64 +153,55 @@ export async function handleWhatsAppAccounts(
   });
 }
 
-export async function handleWhatsAppAccount(
+export async function handleWhatsAppAccountRevoke(
   request: Request,
   env: Env,
   organisationIdRaw: string,
   integrationAccountIdRaw: string,
-  action: WhatsAppAccountAction,
 ): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
+  const revoke = await readChannelRevoke(
+    request,
+    () =>
+      authorizeOrganisationRequest(
+        request,
+        env,
+        organisationIdRaw,
+        "admin",
+        true,
+      ),
+    integrationAccountIdRaw,
+    {
+      missing: "whatsapp_account_not_connected",
+      invalid: "whatsapp_request_invalid",
+    },
+  );
+  if (revoke instanceof Response) return revoke;
+  const { authorized, accountId, body } = revoke;
+  const admitted = await admitUserMutation({
     request,
     env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const accountId = parseIntegrationAccountId(integrationAccountIdRaw);
-  if (!accountId.ok) return controlError("whatsapp_account_not_connected", 404);
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("whatsapp_request_invalid", 422);
-  const boundary = await parseControlMutationBoundary({
-    request,
-    body: body.value,
-    requireConfigurationVersion: false,
+    authorized,
+    body,
+    boundary: "unversioned",
+    user: "after_replay",
+    route: `/v1/control/organisations/${authorized.organisationId}/whatsapp-accounts/${accountId}/revoke`,
+    operation: "whatsapp_account.revoke",
   });
-  if (!boundary.ok || boundary.value.kind !== "unversioned") {
-    return controlError(
-      boundary.ok ? "mutation_boundary_invalid" : boundary.error.code,
-      422,
-    );
-  }
-  const scope: ControlMutationReceiptScope = {
-    userId: authorized.authenticated.session.userId,
-    organisationScope: authorized.organisationId,
-    route: `/v1/control/organisations/${authorized.organisationId}/whatsapp-accounts/${accountId.value}/${action}`,
-    operation: `whatsapp_account.${action.replaceAll("-", "_")}`,
-  };
-  const replayed = await replayGuard(authorized.executionScope, scope, boundary.value);
-  if (replayed !== null) return replayed;
-  const identity = await resolveUser({
-    db: env.DB,
-    userId: authorized.authenticated.session.userId,
-  });
-  if (identity === null) return controlError("app_user_missing", 401);
+  if (admitted instanceof Response) return admitted;
+  const { boundary, scope, user: identity } = admitted;
   const account = await readWhatsAppPhoneNumberAccount({
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
-    integrationAccountId: accountId.value,
+    integrationAccountId: accountId,
   });
   if (!account.ok) return controlError("whatsapp_account_not_connected", 404);
   const now = Date.now();
-  const outcome = await runAccountAction({
+  const outcome = await revokeWhatsAppAccess({
     env,
     authorized,
     account: account.value,
-    accountId: accountId.value,
-    action,
-    body: body.value,
+    accountId,
+    body,
     now,
   });
   if (!outcome.ok) return outcome.error;
@@ -265,329 +210,13 @@ export async function handleWhatsAppAccount(
     authorized,
     identity,
     scope,
-    boundary: boundary.value,
+    boundary,
     request,
     responseBody: outcome.value,
     now,
   });
   if (!recordedMutationReceipt.ok) return controlError(recordedMutationReceipt.error.code, 409);
   return controlJson(outcome.value);
-}
-
-async function runAccountAction(
-  input: Readonly<{
-    env: Env;
-    authorized: AuthorizedOrganisationRequest;
-    account: WhatsAppPhoneNumber;
-    accountId: IntegrationAccountId;
-    action: WhatsAppAccountAction;
-    body: JsonRecord;
-    now: number;
-  }>,
-): Promise<
-  | { readonly ok: true; readonly value: JsonRecord }
-  | { readonly ok: false; readonly error: Response }
-> {
-  const { env, authorized, accountId, action, body, now } = input;
-  if (action === "select") {
-    if (!hasExactKeys(body, [])) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    const selected = await selectWhatsAppPhoneNumberAccount({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId,
-      now,
-    });
-    return selected.ok
-      ? {
-          ok: true,
-          value: { ok: true, selected_at: selected.value.selectedAt },
-        }
-      : { ok: false, error: controlError(selected.error.code, 409) };
-  }
-  if (input.account.selectedAt === null && action !== "revoke") {
-    return {
-      ok: false,
-      error: controlError("whatsapp_account_unselected", 409),
-    };
-  }
-  if (action === "bind") {
-    if (
-      !hasExactKeys(body, ["installationId"]) ||
-      typeof body.installationId !== "string" ||
-      !isBoundedIdentifier(body.installationId)
-    ) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    const pinned = await readInstallationPins(
-      authorized.executionScope,
-      body.installationId,
-    );
-    if (pinned === null) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_installation_inactive", 422),
-      };
-    }
-    const execution = await OrganisationExecutionScope.resolve(
-      env,
-      authorized.organisationId,
-    );
-    if (!execution.ok)
-      return { ok: false, error: controlError(execution.error.code, 409) };
-    const bound = await assignWhatsAppSupportAgent({
-      scope: execution.value,
-      integrationAccountId: accountId,
-      supportBindingId: `whatsapp_binding_${crypto.randomUUID()}`,
-      installationId: body.installationId,
-      grantsDigest: pinned.grantsDigest,
-      policyDigest: pinned.policyDigest,
-      createdBy: authorized.authenticated.session.userId,
-      now,
-    });
-    if (!bound.ok) {
-      const status =
-        bound.error.code === "organisation_placement_conflict" ? 409 : 422;
-      return { ok: false, error: controlError(bound.error.code, status) };
-    }
-    return { ok: true, value: { ok: true, binding: bound.value } };
-  }
-  if (action === "policy") {
-    if (
-      !isRecord(body) ||
-      (hasExactKeys(body, ["agent"])
-        ? !isRecord(body.agent)
-        : !hasExactKeys(body, ["policy"]) || !isRecord(body.policy))
-    ) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    let policyRequest: unknown = body.policy;
-    if (isRecord(body.agent)) {
-      const current = await readWhatsAppIngressPolicy({
-        db: authorized.executionScope.database,
-        organisationId: authorized.organisationId,
-        integrationAccountId: accountId,
-        connectedAt: now,
-      });
-      if (current.kind !== "enabled")
-        return {
-          ok: false,
-          error: controlError("whatsapp_policy_not_enabled", 409),
-        };
-      policyRequest = {
-        ...current,
-        agentMode: body.agent.agentMode,
-        alwaysWaitTopics: body.agent.alwaysWaitTopics,
-      };
-    }
-    const parsed = parseWhatsAppIngressPolicyPublishRequest(policyRequest);
-    if (!parsed.ok)
-      return { ok: false, error: controlError("whatsapp_policy_invalid", 422) };
-    const binding = await readWhatsAppSupportBinding({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId,
-    });
-    if (parsed.value.kind === "enabled" && !binding.ok) {
-      return { ok: false, error: controlError("whatsapp_unassigned", 409) };
-    }
-    const published = await publishWhatsAppIngressPolicy({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: accountId,
-      environment: input.account.environment,
-      request: parsed.value,
-      publishedBy: authorized.authenticated.session.userId,
-      now,
-    });
-    if (!published.ok) {
-      return {
-        ok: false,
-        error: controlError(
-          published.error.code,
-          published.error.code === "whatsapp_policy_publish_conflict"
-            ? 409
-            : 404,
-        ),
-      };
-    }
-    const connector = await whatsappConnector(
-      env,
-      authorized.organisationId,
-      accountId,
-    );
-    if (!connector.ok) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_connector_unavailable", 502),
-      };
-    }
-    if (published.value.kind === "enabled" && binding.ok) {
-      const execution = await OrganisationExecutionScope.resolve(
-        env,
-        authorized.organisationId,
-      );
-      if (!execution.ok)
-        return { ok: false, error: controlError(execution.error.code, 409) };
-      const contextGrant = await ensureWhatsAppSupportContextGrant({
-        scope: execution.value,
-        integrationAccountId: accountId,
-        supportBindingId: binding.value.supportBindingId,
-        bindingRevision: binding.value.currentRevision,
-        now,
-      });
-      if (!contextGrant.ok) {
-        const status =
-          contextGrant.error.code === "organisation_placement_conflict" ? 409 : 500;
-        return {
-          ok: false,
-          error: controlError(contextGrant.error.code, status),
-        };
-      }
-      const credential = await resolveWhatsAppOrganisationCredential({
-        env,
-        scope: authorized.executionScope,
-        integrationAccountId: accountId,
-        now,
-      });
-      if (!credential.ok) {
-        return { ok: false, error: controlError(credential.error.code, 503) };
-      }
-      const activated = await connector.value.stub.activateWhatsAppProcessing({
-        identity: connector.value.identity,
-        integrationAccountId: accountId,
-        policyVersion: published.value.policyVersion,
-        limits: whatsappLimitsFromPolicy(published.value),
-        supportBindingId: binding.value.supportBindingId,
-        bindingRevision: binding.value.currentRevision,
-        credentialGeneration: credential.value.credentialGeneration,
-        now,
-      });
-      return activated.ok
-        ? {
-            ok: true,
-            value: {
-              ok: true,
-              policy: published.value,
-              processing: activated.value.processing.kind,
-            },
-          }
-        : { ok: false, error: controlError("whatsapp_activation_failed", 502) };
-    }
-    const disabled = await connector.value.stub.disableWhatsAppProcessing({
-      identity: connector.value.identity,
-      now,
-    });
-    return disabled.ok
-      ? {
-          ok: true,
-          value: { ok: true, policy: published.value, processing: "waiting" },
-        }
-      : { ok: false, error: controlError("whatsapp_deactivation_failed", 502) };
-  }
-  if (action === "revoke") {
-    return revokeWhatsAppAccess(input);
-  }
-  if (action === "reconnect") {
-    if (Object.keys(body).length > 0) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    return {
-      ok: true,
-      value: {
-        ok: true,
-        kind: "reconnect_required",
-        provider: "whatsapp",
-        start_path: `/v1/control/organisations/${authorized.organisationId}/providers/whatsapp/start`,
-      },
-    };
-  }
-  const current = await readWhatsAppIngressPolicy({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId,
-    connectedAt: 0,
-  });
-  if (current.kind !== "enabled") {
-    return {
-      ok: false,
-      error: controlError("whatsapp_policy_not_enabled", 409),
-    };
-  }
-  const binding = await readWhatsAppSupportBinding({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId,
-  });
-  if (!binding.ok)
-    return { ok: false, error: controlError("whatsapp_unassigned", 409) };
-  let skipProviderMessageId: string | null = null;
-  if (action === "skip-and-resume") {
-    if (
-      !hasExactKeys(body, ["providerMessageId"]) ||
-      typeof body.providerMessageId !== "string" ||
-      body.providerMessageId.length === 0
-    ) {
-      return {
-        ok: false,
-        error: controlError("whatsapp_request_invalid", 422),
-      };
-    }
-    skipProviderMessageId = body.providerMessageId;
-  } else if (Object.keys(body).length > 0) {
-    return { ok: false, error: controlError("whatsapp_request_invalid", 422) };
-  }
-  const credential = await resolveWhatsAppOrganisationCredential({
-    env,
-    scope: authorized.executionScope,
-    integrationAccountId: accountId,
-    now,
-  });
-  if (!credential.ok)
-    return { ok: false, error: controlError(credential.error.code, 503) };
-  const connector = await whatsappConnector(
-    env,
-    authorized.organisationId,
-    accountId,
-  );
-  if (!connector.ok) {
-    return {
-      ok: false,
-      error: controlError("whatsapp_connector_unavailable", 502),
-    };
-  }
-  const resumed = await connector.value.stub.resumeWhatsAppProcessing({
-    identity: connector.value.identity,
-    policyVersion: current.policyVersion,
-    limits: whatsappLimitsFromPolicy(current),
-    supportBindingId: binding.value.supportBindingId,
-    bindingRevision: binding.value.currentRevision,
-    credentialGeneration: credential.value.credentialGeneration,
-    skipProviderMessageId,
-    now,
-  });
-  if (!resumed.ok) {
-    const status =
-      resumed.error.code === "connector_whatsapp_not_paused" ? 409 : 502;
-    return { ok: false, error: controlError(resumed.error.code, status) };
-  }
-  return {
-    ok: true,
-    value: { ok: true, processing: resumed.value.processing.kind },
-  };
 }
 
 async function revokeWhatsAppAccess(
@@ -806,30 +435,18 @@ export async function handleWhatsAppReply(
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("whatsapp_request_invalid", 422);
-  const boundary = await parseControlMutationBoundary({
+  const admitted = await admitUserMutation({
     request,
+    env,
+    authorized,
     body: body.value,
-    requireConfigurationVersion: false,
-  });
-  if (!boundary.ok || boundary.value.kind !== "unversioned") {
-    return controlError(
-      boundary.ok ? "mutation_boundary_invalid" : boundary.error.code,
-      422,
-    );
-  }
-  const scope: ControlMutationReceiptScope = {
-    userId: authorized.authenticated.session.userId,
-    organisationScope: authorized.organisationId,
+    boundary: "unversioned",
+    user: "after_replay",
     route: `/v1/control/organisations/${authorized.organisationId}/whatsapp-replies/${projection.proposalId}/${action}`,
     operation: `whatsapp_reply.${action}`,
-  };
-  const replayed = await replayGuard(authorized.executionScope, scope, boundary.value);
-  if (replayed !== null) return replayed;
-  const identity = await resolveUser({
-    db: env.DB,
-    userId: authorized.authenticated.session.userId,
   });
-  if (identity === null) return controlError("app_user_missing", 401);
+  if (admitted instanceof Response) return admitted;
+  const { boundary, scope, user: identity } = admitted;
   const operator = authorized.authenticated.session.userId;
   let responseBody: JsonRecord;
 
@@ -914,7 +531,7 @@ export async function handleWhatsAppReply(
     authorized,
     identity,
     scope,
-    boundary: boundary.value,
+    boundary,
     request,
     responseBody,
     now,
@@ -971,30 +588,18 @@ export async function handleWhatsAppCase(
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("whatsapp_request_invalid", 422);
-  const boundary = await parseControlMutationBoundary({
+  const admitted = await admitUserMutation({
     request,
+    env,
+    authorized,
     body: body.value,
-    requireConfigurationVersion: false,
-  });
-  if (!boundary.ok || boundary.value.kind !== "unversioned") {
-    return controlError(
-      boundary.ok ? "mutation_boundary_invalid" : boundary.error.code,
-      422,
-    );
-  }
-  const scope: ControlMutationReceiptScope = {
-    userId: authorized.authenticated.session.userId,
-    organisationScope: authorized.organisationId,
+    boundary: "unversioned",
+    user: "after_replay",
     route: `/v1/control/organisations/${authorized.organisationId}/whatsapp-cases/${caseIdRaw}/${action}`,
     operation: `whatsapp_case.${action.replaceAll("-", "_")}`,
-  };
-  const replayed = await replayGuard(authorized.executionScope, scope, boundary.value);
-  if (replayed !== null) return replayed;
-  const identity = await resolveUser({
-    db: env.DB,
-    userId: authorized.authenticated.session.userId,
   });
-  if (identity === null) return controlError("app_user_missing", 401);
+  if (admitted instanceof Response) return admitted;
+  const { boundary, scope, user: identity } = admitted;
   const operator = authorized.authenticated.session.userId;
   if (
     !hasExactKeys(body.value, ["body", "confirmed"]) ||
@@ -1039,28 +644,11 @@ export async function handleWhatsAppCase(
     authorized,
     identity,
     scope,
-    boundary: boundary.value,
+    boundary,
     request,
     responseBody,
     now,
   });
   if (!recordedMutationReceipt.ok) return controlError(recordedMutationReceipt.error.code, 409);
   return controlJson(responseBody);
-}
-
-async function replayGuard(
-  execution: OrganisationExecutionScope,
-  scope: ControlMutationReceiptScope,
-  boundary: UnversionedControlMutationBoundary,
-): Promise<Response | null> {
-  const replay = await readControlMutationReplay({
-    db: execution.database,
-    scope,
-    boundary,
-  });
-  if (replay.kind === "conflict")
-    return controlError("idempotency_key_conflict", 409);
-  return replay.kind === "replay"
-    ? controlJson(replay.receipt.responseBody, replay.receipt.responseStatus)
-    : null;
 }

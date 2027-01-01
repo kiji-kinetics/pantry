@@ -1,5 +1,4 @@
 import { Type, type Static } from "typebox";
-import { Value } from "typebox/value";
 import { oneOf, textLimit } from "@kiji-kinetics/contract-schema";
 import type { AccessSubjectRef } from "@kiji-kinetics/contracts";
 import { PERMISSION_LIST_READS } from "../permission-list-reads.ts";
@@ -126,12 +125,6 @@ export const accessChangeSchema = Type.Union([
 export type AccessHolder = Static<typeof accessHolderSchema>;
 export type AccessPlace = Static<typeof accessPlaceSchema>;
 export type AccessChangeRequest = Static<typeof accessChangeSchema>;
-
-export function parseAccessChangeRequest(
-  raw: unknown,
-): AccessChangeRequest | null {
-  return Value.Check(accessChangeSchema, raw) ? raw : null;
-}
 
 export function accessGrantRequest({
   subjectRef: { subjectRefId, revision },

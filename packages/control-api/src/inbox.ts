@@ -154,5 +154,38 @@ export function parseInboxConversations(
 
 export type WhatsAppAgentMode = "off" | "draft" | "answer";
 
+export type WhatsAppIngressLimits = Readonly<{
+  maxActiveCases: number;
+  maxMessagesPerHour: number;
+  dailyAgentTokenBudget: number;
+  maxMessageBytes: number;
+  maxActiveCaseMessages: number;
+  maxActiveCaseBytes: number;
+  debounceSeconds: number;
+}>;
+
+export type WhatsAppSettings = WhatsAppIngressLimits &
+  Readonly<{
+    relevantMessageTopics: string;
+    automaticAcknowledgementText: string;
+    agentMode: WhatsAppAgentMode;
+    alwaysWaitTopics: string;
+  }>;
+
+export const WHATSAPP_LIMIT_BOUNDS = {
+  maxActiveCases: { minimum: 1, maximum: 100 },
+  maxMessagesPerHour: { minimum: 1, maximum: 1_000 },
+  dailyAgentTokenBudget: { minimum: 1, maximum: 100_000_000 },
+  maxMessageBytes: { minimum: 1, maximum: 65_536 },
+  maxActiveCaseMessages: { minimum: 1, maximum: 1_000 },
+  maxActiveCaseBytes: { minimum: 1, maximum: 1_048_576 },
+  debounceSeconds: { minimum: 10, maximum: 30 },
+} as const satisfies Readonly<
+  Record<
+    keyof WhatsAppIngressLimits,
+    Readonly<{ minimum: number; maximum: number }>
+  >
+>;
+
 export const WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS =
   "allergy, allergies, allergic, allergen, nut, nuts, gluten";

@@ -122,8 +122,7 @@ export async function setUpMailbox(
     {
       kind: "set_up_mailbox",
       integrationAccountId: request.integrationAccountId,
-      agent: request.agent.choice,
-      turnOn: request.turnOn,
+      agentId: request.agent.agentId,
       accepted: request.accepted,
     },
     { kind: "agent_mailbox", integrationAccountId: request.integrationAccountId },

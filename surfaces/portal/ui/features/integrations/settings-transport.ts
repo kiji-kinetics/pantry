@@ -6,7 +6,7 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { accountInvitationHref } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation-link";
-import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
+import { mailboxTurnOnInput } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/model";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { IntegrationDetailReadContext, IntegrationDetailRouteData, IntegrationsCommand, IntegrationsCommandResult, IntegrationsRouteData, WorkspaceSettingsCommand, WorkspaceSettingsRouteData, WorkspaceSettingsCommandResult } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
@@ -17,7 +17,7 @@ import {
   organisationRecordPath,
 } from "@kiji-kinetics/control/portal/control-paths";
 import { parseWhatsAppSurface, type WhatsAppSurface } from "@kiji-kinetics/control-api/portal/whatsapp";
-import { whatsappAccountActionPath, whatsappAccountsPath } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
+import { whatsappAccountRevokePath, whatsappAccountsPath, whatsappSettingsInput } from "@kiji-kinetics/area-inbox-contract/ui/whatsapp";
 import {
   assertNever,
   isNonEmptyString,
@@ -50,7 +50,6 @@ import {
   parseCommerceSystemResponse,
   parseOrganisationSnapshot,
 } from "@kiji-kinetics/control-api/portal/portal-reads";
-import { MAILBOX_SETUP_TRANSPORT } from "../../portal-support";
 import type {
   CommerceSystemView,
   OrganisationSnapshot,
@@ -64,6 +63,7 @@ const ACCOUNT_OPERATIONS = {
   remove_account: "integration_account.remove",
   reconnect_mailbox: "agent_mailbox.reconnect",
   disable_mailbox: "agent_mailbox.turn_off",
+  disable_whatsapp: "whatsapp_account.turn_off",
 } as const;
 
 export async function readIntegrationsOverview(
@@ -381,6 +381,7 @@ export async function executeIntegrationsRoute(
     case "remove_account":
     case "reconnect_mailbox":
     case "disable_mailbox":
+    case "disable_whatsapp":
       await requestOperation(
         organisationId,
         ACCOUNT_OPERATIONS[command.kind],
@@ -417,21 +418,48 @@ export async function executeIntegrationsRoute(
       );
       return { kind: "completed" };
     }
-    case "set_up_mailbox": {
-      const target = {
+    case "set_up_mailbox":
+      await requestOperation(
         organisationId,
-        integrationAccountId: command.integrationAccountId,
-      };
-      await setUpMailbox(
-        MAILBOX_SETUP_TRANSPORT,
-        target,
-        command.agent,
-        command.turnOn,
-        command.accepted,
-        portalLanguage(),
+        "agent_mailbox.turn_on",
+        mailboxTurnOnInput(
+          command.integrationAccountId,
+          command.agentId,
+          command.accepted,
+        ),
+        crypto.randomUUID(),
       );
       return { kind: "completed" };
-    }
+    case "turn_on_whatsapp":
+    case "save_whatsapp":
+      await requestOperation(
+        organisationId,
+        command.kind === "turn_on_whatsapp"
+          ? "whatsapp_account.turn_on"
+          : "whatsapp_account.settings_set",
+        whatsappSettingsInput(
+          command.integrationAccountId,
+          command.agentId,
+          command.settings,
+        ),
+        crypto.randomUUID(),
+      );
+      return { kind: "completed" };
+    case "resume_whatsapp":
+      await requestOperation(
+        organisationId,
+        "whatsapp_account.resume",
+        { accountId: command.integrationAccountId, skipMessageId: null },
+        crypto.randomUUID(),
+      );
+      return { kind: "completed" };
+    case "revoke_whatsapp":
+      await controlMutation(
+        whatsappAccountRevokePath(organisationId, command.integrationAccountId),
+        "POST",
+        { confirmed: true },
+      );
+      return { kind: "completed" };
     case "resume_mailbox":
       await requestOperation(
         organisationId,
@@ -522,32 +550,6 @@ export async function executeIntegrationsRoute(
     default:
       return assertNever(command, "Unexpected portal state");
   }
-}
-
-export async function notImplementedWhatsAppConnect(): Promise<void> {
-  throw new Error("Use the Connect WhatsApp action on the integrations page.");
-}
-
-export async function runWhatsAppAccountAction(
-  organisationId: string,
-  integrationAccountId: string,
-  action: string,
-  body: Record<string, unknown>,
-): Promise<void> {
-  if (action === "disable") {
-    await requestOperation(
-      organisationId,
-      "whatsapp_account.turn_off",
-      { accountId: integrationAccountId },
-      crypto.randomUUID(),
-    );
-    return;
-  }
-  await controlMutation(
-    whatsappAccountActionPath(organisationId, integrationAccountId, action),
-    "POST",
-    body,
-  );
 }
 
 async function fetchWhatsAppSurface(

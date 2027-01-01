@@ -21,7 +21,7 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import type { CommerceSystemError } from "@kiji-kinetics/connections/data/organisation-commerce-system";
-import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
@@ -247,12 +247,15 @@ export type CommerceGraphReads = Readonly<{
   createCommerceGraphReader: CreateCommerceGraphReader;
   openControlCommerceGraph(
     env: Env,
-    authorized: AuthorizedOrganisationRequest,
+    reader: Pick<
+      MemberReader,
+      "organisationId" | "executionScope" | "membership"
+    >,
   ): Promise<Result<ControlCommerceGraph, ControlCommerceGraphError>>;
   commerceGraphControlAuthority: CommerceGraphControlAuthority;
   buildSavedSelectorCommerceReadAuthority: SavedSelectorCommerceReadAuthority;
   controlCommerceSensitivityCeiling(
-    authorized: AuthorizedOrganisationRequest,
+    reader: Pick<MemberReader, "membership">,
   ): CommerceSensitivity;
 }>;
 

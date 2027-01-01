@@ -18,33 +18,14 @@ async (page) => {
     await page.screenshot({ path: `${artifacts}/${name}.png` });
     captures.push(`${name}.png`);
   }
-  async function csrf() {
-    const cookies = await page.context().cookies(WORKER);
-    return cookies.find((cookie) => cookie.name === "pantry_csrf")?.value;
-  }
-  async function enableCapability(capabilityId) {
-    const base = `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/access-control`;
-    const view = (await (await page.request.get(base)).json()).accessControl;
-    const capability = view.capabilities.find(
-      (candidate) => candidate.definition.capabilityId === capabilityId,
-    );
-    const response = await page.request.post(
-      `${base}/capabilities/${capabilityId}`,
-      {
-        headers: {
-          origin: PORTAL,
-          "content-type": "application/json",
-          "x-pantry-csrf": await csrf(),
-          "idempotency-key": crypto.randomUUID(),
-        },
-        data: {
-          expectedRevision: view.revision,
-          capabilityRevision: capability.revision,
-          capabilityVersion: 1,
-          mode: "enabled",
-        },
+  async function enableCapability(userId, capabilityId) {
+    const response = await page.request.post(`${WORKER}/test/access`, {
+      data: {
+        organisationId: fixtures.organisationId,
+        userId,
+        changes: [{ kind: "mode", capabilityId, mode: "enabled" }],
       },
-    );
+    });
     check("The owner turned on menu editing", response.ok(), response.status());
   }
   async function ask(text) {
@@ -95,7 +76,7 @@ async (page) => {
     if (!session.ok()) throw new Error("Session failed for Owner");
     const owner = await session.json();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await enableCapability("commerce.menu_draft.edit");
+    await enableCapability(owner.userId, "commerce.menu_draft.edit");
     const address = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1440, height: 900 });
