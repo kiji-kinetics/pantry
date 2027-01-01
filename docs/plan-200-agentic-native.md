@@ -1096,6 +1096,12 @@ change).
 - A level belongs to an operation and not to its input. A change that gives in one direction
   and takes in the other is two operations.
 
+**The set-up of Kiji Checkout: one operation for people only.** `builtin_commerce.set_up`
+(level 2, admin) gives a new shop its example goods. An Organisation goes live only with a
+commerce system, and no agent works before that. So no agent can ask for it. The route that
+selected a system had no caller, and it is gone. The refresh of the shop data stays a route:
+the Integrations page starts it alone when the data is late.
+
 **What stays in the action ledger.** The refund, the cancel of an order, the release of a
 capture, the refund at a provider, the tracking number, the listing, the price and the price
 allowance do not move to an operation. The agent proposes them today, and a person approves
