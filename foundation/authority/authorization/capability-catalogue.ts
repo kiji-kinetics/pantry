@@ -371,7 +371,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceCounterTerminalChange]: {
     label: capabilityText("Change the card terminal of a counter"),
     description: capabilityText(
-      "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. A person confirms each change on a card. It takes no payment and pairs no Square Terminal: a person types the pairing code. Only for a person who may do this on the page.",
+      "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. An admin or owner confirms each change. Operators can request a stop. This takes no payment and pairs no Square Terminal. A person enters the pairing code.",
     ),
     category: "commerce",
     risk: "external_effect",

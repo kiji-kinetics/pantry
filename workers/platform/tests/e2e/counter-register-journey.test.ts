@@ -659,7 +659,7 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   });
 
   const retire = () =>
-    operate({ organisationId }, staff, "counter_terminal.retire", {
+    operate({ organisationId }, owner, "counter_terminal.retire", {
       pantryLocationId: locationId,
     });
   const retiredWhileCollecting = await retire();

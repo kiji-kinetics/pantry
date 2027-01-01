@@ -54,8 +54,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the shared menu's title, sections and items, and the drafts of its screen boards. It can also ask to publish a board or the menu: the person who asked confirms a board, and an owner or an admin decides the menu. A price change is a separate right.":
     "共有メニューのタイトル、セクション、項目と、画面の下書きを変更します。画面やメニューの公開も依頼できます。画面の公開は依頼した人が確認し、メニューの公開はオーナーまたは管理者が決定します。価格の変更は別の権限です。",
   "Change the card terminal of a counter": "カウンターの決済端末を変更する",
-  "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. A person confirms each change on a card. It takes no payment and pairs no Square Terminal: a person types the pairing code. Only for a person who may do this on the page.":
-    "人が「カウンターと決済」で行うように、カウンターのカード決済をSquareサンドボックスのテスト端末またはタブレットのSquareアプリにし、カウンターの決済端末を停止します。各変更は人がカードで確認します。決済は行わず、Square Terminalのペアリングも行いません。ペアリングコードは人が入力します。ページで同じ操作ができる人だけが対象です。",
+  "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. An admin or owner confirms each change. Operators can request a stop. This takes no payment and pairs no Square Terminal. A person enters the pairing code.":
+    "人が「カウンターと決済」で行うように、カウンターのカード決済をSquareサンドボックスのテスト端末またはタブレットのSquareアプリにし、カウンターの決済端末を停止します。各変更は管理者またはオーナーが承認します。オペレーターは停止を申請できます。決済は行わず、Square Terminalのペアリングも行いません。ペアリングコードは人が入力します。",
   "Change the Google profile connection": "Googleプロフィールの接続を変更する",
   "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.":
     "管理者が「メニューデザイナー」のGoogleマップの欄で行うように、接続済みのGoogleビジネスプロフィールのうち店舗と比較する場所を選び、接続を終了します。各変更は人がカードで確認します。Google上の内容は変更せず、接続の開始も行いません。Googleへのサインインは人がページで行います。ページで同じ操作ができる人だけが対象です。",
