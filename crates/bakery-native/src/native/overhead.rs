@@ -91,8 +91,109 @@ struct Setup {
     empty_tin: EmptyTin,
     depth_gain: [f64; 7],
     rack_gain: [f64; 7],
-    hot_offset: f64,
-    uneven_offset: f64,
+    hot: HeatedTray,
+    uneven: HeatedTray,
+    cooling: Cooling,
+}
+#[derive(Deserialize)]
+struct HeatedTray {
+    temperatures: [f64; 3],
+    offset: f64,
+}
+#[derive(Deserialize)]
+struct Cooling {
+    room: f64,
+    specific_heat: f64,
+    deck_area: [f64; 3],
+    rim_area: [f64; 3],
+    rim_fraction: [f64; 3],
+    deck_link: f64,
+    rim_link: [f64; 3],
+    air_still: f64,
+    air_motion: f64,
+    rack_link: f64,
+    rack_capacity: f64,
+    rack_air: f64,
+    bend_per_k: f64,
+}
+
+#[derive(Serialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+struct ThermalFrame {
+    deck_c: [f64; 3],
+    rim_c: [f64; 3],
+    rack_c: f64,
+    free_bend: [f64; 2],
+}
+
+struct TrayCooling {
+    settings: Cooling,
+    deck_capacity: [f64; 3],
+    rim_capacity: [f64; 3],
+    rack_impulse: [f64; 3],
+    previous: Point,
+    state: ThermalFrame,
+}
+
+impl TrayCooling {
+    fn new(model: &Model, arm: &Arm, settings: Cooling, initial: [f64; 3]) -> Self {
+        let sections = [arm.ends[0], arm.bodies[0], arm.ends[1]];
+        let capacity = sections.map(|body| model.body_mass()[body] * settings.specific_heat);
+        let rim_capacity = std::array::from_fn(|i| capacity[i] * settings.rim_fraction[i]);
+        Self {
+            state: ThermalFrame {
+                deck_c: initial,
+                rim_c: initial,
+                rack_c: settings.room,
+                free_bend: arm.bend.map(|pos| model.qpos_spring()[pos]),
+            },
+            settings,
+            deck_capacity: std::array::from_fn(|i| capacity[i] - rim_capacity[i]),
+            rim_capacity,
+            rack_impulse: [0.; 3],
+            previous: Point::zeros(),
+        }
+    }
+
+    fn advance(&mut self, position: Point, weight: f64) {
+        const INTERVAL: f64 = 1. / FRAME_HZ as f64;
+        let speed = (position - self.previous).norm() / INTERVAL;
+        self.previous = position;
+        let impulse = std::mem::take(&mut self.rack_impulse);
+        let travel = (-position.y - 0.198).max(position.x.abs() - 0.25);
+        if travel <= -0.15 {
+            return;
+        }
+        let p = &self.settings;
+        let state = &mut self.state;
+        let air = p.air_still + p.air_motion * speed.sqrt();
+        let deck = state.deck_c;
+        let mut rack_power = p.rack_air * (p.room - state.rack_c);
+        for (i, (start, length)) in [(0.15, 0.095), (0.055, 0.11), (-0.055, 0.095)]
+            .into_iter()
+            .enumerate()
+        {
+            let exposed = ((travel + start) / length).clamp(0., 1.);
+            let rim = state.rim_c[i];
+            let edge = (deck[i] - rim) * p.rim_link[i];
+            let rack = (deck[i] - state.rack_c) * p.rack_link * impulse[i] / (weight * INTERVAL);
+            rack_power += rack;
+            let mut power = (p.room - deck[i]) * air * exposed * p.deck_area[i] - edge - rack;
+            if i > 0 {
+                power += (deck[i - 1] - deck[i]) * p.deck_link;
+            }
+            if i < 2 {
+                power += (deck[i + 1] - deck[i]) * p.deck_link;
+            }
+            state.deck_c[i] += INTERVAL * power / self.deck_capacity[i];
+            let rim_loss = (rim - p.room) * air * exposed * p.rim_area[i];
+            state.rim_c[i] += INTERVAL * (edge - rim_loss) / self.rim_capacity[i];
+        }
+        state.rack_c += INTERVAL * rack_power / p.rack_capacity;
+        let [front, centre, rear] = std::array::from_fn(|i| state.deck_c[i] - state.rim_c[i]);
+        state.free_bend =
+            [-(front + centre), rear + centre].map(|delta| 0.5 * p.bend_per_k * delta);
+    }
 }
 #[derive(Deserialize)]
 struct EmptyTin {
@@ -109,6 +210,7 @@ struct Targets {
 
 #[derive(Serialize)]
 pub struct Frame {
+    thermal: Option<ThermalFrame>,
     oven: [f64; 3],
     recovery: Recovery,
     loader: ArmFrame,
@@ -871,6 +973,7 @@ impl Arm {
 }
 
 pub struct Exchange {
+    cooling: Option<TrayCooling>,
     model: Model,
     data: Data,
     arms: [Arm; 2],
@@ -1012,18 +1115,18 @@ impl Exchange {
         ];
         let unloader = &mut arms[1];
         let oven_entry = unloader.grasps[0].hold;
-        let tab_shift = match heat {
-            TrayHeat::Ambient => 0.,
-            TrayHeat::Uniform => setup.hot_offset,
-            TrayHeat::Uneven => setup.uneven_offset,
+        let profile = match heat {
+            TrayHeat::Ambient => None,
+            TrayHeat::Uniform => Some(setup.hot),
+            TrayHeat::Uneven => Some(setup.uneven),
         };
-        if tab_shift != 0. {
+        let cooling = profile.map(|tray| {
             unloader.align_wrist(
                 oven_entry,
                 oven_entry - HZ * 3 / 2,
                 HZ * 8 / 10,
                 setup.depth_gain,
-                [0., tab_shift],
+                [0., tray.offset],
             );
             let release = unloader.grasps[0].release;
             unloader.align_wrist(
@@ -1031,9 +1134,10 @@ impl Exchange {
                 release - HZ * 17 / 10,
                 HZ * 8 / 10,
                 setup.rack_gain,
-                [0., tab_shift],
+                [0., tray.offset],
             );
-        }
+            TrayCooling::new(&model, unloader, setup.cooling, tray.temperatures)
+        });
         let shift = match scenario {
             Scenario::RetryPickup | Scenario::BlockedView => [0., 0.002],
             Scenario::HotOffset | Scenario::UnevenHeat => [0.0008, 0.0015],
@@ -1073,6 +1177,7 @@ impl Exchange {
         let jac = vec![0.; 3 * model.nv()];
         Ok((
             Self {
+                cooling,
                 model,
                 data,
                 arms,
@@ -1204,6 +1309,22 @@ impl Exchange {
                         -contact.frame[2]
                     };
                     let vertical = normal * up.max(0.);
+                    if let Contact::Support(1, _) = rule
+                        && let Some(cooling) = &mut self.cooling
+                    {
+                        let first = self.model.geom_bodyid()[contact.geom1 as usize];
+                        let second = self.model.geom_bodyid()[contact.geom2 as usize];
+                        let body = first.max(second) as usize;
+                        let [front, rear] = self.arms[1].ends;
+                        let zone = if body == front {
+                            0
+                        } else if body == rear {
+                            2
+                        } else {
+                            1
+                        };
+                        cooling.rack_impulse[zone] += vertical * DT;
+                    }
                     let tray = self.arms[arm].bodies[0];
                     let side = usize::from(contact.pos[0] > self.data.xpos()[3 * tray]);
                     let surface = if matches!(rule, Contact::Source(_)) {
@@ -1223,6 +1344,7 @@ impl Exchange {
 
     fn frame(&self, oven: [f64; 3]) -> Frame {
         Frame {
+            thermal: self.cooling.as_ref().map(|tray| tray.state),
             oven,
             recovery: self.recovery,
             loader: self.arms[0].frame(&self.data),
@@ -1234,6 +1356,16 @@ impl Exchange {
         let mut frames = Vec::new();
         let until = (self.tick + steps).min(END);
         loop {
+            if self.tick > 0
+                && self.tick.is_multiple_of(HZ / FRAME_HZ)
+                && let Some(cooling) = &mut self.cooling
+            {
+                let arm = &self.arms[1];
+                cooling.advance(point(self.data.xpos(), arm.bodies[0]), arm.mass * 9.81);
+                for (pos, angle) in arm.bend.into_iter().zip(cooling.state.free_bend) {
+                    self.model.qpos_spring_mut()[pos] = angle;
+                }
+            }
             self.model.step1(&mut self.data);
             let oven = match self.inspect() {
                 Ok(oven) => oven,
