@@ -8,6 +8,7 @@ import {
   type SensorLimits,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { enableCapability } from "./access-route-support";
 
 import {
   lastCalledTool,
@@ -102,6 +103,10 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       tool: "device_read",
       args: () => ({}),
       ask: ["device.read"],
+    },
+    BAKERCAMERA: {
+      tool: "device_snapshot_take",
+      args: () => ({ deviceId: journey.cameraId }),
     },
     READSNAPSHOTS: {
       tool: "device_snapshot_read",
@@ -611,6 +616,32 @@ it(
       )?.name,
     ).toBe("Counter camera");
 
+    await grantToRoles(
+      author,
+      ["device.camera.capture", "device.camera.read"],
+      ["operator"],
+    );
+    await chatAtRegister(fixture, baker, "BAKERCAMERA");
+    const snapshotCard = await onlyCard(fixture, baker);
+    expect(snapshotCard.operation).toBe("device_snapshot.take");
+    const beforeRevoke = gateway.received.length;
+    await enableCapability(
+      organisationId,
+      author.session,
+      "device.camera.read",
+      "disabled",
+    );
+    expect(await waitingOperations(fixture, baker)).toEqual([]);
+    const afterRevoke = await decideOperation(
+      fixture,
+      baker,
+      snapshotCard,
+      "allow",
+    );
+    expect(afterRevoke.status).toBe(403);
+    expect(gateway.received.slice(beforeRevoke)).not.toContainEqual(
+      expect.objectContaining({ type: "snapshot" }),
+    );
     await gateway.close();
     const written = await env.JOURNEY_ARTIFACTS.fetch(
       "http://artifacts/plan-150/device-agent-limits.json",
@@ -630,6 +661,7 @@ it(
           },
           sentToTheGateway: sets(),
           staffAllow: staffAllow.body,
+          cameraAfterRevocation: afterRevoke.status,
         }),
       },
     );

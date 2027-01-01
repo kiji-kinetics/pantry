@@ -1,3 +1,4 @@
+import { memberMayUseSnapshots } from "../../snapshot-access";
 import { readDeviceDays } from "../../history";
 import { listStoredSnapshots, snapshotsAreEnabled } from "../../snapshots";
 import { listDevices } from "../../store";
@@ -146,7 +147,17 @@ export function readDeviceSnapshotsForEmbeddedHarness(
       new DeviceRequestError(
         "Camera snapshots need a person with the operator role or higher, and the person who asked does not have it now. Nothing was read. Tell the person.",
       ),
-    read: async () => {
+    read: async (membership) => {
+      if (
+        !(await memberMayUseSnapshots({
+          organisationId: scope.organisationId,
+          executionScope: scope,
+          membership,
+        }))
+      )
+        throw new DeviceRequestError(
+          "Ask an owner or admin for See camera snapshots access. Nothing was read.",
+        );
       const now = Date.now();
       const names = new Map(
         (await listDevices(scope.database, scope.organisationId)).map(

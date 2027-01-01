@@ -126,7 +126,7 @@ export async function hasOperationGrant(
   scope: OrganisationExecutionScope,
   membership: OperationMember,
 ): Promise<boolean> {
-  const grant = requiredMemberGrant(operation);
+  const grant = requiredMemberGrant(operation, membership.role);
   return (
     grant === null ||
     memberHasCapability(

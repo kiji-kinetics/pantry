@@ -434,6 +434,8 @@ name the same devices as the **Needs attention** filter.
   of the same location. The gateway uploads the image within 2 minutes, for its own
   camera only. Pantry refuses an image above 1 MiB or an image that is not a JPEG.
 - An admin or an owner sees snapshots. An operator needs a grant on `device.camera.read`.
+  The catalogue checks this grant before it lists the capture action. A grant to a
+  conversation alone does not let an operator read snapshot history or take a picture.
 
 ### Agents
 
@@ -443,7 +445,7 @@ tool when it holds the capability. No image reaches a model.
 | Tool                   | Capability           | What it does                                                                                                                                                                                                                                                                                                                     |
 | ---------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `device_read`          | `device.read`        | Gateways, kitchen devices and shop Macs, as the page shows them, with the serial number of a device. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`), each measure of the last hour (`readings`) and a sensor's limits only when the person who asked is an operator or higher. No Mac network address |
-| `device_snapshot_read` | `device.camera.read` | The time and reason of each snapshot, with no image and no id of an image. The person who asked must be an operator or higher                                                                                                                                                                                                    |
+| `device_snapshot_read` | `device.camera.read` | The time and reason of each snapshot, with no image and no id of an image. The requester must also have access to snapshots on the Devices page                                                                                                                                                                                                    |
 
 ### The changes
 

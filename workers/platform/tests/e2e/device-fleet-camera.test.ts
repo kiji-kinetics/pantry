@@ -223,9 +223,9 @@ it(
       (await send(list, viewer.session, "GET")).status,
     ).toBeGreaterThanOrEqual(403);
     const noGrant = await ask(staff);
-    expect(noGrant.status).toBe(409);
+    expect(noGrant.status).toBe(403);
     expect(noGrant.body).toMatchObject({
-      error: "device_camera_access_needed",
+      error: "operation_grant_required",
     });
     expect((await send(list, staff.session, "GET")).status).toBe(403);
 
@@ -327,6 +327,7 @@ it(
       "disabled",
     );
     expect((await send(list, staff.session, "GET")).status).toBe(403);
+    expect((await ask(staff)).status).toBe(403);
     await enableCapability(
       organisationId,
       owner.session,
