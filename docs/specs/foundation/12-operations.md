@@ -1078,8 +1078,8 @@ change through a transport prop or through the inventory access helper.
 
 ## Open work
 
-- **The other changes.** A person can make 251 changes, and 18 of them are operations.
-  [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
+- **The other changes.** [Plan 200](../../plan-200-agentic-native.md) lists the changes that
+  are not operations yet, and gives their order.
 - **The reads of the pages.** A page still reads through its own route. A move of a page to
   the route of its read is open.
 - **The catalogue.** An entry does not say its area: the areas give their reads as lists

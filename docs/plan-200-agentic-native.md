@@ -1,9 +1,11 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
-Status: waves 1 and 2 are built and live since 24 December 2026. The owner approved the
-direction, the pilot (wave 1) and wave 2 on 23 December 2026. The pilot is
-[FND-12](specs/foundation/12-operations.md). Waves 3 to 7 are proposed and not approved. The facts are from `dev` `8494ec49e`, and
-the sizes in section 6 are from the pilot, 24 December 2026. Codex reviewed the plan on
+Status: waves 1 to 4 are built and live since 31 December 2026. The gate of wave 3, the
+weekend goal of section 9.1, is open: it did not pass with a real model. The owner approved
+wave 5 on 1 January 2027, and section 6 says what it has. Waves 6 and 7 are proposed and not
+approved. The gate of a change is [FND-12](specs/foundation/12-operations.md). The facts of
+the first version are from `dev` `8494ec49e`, and the sizes in section 6 are from the pilot,
+24 December 2026. Codex reviewed the plan on
 23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
 
 Owner: the foundation owns the gate, the decision and the activity record. Each area owns
@@ -1065,6 +1067,48 @@ the decision. An agent never widens its own rights: each such change is a level 
 person. **Gate:** the owner invites a member, sets a role and stops an integration with the
 agent, and one tap for each level 4 step.
 
+**The phone sign-in (1 January 2027).** It is built for each level 4 step and for each
+approval of the action ledger that had a Google sign-in before (a refund, a cancel, a price
+change).
+
+- A person adds a passkey to the account one time, for 10 minutes after a Google sign-in. A
+  passkey belongs to one person, and it works in each Organisation of that person.
+- A press on a page stages the step for the person who pressed, and the browser asks for the
+  passkey. One tap proves the person and allows the step. With no passkey, the Google sign-in
+  does the same.
+- An agent that asks for a level 4 step gets a card for the person. The card says what
+  changes. If a value changed in between, the step does not run.
+- Slack can refuse such a card, and it says where to allow it. A spoken phrase never allows it.
+- The first two operations use it: the role of a member, and the removal of a member. So these
+  two changes on the Members page now need the tap too. They ran with one press before.
+- Not proved: a real phone. The journeys sign with a passkey in software, and a browser
+  check used a virtual one.
+
+**The authority of a kitchen: two operations.**
+
+| Operation                  | Level | Who asks | The card shows                    |
+| -------------------------- | ----: | -------- | --------------------------------- |
+| `bake_authority.give`      |     4 | Admin    | The kitchen, and what a bake does |
+| `bake_authority.take_back` |     1 | Admin    | No card                           |
+
+- After the first, an approved bake starts the oven and the robots. The second puts the
+  kitchen back in shadow mode at once, because it gives the machines less to do.
+- A level belongs to an operation and not to its input. A change that gives in one direction
+  and takes in the other is two operations.
+
+**What stays in the action ledger.** The refund, the cancel of an order, the release of a
+capture, the refund at a provider, the tracking number, the listing, the price and the price
+allowance do not move to an operation. The agent proposes them today, and a person approves
+them with the same tap. The ledger binds each proposal to the records of the order, and the
+commerce engine keeps its own record. A second path would prove less.
+
+**What has no page, so no operation.** A supplier payout and the bank details of a supplier
+have routes and no page. Two people must act, and bank details do not go through a chat. They
+come with their page.
+
+**What is too small now.** The display options of a generic table (row height, row numbers,
+fields of a card) keep their route. No agent reads these views.
+
 ### Wave 6 — Voice
 
 Section 7. **Gate:** the shop day with no screen passes on the demo shop, in English and in
@@ -1694,5 +1738,5 @@ Taken on 23 December 2026: the pilot, reads before the other changes, and wave 2
    then decide on the other 112. Default: it waits for the owner's word.
 2. **Two levels at the counter.** Recommendation: a cash refund is level 3, and the cancel of a paid
    order is level 4. Default: this.
-3. **The phone sign-in.** Recommendation: a passkey on the phone, built in wave 5. Until then the
-   Google sign-in stays. Default: this.
+3. **The phone sign-in.** Done on 1 January 2027: a passkey, with the Google sign-in as the
+   second way.
