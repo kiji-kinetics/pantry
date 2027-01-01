@@ -148,7 +148,10 @@ function openCafe(
     JAPAN_CARRIER_SIGNING_KEY: "simulation-carrier-signing-key",
     KIJI_SITE_ORIGINS: SITE,
     COMMERCE_MERCHANT: {
-      getByName: () => ({ fetch: (request: Request) => object.fetch(request) }),
+      getByName: () => ({
+        fetch: (request: Request) =>
+          object.call((merchant) => merchant.fetch(request)),
+      }),
     },
     SIMULATED_SOURCES: sources,
   } as unknown as SimulatedEnv;

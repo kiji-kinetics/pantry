@@ -14,7 +14,6 @@ export type SimulatedObjectMemory = Readonly<{
 }>;
 
 interface SimulatedObject {
-  fetch(request: Request): Promise<Response>;
   alarm?(): Promise<void>;
 }
 
@@ -70,6 +69,10 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
     return { values: new Map(this.#values), alarmAtMs: this.#alarmAtMs };
   }
 
+  get crashes(): number {
+    return this.#generation;
+  }
+
   get stopped(): boolean {
     return this.#simulation.nowMs() < this.#startsAtMs;
   }
@@ -81,25 +84,23 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
     this.#armAlarm();
   }
 
-  fetch(request: Request): Promise<Response> {
+  call<Answer>(use: (instance: Instance) => Promise<Answer>): Promise<Answer> {
     if (this.stopped)
       return Promise.reject(new ObjectStoppedError(`${this.name} stopped`));
     return new Promise((resolve, reject) => {
       const leave = this.#enter(reject);
-      this.#live()
-        .fetch(request)
-        .then(
-          (response) =>
-            this.#outputs.push(() => {
-              leave();
-              resolve(response);
-            }),
-          (error: unknown) =>
-            this.#outputs.push(() => {
-              leave();
-              reject(error);
-            }),
-        );
+      use(this.#live()).then(
+        (answer) =>
+          this.#outputs.push(() => {
+            leave();
+            resolve(answer);
+          }),
+        (error: unknown) =>
+          this.#outputs.push(() => {
+            leave();
+            reject(error);
+          }),
+      );
     });
   }
 
@@ -130,7 +131,17 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
   }
 
   #live(): Instance {
-    this.#instance ??= this.#create({
+    try {
+      this.#instance ??= this.#construct();
+      return this.#instance;
+    } catch (error) {
+      this.#simulation.fail(error);
+      throw error;
+    }
+  }
+
+  #construct(): Instance {
+    return this.#create({
       id: { toString: () => this.name, name: this.name },
       storage: this.#storage(),
       waitUntil: (work: Promise<unknown>) => {
@@ -138,7 +149,6 @@ export class SimulatedDurableObject<Instance extends SimulatedObject> {
       },
       blockConcurrencyWhile: <Value>(work: () => Promise<Value>) => work(),
     });
-    return this.#instance;
   }
 
   #endTurn(): void {

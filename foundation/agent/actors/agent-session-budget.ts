@@ -949,7 +949,10 @@ function settleRun(
   }
   const duplicate = readOperation(sql, input.operationId);
   if (duplicate !== undefined) {
-    return duplicateSettlementEvent(duplicate, input, eventKind);
+    return (
+      replayExhaustionError(duplicate, input) ??
+      duplicateSettlementEvent(duplicate, input, eventKind)
+    );
   }
   const account = readRunAccount(sql, input);
   if (!account.ok) {
@@ -1050,7 +1053,10 @@ function acceptRunUsage(
   }
   const duplicate = readOperation(sql, input.operationId);
   if (duplicate !== undefined) {
-    return duplicateUsageAcceptedEvent(duplicate, input);
+    return (
+      replayExhaustionError(duplicate, input) ??
+      duplicateUsageAcceptedEvent(duplicate, input)
+    );
   }
   const account = readRunAccount(sql, input);
   if (!account.ok) {
@@ -1096,11 +1102,7 @@ function acceptReservationUsage(
   settling = false,
   afterRunEnded = settling,
 ): Result<SessionBudgetAccount, SessionBudgetError> {
-  const runUsage: SessionBudgetUsage =
-    afterRunEnded &&
-    reportedUsage.activeWallMs > reservation.allowance.activeWallMs
-      ? { ...reportedUsage, activeWallMs: reservation.allowance.activeWallMs }
-      : reportedUsage;
+  const runUsage = chargedRunUsage(reportedUsage, reservation, afterRunEnded);
   if (account.kind !== "open") {
     return exhaustedError(account.exhaustion);
   }
@@ -1156,6 +1158,19 @@ function acceptReservationUsage(
   );
   updateAccount(sql, input, nextAccount);
   return { ok: true, value: nextAccount };
+}
+
+function chargedRunUsage(
+  usage: SessionBudgetUsage,
+  { allowance }: RunBudgetReservation,
+  hasRunEnded: boolean,
+): SessionBudgetUsage {
+  return hasRunEnded
+    ? {
+        ...usage,
+        activeWallMs: Math.min(usage.activeWallMs, allowance.activeWallMs),
+      }
+    : usage;
 }
 
 function markExhausted(
@@ -2334,7 +2349,10 @@ function duplicateUsageAcceptedEvent(
   if (!usage.ok) {
     return usage;
   }
-  return usagesEqual(usage.value, account.value.reservation.acceptedUsage)
+  return usagesEqual(
+    chargedRunUsage(usage.value, reservation, input.afterRunEnded === true),
+    account.value.reservation.acceptedUsage,
+  )
     ? account
     : { ok: false, error: { code: "budget_operation_conflict" } };
 }

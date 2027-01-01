@@ -211,7 +211,8 @@ rules after each step, and after the faults stop it checks that the work ends.
 | Shared harness  | `packages/std/src/simulation/` (`@kiji-kinetics/std/simulation`): seeded random data, the clock, the scheduler, the faults, a Durable Object (`SimulatedDurableObject`), a Worker that writes D1 (`SimulatedWorker`), the rules, the command line and the suite |
 | Orders          | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                                                                                                              |
 | Payouts         | `workers/platform/tests/simulation/payouts/`: supplier payouts, bank accounts, certifications and bank reports of two Organisations that use the same ids                                                                                                       |
-| Rules           | `INVARIANTS` in `invariants.ts` of the orders and in `ledger.ts` of the payouts                                                                                                                                                                                 |
+| Budgets         | `workers/platform/tests/simulation/budgets/`: the AI budgets of Code Mode at the Platform and at each Organisation, of each Session and of the evaluations                                                                                                      |
+| Rules           | `INVARIANTS` in `invariants.ts` of the orders, in `ledger.ts` of the payouts and in `judge.ts` of the budgets                                                                                                                                                   |
 | Regression list | `regressions.json` of each target. Each run plays it first                                                                                                                                                                                                      |
 | Static check    | `pnpm lint:simulated-core`                                                                                                                                                                                                                                      |
 
@@ -250,9 +251,9 @@ nothing happens.
 
 The Platform suite (`tests/<target>.simulation.test.ts`) runs each target in less than one
 minute. A target of the Platform calls the domain functions of an area or of the
-foundation, below the routes. Each call runs in its own Worker. Each D1 statement, or each
-batch, is one step, so two calls can meet between any two statements. People wake at the
-same half hours, and many requests go out two times at the same moment.
+foundation, below the routes. People wake at the same moments, and many requests go out
+two times at the same moment. A call that writes D1 runs in its own Worker. Each D1
+statement, or each batch, is one step, so two calls can meet between any two statements.
 
 - More faults are possible here: a statement that did not run, a statement that ran and
   gave no answer, and a stop of the Worker before or after a statement, or after a call to
@@ -266,6 +267,12 @@ same half hours, and many requests go out two times at the same moment.
   each edit that breaks a rule of the money. The rules are that the payable adds up, that
   the bank gets one request for one approved plan, that a contradiction stops the money,
   and that each payout ends with the answer of the bank.
+- **Budgets.** Four ledgers run as Durable Objects with their alarms. For each request the
+  model says before the act which refusals are valid and which rows change. After the act
+  it compares each row, the answer and the reason. Some seeds spend money for two weeks
+  around the end of a month, so that the limits of a minute, a day and a month are all
+  reached. The actors also repeat a request with one changed field, send a wrong field,
+  and read a row that was damaged. The paid plan is a stand-in that can refuse a request.
 
 ```bash
 pnpm platform:simulate payouts --seed 12

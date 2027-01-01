@@ -24,6 +24,10 @@ test and any fixture that exists only for the obsolete behavior.
   account identity, credential generations, disable, reconnect, and removal.
 - `d1-schema.test.ts` and `do-schema-migrations.test.ts` protect persistence
   boundaries and migration compatibility.
+- `*.simulation.test.ts` are the deterministic simulations of `simulation/`. Each
+  one replaces the unit tests of its subsystem. Read "Deterministic simulation"
+  in `docs/specs/engineering/04-testing.md` before you change one, and run
+  `pnpm platform:simulate <target> --seed <n>` to repeat a failed seed.
 - `split-topology.ts` builds the deployed D1 topology for a unit test: the
   global database behind `DB` and one regional database, each from its own
   schema. `slack-directory-split.test.ts`, `member-names-split.test.ts`,

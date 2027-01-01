@@ -73,7 +73,7 @@ export async function playSeed(
   }>,
 ): Promise<SeedRun> {
   const { simulation } = options;
-  const failure = await withRecordedConsole(
+  const failure = await withSimulatedGlobals(
     simulation,
     options.report,
     async () => {
@@ -98,12 +98,13 @@ export async function playSeed(
   };
 }
 
-async function withRecordedConsole<Value>(
+async function withSimulatedGlobals<Value>(
   simulation: Simulation,
   report: (error: string, sinceMs: number) => void,
   use: () => Promise<Value>,
 ): Promise<Value> {
   const { log, info, warn, error } = console;
+  const { now } = Date;
   const record = (...parts: unknown[]) => {
     const text = parts.map(String).join(" ");
     simulation.record(text);
@@ -117,10 +118,12 @@ async function withRecordedConsole<Value>(
     warn: fail,
     error: fail,
   });
+  Object.assign(Date, { now: simulation.nowMs });
   try {
     return await use();
   } finally {
     Object.assign(console, { log, info, warn, error });
+    Object.assign(Date, { now });
   }
 }
 

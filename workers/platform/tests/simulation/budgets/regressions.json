@@ -1,0 +1,17 @@
+[
+  {
+    "seed": "10",
+    "keep": ["bakery_4/session_1/runs_1"],
+    "found": "a repeated settlement that used up the budget gets its first answer"
+  },
+  {
+    "seed": "3",
+    "keep": ["bakery_1/session_3/runs_1"],
+    "found": "a repeated usage report that used up the budget gets its first answer"
+  },
+  {
+    "seed": "41",
+    "keep": ["bakery_5/session_2/runs_1"],
+    "found": "a repeated report after the end of a run that took too long is the same report"
+  }
+]
