@@ -33,22 +33,10 @@ import {
   submitSupplierPayout,
 } from "@kiji-kinetics/area-commerce/server/payouts/supplier-payout-service";
 import type { SupplierPayoutExecutionPlan } from "@kiji-kinetics/commerce-contracts";
-import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type {
-  SeededRandom,
-  SimulatedActor,
-  WorkerCall,
-} from "@kiji-kinetics/std/simulation";
 import { sha256HexSync } from "@kiji-kinetics/std";
 
-import {
-  DAY,
-  HOUR,
-  MINUTE,
-  databaseOf,
-  isInjectedFault,
-  type Row,
-} from "../support";
+import { ask, oneOrTwo, pause, send, untilRush, type Caller } from "../callers";
+import { DAY, HOUR, MINUTE, isInjectedFault, type Row } from "../support";
 import type { BankAccount } from "./bank";
 import {
   attemptOf,
@@ -77,11 +65,9 @@ import {
   type Shop,
 } from "./world";
 
-const ATTEMPTS = 4;
-const RUSH_MS = 30 * MINUTE;
 const NOTICE_ATTEMPTS = 12;
 
-type Worker = SimulatedActor &
+type Worker = Caller &
   Readonly<{
     label: string;
     world: PayoutsWorld;
@@ -92,70 +78,6 @@ type Worker = SimulatedActor &
 type Refusal<Code extends string> = Partial<
   Record<Code, (rows: ShopRows) => boolean>
 >;
-
-async function send<Answer>(
-  worker: Worker,
-  what: string,
-  work: (db: SingleDatabase, call: WorkerCall) => Promise<Answer>,
-): Promise<Answer | undefined> {
-  const { world, name } = worker;
-  const { simulation } = world;
-  try {
-    return await simulation.request(name, () =>
-      world.worker.run(`worker ${name}`, async (call) => {
-        try {
-          return await work(databaseOf(call), call);
-        } catch (error) {
-          if (!isInjectedFault(error)) simulation.fail(error);
-          throw error;
-        }
-      }),
-    );
-  } catch (error) {
-    simulation.record(`${name}: ${what} got ${String(error)}`);
-    return undefined;
-  }
-}
-
-async function ask<Answer>(
-  worker: Worker,
-  what: string,
-  work: (db: SingleDatabase, call: WorkerCall) => Promise<Answer>,
-): Promise<Answer | undefined> {
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-    const answer = await send(worker, what, work);
-    if (answer !== undefined) return answer;
-    await pause(worker, 20_000);
-  }
-  return undefined;
-}
-
-async function oneOrTwo(
-  { random }: Worker,
-  act: () => Promise<unknown>,
-): Promise<void> {
-  await Promise.all(random.chance(0.3) ? [act(), act()] : [act()]);
-}
-
-function pause({ world, name, random }: Worker, longestMs: number) {
-  const { simulation } = world;
-  const waitMs = random.between(100, longestMs);
-  return simulation.sleep(
-    longestMs > RUSH_MS
-      ? untilRush(simulation.nowMs(), waitMs, random)
-      : waitMs,
-    `${name} goes on`,
-  );
-}
-
-function untilRush(
-  nowMs: number,
-  waitMs: number,
-  random: SeededRandom,
-): number {
-  const rush = Math.ceil((nowMs + waitMs) / RUSH_MS) * RUSH_MS;
-  return rush - nowMs + random.between(0, 2_000);
-}
 
 async function judged<Code extends string, Value>(
   { world, shop, ledger, name }: Worker,

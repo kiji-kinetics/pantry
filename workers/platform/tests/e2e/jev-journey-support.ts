@@ -207,10 +207,6 @@ export async function shop(name: string): Promise<{
     `policy:${organisationId}:latest`,
     JSON.stringify(policy),
   );
-  await env.POLICY_KV.put(
-    `policy:${organisationId}:v1`,
-    JSON.stringify(policy),
-  );
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,

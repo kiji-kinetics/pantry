@@ -122,7 +122,7 @@ before changing policy code.
 ```bash
 pnpm --filter @kiji-kinetics/platform exec vitest run \
   tests/integration-discovery.test.ts \
-  tests/current-source-flow-label.test.ts
+  tests/access.simulation.test.ts
 
 pnpm --filter @kiji-kinetics/platform exec vitest run \
   --config vitest.e2e.config.ts \

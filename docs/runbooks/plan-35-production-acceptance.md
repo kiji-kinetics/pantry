@@ -59,7 +59,7 @@ pnpm --filter @kiji-kinetics/platform check:test-types
 pnpm --filter @kiji-kinetics/platform test -- \
   access-control-grant-mutation.test.ts \
   access-control-read-route.test.ts \
-  capability-policy.test.ts
+  access.simulation.test.ts
 pnpm portal:build
 ```
 

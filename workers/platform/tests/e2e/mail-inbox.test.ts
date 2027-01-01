@@ -6299,10 +6299,6 @@ async function workspace(
     `policy:${created.organisationId}:latest`,
     JSON.stringify(policy),
   );
-  await env.POLICY_KV.put(
-    `policy:${created.organisationId}:v1`,
-    JSON.stringify(policy),
-  );
   return created.organisationId;
 }
 

@@ -16,11 +16,15 @@ import type {
   Simulation,
 } from "@kiji-kinetics/std/simulation";
 
-import { singleDatabaseSchema } from "../../../scripts/single-database-schema.mjs";
 import { parseCommerceMerchantId } from "@kiji-kinetics/commerce-client";
 import { d1Database } from "../../sqlite-d1";
 import { requireOrganisationId } from "../../test-ids";
-import { simulatedWorker, type Row } from "../support";
+import {
+  PLATFORM_SCHEMA,
+  insertRow,
+  simulatedWorker,
+  type Row,
+} from "../support";
 import { SimulatedBank, type BankAccount } from "./bank";
 
 const MERCHANT = parseCommerceMerchantId("merchant_1", "merchantId");
@@ -59,7 +63,7 @@ export async function openPayoutsWorld(
   simulation: Simulation,
 ): Promise<PayoutsWorld> {
   const database = new DatabaseSync(":memory:");
-  database.exec(singleDatabaseSchema());
+  database.exec(PLATFORM_SCHEMA);
   const shops: Shop[] = [];
   for (const name of SHOPS) {
     const organisationId = `organisation_${name}`;
@@ -104,14 +108,7 @@ function seedOrganisation(
 ): void {
   const { environment, accounts, spareAccountId } = account;
   const insert = (table: string, values: Row) =>
-    database
-      .prepare(
-        `INSERT INTO ${table} (${Object.keys(values).join(", ")})
-         VALUES (${Object.keys(values)
-           .map(() => "?")
-           .join(", ")})`,
-      )
-      .run(...Object.values(values));
+    insertRow(database, table, values);
   insert("organisation", {
     organisation_id: organisationId,
     name: organisationId,

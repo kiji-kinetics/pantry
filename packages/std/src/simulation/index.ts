@@ -1,5 +1,9 @@
 export { SeededRandom } from "./random.ts";
-export { Simulation, type SimulatedActor } from "./simulation.ts";
+export {
+  LostMessageError,
+  Simulation,
+  type SimulatedActor,
+} from "./simulation.ts";
 export {
   ObjectStoppedError,
   SimulatedDurableObject,
@@ -9,6 +13,7 @@ export {
   chooseFaults,
   invariantsOf,
   playSeed,
+  withSimulatedGlobals,
   type FaultRates,
   type HoldInvariant,
   type SimulationTarget,

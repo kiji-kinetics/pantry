@@ -43,7 +43,7 @@ const LOST_ANSWER_MS = 100_000;
 const SHORT_LATENCY_MS = 200;
 const LONG_LATENCY_MS = 90_000;
 
-class LostMessageError extends Error {}
+export class LostMessageError extends Error {}
 
 export class Simulation {
   readonly seed: string;

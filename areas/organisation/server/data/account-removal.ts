@@ -44,7 +44,7 @@ import {
   hasSlackOrganisationConnection,
   revokeDisabledSlackOrganisationConnection,
 } from "@kiji-kinetics/authority/slack/installation-store";
-import { prepareConfigurationVersionBump } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
+import { prepareConfigurationVersionStep } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import type {
   AccountRemovalBlocker,
   OrganisationServices,
@@ -233,8 +233,10 @@ export async function removeIntegrationAccount(input: {
     );
   }
   statements.push(
-    prepareConfigurationVersionBump(session, input.organisationId, input.now, {
-      atConfigurationVersion: state.configurationVersion,
+    ...prepareConfigurationVersionStep(session, {
+      organisationId: input.organisationId,
+      configurationVersion: state.configurationVersion,
+      now: input.now,
     }),
     prepareControlMutationReceipt(session, {
       scope: input.mutation.scope,

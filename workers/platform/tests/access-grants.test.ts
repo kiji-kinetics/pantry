@@ -1,8 +1,4 @@
 import "../src/worker-ports";
-import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
-import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
-import { DatabaseSync } from "node:sqlite";
-
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type {
   CommerceCommandAuthorityContext,
@@ -20,32 +16,36 @@ import {
   compileCommerceReadAuthorities,
   commerceCommandGrantMatches,
 } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-authorities";
+import { compileSelectedGrantSet } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import {
-  compileEffectiveGrantSet,
   encodeProviderCapabilityKey,
   parseCapabilityKey,
+  parseStoredAuthorityPartition,
+  selectActiveGrants,
   type AccessGrant,
   type ImmutableCapabilityDefinition,
 } from "@kiji-kinetics/authority/authorization/access-grants/index";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { parseAccessGrantRow } from "@kiji-kinetics/authority/data/access-grants";
+import { prepareCapabilityPolicyWrite } from "@kiji-kinetics/authority/data/capability-policy";
 import {
-  createAccessGrant,
-  parseAccessGrantRow,
-  revokeAccessGrant,
-  readAccessGrant,
-  listAccessGrants,
-} from "@kiji-kinetics/authority/data/access-grants";
-import { d1Database } from "./sqlite-d1";
+  parseApprovalRole,
+  parsePersonRoleOperation,
+  parsePersonRoleRecords,
+} from "@kiji-kinetics/authority/data/person-authz";
+import { parseOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
+import { parseStoredRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
+import { parseStrictPersonId } from "@kiji-kinetics/kernel/ids";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { requireOrganisationId } from "./test-ids";
 
-const baselineSql = singleDatabaseSchema();
 const TEST_GRANT_PROVENANCE = {
   kind: "operator",
   userId: "user_47369a65-b51a-5eec-987f-ed5bd2d84e05",
   mutationReceiptId: "receipt_test",
 } as const;
 
-describe("Plan 25 access grants", () => {
+describe("stored access records", () => {
   it("round-trips canonical provider capability keys", () => {
     const definition = providerDefinition();
     const key = encodeProviderCapabilityKey(definition);
@@ -66,163 +66,6 @@ describe("Plan 25 access grants", () => {
         "provider:stripe.refund.create:nope:account_alpha:stripe:charge:ch_1",
       ).ok,
     ).toBe(false);
-  });
-
-  it("persists lifecycle revisions with organisation fencing", async () => {
-    const fixture = createFixture();
-    const grant = activeGrant("organisation_alpha", "grant_catalog");
-
-    expect(
-      (
-        await createAccessGrant({
-          db: fixture.db,
-          organisationId: requireOrganisationId("organisation_alpha"),
-          grantId: grant.grantId,
-          subject: grant.subject,
-          target: grant.target,
-          provenance: TEST_GRANT_PROVENANCE,
-          now: 100,
-        })
-      ).ok,
-    ).toBe(true);
-    const listed = await listAccessGrants({
-      db: fixture.db,
-      organisationId: requireOrganisationId("organisation_alpha"),
-    });
-    expect(listed.ok).toBe(true);
-    if (!listed.ok) throw new Error("list fixture failed");
-    expect(
-      listed.value.filter(
-        (listedGrant) => listedGrant.grantId === grant.grantId,
-      ),
-    ).toHaveLength(1);
-    const revoked = await revokeAccessGrant({
-      db: fixture.db,
-      organisationId: requireOrganisationId("organisation_alpha"),
-      grantId: grant.grantId,
-      expectedRevision: 1,
-      reason: "access removed",
-      now: 300,
-    });
-    expect(revoked.ok).toBe(true);
-    if (!revoked.ok) throw new Error("revocation fixture failed");
-    expect(revoked.value.lifecycle).toEqual({
-      kind: "revoked",
-      revision: 2,
-      revokedAt: 300,
-      reason: "access removed",
-    });
-    expect(
-      await readAccessGrant({
-        db: fixture.db,
-        organisationId: requireOrganisationId("organisation_other"),
-        grantId: grant.grantId,
-      }),
-    ).toEqual({ ok: false, error: { code: "access_grant_not_found" } });
-    expect(
-      await revokeAccessGrant({
-        db: fixture.db,
-        organisationId: requireOrganisationId("organisation_alpha"),
-        grantId: grant.grantId,
-        expectedRevision: 1,
-        reason: "stale",
-        now: 400,
-      }),
-    ).toEqual({
-      ok: false,
-      error: { code: "access_grant_revision_conflict", expected: 1, actual: 2 },
-    });
-    fixture.sqlite.close();
-  });
-
-  it("selects direct and shared grants while preserving the organisation ceiling", () => {
-    const authority = directAuthority();
-    const direct = compileEffectiveGrantSet({
-      organisationId: requireOrganisationId("organisation_alpha"),
-      authority,
-      grants: [
-        activeGrant("organisation_alpha", "role_catalog"),
-        activePersonGrant("organisation_alpha", "person_catalog"),
-        activeConversationGrant("organisation_alpha", "conversation_balance"),
-      ],
-      organisationAllowedTools: [
-        "commerce.entity_plane.context",
-        "stripe.refund.create",
-      ],
-    });
-    expect(direct.ok).toBe(true);
-    if (!direct.ok) throw new Error("direct fixture failed");
-    expect(direct.value.capabilities.map(capabilityId)).toEqual([
-      "commerce.entity_plane.context",
-    ]);
-
-    const shared = compileEffectiveGrantSet({
-      organisationId: requireOrganisationId("organisation_alpha"),
-      authority: sharedAuthority(),
-      grants: [
-        activePersonGrant("organisation_alpha", "person_catalog"),
-        activeConversationGrant("organisation_alpha", "conversation_balance"),
-      ],
-      organisationAllowedTools: [
-        "commerce.entity_plane.context",
-        "stripe.refund.create",
-      ],
-    });
-    expect(shared.ok).toBe(true);
-    if (!shared.ok) throw new Error("shared fixture failed");
-    expect(shared.value.capabilities.map(capabilityId)).toEqual([
-      "stripe.refund.create",
-    ]);
-  });
-
-  it("denies a revoked provider grant before credential resolution", () => {
-    const authority = directAuthority();
-    const provider = providerDefinition();
-    const revoked: AccessGrant = {
-      ...activeProviderGrant("organisation_alpha", "provider_grant"),
-      lifecycle: {
-        kind: "revoked",
-        revision: 2,
-        revokedAt: 20,
-        reason: "removed",
-      },
-    };
-    const compiled = compileEffectiveGrantSet({
-      organisationId: requireOrganisationId("organisation_alpha"),
-      authority,
-      grants: [revoked],
-      organisationAllowedTools: [provider.capabilityId],
-    });
-    expect(compiled.ok).toBe(true);
-    if (!compiled.ok) throw new Error("provider fixture failed");
-    expect(compiled.value.capabilities).toHaveLength(0);
-  });
-
-  it("requires the exact workflow revision for workflow grants", () => {
-    const authority: RequestAuthority = {
-      kind: "workflow",
-      organisationId: requireOrganisationId("organisation_alpha"),
-      workflowId: "cue_low_stock",
-      workflowRevision: 7,
-    };
-    const grant: AccessGrant = {
-      ...activeGrant("organisation_alpha", "workflow_catalog"),
-      subject: {
-        kind: "workflow",
-        workflowKind: "cue_subscription",
-        workflowId: "cue_low_stock",
-        workflowRevision: 6,
-      },
-    };
-    const denied = compileEffectiveGrantSet({
-      organisationId: requireOrganisationId("organisation_alpha"),
-      authority,
-      grants: [grant],
-      organisationAllowedTools: ["commerce.entity_plane.context"],
-    });
-    expect(denied.ok).toBe(true);
-    if (!denied.ok) throw new Error("workflow fixture failed");
-    expect(denied.value.capabilities).toHaveLength(0);
   });
 
   it("round-trips mailbox and WhatsApp support subjects from D1", () => {
@@ -286,6 +129,139 @@ describe("Plan 25 access grants", () => {
     expect(missingRevision).toEqual({
       ok: false,
       error: { code: "invalid_grant_subject", field: "subject.kind" },
+    });
+  });
+
+  it("parses a stored WhatsApp partition and refuses one without a digest", () => {
+    const partition = {
+      digest: "a".repeat(64),
+      key: {
+        kind: "whatsapp_support",
+        organisationId: "organisation_1",
+        integrationAccountId: "integration_whatsapp_1",
+        supportBindingId: "binding_whatsapp_1",
+        bindingRevision: 2,
+        ingressPolicyVersion: 4,
+      },
+      selectedGrantSetDigest: "b".repeat(64),
+      capabilityKeys: ["platform:commerce_entity_context:1"],
+      policyVersion: "policy_1",
+    };
+    expect(parseStoredAuthorityPartition(partition)).toEqual({
+      ok: true,
+      value: partition,
+    });
+    expect(
+      parseStoredAuthorityPartition({ ...partition, digest: undefined }),
+    ).toEqual({
+      ok: false,
+      error: { code: "invalid_authority_partition", field: "digest" },
+    });
+    expect(
+      parseStoredAuthorityPartition({
+        ...partition,
+        capabilityKeys: undefined,
+      }),
+    ).toEqual({
+      ok: false,
+      error: { code: "invalid_authority_partition", field: "capabilityKeys" },
+    });
+    expect(
+      parseStoredAuthorityPartition({ ...partition, policyVersion: 1 }),
+    ).toEqual({
+      ok: false,
+      error: { code: "invalid_authority_partition", field: "policyVersion" },
+    });
+  });
+
+  it("refuses a stored authority without its role", () => {
+    expect(
+      parseStoredRequestAuthority({ ...directAuthority(), role: undefined }),
+    ).toEqual({
+      ok: false,
+      error: { code: "missing_field", field: "requestAuthority.role" },
+    });
+  });
+
+  it("selects no revoked grant", () => {
+    const grant = activeGrant("organisation_alpha", "removed_grant");
+    const select = (grants: readonly AccessGrant[]) =>
+      selectActiveGrants({
+        organisationId: requireOrganisationId("organisation_alpha"),
+        authority: directAuthority(),
+        grants,
+      });
+    expect(select([grant])).toEqual({ ok: true, value: [grant] });
+    expect(
+      select([
+        {
+          ...grant,
+          lifecycle: {
+            kind: "revoked",
+            revision: 2,
+            revokedAt: 20,
+            reason: "removed",
+          },
+        },
+      ]),
+    ).toEqual({ ok: true, value: [] });
+  });
+
+  it("refuses an approval role without its person and an unknown role", () => {
+    expect(
+      parsePersonRoleRecords(
+        requireOrganisationId("organisation_alpha"),
+        [],
+        [{ personId: "person_other", role: "approve" }],
+      ),
+    ).toEqual({ ok: false, error: { code: "invalid_person_record" } });
+    expect(parseStrictPersonId("alice")).toBeNull();
+    expect(parseApprovalRole("command")).toBeNull();
+    expect(["grant", "revoke", "delete"].map(parsePersonRoleOperation)).toEqual(
+      ["grant", "revoke", null],
+    );
+  });
+
+  it("refuses to store a mode that the capability does not have", () => {
+    expect(() =>
+      prepareCapabilityPolicyWrite({} as never, {} as never, {
+        kind: "materialize",
+        capabilityId: CAPABILITY_KEYS.contextCaseRead,
+        mode: "approval_required",
+        provenance: {
+          kind: "baseline",
+          profile: "read_and_propose",
+          profileVersion: 1,
+          materializationReceiptId: "receipt_invalid_mode",
+        },
+        now: 100,
+      }),
+    ).toThrow("Invalid capability policy write: mode");
+  });
+
+  it("refuses a policy snapshot without its conversation risk", () => {
+    expect(
+      parseOrganisationPolicySnapshot({
+        version: 13,
+        egress: {
+          allowedHosts: [],
+          injections: [],
+          modelRoute: { baseUrl: "https://model-gateway.internal" },
+        },
+        authz: {
+          allowedTools: [],
+          deniedTools: [],
+          approvalRequired: [],
+          maxBudget: null,
+        },
+        createdAt: 13_000,
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "policy_snapshot_invalid",
+        detail: "conversationRisk object required",
+      },
     });
   });
 
@@ -427,10 +403,10 @@ describe("Plan 25 access grants", () => {
       context,
     });
     expect(noImplicitAuthority).toEqual({ ok: true, value: [] });
-    const generic = compileEffectiveGrantSet({
+    const generic = compileSelectedGrantSet({
       organisationId: requireOrganisationId("organisation_alpha"),
       authority: directAuthority(),
-      grants: [grant],
+      selectedGrants: [grant],
       organisationAllowedTools: ["commerce.entity.read"],
     });
     expect(generic).toEqual(
@@ -571,17 +547,6 @@ describe("Plan 25 access grants", () => {
   });
 });
 
-function createFixture(): { sqlite: DatabaseSync; db: SingleDatabase } {
-  const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(baselineSql);
-  sqlite
-    .prepare(
-      "INSERT INTO organisation (organisation_id, name, created_at) VALUES (?, ?, ?)",
-    )
-    .run("organisation_alpha", "Alpha", 1);
-  return { sqlite, db: d1Database(sqlite) };
-}
-
 function activeGrant(organisation: string, grantId: string): AccessGrant {
   return {
     grantId,
@@ -591,54 +556,6 @@ function activeGrant(organisation: string, grantId: string): AccessGrant {
       kind: "platform_capability",
       capabilityId: "commerce.entity_plane.context",
       capabilityVersion: 1,
-    },
-    provenance: TEST_GRANT_PROVENANCE,
-    lifecycle: { kind: "active", revision: 1, activatedAt: 100 },
-  };
-}
-
-function activePersonGrant(organisation: string, grantId: string): AccessGrant {
-  return {
-    ...activeGrant(organisation, grantId),
-    subject: { kind: "person", personId: "person_alice" },
-  };
-}
-
-function activeConversationGrant(
-  organisation: string,
-  grantId: string,
-): AccessGrant {
-  return {
-    ...activeGrant(organisation, grantId),
-    target: {
-      kind: "provider_resource",
-      capabilityId: "stripe.refund.create",
-      capabilityVersion: 1,
-      integrationAccountId: "account_alpha",
-      resourceScope: "stripe:charge:ch_1",
-    },
-    subject: {
-      kind: "conversation",
-      integrationAccountId: "account_alpha",
-      conversationId: "conversation_alpha",
-    },
-  };
-}
-
-function activeProviderGrant(
-  organisation: string,
-  grantId: string,
-): AccessGrant {
-  return {
-    grantId,
-    organisationId: requireOrganisationId(organisation),
-    subject: { kind: "organisation_role", role: "operator" },
-    target: {
-      kind: "provider_resource",
-      capabilityId: "stripe.refund.create",
-      capabilityVersion: 1,
-      integrationAccountId: "account_alpha",
-      resourceScope: "stripe:charge:ch_1",
     },
     provenance: TEST_GRANT_PROVENANCE,
     lifecycle: { kind: "active", revision: 1, activatedAt: 100 },
@@ -668,25 +585,6 @@ function directAuthority(): RequestAuthority {
     integrationAccountId: "account_alpha",
     conversationId: "conversation_alpha",
   };
-}
-
-function sharedAuthority(): RequestAuthority {
-  return {
-    kind: "shared_conversation",
-    organisationId: requireOrganisationId("organisation_alpha"),
-    requesterPersonId: "person_bob",
-    membershipRevision: 4,
-    role: "operator",
-    connectorId: "slack",
-    integrationAccountId: "account_alpha",
-    conversationId: "conversation_alpha",
-  };
-}
-
-function capabilityId(value: {
-  readonly definition: ImmutableCapabilityDefinition;
-}): string {
-  return value.definition.capabilityId;
 }
 
 function commerceReadGrant(

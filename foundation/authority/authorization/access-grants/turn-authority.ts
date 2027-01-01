@@ -575,7 +575,7 @@ export function authorizeCapabilityUseWithAuthority(
   };
 }
 
-export async function digestSelectedGrantSet(
+async function digestSelectedGrantSet(
   grants: readonly AccessGrant[],
 ): Promise<Sha256Digest> {
   return digestCanonical(grants.map(canonicalActiveGrant));

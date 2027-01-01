@@ -10,7 +10,6 @@ import type {
   RequestAuthority,
 } from "@kiji-kinetics/contracts";
 
-import type { GrantSubject } from "../authorization/access-grants/types";
 import {
   inboxSubjectReads,
   workflowSubjectReads,
@@ -20,12 +19,10 @@ import {
   parseIntegrationAccountId,
   parsePersonId,
   parseOrganisationId,
-  parseWorkspaceId,
   type ConnectorId as LocalConnectorId,
   type IntegrationAccountId,
   type PersonId,
   type OrganisationId,
-  type WorkspaceId,
 } from "@kiji-kinetics/kernel/ids";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -37,17 +34,12 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-export type { GrantSubject } from "../authorization/access-grants/types";
-
 type RawRecord = Record<string, unknown>;
 
 type RequestAuthorityBoundaryError =
   | { readonly code: "invalid_input"; readonly field: string }
   | { readonly code: "missing_field"; readonly field: string }
-  | { readonly code: "invalid_field"; readonly field: string }
-  | { readonly code: "unknown_slack_conversation_kind"; readonly value: string }
-  | { readonly code: "cross_organisation_scope"; readonly field: string }
-  | { readonly code: "cross_workspace_scope"; readonly field: string };
+  | { readonly code: "invalid_field"; readonly field: string };
 
 type RequestAuthorityProjection = {
   readonly requestAuthority: RequestAuthority;
@@ -57,7 +49,7 @@ export type LiveRequestAuthorityValidationError =
   | { readonly code: "request_authority_inactive"; readonly detail: string }
   | { readonly code: "request_authority_unavailable"; readonly detail: string };
 
-type DirectSlackAuthorityInput = {
+type SlackAuthorityInput = {
   readonly organisationId: OrganisationId;
   readonly requesterPersonId: PrincipalId;
   readonly membershipRevision: number;
@@ -66,8 +58,6 @@ type DirectSlackAuthorityInput = {
   readonly integrationAccountId: IntegrationAccountId;
   readonly conversationId: string;
 };
-
-type SharedSlackAuthorityInput = DirectSlackAuthorityInput;
 
 type WorkflowAuthorityInput = {
   readonly organisationId: OrganisationId;
@@ -98,97 +88,6 @@ type WhatsAppSupportAuthorityInput = {
   readonly bindingRevision: number;
   readonly ingressPolicyVersion: number;
 };
-
-type ParsedSlackAuthority = {
-  readonly organisationId: OrganisationId;
-  readonly requesterPersonId: PersonId;
-  readonly membershipRevision: number;
-  readonly role: string;
-  readonly connectorId: LocalConnectorId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly conversationId: string;
-  readonly conversationKind: SlackConversationKind;
-  readonly workspaceId: WorkspaceId;
-};
-
-type SlackConversationKind = "im" | "channel" | "group" | "mpim";
-
-const SHARED_SLACK_CONVERSATION_KINDS = ["channel", "group", "mpim"] as const;
-
-export function parseDirectSlackAuthority(
-  raw: unknown,
-): Result<RequestAuthorityProjection, RequestAuthorityBoundaryError> {
-  const parsed = parseScopedSlackAuthority(raw);
-
-  if (!parsed.ok) {
-    return parsed;
-  }
-
-  if (parsed.value.conversationKind !== "im") {
-    return {
-      ok: false,
-      error: {
-        code: "unknown_slack_conversation_kind",
-        value: parsed.value.conversationKind,
-      },
-    };
-  }
-
-  return {
-    ok: true,
-    value: buildDirectSlackAuthority(parsed.value),
-  };
-}
-
-export function parseSharedSlackAuthority(
-  raw: unknown,
-): Result<RequestAuthorityProjection, RequestAuthorityBoundaryError> {
-  const parsed = parseScopedSlackAuthority(raw);
-
-  if (!parsed.ok) {
-    return parsed;
-  }
-
-  if (!isSharedSlackConversationKind(parsed.value.conversationKind)) {
-    return {
-      ok: false,
-      error: {
-        code: "unknown_slack_conversation_kind",
-        value: parsed.value.conversationKind,
-      },
-    };
-  }
-
-  return {
-    ok: true,
-    value: buildSharedSlackAuthority(parsed.value),
-  };
-}
-
-export function parseCueSubscriptionAuthority(
-  raw: unknown,
-): Result<RequestAuthorityProjection, RequestAuthorityBoundaryError> {
-  const parsed = parseWorkflowAuthority(raw);
-
-  return parsed.ok
-    ? { ok: true, value: buildWorkflowAuthority(parsed.value) }
-    : parsed;
-}
-
-export function parseControlAuthority(
-  raw: unknown,
-): Result<RequestAuthorityProjection, RequestAuthorityBoundaryError> {
-  const parsed = parseRawControlAuthority(raw);
-
-  if (!parsed.ok) {
-    return parsed;
-  }
-
-  return {
-    ok: true,
-    value: buildControlAuthority(parsed.value),
-  };
-}
 
 export function parseStoredRequestAuthority(
   raw: unknown,
@@ -260,7 +159,7 @@ function parseStoredConversationAuthority(
   if (!connectorId.ok) return connectorId;
   if (!integrationAccountId.ok) return integrationAccountId;
   if (!conversationId.ok) return conversationId;
-  const input: DirectSlackAuthorityInput = {
+  const input: SlackAuthorityInput = {
     organisationId: organisationId.value,
     requesterPersonId: requesterPersonId.value,
     membershipRevision: membershipRevision.value,
@@ -464,7 +363,7 @@ function parseStoredControlAuthority(
 }
 
 export function buildDirectSlackAuthority(
-  input: DirectSlackAuthorityInput | ParsedSlackAuthority,
+  input: SlackAuthorityInput,
 ): RequestAuthorityProjection {
   const requestAuthority: RequestAuthority = {
     kind: "direct_conversation",
@@ -481,7 +380,7 @@ export function buildDirectSlackAuthority(
 }
 
 export function buildSharedSlackAuthority(
-  input: SharedSlackAuthorityInput | ParsedSlackAuthority,
+  input: SlackAuthorityInput,
 ): RequestAuthorityProjection {
   const requestAuthority: RequestAuthority = {
     kind: "shared_conversation",
@@ -549,58 +448,6 @@ export function buildWhatsAppSupportAuthority(
     ingressPolicyVersion: input.ingressPolicyVersion,
   };
   return { requestAuthority };
-}
-
-export function grantSubjectsForAuthority(
-  authority: RequestAuthority,
-): readonly GrantSubject[] {
-  switch (authority.kind) {
-    case "direct_conversation":
-      return [
-        { kind: "organisation_role", role: authority.role },
-        { kind: "person", personId: authority.requesterPersonId },
-      ];
-    case "shared_conversation":
-      return [
-        { kind: "organisation_role", role: authority.role },
-        {
-          kind: "conversation",
-          integrationAccountId: authority.integrationAccountId,
-          conversationId: authority.conversationId,
-        },
-      ];
-    case "workflow":
-      return [
-        {
-          kind: "workflow",
-          workflowKind: "cue_subscription",
-          workflowId: authority.workflowId,
-          workflowRevision: authority.workflowRevision,
-        },
-      ];
-    case "agent_mailbox":
-      return [
-        {
-          kind: "agent_mailbox",
-          integrationAccountId: authority.integrationAccountId,
-          mailboxBindingId: authority.mailboxBindingId,
-          bindingRevision: authority.bindingRevision,
-        },
-      ];
-    case "whatsapp_support":
-      return [
-        {
-          kind: "whatsapp_support",
-          integrationAccountId: authority.integrationAccountId,
-          supportBindingId: authority.supportBindingId,
-          bindingRevision: authority.bindingRevision,
-        },
-      ];
-    case "control":
-      return [{ kind: "organisation_role", role: authority.role }];
-    default:
-      return assertNever(authority, "unhandled request authority branch");
-  }
 }
 
 export async function validateLiveRequestAuthority(
@@ -873,264 +720,6 @@ async function liveWorkflowAuthorityIsActive(
   );
 }
 
-function parseScopedSlackAuthority(
-  raw: unknown,
-): Result<ParsedSlackAuthority, RequestAuthorityBoundaryError> {
-  const record = readRecord(raw, "authority");
-
-  if (!record.ok) {
-    return record;
-  }
-
-  const input = record.value;
-  const organisationId = readOrganisationId(
-    input.organisationId,
-    "organisationId",
-  );
-  const requester = readRecordField(input.requester, "requester");
-  const connector = readRecordField(input.connector, "connector");
-  const workspace = readRecordField(input.workspace, "workspace");
-  const integrationAccount = readRecordField(
-    input.integrationAccount,
-    "integrationAccount",
-  );
-  const conversation = readRecordField(input.conversation, "conversation");
-  const revision = readPositiveRevision(
-    input.membershipRevision,
-    "membershipRevision",
-  );
-  const role = readNonEmptyString(input.role, "role");
-
-  if (!organisationId.ok) return organisationId;
-  if (!requester.ok) return requester;
-  if (!connector.ok) return connector;
-  if (!workspace.ok) return workspace;
-  if (!integrationAccount.ok) return integrationAccount;
-  if (!conversation.ok) return conversation;
-  if (!revision.ok) return revision;
-  if (!role.ok) return role;
-
-  const requesterOrganisation = readOrganisationId(
-    requester.value.organisationId,
-    "requester.organisationId",
-  );
-  const requesterPersonId = readPersonId(
-    requester.value.personId,
-    "requester.personId",
-  );
-  const connectorOrganisation = readOrganisationId(
-    connector.value.organisationId,
-    "connector.organisationId",
-  );
-  const connectorId = readConnectorId(connector.value.id, "connector.id");
-  const workspaceOrganisation = readOrganisationId(
-    workspace.value.organisationId,
-    "workspace.organisationId",
-  );
-  const workspaceId = readWorkspaceId(workspace.value.id, "workspace.id");
-  const accountOrganisation = readOrganisationId(
-    integrationAccount.value.organisationId,
-    "integrationAccount.organisationId",
-  );
-  const integrationAccountId = readIntegrationAccountId(
-    integrationAccount.value.id,
-    "integrationAccount.id",
-  );
-  const accountWorkspaceId = readWorkspaceId(
-    integrationAccount.value.workspaceId,
-    "integrationAccount.workspaceId",
-  );
-  const conversationOrganisation = readOrganisationId(
-    conversation.value.organisationId,
-    "conversation.organisationId",
-  );
-  const conversationId = readNonEmptyString(
-    conversation.value.id,
-    "conversation.id",
-  );
-  const conversationWorkspaceId = readWorkspaceId(
-    conversation.value.workspaceId,
-    "conversation.workspaceId",
-  );
-  const conversationKind = readSlackConversationKind(conversation.value.kind);
-
-  if (!requesterOrganisation.ok) return requesterOrganisation;
-  if (!requesterPersonId.ok) return requesterPersonId;
-  if (!connectorOrganisation.ok) return connectorOrganisation;
-  if (!connectorId.ok) return connectorId;
-  if (!workspaceOrganisation.ok) return workspaceOrganisation;
-  if (!workspaceId.ok) return workspaceId;
-  if (!accountOrganisation.ok) return accountOrganisation;
-  if (!integrationAccountId.ok) return integrationAccountId;
-  if (!accountWorkspaceId.ok) return accountWorkspaceId;
-  if (!conversationOrganisation.ok) return conversationOrganisation;
-  if (!conversationId.ok) return conversationId;
-  if (!conversationWorkspaceId.ok) return conversationWorkspaceId;
-  if (!conversationKind.ok) return conversationKind;
-
-  const organisationScope = requireSameOrganisation(
-    [
-      ["requester.organisationId", requesterOrganisation.value],
-      ["connector.organisationId", connectorOrganisation.value],
-      ["workspace.organisationId", workspaceOrganisation.value],
-      ["integrationAccount.organisationId", accountOrganisation.value],
-      ["conversation.organisationId", conversationOrganisation.value],
-    ],
-    organisationId.value,
-  );
-
-  if (!organisationScope.ok) return organisationScope;
-
-  const workspaceScope = requireSameWorkspace(
-    [
-      ["integrationAccount.workspaceId", accountWorkspaceId.value],
-      ["conversation.workspaceId", conversationWorkspaceId.value],
-    ],
-    workspaceId.value,
-  );
-
-  if (!workspaceScope.ok) return workspaceScope;
-
-  return {
-    ok: true,
-    value: {
-      organisationId: organisationId.value,
-      requesterPersonId: requesterPersonId.value,
-      membershipRevision: revision.value,
-      role: role.value,
-      connectorId: connectorId.value,
-      integrationAccountId: integrationAccountId.value,
-      conversationId: conversationId.value,
-      conversationKind: conversationKind.value,
-      workspaceId: workspaceId.value,
-    },
-  };
-}
-
-function parseWorkflowAuthority(
-  raw: unknown,
-): Result<WorkflowAuthorityInput, RequestAuthorityBoundaryError> {
-  const record = readRecord(raw, "authority");
-
-  if (!record.ok) return record;
-
-  const organisationId = readOrganisationId(
-    record.value.organisationId,
-    "organisationId",
-  );
-  const workflow = readRecordField(record.value.workflow, "workflow");
-
-  if (!organisationId.ok) return organisationId;
-  if (!workflow.ok) return workflow;
-  if (!hasExactKeys(workflow.value, ["organisationId", "id", "revision"])) {
-    return { ok: false, error: { code: "invalid_field", field: "workflow" } };
-  }
-
-  const workflowOrganisation = readOrganisationId(
-    workflow.value.organisationId,
-    "workflow.organisationId",
-  );
-  const workflowId = readNonEmptyString(workflow.value.id, "workflow.id");
-  const workflowRevision = readPositiveRevision(
-    workflow.value.revision,
-    "workflow.revision",
-  );
-  if (!workflowOrganisation.ok) return workflowOrganisation;
-  if (!workflowId.ok) return workflowId;
-  if (!workflowRevision.ok) return workflowRevision;
-
-  if (workflowOrganisation.value !== organisationId.value) {
-    return {
-      ok: false,
-      error: {
-        code: "cross_organisation_scope",
-        field: "workflow.organisationId",
-      },
-    };
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: organisationId.value,
-      workflowId: workflowId.value,
-      workflowRevision: workflowRevision.value,
-    },
-  };
-}
-
-function parseRawControlAuthority(
-  raw: unknown,
-): Result<ControlAuthorityInput, RequestAuthorityBoundaryError> {
-  const record = readRecord(raw, "authority");
-
-  if (!record.ok) return record;
-
-  const organisationId = readOrganisationId(
-    record.value.organisationId,
-    "organisationId",
-  );
-  const requester = readRecordField(record.value.requester, "requester");
-  const user = readRecordField(record.value.user, "user");
-  const membershipRevision = readPositiveRevision(
-    record.value.membershipRevision,
-    "membershipRevision",
-  );
-  const role = readNonEmptyString(record.value.role, "role");
-
-  if (!organisationId.ok) return organisationId;
-  if (!requester.ok) return requester;
-  if (!user.ok) return user;
-  if (!membershipRevision.ok) return membershipRevision;
-  if (!role.ok) return role;
-
-  const requesterOrganisation = readOrganisationId(
-    requester.value.organisationId,
-    "requester.organisationId",
-  );
-  const requesterPersonId = readPersonId(
-    requester.value.personId,
-    "requester.personId",
-  );
-  const controlOrganisation = readOrganisationId(
-    user.value.organisationId,
-    "user.organisationId",
-  );
-  const userId = readScopedIdentifier(user.value.id, "user.id");
-
-  if (!requesterOrganisation.ok) return requesterOrganisation;
-  if (!requesterPersonId.ok) return requesterPersonId;
-  if (!controlOrganisation.ok) return controlOrganisation;
-  if (!userId.ok) return userId;
-
-  if (requesterOrganisation.value !== organisationId.value) {
-    return {
-      ok: false,
-      error: {
-        code: "cross_organisation_scope",
-        field: "requester.organisationId",
-      },
-    };
-  }
-  if (controlOrganisation.value !== organisationId.value) {
-    return {
-      ok: false,
-      error: { code: "cross_organisation_scope", field: "user.organisationId" },
-    };
-  }
-
-  return {
-    ok: true,
-    value: {
-      organisationId: organisationId.value,
-      requesterPersonId: requesterPersonId.value,
-      userId: userId.value,
-      membershipRevision: membershipRevision.value,
-      role: role.value,
-    },
-  };
-}
-
 function readRecord(
   raw: unknown,
   field: string,
@@ -1140,17 +729,6 @@ function readRecord(
   }
 
   return { ok: true, value: raw };
-}
-
-function readRecordField(
-  raw: unknown,
-  field: string,
-): Result<RawRecord, RequestAuthorityBoundaryError> {
-  if (raw === undefined) {
-    return { ok: false, error: { code: "missing_field", field } };
-  }
-
-  return readRecord(raw, field);
 }
 
 function readNonEmptyString(
@@ -1220,20 +798,6 @@ function readConnectorId(
     : { ok: false, error: { code: "invalid_field", field } };
 }
 
-function readWorkspaceId(
-  raw: unknown,
-  field: string,
-): Result<WorkspaceId, RequestAuthorityBoundaryError> {
-  const value = readNonEmptyString(raw, field);
-
-  if (!value.ok) return value;
-
-  const parsed = parseWorkspaceId(value.value);
-  return parsed.ok
-    ? parsed
-    : { ok: false, error: { code: "invalid_field", field } };
-}
-
 function readIntegrationAccountId(
   raw: unknown,
   field: string,
@@ -1260,62 +824,4 @@ function readScopedIdentifier(
   return parsed.ok
     ? parsed
     : { ok: false, error: { code: "invalid_field", field } };
-}
-
-function readSlackConversationKind(
-  raw: unknown,
-): Result<SlackConversationKind, RequestAuthorityBoundaryError> {
-  const value = readNonEmptyString(raw, "conversation.kind");
-
-  if (!value.ok) return value;
-
-  if (value.value === "im" || isSharedSlackConversationKind(value.value)) {
-    return { ok: true, value: value.value };
-  }
-
-  return {
-    ok: false,
-    error: {
-      code: "unknown_slack_conversation_kind",
-      value: value.value,
-    },
-  };
-}
-
-function isSharedSlackConversationKind(
-  value: string,
-): value is Exclude<SlackConversationKind, "im"> {
-  for (const kind of SHARED_SLACK_CONVERSATION_KINDS) {
-    if (kind === value) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function requireSameOrganisation(
-  values: readonly (readonly [string, OrganisationId])[],
-  expected: OrganisationId,
-): Result<true, RequestAuthorityBoundaryError> {
-  for (const [field, value] of values) {
-    if (value !== expected) {
-      return { ok: false, error: { code: "cross_organisation_scope", field } };
-    }
-  }
-
-  return { ok: true, value: true };
-}
-
-function requireSameWorkspace(
-  values: readonly (readonly [string, WorkspaceId])[],
-  expected: WorkspaceId,
-): Result<true, RequestAuthorityBoundaryError> {
-  for (const [field, value] of values) {
-    if (value !== expected) {
-      return { ok: false, error: { code: "cross_workspace_scope", field } };
-    }
-  }
-
-  return { ok: true, value: true };
 }

@@ -78,7 +78,8 @@ A tablet on the kitchen wall has a control session that is no person
   Organisation, so a turn with the old version stops at its next authority check
   ("An answer in progress" below). The
   code and two D1 triggers keep one active owner (`organisation_final_owner_required`).
-  A change with an old version answers `configuration_version_conflict`. A change to an
+  A change with an old version, or one that another change overtakes, writes nothing and
+  answers `configuration_version_conflict`. A change to an
   `activating`, `archived`, `purging` or `purged` Organisation answers
   `organisation_lifecycle_conflict`.
 - **Invitations.** An admin or an owner invites an email with the role `admin`,
@@ -164,6 +165,8 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   `allowedTools`. An `approval_required` capability goes to `allowedTools` and to
   `approvalRequired`. A `disabled` capability goes to `deniedTools`. D1
   `policy_snapshot` is the authority, and KV holds the copy that turns read.
+  A compile takes its version before it reads the rows, and a version is stored one time.
+  So a slow compile with older rows never stands above a newer one.
   `OrganisationActor.activatePolicy` refuses an older version (`policy_version_stale`)
   and a different body at the same version (`policy_version_conflict`). The run of
   each 15 minutes (`reconcileOrganisationPolicyPublication`) compares the snapshot with

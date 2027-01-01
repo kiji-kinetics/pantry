@@ -1,0 +1,39 @@
+[
+  {
+    "seed": "4",
+    "keep": [
+      "west_admin_2",
+      "west_members_1",
+      "key value store west:duplicate:8"
+    ],
+    "found": "a role change and a removal that another change overtakes answer a conflict and write nothing"
+  },
+  {
+    "seed": "46",
+    "keep": [
+      "west_members_1",
+      "west_members_2",
+      "west_members_1:duplicate:2",
+      "worker west_members_1:3:crash_after_commit:2",
+      "west_members_2:delay:2",
+      "west_members_1:duplicate:5",
+      "west_members_1:duplicate:6"
+    ],
+    "found": "a role change that is done answers so when the next change follows at once"
+  },
+  {
+    "seed": "207",
+    "keep": [
+      "west_admin_1",
+      "west_defaults_1",
+      "west_admin_1:delay:1",
+      "west_admin_1:duplicate:1",
+      "worker west_admin_1:2:delay:3",
+      "worker west_admin_1:1:delay:14",
+      "worker west_admin_1:3:delay:8",
+      "west_defaults_1:delay:1",
+      "worker west_admin_1:7:delay:10"
+    ],
+    "found": "a slow publication with older rules never gets a higher version than a newer one"
+  }
+]

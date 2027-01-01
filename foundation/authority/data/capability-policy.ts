@@ -404,7 +404,7 @@ export function readAndProposeMode(
     : "disabled";
 }
 
-export function prepareReadAndProposeCapabilityPolicies(
+function prepareReadAndProposeCapabilityPolicies(
   input: Readonly<{
     readonly source: Pick<OrganisationDatabase, "prepare">;
     readonly admission: CapabilityPolicyAdmission;

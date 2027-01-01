@@ -599,6 +599,7 @@ async function compileOrganisationPolicy(
   organisationId: OrganisationId,
   now: number,
 ): Promise<Result<OrganisationPolicySnapshot, OrganisationPolicyError>> {
+  const version = await nextPolicyVersion(bindings.db, organisationId);
   const budget = await readWorkspaceAiBudget(bindings.db, organisationId);
   if (!budget.ok)
     return {
@@ -672,7 +673,6 @@ async function compileOrganisationPolicy(
       },
     };
   }
-  const version = await nextPolicyVersion(bindings.db, organisationId);
 
   return {
     ok: true,
@@ -1449,12 +1449,10 @@ async function distributePolicy(
   organisationId: OrganisationId,
   snapshot: OrganisationPolicySnapshot,
 ): Promise<void> {
-  const body = JSON.stringify(snapshot);
   await bindings.kv.put(
-    versionPolicyKey(organisationId, snapshot.version),
-    body,
+    latestPolicyKey(organisationId),
+    JSON.stringify(snapshot),
   );
-  await bindings.kv.put(latestPolicyKey(organisationId), body);
 }
 
 export async function holdOrganisationPolicyDistribution(input: {
@@ -1466,13 +1464,6 @@ export async function holdOrganisationPolicyDistribution(input: {
 
 function latestPolicyKey(organisationId: OrganisationId): string {
   return `${POLICY_KV_PREFIX}:${organisationId}:latest`;
-}
-
-function versionPolicyKey(
-  organisationId: OrganisationId,
-  version: number,
-): string {
-  return `${POLICY_KV_PREFIX}:${organisationId}:v${version}`;
 }
 
 function policySnapshotsMatch(

@@ -24,13 +24,6 @@ export type EffectiveGrantSet = Readonly<{
   readonly capabilities: readonly EffectiveCapability[];
 }>;
 
-export type CompileEffectiveGrantsInput = Readonly<{
-  readonly organisationId: OrganisationId;
-  readonly authority: RequestAuthority;
-  readonly grants: readonly AccessGrant[];
-  readonly organisationAllowedTools: readonly string[];
-}>;
-
 export type EffectiveGrantCompileError =
   | { readonly code: "grant_organisation_mismatch"; readonly grantId: string }
   | { readonly code: "authority_organisation_mismatch" }
@@ -75,19 +68,6 @@ export function selectActiveGrants(
   }
   selected.sort(compareGrantIds);
   return { ok: true, value: selected };
-}
-
-export function compileEffectiveGrantSet(
-  input: CompileEffectiveGrantsInput,
-): Result<EffectiveGrantSet, EffectiveGrantCompileError> {
-  const selected = selectActiveGrants(input);
-  if (!selected.ok) return selected;
-  return compileSelectedGrantSet({
-    organisationId: input.organisationId,
-    authority: input.authority,
-    selectedGrants: selected.value,
-    organisationAllowedTools: input.organisationAllowedTools,
-  });
 }
 
 export type CompileSelectedGrantSetInput = Readonly<{

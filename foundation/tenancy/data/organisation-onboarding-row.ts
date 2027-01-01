@@ -71,7 +71,10 @@ export async function hasActiveOrganisationOnboarding(
 export function prepareProjectionRevisionBump(
   db: Database,
   organisationId: string,
-  options: Readonly<{ updatedAt?: number; atConfigurationVersion?: number }> = {},
+  options: Readonly<{
+    updatedAt?: number;
+    atConfigurationVersion?: number;
+  }> = {},
 ): D1PreparedStatement {
   const stamp = options.updatedAt === undefined ? "" : ", updated_at = ?";
   const fence =
@@ -93,30 +96,39 @@ export function prepareProjectionRevisionBump(
     );
 }
 
+const CONFIGURATION_VERSION_BUMP = `UPDATE organisation_onboarding
+       SET configuration_version = configuration_version + 1,
+           projection_revision = projection_revision + 1, updated_at = ?
+       WHERE organisation_id = ?`;
+
 export function prepareConfigurationVersionBump(
   db: Database,
   organisationId: string,
   now: number,
-  options: Readonly<{ atConfigurationVersion?: number }> = {},
 ): D1PreparedStatement {
-  const fence =
-    options.atConfigurationVersion === undefined
-      ? ""
-      : " AND configuration_version = ?";
-  return db
-    .prepare(
-      `UPDATE organisation_onboarding
-       SET configuration_version = configuration_version + 1,
-           projection_revision = projection_revision + 1, updated_at = ?
-       WHERE organisation_id = ?${fence}`,
-    )
-    .bind(
-      now,
-      organisationId,
-      ...(options.atConfigurationVersion === undefined
-        ? []
-        : [options.atConfigurationVersion]),
-    );
+  return db.prepare(CONFIGURATION_VERSION_BUMP).bind(now, organisationId);
+}
+
+export function prepareConfigurationVersionStep(
+  db: Database,
+  input: Readonly<{
+    organisationId: string;
+    configurationVersion: number;
+    now: number;
+  }>,
+): readonly D1PreparedStatement[] {
+  return [
+    db
+      .prepare(`${CONFIGURATION_VERSION_BUMP} AND configuration_version = ?`)
+      .bind(input.now, input.organisationId, input.configurationVersion),
+    requireOneWrite(db),
+  ];
+}
+
+export function requireOneWrite(db: Database): D1PreparedStatement {
+  return db.prepare(
+    "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('changed_by_another', '$') END",
+  );
 }
 
 type PlacementFence = Readonly<{

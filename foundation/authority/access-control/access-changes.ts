@@ -15,6 +15,7 @@ import {
 import {
   prepareAccessRevision,
   readOnboardingState,
+  requireOneWrite,
   type OnboardingState,
 } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -202,7 +203,7 @@ export async function settleAccessChanges(
             now,
           },
         ),
-        requireOneWrite(scope),
+        requireOneWrite(scope.database),
       ]),
       ...created.flatMap((grant) =>
         prepareAccessGrantCreation(database, { ...grant, now }),
@@ -213,7 +214,7 @@ export async function settleAccessChanges(
           grant,
           { reason: "Revoked after operator review.", provenance, now },
         );
-        return [revoked, requireOneWrite(scope), ...cleanup];
+        return [revoked, requireOneWrite(scope.database), ...cleanup];
       }),
     ],
   );
@@ -359,7 +360,7 @@ async function settle(
         projectionRevision,
         reasonCode: evidence.reasonCode,
       }),
-      requireOneWrite(scope),
+      requireOneWrite(scope.database),
       ...writes,
     ]);
     return { ok: true, value: true };
@@ -379,14 +380,6 @@ async function settle(
           : "access_conflict",
     };
   }
-}
-
-function requireOneWrite({
-  database,
-}: OrganisationExecutionScope): D1PreparedStatement {
-  return database.prepare(
-    "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('access_changed', '$') END",
-  );
 }
 
 function operatorProvenance({

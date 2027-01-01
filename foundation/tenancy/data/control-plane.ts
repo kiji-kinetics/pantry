@@ -76,7 +76,7 @@ import {
   isPositiveInteger,
   isRecord,
 } from "@kiji-kinetics/std";
-import { prepareConfigurationVersionBump } from "./organisation-onboarding-row";
+import { prepareConfigurationVersionStep } from "./organisation-onboarding-row";
 
 export type ControlRole = OnboardingControlRole;
 export type AssignableControlRole = Exclude<ControlRole, "owner">;
@@ -1541,12 +1541,11 @@ export async function changeOrganisationServiceRole(input: {
         role: input.nextRole,
         now: input.now,
       }),
-      prepareConfigurationVersionBump(
-        session,
-        input.organisationId,
-        input.now,
-        { atConfigurationVersion: state.configurationVersion },
-      ),
+      ...prepareConfigurationVersionStep(session, {
+        organisationId: input.organisationId,
+        configurationVersion: state.configurationVersion,
+        now: input.now,
+      }),
       parts.readinessInvalidation(session, input.organisationId),
       prepareOnboardingEvent(session, input.mutation.identity, {
         eventId: `event_${crypto.randomUUID()}`,
@@ -1586,19 +1585,12 @@ export async function changeOrganisationServiceRole(input: {
           : "membership_role_changed",
     }),
   );
-  await session.batch(statements);
-  const changed = await readActiveOrganisationMembership(
-    session,
-    input.organisationId,
-    input.targetUserId,
-  );
-  if (changed === null || changed.role !== input.nextRole) {
-    throw new Error("organisation membership role mutation invariant failed");
-  }
+  if (!(await settleMembershipChange(session, input, statements)))
+    return { ok: false, error: { code: "configuration_version_conflict" } };
   return {
     ok: true,
     value: {
-      member: changed,
+      member: { ...member, role: input.nextRole },
       receiptId: input.mutation.identity.receiptId,
     },
   };
@@ -1677,7 +1669,7 @@ export async function revokeOrganisationMembership(input: {
     user_id: input.targetUserId,
   };
   const parts = organisationLifecycleParts().membership;
-  await session.batch([
+  const isSettled = await settleMembershipChange(session, input, [
     input.execution.prepareMutationFence(),
     session
       .prepare(
@@ -1691,8 +1683,10 @@ export async function revokeOrganisationMembership(input: {
       userId: input.targetUserId,
       now: input.now,
     }),
-    prepareConfigurationVersionBump(session, input.organisationId, input.now, {
-      atConfigurationVersion: state.configurationVersion,
+    ...prepareConfigurationVersionStep(session, {
+      organisationId: input.organisationId,
+      configurationVersion: state.configurationVersion,
+      now: input.now,
     }),
     parts.readinessInvalidation(session, input.organisationId),
     prepareControlMutationReceipt(session, {
@@ -1727,10 +1721,40 @@ export async function revokeOrganisationMembership(input: {
       },
     }),
   ]);
+  if (!isSettled)
+    return { ok: false, error: { code: "configuration_version_conflict" } };
   return {
     ok: true,
     value: { receiptId: input.mutation.identity.receiptId },
   };
+}
+
+async function settleMembershipChange(
+  session: ReturnType<OrganisationDatabase["withSession"]>,
+  {
+    organisationId,
+    mutation,
+  }: Readonly<{
+    organisationId: OrganisationId;
+    mutation: OrganisationMembershipMutation;
+  }>,
+  statements: D1PreparedStatement[],
+): Promise<boolean> {
+  try {
+    await session.batch(statements);
+    return true;
+  } catch (error) {
+    const latest = await readOrganisationMembershipMutationState(
+      session,
+      organisationId,
+    );
+    if (
+      latest?.configurationVersion ===
+      mutation.boundary.expectedConfigurationVersion
+    )
+      throw error;
+    return false;
+  }
 }
 
 export async function hashOpaqueSecret(value: string): Promise<string> {

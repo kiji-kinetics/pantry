@@ -96,10 +96,6 @@ export async function seedPurchasingContext(
     `policy:${organisationId}:latest`,
     JSON.stringify(policy.value),
   );
-  await env.POLICY_KV.put(
-    `policy:${organisationId}:v1`,
-    JSON.stringify(policy.value),
-  );
   return merchantId;
 }
 const PURCHASING_SCENARIO = {

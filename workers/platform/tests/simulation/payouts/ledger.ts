@@ -253,7 +253,7 @@ export class PayoutLedger {
   afterStep(): void {
     const [unexpected] = this.unexpected;
     hold(unexpected === undefined, "no_unexpected_error", () => unexpected);
-    const change = this.history.refresh();
+    const change = this.history.takeChange();
     if (change === undefined) return;
     for (const shop of this.#world.shops) {
       const before = rowsOf(change.before, shop);

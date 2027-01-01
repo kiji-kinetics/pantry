@@ -54,7 +54,7 @@ refactor decides on the tests of the code that it changes, in the same change.
 | Suite                  | Where                                                      | Size                           | Runner                                        | Command                                                     |
 | ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------- |
 | Platform journeys      | `workers/platform/tests/e2e/`                              | 413 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
-| Platform unit          | `workers/platform/tests/`                                  | 258 files                      | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
+| Platform unit          | `workers/platform/tests/`                                  | 243 files                      | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
 | Platform type fixtures | `workers/platform/tests/`                                  | 83 files                       | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
 | Commerce               | `services/commerce/tests/`                                 | 96 files, 79 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
 | Payment frame          | `services/commerce/tests/browser/`                         | 6 files                        | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
@@ -212,7 +212,8 @@ rules after each step, and after the faults stop it checks that the work ends.
 | Orders          | `services/commerce/tests/simulation/`: checkouts, KOMOJU payments, webhooks, orders, refunds and stock of one café                                                                                                                                              |
 | Payouts         | `workers/platform/tests/simulation/payouts/`: supplier payouts, bank accounts, certifications and bank reports of two Organisations that use the same ids                                                                                                       |
 | Budgets         | `workers/platform/tests/simulation/budgets/`: the AI budgets of Code Mode at the Platform and at each Organisation, of each Session and of the evaluations                                                                                                      |
-| Rules           | `INVARIANTS` in `invariants.ts` of the orders, in `ledger.ts` of the payouts and in `judge.ts` of the budgets                                                                                                                                                   |
+| Access          | `workers/platform/tests/simulation/access/`: members, grants, capability modes, policy snapshots, sign-ins and turns of two Organisations with the same people                                                                                                  |
+| Rules           | `INVARIANTS` in `invariants.ts` of the orders, in `ledger.ts` of the payouts and of the access rights, and in `judge.ts` of the budgets                                                                                                                         |
 | Regression list | `regressions.json` of each target. Each run plays it first                                                                                                                                                                                                      |
 | Static check    | `pnpm lint:simulated-core`                                                                                                                                                                                                                                      |
 
@@ -273,9 +274,20 @@ statement, or each batch, is one step, so two calls can meet between any two sta
   around the end of a month, so that the limits of a minute, a day and a month are all
   reached. The actors also repeat a request with one changed field, send a wrong field,
   and read a row that was damaged. The paid plan is a stand-in that can refuse a request.
+- **Access.** Administrators change modes and grants, apply the defaults, open Slack
+  channels, change roles and remove members, also at the same moment. An operator stops an
+  account, a workflow or an Organisation, or moves it to another placement. Some
+  Organisations start without a policy. The copy of the policy in KV is late or damaged.
+  People ask questions in a Slack message, in a channel, in the Portal and through a
+  workflow, and each turn uses its rights later. Some requests carry a changed authority or
+  a changed partition. The rules are that nobody acts with a right, a role or a policy that
+  was not valid at some moment of the call, that a holder is not refused, that no older
+  policy undoes an answered change, and that a source label names the holders of its grants.
 
 ```bash
 pnpm platform:simulate payouts --seed 12
+pnpm platform:simulate budgets --seed 12
+pnpm platform:simulate access --seed 12
 pnpm commerce:simulate --from 1000 --seeds 500
 pnpm commerce:simulate --seed 1234
 pnpm commerce:simulate --seed 1234 --keep buyer_8,buyer_8:drop_reply:3

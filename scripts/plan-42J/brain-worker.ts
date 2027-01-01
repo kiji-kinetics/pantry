@@ -269,10 +269,6 @@ async function seed(env: Env) {
     `policy:${organisationId}:latest`,
     JSON.stringify(policy),
   );
-  await env.POLICY_KV.put(
-    `policy:${organisationId}:v1`,
-    JSON.stringify(policy),
-  );
 
   const handle = parseVaultHandle(
     `vault:${organisationId.toLowerCase()}:gmail:brain:oauth:g1`,

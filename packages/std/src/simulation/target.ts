@@ -98,7 +98,7 @@ export async function playSeed(
   };
 }
 
-async function withSimulatedGlobals<Value>(
+export async function withSimulatedGlobals<Value>(
   simulation: Simulation,
   report: (error: string, sinceMs: number) => void,
   use: () => Promise<Value>,
