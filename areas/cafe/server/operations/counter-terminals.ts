@@ -371,7 +371,7 @@ export const counterTerminalRetire = defineOperation({
   },
   description:
     "Stop what takes the cards of one counter, as Stop does on Counters & payments. Give pantryLocationId of a counter of terminals_read. " +
-    "The counter then takes no card until an admin gives it a terminal again; cash still works. A counter whose terminal still takes a payment keeps it. Only when the person asks to stop the cards of this counter.",
+    "An admin or owner must approve the stop. The counter then takes no card until an admin gives it a terminal again; cash still works. A counter whose terminal still takes a payment keeps it. Only when the person asks to stop the cards of this counter.",
   input: Type.Object(
     { pantryLocationId: RECORD_ID },
     { additionalProperties: false },
@@ -387,9 +387,11 @@ export const counterTerminalRetire = defineOperation({
     terminal_collection_unresolved: REFUSALS.terminal_collection_unresolved,
   },
   ...TERMINAL_STEP,
+  level: 3,
   authority: {
     capability: CAPABILITY_KEYS.commerceCounterTerminalChange,
     role: "operator",
+    decideRole: "admin",
     readRole: "viewer",
   },
   repeat: "value",

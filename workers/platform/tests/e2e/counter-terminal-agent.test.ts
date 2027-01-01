@@ -26,7 +26,7 @@ import {
 const CHANGE = "commerce.counter_terminal.change";
 
 it(
-  "lets the agent give a counter its card terminal and stop it only after a press of the person who asked, writes nothing for a counter that has the terminal already, and refuses a person without the right",
+  "keeps card payments active until an admin or owner approves a stop",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -146,11 +146,39 @@ it(
     });
     expect(await counters()).toMatchObject([{ assignment: { revision: 1 } }]);
 
+    const request = await operate(fixture, staff, "counter_terminal.retire", {
+      pantryLocationId: locationId,
+    });
+    expect(request.status, JSON.stringify(request.body)).toBe(202);
+    const [requestedStop] = await waitingOperations(fixture, owner);
+    if (!requestedStop) throw new Error("Missing operator stop request");
+    expect(requestedStop).toMatchObject({
+      operation: "counter_terminal.retire",
+      level: 3,
+    });
+    expect(await waitingOperations(fixture, staff)).toEqual([]);
+    const selfApproval = await decideOperation(
+      fixture,
+      staff,
+      requestedStop,
+      "allow",
+    );
+    expect(selfApproval.status).toBe(404);
+    expect(await counters()).toHaveLength(1);
+    const refusal = await decideOperation(
+      fixture,
+      owner,
+      requestedStop,
+      "refuse",
+    );
+    expect(refusal.status).toBe(200);
+    expect(await counters()).toHaveLength(1);
+
     const stopChat = await scriptedChat(fixture, admin, "STOPTERMINAL");
     const [stopCard] = await waitingOperations(fixture, admin);
     expect(stopCard).toMatchObject({
       operation: "counter_terminal.retire",
-      level: 2,
+      level: 3,
       facts: [
         { label: { en: "Counter" }, written: true },
         {
@@ -161,10 +189,9 @@ it(
       ],
     });
     if (stopCard === undefined) throw new Error("No card for the stop");
-    expect(await waitingOperations(fixture, owner)).toEqual([]);
-    expect(
-      (await decideOperation(fixture, owner, stopCard, "allow")).status,
-    ).not.toBe(200);
+    expect(await waitingOperations(fixture, owner)).toMatchObject([
+      { operation: "counter_terminal.retire", level: 3 },
+    ]);
     expect(await counters()).toHaveLength(1);
     const stopped = await allowWaitingOperation(fixture, admin, stopChat);
     expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
@@ -198,6 +225,9 @@ it(
       setCard,
       set: set.body,
       again: again.body,
+      requestedStop,
+      selfApprovalStatus: selfApproval.status,
+      refusalStatus: refusal.status,
       stopCard,
       stopped: stopped.body,
       secondStop: lastScriptedOutput(journey, "STOPTERMINAL"),
