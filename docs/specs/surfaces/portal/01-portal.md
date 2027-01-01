@@ -491,7 +491,8 @@ Rules:
 
 `/kitchen` is kitchen mode for a tablet on the wall that no person signs in on
 (`KitchenScreenApp`, `surfaces/portal/ui/features/kitchen-screen/`). `bootstrap.tsx` opens
-it in place of the Portal, so the tablet loads no sidebar, no chat and no other page.
+it in place of the Portal, so the tablet loads no sidebar, no chat and no other page. No
+member signs in on it, because each person in the kitchen could then act as that member.
 
 - **The pairing.** The tablet shows a code of six characters. An owner or an admin types
   it in **Settings › Kitchen screens** with a name, such as "Oven wall"
@@ -504,7 +505,9 @@ it in place of the Portal, so the tablet loads no sidebar, no chat and no other 
   person. An outcome says "Approved on this screen at 10:42". One line counts the other
   decisions that wait for a person on their own device.
 - **What it does not have.** No **Exit**, no Pack or Sales tile, no chat and no spoken
-  question. It takes the short commands and the phrase of a decision.
+  question. A turn of Sous Chef acts for one person, with the reads of that person, and
+  Pantry has no turn with fewer reads for a screen. The screen takes the short commands and
+  the phrase of a decision.
 - **Its language and its light or dark look** are those of the tablet.
 - **Its end.** **Remove** in Settings ends the session. The tablet reads its session again
   when a read is refused, at each minute after that, and each 30 minutes. It then shows a
@@ -570,8 +573,7 @@ sent for approval. Both proposals use `POST …/commerce/actions` through the re
 module of the Orders feature (`orders/requests.ts`), and each waits for an owner or admin
 approval with a step-up (COM-04).
 
-A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) shows in three
-places. The list has one **Gift** column: the words of the noshi and the name ("御歳暮 ·
+A gift order (COM-04) shows in three places. The list has one **Gift** column: the words of the noshi and the name ("御歳暮 ·
 田中"), "Card message" or "Wrapping only"; the parts of a gift have no column of their own
 (`entity-plane/entity-attribute-columns.tsx`). The order page has a **Gift** section
 (`orders/order-contents.tsx`): the words of the noshi, with what they mean in the
@@ -660,7 +662,7 @@ of the shop that buyers see, and each member can open the page.
 
 - A person chooses the mode (`system`, `light` or `dark`) and the palette
   (`slate-coral`, shown as Slate, `espresso` or `paper`). The default is `system` and
-  `slate-coral`.
+  `paper`.
 - Preferences belong to the person and follow the person to another browser. The areas
   are `appearance`, `chat`, `kitchen` (the Kitchen scene), `language` and `recipes`
   (the "Costs" or "With method" view of the Recipes page).
@@ -678,7 +680,8 @@ of the shop that buyers see, and each member can open the page.
 
 ### Languages
 
-- The Portal speaks English and Japanese ([Plan 101](../../../plan-101-portal-languages.md)).
+- The Portal speaks English and Japanese. It uses no i18n library, because a typed
+  catalogue checks more and adds no bytes. No native speaker has reviewed the Japanese.
   A person chooses in the account menu: English and 日本語, each name in its own script
   and with its own `lang`. The preference area `language` keeps the choice
   (`set_language`); the default is English.
@@ -699,12 +702,13 @@ of the shop that buyers see, and each member can open the page.
   sources and the Activity titles of Brain. The server sends the English sentence and
   marks it with `.text`, whose type refuses a sentence without Japanese; the Portal
   shows `.in(language, text)`. The control error codes have their sentence in both
-  languages (`CONTROL_ERROR_TEXTS`). Other text that the server words stays English
-  (Plan 101, "Known limits").
+  languages (`CONTROL_ERROR_TEXTS`). Other text that the server words stays English.
+  A post that the server starts in a Slack channel is also English, because a channel has
+  several readers.
 - A function or a prop that words text for a person takes the language as a required
   parameter: a contract file takes it from its caller, and an agent-only caller
   passes `"en"`.
-- Sous Chef answers a person in their language (Plan 101, D8). A turn of the Portal chat
+- Sous Chef answers a person in their language. A turn of the Portal chat
   and a turn of a Slack message read the `language` preference of the person
   (`readPersonLanguage`: one read of global D1, no write) and add one line to the turn's
   text (`answerLanguageInstruction` in `foundation/conversation/messages/`). English adds
@@ -975,8 +979,8 @@ The Portal owns no domain lifecycle and no provider effect.
 | FND-03, FND-06, FND-07                 | The chat conversation; sign-in, roles and approvals; information-flow labels |
 | FND-09, FND-10, FND-11                 | Agent tools and screen context; shared drafts; the contract packages         |
 | ORG-01, ORG-02, BIL-01, INT-01         | Onboarding, members and lifecycle; Jev; billing; connectors                  |
-| COM-01 to COM-05, Plan 90              | The Commerce pages and their records; the Register                           |
-| CAFE-01, KIT-01 to KIT-05              | Menus, boards and the order queue; the Kitchen pages                         |
+| COM-01 to COM-05                       | The Commerce pages and their records                                         |
+| CAFE-01, KIT-01 to KIT-05              | Menus, boards, the order queue and the Register; the Kitchen pages           |
 | INB-01, BRN-01, DEV-01, VOX-01, ENG-02 | The Inbox, Brain, Devices, voice control and repository lints                |
 
 The buyer storefront in `apps/storefront` is a separate app, with `CartDrawer` as its

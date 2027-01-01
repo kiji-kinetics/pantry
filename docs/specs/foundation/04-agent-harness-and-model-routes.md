@@ -72,14 +72,14 @@ OpenRouter route of Kiji AI goes direct.
 
 ### Model routes
 
-| `keySource` + `provider`               | Inference source                 | Lease kind                          | Pi provider                                                      | Leaves through                         | Models                                                                                              |
-| -------------------------------------- | -------------------------------- | ----------------------------------- | ---------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `platform` + `openai-compatible`       | `pantry_platform` ("Kiji AI")    | `platform_api_key`                  | Google Vertex AI, Cloudflare Workers AI, or legacy OpenRouter    | Model exit Worker (Vertex), or Worker  | `google/gemini-4-hydrogen` (default), `@cf/google/gemma-4-26b-a4b-it`, `moonshotai/kimi-k3`, `qwen/qwen3.7-flash` |
-| `organisation_byo` + `openai`          | `organisation_openai_api_key`    | `organisation_openai_api_key`       | OpenAI                                        | Model exit Worker                      | `gpt-5.6-luna`                                                                      |
-| `organisation_byo` + `anthropic`       | `organisation_anthropic_api_key` | `organisation_anthropic_api_key`    | Anthropic                                     | Model exit Worker                      | `claude-opus-5-5`, `claude-sonnet-5-5` (default), `claude-sonnet-4-6`               |
-| `organisation_byo` + `google`          | `organisation_google_api_key`    | `organisation_google_api_key`       | Google (Gemini API)                           | Model exit Worker                      | `gemini-4-hydrogen` (default), `gemini-4-carbon`, `gemini-4-argon`, `gemini-4-neon` |
-| `organisation_oauth` + `anthropic`     | `claude_oauth`                   | `organisation_claude_oauth`         | Anthropic                                     | Model exit Worker                      | The three Claude models                                                             |
-| `organisation_subscription` + `openai` | `codex_subscription`             | `organisation_chatgpt_subscription` | OpenAI, or the legacy `openai-codex` provider | Model exit Worker, or the ChatGPT exit | `gpt-6-astra`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` (default)             |
+| `keySource` + `provider`               | Inference source                 | Lease kind                          | Pi provider                                                   | Leaves through                         | Models                                                                                                            |
+| -------------------------------------- | -------------------------------- | ----------------------------------- | ------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `platform` + `openai-compatible`       | `pantry_platform` ("Kiji AI")    | `platform_api_key`                  | Google Vertex AI, Cloudflare Workers AI, or legacy OpenRouter | Model exit Worker (Vertex), or Worker  | `google/gemini-4-hydrogen` (default), `@cf/google/gemma-4-26b-a4b-it`, `moonshotai/kimi-k3`, `qwen/qwen3.7-flash` |
+| `organisation_byo` + `openai`          | `organisation_openai_api_key`    | `organisation_openai_api_key`       | OpenAI                                                        | Model exit Worker                      | `gpt-5.6-luna`                                                                                                    |
+| `organisation_byo` + `anthropic`       | `organisation_anthropic_api_key` | `organisation_anthropic_api_key`    | Anthropic                                                     | Model exit Worker                      | `claude-opus-5-5`, `claude-sonnet-5-5` (default), `claude-sonnet-4-6`                                             |
+| `organisation_byo` + `google`          | `organisation_google_api_key`    | `organisation_google_api_key`       | Google (Gemini API)                                           | Model exit Worker                      | `gemini-4-hydrogen` (default), `gemini-4-carbon`, `gemini-4-argon`, `gemini-4-neon`                               |
+| `organisation_oauth` + `anthropic`     | `claude_oauth`                   | `organisation_claude_oauth`         | Anthropic                                                     | Model exit Worker                      | The three Claude models                                                                                           |
+| `organisation_subscription` + `openai` | `codex_subscription`             | `organisation_chatgpt_subscription` | OpenAI, or the legacy `openai-codex` provider                 | Model exit Worker, or the ChatGPT exit | `gpt-6-astra`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` (default)                                           |
 
 - The Session contract pins the route. A subscription route also pins the connection
   revision and the profile generation. An OAuth route pins the connection id. A key
@@ -251,14 +251,14 @@ OpenRouter route of Kiji AI goes direct.
 `chatgpt.com` request to the binding `CHATGPT_EXIT` and each other request to
 `MODEL_EXIT`. Sign-in, refresh and model requests all use it.
 
-|                          | Model exit Worker                                                                                                                                 | ChatGPT exit Worker                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Name (production, local) | `pantry-model-exit`, `pantry-model-exit-local`                                                                                                    | `pantry-chatgpt-exit`, `pantry-chatgpt-exit-local`                               |
-| Placement                | `aws:ap-northeast-1`                                                                                                                              | `aws:ap-northeast-1`                                                             |
-| Bindings                 | The variable `PANTRY_DEPLOYMENT_PROFILE` only                                                                                                     | That variable, and `CHATGPT_EXIT_CONTAINER` for the class `ChatGptExitContainer` |
+|                          | Model exit Worker                                                                                                                                                              | ChatGPT exit Worker                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Name (production, local) | `pantry-model-exit`, `pantry-model-exit-local`                                                                                                                                 | `pantry-chatgpt-exit`, `pantry-chatgpt-exit-local`                               |
+| Placement                | `aws:ap-northeast-1`                                                                                                                                                           | `aws:ap-northeast-1`                                                             |
+| Bindings                 | The variable `PANTRY_DEPLOYMENT_PROFILE` only                                                                                                                                  | That variable, and `CHATGPT_EXIT_CONTAINER` for the class `ChatGptExitContainer` |
 | Accepts                  | HTTPS on the default port to `auth.openai.com`, `api.openai.com`, `api.anthropic.com`, `platform.claude.com`, `generativelanguage.googleapis.com`, `aiplatform.googleapis.com` | `chatgpt.com`; the container forwards only HTTPS paths under `/backend-api/`     |
-| Refuses                  | Each other host: HTTP 403, `model_exit_host_refused`                                                                                              | Each other host: HTTP 403, `chatgpt_exit_host_refused`                           |
-| Script limit             | 64 KiB, no Wasm                                                                                                                                   | 96 KiB, no Wasm                                                                  |
+| Refuses                  | Each other host: HTTP 403, `model_exit_host_refused`                                                                                                                           | Each other host: HTTP 403, `chatgpt_exit_host_refused`                           |
+| Script limit             | 64 KiB, no Wasm                                                                                                                                                                | 96 KiB, no Wasm                                                                  |
 
 - Each exit has no public route and no state, and its Wrangler profile has no
   credential binding. Invocation logs are off.
@@ -387,17 +387,17 @@ Vault handle kinds: `vault:chatgpt_agent_profile:`, `vault:chatgpt_agent_sign_in
 The control routes are under `/v1/control/organisations/:id/inference`. The Role column
 gives the lowest role. The order is viewer, operator, admin, owner.
 
-| Route                                                  | Role          | Purpose                                                               |
-| ------------------------------------------------------ | ------------- | --------------------------------------------------------------------- |
-| `GET`, `PUT`                                           | Viewer, admin | Read the inference source, or give a model key with `apiKey`          |
-| `GET /slack-reasoning-effort`                          | Viewer        | Read the effort for Slack answers                                     |
-| `GET /codex`                                           | Viewer        | The ChatGPT connection, the open attempt and the allowance            |
-| `POST /codex/authorizations`, `POST /codex/reconnect`  | Owner         | Start a sign-in, or fence the connection and start one                |
-| `POST /codex/authorizations/:attemptId/complete`       | Owner         | Finish the sign-in with the pasted address (`callbackUrl`)            |
-| `POST /codex/authorizations/:attemptId/cancel`         | Owner         | Cancel the open attempt                                               |
-| `DELETE /codex`                                        | Owner         | Disconnect                                                            |
-| `GET /claude`                                          | Viewer        | The Claude connection and the open attempt                            |
-| `POST /claude` (`start`, `complete`), `DELETE /claude` | Admin         | Connect or disconnect the Claude account                              |
+| Route                                                  | Role          | Purpose                                                      |
+| ------------------------------------------------------ | ------------- | ------------------------------------------------------------ |
+| `GET`, `PUT`                                           | Viewer, admin | Read the inference source, or give a model key with `apiKey` |
+| `GET /slack-reasoning-effort`                          | Viewer        | Read the effort for Slack answers                            |
+| `GET /codex`                                           | Viewer        | The ChatGPT connection, the open attempt and the allowance   |
+| `POST /codex/authorizations`, `POST /codex/reconnect`  | Owner         | Start a sign-in, or fence the connection and start one       |
+| `POST /codex/authorizations/:attemptId/complete`       | Owner         | Finish the sign-in with the pasted address (`callbackUrl`)   |
+| `POST /codex/authorizations/:attemptId/cancel`         | Owner         | Cancel the open attempt                                      |
+| `DELETE /codex`                                        | Owner         | Disconnect                                                   |
+| `GET /claude`                                          | Viewer        | The Claude connection and the open attempt                   |
+| `POST /claude` (`start`, `complete`), `DELETE /claude` | Admin         | Connect or disconnect the Claude account                     |
 
 This subsystem has no event kind, no capability and no agent tool.
 
@@ -457,7 +457,9 @@ This subsystem has no event kind, no capability and no agent tool.
 - **Idle cost.** An idle Organisation writes no row here. The cron reads each regional
   database one time in each run and writes only when a sign-in is older than 7 days.
   The removal of a key runs only in the source change of an admin.
-- **Out of scope:** a Gemini subscription sign-in; a model choice on the
+- **Out of scope:** a Gemini subscription sign-in, because Google offers none to other
+  apps and its terms forbid the sign-in of the Gemini CLI in another tool (read in
+  November 2026); a model choice on the
   Kiji AI route; more than one ChatGPT or Claude connection for an Organisation; a
   change of route inside one lineage.
 
@@ -473,8 +475,6 @@ Boundaries:
   Jev and its allowance on the Kiji AI funding.
 - INB-01 owns `gmail_inference_eligibility` and `mail_assistant_eligibility`, whose
   CHECKs name the same providers. BRN-01 owns the model of an evaluation.
-- [Plan 96](../../plan-96-gemini-models.md) stays a plan for its open steps. Plan 93
-  gave the Workers their `pantry-*` names.
 - The egress rules are in
   [security.md](../../architecture/security.md#model-routes-and-exit-workers). Read
   [the sandbox release runbook](../../runbooks/code-mode-sandbox-release.md) before a
@@ -488,10 +488,10 @@ Boundaries:
 - OpenAI documents no allowance header for "Sign in with ChatGPT". The Session traces
   the `x-` header names of the first answer (`session.chatgpt_agent_response_headers`).
 - The container forwards a request when its trace read fails, with the colo `unknown`.
-- Plan 96 has open steps: an answer from Gemini on an Organisation's key in production,
-  and the comparison of the OpenRouter spend after the change of the default. The turn
+- No answer from Gemini on an Organisation's key is proven in production. The turn
   of 2026-11-28 reached Google through the deployed exit Worker and got HTTP 402: the
-  key's project had no prepaid credit.
+  key's project had no prepaid credit. A key needs a Google project with billing. The free
+  tier gives the larger models no request, and Google can use the content of its requests.
 - No route removes a stored model key while its source stays selected. A key leaves the
   Vault only with a change of the source or with a new key of the same provider.
 - The Wrangler files have a `local` and a `production` profile, and no staging profile.
@@ -509,7 +509,6 @@ Boundaries:
   [the Plan 75 probe result](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-75-chatgpt-exit-container/probe-result.json).
 - [The runtime architecture](../../architecture/runtime.md#harness-adapter), section
   "Harness adapter".
-- [Plan 96](../../plan-96-gemini-models.md), as background.
 - Where a source differs from the code, this spec follows the code.
 - E2E journeys in `workers/platform/tests/e2e/`:
   - Routes and sign-ins: `chatgpt-subscription-slack.test.ts`,

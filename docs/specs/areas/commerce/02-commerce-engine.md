@@ -17,7 +17,7 @@ scope, event kind and state machine. This spec does not repeat it.
 - A command commits the change, a signed receipt (`commerce.mutation-receipt.v2`) and a
   signed delivery (`commerce.commerce-delivery.v2`) in one transaction
   (`src/commerce-authority/ledger.ts`). Version 1 records stay as they were signed.
-- Each lifecycle is data: 23 machines in `COMMERCE_MACHINES`
+- Each lifecycle is data: 22 machines in `COMMERCE_MACHINES`
   (`packages/commerce-contracts/src/commerce-machines.ts`). A planner asks
   `commerceTransition`, and a forbidden move gets `invalid_transition`.
 - The checkout pipeline has eight stages: `lines`, `market`, `discounts`, `tax`,
@@ -135,7 +135,7 @@ schema 101 can still name an API key as its `actor`.
 - Durable Objects `CommerceMerchantDO` and `CommerceShopNameDO` (CAFE-01). R2 `BUCKET`
   (`pantry-commerce-apac`) holds archive files and media.
 - `src/schema.ts` builds the merchant SQLite from the core and each plugin, in a fixed
-  order. `SCHEMA_VERSION` is 103, and a database at 66 or later upgrades in steps. The
+  order. `SCHEMA_VERSION` names the version, and a database at 66 or later upgrades in steps. The
   core keeps `plugin_state`. Schema 102 drops the Stripe account and PaymentIntent
   tables (step 9). Schema 103 adds `event_resource`: each live event by the
   records that its delivery observed, for the history of one record
@@ -172,8 +172,8 @@ schema 101 can still name an API key as its `actor`.
   a rate limit for each merchant, themes, an app store, plugins that an agent or a
   merchant writes, and more than one writer.
 - **Neighbours.** COM-01 owns the domain and the read copy rules, COM-03 the read layer,
-  COM-04 payments and tenders, COM-05 the action flows, CAFE-01 menus and shop names.
-  [Plan 90](../../../plan-90-cafe-pos-checkout.md) owns the Register and GMO `stera`.
+  COM-04 payments and tenders, COM-05 the action flows, CAFE-01 menus, shop names and the
+  Register.
 
 ## Open work
 

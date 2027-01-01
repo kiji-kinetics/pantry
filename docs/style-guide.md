@@ -8,62 +8,35 @@ the same tokens from
 [`packages/frontend-theme.css`](../packages/frontend-theme.css); the portal's
 stylesheet is [`surfaces/portal/ui/styles.css`](../surfaces/portal/ui/styles.css) and
 the storefront's is
-[`apps/storefront/src/styles.css`](../apps/storefront/src/styles.css). Shared
-shell and semantic page patterns live in `shell.tsx`, `page-components.tsx`, and
-the owned modules under `pages/`. There is no CSS framework, and the only
-external component library is Base UI — used for behaviour (focus management,
-dismissal, collision-aware placement), never for appearance.
+[`apps/storefront/src/styles.css`](../apps/storefront/src/styles.css). There is no
+CSS framework, and the only external component library is Base UI — used for
+behaviour (focus management, dismissal, collision-aware placement), never for appearance.
 
 The storefront uses the same theme with larger touch-sized controls.
 Weights stay at or below 500, colour comes from shared semantic tokens, and
 radii sit on the same ladder.
 
-The source contract is explicit:
-
-- `portal.tsx` owns the control-portal route controller and the Café `SignIn`
-  view. The Google action remains a native link to the Worker authentication
-  boundary.
-- `main.tsx` owns the identity-link and action-approval bootstraps, including
-  their wallet-authenticated states.
-- `console-sidebar.tsx` owns the generic controlled sidebar, responsive rail/drawer
-  controller, toggle, navigation semantics, and keyboard-operable switcher.
-  `use-console-sidebar-preference.ts` owns the persisted desktop rail preference.
-- `shell.tsx` owns `PortalFrame`, `OrganisationLayout`, Café sidebar configuration,
-  workspace/product switchers, the command palette, and route focus. Workspace
-  pages render in its outlet and do not recreate global or workspace navigation.
-- `page-components.tsx` owns `PageHeader`, `EmptyState`, `RecoverableError`,
-  `Notice`, `TechnicalDetails`, `StatusChip`, `ResourceList`,
-  `ResourceRow`, `WorkQueue`, `WorkItem`, and `ActionBar`. Route modules
-  compose these patterns and own only their
-  domain data and presentation state.
-- `page-content.ts` owns the closed `PageContent<T>` route-state union used by
-  page loaders and recovery surfaces.
+[PRT-01](specs/surfaces/portal/01-portal.md) gives the file that owns each part, the
+shell, the page search, the page states, and the values of the radius, spacing, text and
+motion tokens. [`foundation/ui/README.md`](../foundation/ui/README.md) gives the
+components, their props and their motion. This guide gives the rules for design work.
 
 Provenance: visual language derived from elevenlabs.io (marketing pages, July 2026),
 adapted for an operations console. Their product app validates the console patterns
 (left rail, flat surfaces) used here.
 
-## Product language
-
-Pantry is a provider-backed commerce operations system. Product copy should
-describe a clear path from connected commerce providers to products, orders,
-governed actions, and operational outcomes. The web experience should make
-integration health, provider projections, action state, and blockers legible.
-File-native content, product folders, and file synchronization are deferred.
-
 ---
 
 ## 1. Principles
 
-1. **Slate carries the interface.** In the default slate-coral theme, slate
-   carries the canvas, cards, text, navigation, chat, and primary actions. Dark
-   mode uses slate 650–800 surfaces with slate 50–300 text. The light sidebar
-   uses slate 50 against the slate 100 workspace, with slate 100 hover and a
-   coral 100 selection.
-2. **Coral is an accent.** Coral marks selection, links, keyboard focus,
-   activity animation, and small accent details. Keep large surfaces, primary
-   actions, and status fills out of coral; coral never signals an error.
-   Category fills do not imply domain state.
+1. **Neutral colors carry the interface.** Paper, the default palette, puts gray text
+   and dark gray actions on white and beige surfaces. In the Slate palette
+   (`slate-coral`), slate carries the canvas, cards, text, navigation, chat, and primary
+   actions.
+2. **An accent is small.** Paper has no accent hue. In the Slate palette, coral marks
+   links, keyboard focus, activity animation, and small accent details. Keep large
+   surfaces, primary actions, and status fills out of coral; coral never signals an
+   error. Category fills do not imply domain state.
 3. **Light display type.** Headings are a light-weight (300) grotesque, large, tightly
    tracked. Nothing anywhere exceeds font-weight 500 — hierarchy comes from size and
    color, not boldness.
@@ -71,7 +44,7 @@ File-native content, product folders, and file synchronization are deferred.
    sign-in action use a compact 10px radius. Content containers are soft rectangles
    (10–20px). Status chips are flat pills that never look raised.
 5. **Depth signals interactivity.** Buttons get whisper shadows and
-   inset rings; recessed wells are flat slate; cards float on a barely-there
+   inset rings; recessed wells are flat; cards float on a barely-there
    shadow.
 6. **Sentence case, no exceptions.** Headings, buttons, labels, nav. No title case, no
    all-caps headings (uppercase is reserved for tiny tracked eyebrows), no exclamation
@@ -101,11 +74,12 @@ both appearances. `data-pantry-theme` on `<html>` selects the theme and
 `data-portal-theme` selects the appearance. Without `data-pantry-theme`,
 slate-coral applies.
 
-| Theme         | File                                                             | Status                          |
-| ------------- | ---------------------------------------------------------------- | ------------------------------- |
-| `paper`       | [`paper.css`](../packages/frontend-themes/paper.css)             | Default for accounts            |
-| `slate-coral` | [`slate-coral.css`](../packages/frontend-themes/slate-coral.css) | Alternate; no-attribute pages   |
-| `sageberry`   | [`sageberry.css`](../packages/frontend-themes/sageberry.css)     | Alternate; the previous default |
+| Theme         | File                                                             | Status                                      |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| `paper`       | [`paper.css`](../packages/frontend-themes/paper.css)             | Default for accounts                        |
+| `slate-coral` | [`slate-coral.css`](../packages/frontend-themes/slate-coral.css) | A choice of the account; no-attribute pages |
+| `espresso`    | [`espresso.css`](../packages/frontend-themes/espresso.css)       | A choice of the account                     |
+| `sageberry`   | [`sageberry.css`](../packages/frontend-themes/sageberry.css)     | Only in the theme preview                   |
 
 To add a theme, copy an existing file and scope its two blocks to
 `:root[data-pantry-theme="<name>"]` and
@@ -115,24 +89,10 @@ Import the file from `frontend-theme.css`, add it to `THEMES` in
 `apps/portal/src/dev/theme-preview.tsx`, and measure the contrast pairs below in
 both appearances.
 
-### Slate-coral reference colors
+### Slate-coral shades
 
-| Reference                  | Palette anchor       | OKLCH                      |
-| -------------------------- | -------------------- | -------------------------- |
-| Blush `#F6E8E3`            | `--pantry-coral-100` | `oklch(0.941 0.017 40.8)`  |
-| Peach `#F0B1A1`            | `--pantry-coral-300` | `oklch(0.815 0.078 34.7)`  |
-| Coral `#C96357`            | `--pantry-coral-500` | `oklch(0.619 0.132 28.4)`  |
-| Slate gray `#8B9BA7`       | `--pantry-slate-450` | `oklch(0.681 0.025 240.3)` |
-| Light slate gray `#778899` | `--pantry-slate-500` | `oklch(0.619 0.032 248.4)` |
-| Dark slate `#3C4552`       | `--pantry-slate-700` | `oklch(0.387 0.025 257.5)` |
-
-Each family provides **50 through 800 in increments of 50** (16 shades).
-Intermediate shades interpolate lightness, chroma, and hue in OKLCH between the
-anchors. Shades outside this range are not part of the UI palette. Lightness
-decreases through each ramp, with chroma tapering toward the ends: slate peaks
-at 0.032 and coral at 0.132, both at 500. Slate 500 and coral 500 share
-lightness 0.619, so equal steps in the two families pair at equal lightness.
-Three-decimal OKLCH rounding can change a source RGB channel by one level.
+The slate and the coral family each have the shades 50 to 800 in steps of 50. Equal steps
+of the two families have about equal lightness.
 
 - **50–100:** quiet light surfaces.
 - **200–400:** quiet fills and category accents; pair with dark text.
@@ -171,49 +131,35 @@ example `color-mix(in oklch, var(--pantry-shadow-color) 24%, transparent)`.
 Neutral black shadows are acceptable; warm or cool literal tints are not,
 because they belong to one theme.
 
-Success uses green, information a slate blue, warnings a restrained amber, and
-danger a crimson. Danger (hue 18, chroma 0.15) is deliberately deeper than
-coral so errors never read as accents; coral never signals state. Always
-include a label or icon with status; category colors do not determine domain
-state. On charts, label series directly and use markers or line patterns; these
-fills alone do not establish sufficient contrast for thin lines or adjacent
-regions.
+Success uses green, information a blue, warnings a restrained amber, and danger a
+red that is deeper than coral, so errors never read as accents. Always include a label or
+icon with status; category colors do not determine domain state. On charts, label series
+directly and use markers or line patterns; these fills alone do not establish sufficient
+contrast for thin lines or adjacent regions.
 
 Use `--pantry-accent` and `--pantry-accent-soft` for decorative animation, and
 `--pantry-accent-text` on `--pantry-accent-surface` for small labeled accents.
-`--pantry-focus` uses an accessible coral shade. Activity effects respect reduced
-motion; animation never carries the only indication of state.
+Activity effects respect reduced motion; animation never carries the only indication of
+state.
 
 ### Appearance and contrast
 
-The default is light. Set `data-portal-theme="light"` or `"dark"` on `<html>` to
-select the shared appearance. The portal's `usePortalTheme` owns system preference
+Without `data-portal-theme`, the appearance is light. Set it to `"light"` or `"dark"` on
+`<html>` to select the shared appearance. The portal's `usePortalTheme` owns system preference
 and persistence; a standalone consumer may set the same attribute explicitly.
 Primitives stay fixed while semantic roles change. Both appearances live in each
 theme file. Do not override palette values in individual components.
 
-In slate-coral light mode, the canvas is slate 100, cards and the sidebar slate
-50, and recessed surfaces and chat slate 150. The sidebar hovers to slate 100
-and selects with coral 100. Dark mode uses slate 800 for the canvas, 750 for
-navigation and recessed surfaces, 700 for raised cards, and 650 for dividers
-and selected fills. Dark chat uses `oklch(0.225 0.018 258)`, below the ramp.
-While chat is open, the workspace floats on the chat surface, so the chat
-surface stays the darkest layer in both appearances, then the canvas, then the
-sidebar. Text uses slate 50–300. Dark sidebar selection adds
-a full slate 400 inset outline. Labeled secondary buttons use the subtle
-`--pantry-button-ring`. Inputs retain `--pantry-ring` for a clear boundary, and
-keyboard focus retains its coral outline.
+Labeled secondary buttons use the subtle `--pantry-button-ring`. Inputs retain
+`--pantry-ring` for a clear boundary.
 
-Workflow inputs use `--pantry-hairline` for their border: slate 500 in light mode
-and slate 400 in dark mode. Workflow panels and playback controls share
-`--shadow-card`. The bakery floor, wall, and grid switch to medium stone
+Workflow inputs use `--pantry-hairline` for their border. Workflow panels and
+playback controls share `--shadow-card`. The bakery floor, wall, and grid switch to medium stone
 materials in dark mode without changing equipment materials or simulation state.
 
 Target at least **4.5:1** for normal text and **3:1** for control boundaries and
 focus outlines on their surrounding surface. Decorative dividers are exempt.
-Use `--pantry-ink` for long reading passages. Light-mode primary actions use
-slate 700 with slate 50 labels and slate 750 hover. Dark-mode actions use slate
-150 with slate 800 labels. Always pair action fills with `--pantry-on-primary`.
+Use `--pantry-ink` for long reading passages. Always pair action fills with `--pantry-on-primary`.
 Use the supplied focus color with an offset so it borders the surrounding
 surface. Changing a token requires checking all its rendered foreground/background
 pairs in both appearances. Measured slate-coral pairs:
@@ -278,10 +224,8 @@ is the working fallback. Body text carries `letter-spacing: 0.005em`.
 
 ### Scale
 
-Global size tokens are `--pantry-text-caption` (12px), `--pantry-text-label`
-(14px), `--pantry-text-body` (16px), `--pantry-text-heading` (24px), and
-`--pantry-text-title` (36–44px). Font stacks remain `--pantry-font-sans` and
-`--pantry-font-display`.
+`--pantry-font-sans` and `--pantry-font-display` hold the font stacks. PRT-01 lists the
+size tokens.
 
 | Role                 | Face / weight | Size / line                              | Notes                                                    |
 | -------------------- | ------------- | ---------------------------------------- | -------------------------------------------------------- |
@@ -301,11 +245,11 @@ Weight 500 is the ceiling; never use 600+.
 
 ## 4. Shape & elevation
 
-- **`--pantry-radius-pill` (`9999px`)** — buttons, chips, select-as-control.
-- **`--pantry-radius-control` (`10px`)** — inputs, selects, rail links, small menus.
-- **`--pantry-radius-notice` (`12px`)** — banners and notices.
-- **`--pantry-radius-card` (`16px`)** — row-list cards.
-- **`--pantry-radius-panel` (`20px`)** — large identity panels and recessed wells.
+- **`--pantry-radius-pill`** — buttons, chips.
+- **`--pantry-radius-control`** — inputs, selects, rail links, small menus.
+- **`--pantry-radius-notice`** — banners and notices.
+- **`--pantry-radius-card`** — row-list cards.
+- **`--pantry-radius-panel`** — large identity panels and recessed wells.
 - Shadows: `--shadow-card` for anything raised; `--ring` for secondary buttons; a
   `--pantry-danger-ring` for destructive controls and `--pantry-primary-ring` for
   the primary action boundary.
@@ -315,29 +259,21 @@ Weight 500 is the ceiling; never use 600+.
 
 ## 5. Components
 
-Class names are the contract — reuse them rather than inventing parallel styles.
+Look in `foundation/ui` before you build a control. Its README gives each component.
 
 ### Buttons
 
-- **Primary** (`.connection-primary-action` on buttons, `.primary-button` on
-  link CTAs): slate pill,
-  light `--pantry-on-primary` text, weight 400, heights 38–48px, hover
-  `--pantry-primary-hover`. One primary action per
-  view region. The auth-only `.signin-button` is a 50px rectangle capped at 26rem,
-  with a 10px radius so the identity choice reads as the page's single entry point.
-- **Secondary** (`button.secondary` anywhere; also the default for
-  `.connection-actions`, `.inline-form`, `.account-row`, and `.portal-nav`
-  buttons): `--paper` pill, `--ring`, hover `--surface`.
-  Row-scoped variants are 34px tall at 13px.
-- **Ghost**: transparent, ink text, hover `--surface` (text links and quiet
-  actions). Icon-only ghosts (dialog and panel closes) use `button.icon-button`:
-  a 36px round target, `--ink-2` glyph, hover `--surface`.
-- **Danger** (`button.danger` anywhere; `.danger-button` in the danger zone):
-  `--paper` pill, `--danger-text` text, danger ring, hover `--danger-bg`.
-- **Confirming state** (`.confirming`): any destructive button's second step —
-  `--danger-bg` fill, `--danger-text` text, label changes to "Confirm …".
-- Disabled: `opacity: .55`, `cursor: wait` (in-flight) or `.45` + `not-allowed`
-  (unavailable). Compact row controls stay on one line. Summary actions may wrap
+- A button with a label is `Button`, and a link with that look is `ButtonLink`. The
+  README gives the variants and the sizes. The classes `primary-button`, `secondary` and
+  `danger` stay for older pages.
+- Show one primary action in each view region. The auth-only `.signin-button` is a 50px
+  rectangle capped at 26rem, with a 10px radius, so the identity choice reads as the
+  page's single entry point.
+- An icon-only close button is a round target with an `--ink-2` glyph and the hover
+  `--surface`.
+- **Confirming state** (`.confirming`): the second step of a destructive button. It has a
+  `--danger-bg` fill and `--danger-text` text, and its label changes to "Confirm …".
+- Compact row controls stay on one line. Summary actions may wrap
   at narrow widths so their full consequence remains readable.
 
 ### Chips (`StatusChip`, `.lifecycle`)
@@ -351,12 +287,9 @@ hover, and `cursor: default` so they never look pressable.
 
 ### Inputs & selects
 
-44px tall, `10px` radius, 1px `--hairline` border, `--paper` fill; focus uses
-`--pantry-focus` for the border and a 2px outline with a 2px offset. Selects are
-`appearance: none` with the shared SVG chevron (data URI in `styles.css`), inset 18px
-from the right, `padding-right:
-46px`. Row-scoped selects (`.account-row select`) are the 34px pill variant.
-Placeholders use `--ink-3`.
+An input has a `10px` radius, a 1px `--hairline` border and a `--paper` fill; focus uses
+`--pantry-focus` for the border and a 2px outline with a 2px offset. Placeholders use
+`--ink-3`. A dropdown is `Select` of `foundation/ui`.
 
 ### Cards & row lists (`.account-list`, `.organisation-list`)
 
@@ -368,9 +301,8 @@ inside the card (`.empty-state`).
 
 ### Page header (`PageHeader`)
 
-Every route starts with an eyebrow, one h1, a one-sentence purpose, and compact
-lifecycle or freshness context when it changes how the page should be trusted.
-Route changes move focus to the h1. Do not repeat the page title inside a card.
+A page has one h1 and at most a one-sentence description. Do not repeat the page title
+inside a card.
 
 ### Drawers and modals
 
@@ -396,43 +328,6 @@ A panel over a page is one of two parts, and what the person does in it decides 
 - The main action is the last one in the footer, after Cancel.
 - A panel that loses typed text asks first, or it keeps the text for the next time.
 
-### Workspace navigation (`ConsoleSidebar`)
-
-The same typed route descriptor supplies every label and path. Above 1160px the
-controlled sidebar is a persistent 264px rail that collapses to 60px. At 1160px and
-below it becomes a full-width drawer that can be completely hidden. Closing that
-drawer never changes the persisted desktop preference. Normal navigation closes the
-drawer; modified link activation retains native browser behavior. The generic shell
-accepts route groups and resolved links while `shell.tsx` supplies Café labels,
-icons, switchers, and footer content.
-
-### Workspace search (`.portal-command-trigger`, `.workspace-command-dialog`)
-
-The centered global-bar search opens the canonical workspace page palette. `⌘K` and
-`Ctrl+K` invoke the same dialog. The search field is an accessible combobox over the
-typed route descriptor; Arrow keys move the active option, Enter navigates, and Escape
-closes the dialog and restores focus to the trigger. At narrow widths the trigger
-retains its search icon and accessible name while the visible label and keycap hide.
-The dialog uses the native modal boundary, contains no domain records or provider
-payload search, and removes its entrance animation under reduced motion.
-
-### Setup progress (`.summary-band`)
-
-Sticky (top 12px) white pill: workspace name, incomplete steps, and one next action.
-It is present only while setup remains incomplete and disappears for active or
-archived workspaces.
-
-### Left rail (`.console-sidebar`)
-
-Above 1160px it has a hairline right border and fills the shell height. Its expanded
-width is 264px; the topbar control collapses it to a 60px icon rail with the same
-280ms coordinated width, padding, gap, label, and page-grid transition. The PANTRY
-brand, product switcher, and workspace switcher stay pinned while navigation scrolls.
-The desktop preference persists locally and every related transition is removed under
-reduced motion. Both switchers expose keyboard-operable menus with Arrow, Home, End,
-and Escape behavior. Grouped routes keep accessible names and title tooltips when
-their visible labels collapse. Incomplete workspaces may show their setup checklist.
-
 ### Shared state patterns
 
 - `EmptyState` explains why a useful record is absent and offers at most one next action.
@@ -442,78 +337,43 @@ their visible labels collapse. Incomplete workspaces may show their setup checkl
   and diagnostic metadata.
 - `StatusChip` carries one typed lifecycle or work outcome; color never carries the
   meaning by itself.
-- `ResourceList`/`ResourceRow` and `WorkQueue`/`WorkItem` provide labeled list
-  semantics, facts, status, due state, and row-scoped actions.
-- `ActionBar` groups typed primary, secondary, and danger actions.
-- `PageContent<T>` is a closed route state: loading, ready with freshness, empty,
-  failed with recovery, or unauthorized. Route responses are normalized once before
-  they reach a page. Refreshes retain usable content with an updating notice when the
-  route can truthfully keep showing the previous projection.
+- `WorkQueue`/`WorkItem` provide labeled list semantics, facts, status, due state, and
+  row-scoped actions.
 
 ### Today
 
-Today is the first page of a workspace. Its order is fixed: the shop now, what needs the
-person, then how the shop does.
+PRT-01 describes the strip, To do and the board. These rules hold for a change to them:
 
-**The strip** at the top is one `GlanceStrip` of `GlanceTile`s, for a person who looks from
-across the room with busy hands: Kitchen orders, To pack, On the counter, Stock, Sales
-today. A tile is a name, one large figure, one small picture and one short line, and it
-opens the page of its part. The figure of a tile is the only large number of the Portal.
-A figure counts the work that waits (the open orders, the products to bake, the items to
-order), so a zero is a calm shop; the Sales tile is the amount of the day. The picture is
-one dot for each thing in the color of its state (`StateDots`), the photos of the products
-to bake (`StatePhotos`), or the line of the day (`PaceSpark`). The dots are large while two
-rows hold them. The figure and the line name each state that the picture shows, so no fact
-is in a color only. A tile whose read runs or failed shows "–" and says which.
-
-A tile turns red (`tone="bad"`) only for a thing that is late now, with a person who waits:
-the late orders of the kitchen. Its figure then counts the late things. Do not use the red
-tile for work that can wait, such as an item to order: with two red tiles, none is the first.
-
-Today stays open on a screen in the kitchen, so an old number must not look like a new one.
-A tile or a card whose reads get no answer (`oldSince` of `useLatestRead`) is pale and says
-"Last update 2:20 PM", also when it was red. When the page itself gets no answer, one
-warning line at the top says so. The page moves to the new day at midnight.
-
-**To do** is one `WorkList`; its rows come in the order **Approve**,
-**Bake**, **Order**, **Pack**, **Problem**, and each row starts with its kind. A row is one
-line: a title, one note, one number at most and one action at most. A row about one product
-has its photo before the title (`picture`). Work of one kind with
-no action on this page is one row with its number, so the list stays short. A second number or a second
-action belongs on the page that the row opens. A row with nothing to do is not in the
-list.
-
-**The board** below it is one `ChartCard` for each part of the business: Sales today, On
-the counter, Stock to watch, Money, What sold today, Busy hours. A card says its facts in one line of words above its
-chart, and a number in a card has the size of the text beside it: no large number. A card
-with nothing to show keeps the shape of its chart: the hours of the day with a flat line,
-rings with no product, tiles with no words, a grid of empty hours. Its line says why it is
-empty. A new card or tile needs a read that exists, runs only while the page is open and
-writes nothing.
-
-The attention items and the blockers come from the server-owned Home view, and the page
-never merges raw provider responses in the browser. A block whose read fails says so; it
-does not display invented zeroes.
+- The order is fixed: the shop now, what needs the person, then how the shop does.
+- The figure of a tile is the only large number of the Portal. It counts the work that
+  waits, so a zero is a calm shop; the Sales tile is the amount of the day. A number in a
+  card has the size of the text beside it.
+- A tile turns red (`tone="bad"`) only for a thing that is late now, with a person who
+  waits: the late orders of the kitchen. Do not use the red tile for work that can wait,
+  such as an item to order: with two red tiles, none is the first.
+- No fact is in a color only: the figure and the line name each state that the picture
+  shows.
+- Today stays open on a screen in the kitchen, so an old number must not look like a new
+  one.
+- A new card or tile needs a read that exists, runs only while the page is open and
+  writes nothing. A block whose read fails says so; it does not display invented zeroes.
 
 ### Charts
 
-Charts are in `foundation/ui/charts.tsx`, drawn with [visx](https://visx.airbnb.tech/):
-`PaceChart`, `Ring`, `LevelBar`, `ShareBar`, `DayBars`, `MixChart` and `HeatGrid`, inside a
-`ChartCard`; `StateDots`, `StatePhotos` and `PaceSpark` are the small pictures of a
-`GlanceTile`. A mark of a tile that asks for work (red, amber, blue) has a contrast of 3 to 1
-or more against its card; green and gray are pale, because they ask for nothing. Import
-them from `@kiji-kinetics/ui/charts`. A chart takes numbers that the page calculated; it
-reads nothing. The accent color is the value that the chart is about, green
-(`--pantry-chart-ok`, a matcha green that is lighter than the green of text) is "ahead" or
-"enough", red is "behind" or "out", and gray is the comparison. Colors come from the
-Portal tokens and mix in `oklab`. Add a new chart there, on visx; do not add a second
-chart library.
+`foundation/ui/README.md`, section "Charts", lists the charts. Their color rules are:
+
+- The accent color is the value that the chart is about. Green (`--pantry-chart-ok`, a
+  matcha green that is lighter than the green of text) is "ahead" or "enough", red is
+  "behind" or "out", and gray is the comparison.
+- A mark of a tile that asks for work (red, amber, blue) has a contrast of 3 to 1 or more
+  against its card; green and gray are pale, because they ask for nothing.
+- Colors come from the Portal tokens and mix in `oklab`.
 
 ### Sign-in
 
 The sign-in route uses a full-height split canvas rather than a card. At wide widths,
-the 36% access panel appears first in the DOM and contains the Pantry Café identity,
-one h1, the Google action, its access explanation, and a quiet footer note. The warm
+the 36% access panel appears first in the DOM and contains the Kiji Pantry brand,
+one h1, its access explanation, the Google action, and a quiet footer note. The
 story panel carries one supporting h2 and a concise product statement. A 1px hairline
 separates the panels; neither panel uses a shadow.
 
@@ -526,11 +386,11 @@ action remains a native link because authentication leaves the React application
 
 - Inline error (`.error-text`, `.portal-error`): `--danger-text`, danger-tinted 12px
   radius bar. For anything that needs user action.
-- Success/ready (`.readiness-ready`, `.notice-text`): ok tints.
+- Success (`.notice-text`): ok tints.
 - Blockers (`.blocker-list`): warn tints with a `<ul>` of human sentences.
 - Evaluating (`.readiness-evaluating`): `--surface`, `--ink-2`.
 - **Toasts (sonner)**: transient confirmations only ("Invitation sent", "Setup
-  saved"). Themed via the `[data-sonner-toaster]` variables — paper bg, 14px radius.
+  saved"). Themed via the `[data-sonner-toaster]` variables.
   Never toast an error that belongs next to the control that failed; never banner a
   transient success.
 
@@ -545,33 +405,17 @@ two-step `.confirming` button with a 5-second auto-revert.
 
 ## 6. Layout
 
-- Spacing uses `--pantry-space-{1,2,3,4,6,8,12}`: 4, 8, 12, 16, 24, 32,
-  and 48px. Use these for new component gaps and padding; keep existing layout
+- Use the spacing tokens for new component gaps and padding; keep existing layout
   dimensions when their content requires them.
-- `--pantry-motion-fast` is 150ms for color feedback and becomes 0ms under
-  reduced motion. Animate explicit properties only.
-- State changes move on springs. `--motion-quick` (210ms) covers icons, presses,
-  tooltips, and small disclosures; `--motion-smooth` (340ms) covers containers,
-  drawers, and layout; `--motion-glide` (390ms, 1.5% overshoot) is reserved for
-  one shape morphing between states. Leaving elements use `--motion-exit`. Each
-  is a `transition` shorthand of a `--pantry-spring-*` duration and `linear()`
-  easing; springs never bounce further than glide. Continuous loops such as
-  spinners and shimmers keep their own easing.
+- Animate explicit properties only. Continuous loops such as spinners and shimmers keep
+  their own easing.
 - A control that changes state stays one element: its content swaps with a
   short blur and scale, and swapping text leaves before the new text enters.
-
-- Shell: full-height left rail with PANTRY and the workspace picker → content top nav
-  (60px, `--ground`, hairline bottom) with the sidebar toggle, current page, workspace
-  search, and identity menu → `.portal-shell-workspace` grid
-  (`264px minmax(0,1fr)`, or `60px minmax(0,1fr)` when collapsed, above 1160px) → `.portal-main` capped at
-  `min(100%, 1040px)`, centered, `44px 28px 88px` padding.
 - Section anatomy (`.portal-band`): hairline top border, `34px 0 40px` padding,
   display h2 (with `scroll-margin-top: 96px` for anchors), one-sentence `--ink-2`
   description ≤55ch, then controls, then the card/list.
-- Breakpoints begin at **560px** (single-column content reflow) and
-  **1160px** (persistent rail above it, compact drawer at and below it). Sign-in
-  changes from split to stacked at **760px**.
-  Component rules may change earlier when their content no longer fits.
+- PRT-01 lists the breakpoints. Component rules may change earlier when their content no
+  longer fits.
 - Whitespace is the luxury signal — never two dense columns of prose side by side.
 - Focused controls have at least 44px targets or equivalent spacing. Sticky chrome
   reserves scroll margin, safe-area insets remain clear, and data rows reflow at
@@ -591,16 +435,10 @@ two-step `.confirming` button with a 5-second auto-revert.
   assessment is missing or unevaluated. Manual "Refresh status" stays as the
   secondary affordance. Users never meet `readiness_not_evaluated`.
 - **Confirmation friction is proportional to damage.** Reversible mutations: none.
-  Disable/remove/revoke: two-step confirm. Archive: type-to-confirm. Nothing uses
+  Disable/remove/revoke: two-step confirm. Archive: type-to-confirm. Do not use
   `window.confirm`.
-- **Conflict recovery.** `ControlApiError` carries the server code; on
-  `configuration_version_conflict` the page silently re-fetches and shows the
-  standard copy: _"This workspace was changed in another session. The page has been
-  refreshed. Try again."_
 - **Failure honesty.** Load failures render the `load_failed` card (message + Try
   again) — only a real 401 shows sign-in.
-- **Titles.** Every view sets `document.title` (`Workspaces · Pantry`,
-  `<page> · <workspace> · Pantry Café`, `Sign in · Pantry`).
 
 ---
 
@@ -612,7 +450,7 @@ two-step `.confirming` button with a 5-second auto-revert.
 - Errors say what went wrong and what to do next, in full sentences, no apology:
   "Enter the Stripe secret key." / "Choose a replacement default account before disabling this
   connection."
-- Blocker codes are always translated to imperative sentences (`formatBlocker`):
+- Blocker codes are always translated to imperative sentences:
   `communication_connection_missing` → "Connect Slack." Add a mapping for every new code.
 - Destructive copy states consequences and recovery honestly: "Archiving disables
   all provider connections immediately … stays restorable until the purge begins."
@@ -643,14 +481,9 @@ two-step `.confirming` button with a 5-second auto-revert.
 
 ## 10. Extending the system
 
-- **New connectors**: reuse the connect-button + account-row + lifecycle-chip
-  pattern. When the catalog outgrows inline buttons, the intended evolution is a
-  connector card grid, with the rail listing connectors with status dots and the
-  main pane becoming per-connector detail — the chip/lifecycle vocabulary already
-  supports it.
 - **New resource pickers** (channels, accounts, catalogs): use server-side query +
-  cursor pagination (the resources API pattern) behind a typeahead combobox; never
-  slurp all pages into a `<select>`.
+  cursor pagination (the resources API pattern) behind a typeahead combobox
+  (`Select.Search`); never load all pages into one list.
 - **New sections**: follow the `.portal-band` anatomy and add a rail entry only when
   the section exists — no "coming soon" placeholders.
 - When in doubt, the answer is usually: warmer, quieter, lighter, sentence case.

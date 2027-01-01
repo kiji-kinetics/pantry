@@ -407,9 +407,8 @@ Neighbours:
   profiles and payments.
 - **COM-05** owns the merchant operations: the governed action flows, the export
   catalog, suppliers and purchase requests, and the merchant brief.
-- **CAFE-01** owns menus, boards, the order queue and the QR order pages.
-  [Plan 90](../../../plan-90-cafe-pos-checkout.md) owns the Register and the
-  `point_of_sale` checkout.
+- **CAFE-01** owns menus, boards, the order queue, the QR order pages and the steps of a
+  counter sale.
 - **KIT-03** and **KIT-04** own recipe workflows and costs. Kitchen owns the execution
   of a procedure. The selected commerce system owns stock, lots, orders and fulfillment.
   The cobot bake path (formerly Plan 24) stays outside commerce stock ownership.
@@ -424,8 +423,8 @@ Neighbours:
 - An Offer has no location scope and no validity time, and it names no Market. A Market
   gives the country prices. The source documents give an Offer for each country and
   location, with one rule that selects it.
-- Code outside the provider modules still branches on the system kind or its source.
-  Step A2.5 of [Refactor 17](../../../refactor-17.md) owns these branches.
+- Some code outside the provider modules compares the system kind with `builtin_commerce`.
+  Only this kind exists, so these checks always pass.
 - The contracts have no unit conversion (`QuantityConversion`). Backorders in Kiji
   Checkout are not built: an allocation cannot be more than the available stock.
 - Planned and in-progress production batches are not built. A batch records a completed
@@ -435,8 +434,6 @@ Neighbours:
 - The Portal has no page for capability activations.
 - A change of the commerce system after onboarding has no migration path.
 - The Portal makes only the `cafe_patisserie` demonstration.
-- `apps/storefront/wrangler.jsonc` says that the domain of the QR order pages is not
-  chosen. No route sends an order page host to the Worker.
 
 ## Sources
 

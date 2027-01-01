@@ -7,6 +7,5 @@
   "docs/architecture/integrations.md -> ../../workers/platform/src/message-link-reader.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/provider-credential-cutover.ts": 1,
   "docs/architecture/integrations.md -> ../../workers/platform/src/slack-stream.ts": 1,
-  "docs/architecture/integrations.md -> ../../workers/platform/src/stored-attachment.ts": 1,
-  "docs/experiement-1.md -> ../workers/platform/src/actors/harness-tool-catalog.ts": 1
+  "docs/architecture/integrations.md -> ../../workers/platform/src/stored-attachment.ts": 1
 }

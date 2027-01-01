@@ -240,9 +240,10 @@ approval and the receipt of the person's own action on that page.
 
 - A commerce proposal of an agent ends with an outcome, and the agent learns it: the
   chat gets one follow-up turn when the change is applied, failed or rejected, or
-  when its card expired (COM-05, "The follow-up turn"). The other proposal kinds
-  (Kitchen, Books, Café, Devices, mailbox, memory, a side Case) start no turn
-  yet: the agent learns their state when it reads.
+  when its card expired (COM-05, "The follow-up turn"). The card of an operation does
+  the same (FND-12). The other proposal kinds (a bake, a recipe workflow, a draft of
+  Books, a reply draft, a memory, a side Case) start no turn yet: the agent learns
+  their state when it reads.
 - No tool takes a step of a staff page now: each such step became an operation
   (FND-12), with a card where the step needs a person. The effect kind `staff_page` of
   `session-support.ts` has no caller, and wave 7 of Plan 200 removes it.
@@ -580,17 +581,17 @@ The routes are under `/v1/control/organisations/:id`:
 The role is the role of the person who asked. The agent has no role of its own. A
 proposal tool only stages its proposal. A person approves or confirms it (FND-06).
 
-| What the agent or the person may do                                       | Viewer | Operator                                                               | Admin and owner |
-| ------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------- | --------------- |
+| What the agent or the person may do                                       | Viewer | Operator                                                          | Admin and owner |
+| ------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------- | --------------- |
 | Send a message in a Portal chat                                           | No     | Workspace canvas chat or a private chat on one of the three pages | Yes             |
-| Give the agent the page on screen                                         | No     | Register, Order queue or Production requests                                                   | Yes             |
-| Agent: take a step of a staff page, with the capability                   | No     | Yes, also from Slack                                                   | Yes             |
-| Agent: get the Kitchen, Costs and Pastry Bench commands, in a Portal turn | No     | No                                                                     | Yes             |
-| Agent: get the Register commands, in a Portal turn                        | No     | Yes                                                                    | Yes             |
-| Agent: open a Portal page, and read the screen, in a Portal turn          | No     | Yes                                                                    | Yes             |
-| Read the effects that wait, and post a receipt                            | No     | Yes                                                                    | Yes             |
-| Read a Portal chat                                                        | No     | Their own private chat on one of the three pages                            | Yes             |
-| Get a relevance suggestion. Read On screen                                | No     | No                                                                     | Yes             |
+| Give the agent the page on screen                                         | No     | Register, Order queue or Production requests                      | Yes             |
+| Agent: take a step of a staff page, with the capability                   | No     | Yes, also from Slack                                              | Yes             |
+| Agent: get the Kitchen, Costs and Pastry Bench commands, in a Portal turn | No     | No                                                                | Yes             |
+| Agent: get the Register commands, in a Portal turn                        | No     | Yes                                                               | Yes             |
+| Agent: open a Portal page, and read the screen, in a Portal turn          | No     | Yes                                                               | Yes             |
+| Read the effects that wait, and post a receipt                            | No     | Yes                                                               | Yes             |
+| Read a Portal chat                                                        | No     | Their own private chat on one of the three pages                  | Yes             |
+| Get a relevance suggestion. Read On screen                                | No     | No                                                                | Yes             |
 
 | Limit                                                                                                                                 | Value                                 | Constant                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -639,10 +640,8 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   context load (`prepare_context`). FND-06 owns capabilities, grants, permission
   requests and approval. FND-07 owns the labels and the exit check. FND-10 owns rooms.
 - Each area owns the commands behind its tools. KIT-01 owns the Kitchen workspace, and
-  KIT-04 Costs & margins. CAFE-01 owns menus and the order queue, and COM-01 to COM-05
-  commerce. DEV-01, ORG-02, INB-01, INT-01 and BRN-01 own their tools. The Register
-  ([Plan 90](../../plan-90-cafe-pos-checkout.md)) stays with its plan; the bake tools
-  originated in Plan 24 (removed).
+  KIT-04 Costs & margins. CAFE-01 owns menus, the order queue and the Register, and COM-01
+  to COM-05 commerce. DEV-01, ORG-02, INB-01, INT-01 and BRN-01 own their tools.
 
 ## Open work
 
@@ -681,15 +680,13 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   (BRN-01), and `activity_read` does not read Brain. The state of a ledger action
   comes from the 100 newest ledger entries, so an older proposal has `current: null`.
   The read joins no memory proposal, no side Case, no email or Slack message proposal
-  and no bake proposal. A decision on a commerce card starts a follow-up turn (COM-05).
-  A decision on any other proposal starts none: the agent learns the state when it
-  reads. No journey proves the call list of a script when Pi fails outside the
-  script.
-- **No tools yet:** Projects, Memory edits and evals, terminals, checkout, payment
-  accounts and payouts, the Vault and API keys.
-- **No journey with a real model.** In the journeys of the Kitchen run, layout and
-  production tools, of `recipe.save` and of the supplier tools, the model answers from
-  a script. The repository has no journey that runs these tools with a real model.
+  and no bake proposal. A decision on a commerce card (COM-05) or on the card of
+  an operation (FND-12) starts a follow-up turn. A decision on any other proposal starts
+  none: the agent learns the state when it reads. No journey proves the call list of a
+  script when Pi fails outside the script.
+- **No tools yet** for a change of Memory, of an eval, of the Vault or of an API key.
+- **No journey with a real model** runs the Kitchen run and layout tools. In their
+  journeys, the model answers from a script.
 
 ## Sources
 

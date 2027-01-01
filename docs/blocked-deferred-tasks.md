@@ -1,109 +1,136 @@
 # Blocked and deferred tasks
 
-This register records work intentionally paused behind an external dependency
-or a later product decision. The owning plan remains authoritative for design
-and completion criteria.
+This register holds work that waits for an outside party, for the owner or for a later
+decision. A spec describes what is built. An open plan in `docs/` holds a design that
+somebody must still build. Delete an entry when its work is done or refused.
 
-## Plan 32 — WhatsApp customer support
+## WhatsApp customer support
 
-Deferred on 2026-09-08 while Pantry waits for Meta to permit external customer
-onboarding.
+Waits for a working Meta business account, and then for Meta's approval that Pantry connects
+the WhatsApp accounts of other businesses. INB-01, INT-01 and
+[the development sandbox](runbooks/whatsapp-development-sandbox.md) describe what is built.
 
-### Meta approval dependencies
+Before the approval:
 
-- Finish the Japanese company incorporation.
-- Update the Meta Business Portfolio and Pantry's public policies with the final
-  legal entity name, address, and company support contact.
-- Complete Meta Business Verification and any required Access Verification.
-- Submit App Review for `business_management`,
-  `whatsapp_business_management`, and `whatsapp_business_messaging`.
-- Obtain Advanced Access and permission to onboard businesses outside Pantry's
-  Meta app roles.
-- Confirm that each organisation can fund its own WhatsApp account without Pantry
-  sharing a credit line.
+- Finish the incorporation of the Japanese company. Put its legal name, its address and its
+  support contact into the Meta Business Portfolio and the public policies.
+- Complete Meta Business Verification and each Access Verification that Meta asks for.
+- Send [the review package](runbooks/whatsapp-meta-review-package.md) for
+  `business_management`, `whatsapp_business_management` and `whatsapp_business_messaging`.
+- Get Advanced Access, and the permission to connect a business with no role in the Meta app.
+- Confirm that each Organisation pays for its own WhatsApp account.
 
-### Resume after approval
+After the approval:
 
-- Complete Embedded Signup with an organisation-owned test business and verify that
-  Pantry stores its organisation-specific credential.
-- Cut the existing test connection over from its legacy credential only after
-  the organisation credential, WABA subscription, and one inbound message are proven.
-- Run the controlled live recovery drill: stage a second known-good signup,
-  revoke the first organisation credential, verify subscription and content cleanup,
-  complete fresh signup, and receive another inbound message.
-- Confirm Meta's production token lifetime, permission grant, app-subscription
-  removal response, and ambiguous-send status-webhook behavior.
-- Run one isolated real-phone-number production canary.
-- Open external organisation onboarding after the review, recovery drill, funding
-  boundary, public legal details, and canary all pass.
+- Complete Embedded Signup with a test business that an Organisation owns. Verify that
+  Pantry stores the credential of that Organisation.
+- Run the recovery drill: a second signup, a revoked first credential, the cleanup, a fresh
+  signup and one more inbound message.
+- Confirm the lifetime of a production token, the permission grant, the answer to a removed
+  subscription and the status webhooks of an uncertain send.
+- Run one test with a real phone number, and then open the signup to other businesses.
 
-Keep the current production WhatsApp credential and WABA subscription intact
-until a replacement credential has passed the live cutover checks.
+## Supplier payouts
 
-References:
+Waits for the providers. The only provider in the code is `unavailable.ts`
+(`areas/commerce/server/payout-providers/`).
 
-- [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md)
-- [WhatsApp development sandbox](runbooks/whatsapp-development-sandbox.md)
-- [Meta review package](runbooks/whatsapp-meta-review-package.md)
-- [2026-09-04 Embedded Signup drill](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-32-meta-embedded-signup-drill-2026-09-04.md)
+- Wise must approve API funding and statement access for the Japanese business profile.
+- GMO Aozora must accept the production access of Pantry in writing.
+- The approved provider gives its credentials and its API specification.
 
-## Plan 33B — Supplier payouts
+Then build the adapter of one provider, the quote, the approval and one complete payout with
+its receipt. Verify uncertain results, double sends, returns and the life of the credential.
+One provider does not wait for the other.
 
-Blocked on provider access approvals as of 2026-09-08. Local foundations exist;
-provider adapters and the initial provider-backed quote-to-approval flow remain
-unfinished.
+## Payments and hardware
 
-### External blockers
+- **Square, a second seller.** Connect a different Sandbox seller to a second Organisation.
+  Verify the payment authority, the refresh and the revocation of each one.
+- **Counter hardware.** The Square app on an iPad, the Square Terminal and the Star printer
+  wait for the devices and a live Square location. The `stera` terminal waits for the
+  POS-link specification of SMBC and GMO Financial Gate. Then build its protocol in
+  `crates/shop-gateway/src/terminal.rs` and an operation that assigns the terminal. Follow
+  [the hardware runbook](runbooks/plan-90-hardware-acceptance.md). A live charge needs the
+  owner's approval.
+- **KOMOJU.** A test account must prove the payment frame, the cancel answers and the
+  chargeback fields (COM-04). The account waits for the incorporation.
+- **A crypto plugin.** The port for an outside provider and a Seams identity wait until
+  Seams builds its first plugin (COM-04).
+- **Cash at the counter.** The route `…/commerce/counter-policies` publishes the policy that
+  turns cash on. No page of the Portal and no agent tool calls it. Build an operation and
+  its control on Counters & payments.
 
-- Obtain Wise enterprise approval for API funding and statement access on the
-  Japanese business profile.
-- Obtain GMO Aozora's written acceptance of Pantry's production access arrangement.
-- Obtain the approved provider's credentials and contracted API specifications.
+## Shop pages
 
-### Resume per provider after approval
+- **Shop map.** The map of the order page needs a Google Cloud project with billing and a
+  Maps Embed key that is limited to the shop pages. Set `GOOGLE_MAPS_EMBED_KEY` on
+  `pantry-commerce`.
+- **Addresses outside Japan.** The address check needs a second provider and a decision of
+  the owner.
+- **Order ahead.** A sign-in by email code waits for the binding `NOTIFICATION_EMAIL` on
+  `pantry-commerce`. A cancel button for the buyer and a lead time for each product wait
+  for a request of a shop.
 
-- Implement the authenticated adapter and provider-backed quote preparation,
-  exact economics approval, and operator presentation.
-- Complete one end-to-end payout: approved payable, submission, funding or
-  bank-side action where required, reconciliation, and receipt.
-- Verify provider-specific uncertainty, duplicate prevention, returns, failures,
-  credential lifecycle, and the supported route/amount certification matrix.
+## Books and costs
 
-Either provider can proceed independently once its prerequisites are available.
-Speculative adapter and fixture work remains paused.
+- **Tax rate of each order line.** Food that a guest eats in is 10%, and takeaway food is
+  8%. Commerce needs a tax design first (the commerce spec, section 22). A refund must then
+  keep the rate of each amount. Do this before the first café opens.
+- **Gift card entries.** Waits for gift card sales in the commerce engine. A sale then posts
+  to 前受金 (対象外), and an expiry to 雑収入.
+- **PDF bills.** Pantry stores a PDF bill, and a person types its lines. Waits for a file
+  part in Pi or a renderer of PDF pages. Resume in `areas/books/server/receipt-read.ts`.
+- **freee, Money Forward, Yayoi and Xero.** The owner stopped this until a paying shop asks.
+  Start from [the import formats](../services/ledger/docs/journal-import-formats.md). Write
+  manual journals, not freee deals. The shop must turn off its register link and its bank
+  sync, because each sale counts twice otherwise.
+- **Japan price catalogue.** Not built: a press that adds a new ingredient from the
+  catalogue, a list of about 300 items, a trend line of 90 days and a notice at a move of
+  10%. Resume when the owner asks (KIT-04).
 
-References: [Plan 33B](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-33B-payouts.md) and
-[implementation record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-33BC-completion-record.md).
+## Kitchen
 
-## Plan 33D — Square release acceptance
+- **Old scenario writers.** The Simulator still saves financier scenarios as
+  `bakery_scenario` and `bakery_production_scenario`. Move these saves to `kitchen_scenario`,
+  and then remove the two routes under `commerce/bakery/`. The one-way import exists.
+- **The second planner.** The production and rehearsal workspaces still run on
+  `schedule.ts` (KIT-01). The owner decides: move them to the production engine (35 to 60
+  days, and results change) or remove them (4 to 6 days). Default: keep them.
 
-Deferred by the user on 2026-09-08. P33C is complete for the agreed Sandbox scope,
-including exact-binding certification. Resume these tasks only when requested:
+## Platform
 
-- **Distinct-seller isolation:** connect a distinct Sandbox seller to the second
-  Pantry organisation and verify payment authority, refresh, and revocation isolation.
-  Both current connections use the Japan seller. Preserve them until replacement
-  is explicitly undertaken; a separate Square login may not be necessary.
-- **Physical Terminal/live certification:** after the Sandbox release gates pass,
-  obtain hardware and explicit approval for live charges and planned refunds.
-  Verify pairing, expiry/replacement, payment, cancellation, offline/interruption
-  recovery, refunds, receipt agreement, and credential lifecycle. Record costs
-  and certification for the exact production binding.
+- **One table shape for the five outboxes.** The owner said "not now" on 27 November 2026.
+  Resume after the next fault of an outbox, or with a sixth outbox. Change one outbox in
+  each release, and keep the old reader until production proves the new one.
 
-Reference: Plan 33D.
-Sandbox completion does not imply production readiness.
+## Voice and the shared kitchen screen
 
-## Deferred product proposals
+- **Voice in a shop.** One full shift with voice control, a room-sound recording, and then the
+  Qwen3-ASR measurement with one week of use. Resume when a shop is open (VOX-01).
+- **Questions on the shared kitchen screen.** A turn of Sous Chef acts for one person, and no turn
+  with fewer reads exists for a screen. Build it when a shift shows that the kitchen asks. A
+  shift on a real tablet, with a pad and a held microphone button, is also open (PRT-01).
 
-These documents remain discoverable outside the active Kitchen/Café delivery
-sequence. Their existence creates no implementation requirement.
+## Accounts, providers and names
 
-| Proposal                                                                 | Current boundary and resume condition                                                                                              |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [Plan 29G: Outlook](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29G-outlook-mail-integration.md)                | The typed Gmail facet exists. Outlook adapter and acceptance remain deferred; resume for a selected customer or supplier workflow. |
-| [Plan 29H: Apple Mail](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29H-apple-mail-integration.md)               | Retain as a proposed provider extension. Resume only with an accepted operational need and verified provider boundary.             |
-| [Plan 130: Review and reputation signals](plan-130-review-and-reputation-signals.md) | Deferred on 2026-12-14. Not needed immediately; resume only after completing a prompt-injection threat model for public Google Maps / Tabelog review ingestion (classifier isolation, reply-draft checks, no raw text in Slack, Plan 89 enforcement). |
+- **Kiji billing.** Waits for the owner's Kiji Stripe account. Then set the two secrets, the
+  price id of Jev and `PANTRY_KIJI_AI_SALES_FROM`, and run
+  `scripts/stripe-billing/set-up.mjs` (BIL-01).
+- **A Gemini key of an Organisation.** An answer in production waits for a key with prepaid
+  credit. Run `gemini:live-key`, one Portal chat and one Slack turn (FND-04).
+- **Google brand verification** and the names at Square, Stripe and Meta wait for the owner
+  ([Google OAuth](integrations/google-oauth.md)). The legal name waits too (ENG-03).
+- **The second old Cloudflare account** is empty. The owner can close it since 30 December 2026.
+- **Japanese text.** No native speaker has reviewed it. The owner decides if a reviewer is
+  paid. Start with the pages that a shop uses each day.
 
-[Plan 48](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-48-ecommerce-agent-semantic-verification-and-case-routing.md)
-records withdrawn features. Its scope stays closed. Any future proposal needs
-new merchant evidence and a new decision.
+## Product proposals
+
+Nobody builds these now, and an entry gives no order to build one.
+
+| Proposal                                                                      | When to resume                                                                      |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Outlook mailboxes                                                             | A customer or a supplier workflow needs one. The typed Gmail facet exists (INB-01). |
+| Apple Mail mailboxes                                                          | A shop needs it, and the boundary of the provider is verified.                      |
+| [Plan 130: Reviews and reputation](plan-130-review-and-reputation-signals.md) | The owner asks, and the prompt-injection threat model of the plan is complete.      |

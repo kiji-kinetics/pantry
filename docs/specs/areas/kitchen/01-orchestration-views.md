@@ -366,10 +366,13 @@ positions for the former Fujii shift furniture. Other rooms keep their edits.
 
 ### The scheduler
 
-`packages/production-simulation/src/recipes/bakery/schedule.ts` is TypeScript with no
-React, Three.js or wall clock. It keeps the café order demand in module state: the rush
-preset, the channel filter and the custom orders. The full run and the stepped run use
-the same loop.
+The shift runs on the production engine of KIT-03 (`recipes/bakery/floor-run.ts` in
+`packages/production-simulation/src/`). `schedule.ts` in the same folder is a second
+planner with the same rules. Only the production and rehearsal workspaces run it, because
+the engine has no form for their trays: several trays for one robot cell, successors,
+injected faults and the rehearsal procedure. Both are TypeScript with no React, Three.js
+or wall clock. The café order demand is a store of the page (`vitrine-demand-store.ts`),
+and a stock query takes it as a parameter.
 
 1. Time is whole seconds from the shift start. Intervals are half-open.
 2. At each event time the loop settles running tasks and pickups, applies assumed
@@ -417,7 +420,7 @@ or `injected-failure`. The scheduler has no physical source.
   assumed recovery. No MuJoCo state crosses between the two cell models.
 - MuJoCo runs as WebAssembly in one Web Worker of the page
   (`production-run/engine-jobs.ts`). Jobs run one at a time, at most 2000 steps for each
-  call and 125 s of wall time for each job (`STEPS_PER_CALL`, `MAX_WALL_MS`).
+  call and 125 s of wall time for each job (`STEPS_PER_CALL`, `ENGINE_LIMIT_MS`).
   `BrowserProductionRun` (`browser-production-run.ts`) starts no second run while one
   runs. The scheduler models overlap in logical time.
 
@@ -481,7 +484,10 @@ or `injected-failure`. The scheduler has no physical source.
 - A run with native artifacts is staged first, private to the admin who uploads it.
   Publication needs each staged artifact. The stage and the publication read the
   stored artifacts with one R2 listing of the run's artifact folder. The server reads
-  no engine file.
+  no engine file. The publication copies each artifact to the published run and then
+  removes the staged objects. The owner chose this copy on 9 December 2026, with no
+  store by digest and no D1 row: the largest measured save was about 86 MB. Look at
+  this choice again when a save is above 100 MB.
 - Local files: a production file is `bakery-production-workcells` version 9 on export,
   and an import accepts versions 7, 8 and 9. A rehearsal file is `bakery-rehearsal-run`
   version 4. A file is validated at one boundary and rebuilt through the compiler, so
@@ -589,7 +595,11 @@ A person without the role is refused by the gate (`organisation_role_insufficien
   shift cannot run or the scenarios that use a layout. The dock shows that sentence in
   the person's language.
 - **Not operations.** A run from sales data, a sweep and a cost projection keep nothing:
-  they stay routes and read tools. The import of a legacy scenario stays a route of the
+  they stay routes and read tools. A run from sales data uses the observed sales. The
+  estimate of the pieces lost after a sell-out (KIT-05) is a switch that is off by
+  default. If it adds pieces, the run is marked `assumed`. A product with no linked workflow
+  stays in the result with its units (`unmodelledSkus`). A stored scenario holds no
+  buyer data and no order id. The import of a legacy scenario stays a route of the
   page. A saved run of the workspace, the physics summaries and the findings of a
   browser run are results that the browser computed: the page sends them, and no agent
   gives them. A change of a recipe workflow stays a proposal that an owner or an admin
@@ -635,8 +645,9 @@ A person without the role is refused by the gate (`organisation_role_insufficien
   scenario save or another copy does not stale a copy.
 - **R2** (binding `ARCHIVE`): `bakery-runs/<org>/<sha>` for saved runs,
   `bakery-run-prepared/<org>/<user>/<id>` for staged runs and
-  `bakery-run-artifacts/<org>/<user>/<id>/<digest>` for artifacts. A write uses
-  `etagDoesNotMatch: "*"`.
+  `bakery-run-artifacts/<org>/<user>/<id>/<digest>` for staged artifacts and
+  `bakery-run-published/<org>/<sha>/<digest>` for the artifacts of a published run. A
+  write uses `etagDoesNotMatch: "*"`.
 - **Snapshot kinds** (`bakery-run-snapshot.ts`): `saved` (stored as
   `persistent-production`), `linea-rehearsal`, `eagle-rehearsal`, `bakery-appliance-run`,
   `bakery-orchestration-run` v1–4, `bakery-workcell-experiment` v1–3,
@@ -695,17 +706,20 @@ selection and no capability.
 | Apply an agent proposal on the page (edit, replacement, production control) | No page commands | No page commands | Yes             | Proposal only                                  |
 | Dispatch a physical device                                                  | No               | No               | No              | No                                             |
 
-| Time limit                                     | Value                           | Constant                                                                                      |
-| ---------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
-| Agent save proposal before the person confirms | 15 min                          | `AGENT_SAVE_PROPOSAL_TTL_MS` (`bakery-runs.ts`), `PROPOSAL_TTL_MS` (`agent-scenario-save.ts`) |
-| Page effect deadline; simulation effect        | 20 s; 150 s                     | `SURFACE_EFFECT_TTL_MS`, `SURFACE_SIMULATION_TTL_MS`                                          |
-| Repair retries of an effect, then quarantine   | 12, back-off up to 15 min       | `SURFACE_EFFECT_REPAIR_ATTEMPTS`, `SURFACE_EFFECT_MAX_BACKOFF_MS`                             |
-| Browser engine job                             | 125 s, 2000 steps for each call | `MAX_WALL_MS`, `STEPS_PER_CALL`                                                               |
+| Time limit                                     | Value                           | Constant                                                                                         |
+| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Agent save proposal before the person confirms | 15 min                          | `AGENT_SAVE_PROPOSAL_TTL_MS` (`agent-run-save.ts`), `PROPOSAL_TTL_MS` (`agent-scenario-save.ts`) |
+| Page effect deadline; simulation effect        | 20 s; 150 s                     | `SURFACE_EFFECT_TTL_MS`, `SURFACE_SIMULATION_TTL_MS`                                             |
+| Repair retries of an effect, then quarantine   | 12, back-off up to 15 min       | `SURFACE_EFFECT_REPAIR_ATTEMPTS`, `SURFACE_EFFECT_MAX_BACKOFF_MS`                                |
+| Browser engine job                             | 125 s, 2000 steps for each call | `ENGINE_LIMIT_MS`, `STEPS_PER_CALL`                                                              |
 
-- **Retention.** Saved runs, staged runs, artifacts and the four D1 tables have no time
-  limit. The Organisation purge erases the four D1 tables and the R2 objects under
-  `bakery-runs/`, `bakery-run-prepared/` and `bakery-run-artifacts/`
-  (`areas/kitchen/server/data/purge-entries.ts`).
+- **Retention.** Saved runs and their published artifacts have no time limit. R2 removes
+  a staged run and its staged artifacts 7 days after the upload, with the lifecycle
+  rules `refactor-18-d4-prepared` and `refactor-18-d4-artifacts` of the bucket
+  `pantry-archive-apac`. The rules are settings of the bucket, not code: a new archive
+  bucket needs them. The Organisation purge erases the four D1 tables
+  (`areas/kitchen/server/data/purge-entries.ts`) and the R2 objects of the four
+  prefixes (`foundation/tenancy/data/purge-catalogue.ts`).
   An unsaved draft stays in page memory only.
 - **Information flow.** A saved-run read and a canvas read enter the turn under the
   `saved_bakery_run` label, which all four roles read. A canvas move passes the exit
@@ -723,8 +737,8 @@ selection and no capability.
   and the equipment models. This spec owns how the run uses their evidence.
 - **KIT-03** owns the recipe workflows in `features/production-run/` (latte,
   the three financier stages and the café shift) and the
-  `workflow_draft` room. They run on the kernel engine of `production-simulation`, not
-  on `schedule.ts`, and share only the browser engine worker.
+  `workflow_draft` room. They run on the production engine, as the floor shift does,
+  and not on `schedule.ts`.
 - **Plan 24** owns physical bake runs, the Bakes page with its hand bakes, `BakeRunActor`,
   dispatch and receipts. PRT-01 gives the views of that page. The Three.js bakery does not show a physical run. **DEV-01** owns devices.
 - **FND-09** owns the tool catalogue and the page effect protocol. **FND-05** owns the
@@ -739,7 +753,6 @@ selection and no capability.
 - Calibration is open: no real shift, observed bake or transfer trial has arrived. The
   labels "Simulation · Assumed timings" and "Recorded simulation · Uncalibrated" are not
   built; the page uses the shorter texts above.
-- The shift scene (`scene.ts`) has no `webglcontextlost` handler, unlike the other scenes.
 - One spatial view of both cells and the buffer, parallel browser workers, other handoff
   routes, new manipulation skills and automatic recovery planning are not built.
 - Chat parity is partial: the recording view has no chat file import or export, and no
@@ -748,8 +761,7 @@ selection and no capability.
 - Two-member editing of a scenario and the cross-member walkthrough are deferred. A
   standalone shift-scenario JSON file is not built. Old scenarios do not replay against
   an older procedure revision.
-- Only the Organisation purge deletes the R2 runs, staged runs and artifacts. A staged
-  run that is never published stays until then.
+- Only the Organisation purge deletes a saved run and its published artifacts.
 
 ## Sources
 

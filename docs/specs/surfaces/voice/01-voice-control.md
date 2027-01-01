@@ -89,7 +89,11 @@ the oldest chunk, so a capture can lose audio with no message to the person.
 
 - **Wake phrase.** The phrase in the code is "Hey Sous Chef" (`WAKE_PHRASE`), with the model
   `hey_sous_chef.onnx` (`WAKE_MODEL`). A score of at least 0.995 wakes the Portal. The worker
-  scores only a full window of 16 embeddings.
+  scores only a full window of 16 embeddings. A new phrase is one release of five parts:
+  these two constants, the model in `apps/portal/public/voice/`,
+  `scripts/shop-voice/wake-phrase.json` and the first name of `ASSISTANT_NAMES`
+  (`surfaces/voice/server/vocabulary.ts`). Keep the old model file until one wake on the new
+  model works in production.
 - **Held key.** While the page has focus, a person holds Right Option (Right Alt on other
   systems), speaks and releases. The code also accepts Fn on a browser that reports it.
   The capture keeps 160 ms from before the press and runs 240 ms after the release.
@@ -384,7 +388,8 @@ Mac's private IPv4 address, and the Platform refuses a public address.
   another Mac.
 - The Mac runs one command and holds two more. After that it answers `busy`.
 - No audio goes to disk. No transcript or answer text goes to a log or to the Platform.
-- The service keeps the Mac awake. It updates only with `install.sh --update`.
+- The service keeps the Mac awake. It updates only with `install.sh --update`. Run that
+  after the release of the Portal and the Platform, not before.
 - At a revoke, the Platform clears the Mac's secrets and removes its DNS names. If DNS
   fails, the revoke answers `dnsRemoved: false`, and the row keeps the private address
   that the name still holds. The 15-minute run tries each such name again
@@ -405,7 +410,8 @@ Mac's private IPv4 address, and the Platform refuses a public address.
 | `qwen3-asr-1.7b`         | `shop_mac`               | English              | 4,080,707,826 bytes | 4.98 GB     | Apache-2.0 |
 
 - A new Mac runs Whisper (`DEFAULT_MAC_VOICE_ENGINE`). The fallback always runs Whisper
-  (`CLOUD_VOICE_ENGINE`), in each command language.
+  (`CLOUD_VOICE_ENGINE`), in each command language. Whisper is the choice of the owner: do
+  not propose another speech model without a request.
 - The languages of each engine on the Mac are in the catalogue (`macLanguages` in
   `voice-engines.ts`) and in the engine's module on the Mac (`languages`). The two lists
   must agree. A manager who chooses Qwen3-ASR for a Mac sends the Japanese commands of the
@@ -551,7 +557,7 @@ to the Platform. A grant has no authority at the Platform.
 | Part                                          | Path                                                                                       |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Shapes, engine catalogue, text check          | `packages/control-api/src/voice.ts`, `voice-engines.ts`, `voice-text-check.ts`             |
-| Platform routes, records, engine, Mac rows    | `workers/platform/src/voice/`                                                              |
+| Platform routes, records, engine, Mac rows    | `surfaces/voice/server/`                                                                   |
 | Portal session, path choice, commands, dialog | `surfaces/voice/ui/features/voice/session.ts`, `transport.ts`, `command.ts`, `control.tsx` |
 | Short commands: the reader and the runner     | `surfaces/voice/ui/features/voice/bench-command.ts`, `surfaces/portal/ui/voice-bench.tsx`  |
 | Japanese text forms, spoken sentences         | `surfaces/voice/ui/features/voice/japanese.ts`, `spoken-sentences.ts`                      |
@@ -571,9 +577,9 @@ to the Platform. A grant has no authority at the Platform.
 | -------------------------------------------------- | ------ | ------------------------------- | ------------------------------- | ------------------------------ |
 | Get a grant, use the fallback, read the vocabulary | No     | Yes                             | Yes                             | No                             |
 | Give a short command                               | No     | The request of its page decides | The request of its page decides | No, it has the chat tools      |
-| Get or check a phrase                              | No     | No                              | Yes                             | No                             |
+| Get or check a phrase                              | No     | For an operation (FND-12)       | Yes                             | No                             |
 | Put a spoken command in the chat, or stop a turn   | No     | No                              | Yes                             | No                             |
-| Confirm a card with a phrase                       | No     | No                              | The card's route decides        | No                             |
+| Confirm a card with a phrase                       | No     | The card's route decides        | The card's route decides        | No                             |
 | List, enroll or revoke a Mac, choose its engine    | No     | No                              | Yes                             | No                             |
 | Read the Macs on the Devices page                  | Yes    | Yes                             | Yes, with the network address   | `device_read`, with no address |
 
@@ -690,10 +696,7 @@ The talk key works only while the page is in front.
 
 ## Sources
 
-- Plan 82, Plan
-  82C and [the voice
-  handover](../../../plan-82-voice-handover.md). Where they differ from the code, this
-  spec follows the code.
+- Plan 82 and Plan 82C. Where they differ from the code, this spec follows the code.
 - Evidence in the archive: [Plan 82 Phase 0](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-82-phase-0.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `voice-control.test.ts`,
   `devices-page.test.ts` and `device-agent.test.ts`.

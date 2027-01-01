@@ -1,6 +1,6 @@
 # ENG-01 — Decision log
 
-This log records the 49 architecture decisions of Kiji Pantry, AD-001 to AD-049. Each
+This log records the 50 architecture decisions of Kiji Pantry, AD-001 to AD-050. Each
 entry keeps its number and its date, because a decision log is a record of decisions.
 Each entry gives the decision and its reason in the current names, and a state that
 comes from a check against the code. Where the original text and the code differ, the
@@ -289,11 +289,15 @@ reason. A later note in the same entry describes the code today.
   `kiji.sh`, and `kijikinetics.com` forwards to it (D3). The production stack and the
   company site run in the Kiji Cloudflare account (D1). The GitHub organisation is
   `kiji-kinetics`. The new stack starts with no data (D2): Durable Objects cannot move
-  between accounts, and a copy of D1 alone would name objects that do not exist. A rule of
-  the old zone redirects the old hosts, and no code accepts one (D4). The old stack goes
-  only after the cutover checks and a separate yes (D5). Plan 100 decides the name. The
+  between accounts, and a copy of D1 alone would name objects that do not exist. The old
+  hosts do not answer, and no code accepts one (D4). The old stack is deleted, so the
+  cutover has no way back (D5). Plan 100 decides the name. The
   company is Kiji Kinetics, in short Kiji. The products are Kiji Pantry, Kiji Checkout,
   Kiji Vault, Kiji Gantry, Kiji AI and Jev from Kiji. Sous Chef and the area names stay.
+- **AD-050, 2026-12-07, Holds: the product is for small bakeries and cafés.** Shopify,
+  Stripe Connect, custom connectors, Airtable, Notion, Dropbox and Discord are removed.
+  Returns, discounts, gift cards, order edits, export shipping, supplier payouts,
+  WhatsApp, the Vault and Google Sheets stay.
   "Kiji Kinetics Pantry" is too long for buttons and provider fields (N1). The package
   scope is `@kiji-kinetics/*` (N3). The shop Worker is `kiji-shop`, and the Pages projects
   are `kiji-site*`. The `pantry-*` names stay, because they name the product (N5). Text
@@ -302,10 +306,9 @@ reason. A later note in the same entry describes the code today.
   Each provider field with one value then changes one time. Two accounts hold
   Workers with the same names during the move. So `requireReleaseTarget` refuses a profile
   whose account is not `PRODUCTION_ACCOUNT_ID`. The legal name is not decided (N2): the
-  docs footer keeps Purin Heavy Industries, and the legal pages say Kiji Kinetics. The cat
-  mark loses the pudding until the owner chooses a new mark (N4), but the code still draws
-  it. The Portal says "Kiji" also at the first use. The Google
-  project id `purin-pantry` cannot change. ENG-03 lists where each old name stays.
+  docs footer keeps Purin Heavy Industries, and the legal pages say Kiji Kinetics. The mark
+  is the katakana キ, which replaced the cat (N4). The Portal says "Kiji" also at the first
+  use. The Google project id `purin-pantry` cannot change. ENG-03 lists where each old name stays.
 
 ## Contracts
 
@@ -336,7 +339,7 @@ these records and files, under `workers/platform/src/` unless a path has another
 ### Rules of the log
 
 - A decision keeps its number and its date. A number is never used again.
-- A new decision takes the next number, AD-050.
+- A new decision takes the next number, AD-051.
 - To reverse a decision, add a new one, and mark the old one superseded.
 - If the code stops following a decision, correct its state in the same change.
 
@@ -395,6 +398,7 @@ text, with its status and milestones, stays in the source document.
 | AD-036, AD-043, AD-044         | [COM-01](../areas/commerce/01-commerce-domain.md), COM-02, COM-03                                           |
 | AD-046                         | KIT-01, [DEV-01](../areas/devices/01-devices.md), Plan 24                                                   |
 | AD-049                         | [ENG-03](03-names.md), [ENG-02](02-code-and-repository.md)                                                  |
+| AD-050                         | COM-03, INT-01                                                                                              |
 
 ## Open work
 
@@ -428,8 +432,8 @@ These questions from the original log stay undecided:
 ## Sources
 
 - Plan 3. Where it differs from the code, this spec follows
-  the code. AD-049 comes from [Plan 99](../../plan-99-kiji-migration.md) and
-  [Plan 100](../../plan-100-kiji-rename.md).
+  the code. AD-049 comes from Plan 99 and Plan 100, and AD-050
+  from Refactor 19.
 - Evidence in the archive:
   [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md),
   [Plan 42 release ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md),

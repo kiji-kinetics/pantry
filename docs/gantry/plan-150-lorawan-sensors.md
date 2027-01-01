@@ -177,7 +177,7 @@ With this plan:
 6. **Field test in the café.** Install the M2, the S2107 with its probes, the EM300-MCS
    and one S2101. Check the radio in the cold room, compare each probe with a reference
    thermometer for one week, and record the battery level. Write the evidence in
-   `docs/evidence/plan-150-field-test.md`.
+   `output/evidence/plan-150-field-test.md`.
 
 Each phase delivers value alone. Phases 2 and 4 matter most for food safety.
 

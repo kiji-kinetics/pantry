@@ -426,16 +426,15 @@ planner and interpreter; a second policy engine.
   WhatsApp agents and the verification of a contact. ORG-02 owns the Jev switches.
 - CAFE-01 owns the board edit and its preview. KIT-03 owns the recipe workflow
   proposal. DEV-01 owns the `device_fleet` source.
-- [Plan 95](../../plan-95-pantry-own-accounts.md) owns accounts and the eligibility
-  check of each admission and disclosure.
+- FND-06 owns accounts and the eligibility check of each admission and disclosure.
 
 ## Open work
 
 - No sink names `commerce.catalog.publish` or `commerce.catalog.update_description`.
   Commerce execution names `commerce.action.propose`, so a catalogue publish does not
   meet rule 4.
-- `schedule_follow_up` runs no exit check. The proposal tools and the surface tools also run none
-  ([Refactor 17](../../refactor-17.md), Appendix C). Plan 89 says that a follow-up asks.
+- `schedule_follow_up` runs no exit check. The proposal tools and the surface tools also run none.
+  Plan 89 says that a follow-up asks.
 - No source adapter makes a public label for a published menu, a fetched page or
   documentation. The link read gives a page the message's ingress label, and a
   documentation read gives a page the chat input's label.

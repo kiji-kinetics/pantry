@@ -25,5 +25,4 @@ the Mac, the page shows the error and the Mac receives nothing.
 
 The Worker `pantry-voice-path-test` was deleted on 2026-11-18, because Plan 82 Phase 4
 uses the shop Mac's own name. To run the test again, deploy it again with
-`wrangler deploy`. The voice handover (`docs/plan-82-voice-handover.md`) records the
-state of the DNS records and of `~/.pantry-voice-test`.
+`wrangler deploy`.

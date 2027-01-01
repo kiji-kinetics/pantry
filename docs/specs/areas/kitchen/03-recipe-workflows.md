@@ -42,8 +42,8 @@ pies and the combined café shifts.
   during the run. The decision binds the definition, the task, the held lots and the
   control revision.
 - **Cold handling.** A native step carries the cold `persistent-rack/1` carrier after the
-  crumb check and the pack release. `bindFinancierCells` (`financier-native.ts`) binds
-  each cold-tray request to a `persistent-rack/1` cell and refuses an incompatible cell.
+  crumb check and the pack release. `readColdCell` (`scenario-builder.ts`) accepts only a
+  `persistent-rack/1` cell with the nominal load and clamp force.
   The recipe parser accepts only the mould profile `matsunaga-financier-8p`. A save made
   during a transfer reopens and runs on. KIT-02 owns the cell, the attempt and the
   recording.
@@ -352,9 +352,9 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
 - **Out of scope:** edits inside a running run; free loops; generated code in a step;
   new robot skills from the canvas; a tray move or a native task inside an arm; more
   than two outcomes for one decision; proposal cards in Slack; an optimizing scheduler.
-- **KIT-01** owns the Simulator page, the `schedule.ts` financier shift, the
+- **KIT-01** owns the Simulator page, the financier shift, the
   `bakery_procedure` entities and the `workflow_canvas` room of saved runs. A recipe view
-  shares only the browser engine worker with it.
+  shares the production engine and the browser engine worker with it.
 - **KIT-02** owns the cells, the native attempts, the recordings and the equipment
   models. **KIT-04** owns Costs & margins.
 - **Plan 24** owns physical bake runs. A bake proposal and a stock level name an applied

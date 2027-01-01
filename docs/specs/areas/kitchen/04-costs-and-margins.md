@@ -33,7 +33,9 @@ with the person's role checks and receipts. One deterministic engine in
   `forecast`.
 - Every table of the page is the editable `CrmTable` grid of `foundation/ui`, with rich
   cells: `CrmBar` (a value with a bar of its share), `crmHeatBackground` (a heat
-  cell) and `summaryRows` (rows under the calculation row).
+  cell) and `summaryRows` (rows under the calculation row). The owner's rule:
+  each table stays this grid, with editable cells, the formula bar and the Google Sheets
+  sync, and nobody regroups its rows.
 - **Margins** has one row for each product. The columns are `Units / d`, `Spoil`,
   `Price`, `COGS`, `Waste`, `Tax & fee`, `Unit net`, `Margin` and `Net / day`. A person
   types a number to set a value, or a formula that starts with `=` (see "Formulas").
@@ -230,7 +232,7 @@ undone bake counts as nothing.
 - The cost source of each item is `standing_pack`, `bulk_tier`, `fifo_lot`,
   `weighted_lot`, `recipe`, `market_indicator` or `unpriced`.
 
-### Japan indicator ingredient price catalogue (Plan 140)
+### Japan indicator ingredient price catalogue
 
 - Global D1 (`DB`) holds one shared Japan reference basket (`market_indicator_item`,
   `market_indicator_observation`, `market_indicator_history`), cached in `POLICY_KV`
@@ -240,7 +242,11 @@ undone bake counts as nothing.
   Pantry strips consumption tax when `taxIncluded` is true, normalizes to tax-excluded
   `JPY` per display unit (`kilogram`, `liter`, `each`), quarantines single-observation
   outliers outside `0.4×..2.0×` of the rolling 90-day median, and recomputes the
-  30-day deduplicated median and P25–P75 band.
+  30-day deduplicated median and P25–P75 band. After 45 days with no fresh observation,
+  the last median stays and the entry is `stale`.
+- The basket is a small curated list (`japan-seed-basket.ts`, 59 items). It does not copy
+  the catalogue of a supplier, and Pantry keeps no supplier login of a shop. An
+  observation has no description, so no text from outside reaches an agent.
 - Each Organisation links its stock items to compatible indicators in regional D1
   (`bakery_item_market_indicator`). The page reads the catalogue through
   `GET /v1/control/organisations/:id/commerce/costs/market-indicators`. The link is the
@@ -600,8 +606,8 @@ saved rows.
 | Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher                       |
 | Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, which the person who asked confirms, with the rules of KIT-03 |
 | Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                                          |
-| Push to the linked Google Sheet                | No                    | With export grant | Yes             | `costs_google_sheet_push` (a card)                                            |
-| Pull from the linked Google Sheet              | No                    | Yes               | Yes             | `costs_google_sheet_pull`                                                     |
+| Push to the linked Google Sheet                | No                    | With export grant | Yes             | `costs_google_sheet_push` (a card)                                           |
+| Pull from the linked Google Sheet              | No                    | Yes               | Yes             | `costs_google_sheet_pull`                                                    |
 | Create, link or unlink a Sheet; auto-push      | No                    | No                | Yes             | The operations; a link and an unlink wait for the person who asked           |
 | Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                                            |
 
@@ -678,8 +684,8 @@ saved rows.
 
 ## Open work
 
-- The source plan records no signed-in check of the page in production after its
-  releases.
+- The Japan price catalogue has no press that adds a new ingredient from it on the Recipes
+  page, no price trend line in the item drawer and no notice when a price moves.
 
 ## Sources
 

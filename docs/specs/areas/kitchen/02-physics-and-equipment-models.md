@@ -16,13 +16,13 @@ grants no hardware authority, and its coefficients are uncalibrated.
 
 ### Who owns what
 
-| Responsibility                                             | Where it runs                                      | Owner                                    |
-| ---------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------- |
-| Dependencies, schedule, resources, evidence acceptance     | Browser TypeScript                                 | KIT-01, KIT-03                           |
-| Robot and appliance controllers, MuJoCo steps, checkpoints | Wasm in one Web Worker; native binary for journeys | This spec                                |
-| A server job: the engine and the native runner            | One container for each job; its Actor on the Platform | This spec                             |
-| Workflow canvas, timeline and 3D playback                  | Browser; Three.js on WebGL                         | KIT-01, this spec for the physics scenes |
-| Authorization, chat effects, saved runs                    | Platform                                           | KIT-01, FND-09                           |
+| Responsibility                                             | Where it runs                                         | Owner                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------- |
+| Dependencies, schedule, resources, evidence acceptance     | Browser TypeScript                                    | KIT-01, KIT-03                           |
+| Robot and appliance controllers, MuJoCo steps, checkpoints | Wasm in one Web Worker; native binary for journeys    | This spec                                |
+| A server job: the engine and the native runner             | One container for each job; its Actor on the Platform | This spec                                |
+| Workflow canvas, timeline and 3D playback                  | Browser; Three.js on WebGL                            | KIT-01, this spec for the physics scenes |
+| Authorization, chat effects, saved runs                    | Platform                                              | KIT-01, FND-09                           |
 
 ### Robot transfers
 
@@ -188,11 +188,11 @@ values come from a vendor simulation file, so they are not a rating.
   (`BAKERY_COMPONENT_PACKS_HASH`) is the engine's pin of every model input. A
   layout names each pack by id and digest; a pack or a digest outside the
   manifest is refused before a file is read. `node
-  scripts/bakery-robots/component-packs.mjs --write` writes the manifest and its
+scripts/bakery-robots/component-packs.mjs --write` writes the manifest and its
   TypeScript contract (`bakery-component-packs.ts`); `pnpm lint:component-packs`
   checks both.
 - The model hash of a composed cell is `sha256("composed-cell-v1:mujoco-4.0.0:" +
-  the sorted pack digests + ":" + the canonical layout)`. It covers the skill
+the sorted pack digests + ":" + the canonical layout)`. It covers the skill
   table, so a start cannot send other intents than those of a skill.
 - The engine checks the compiled model: at most 96 bodies, 400 geometries and
   2,000 kg; the floor of a cell is ±2.5 m by ±2 m with a ceiling of 2.5 m; the
@@ -275,7 +275,10 @@ values come from a vendor simulation file, so they are not a rating.
   `services/bakery-simulation/Dockerfile`, no internet) holds the job server
   (`services/bakery-simulation/server.mjs`): the production engine in Node, with
   the `headless` backend, and the native runner `bakery-native serve`. The job
-  server answers `GET /health` and `POST /v1/chunk` on port 8080.
+  server answers `GET /health` and `POST /v1/chunk` on port 8080. The x86-64
+  release of MuJoCo needs a CPU with AVX. Docker on an Apple Mac emulates amd64
+  without AVX, so the engine stops there with "Illegal instruction". Test the arm64
+  image on a Mac, or run the amd64 engine under QEMU with `-cpu max`.
 - A chunk (`runSimulationChunk` in `simulation-job.ts`) starts or continues the
   run, drives it for its wall-time budget, accepts each review that the run waits
   for, pauses at a settled boundary and takes a save. Its reply is one JSON line
@@ -312,7 +315,10 @@ values come from a vendor simulation file, so they are not a rating.
   `spatial/recorded-cell-scene.ts` for a fixed cell and
   `spatial/composed-cell-scene.ts` for a composed cell. An operator saves the run
   of a schedule as a saved run (`POST …/simulation-jobs/:jobId/save`), through the
-  publish path of the saved runs.
+  publish path of the saved runs. R2 removes the stored run of a job after 90 days,
+  with the lifecycle rule `plan-107-simulation-jobs` of the bucket
+  `pantry-archive-apac`. The rule is a setting of the bucket, not code: a new archive
+  bucket needs it.
 
 ### Equipment models
 
@@ -552,7 +558,7 @@ The study leaves the native fixture and production recipes unchanged.
   retained espresso builds (`BAKERY_APPLIANCE_BUILDS`). `execution-manifest.generated.ts`
   pins the execution bundle. Its host protocol is 7 (`HOST_PROTOCOL_VERSION`). The
   Portal client starts only this bundle (`openExecutionWorker`).
-- `build.rs` hashes 42 controller files into `BAKERY_CONTROLLER_SOURCE_HASH`, and the
+- `build.rs` hashes its `controller_files` into `BAKERY_CONTROLLER_SOURCE_HASH`, and the
   runner and runtime hashes follow. A request, a recording and a checkpoint carry this
   identity. A checkpoint restores only on the bundle that made it.
 - A saved run does not pin a build (Refactor 16, step 8). The host takes three origins
@@ -677,22 +683,22 @@ needs new native requests and recordings; an old recording is never reinterprete
 
 ## Rules and limits
 
-| Limit                                            | Value                      | Constant                                              |
-| ------------------------------------------------ | -------------------------- | ----------------------------------------------------- |
-| Solver steps for one transfer, planning included | 6,000,000                  | `SOLVER_BUDGET` (`transfer.rs`)                       |
-| One JSON artifact or program output              | 16 MiB                     | `read_json` (`artifact.rs`), `program.rs`, `host.rs`  |
-| One native cell journey output                   | 128 MiB                    | `main.rs`                                             |
-| Recording import; request import                 | 16 MiB; 4096 bytes         | `MAX_RECORDING_BYTES`, `MAX_REQUEST_BYTES`            |
-| Browser job and run open wall time; job steps    | 125 s; 2000                | `ENGINE_LIMIT_MS`, `STEPS_PER_CALL`                   |
-| Result cache                                     | 256 MiB memory, 1 GiB disk | `MEMORY_BYTES`, `DISK_BYTES` (`opfs-result-files.ts`) |
-| Wasm memory                                      | 512 MiB at most            | `-sMAXIMUM_MEMORY` (`build-browser.mjs`)              |
-| Rest of a comparison cell                        | 1000 calls of 32 steps     | `REST_CALLS`, `REST_CALL_STEPS` (`program.rs`)        |
-| Wall time of one chunk of a server job           | 20 s                       | `DEFAULT_CHUNK_MS` (`job-runner.ts`)                  |
-| Lease of a server job                            | 120 s                      | `SIMULATION_JOB_LEASE_MS`                             |
-| Server jobs of one shop at a time; one job; a month | 1; 300 s; 3,600 s       | `DEFAULT_SIMULATION_QUOTA` (`jobs.ts`)                |
-| Run time of one server job                       | 12 h                       | `MAX_SIMULATION_JOB_MICROSECONDS`                     |
-| Chunk request of a job server                    | 256 MiB                    | `MAX_REQUEST_BYTES` (`server.mjs`)                    |
-| Reply of a job server; one line of it            | 512 MiB; about 32 MiB      | `MAX_REPLY_BYTES`, `MAX_REPLY_LINE_CHARACTERS` (`job-runner.ts`) |
+| Limit                                               | Value                      | Constant                                                         |
+| --------------------------------------------------- | -------------------------- | ---------------------------------------------------------------- |
+| Solver steps for one transfer, planning included    | 6,000,000                  | `SOLVER_BUDGET` (`transfer.rs`)                                  |
+| One JSON artifact or program output                 | 16 MiB                     | `read_json` (`artifact.rs`), `program.rs`, `host.rs`             |
+| One native cell journey output                      | 128 MiB                    | `main.rs`                                                        |
+| Recording import; request import                    | 16 MiB; 4096 bytes         | `MAX_RECORDING_BYTES`, `MAX_REQUEST_BYTES`                       |
+| Browser job and run open wall time; job steps       | 125 s; 2000                | `ENGINE_LIMIT_MS`, `STEPS_PER_CALL`                              |
+| Result cache                                        | 256 MiB memory, 1 GiB disk | `MEMORY_BYTES`, `DISK_BYTES` (`opfs-result-files.ts`)            |
+| Wasm memory                                         | 512 MiB at most            | `-sMAXIMUM_MEMORY` (`build-browser.mjs`)                         |
+| Rest of a comparison cell                           | 1000 calls of 32 steps     | `REST_CALLS`, `REST_CALL_STEPS` (`program.rs`)                   |
+| Wall time of one chunk of a server job              | 20 s                       | `DEFAULT_CHUNK_MS` (`job-runner.ts`)                             |
+| Lease of a server job                               | 120 s                      | `SIMULATION_JOB_LEASE_MS`                                        |
+| Server jobs of one shop at a time; one job; a month | 1; 300 s; 3,600 s          | `DEFAULT_SIMULATION_QUOTA` (`jobs.ts`)                           |
+| Run time of one server job                          | 12 h                       | `MAX_SIMULATION_JOB_MICROSECONDS`                                |
+| Chunk request of a job server                       | 256 MiB                    | `MAX_REQUEST_BYTES` (`server.mjs`)                               |
+| Reply of a job server; one line of it               | 512 MiB; about 32 MiB      | `MAX_REPLY_BYTES`, `MAX_REPLY_LINE_CHARACTERS` (`job-runner.ts`) |
 
 - **Who runs physics.** Each person who can open a Kitchen page runs jobs in their own
   browser. An operator, an administrator or an owner runs a server job, inside the
@@ -733,6 +739,9 @@ needs new native requests and recordings; an old recording is never reinterprete
   summary takes its recorded time and is `verified`. A task with none takes its
   declared time and is `not_verified`. The result counts the verified steps by who
   measured them: `verifiedOnServer` (a server job) and `reportedByBrowser`.
+- **Schedule feedback.** `OvenWorkspace` can put the results of the appliance physics
+  (simulated minimums, recovery delays and rework allowances) back into a schedule
+  (`appliance-schedule-feedback.ts`).
 - **Out of scope:** fluid flow, heat transfer as physics, baking chemistry, mixing
   quality; hot tray handling; door actuation and latch forces; hardware drivers and
   dispatch; depth sensors; robot learning; mobile robots.
@@ -742,7 +751,6 @@ needs new native requests and recordings; an old recording is never reinterprete
 - **Plan 24** owns the physical bake path. Its cobot controller simulator
   (`crates/bakery-native/controller/`, binary `cobot-controller`) stays outside the
   engine identity. **DEV-01** owns devices.
-- **Refactor 16** stays a plan. It owns the open changes to this runtime, listed below.
 - **FND-11** owns the contract rules. The R2 rule belongs to Plan 92 (ENG-02).
 
 ## Open work
@@ -779,19 +787,15 @@ needs new native requests and recordings; an old recording is never reinterprete
   present servo gains and cannot load an oven in a composed cell. The derivation
   from a floor does not check the rotation of the oven, the rack or the table.
 - **Depth.** Depth recordings with observed frames are not built.
-- **Refactor 16:** all 16 steps (including step 8B bundle retirement and step 16
-  builders as data) are complete. `OvenWorkspace` can apply MuJoCo appliance
-  physics outcomes (simulated minimums, fault recovery delays, and rework
-  allowances) back into `CompiledScenario` schedules via
-  `appliance-schedule-feedback.ts`. The `bakery-physics` CI job tests the pinned
-  bundle; it does not build the Emscripten bundle again.
+- **CI.** The `bakery-physics` job tests the pinned bundle. It does not build the
+  Emscripten bundle again.
 
 ## Sources
 
 - Plan 42B (Plan 60A and the
   calibration worksheet were removed while shop hardware is deferred). Where they differ
   from the code, this spec follows the code. Background:
-  [Refactor 16](../../../refactor-16.md) and `crates/bakery-native/README.md`.
+  `crates/bakery-native/README.md`.
 - Evidence in the archive:
   [status ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42-release-readiness.md),
   [FR10 workcell](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42B-fr10-workcell-readiness.md),

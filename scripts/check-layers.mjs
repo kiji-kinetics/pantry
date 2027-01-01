@@ -280,7 +280,7 @@ This page is made by \`node scripts/check-layers.mjs --areas --write\` from
 fails when the page is older than the map or the files: after a new folder, a
 new table or a changed line of the map, write the page again. Each section is
 one module, bottom-up: the foundation in its order, the areas, the surfaces
-and the Workers ([Refactor 17](refactor-17.md)). "Folders" gives the folders
+and the Workers ([ENG-02](specs/engineering/02-code-and-repository.md)). "Folders" gives the folders
 that hold the source files of the module. The page gives no file counts, so a
 new file in a known folder does not make it old; \`--areas\` with no option
 prints the counts. "Packages" gives its workspace packages. "Tables" gives the D1
@@ -549,7 +549,7 @@ if (mode === "--update") {
 if (grown.length > 0) {
   console.error(grown.join("\n"));
   console.error(
-    "An import may only go down the layers. Use a port: the lower module defines an interface, and the higher one gives the implementation. Only the owner of a table writes it: call a function of the owner. See docs/refactor-17.md.",
+    'An import may only go down the layers. Use a port: the lower module defines an interface, and the higher one gives the implementation. Only the owner of a table writes it: call a function of the owner. See docs/specs/engineering/02-code-and-repository.md, "The three layers".',
   );
   process.exit(1);
 }

@@ -31,7 +31,7 @@ Diagnostics describe state. They never change it.
 | Portal identity and session       | Google OIDC sign-in, `app_user`, `control_session`                    |
 | Organisation creation             | `POST /v1/control/organisations`, which calls `bootstrapOrganisation` |
 | Invitations                       | `organisation_invitation` in the Organisation's regional D1           |
-| Request eligibility               | `OrganisationAccess` (native reads, Plan 95)                          |
+| Request eligibility               | `OrganisationAccess` (native reads)                                   |
 | Organisation lifecycle            | `organisation_onboarding` in the Organisation's regional D1           |
 | Pantry service role of a member   | `service_role_grant`                                                  |
 | Placement (home region and D1)    | `organisation_placement`, resolved by `OrganisationExecutionScope`    |
@@ -43,7 +43,7 @@ Diagnostics describe state. They never change it.
 
 ### Account setup and Organisation creation
 
-Pantry owns Organisation creation ([Plan 95](../plan-95-pantry-own-accounts.md)).
+Pantry owns Organisation creation.
 No outside account takes part.
 
 1. Google sign-in makes the `app_user` and the `control_session`. Sign-in
@@ -52,8 +52,8 @@ No outside account takes part.
    Organisation. The person must sign in with a verified Google email, and
    becomes the owner. `createOwnedOrganisation` in
    [`creation.ts`](../../foundation/tenancy/organisation-access/creation.ts)
-   places it in the root cell of `PANTRY_ORGANISATION_PLACEMENT_PROFILE`, or
-   in the cell that the request names, and calls `bootstrapOrganisation`.
+   places it in the deployed cell of `PANTRY_ORGANISATION_PLACEMENT_PROFILE`
+   nearest to the person, and calls `bootstrapOrganisation`.
 3. A person owns at most five active Organisations
    (`organisation_limit_reached`).
 

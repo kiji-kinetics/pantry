@@ -1,21 +1,21 @@
-# Plan 90 — hardware and live acceptance
+# Counter payments and the receipt printer: hardware and live acceptance
 
-The software of Plan 90 is built and proven with fakes and simulators. The
-steps in this runbook need hardware, a live provider account or a document
+The software of the Register is built and proven with fakes and simulators (CAFE-01,
+COM-04). The steps in this runbook need hardware, a live provider account or a document
 from a provider. The owner does them, or approves each live charge first.
 
-| Step                                     | Needs                                                               | Proves                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
-| A. Square app on an iPad (Phase 3B live) | iPad, Square Reader, live Japan Square location                     | The handoff, the readback and the refunds on real Square |
-| B. Square Terminal (Phase 3C)            | Square Terminal, live Japan Square location                         | Plan 33D physical acceptance on the commerce engine      |
-| C. GMO `stera` (Phase 4B)                | The POS-link specification from SMBC and GMO-FG, a `stera terminal` | The LAN framing in `crates/shop-gateway`                 |
-| D. Receipt printer (Phase 5)             | Star `MCP31LB`, optional `mJ-Drawer`                                | Printing and the drawer kick on real hardware            |
+| Step                     | Needs                                                               | Proves                                                   |
+| ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------- |
+| A. Square app on an iPad | iPad, Square Reader, live Japan Square location                     | The handoff, the readback and the refunds on real Square |
+| B. Square Terminal       | Square Terminal, live Japan Square location                         | The physical acceptance on the commerce engine           |
+| C. GMO `stera`           | The POS-link specification from SMBC and GMO-FG, a `stera terminal` | The LAN framing in `crates/shop-gateway`                 |
+| D. Receipt printer       | Star `MCP31LB`, optional `mJ-Drawer`                                | Printing and the drawer kick on real hardware            |
 
 Use small test sales (one ¥100 item) and refund each one. Record each sale in
 `output/evidence/plan-90-<step>-<date>.md` (git-ignored): the Pantry order id, the provider
 payment id, the tender, the refund and what the Register showed.
 
-## A. Square app on an iPad (Phase 3B live)
+## A. Square app on an iPad
 
 Square's Sandbox has no Point of Sale API, so the first real check is a live
 sale.
@@ -48,11 +48,10 @@ Limits that stay after this step:
 - In Square's Offline Mode, the app returns no transaction id. The sale stays
   open for the same check.
 
-## B. Square Terminal (Phase 3C)
+## B. Square Terminal
 
-This restarts the physical acceptance of
-Plan 33D ("Deferred until resumed
-by the user", item 2) on the commerce engine.
+[The register of deferred work](../blocked-deferred-tasks.md) holds this step under
+"Counter hardware".
 
 1. Activate the Japan Square location for live payments, with e-money and
    PayPay.
@@ -66,10 +65,10 @@ by the user", item 2) on the commerce engine.
 5. Select "Stop taking payments" for the Terminal in Counters & payments,
    then pair it again.
 
-## C. GMO `stera` (Phase 4B)
+## C. GMO `stera`
 
 Pantry builds no `stera` LAN framing before the official specification
-arrives (Plan 90 D7). The simulator of Phase 4A stays the test path.
+arrives. The simulator of the shop gateway stays the test path.
 
 1. Ask SMBC (`stera developers`) and GMO Financial Gate
    (`pos_stera@gmo-fg.com`) for the LAN POS-link (CCT) specification. Say that
@@ -77,11 +76,12 @@ arrives (Plan 90 D7). The simulator of Phase 4A stays the test path.
    LAN, for card, transit IC, other e-money and QR, with cancellation, inquiry
    and refunds.
 2. When the specification arrives, add it to `docs/equipment/` with
-   `node scripts/repo-binaries.mjs upload <path>` and start Phase 4B.
-3. Phase 4B ends with a physical certification: card, transit IC with a cash
+   `node scripts/repo-binaries.mjs upload <path>` and build the framing in
+   `crates/shop-gateway/src/terminal.rs`.
+3. The work ends with a physical certification: card, transit IC with a cash
    refund, QR, a cancel race, a LAN cut during a tap and a gateway restart.
 
-## D. Receipt printer (Phase 5)
+## D. Receipt printer
 
 The gateway setup is in `services/shop-gateway/README.md` ("Receipt printer
 and cash drawer").

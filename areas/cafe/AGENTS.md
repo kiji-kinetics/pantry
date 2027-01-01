@@ -29,9 +29,10 @@ particular to this area.
 
 ## Particular to this area
 
-- The Register and its payment adapters are [Plan
-  90](../../docs/plan-90-cafe-pos-checkout.md). Its hardware checks wait for the devices of
-  the shop.
+- CAFE-01 has the steps of a counter sale at the Register, and
+  [COM-04](../../docs/specs/areas/commerce/04-checkout-and-payments.md) has the terminals.
+  [The hardware checks](../../docs/runbooks/plan-90-hardware-acceptance.md) wait for the
+  devices of the shop.
 - A menu board edit of an agent goes through the board chat port; the Portal shell registers
   the chat.
 - A counter and a terminal read commerce through `@kiji-kinetics/area-commerce-contract`.

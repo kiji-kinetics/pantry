@@ -6,7 +6,8 @@ no copy of the shop's records: the graph reader and the other readers ask the en
 The feed drain follows the signed feed of the engine and keeps only the facts that
 Pantry acts on, in the SQLite of `OrganisationActor`. The Products page and the Stock
 levels page of Ingredients show one stock snapshot of the engine in two views.
-Refactor 19 removed the commerce lab, Shopify, Stripe Connect and the read copy.
+Refactor 19 removed the commerce lab, Shopify, Stripe Connect and the read copy. The owner
+kept returns, discounts, gift cards, order edits, export shipping and supplier payouts.
 
 ## What it does
 
@@ -214,17 +215,17 @@ of that moment, and it sends the engine command.
 The tools are in `areas/commerce/server/agent-tools/commerce/`. A turn offers a tool when
 it holds the capability.
 
-| Tool                                                      | Capability                      | Effect    | What it does                                                                                                                                                                                  |
-| --------------------------------------------------------- | ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commerce_entity_context`                                 | `commerce.entity_plane.context` | Read      | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)                                  |
-| `commerce_merchant_report`                                | `commerce.entity_plane.context` | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                                 |
-| `stock_receive`                                           | `commerce.stock.change`         | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12)                              |
-| `stock_count`, `stock_adjust`                             | `commerce.stock.change`         | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                                                       |
-| `production_plan_read` | `portal.pages.read` | Read | Review the quantities and revisions of waiting requests at one location. |
-| `production_plan_accept` | `commerce.production_request.advance` | Operation | Confirm all lines on one card. |
-| `production_request_create` | `commerce.stock_request.change` | Operation | Request a finished good. The server finds the position, recipe and revision. |
-| `production_request_advance` | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat. |
-| `purchase_request_update`                                 | `commerce.purchasing.manage` | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                                                      |
+| Tool                          | Capability                            | Effect    | What it does                                                                                                                                                     |
+| ----------------------------- | ------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commerce_entity_context`     | `commerce.entity_plane.context`       | Read      | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)     |
+| `commerce_merchant_report`    | `commerce.entity_plane.context`       | Read      | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views    |
+| `stock_receive`               | `commerce.stock.change`               | Operation | A delivery of one item: the quantity, the lot code and the expiry, the slip number and the purchase request. The person who asked confirms it on a card (FND-12) |
+| `stock_count`, `stock_adjust` | `commerce.stock.change`               | Operation | A count of an item or of one lot by its code; waste, damage or a correction by a quantity. The card shows the quantity before and after                          |
+| `production_plan_read`        | `portal.pages.read`                   | Read      | Review the quantities and revisions of waiting requests at one location.                                                                                         |
+| `production_plan_accept`      | `commerce.production_request.advance` | Operation | Confirm all lines on one card.                                                                                                                                   |
+| `production_request_create`   | `commerce.stock_request.change`       | Operation | Request a finished good. The server finds the position, recipe and revision.                                                                                     |
+| `production_request_advance`  | `commerce.production_request.advance` | Operation | Accept, schedule or complete one request from `production_requests_read`. Only completion normally requires the operator to confirm in chat.                     |
+| `purchase_request_update`     | `commerce.purchasing.manage`          | Operation | The order of a purchase request: who ordered, the delivery day and notes. The request keeps its number. It sends nothing to the supplier                         |
 
 COM-04 and COM-05 own the other commerce read tools (`order_queue_read`,
 `payments_read`, `sales_read`, `bank_payouts_read`, `sold_out_read`, `counter_sale_read`
@@ -261,18 +262,18 @@ code that staff say, with its lines and what a refund can give back (COM-01).
 
 The control routes are under `/v1/control/organisations/:id/`:
 
-| Route                                                                | Role     | Purpose                                                     |
-| -------------------------------------------------------------------- | -------- | ----------------------------------------------------------- |
-| `POST commerce/graph`                                                | Viewer   | Up to 8 graph queries (`COMMERCE_GRAPH_QUERIES_TOGETHER`)   |
-| `GET commerce/graph/changes`, `POST commerce/graph/activity`         | Viewer   | Engine changes, and the history of a record                 |
-| `GET commerce/inventory`                                             | Viewer   | The rows of the two inventory views                         |
-| `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer   | The context of a receipt or a count, and the deliveries     |
-| `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator | Receive, count or adjust stock (FND-12)                     |
-| `GET commerce/inventory/production-requests`                         | Viewer   | The requests, 100 for each page                             |
-| `POST commerce/inventory/production-requests`                        | Operator | `create`, `accept`, `schedule`, `complete` |
-| `POST operations/production.set_up`                                  | Admin    | Turn the production requests on (FND-12)                    |
-| `POST operations/production_recipe.link`                             | Operator | A recipe for a finished good that has none (FND-12)         |
-| `POST operations/production_plan.accept`                             | Operator | "Accept plan" of a location, with a result for each line    |
+| Route                                                                | Role     | Purpose                                                   |
+| -------------------------------------------------------------------- | -------- | --------------------------------------------------------- |
+| `POST commerce/graph`                                                | Viewer   | Up to 8 graph queries (`COMMERCE_GRAPH_QUERIES_TOGETHER`) |
+| `GET commerce/graph/changes`, `POST commerce/graph/activity`         | Viewer   | Engine changes, and the history of a record               |
+| `GET commerce/inventory`                                             | Viewer   | The rows of the two inventory views                       |
+| `GET commerce/inventory/receipts`, `/reconciliations`, `/deliveries` | Viewer   | The context of a receipt or a count, and the deliveries   |
+| `POST operations/stock.receive`, `stock.count`, `stock.adjust`       | Operator | Receive, count or adjust stock (FND-12)                   |
+| `GET commerce/inventory/production-requests`                         | Viewer   | The requests, 100 for each page                           |
+| `POST commerce/inventory/production-requests`                        | Operator | `create`, `accept`, `schedule`, `complete`                |
+| `POST operations/production.set_up`                                  | Admin    | Turn the production requests on (FND-12)                  |
+| `POST operations/production_recipe.link`                             | Operator | A recipe for a finished good that has none (FND-12)       |
+| `POST operations/production_plan.accept`                             | Operator | "Accept plan" of a location, with a result for each line  |
 
 The history of a record (Activity) joins the governed actions, Cases, proposals,
 approvals and receipts of the record with the engine's live events that observed it
@@ -282,13 +283,13 @@ is not a system entity reads `commerce_events` as an unsupported source.
 
 ## Rules and limits
 
-| Action                                                               | Viewer                         | Operator             | Admin and owner      | Agent                          |
-| -------------------------------------------------------------------- | ------------------------------ | -------------------- | -------------------- | ------------------------------ |
-| Read the graph                                                       | Yes, to sensitivity `internal` | Yes, to `restricted` | Yes, to `restricted` | Read tools                     |
-| Read the inventory views (no sensitivity level)                      | Yes                            | Yes                  | Yes                  | Read tools                     |
-| Receive, count or adjust stock, or create a request | No | Yes | Yes | Proposal only |
-| Accept, schedule or complete one production request | No | Yes | Yes | The requester confirms completion                  |
-| Set up the production request list                                   | No                             | No                   | Yes                  | `production_set_up`, on a card |
+| Action                                              | Viewer                         | Operator             | Admin and owner      | Agent                             |
+| --------------------------------------------------- | ------------------------------ | -------------------- | -------------------- | --------------------------------- |
+| Read the graph                                      | Yes, to sensitivity `internal` | Yes, to `restricted` | Yes, to `restricted` | Read tools                        |
+| Read the inventory views (no sensitivity level)     | Yes                            | Yes                  | Yes                  | Read tools                        |
+| Receive, count or adjust stock, or create a request | No                             | Yes                  | Yes                  | Proposal only                     |
+| Accept, schedule or complete one production request | No                             | Yes                  | Yes                  | The requester confirms completion |
+| Set up the production request list                  | No                             | No                   | Yes                  | `production_set_up`, on a card    |
 
 An insufficient role on an inventory route or operation gives 404.
 
@@ -351,7 +352,7 @@ Neighbours:
 
 - Plan 9,
   Plan 47 and
-  [Refactor 19](../../../refactor-19.md). Where they differ from the code, this spec
+  Refactor 19. Where they differ from the code, this spec
   follows the code.
 - The evidence of Plan 9 in the archive:
   [local loop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-9-16-local-commerce-loop-2026-08-04.md),

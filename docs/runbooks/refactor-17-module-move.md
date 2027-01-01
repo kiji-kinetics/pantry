@@ -1,7 +1,7 @@
 # Refactor 17: the move of a module
 
-Status: Active runbook for Stage B of [Refactor 17](../refactor-17.md)
-Last reviewed: 2026-11-24
+Status: Reference. The moves are done, and no module of the Platform waits for one.
+Last reviewed: 2027-01-01
 
 A foundation module of the Platform becomes a workspace package (decision D1).
 One script does the whole move:
@@ -214,11 +214,11 @@ In each order, git follows the rename: the change of the kernel file arrives in
   move.
 - `node scripts/list-tests.mjs --of <file>` counts relative imports only. It
   does not see a test that imports a package entry by name.
-- Two lints name folders of the Platform by their old place:
+- Two lints find a file by the name of its folder:
   `scripts/check-tool-effects.mjs` (`agent-tools/`) and
   `scripts/check-runtime-boundary.mjs` (`control/routes/`, `actors/`, `slack/`,
-  `chat/`). The kernel has no such folder. A module that holds one needs an
-  edit of these lints in its plan.
+  `chat/`). A module that holds such a folder needs an edit of these lints in
+  its plan.
 - A file that a Dockerfile copies cannot import the package: the image has no
   workspace. The script stops with a fault for such a file.
 - A package passes its own type check only if it reads no key that another
@@ -292,8 +292,8 @@ for the cases so far:
 - `stays` names the files of the module that do not move: a path, or a folder
   that ends with `/` (`surface-portal`: the entries of the Portal build and
   `dev/` stay in `apps/portal/src`).
-- A plan can move a module into a folder of the package of another module
-  (`shopify` in `areas/integrations/shopify/`), with `package.existing: true`.
+- A plan can move a module into a folder of the package of another module, with
+  `package.existing: true` (the plan `shopify`; Refactor 19 removed that module).
   The folder gets the rule of the module in `scripts/layers.json`, and a second
   run of the plan of that package keeps the export entry and the rule.
 - A moved surface file keeps a relative import to a surface that has not moved
@@ -309,7 +309,7 @@ its contract package `@kiji-kinetics/area-<area>-contract` in
 in `server/` and a Portal file in `ui/`, with its sub-path below `server/` or
 `ui/` of the area, less a folder `contract/`: the file `contract/media.ts` below
 `server/` of `cafe` is `areas/cafe/contract/server/media.ts`. 17 public files that only their own
-area, a surface, a Worker or the Shopify module import stay public in the area
+area, a surface or a Worker import stay public in the area
 (`stays` in each plan; they keep their lines in `contracts`). The tags
 `refactor-17-contracts-1-before` (the commit before the first plan) and
 `refactor-17-contracts-1-after` (the last move) are made at the landing.
@@ -355,9 +355,8 @@ area, a surface, a Worker or the Shopify module import stay public in the area
   (`DeviceFleetRpc`, and the graph reader, the engine source and the
   organisation reader of commerce). The stock operation types moved from the
   kitchen contract to the commerce contract, so the contracts have no cycle.
-- **The result.** `pnpm` reports no cycle between the area packages; the two
-  cycles between the surfaces stay (`email`, `whatsapp`, `slack`, `webhooks`;
-  `portal`, `voice`). Each move commit is the output of the script, and
+- **The result.** `pnpm` reports no cycle between the area packages. The two
+  cycles between the surfaces went on 2026-11-28. Each move commit is the output of the script, and
   `--check` prints "Nothing to change." for each of the 36 plans. The layer
   check finds 0 crossings.
 - **The bundle.** The Worker bundle after the last move has the same bytes as
@@ -453,8 +452,8 @@ refactor-17-workers-platform-after`, then the script with `--stage` and one
 Branch `refactor-17-surfaces-1`, on `origin/dev` at `c5cabc48`. Tags
 `refactor-17-surfaces-1-before` and `refactor-17-surfaces-1-after`. Each surface
 is one package `@kiji-kinetics/surface-<name>` in `surfaces/<name>/`. The Shopify
-module is the folder `areas/integrations/shopify/` of the package
-`@kiji-kinetics/area-integrations`.
+module moved into the package `@kiji-kinetics/area-integrations`. Refactor 19 removed
+it later.
 
 | Module     | Files to `server/`                   | Files to `ui/` | Files changed | Imports changed (by name / relative) |
 | ---------- | ------------------------------------ | -------------- | ------------- | ------------------------------------ |
@@ -472,8 +471,7 @@ module is the folder `areas/integrations/shopify/` of the package
   `vite-env.d.ts`: 70 files, which `stays` in the plan names. The shell, the
   router, the page table, `styles.css` and the chat feature are in
   `surfaces/portal/ui/`. The Wrangler file names the build folder
-  `apps/portal/dist`, so a rename of `apps/portal` belongs with the rename of
-  `workers/platform`.
+  `apps/portal/dist`. The owner decided that `apps/portal` keeps its name.
 - **The Worker.** 31 files stay in `workers/platform/src`, all of
   `workers/platform`: the six Worker entries, the Actor class files and the
   wiring files. The entry of the Slack ingress Worker joined them before the
@@ -482,17 +480,12 @@ module is the folder `areas/integrations/shopify/` of the package
   `portal`. The surfaces import each other in two circles (`slack` and
   `webhooks`; `portal` and `voice`). Five imports stayed relative until the
   other surface moved, and none is left.
-- **Shopify.** The module keeps its name `areas/shopify` and its rule in
-  `scripts/layers.json`. Temporary imports from `areas/commerce`, from
-  `areas/integrations/server` and from a Worker file were refused by
-  `pnpm lint:layers` and by the count `shopify-rule` of `pnpm lint:layer-debts`.
-  `REMOVE.md` names each file by its path in the repository.
 - **The action registry.** Before the moves, the generated registry went to
   `foundation/authority/generated/action-registry.ts`, beside the action
-  ledger: two Shopify files import it, and a package imports no file of the
+  ledger, because a package imports no file of the
   Worker. `actions:generate` writes it there, with the same bytes.
 - **Lints.** The three type check programs of the Worker read
-  `surfaces/*/server` and the Shopify folder, and the program of the Portal
+  `surfaces/*/server`, and the program of the Portal
   reads `surfaces/*/ui`. The runtime boundary lint and the tool effects lint
   read `surfaces/*/server`; the files of `slack/` are the top-level files of
   `surfaces/slack/server/`. For each of these, a temporary fault was refused.
@@ -547,9 +540,8 @@ package `@kiji-kinetics/area-<name>` in `areas/<name>/`.
   public file of an area that has not moved yet: the import stays a relative
   path into the Worker until that area moves, and the script then names it by
   package. 75 imports took this way, and none is left after the last area.
-- **Package cycles.** `pnpm` reports three cycles between the area packages.
-  The layer check still refuses an import of a file that is not public. A
-  `contract` package for each area removes the cycles; it is open work.
+- **Package cycles.** After these moves, `pnpm` reported three cycles between the
+  area packages. The `contract` packages of 2026-11-24 removed them.
 - **Type checks.** No area package has a type check of its own
   (`typeCheck: false`): each reads a binding that an Actor file merges into
   `Env`. The Worker programs read `areas/*/server` and the Portal program

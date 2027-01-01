@@ -8,8 +8,8 @@ order only after the provider confirms the capture. A konbini voucher or a bank 
 can wait days for the buyer. At a counter, the engine sends the exact amount to a Square
 Terminal that Pantry assigned to the location. Pantry connects the payment accounts,
 assigns the terminals and shows the payments, but no Square or KOMOJU payment runs
-outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFleetActor`
-(Plan 90). A retry never makes a second charge or a second order.
+outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFleetActor`.
+A retry never makes a second charge or a second order.
 
 ## What it does
 
@@ -241,8 +241,8 @@ of the provider, and no script of a provider runs on the page.
   Refactor 19 step 8 removed the sites that a storefront listed for a shop's own site.
 - **Its policy.** Scripts come only from the checkout origin and KOMOJU Fields. Calls
   go only to the engine and KOMOJU. No analytics, no font file and
-  no form target. Permission to pay with the device (`allow="payment"`) goes to the
-  checkout origin only.
+  no form target. The frame gets no permission to pay with the device
+  (`allow="payment"`), so no wallet can open in it.
 - **Its messages.** The page and the frame talk with `postMessage`. Each side takes a
   message only from the exact window, at the exact origin and for the exact request. The
   frame takes only the exact form. The page takes what it knows of it, because the frame
@@ -275,10 +275,8 @@ of the provider, and no script of a provider runs on the page.
   serves. A value of another form is dropped, so a page cannot put CSS into the frame.
 - **The SDK.** `/client`: `createCheckout` with `open` (a dialog), `mount` (inline) and
   `headless` (the page draws the list, and `mountCardFrame` holds the fields and starts it). `/react`:
-  `CheckoutHost`. `/server`: `createCommerceServer` (the Commerce API with a key, and
-  the buyer routes without one) and `verifyWebhook`. A browser result is `paid`,
-  `pending`, `cancelled` or `failed`, and the shop's server learns the order from the
-  engine or a signed webhook.
+  `CheckoutHost`. Only the pages of Kiji use the package. A browser result is `paid`,
+  `pending`, `cancelled` or `failed`, and only the engine knows the order.
 - **The checkout page** (`checkout-page.tsx`, `storefront-checkout-views.tsx`). "Checkout"
   in the basket opens a full-screen page with two columns: the steps on the left, and
   the order with pictures and totals on the right. On a phone the order is a bar that
@@ -292,7 +290,12 @@ of the provider, and no script of a provider runs on the page.
   entered address: a problem warns and stops no order. With `addressProblem: "block"`
   the buyer cannot keep it, and the engine refuses it too; with `"ignore"` the page says
   nothing. When the engine refuses a step, the page moves to the reason. All of it is
-  in English and Japanese.
+  in English and Japanese. The postal codes are a file in the repository: to refresh
+  them, get the list of Japan Post, run `packages/checkout/scripts/build-postal-codes.mjs`
+  and release. The API of Japan Post needs fixed source addresses, which a Worker does not
+  have. Google Address Validation has a cost for each check and gets the buyer's address.
+- **No billing address.** The page asks for none, because KOMOJU, Square and 3-D Secure in
+  Japan do not need it.
 - **The discount code** (design field `discountCode`). The page takes one code: in the
   order, and on a phone in the steps. Before the payment the engine checks it when the
   buyer continues. At the payment, a code that the buyer applies or removes ends the
@@ -348,7 +351,8 @@ of the provider, and no script of a provider runs on the page.
   set one. Google gets the place, the language, the platform's map key, the buyer's IP
   address and the origin of the page. It never gets the private order link or a fact of
   the order. The key is the optional variable `GOOGLE_MAPS_EMBED_KEY` of
-  `pantry-commerce`; without it the page shows the address and the link with no map.
+  `pantry-commerce`; without it the page shows the address and the link with no map. A
+  parcel order has no map, because the map gives its address to Google.
 - **The storefront** (`storefront-payment.tsx`, `payment-view.tsx`) shows the frame in
   its payment step. If the payment cannot open, the page says why beside "Pay securely"
   and holds the quote. After a reload it shows the payment again, or the order that a
@@ -364,8 +368,9 @@ of the provider, and no script of a provider runs on the page.
   counter sale alike. It refunds what each payment can still return and releases the
   stock. A capture that the provider cannot refund (FeliCa, transit IC) goes back as
   cash from the drawer (`refund: "manual_cash"`), and a counter sale that is refunded in
-  full closes with no refund (`refund: "none"`). A refund goes through one payment, or through all payments of an
-  order as a split refund (`tender-refunds`). COM-02 owns these rules.
+  full closes with no refund (`refund: "none"`). The electronic capture stays as it is,
+  because the provider still pays it out to the bank. A refund goes through one payment,
+  or through all payments of an order as a split refund (`tender-refunds`). COM-02 owns these rules.
 - A refund first reserves its `refund_attempt`, then asks the provider. A gateway reads
   the refund of an earlier try (`earlierTry`) before it asks for a new one, so a lost
   answer gives one refund. A Square refund names its attempt id in the reason, and a
@@ -397,7 +402,7 @@ of the provider, and no script of a provider runs on the page.
   refund command that reserved the attempt, so it gets the receipt of a retry.
 - The governed cancellation (`cancel_order`) of Pantry reads an online order's pinned
   profile and refunds the order total (execution `commerce_full_refund`). For a counter
-  sale (Plan 90 Phase 6) it reads the sale's tender and signs the refund way and the
+  sale it reads the sale's tender and signs the refund way and the
   amount (execution `commerce_counter_sale`, way `provider`, `cash`, `manual_cash` or
   `none`). It always waits for a merchant approval. A cancellation signed before this
   rule carries `refund_governance` in its path: the parser reads that key and drops it.
@@ -452,13 +457,16 @@ of the provider, and no script of a provider runs on the page.
   cancel the collection first. When Pantry cannot read the collection, the refusal is
   `terminal_collection_unverifiable` (503).
 
-| Target               | Environment   | How Pantry makes it                                                                                                                                                                                                                                      |
-| -------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sandbox_simulated`  | `development` | An admin selects one of three Square Sandbox test devices: successful payment, buyer cancels, checkout times out                                                                                                                                         |
-| `paired_physical`    | `production`  | An admin asks Square for a device code. Square names the device after the pairing. Pantry keeps no copy of the code. A code is `open`, `paired` or `expired`                                                                                             |
-| `square_pos_app`     | `production`  | An admin selects the Square Point of Sale app for a counter and a Square location. The transport is `client_app_handoff`. The engine keeps the app's handoff result from the browser, then reads the payment from Square. Plan 90 owns the Register flow |
-| `lan_gateway_device` | See Plan 90   | Plan 90 owns it                                                                                                                                                                                                                                          |
+| Target               | Environment   | How Pantry makes it                                                                                                                                                                                                      |
+| -------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sandbox_simulated`  | `development` | An admin selects one of three Square Sandbox test devices: successful payment, buyer cancels, checkout times out                                                                                                         |
+| `paired_physical`    | `production`  | An admin asks Square for a device code. Square names the device after the pairing. Pantry keeps no copy of the code. A code is `open`, `paired` or `expired`                                                             |
+| `square_pos_app`     | `production`  | An admin selects the Square Point of Sale app for a counter and a Square location. The transport is `client_app_handoff`. The engine keeps the app's handoff result from the browser, then reads the payment from Square |
+| `lan_gateway_device` | Any           | A `gmo_stera` terminal on the shop gateway (DEV-01). Only the simulated terminal of the gateway exists, and no page or operation makes this assignment                                                                   |
 
+- `square_pos_app` is a transport of the provider `square_terminal`, and not a provider. A
+  new provider value needs a rebuild of the table `checkout_payment_attempt`, because its
+  `CHECK` lists the providers.
 - Pantry, not the request, resolves the binding from the active assignment of the
   location. A collection binds the checkout revision, the quote digest, the amount and
   the binding.
@@ -500,7 +508,8 @@ of the provider, and no script of a provider runs on the page.
   and a schedule use them. "Stop the discount WELCOME10" also turns one off by voice. Each
   change records a commerce mutation receipt.
 - Pantry has the short form of a discount (`ShopDiscount`): one code or none, and one
-  offer, which is a percent, an amount in yen or free shipping inside Japan. The engine
+  offer, which is a percent, an amount in yen or free shipping inside Japan. Free shipping
+  abroad can cost more than the order earns, so Pantry does not offer it. The engine
   has more (its spec, section 10).
 - A discount works at once and nobody can edit it. A code belongs to one discount for
   ever, also when the discount is off (`discount_code_taken`, 409).
@@ -538,9 +547,8 @@ of the provider, and no script of a provider runs on the page.
 
 ### The location of the shop
 
-- A shop has one location ([Plan 170](../../../plan-170-full-screen-checkout-and-checkout-builder.md)
-  phase 4): the address as buyers read it, in 4 lines and 200 characters at most, and the
-  position of the pin when the map puts the pin of the address in the wrong place. The
+- A shop has one location: the address as buyers read it, in 4 lines and 200 characters
+  at most, and the position of the pin when the map puts the pin of the address in the wrong place. The
   engine owns the rule and keeps the location (its spec, section 4). No quote and no order
   holds it, so a change shows on the page of a placed order too.
 - `GET …/commerce/shop-location` gives `shopLocation` with its `revision` and its
@@ -560,8 +568,7 @@ of the provider, and no script of a provider runs on the page.
 
 ### Gift orders in Pantry
 
-- A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) has the order
-  attributes `gift` (true), `gift_message` (the card), `gift_noshi` (the code of the words
+- A gift order has the order attributes `gift` (true), `gift_message` (the card), `gift_noshi` (the code of the words
   of the noshi, such as `oseibo`) and `gift_noshi_name`. An order with `gift` alone gets
   wrapping only. The card message and the name are text that the buyer wrote.
 - Staff read the gift as `OrderGiftView` (`packages/control-api/src/order-gift.ts`): the
@@ -581,7 +588,7 @@ of the provider, and no script of a provider runs on the page.
   that is no gift, each line has its unit price and its total, and `totals` has the
   subtotal, the discount, the shipping, the tax and the total. For a gift order each
   line `price` and `totals` are null, so no price reaches the paper that goes into the
-  box (D12). An unknown order answers 404 `commerce_order_not_found`. PRT-01 describes
+  box. An unknown order answers 404 `commerce_order_not_found`. PRT-01 describes
   the page.
 - The agent has no gift tool. `commerce_entity_context` gives the gift attributes of an
   order when the request names them. A read that returns `gift_message` or
@@ -727,9 +734,9 @@ its receipt is in the Organisation's database (`recordCommerceMutationReceipt`).
 | Create or edit a draft of a profile, retire a profile                  | No     | No       | Yes                             | `checkout_profile_create`, `_edit`, `_edit_undo`, `_retire`, if the person is an admin or the owner. A draft change runs at once; a retirement waits for an owner or an admin |
 | Publish or activate a profile                                          | No     | No       | Yes                             | No tool. The proposals `commerce_propose_checkout_design` and `commerce_propose_payment_routes`, approved with a step-up                                                      |
 | Read payment accounts                                                  | No     | No       | Yes                             | No                                                                                                                                                                            |
-| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | `terminals_read`                                                                                                                                                                       |
-| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | An admin or owner can assign the Sandbox device or app. Pairing requires the page.                                                                                                                                                                            |
-| Retire a counter's assignment                                          | No     | Ask      | Yes                             | An admin or owner approves the stop                                                                                                                                                                            |
+| Read the counters and their terminals                                  | Yes    | Yes      | Yes                             | `terminals_read`                                                                                                                                                              |
+| Assign a Sandbox device, pair a Terminal, assign the Point of Sale app | No     | No       | Yes                             | An admin or owner can assign the Sandbox device or app. Pairing requires the page.                                                                                            |
+| Retire a counter's assignment                                          | No     | Ask      | Yes                             | An admin or owner approves the stop                                                                                                                                           |
 | Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                                                                                                          |
 | Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                                                                                                                  |
 | Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                                                                                                              |
@@ -790,30 +797,25 @@ Neighbours:
   brief in Slack.
 - **INT-01** owns the shared provider lifecycle (OAuth start, callback, provider check).
   **FND-08** owns the Vault. **DEV-01** owns `DeviceFleetActor`.
-- [Plan 90](../../../plan-90-cafe-pos-checkout.md) stays a plan. It owns the Register,
-  counter menu lines, cash, the FeliCa and QR tenders, the Square Point of Sale app, GMO
-  `stera`, the receipt printer and the counter routes under `/commerce/counter-sales`.
-  Its hardware phases are not built. The open, the cash, the cancel and the check of a
-  card payment, the cash refund and the receipt print of a counter sale are operations
-  (CAFE-01, "The steps of a counter sale"). The card payment on a terminal and the
-  terminals of this page keep their routes.
+- **CAFE-01** owns the steps of a counter sale: the open, the cash, the cancel and the
+  check of a card payment, the cash refund and the receipt print. The card payment on a
+  terminal keeps its route.
 
 ## Open work
 
-- [Plan 98](../../../plan-98-seams-checkout-joins-purin-checkout.md) merges the
-  checkout of the Seams wallet into Kiji Checkout. Built (Slice 2): KOMOJU with its
-  methods and payments that the buyer completes days later. Built in the engine
-  (Slice 3): a provider for each method, KOMOJU disputes, the record of a refund that
-  KOMOJU makes by hand, and a change of method that cancels the old voucher. Built
-  (Slice 5): the payment frame and the SDK. Open: saved cards, the buyer's orders in the
-  frame, and an optional Seams identity. No test account of KOMOJU proved the frame, the
-  cancel or the chargeback fields. No crypto logic enters Kiji.
+- No test account of KOMOJU proved the frame, the cancel or the chargeback fields.
+- Saved cards, the buyer's orders in the frame and a Seams identity are not built. By the
+  owner's decision, no crypto, MPC or stablecoin logic enters Kiji: a crypto payment can
+  come only as a plugin that Seams builds, behind one port for an outside provider.
 - Refactor 19 step 9 removed Stripe as a payment provider of a shop. Since then no
   provider charges in a currency other than the account currency, so a buyer in a
-  market of another currency gets a quote but cannot pay. The frame has no Apple Pay
-  and no Google Pay.
+  market of another currency gets a quote but cannot pay.
+- Apple Pay and Google Pay are not built
+  ([Plan 180](../../../plan-180-apple-pay-and-google-pay.md)).
+- No code speaks to a real `stera` terminal. Kiji guesses no protocol: the adapter waits
+  for the official POS-link specification of SMBC and GMO Financial Gate.
 - The Square Terminal path has no lock for one collection on one physical device
-  (`terminal_busy`). Only a `gmo_stera` terminal has one (Plan 90).
+  (`terminal_busy`). Only a `gmo_stera` terminal has one.
 - The engine has no call to cancel a pending Terminal checkout. The Platform cancel of a
   Square counter collection only reconciles.
 - Square payment notifications are not built. No code registers a Square
@@ -827,17 +829,15 @@ Neighbours:
   read a refund attempt that stays `requested` again. Only the counter refund
   reconciliation reads it, on request.
 - Live certification is not done: the distinct-seller Square check
-  and the physical Terminal (Plan 33D, Plan 90 Phase 3C). The carriers are test
-  fixtures.
+  and the physical Terminal. The steps are in
+  [the hardware runbook](../../../runbooks/plan-90-hardware-acceptance.md). The carriers
+  are test fixtures.
 
 ## Sources
 
 - Plan 33,
   Plan 33C and
-  Plan 33D. Background:
-  [Plan 90](../../../plan-90-cafe-pos-checkout.md) and
-  [its hardware runbook](../../../runbooks/plan-90-hardware-acceptance.md). Where they
-  differ from the code, this spec follows the code.
+  Plan 33D. Where they differ from the code, this spec follows the code.
 - Evidence in the archive:
   [P33B/P33C completion record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-33BC-completion-record.md),
   [exact-binding evidence](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/square-exact-binding-20260908.json),

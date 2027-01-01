@@ -5,9 +5,8 @@ E2E test: it enters the product from outside and asserts an outcome that an oper
 a customer sees. Journeys are the main proof, and new work does not add unit tests.
 Platform journeys run in workerd (the Cloudflare Workers runtime). Commerce journeys run
 against a disposable backend. Kitchen physics and browser journeys have one index, and a
-small set of journeys uses real services. The unit suites also stay, and a decision page
-records the decision for each Platform unit test file. CI runs most of these suites on a
-pull request to `main`.
+small set of journeys uses real services. Some unit suites stay. CI runs most of these
+suites on a pull request to `main`.
 
 ## What it does
 
@@ -46,20 +45,20 @@ pull request to `main`.
 - Delete a test in its own commit. The commit names the outcome and where it is still
   checked, or says that no check is left and why that is accepted.
 
-[The decision page](../../refactor-17-test-decisions.md) records one decision for each
-Platform unit test file and for 17 commerce test files. It keeps 317 files whole, keeps
-one file with one case deleted, and deletes no file.
+A unit test file that stays checks an outcome or a guard for which a search found no
+journey. Before you delete one, search the journeys for its error code and its route. A
+refactor decides on the tests of the code that it changes, in the same change.
 
 ### The suites
 
 | Suite                  | Where                                                      | Size                           | Runner                                        | Command                                                     |
 | ---------------------- | ---------------------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------- |
-| Platform journeys      | `workers/platform/tests/e2e/`                              | 372 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
-| Platform unit          | `workers/platform/tests/`                                  | 300 files                      | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
-| Platform type fixtures | `workers/platform/tests/`                                  | 90 files                       | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
+| Platform journeys      | `workers/platform/tests/e2e/`                              | 413 files                      | Vitest with the Cloudflare plugin, in workerd | `pnpm --filter @kiji-kinetics/platform test:e2e`            |
+| Platform unit          | `workers/platform/tests/`                                  | 258 files                      | Vitest in Node                                | `pnpm --filter @kiji-kinetics/platform test`                |
+| Platform type fixtures | `workers/platform/tests/`                                  | 83 files                       | The type check                                | `pnpm --filter @kiji-kinetics/platform check:test-types`    |
 | Commerce               | `services/commerce/tests/`                                 | 96 files, 79 named `*-journey` | Vitest in Node                                | `pnpm commerce:test`                                        |
 | Payment frame          | `services/commerce/tests/browser/`                         | 6 files                        | Vitest with Playwright                        | `pnpm --filter @kiji-kinetics/commerce-worker test:browser` |
-| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 129 rows, 123 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
+| Kitchen journeys       | `scripts/production-simulation/`, `scripts/bakery-robots/` | 126 rows, 118 files            | `run-journeys.mjs`                            | See "The Kitchen journey index"                             |
 | Portal                 | `areas/kitchen/ui/features/workflow-simulator/`            | 5 files                        | `node --test`                                 | `pnpm --filter @kiji-kinetics/portal test`                  |
 | Storefront             | `apps/storefront/`                                         | 1 file                         | Vitest                                        | `pnpm --filter @kiji-kinetics/storefront test`              |
 | Shared packages        | 7 packages in `packages/`                                  | 12 files                       | Vitest                                        | `pnpm test:units`                                           |
@@ -563,7 +562,6 @@ receipt printer journey also need `cargo`.
 | Browser journey                    | 600 s, unless the row gives its own | `BROWSER_LIMIT_MS`, `run.timeoutMs`   |
 | Smallest browser limit             | 4 times the recorded time           | `BROWSER_LIMIT_FACTOR`                |
 | Start of a fixture server          | 180 s                               | `SERVER_START_MS`                     |
-| Lab scenario settlement            | 90 s                                | `SCENARIO_SETTLEMENT_TIMEOUT_MS`      |
 | Slack reply, then the quiet period | 180 s, 30 s                         | `REPLY_TIMEOUT_MS`, `QUIET_PERIOD_MS` |
 | Fault token                        | At least 32 characters              | `MINIMUM_FAULT_TOKEN_LENGTH`          |
 | `bakery-physics` job               | 300 minutes                         | `timeout-minutes`                     |
@@ -588,24 +586,17 @@ The boundaries to the neighbours:
 - **FND-07** owns the information-flow rules.
 - **FND-09** owns the agent tool catalog that a chat journey uses.
 - **COM-02** owns the commerce engine and its fixture Worker.
-- **KIT-02** owns the physics bundles that the Kitchen journeys run.
-- **Plan 24** stays a plan. It owns the cobot journeys and `scripts/plan-24/`.
-- **Refactor 17** stays a plan. It owns the `foundation/testing` module and the rule that
-  each refactor step decides on the tests of the code that it changes.
+- **KIT-02** owns the physics bundles that the Kitchen journeys run. The journeys of the
+  cobot bake path are in `scripts/plan-24/`.
 
 ## Open work
 
-- **The `foundation/testing` module has no file.** Of the 251 Platform journeys, 185
-  import product source directly. Refactor 17 plans a `testing` entry for each module
-  and a ratchet on those imports.
 - **CI does not run some suites.** It does not run `cargo test --workspace`, the browser
   scripts outside the Kitchen index or the journeys on real services.
 - **The large cuts in money-path test files are not done** (Batch E of Plan 92).
 - **Some product code has no test.** A search by name finds no test for
   `connectionAttentionMessage`, `renderOperatorNotice`, `readOrganisationHomeRegions` or
   the 1Password `listCache`. Plan 92 gives its full list of code with no test.
-- **The decision page is one file behind.** It has a row for
-  `portal-gmail-mailbox.test.ts`, which no longer exists.
 - **The test guide names two files that do not exist:** `do-schema-migrations.test.ts` and
   `organisation-directory-split.test.ts`.
 
@@ -614,9 +605,7 @@ The boundaries to the neighbours:
 - [`AGENTS.md`](../../../AGENTS.md), section "Testing", and
   [`workers/platform/tests/AGENTS.md`](../../../workers/platform/tests/AGENTS.md). These
   two guides are not plans and do not move.
-- [The decision for each test file](../../refactor-17-test-decisions.md),
-  [Refactor 17](../../refactor-17.md), section "Prune with each step", and
-  Plan 92, for the open test gaps.
+- Refactor 17, for the decision on each test file, and Plan 92, for the open test gaps.
 - Background: [`pantry.yml`](../../../.github/workflows/pantry.yml),
   [`commerce-components.yml`](../../../.github/workflows/commerce-components.yml) and
   [`journeys.json`](../../../scripts/production-simulation/journeys.json).

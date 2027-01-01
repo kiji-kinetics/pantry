@@ -171,8 +171,7 @@ another name for a screen reader. Use `SegmentedChoice` for short words and
 
 ### Languages
 
-The Portal speaks English and Japanese
-([Plan 101](../../docs/plan-101-portal-languages.md)). Text that a person reads
+The Portal speaks English and Japanese. Text that a person reads
 goes into a catalogue beside its component, in both languages:
 
 ```tsx
@@ -196,6 +195,11 @@ const messages = useMessages(MESSAGES);
 - `page-names.ts` names the pages, the sidebar entries, their groups and the
   surface areas (`workspaceAreaLabel`) in Japanese. A new page needs its
   Japanese name there.
+- Japanese sentences use です and ます. A button or a label is a short noun or
+  verb. A count uses 件 for records and 個 for pieces. Product and brand names stay
+  in English. Use the page names of `page-names.ts` in each text, and these words:
+  お渡し (hand over), 承認 (approve), 権限リクエスト (permission request),
+  決済 (payment), 入金 (payout), 仕入れ (purchasing).
 - A function or a prop that words text takes a required `language`. A contract
   file takes it from its caller; it imports no more of `foundation/ui`.
 - A fixed value from the server (a status, a unit, a reason) gets its label

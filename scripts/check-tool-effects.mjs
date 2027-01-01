@@ -59,7 +59,7 @@ if (tools === 0) faults.push("no tool definition found: the pattern is wrong");
 if (faults.length > 0) {
   console.error(faults.join("\n"));
   console.error(
-    "An effect tool gives its effect to the executor, which runs the exit check. See docs/refactor-17.md, step A1.4.",
+    'An effect tool gives its effect to the executor, which runs the exit check. See docs/specs/foundation/07-information-flow.md, "The exit check".',
   );
   process.exit(1);
 }

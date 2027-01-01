@@ -20,16 +20,18 @@ no agent tool.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
   a clean tree, follows the moved files and lists changes to paths outside the import.
 
-| Folder                 | What it holds                                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/`                | `portal`, `storefront` and `docs`                                                                                                                                  |
-| `services/`            | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
-| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                    |
-| `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                     |
-| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                       |
-| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                       |
-| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                           |
-| `docs/`                | Specs, open plans and runbooks                                                                                                                                     |
+| Folder                 | What it holds                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/`                | `storefront`, `docs` and `portal`, the build of the Portal. Its code is in `surfaces/portal/`, and the folder keeps its name by the owner's decision                           |
+| `workers/`             | `platform`, the Worker `pantry`                                                                                                                                                |
+| `surfaces/`, `areas/`  | The surfaces and the areas. Each is a package with `server/`, `ui/` or both, and each area has one more package, `contract/`                                                   |
+| `foundation/`          | The foundation modules, each a package. The modules `std`, `async-control`, `contracts` and `collaboration` are in `packages/`                                                 |
+| `services/`            | `commerce` and `ledger`, which are in the pnpm workspace, and `bakery-simulation`, `chatgpt-exit`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
+| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                |
+| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                   |
+| `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                                   |
+| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                                       |
+| `docs/`                | Specs, open plans and runbooks                                                                                                                                                 |
 
 ### Large files in R2
 
@@ -72,11 +74,13 @@ path gives the module, and a line in `files` wins over a rule.
 
 ```text
 workers     above the layers: Worker entries, class shells and wiring
-surfaces    portal, slack, email, whatsapp, webhooks, storefront, shop, voice, docs-site
-areas       commerce, cafe, kitchen, inbox, brain, integrations, devices, organisation
+surfaces    portal, slack, email, whatsapp, webhooks, storefront, shop, voice, docs-site,
+            outside-apps
+areas       commerce, cafe, kitchen, inbox, brain, integrations, devices, organisation,
+            books, billing
 foundation  std, async-control, kernel, contracts, tenancy, actor-runtime, connections,
-            authority, control, ui, agent-tools, agent, conversation, tool-handlers,
-            collaboration, testing
+            authority, control, operations, ui, agent-tools, agent, conversation,
+            tool-handlers, collaboration, testing
 ```
 
 The map stores `workers` as a fourth value of `layers`, but it is the composition root
@@ -106,8 +110,11 @@ these rules:
 To remove a crossing, use a port: the lower module defines an interface, and the higher
 module gives the implementation. `definePort` is in `foundation/kernel/port.ts`.
 
+A foundation package has named entries and no root entry, because a root entry can make
+an import cycle at the start of a Worker.
+
 The lint reads the `.ts` and `.tsx` files under `covers`: `workers/platform/src/`,
-`apps/portal/src/` and `foundation/`. For other packages, it reads only the workspace
+`apps/portal/src/`, `foundation/`, `packages/collaboration/`, `areas/` and `surfaces/`. For other packages, it reads only the workspace
 dependencies in `package.json`. It finds a package by the name in its `package.json`,
 so `@kiji-kinetics/commerce-worker` is `services/commerce` (`scripts/lib/layers.mjs`). It finds a D1 write by a literal table name. Its list of
 known crossings is empty. A new entry needs a `reason` and a `fix`.
@@ -121,7 +128,18 @@ kind: `env-merge`, `foundation-misfit`, `table-read`, `surface-nonpublic`,
 `area-package`, `worker-logic`, `interpolated-table`, `portal-default`,
 `contract-runtime`. The last one counts each import at run time from the contract of an
 area of a foundation module above `contracts`. Each other count reads a contract as a
-part of its area.
+part of its area. A kind with a count of zero has no entry in the file. `accepted` lists
+the sites that stay by a decision of the owner, and `wiring` in the map lists the page
+tables and the previews that do not count.
+
+Two kinds are a design that the owner accepted:
+
+- **`env-merge`.** The owner module of a binding adds its type to `Env` with a
+  declaration merge. A new function names the bindings that it reads. Narrow an old
+  `env: Env` with the code that a task changes, from the callees up, not in one change.
+- **`contract-runtime`.** A contract may import any foundation module. The goal is a
+  contract with only types, schemas, pure functions and port interfaces. Start that work
+  when two area packages make a cycle, or when a contract makes a Portal chunk grow.
 
 ### The lints
 
@@ -142,6 +160,8 @@ revision. These lints guard the repository:
 | `lint:lint-paths`       | A path in `eslint.config.mjs`, a check script or a ratchet file that matches no tracked file                                                |
 | `check:shared-helpers`  | A local or renamed copy of an `@kiji-kinetics/std` helper, an inline backoff formula, and `Extract<U, { kind: K }>`                         |
 
+- After a fault of `lint:clones`, put the shared code in one module and import it from
+  both places. A copy with a different behavior may stay, and the ratchet holds its count.
 - `lint:doc-links` skips code blocks and code marks. A file of `repo-binaries.json`
   counts as present. In `apps/docs/src/`, a link that starts with `/` is a site route.
 - `lint:lint-paths` also reads `scripts/layers.json` and `scripts/lib/source-roots.mjs`.
@@ -172,7 +192,8 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 `lint:state-machines` (FND-02), `lint:database-handles` and `lint:d1-patch` (FND-01),
 `lint:ifc-boundaries` (FND-07), `lint:text-limits` (FND-11), `lint:tool-effects` (FND-09), `lint:commerce-spec`
 (COM-02), `lint:physics-bundle`, `lint:appliance-registry`, `lint:component-packs` and
-`lint:journey-index` (KIT-02), `lint:operations` (FND-12), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
+`lint:journey-index` (KIT-02), `lint:operations` (FND-12), `lint:simulated-core` (ENG-04),
+`lint:ledger-spec` and `lint:books-tax-rules` (BKS-01), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
 `lint:portal-text` (PRT-01). This spec describes the others:
 
 - `lint:state-writers` refuses an SQL write of a machine's state column outside the
@@ -187,21 +208,14 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   so no count rises.
 - `lint:kitchen-dom` refuses a browser-only global in the source of `bakery-model`,
   `bakery-workflow` and `production-simulation`.
-- `lint:provider-workflows` runs ESLint on one folder. "Code style" gives its rules.
+- `lint:provider-workflows` runs ESLint on two folders. "Code style" gives its rules.
 
 ### Where the lints run
 
 - **Before a push.** `.githooks/pre-push` runs `pnpm -s lint:source`. The hook is off
   until a person runs `git config core.hooksPath .githooks` for the clone.
-- **`.github/workflows/pantry.yml`.** It runs on a pull request to `main`, on
-  `merge_group` and by hand. A draft pull request runs a job only with the label
-  `run-ci`. The job `checks` fetches the R2 files and runs `pnpm check:packages`,
-  `pnpm lint:static`, the D1 patch check on a pull request, the type checks,
-  `pnpm test:units`. The jobs `edge-journeys` and `robot-journeys` run the E2E suite in
-  parallel shards; only `robot-journeys` installs MuJoCo.
-  The job `bakery-physics` runs the native and browser Kitchen journeys, one parallel job
-  for each set that the job `scope` chooses. The jobs share
-  `.github/actions/setup-pantry`.
+- **`.github/workflows/pantry.yml`.** The job `lint` runs `pnpm lint:static`, and on a
+  pull request the D1 patch check. ENG-04 describes the triggers and the other jobs.
 - **`.github/workflows/commerce-components.yml`.** It runs on a pull request that
   changes a commerce path and on each `merge_group`, with
   `pnpm lint:runtime-boundary` and the commerce checks.
@@ -212,15 +226,17 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   `pnpm format:check` reports. CI and `pnpm lint` do not run Prettier.
 - ESLint has three style rules: `curly`, `one-var` and the padding rule of `@stylistic`.
   `pnpm lint:provider-workflows` applies them and `no-unused-vars` to
-  `areas/integrations/server/provider-workflows`. `pnpm lint:fix` repairs that folder.
+  `areas/integrations/server/provider-workflows` and
+  `foundation/agent/provider-workflows`. `pnpm lint:fix` repairs these folders.
 - `pnpm lint:ifc-boundaries` first runs `scripts/check-ifc-destinations.mjs`, which
   refuses a new information-flow destination with no class. It then runs ESLint on
-  `workers/platform/src`, `foundation` and `apps/portal/src` with the style rules off.
+  `workers/platform/src`, `foundation`, `areas`, `surfaces` and `apps/portal/src` with the
+  style rules off.
   ESLint applies the restricted imports and refuses the global `fetch` as a value. Pass
   `runtimeFetch` from `foundation/kernel/runtime-fetch.ts`.
 - For a file that you edit, run `pnpm exec eslint --fix <file>`, then
   `pnpm exec prettier --write <file>`.
-- Files outside the ESLint style folder can have old style faults, so give explicit
+- Files outside the two style folders can have old style faults, so give explicit
   paths. To make the folder list larger, add one ownership area after that area is green.
 - In VS Code, install the ESLint and Prettier extensions. Select Prettier as the
   formatter, and turn on format on save and `source.fixAll.eslint` on save.
@@ -272,9 +288,9 @@ CI installs with `--frozen-lockfile`. CI and the gateway release build with
 
 | Concern                   | The one place                                                                                                                                                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An agent tool             | One value from the definer of its family under `workers/platform/src/agent-tools/`, and one line in `registry.ts`                                                                                                                                                                                                                         |
-| The Actor lifecycle       | `PlacedActor` (`actors/lifecycle/placed-actor.ts`). `SessionActor`, `CaseActor`, `ConnectorActorBase` and `OrganisationActorBase` extend it. `DeviceFleetActor`, `ConversationResidencyActor`, `BakeRunActor` and `CodeModePlatformGovernorActor` extend `DurableObject` directly                                                         |
-| An Actor alarm and schema | `rearmActorAlarm`, `setActorAlarm` and `armAlarmBy` (`actors/lifecycle/actor-alarm.ts`), and `actors/schema-migrations.ts`. The four direct Actors, `session-actor.ts`, `actor-export.ts` and `actor-activation.ts` also call `setAlarm` directly                                                                                         |
+| An agent tool             | One value from the definer of its family, in the folder `agent-tools/` of its area, its surface or the foundation, and one line in `workers/platform/src/agent-tools/registry.ts`                                                                                                                                                         |
+| The Actor lifecycle       | `PlacedActor` (`actors/lifecycle/placed-actor.ts`). `SessionActor`, `CaseActor`, `ConnectorActorBase` and `OrganisationActorBase` extend it. `DeviceFleetActor`, `ConversationResidencyActor`, `BakeRunActor`, `BakePlanActor`, `SimulationJobActor` and `CodeModePlatformGovernorActor` extend `DurableObject` directly                  |
+| An Actor alarm and schema | `rearmActorAlarm`, `setActorAlarm` and `armAlarmBy` (`actors/lifecycle/actor-alarm.ts`), and `actors/schema-migrations.ts`. The six direct Actors, `session-actor.ts`, `actor-export.ts` and `actor-activation.ts` also call `setAlarm` directly                                                                                          |
 | A control route           | A route parses, checks authorization, calls one domain function and maps its result. In new and moved code, a domain function returns a `Result`, knows no HTTP and throws only for a programmer error                                                                                                                                    |
 | A Portal page and request | `PAGES` in `surfaces/portal/ui/pages.tsx`. `controlRead` and `controlMutation` in a feature request module, with `useLatestRead` and `useMutation` in a component                                                                                                                                                                         |
 | A shared document         | `defineSharedDoc` (`packages/collaboration/src/shared-doc.ts`) and `definePlainTextDoc`. `workflow-canvas-crdt` does not use them. It imports `defineSharedEncoding`, the size check, the result helpers, the limits, the id and text checks and the protocol types from `@kiji-kinetics/collaboration`, and keeps its own protocol files |
@@ -354,14 +370,8 @@ The boundaries to the neighbours:
   **FND-10** owns the shared draft protocol. **FND-11** owns the contract packages.
 - **COM-02** owns the commerce engine and `services/commerce/docs/spec.md`. **KIT-02**
   owns the physics bundles and pins. **PRT-01** owns the Portal components.
-- **Refactor 17** stays a plan. It owns the folder moves of Stage B and
-  `scripts/refactor-17/move-module.mjs`.
 
 ## Open work
-
-**The folder moves (Refactor 17, Stage B).** Only the kernel is in its final folder. The
-module `foundation/testing` is in the order and has no file. Many E2E journeys import
-the inside of the Worker, so each module needs a `testing` entry or a lint exception.
 
 **The rest of Plan 92.**
 
@@ -371,20 +381,20 @@ the inside of the Worker, so each module needs a `testing` entry or a lint excep
   the D1 `CHECK` lists that name the actor kinds `surface` and `thread`.
 - The Code Mode receipt keeps `workspaceExecutorUsage` and `workspaceRevisionReceipt`.
 - The Plan 33B supplier payouts stay in `payouts/`, by the owner's decision.
-- `DeviceFleetActor.clearTerminalResultUnknown` has no caller. Plan 90 decides if an
-  operator action needs it.
+- `DeviceFleetActor.clearTerminalResultUnknown` has no caller. The work on a real
+  `stera` terminal (COM-04) decides if an operator action needs it.
 - Batch E of the test sweep, the large cuts in money-path test files, is not done.
   Plan 92 lists the product code that has no test.
 
 **The known debt.** Since 2026-11-28 no source file is over 3,000 lines, so
 `scripts/file-size-ratchet.json` lists no file. The other ratchet files list the copies,
-the unused exports and the broken links. Each kind of layer debt needs a fix or a written
-acceptance before Stage B moves its files.
+the unused exports, the broken links and the layer debt. The module `foundation/testing`
+is in `foundationOrder` and has no file.
 
 **Gaps in the lints.**
 
-- CI does not run Prettier, and the ESLint style rules apply only to
-  `areas/integrations/server/provider-workflows`. The pre-push hook is off in a new clone.
+- CI does not run Prettier, and the ESLint style rules apply only to the two folders of
+  `lint:provider-workflows`. The pre-push hook is off in a new clone.
 - `lint:runtime-boundary` looks only for `.prepare(` in a route file. Route files still
   run D1 writes with `.batch(`, on statements that helpers prepare.
 
@@ -394,7 +404,7 @@ acceptance before Stage B moves its files.
   Plan 92 and
   Plan 94 (the move to `purin-labs`).
   Where they differ from the code, this spec follows the code.
-- Background: [Refactor 17](../../refactor-17.md), [the module list](../../layers.md),
+- Background: Refactor 17, [the module list](../../layers.md),
   the [spec index](../README.md) and [`AGENTS.md`](../../../AGENTS.md).
 - The evidence of Refactor 10 in the archive:
   - [baseline](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-10/baseline.md), [two databases](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-10/d6-two-database-run.md), [routes and gateway](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-10/step-3-routes-and-gateway.md)

@@ -1,8 +1,7 @@
 # Books — area guide
 
-The books of the shop in the ledger engine: the Pantry adapter of [Plan
-110](../../docs/plan-110-daily-close-and-accountant-pack.md). Read [the root
-guide](../../AGENTS.md) first; this file adds only what is particular to this area.
+The books of the shop in the ledger engine. Read [the root guide](../../AGENTS.md) first;
+this file adds only what is particular to this area.
 
 - **Specs:** [BKS-01](../../docs/specs/areas/books/01-books.md) describes what this area does.
   The engine's API is [the ledger spec](../../services/ledger/docs/spec.md);
@@ -204,23 +203,24 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   step has its key in the engine, so a repeat after a failure between them posts each step once.
 - **No stored status.** The status of an entry is `ledgerEntryStatus` of `ledger-contracts`
   (`live`, `reversal`, `reversed`, `replaced`). Books never keeps a copy of it, nor a status
-  that compares Pantry with the engine: one read derives that each time (Plan 110, 1A).
+  that compares Pantry with the engine: one read derives that each time.
 - **The token.** Pantry's app token on a set of books comes from the operator token
   `LEDGER_SERVICE_TOKEN` and the Organisation (`organisationLedger`); Pantry stores no token.
 - **Each change has a key.** An operation makes the key of its engine command from the
   key of its call (`ledgerKey` of `server/operations/parts.ts`): the source of a manual
   entry, the request key of a reversal. A card from before the operations sends
   `card:<draft id>`. The
-  engine answers a repeat with the first result and refuses a different request under the key
-  (Plan 110, 1A point 7), so Books needs no second read after a refusal. A receipt's file is the
+  engine answers a repeat with the first result and refuses a different request under the key,
+  so Books needs no second read after a refusal. A receipt's file is the
   source of its row (`receipt`/document id), and a confirm carries the version of the row that the
   page showed (`decision_stale` when it changed).
 - **The file of a document** goes to the page as an attachment with no sniffing; the page shows it
   from a blob (`controlFile`), never by a direct link. Add a receipt takes a JPEG, PNG, WebP or
   PDF of at most 10 MB.
 - **The end of the books.** The purge of an Organisation erases its books in the engine before
-  the D1 erase (`eraseOrganisationBooks`). Until the archive of phase 4, the purge does not
-  start for books that are set up (`organisationBooksHoldPurge`): they are legal records.
+  the D1 erase (`eraseOrganisationBooks`). The purge does not start for books that are
+  set up until the owner answers about the archive (`organisationBooksHoldPurge`): they are
+  legal records.
 - **Time.** The engine reads today and the end of a month on the clock of the pack's time zone
   (`Asia/Tokyo`), not of UTC. An edit of an entry is one engine call (`correct_entry`), so a
   refused replacement leaves the entry live and its documents carry over.

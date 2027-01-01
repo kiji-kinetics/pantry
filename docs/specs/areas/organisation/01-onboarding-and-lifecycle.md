@@ -510,10 +510,10 @@ The routes are in `control/routes/onboarding.ts` and `control/routes/operators.t
 
 - [Onboarding architecture](../../../architecture/onboarding.md) and
   Organisation setup flow. Where they differ
-  from the code, this spec follows the code. These two documents and Plan 95 name no
-  evidence link in the archive, so this spec has none.
-- Background: [Plan 95](../../../plan-95-pantry-own-accounts.md). The procedures are in
-  the [onboarding operations runbook](../../../runbooks/onboarding-operations.md) and
+  from the code, this spec follows the code. They name no evidence link in the archive, so
+  this spec has none.
+- The procedures are in the
+  [onboarding operations runbook](../../../runbooks/onboarding-operations.md) and
   the [harness erasure runbook](../../../runbooks/harness-erasure.md). The neighbour
   specs: [FND-01](../../foundation/01-tenancy-and-placement.md),
   [FND-06](../../foundation/06-identity-policy-and-approval.md) and

@@ -63,19 +63,19 @@ Plans 99 and 100 replaced the Purin names in one cutover, which the owner decide
 `docs/brand/`, the files of the open
 plans, the scripts in `scripts/rename/` and the applied D1 patch scripts.
 
-| Purin name                                                    | New name                                                             | Where the old name stays                                                                                                                        |
-| ------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purin, the company                                            | Kiji Kinetics, then Kiji                                             | Records, and the legal name Purin Heavy Industries (open)                                                                                       |
-| Purin Pantry                                                  | Kiji Pantry, then Pantry                                             | Records, and each provider console that did not change yet                                                                                      |
-| Purin Checkout, Purin Vault, Purin Gantry, Purin AI           | Kiji Checkout, Kiji Vault, Kiji Gantry, Kiji AI                      | Records                                                                                                                                         |
-| Purin Sous Chef, Jev from Purin, Purin screen                 | Kiji Sous Chef, Jev from Kiji, Kiji screen                           | Records                                                                                                                                         |
-| Hosts `purin.io` and `*.purin.io`                             | `kiji.sh` and `*.kiji.sh`                                            | The zone, which redirects (Plan 99, D4), records and dated lines. The earlier shared Stripe account keeps one unused `pantry.purin.io` redirect |
-| Worker `purin-shop`                                           | `kiji-shop`                                                          | The Worker in each account until its deletion (N5)                                                                                              |
-| Pages projects `purin-app`, `purin-app-staging`               | `kiji-site`, `kiji-site-staging`                                     | The old account, until the deletion (N5)                                                                                                        |
-| R2 bucket `purin-artifacts`                                   | `pantry-repo-binaries-apac`, which holds the objects of both buckets | A second old account, until the owner closes it                                                                                                 |
-| GitHub organisation `purin-labs`, repository `purin-monorepo` | `kiji-kinetics`, `kiji-monorepo`                                     | GitHub redirects the old address until another person takes the old name                                                                        |
-| Local folder `~/Dev/purin-labs`                               | `~/Dev/kiji-kinetics`                                                | A temporary link, until no session uses the old path                                                                                            |
-| Google Cloud project `purin-pantry`                           | No new name                                                          | Everywhere. Google cannot change a project id                                                                                                   |
+| Purin name                                                    | New name                                                             | Where the old name stays                                                                                                         |
+| ------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Purin, the company                                            | Kiji Kinetics, then Kiji                                             | Records, and the legal name Purin Heavy Industries (open)                                                                        |
+| Purin Pantry                                                  | Kiji Pantry, then Pantry                                             | Records, and each provider console that did not change yet                                                                       |
+| Purin Checkout, Purin Vault, Purin Gantry, Purin AI           | Kiji Checkout, Kiji Vault, Kiji Gantry, Kiji AI                      | Records                                                                                                                          |
+| Purin Sous Chef, Jev from Purin, Purin screen                 | Kiji Sous Chef, Jev from Kiji, Kiji screen                           | Records                                                                                                                          |
+| Hosts `purin.io` and `*.purin.io`                             | `kiji.sh` and `*.kiji.sh`                                            | The zone (see Open work), records and dated lines. The earlier shared Stripe account keeps one unused `pantry.purin.io` redirect |
+| Worker `purin-shop`                                           | `kiji-shop`                                                          | Records. The Worker is deleted                                                                                                   |
+| Pages projects `purin-app`, `purin-app-staging`               | `kiji-site`, `kiji-site-staging`                                     | Records. The projects are deleted                                                                                                |
+| R2 bucket `purin-artifacts`                                   | `pantry-repo-binaries-apac`, which holds the objects of both buckets | Records. The bucket is deleted                                                                                                   |
+| GitHub organisation `purin-labs`, repository `purin-monorepo` | `kiji-kinetics`, `kiji-monorepo`                                     | GitHub redirects the old address until another person takes the old name                                                         |
+| Local folder `~/Dev/purin-labs`                               | `~/Dev/kiji-kinetics`                                                | None                                                                                                                             |
+| Google Cloud project `purin-pantry`                           | No new name                                                          | Everywhere. Google cannot change a project id                                                                                    |
 
 | Purin code or wire name                                                                                            | New name                                                            | Where the old name stays                                                         |
 | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -333,7 +333,7 @@ November 2026) and 94 (the move to the organisation of that time) are closed rec
 
 ## Open work
 
-**The legal name (Plan 100, N2):** the owner has not decided it. Two places hold "Purin
+**The legal name (N2):** the owner has not decided it. Two places hold "Purin
 Heavy Industries" until then: the footer of the docs site, and a sample account in a test
 of the Platform. The privacy, terms, deletion and contact pages of the Portal name the
 party "Kiji Kinetics". That is the default of N2, and the owner has not confirmed it.
@@ -347,20 +347,22 @@ to "Kiji Pantry Dev" and its bot to `sous-chef-dev`. These names differ from
 `SLACK_APP_NAME` and `SLACK_BOT_NAME`. Until the file changes, pass
 `--app-name "Kiji Pantry" --bot-name "Sous Chef"`.
 
-**Provider consoles (Plan 91 phase 4, Plan 100 step 2):** Plans 91, 93, 99 and 100 record
-these states. The code cannot prove them.
+**Provider consoles:** the code cannot prove these states.
 
-- Each console shows the Purin name until a person changes it: the Google consent screen,
-  Slack, Square and Meta.
+- The Google consent screen, the Slack app and the Shopify app have the name "Kiji Pantry".
+  No record says that Square, Stripe or Meta shows the new name.
 - Meta keeps its old name and addresses until its business verification passes.
-- Google has not verified the brand or the restricted Gmail scopes. The name and the
-  domain changed, so the brand goes to verification again. Until it passes, the consent
-  screen shows an unverified name and no logo, and the Gmail and Drive scopes show the
-  "unverified app" page.
+- Google has not verified the brand or the restricted Gmail scopes. Until the brand passes,
+  the consent screen shows only the domain, with no name and no logo, and the Gmail and
+  Drive scopes show the "unverified app" page.
+  [The Google OAuth document](../../integrations/google-oauth.md#the-consent-screen-branding)
+  gives the steps.
 - The Slack workspace keeps the name "CafeOS". The owner renames it.
 
-**The old stack (Plan 99, step 7):** the old Cloudflare resources and the Worker
-`purin-shop` stay until the owner says yes to each deletion.
+**The old accounts:** the old Cloudflare resources of Pantry are deleted. The owner closes
+the second old account, which is empty, after 30 December 2026. The first one stays,
+because another project uses it. The zone `purin.io` and its mail records stay too, because
+another product sends its sign-in mail from that domain. Its web hosts do not answer.
 
 **The shop Macs:** the new installers write a job with the label `sh.kiji.pantry.*` and do
 not stop a job with the label `io.purin.pantry.*`. Both voice jobs use the same port and
@@ -396,15 +398,14 @@ above says. An open Portal tab of the release before must reload.
 **Domains:** The QR order pages are at `menu.kiji.sh/<shop name>/`, a custom domain
 of `kiji-shop`. The local `PANTRY_PROVIDER_INGRESS_ORIGIN` is still the
 Square sandbox tunnel `square-sandbox-webhook.seams.sh`. The shop site is `shop.kiji.sh`.
-The owner also holds `kijikinetics.com`, which forwards to `kiji.sh` (Plan 99, D3).
+The owner also holds `kijikinetics.com`, which forwards to `kiji.sh`.
 
 ## Sources
 
 - Plan 91 and
   Plan 93. Where they differ from the code, this spec
   follows the code. They give no evidence link in the archive.
-- [Plan 99](../../plan-99-kiji-migration.md) (hosts, account, organisation) and
-  [Plan 100](../../plan-100-kiji-rename.md) (the name, N1 to N6). The decision is
+- Plan 99 (hosts, account, organisation) and Plan 100 (the name, N1 to N6). The decision is
   [AD-049](01-decision-log.md).
 - [AGENTS.md](../../../AGENTS.md), section "Product".
 - Checks: `scripts/worker-environment.test.mjs` and

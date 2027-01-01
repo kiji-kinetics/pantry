@@ -454,7 +454,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `outside_apps.allow`                    | None: `humanOnly`                         | Admin                      |           3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`                | None: `humanOnly`                         | Viewer                     |           2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
-`OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
+`OPERATION_REGISTRY` in `workers/platform/src/operations.ts` is the one list.
 
 A chat, a goal and a project are records of one person, so only the person who asked
 decides a step on them (`readRole: "asker"` below). A name, an archive state, a pin and a
@@ -655,8 +655,8 @@ payouts have the value of before in their answer, and the same operation with th
 takes the change back.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
-value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
-said. The Costs page still saves its whole sheet through its own route (KIT-04).
+value cannot get back to none. So they are level 2. The Costs page still saves its whole
+sheet through its own route (KIT-04).
 
 ### The definition of a change
 
@@ -1212,8 +1212,8 @@ change through a transport prop or through the inventory access helper.
   state.
 - **A value of a person's text** (a recipe step, a name) is not on a Slack card and is not
   spoken. The person reads it in the Portal.
-- **Voice.** A phrase is English only, and its routes need the role admin. An operator, or
-  a person whose device listens for Japanese, answers with a press.
+- **Voice.** A phrase is English only. A person whose device listens for Japanese answers
+  with a press.
 - **An old page.** A page that was open before the release of an operation sends its
   change to the route that the operation replaced, and gets `method_not_allowed`: the
   Hours & roster page, the order queue page, the Register, the Menu items sheet and
@@ -1222,7 +1222,11 @@ change through a transport prop or through the inventory access helper.
 ### Boundaries
 
 - **FND-06** owns the roles, the capability policy, the action ledger and the one read of
-  the decisions. It owns the strong sign-in. A commerce action is not an operation yet.
+  the decisions. It owns the strong sign-in.
+- **COM-04** and **COM-05** own the commerce proposals of an agent, such as a refund, a
+  cancel or a tracking number. They do not become operations: each proposal is bound to
+  the records that it changes, and the engine keeps its own record. A second path would
+  prove less.
 - **FND-07** owns the exit check. The gate only asks it.
 - **FND-09** owns the tool list, the catalog of a turn and `activity_read`.
 - **MCP-01** owns the outside apps: their sign-in, their connections and their server.
@@ -1231,7 +1235,7 @@ change through a transport prop or through the inventory access helper.
 ## Open work
 
 - **The other changes.** [Plan 200](../../plan-200-agentic-native.md) lists the changes that
-  are not operations yet, and gives their order.
+  are not operations yet, and what each one needs first.
 - **The reads of the pages.** A page still reads through its own route. A move of a page to
   the route of its read is open.
 - **The catalogue.** An entry does not say its area: the areas give their reads as lists
@@ -1242,7 +1246,7 @@ change through a transport prop or through the inventory access helper.
 
 ## Sources
 
-- [Plan 200](../../plan-200-agentic-native.md), waves 1 and 2.
+- [Plan 200](../../plan-200-agentic-native.md), waves 1 to 5.
 - E2E journeys in `workers/platform/tests/e2e/`: `operation-callers.test.ts` (one
   operation from five callers, with one line each), `operation-decisions.test.ts` (outside
   text, changed values, a lost role, a closed capability, a lost outcome, the retention),

@@ -16,15 +16,15 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - The menu draft is one shared document for each Organisation: a title, sections and
   items. Each item names a product, with a display name, a description and a placement.
   A new draft has one section, "Menu".
-- Options (Plan 108): the draft also holds at most 20 option groups. A group has a name,
+- Options: the draft also holds at most 20 option groups. A group has a name,
   a minimum (0, or 1 when it is required), a maximum (1 to 12) and at most 12 options;
   an option has a name and a price change from 0 to 1,000,000 in the minor unit of the
   shop's currency. An item links at most 4 groups, in order (`optionGroupIds`). The names
-  have Plan 103 translations. The menu map gets `optionsInDraft` the first time the draft
+  have translations. The menu map gets `optionsInDraft` the first time the draft
   holds options; a read gives the groups and the links only then. The Menu items sheet
   lists the groups and their options in one flat list after the sections, and each item
   row has one **Options** field.
-- The stock effect of an option (Plan 108 phase 3): an option's `stock` holds at most 8
+- The stock effect of an option: an option's `stock` holds at most 8
   changes `{ kind: "add" | "reduce", inventoryItemId, quantity: { amount, scale, unit } }`
   in Commerce's shape, one of each kind for an item. A new option has none (`[]`). The
   menu map gets `optionStockInDraft` when every option's stock effect is in the draft:
@@ -32,6 +32,14 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   its stock changes ("Uses more", "Uses less", the stock item, the quantity in the item's
   unit, Remove) and "Add stock change"; the stock items come from the publication read
   (`stockItems`). An option without the key says "Stock as published".
+- Menu languages: a menu has one source language and at most three translations
+  (`MENU_TRANSLATION_LIMIT`). `MENU_LANGUAGES` is a list apart from the languages of the
+  Portal: a new guest language needs only the texts of the order page. English and
+  Japanese are the choice of the owner, and another language needs a new decision. A
+  translation keeps the digest of its source text. After a change of the source text, a
+  guest and a screen read the source text, and not the old translation, because an old
+  description can name a wrong ingredient or allergen. A publication does not stop for it.
+  The mark "Translated by Sous Chef" stays in the editor and never reaches a guest.
 - The first draft takes the live options: before an editor's socket opens the draft, and
   before a Sous Chef edit, a draft without options reads the merchant catalog and the food
   service snapshot, which hold no order history. When the
@@ -574,7 +582,7 @@ costs only the next timed read.
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
   chose ("For 15:00"), where it was sold ("QR order", "Counter", "Marketplace" or "Agent
   order"), "Started", and its lines with modifiers. The ticket of a gift order
-  ([Plan 190](../../../plan-190-checkout-options.md), D13) has a gift line under its head,
+  has a gift line under its head,
   such as "Gift · 御礼 · Tanaka": the words of the noshi and the name on it, or "Card
   message" or "Wrapping only" for a gift with no noshi. Below it are where the noshi
   goes (外のし, on the wrapping, because the buyer carries a pickup order) with what the
@@ -658,10 +666,12 @@ that undo.
 An item whose counted stock does not cover one piece is sold out with no mark. The list
 shows **None in stock** beside it, and `sold_out_read` gives `outOfStock`. The Register
 and this list use one check (`stock-covers.ts`), the check of the engine's menu.
+An option of an item has no mark of its own. When the oat milk is gone, a person removes
+the option from the menu or marks the item.
 
 ### Order ahead
 
-The Menu items sheet has **Order ahead** (Plan 104): the shop takes an order for a pickup
+The Menu items sheet has **Order ahead**: the shop takes an order for a pickup
 time that the buyer chooses. The settings are on or off, how far ahead (today to 14
 days), the length of a time slot, the orders that one slot takes, and the time when the
 orders for the next day close. The serving hours of the café menu are the pickup hours,
@@ -752,7 +762,9 @@ The roster (phase 2):
 - One **Save** saves the hours and the roster: the roster first, then the hours. A save
   that meets a change made after the read offers **Discard my changes**, which reads the
   page again. A viewer sees the hours only: no person and no error (D5).
-- The page does not send the hours to Google Maps: that write is Plan 102 phase 3.
+- The page does not send the hours to Google Maps: that write is
+  [Plan 105](../../../plan-105-google-maps-agent.md).
+- A time clock and payroll stay integrations, because a time clock is a legal record of hours.
 
 The records:
 
@@ -831,9 +843,10 @@ order opens as a drawer, from a bar at the bottom of a phone and from the sectio
 a wide screen. "Checkout" in the drawer opens the full-screen checkout page (COM-04). A section with one item fills the width. A listing holds no allergens, so
 the footer tells the buyer to ask the staff. A shop's own menu names each option by its
 own name in the buyer's language; only the demo presentation names its oat milk with its
-own text (Plan 108 D6). On the order page
+own text. On the order page
 host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
-shop is `/<shop name>/`. The Worker answers 404 for an unknown name, and it moves an
+shop is `/<shop name>/`. The name is a path and not a subdomain by the owner's choice: one
+custom domain needs no wildcard certificate. The Worker answers 404 for an unknown name, and it moves an
 earlier name, a name in capitals or another path under the name to `/<current name>/`
 with 301. Every shop shares this one origin, so the Worker passes on only the buyer
 routes of a storefront (`/v1/public/merchants/<merchant>/storefronts/<storefront>/…`),
@@ -867,7 +880,7 @@ nothing, and no timer sends.
 
 ### The steps of a counter sale
 
-The Register is Plan 90. Six of its steps are operations (FND-12,
+Six steps of the Register are operations (FND-12,
 `areas/cafe/server/operations/counter-sale.ts`): the Register, the agent, a script and a
 spoken command run the same commands of the counter.
 
@@ -885,8 +898,7 @@ spoken command run the same commands of the counter.
 - **The agent asks, and a person decides.** Each step of the agent waits on one card: the
   items and the way to pay; the total, the cash and the change; the order and the refund.
   Until the answer, no sale opens, the drawer stays shut and no paper prints. A cash refund
-  waits for an owner or an admin. This replaces decision D9 of Plan 90, which gave the
-  agent no such step.
+  waits for an owner or an admin. The agent has no step that charges a card terminal.
 - **The server finds each amount.** The cash step takes the cash that the customer gave.
   The server reads the total of the sale, refuses cash that is less, and calculates the
   change. The Register also gives the digest of the total that it showed, and a sale that
@@ -902,6 +914,10 @@ spoken command run the same commands of the counter.
 - **The answer is the sale.** The outcome holds the sale as the Register reads it, and the
   drawer task of a cash step. The Register reads nothing after a step: a cash sale is two
   requests, where it was three.
+- **A printer fault never changes a sale.** A fault of the receipt printer or of the cash
+  drawer shows on the Register and on the Devices page, and the sale stays as it is. With
+  no printer, the browser prints the receipt. The cancel of a paid cash sale (COM-05)
+  opens no drawer: staff open it by hand.
 - **A sale by its pickup code.** A person names a sale by the code on the receipt and the
   pickup board, and a step takes the `checkoutId`. `counter_sale_read` takes either one:
   with `pickupCode` it finds the order of that code and reads the sale of that order, also
@@ -996,12 +1012,12 @@ or restore a person.
 
 | Tool                           | Capability                        | Effect    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | --------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu_draft_read`              | `commerce.menu_draft.read`        | Read      | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items. Before a person opens the Menu Designer there is no draft; the tool then says so and names `menu_publication_read`                                                                                              |
+| `menu_draft_read`              | `commerce.menu_draft.read`        | Read      | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state; the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds`; with `stockItems: true`, the shop's active stock items. Before a person opens the Menu Designer there is no draft; the tool then says so and names `menu_publication_read`                                                                                                                    |
 | `menu_draft_edit`              | `commerce.menu_draft.edit`        | Operation | The changes of one request, as a list of 1 to 20: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit). Level 1: the answer names the edit and each new record, and `menu_draft_edit_undo` takes the call back |
 | `menu_draft_edit_undo`         | `commerce.menu_draft.edit`        | Operation | Takes back one call of `menu_draft_edit` by its id, with each change of its list: it removes what the call added and puts back what it replaced or removed. Each later change of a person stays. The answer names a new edit, so a second call makes the first change again. Level 1                                                                                                                                                                                                                                                   |
 | `cafe_menu_publish`            | `commerce.menu_draft.edit`        | Operation | Publishes a draft revision. An operator asks, and an owner or an admin decides it on a card that names each new item, each item that leaves and each option price change. Level 3                                                                                                                                                                                                                                                                                                                                                      |
-| `menu_board_read`              | `commerce.menu_draft.read`        | Read      | Boards, their `pages`, each element's `pageId` (on a board with more than one page) and `tap`, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                                                                       |
-| `menu_board_screenshot`        | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. With `pageId`, the picture shows that page, else the first page. With `sectionId`, a strip shows that section. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                                                          |
+| `menu_board_read`              | `commerce.menu_draft.read`        | Read      | Boards, their `pages`, each element's `pageId` (on a board with more than one page) and `tap`, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states                                                                                                                                                                                                             |
+| `menu_board_screenshot`        | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. With `pageId`, the picture shows that page, else the first page. With `sectionId`, a strip shows that section. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                            |
 | `menu_translation_write`       | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of the menu in one change, with `option_group_name` and `option_name` targets (an option's id is `groupId/optionId`); never a source text. Level 1: `menu_draft_edit_undo` takes the call back                                                                                                                                                                                                                                                                                                     |
 | `menu_board_translation_write` | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of one board in one change: each names an element and a text prop; never a source text. Level 1: `menu_board_edit_undo` takes the call back                                                                                                                                                                                                                                                                                                                                                        |
 | `menu_board_edit`              | `commerce.menu_draft.edit`        | Operation | The changes of one request in one board's draft, as a list of 1 to 20: the 15 kinds from `rename_board` and `set_text` to `set_image_style` and `set_layer`, the stack kinds `stack_elements` (2 to 12), `set_stack`, `move_in_stack` and `unstack`, and the page kinds from `add_page` to `clear_tap_target`. Either each change is made, or none. The answer names the edit and the element of each change. Level 1                                                                                                                  |
@@ -1285,10 +1301,10 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
   (`cafeProductPhotos`, `cafeVariantPhotos`); a failed photo read leaves the rows without
   photos. Other Portal lists (bakes, production requests, the Products table) read the
   photos one time for the page (`ProductPhotosProvider` of the commerce contract).
-- **Plan 90** owns the Register. It sells from the same published café menu, and its
-  counter orders appear in the order queue as "Counter". CAFE-01 describes only the
-  operations of a counter sale ("The steps of a counter sale"), and not the Register
-  page, the terminals or the counter receipt.
+- **The Register** sells from the same published café menu, and its counter orders appear
+  in the order queue as "Counter". CAFE-01 describes the operations of a counter sale and
+  the rules of its money and its printer ("The steps of a counter sale"), and not the
+  Register page. COM-04 owns the terminals.
 - **COM-02** owns the commerce engine: the menu, its `validity`, the pickup queue, the
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
   order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP
@@ -1302,17 +1318,6 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
 
 ## Open work
 
-- `purin-shop` serves `menu.purin.io` since 2026-11-25. The Platform sets
-  `SHOP_ORDER_PAGE_ORIGIN` (`https://menu.kiji.sh/{name}`) from its next release; until
-  then the Menu Designer page shows no shop name form. The owner chose this path form over
-  `<shop name>.menu.purin.io` on 2026-11-24: one custom domain needs no wildcard
-  certificate (Advanced Certificate Manager).
-- With no order page origin, `hostedShopUrl` names `<COMMERCE_BASE_URL>/shops/<merchant>`
-  (`areas/cafe/server/control/routes/commerce-menu-publication.ts`). The commerce
-  Worker serves no page: it redirects a `GET` outside `/v1/` to `SHOP_SITE_ORIGIN`
-  (`services/commerce/src/worker.ts`). So a QR code opens
-  `shop.purin.io/shops/<merchant>` after one redirect (checked in production on
-  2026-11-23). A QR code that names the order page itself needs the order page origin.
 - A board shows no stock count ("3 left"). A shop with no shop hours and no serving
   hours has no clock of its own: a sold-out mark of the page then ends at the midnight
   of the device, and the agent cannot mark an item.
@@ -1342,8 +1347,7 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
   [Phase 5](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-40b-phase-5.md),
   [Phase 6](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-40b-phase-6.md),
   [Phase 7 browser journey](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-40b-phase-7/board-agent-browser.json).
-- Background: [Plan 90](../../../plan-90-cafe-pos-checkout.md), which stays a plan. The
-  commerce contract: [the commerce spec](../../../../services/commerce/docs/spec.md).
+- The commerce contract: [the commerce spec](../../../../services/commerce/docs/spec.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `cafe-menu-roles.test.ts`,

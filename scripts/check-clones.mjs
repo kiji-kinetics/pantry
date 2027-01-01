@@ -106,7 +106,7 @@ if (grown.length > 0) {
   failed = true;
   reportGrown();
   console.error(
-    "Put the shared code in one module and import it from both places. See docs/refactor-17.md, Prune with each step.",
+    'Put the shared code in one module and import it from both places. See docs/specs/engineering/02-code-and-repository.md, "The lints".',
   );
 }
 if (lower.length > 0 || moved.length > 0) {
@@ -162,7 +162,10 @@ function scanTree() {
       clone.secondFile.name = relative(root, clone.secondFile.name);
       const pair = pairOf(clone);
       const entry = pairs[pair] ?? { copies: 0, lines: 0 };
-      pairs[pair] = { copies: entry.copies + 1, lines: entry.lines + clone.lines };
+      pairs[pair] = {
+        copies: entry.copies + 1,
+        lines: entry.lines + clone.lines,
+      };
     }
     return {
       pairs,

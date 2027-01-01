@@ -26,6 +26,9 @@ This spec links to it and does not repeat it.
 - The Platform Worker reaches the engine only through the service binding `LEDGER`.
   `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
   `pnpm lint:ledger-spec` keeps the route table of the engine spec equal to the contract.
+- The owner chose one SQLite Durable Object for each set of books, not a D1 database for
+  each shop. A Worker reaches a D1 database only through a binding of its config. D1 has
+  no transaction with a read and a decision inside it.
 - Books imports no file of another area. Kitchen's waste list reaches Books through the
   port `booksWasteList`, Kitchen's stock of a month end through the port
   `booksStockValue`, a confirmed card through the port `booksEntries`, the close of a
@@ -57,7 +60,7 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
 | `organisation_id`                                    | The primary key                                                                                                               |
 | `books_id`                                           | The books in the engine, `books_` and 32 hex digits; unique                                                                   |
 | `created_at`, `created_by_user_id`                   | The first setup and its member                                                                                                |
-| `receipt_post_limit`                                 | D4: a receipt that a member adds posts by itself under this total, in yen with tax. 0 to 10,000, default 10,000; 0 posts none |
+| `receipt_post_limit`                                 | A receipt that a member adds posts by itself under this total, in yen and with tax. 0 to 10,000, default 10,000; 0 posts none |
 | `archive_release`                                    | The owner's answer after the archive: `downloaded`, `kept_elsewhere` or null                                                  |
 | `archive_released_at`, `archive_released_by_user_id` | When and who answered                                                                                                         |
 
@@ -249,7 +252,7 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   month.
 - **Settings**, behind the gear of the heading, has the rules of the books that stay
   until a person changes them. It is a centred dialog over the sheet that shows (owner,
-  17 December 2026), with no drawer. **Receipts**: the limit of D4, the choice **Posts by
+  17 December 2026), with no drawer. **Receipts**: the receipt limit, the choice **Posts by
   itself**: **Never**, under ¥5,000 or under ¥10,000. A limit of another amount, which
   the agent set, shows as a fourth choice. Then the office rule of the receipt photos
   (below).
@@ -263,7 +266,7 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
 
 ### The room of the page
 
-The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
+It is a room of presence only (FND-10; `server/actors/books-collaboration-rooms.ts`,
 `contract/ui/books-room.ts`, `ui/features/books/books-presence.tsx`).
 
 - One `PresenceRoom` of the kind `books` for each Organisation, in the Organisation
@@ -296,7 +299,11 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   "Aiko edits this entry": a warning, not a lock. A click on a waiting row edits
   nothing: the warning shows once the person types in it. A save that the engine
   refused because another person changed the row first names that person; the typed
-  row stays.
+  row stays. It is no lock, because a laptop that sleeps keeps its socket for up to 90 s
+  and would stop the work of the others.
+- A second person sees where another person edits, and not the numbers before the save
+  (owner decision). Shared draft cells need a shared document and a second way to save,
+  for two or three people at most.
 - **Live data.** After each change that the engine accepts, the client of the books
   (`boundLedger`) tells the room the month: a post, and a new or dismissed row. A
   correction, a reversal, and a revised or confirmed row tell it with no month: each
@@ -335,7 +342,7 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   does not have gets `books_card_unknown` (422). When the shop has more than one card,
   the band of **Add a receipt** and "No receipt" show a `Select` of the cards.
 
-### Supplier bills (phase 3)
+### Supplier bills
 
 - **A bill on account** (`paidBy` `on_account` with `supplierId`, `server/bills.ts`) is
   a purchase that the shop pays later. The supplier is one of the Supplier Directory,
@@ -710,7 +717,7 @@ two or more that names none gets `books_bank_needed` (422):
 
 ### The month close
 
-`server/month-close.ts` closes a month (Plan 110 phase 7, part 1): `closeMonth` and
+`server/month-close.ts` closes a month: `closeMonth` and
 `readMonthClose`. The engine keeps the close as a lock (the ledger spec, section 5).
 
 - **The order.** `begin_close` with the source kinds of the close (`pantry.day_close`,
@@ -735,7 +742,7 @@ two or more that names none gets `books_bank_needed` (422):
   finish that the engine refuses because the books moved between the checks and the
   finish (`close_proof_mismatch`, or `close_rows_waiting`: a row of the month started
   while the month was closing) answers `refused` with the checks again. When the
-  Worker stops between the calls of a close, the month stays closing for at most ten
+  Worker stops between the calls of a close, the month stays closing for at most three
   minutes; then the next close takes it over and goes on.
 - **The checks**, each `ok`, `fail` (stops the close) or `todo` (not checked yet, does
   not stop it), with its facts (dates, a month, a count, the books, the figure):
@@ -823,8 +830,8 @@ two or more that names none gets `books_bank_needed` (422):
 
 ### Bank and card statements
 
-`server/statements.ts`, `server/statement-match.ts` and `server/statement-files.ts`
-(Plan 110 phase 7, part 2). The engine keeps the accounts, the lines and the matches
+`server/statements.ts`, `server/statement-match.ts` and `server/statement-files.ts`.
+The engine keeps the accounts, the lines and the matches
 (the ledger spec, section 6D); Books reads the files and chooses the matches.
 
 - **Accounts.** An admin names a bank account (a sub-account `bank-<n>` of 普通預金, role
@@ -836,6 +843,9 @@ two or more that names none gets `books_bank_needed` (422):
   (the operation `card_holder.set` with `userId`, or null for none;
   `books_holder_unknown` for another person). Books keeps it in `books_card_holder`;
   the same holder again writes nothing, and a change gives the room's `changed`.
+- **No bank feed.** In Japan, an API link to a bank needs a registration with the
+  Financial Services Agency (電子決済等代行業者) and a contract with each bank. So a
+  person uploads the CSV file.
 - **The upload.** An admin uploads one CSV file for an account and a month beside its
   check on the Close sheet (`POST …/books/statements/<sub-account>/<month>`, a form
   with `file` and, after the map step, `columns`). The file is at most 2 MB. Books reads
@@ -1042,7 +1052,7 @@ stay those of the row, and a bill never posts by itself.
   adds no call; it does not ask the registry of the National Tax Agency.
 - The reason of the row is `booksReason("receipt", …)`, for example
   `Sous Chef read the receipt. Check: amounts, date.`
-- **The rule of D4** posts the row with no person only when each field is read, no
+- **The receipt limit** posts the row with no person only when each field is read, no
   check failed, the shop is known, the total is under the limit, and the member said
   who paid. The confirmer is the app `books.receipt_rule`; the actor stays the member
   who added the receipt. A line takes `qualified` with a T-number, else `small_amount`
@@ -1069,7 +1079,9 @@ any month, open or closed (`server/month-pack.ts`).
   books. Each row has the time, the item, the quantity, the unit, the reason, the cost,
   the cost basis (the lot invoice, the standing price or the recipe cost) and the note.
   The cost is the one that Kitchen knows at the download. A shop with no merchant has no
-  waste. A failed read gives `books_waste_unavailable` (503). No entry posts the waste.
+  waste. A failed read gives `books_waste_unavailable` (503). No entry posts the waste
+  (owner decision): it changes no tax and no total cost, because the month-end stock sets
+  the cost of sales.
 - **The stock list** is the document that the stock entries of the month name. Books
   reads it as it was kept and calculates nothing again; it is also in `documents/`.
 - The ledger part, the waste list and the stock list are found first, so a refusal
@@ -1164,7 +1176,7 @@ shared parts in `parts.ts`.
 | `provider_fee.post`        | `books.entry.post`      |     2 | Final                         | `value` | The fee of a KOMOJU or GMO payout line                  |
 | `books_payouts.post`       | `books.payouts.post`    |     2 | Final                         | `value` | The Square payouts that arrived in a month              |
 | `month_stock.post`         | `books.entry.post`      |     2 | Final                         | `value` | The stock of a month that has ended                     |
-| `ledger_receipt_limit.set` | `books.settings.change` |     2 | Itself, with the limit before | `value` | The limit under which a receipt posts by itself (D4)    |
+| `ledger_receipt_limit.set` | `books.settings.change` |     2 | Itself, with the limit before | `value` | The limit under which a receipt posts by itself         |
 | `ledger_office_rule.adopt` | `books.settings.change` |     2 | Final                         | `value` | The office rule of the receipt photos, or a new version |
 
 - **The level.** A posted entry never changes: a reversal corrects it, and both entries
@@ -1294,7 +1306,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
   the file (`receipt`), else `message` with a digest of the Session, the turn and the
   call, so a call again adds no row. A file that is not a photo or a PDF of at most
   10 MB is refused, and the tool tells the agent to call again with `receiptFile` null.
-- The six capabilities are in `capability-catalogue.ts`. The policy of an Organisation
+- The nine capabilities are in `capability-catalogue.ts`. The policy of an Organisation
   turns each one on or off, and the agent can ask for one in the permission prompt.
 
 ### What an agent reads
@@ -1375,6 +1387,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 
 ## Rules and limits
 
+- **Who files.** Pantry and its agents prepare the books and the returns. The person
+  decides, signs and files. 税理士法 Art. 52 keeps the filing for another person and tax
+  advice for a licensed tax accountant.
 - **Cost of each tenant.** Books and the engine have no cron, no alarm and no poll. A
   closed day sends one message on the event queue (3 operations) and posts one entry
   of about 15 lines: for 30 closes a month about 90 queue operations and 500 rows, far
@@ -1410,13 +1425,12 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   and arms no alarm (`idle-tenant-cost.test.ts`, step 8).
 - A release: `pantry-ledger` deploys before the Platform. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs`. A change of a table of Books ships
-  with a D1 patch (`workers/platform/scripts/plan-110-*-d1-patch.sql`).
+  with a D1 patch in `workers/platform/scripts/`.
 
 ## The rule table of the year end
 
-Plan 113 adds the year end and the tax returns that the shop files itself. Its first phase
-is the data that the later phases read, in `areas/books/contract/ui/`. The fixed assets and
-the year close read it (the next section). No return reads it yet.
+The tax rules are data in `areas/books/contract/ui/`. The fixed assets, the year close, the
+list of dates and each return read them.
 
 - `tax-rules.ts`: the shape of a row (`taxRuleSchema`), of a choice of the law
   (`taxChoiceSchema`), and `taxRuleOn`, which gives the row of a key on a date. A row has a
@@ -1424,6 +1438,9 @@ the year close read it (the next section). No return reads it yet.
   with, a status (`law` or `announced`) and its sources.
 - `tax-rules-jp-2026.ts`: the rows of Japan for a business year that starts from 1 April
   2026 to 31 March 2027, and the choices with the lowest tax first.
+- The table covers one tax year. The special rate of 15% and the entertainment limit of
+  ¥8M end with the business years that start to 31 March 2027. So each new tax year needs
+  a new read of the sources, about 3 to 5 days each April.
 - `tax-depreciation-jp.ts`: the useful lives of a bakery and a café and the depreciation
   rates. `tax-forms-jp.ts`: the forms of a small company and of a sole proprietor.
 - Each row names the law article or the page of the tax office that it was read at, with
@@ -1436,8 +1453,8 @@ the year close read it (the next section). No return reads it yet.
 
 ## The year end
 
-Plan 113 phase 2. The engine keeps the fixed assets, the business years and the statements
-([the ledger spec](../../../../services/ledger/docs/spec.md), sections 5A and 6D). Books
+The engine keeps the fixed assets, the business years and the statements
+([the ledger spec](../../../../services/ledger/docs/spec.md), sections 5A and 6E). Books
 gives it the tax rules as data and runs the checks.
 
 - **A business year** is its first month on the calendar of the business year (`2026-04`).
@@ -1706,7 +1723,7 @@ gives it the tax rules as data and runs the checks.
     the list of dates moves it to the Monday after a weekend. A shop with no asset of the
     return gets `not_needed`.
 - **The tax entries of the year end** (`postYearTaxEntries`, the operation
-  `year_tax_entries.post`). In the order of the plan: the consumption tax of the
+  `year_tax_entries.post`). In this order: the consumption tax of the
   year (租税公課 against 未払消費税等; a refund as 未収入金 against 雑収入), then the
   corporate and local taxes of the year (法人税、住民税及び事業税 against 未払法人税等).
   Each entry has the source `books.year_end` and is on the last day of the year. A second
@@ -1727,7 +1744,7 @@ gives it the tax rules as data and runs the checks.
 
 ## The Returns sheet and the paper forms
 
-Plan 113 phase 7, route 1 of design 5. The Returns sheet of the workbook
+The Returns sheet of the workbook
 (`ui/features/books/returns-sheet.tsx`) shows each return of the business year of the
 month in the order that the shop fills them: for a company the consumption tax, the
 corporate tax and the Tokyo return; for a sole proprietor the consumption tax and the
@@ -1798,7 +1815,7 @@ of its rule. Under the return are, for the corporate return, the e-Tax files.
 
 ## The e-Tax files
 
-Plan 113 phase 7, route 2 of design 5. A company that files through e-Tax sends the
+A company that files through e-Tax sends the
 statements and the account details (勘定科目内訳明細書) as data. Books writes them as the
 CSV files of the tax office (`contract/ui/etax-csv.ts`, `server/year-files.ts`,
 `control/routes/books-year-files.ts`). The person loads them into e-Taxソフト (Windows) and
@@ -1860,32 +1877,33 @@ signs there. A read writes nothing and keeps no file. A sole proprietor gets no 
   雑益・雑損失.
 - **Check.** The tax office's CSV check page (CSVファイルチェックコーナー) checks a file
   in a browser, also Safari on a Mac. A person runs each file through it one time before
-  a release (proof 6).
+  a release.
 - The agent's `books_year_read` view `year` says that the files exist; it sends no file.
 
 ## Open work
 
-[Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
-not built:
+These parts are not built:
 
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
-  defers the sale of a gift card). A day with no close is in no entry. The Close the day
-  sheet and the agent card are built (KIT-05).
+  defers the sale of a gift card). A day with no close is in no entry.
 - A reply to the receipt ask with no mention of the app: Slack starts a turn only on a
   mention.
-- The read of a PDF (it waits for Pi) and a smaller model for the read.
-- The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
-  [Plan 113](../../../plan-113-year-end-and-self-filing.md).
+- The read of a PDF: Pi 1.11.0 takes a text or an image part, and no file part. Also a
+  smaller model for the read.
+- The writers for freee, Money Forward and Yayoi and the connectors. The owner stopped
+  them until a paying shop asks: the aim of Books is a shop with no accountant and no
+  accounting software.
+  [The import formats](../../../../services/ledger/docs/journal-import-formats.md) stay for
+  that day.
 
-[Plan 113](../../../plan-113-year-end-and-self-filing.md) holds the year end and the
-returns: the fixed assets, the year close, the statements, the checks, the list of dates,
-each return and the files.
+[Plan 113](../../../plan-113-year-end-and-self-filing.md) holds the open work of the year
+end: the planned food rate of 1%, pay, direct sending to e-Tax and the forms that Books
+does not fill.
 
 ## Sources
 
-- [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md), phases 1 to 5,
-  and [Plan 111](../../../plan-111-sheet-multiplayer.md) for the room. Where a plan
-  differs from the code, this spec follows the code.
+- Plans 110 and 113, and Plan 111 for the room. Where a plan differs from the code, this
+  spec follows the code.
 - Engine journey: `services/ledger/tests/ledger-engine.test.ts`: the `plain` pack with
   no Pantry code, a Japanese sole proprietor on the shop's clock, the input period of a
   receipt photo with and without the office rule on a fixed clock, an erase that
@@ -1908,7 +1926,7 @@ each return and the files.
     document search and an expense that the agent stages.
   - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
     card, its text, its first day and a new version.
-  - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
+  - `books-receipt-read.test.ts`: the read, the receipt limit, each check, the known shop by
     T-number, a first, a changed, a badly checked and a missing T-number, another shop's
     T-number, a T-number cleared on a confirm and corrected on a live entry, a duplicate
     after 500 entries, a date that the calendar lacks and one before the books, and the
@@ -1956,7 +1974,7 @@ each return and the files.
     blue deduction of e-Tax and of paper, and the balance sheet that balances
     (`output/plan-113/books-sole-return.json`).
   - The engine journey `services/ledger/tests/ledger-random-commands.test.ts`: about
-    10,000 random commands against a model (Plan 113 proof 8).
+    10,000 random commands against a model.
   - `books-etax-files.test.ts`: the e-Tax files of a closed year with two bank accounts,
     supplier bills, 未払金 of a card and a member, rent with a corrected and a reversed
     entry, and pay: the field counts and the codes, a title only over an amount, the net

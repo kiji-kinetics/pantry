@@ -243,7 +243,7 @@ can only run against a fake controller, which proves little.
 - Phase 2: the log of the script on the arm, with the controller's software version.
 - Phases 3 and 4: a journey that runs the bridge against SimMachine, with a shadow run
   and a dispatched bake run in the mixed cell; and on the real arm, a video and the
-  run's page with its receipts. The evidence goes to `docs/evidence/plan-160-desk-cell.md`.
+  run's page with its receipts. The evidence goes to `output/evidence/plan-160-desk-cell.md`.
 - Phase 5: a table of nominal and observed seconds for each move.
 
 ## Not in this plan

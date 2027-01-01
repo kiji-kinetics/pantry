@@ -168,14 +168,14 @@ reads its own published feed and acknowledges its revision. The Organisation
 Actor stores a hash of its secret, the latest layout and last acknowledged
 revision. It has no appliance command path.
 
-| Endpoint | Caller | Purpose |
-| --- | --- | --- |
-| `GET …/devices/panels?layout=ID` | Operator and above | Named draft, published versions, panel list and assignments. Add `&version=N` for a snapshot. |
-| `POST /v1/device-gateways/panels` | Enrolled gateway | Register private HTTPS address and certificate authority. Read local grants. |
-| `POST /v1/screens/panel-pairings` | New screen | Start pairing |
-| `GET /v1/screens/pairings/:pairingId` | Pairing secret | Collect the credential once |
-| `GET /v1/screens/panel` | Paired screen | Read its release and only the facts its widgets use |
-| `POST /v1/screens/panel` | Paired screen | Acknowledge the displayed revision |
+| Endpoint                              | Caller             | Purpose                                                                                       |
+| ------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| `GET …/devices/panels?layout=ID`      | Operator and above | Named draft, published versions, panel list and assignments. Add `&version=N` for a snapshot. |
+| `POST /v1/device-gateways/panels`     | Enrolled gateway   | Register private HTTPS address and certificate authority. Read local grants.                  |
+| `POST /v1/screens/panel-pairings`     | New screen         | Start pairing                                                                                 |
+| `GET /v1/screens/pairings/:pairingId` | Pairing secret     | Collect the credential once                                                                   |
+| `GET /v1/screens/panel`               | Paired screen      | Read its release and only the facts its widgets use                                           |
+| `POST /v1/screens/panel`              | Paired screen      | Acknowledge the displayed revision                                                            |
 
 An open panel reads on reconnect and every 15 seconds, at most 172,800
 scheduled reads per continuously open panel in 30 days. It saves the layout
@@ -445,7 +445,7 @@ tool when it holds the capability. No image reaches a model.
 | Tool                   | Capability           | What it does                                                                                                                                                                                                                                                                                                                     |
 | ---------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `device_read`          | `device.read`        | Gateways, kitchen devices and shop Macs, as the page shows them, with the serial number of a device. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`), each measure of the last hour (`readings`) and a sensor's limits only when the person who asked is an operator or higher. No Mac network address |
-| `device_snapshot_read` | `device.camera.read` | The time and reason of each snapshot, with no image and no id of an image. The requester must also have access to snapshots on the Devices page                                                                                                                                                                                                    |
+| `device_snapshot_read` | `device.camera.read` | The time and reason of each snapshot, with no image and no id of an image. The requester must also have access to snapshots on the Devices page                                                                                                                                                                                  |
 
 ### The changes
 
@@ -530,8 +530,8 @@ An agent and the page route of a read use the reads of FND-12 in
   gets only the state of now and samples with no age. A sample older than 7 days is
   dropped. A health report that is not newer than the device's record changes nothing,
   except the last one of a message, which is the state of now.
-- Plan 90 owns the `terminal_*`, `printer_result`, `receipt_print` and `cash_drawer_kick`
-  messages. Plan 24 owns the `cobot_*` messages and `stop`.
+- COM-04 owns the `terminal_*` messages, and CAFE-01 owns `printer_result`, `receipt_print`
+  and `cash_drawer_kick`. Plan 24 owns the `cobot_*` messages and `stop`.
 - A message is at most 64 KiB, and a `hello` lists at most 64 devices. A message that
   fails the parse closes the socket (1008). A report about a key that the gateway does
   not hold gets `refused`. A newer socket closes the older one (4001). A revoke closes it
@@ -617,7 +617,7 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   pause, resume and settle commands for a run's cobots, and the dispatch ledger
   (`device-fleet-cobot.ts`). The Actor forwards reports, clocks, faults, lost sockets and
   revokes to the run. For an unknown result, it sends `cobot_inquire`, not the task.
-- **Plan 90** owns the counter receipt printer and the LAN payment terminal. The Register
+- **CAFE-01** owns the counter receipt, and **COM-04** the LAN payment terminal. The Register
   prints on the first active `receipt_printer` that an admin confirmed, behind an active
   gateway of its location (`#boundPrinter` in `actors/device-fleet.ts`).
   `actors/device-fleet-printer.ts` keeps the print jobs. The Register does not read
@@ -668,8 +668,7 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   [Phase 1](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phase-1.md),
   [Phases 2 to 4](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phases-2-4.md),
   [Phase 5](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-85-phase-5.md).
-  The boundaries: the cobot bake path (formerly Plan 24) and
-  [Plan 90](../../../plan-90-cafe-pos-checkout.md).
+  The boundary: the cobot bake path (formerly Plan 24).
 - E2E journeys in `workers/platform/tests/e2e/`: `devices-page.test.ts`,
   `device-fleet.test.ts`, `device-agent.test.ts`, `device-fleet-camera.test.ts`,
   `device-commands.test.ts`, `device-fleet-end.test.ts`,

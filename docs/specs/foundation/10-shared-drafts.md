@@ -223,7 +223,9 @@ to the spec of its area.
 
 A page with no shared document can still show its people to each other: the Books page and
 the Recipes page (Plan 111). `PresenceRoom` (`worker/presence-room.ts`) is such a room. It
-has no document, no sync and no storage.
+has no document, no sync and no storage. Each page has one room for each Organisation. A
+room for each recipe would hide where the other people are, so Follow could not open
+their recipe.
 
 - `RoomSockets` (`worker/room-sockets.ts`) is the part that both kinds of room share:
   the open, the queue, the access checks and their reuse, the pointer and the selection
@@ -505,7 +507,7 @@ has no document, no sync and no storage.
 | `costs_sheet`         | `@kiji-kinetics/costs-sheet-crdt`         | `costs_sheet_crdt.v1`         | `costs_sheet_sync.v1`         | KIT-04                   |
 | `workflow_canvas`     | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v1`     | `workflow_canvas_sync.v2`     | KIT-01                   |
 | `workflow_draft`      | `@kiji-kinetics/workflow-canvas-crdt`     | `workflow_canvas_crdt.v2`     | `workflow_draft_sync.v1`      | KIT-03                   |
-| `books`               | `@kiji-kinetics/area-books-contract`      | None: presence only           | `books_room.v1`               | The Books guide          |
+| `books`               | `@kiji-kinetics/area-books-contract`      | None: presence only           | `books_room.v1`               | BKS-01                   |
 | `recipe_sheet`        | `@kiji-kinetics/area-kitchen-contract`    | None: presence only           | `recipe_sheet_room.v1`        | The Kitchen guide        |
 
 The sync protocol has nine message kinds by default. A frame is JSON with

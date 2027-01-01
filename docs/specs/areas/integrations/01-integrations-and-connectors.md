@@ -207,7 +207,14 @@ Each change of a connected account is an operation (FND-12), in
 - The journey `integration-operations` proves the steps. An owner stops Slack by its name
   from a chat, and the next message in Slack gets no answer.
 
-The connection to the Google Business Profile has two operations (Plan 105), in
+Pantry reads the Google Business Profile when a person opens the Google Maps sheet or asks
+the agent, at most one time in an hour, and writes nothing to Google. A Worker with no OAuth
+client for the profile has the state `not_configured`. An answer 403 or 429 means that Google
+has not approved the Google Cloud project of Kiji, and the state is `waiting_for_google`. In
+both states the sheet gives the values to copy by hand.
+[Plan 105](../../../plan-105-google-maps-agent.md) holds the application and the write.
+
+The connection to the Google Business Profile has two operations, in
 `areas/integrations/server/operations/google-profile.ts`. An admin asks for each, and
 the agent needs the capability `integration.google_profile.change`.
 
@@ -281,19 +288,13 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
 - **Neighbours**: FND-03 (Slack ingress, Connectors), FND-05 (messages, attachments
   and context), FND-06 (sign-in, the action ledger, step-up), FND-08 (credential
   values), FND-09 (the tool and capability catalogues), FND-01 (placement), COM-03
-  (Square commerce), INB-01 (mailbox and WhatsApp use), ORG-01 (readiness; still a
-  plan).
+  (Square commerce), INB-01 (mailbox and WhatsApp use), ORG-01 (readiness).
 
 ## Open work
 
-- **After the release of Refactor 19, step 10.** That step removed custom
-  connectors, Airtable, Notion, Dropbox and Discord. Its three D1 patches ran in
-  the release of 2026-12-07 ([Refactor 19](../../../refactor-19.md)). The owner
-  deletes the Wrangler secrets `AIRTABLE_OAUTH_CLIENT_SECRET`,
-  `NOTION_OAUTH_CLIENT_SECRET` and `DROPBOX_OAUTH_CLIENT_SECRET`, and removes the
-  OAuth apps at Dropbox, Airtable and Notion. `wrangler.jsonc` keeps the class
-  `CustomConnectorFetchContainer` as a tombstone (`"state": "deleted"`) until a
-  later release deletes its namespace.
+- Refactor 19 removed custom connectors, Airtable, Notion, Dropbox and Discord.
+  `wrangler.jsonc` keeps the class `CustomConnectorFetchContainer` as a tombstone
+  (`"state": "deleted"`) until a later release deletes its namespace.
 
 - `workers/platform/wrangler.jsonc` has only the `local` and `production` profiles.
   Staging has no Wrangler profile.

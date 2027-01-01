@@ -331,8 +331,8 @@ A limit of the paid use above the plan gives 422, and another refusal of an oper
 ## Open work
 
 - No deployment has the Stripe billing values, so paid use is closed everywhere. The
-  owner makes the Kiji Stripe account, its meter and its price (Plan 95 step 6). No
-  journey ran on real Stripe (Plan 95 J7).
+  owner makes the Kiji Stripe account, its meter and its price (BIL-01). No journey ran on
+  real Stripe.
 - Pantry computes the month's charge itself for the spending limit, and Stripe prices the
   invoice from the meter. The two can differ by the rounding of one cent.
 - Pantry has no Portal notification at 80 % or 100 % of the free use. No chat sentence
@@ -348,7 +348,6 @@ A limit of the paid use above the plan gives 422, and another refusal of an oper
 - Plan 88. Where it differs from the code, this
   spec follows the code. Its evidence in the archive:
   [Phase 3 journey](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-88-phase-3-journey.md).
-  The change to paid use: [Plan 95](../../../plan-95-pantry-own-accounts.md) steps 3 and 6.
   The boundary: Plan 87 section 3A.
 - E2E journeys in `workers/platform/tests/e2e/`: `plan-88-jev-features.test.ts` (J1,
   J2, J3, J4 and J6), `plan-88-jev-agent.test.ts` (J5) and

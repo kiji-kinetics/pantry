@@ -384,8 +384,7 @@ The boundaries:
 - A plan has no quota of calls or storage. It has an amount of Kiji AI (BIL-01). Other modules have spend limits: the monthly allowance of Jev from Kiji
   (ORG-02), and the daily and monthly Code Mode cost limits of each Organisation
   (`actors/code-mode-budget.ts`) and of the whole platform
-  (`actors/code-mode-platform-governor.ts`). `economics-costs.md` gives plan tiers,
-  task counts and overage as a historical model, with prices that nobody checked again.
+  (`actors/code-mode-platform-governor.ts`).
 - The stream of audit and billing events from Queues to R2 is not built. The two queues
   carry events and cues only.
 - The write meter is test code (`tests/e2e/write-meter.ts`). For production, an operator
@@ -393,7 +392,9 @@ The boundaries:
   `durableObjectsPeriodicGroups` and `d1AnalyticsAdaptiveGroups`.
 - The idle-cost journey does not count the D1, queue, KV and R2 writes that a Durable
   Object makes itself. It counts the rows of the object.
-- A Postgres projection has no code. `economics-costs.md` lists the conditions for one.
+- A Postgres projection has no code. Add one only as a copy for reads, never as a second
+  authority, and only if the D1 writes, the analytics across Organisations or a dedicated
+  deployment need it.
 
 ## Sources
 
@@ -406,8 +407,7 @@ The boundaries:
   [the handle analysis](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-12/database-roles.json)
   and
   [the wrong-database probe](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/refactor-12/wrong-database-probe.md).
-- [Economics and costs](../../economics-costs.md). It names
-  [Plan 55](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-55.md)
+- [Plan 55](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-55.md)
   in the archive for regional placement and latency.
 - Background: Plan 93. The rule for the cost of each
   tenant is in `AGENTS.md`, section "Cost of each tenant".

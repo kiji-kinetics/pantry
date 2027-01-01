@@ -222,7 +222,7 @@ links. `pnpm portal` remains available when only the portal is needed. Run
 preserves data and never seeds or migrates it automatically.
 
 Pantry keeps its own organisations, members and invitations
-([Plan 95](docs/plan-95-pantry-own-accounts.md)). A person signs in with
+([FND-06](docs/specs/foundation/06-identity-policy-and-approval.md)). A person signs in with
 Google and makes an organisation in the Portal; local development needs no
 other checkout or account Worker.
 

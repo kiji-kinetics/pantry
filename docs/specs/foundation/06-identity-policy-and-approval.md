@@ -520,11 +520,10 @@ The boundaries:
   Organisation, and the support roles. ORG-02 owns Jev from Kiji and its paid use.
 - The commerce specs (COM-01, COM-05) own the commerce actions of the ledger. INB-01
   owns the email proposals.
-- [Plan 95](../../plan-95-pantry-own-accounts.md) stays a plan for its step 6.
 
 ## Open work
 
-- **Billing (Plan 95 step 6).** Plans, credits, paid Jev use and the capabilities
+- **Billing.** Plans, credits, paid Jev use and the capabilities
   `billing.account.read` and `billing.account.manage` are built (BIL-01). Billing stays
   closed on every deployment until the Kiji Stripe account exists.
 - **Other ceremonies.** `webauthn_step_up` parses, but no route makes it. Refactor 19
@@ -547,9 +546,6 @@ The boundaries:
 - [Security architecture](../../architecture/security.md), the sections "Identity,
   approval and authorization" and "Policy snapshot and session pinning". It gives no
   evidence link.
-- Background: [Plan 95](../../plan-95-pantry-own-accounts.md) (Pantry's own accounts)
-  and [Refactor 17](../../refactor-17.md), the entries "A2.1 — One decision API" and
-  "A2.1: the decisions", and Appendix E. They give no archive link for this subsystem.
 - Where a source differs from the code, this spec follows the code. E2E journeys in
   `workers/platform/tests/e2e/`. Accounts:
   `organisation-setup.test.ts`, `sign-in-retention.test.ts`,

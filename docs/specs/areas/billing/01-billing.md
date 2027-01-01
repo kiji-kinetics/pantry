@@ -276,8 +276,14 @@ an admin with the right only the page of the credits. Another person gets 404
 - The rate of 160 yen for one dollar changes only with a release.
 - The row of a run stays while the Organisation exists. No rule deletes an old row.
 - No deployment has the Stripe values. The owner makes the Kiji Stripe account, and the
-  meter and the price of Jev (Plan 95 step 6). `scripts/stripe-billing/set-up.mjs` makes the
-  rest. No journey and no run of that script used real Stripe (Plan 95 J7).
+  meter and the price of Jev. `scripts/stripe-billing/set-up.mjs` makes the
+  rest. No journey and no run of that script used real Stripe.
+- The meter of Jev has the event name `pantry_jev_input_tokens`. It adds up `value` and
+  finds the customer in `stripe_customer_id`. Its one metered price is the price of ORG-02,
+  84 cents for each 10,000,000 tokens, and its id is `PANTRY_STRIPE_BILLING_PRICE_ID`.
+- Do the first test on real Stripe in test mode on a deployment that is not production,
+  because production refuses a test key. Make one payment and one meter event, and read the
+  next invoice.
 - An archive of an Organisation does not cancel its Stripe subscription of paid Jev use.
 - A change of the Stripe customer in Stripe itself (a merge or a delete) has no handler.
 - Two events of one customer that arrive in the same instant can apply in the wrong
@@ -286,5 +292,5 @@ an admin with the right only the page of the credits. Another person gets 404
 
 ## Sources
 
-- [Plan 95](../../../plan-95-pantry-own-accounts.md), step 6. Until 24 December 2026 this
-  text was a part of [ORG-02](../organisation/02-jev-from-kiji.md).
+- Until 24 December 2026 this text was a part of
+  [ORG-02](../organisation/02-jev-from-kiji.md).

@@ -397,7 +397,7 @@ instructions (`data/merchant-agent-skills.ts`) tell Sous Chef to:
   record reference. Never invent a URL.
 - Read again at each request, so a resolved problem goes. The brief is advice only.
 
-**Orders that need review (Plan 98).** `orders_review_read` gives the list of Orders ›
+**Orders that need review.** `orders_review_read` gives the list of Orders ›
 Needs review: the captures that placed no order and the open disputes. It records each
 capture as observed at its revision. `commerce_propose_capture_resolution` proposes
 `refunded` or `placed_by_hand` for a capture that the session read, and
@@ -407,7 +407,7 @@ as the Orders page does (`actors/harness-order-review.ts`) and waits for an owne
 approval with a step-up. The `payment_failures` report still counts `payment` records in
 `failed`; a declined Kiji Checkout payment is in `payments_read`.
 
-**Payment routes (Plan 98).** `commerce_payment_routes_read` gives what the Checkout
+**Payment routes.** `commerce_payment_routes_read` gives what the Checkout
 page shows: each storefront's live profile, the payment account of each method, and the
 shop's payment accounts with their methods. A viewer may read it; Slack and the Portal
 chat still refuse a viewer's request before a turn. `commerce_propose_payment_routes`
@@ -419,7 +419,7 @@ page. A storefront whose live profile changed after the proposal is refused. A s
 run finds the profile of the first and goes on; the receipt has the kind
 `checkout_profile`.
 
-**Checkout design (Plan 170).** `commerce_payment_routes_read` also gives the design of
+**Checkout design.** `commerce_payment_routes_read` also gives the design of
 each storefront's checkout page. `commerce_propose_checkout_design` proposes
 `change_checkout_design` (`checkout-design-action.ts`) with the rules above, and its
 profile is `checkout_design_<digest of the nonce>`. Both changes run through
