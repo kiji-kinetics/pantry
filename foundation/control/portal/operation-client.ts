@@ -75,30 +75,51 @@ export function operationRefusalWords(error: unknown): OperationWords | null {
 export type OperationAnswerEnd = Readonly<{
   ok: boolean;
   words: OperationWords | null;
+  undo: boolean;
 }>;
 
-export async function answerOperationCard(
+export function answerOperationCard(
   organisationId: string,
   card: Pick<PendingOperation, "id" | "digest">,
   answer: "allow" | "refuse",
   spoken: boolean,
 ): Promise<OperationAnswerEnd> {
+  return sendForCard(organisationId, card.id, answer, {
+    digest: card.digest,
+    ...(spoken ? { phrase: true } : {}),
+  });
+}
+
+export function undoOperationCard(
+  organisationId: string,
+  cardId: string,
+): Promise<OperationAnswerEnd> {
+  return sendForCard(organisationId, cardId, "undo", {});
+}
+
+async function sendForCard(
+  organisationId: string,
+  cardId: string,
+  step: "allow" | "refuse" | "undo",
+  body: Readonly<Record<string, unknown>>,
+): Promise<OperationAnswerEnd> {
   try {
     const raw = await controlMutation(
-      controlPath(organisationId, `operation-decisions/${card.id}/${answer}`),
+      controlPath(organisationId, `operation-decisions/${cardId}/${step}`),
       "POST",
-      { digest: card.digest, ...(spoken ? { phrase: true } : {}) },
+      body,
       undefined,
-      { kind: "prepared", idempotencyKey: `${card.id}:${answer}` },
+      { kind: "prepared", idempotencyKey: `${cardId}:${step}` },
     );
     return {
       ok: true,
       words: isRecord(raw) && isRecord(raw.said) ? parseWords(raw.said) : null,
+      undo: isRecord(raw) && raw.undo === true,
     };
   } catch (error) {
     const body = controlRefusal(error)?.body;
     if (isRecord(body) && isRecord(body.words))
-      return { ok: false, words: parseWords(body.words) };
+      return { ok: false, words: parseWords(body.words), undo: false };
     throw error;
   }
 }

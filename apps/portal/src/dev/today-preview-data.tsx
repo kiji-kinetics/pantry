@@ -639,9 +639,12 @@ const answeredDecisions = new Set<string>();
 const OPENED_AT = Date.now();
 
 type PreviewDecision = PendingOperation &
-  Readonly<{ said: PendingOperation["title"] }>;
+  Readonly<{
+    said: PendingOperation["title"];
+    undone: PendingOperation["title"] | null;
+  }>;
 
-function previewDecisions(): readonly PreviewDecision[] {
+function allPreviewDecisions(): readonly PreviewDecision[] {
   const words = (en: string, ja: string) => ({ en, ja });
   const decision = (
     order: number,
@@ -650,13 +653,12 @@ function previewDecisions(): readonly PreviewDecision[] {
     title: PendingOperation["title"],
     facts: PendingOperation["facts"],
     said: PendingOperation["title"],
-    subject?: PendingOperation["subject"],
+    more: Partial<Pick<PreviewDecision, "subject" | "undone">> = {},
   ): PreviewDecision => ({
     kind: "operation",
     id: `dec_${String(order).padStart(32, "0")}`,
     operation,
     title,
-    ...(subject === undefined ? {} : { subject }),
     facts,
     level,
     digest: `digest_${String(order)}`,
@@ -664,8 +666,10 @@ function previewDecisions(): readonly PreviewDecision[] {
     createdAt: OPENED_AT - order * 60_000,
     expiresAt: OPENED_AT + (order + 1) * 10 * 60_000,
     said,
+    undone: null,
+    ...more,
   });
-  const all = [
+  return [
     decision(
       0,
       "bake_level.set",
@@ -688,7 +692,7 @@ function previewDecisions(): readonly PreviewDecision[] {
         "The counter level is 60 pieces now.",
         "店頭の目安を60個にしました。",
       ),
-      { type: "bake_level", id: "item_brown_butter" },
+      { subject: { type: "bake_level", id: "item_brown_butter" } },
     ),
     decision(
       1,
@@ -711,6 +715,12 @@ function previewDecisions(): readonly PreviewDecision[] {
         "Chicken pie shows as sold out.",
         "チキンパイを売り切れにしました。",
       ),
+      {
+        undone: words(
+          "Chicken pie is on sale again.",
+          "チキンパイの販売を再開しました。",
+        ),
+      },
     ),
     decision(
       2,
@@ -731,6 +741,7 @@ function previewDecisions(): readonly PreviewDecision[] {
         },
       ],
       words("The discount works now.", "割引を開始しました。"),
+      { undone: words("The discount is off.", "割引を停止しました。") },
     ),
     decision(
       3,
@@ -756,7 +767,24 @@ function previewDecisions(): readonly PreviewDecision[] {
       words("The discount is off.", "割引を停止しました。"),
     ),
   ];
-  return busy() ? all.filter(({ id }) => !answeredDecisions.has(id)) : [];
+}
+
+function previewDecisions(): readonly PreviewDecision[] {
+  return busy()
+    ? allPreviewDecisions().filter(({ id }) => !answeredDecisions.has(id))
+    : [];
+}
+
+function previewAnswer(cardId: string, answer: string): Response {
+  const card = allPreviewDecisions().find(({ id }) => id === cardId);
+  answeredDecisions.add(cardId);
+  if (card === undefined || answer === "refuse")
+    return json({ ok: true, state: "denied" });
+  return json(
+    answer === "undo"
+      ? { ok: true, said: card.undone }
+      : { ok: true, said: card.said, undo: card.undone !== null },
+  );
 }
 
 async function previewFetch(
@@ -766,18 +794,15 @@ async function previewFetch(
   const url = String(input instanceof Request ? input.url : input);
   if (url.endsWith("/decisions"))
     return json({
-      decisions: previewDecisions().map(({ said: _said, ...card }) => card),
+      decisions: previewDecisions().map(
+        ({ said: _said, undone: _undone, ...card }) => card,
+      ),
     });
-  const answered = /\/operation-decisions\/([^/]+)\/(allow|refuse)$/.exec(url);
-  if (answered !== null) {
-    const card = previewDecisions().find(({ id }) => id === answered[1]);
-    answeredDecisions.add(answered[1] ?? "");
-    return json(
-      answered[2] === "allow" && card !== undefined
-        ? { ok: true, said: card.said }
-        : { ok: true, state: "denied" },
-    );
-  }
+  const answered = /\/operation-decisions\/([^/]+)\/(allow|refuse|undo)$/.exec(
+    url,
+  );
+  if (answered !== null)
+    return previewAnswer(answered[1] ?? "", answered[2] ?? "");
   if (url.endsWith("/home")) return json(homeResponse());
   if (url.endsWith("/bakes")) return json(bakesResponse());
   if (url.includes("/bakes/sell-outs")) return json(sellOutsResponse());

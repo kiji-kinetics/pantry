@@ -52,6 +52,7 @@ async (page) => {
 
   let waiting = [];
   let valueChanged = false;
+  let undoFails = false;
   const sent = [];
   let reads = 0;
   const sockets = new Set();
@@ -80,12 +81,27 @@ async (page) => {
     return json(route, { decisions: waiting });
   });
   await context.route(
-    /\/operation-decisions\/[^/]+\/(allow|refuse)$/u,
+    /\/operation-decisions\/[^/]+\/(allow|refuse|undo)$/u,
     (route) => {
       const [, id, answer] =
-        /\/operation-decisions\/([^/]+)\/(allow|refuse)$/u.exec(
+        /\/operation-decisions\/([^/]+)\/(allow|refuse|undo)$/u.exec(
           route.request().url(),
         );
+      if (answer === "undo") {
+        sent.push(`undo ${Number(id.slice(4))}`);
+        if (!undoFails)
+          return json(route, { ok: true, said: words("The discount is off.") });
+        undoFails = false;
+        return json(
+          route,
+          {
+            ok: false,
+            error: "operation_undo_ended",
+            words: words("This cannot be undone here now."),
+          },
+          409,
+        );
+      }
       const { digest } = route.request().postDataJSON();
       sent.push(`${answer} ${Number(id.slice(4))} ${digest}`);
       if (valueChanged) {
@@ -107,7 +123,11 @@ async (page) => {
       return json(
         route,
         answer === "allow"
-          ? { ok: true, said: words("The discount works now.") }
+          ? {
+              ok: true,
+              said: words("The discount works now."),
+              undo: id === discount.id,
+            }
           : { ok: true, state: "denied" },
       );
     },
@@ -218,7 +238,33 @@ async (page) => {
       (await wall.innerText()).includes("Mei approved it at"),
     "the outcome says the sentence of the change and who approved it",
   );
+  check(
+    await button("Undo").isDisabled(),
+    "Undo takes no tap at first, so a double tap does not undo the change",
+  );
   await shot("3-outcome");
+  undoFails = true;
+  await button("Undo").click();
+  await wall.getByText("This cannot be undone here now.").waitFor();
+  check(
+    (await headlineIs("The discount works now.")) &&
+      (await button("Undo").isEnabled()),
+    "an undo that Pantry refuses shows the reason, and the outcome stays",
+  );
+  await button("Undo").click();
+  await wall.getByText("Undone", { exact: true }).waitFor();
+  check(
+    sent.slice(1).join("|") === "undo 2|undo 2" &&
+      (await headlineIs("The discount is off.")) &&
+      (await wall.innerText()).includes("Mei took it back at"),
+    `Undo sends the undo of this card and says what stands now (${sent.join("|")})`,
+  );
+  check(
+    (await button("Undo").count()) === 0,
+    "an undone change has no second Undo",
+  );
+  await shot("9-undone");
+  sent.length = 1;
 
   await button("Next decision").click();
   await view("decision");
@@ -323,6 +369,10 @@ async (page) => {
   check(
     sent.at(-1) === "allow 5 digest_5" && (await photo.count()) === 1,
     `the live facts are not a part of the answer, and the outcome keeps the photo (${sent.at(-1)})`,
+  );
+  check(
+    (await button("Undo").count()) === 0,
+    "a change with no undo shows no Undo button",
   );
   await shot("8-bake-outcome");
   await button("Next decision").click();

@@ -25,6 +25,7 @@ import {
   type Member,
 } from "./memory-support";
 import {
+  activityCounts,
   decideOperation,
   discountDraft,
   grantToRoles,
@@ -37,7 +38,7 @@ const QUIET_MS = 4_000;
 const TARGET_MS = 3_000;
 
 it(
-  "tells each open screen at once when a decision is staged or answered, gives the card only to the person who decides, and writes nothing for a signal",
+  "tells each open screen at once when a decision is staged or answered, gives the card only to the person who decides, takes an allowed step back with Undo and tells the chat, and writes nothing for a signal",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -88,7 +89,7 @@ it(
     const first = await stage("WALL10");
     expect(first).toMatchObject({ operation: "discount.create", level: 2 });
     expect(await waitingOperations(fixture, admin)).toEqual([]);
-    expect(await discountCodes(owner)).toEqual([]);
+    expect(await discountStates(owner)).toEqual({});
 
     const answer = async (
       card: PendingOperation,
@@ -106,13 +107,59 @@ it(
     const allowed = await answer(first, "allow");
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     expect(await waitingOperations(fixture, owner)).toEqual([]);
-    expect(await discountCodes(owner)).toEqual(["WALL10"]);
+    expect(await discountStates(owner)).toEqual({ WALL10: "active" });
 
     const second = await stage("WALL20");
     const refusedCard = await answer(second, "refuse");
     expect(refusedCard.status, JSON.stringify(refusedCard.body)).toBe(200);
     expect(await waitingOperations(fixture, owner)).toEqual([]);
-    expect(await discountCodes(owner)).toEqual(["WALL10"]);
+    expect(await discountStates(owner)).toEqual({ WALL10: "active" });
+
+    const undo = (person: Member, card: PendingOperation) =>
+      send(
+        `${base}/operation-decisions/${card.id}/undo`,
+        person.session,
+        "POST",
+        {},
+      );
+    expect(allowed.body).toMatchObject({ undo: true });
+    const ended = { status: 409, body: { error: "operation_undo_ended" } };
+    expect(await undo(admin, first)).toMatchObject(ended);
+    expect(await undo(owner, second)).toMatchObject(ended);
+    expect(await discountStates(owner)).toEqual({ WALL10: "active" });
+
+    const third = await stage("WALL30");
+    await quiet(screens);
+    let finishTurn = (): void => undefined;
+    const undoSent = new Promise<void>((done) => {
+      finishTurn = done;
+    });
+    const says = model.tell("The offer works.");
+    model.add(async (body) => {
+      await undoSent;
+      return says(body);
+    });
+    const allowedThird = await decideOperation(fixture, owner, third, "allow");
+    expect(allowedThird.body).toMatchObject({ ok: true, undo: true });
+    await expect.poll(() => model.left(), { timeout: 60_000 }).toBe(0);
+    model.add(model.tell("The offer is off again."));
+    const undone = await undo(owner, third);
+    finishTurn();
+    expect(undone.status, JSON.stringify(undone.body)).toBe(200);
+    expect(undone.body).toMatchObject({
+      ok: true,
+      said: { en: "The discount is off." },
+    });
+    await model.settled(owner, chat);
+    expect(model.requests.at(-1)).toContain("took it back with Undo");
+    expect(await undo(owner, third)).toEqual(undone);
+    expect(await discountStates(owner)).toEqual({
+      WALL10: "active",
+      WALL30: "off",
+    });
+    expect(await activityCounts(fixture, "page")).toEqual([
+      { operation: "discount.turn_off", status: "done", n: 1 },
+    ]);
 
     const answeredMs = [allowed.ms, refusedCard.ms];
     expect(Math.max(...answeredMs)).toBeLessThan(TARGET_MS);
@@ -136,20 +183,26 @@ it(
       card: first,
       allowed: allowed.body,
       refused: refusedCard.body,
+      undone: undone.body,
       signalMs: { answered: answeredMs, target: TARGET_MS },
       writesOfOneSignal: written,
-      shop: await discountCodes(owner),
+      shop: await discountStates(owner),
     });
     await Promise.all(screens.map((screen) => closeSocket(screen.socket)));
 
-    async function discountCodes(person: Member): Promise<readonly string[]> {
+    async function discountStates(
+      person: Member,
+    ): Promise<Readonly<Record<string, string>>> {
       const read = await send(
         `${base}/commerce/discounts`,
         person.session,
         "GET",
       );
-      return (parseShopDiscounts(read.body) ?? []).map(
-        (discount) => discount.code ?? "",
+      return Object.fromEntries(
+        (parseShopDiscounts(read.body) ?? []).map(({ code, state }) => [
+          code ?? "",
+          state,
+        ]),
       );
     }
   },

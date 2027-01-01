@@ -203,6 +203,7 @@ async function bakeLevelJourney(): Promise<void> {
   expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
   expect(lowered.body).toMatchObject({
     outcome: { baseLevelPieces: 36, revision: 2, changed: true },
+    undo: false,
   });
   expect(await level()).toMatchObject({
     levelPieces: 36,

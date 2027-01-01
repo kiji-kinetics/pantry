@@ -19,6 +19,7 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { personReaderKey } from "./activity";
 import { answerOperation, mayDecide, operationDecider } from "./answer";
 import { listOperationDecisions, type OperationDecision } from "./decisions";
@@ -39,6 +40,7 @@ import {
 } from "./operation";
 import type { OperationRegistry } from "./registry";
 import { matchSpokenOperation, spokenQuestion } from "./spoken";
+import { findUndo, undoAllowedOperation } from "./undo";
 
 type OperationControlRoute = Readonly<{
   kind: "operation";
@@ -232,11 +234,70 @@ export async function decideOperation(
       return controlError("operation_phrase_refused", 409);
     case "denied":
       return controlJson({ ok: true, state: "denied" });
-    case "answered":
-      return operationResponse(answered.operation, answered.answer);
+    case "answered": {
+      const { operation, answer } = answered;
+      if (answer.kind !== "done") return operationResponse(operation, answer);
+      const undo = await findUndo(
+        authorized.executionScope,
+        memberOf(authorized),
+        { ...answer, operation },
+      );
+      return doneResponse(operation, answer, { undo: undo !== null });
+    }
     default:
       return assertNever(answered);
   }
+}
+
+type OperationUndoControlRoute = Readonly<{
+  kind: "operationUndo";
+  organisationIdRaw: string;
+  decisionId: string;
+}>;
+
+const UNDO_PATH =
+  /^\/v1\/control\/organisations\/([^/]+)\/operation-decisions\/(dec_[0-9a-f]{32})\/undo$/u;
+
+export function matchOperationUndoControlRoute(
+  pathname: string,
+): OperationUndoControlRoute | null {
+  const match = UNDO_PATH.exec(pathname);
+  return match?.[1] === undefined || match[2] === undefined
+    ? null
+    : {
+        kind: "operationUndo",
+        organisationIdRaw: decodeURIComponent(match[1]),
+        decisionId: match[2],
+      };
+}
+
+export async function handleOperationUndoControlRoute(
+  request: Request,
+  env: Env,
+  route: OperationUndoControlRoute,
+): Promise<Response> {
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    route.organisationIdRaw,
+    "operator",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  const undone = await undoAllowedOperation(env, {
+    scope: authorized.executionScope,
+    organisationId: authorized.organisationId,
+    member: memberOf(authorized),
+    decisionId: route.decisionId,
+    now: Date.now(),
+  });
+  return undone === null
+    ? controlJson(
+        { ok: false, error: "operation_undo_ended", words: UNDO_ENDED },
+        409,
+      )
+    : operationResponse(undone.operation, undone.answer);
 }
 
 type OperationDecisionControlRoute = Readonly<{
@@ -395,6 +456,11 @@ export const PASSED_ON: Words = {
   ja: "このチャットの内容の利用を許可しました。この操作はオーナーまたは管理者が決定します。まだ何も変更していません。",
 };
 
+const UNDO_ENDED: Words = {
+  en: "This cannot be undone here now. Nothing changed. Use the page of the record.",
+  ja: "ここでは元に戻せません。何も変更していません。対象のページで操作してください。",
+};
+
 export const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
   asker_role_lost: {
     en: "The person who asked for this has no right to it now. Nothing changed.",
@@ -414,21 +480,27 @@ function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
   };
 }
 
+function doneResponse<Bindings>(
+  { say }: Operation<Bindings>,
+  { outcome, input, activityId }: Variant<GateAnswer, "done">,
+  more: Readonly<{ undo?: boolean }> = {},
+): Response {
+  return controlJson({
+    ok: true,
+    outcome,
+    activityId,
+    said: { en: say.en(outcome, input), ja: say.ja(outcome, input) },
+    ...more,
+  });
+}
+
 function operationResponse<Bindings>(
   operation: Operation<Bindings>,
   answer: GateAnswer | AllowAnswer,
 ): Response {
   switch (answer.kind) {
     case "done":
-      return controlJson({
-        ok: true,
-        outcome: answer.outcome,
-        activityId: answer.activityId,
-        said: {
-          en: operation.say.en(answer.outcome, answer.input),
-          ja: operation.say.ja(answer.outcome, answer.input),
-        },
-      });
+      return doneResponse(operation, answer);
     case "staged":
       return controlJson(
         {

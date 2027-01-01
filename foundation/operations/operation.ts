@@ -391,6 +391,16 @@ export function requiredMemberGrant(
   }
 }
 
+export function levelOf({
+  level,
+}: Readonly<{
+  level: Operation["level"];
+}>): Readonly<{ level: DecisionLevel; levelByInput: boolean }> {
+  return typeof level === "number"
+    ? { level, levelByInput: false }
+    : { level: 2, levelByInput: true };
+}
+
 export function decideRoleOf(
   operation: Pick<Operation, "authority">,
 ): "viewer" | "operator" | "admin" {
