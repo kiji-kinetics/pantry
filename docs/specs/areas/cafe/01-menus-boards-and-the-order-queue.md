@@ -361,6 +361,12 @@ board.
 
 ### The board editor
 
+Menu Designer and the Devices touchscreen designer share the geometry, resize
+handles, guides and rulers in `foundation/ui/canvas-geometry.ts` and
+`foundation/ui/canvas-tools.tsx`. Both use `foundation/ui/canvas-viewport.tsx`
+for pan, zoom and fit. Café supplies menu bounds and owns the board
+document, collaboration and publication.
+
 - A page strip under the canvas (`board-pages.tsx`) shows the pages. A person selects a
   page, adds one, names it, moves it one place earlier or later, and removes it. The
   editor shows and edits one page: a new element goes on that page. A removal of a page
@@ -1152,7 +1158,7 @@ checks of its page, and it writes nothing: a read starts no menu draft and pairs
 | `menu_screen`                      | `actors/menu-screens.ts`        | Paired screens, the token hash, `last_seen_at` and `removed_at`                   |
 
 - Global D1 (`workers/platform/migrations-global/0001_current_schema.sql`):
-  `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 holds the
+  `screen_pairing`, shared with Devices and written only by `foundation/control/worker/screen-pairing.ts`. The regional D1 holds the
   hours and the roster: `shop_hours`, `shop_special_day`, `staff_person` and
   `staff_shift` (see "Hours & roster").
 - The Actor's commands are in `actors/menu-board-commands.ts`. The templates, the agent

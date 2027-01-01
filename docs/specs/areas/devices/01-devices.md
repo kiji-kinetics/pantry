@@ -52,6 +52,184 @@ the gateway protocol has no raw motion command. Emergency stop stays on the mach
 - If a person does not have the role for an action, a dialog in place names the role and
   tells the person to ask an owner. It sends no request.
 
+### Touchscreen designer
+
+Operators, admins and owners can open **Touchscreen designer** from Devices.
+**Save draft** stores the named layout in the Organisation Actor. **Save as new
+layout** copies it under a new name. Each organisation has up to 40 layouts.
+A draft holds up to 32 widgets, their source identifiers and their settings.
+When Pantry has no Bench draft, the editor offers the previous browser draft.
+A successful save removes that browser copy. Reopen the designer if another person
+saved first. Panels receive published versions only.
+
+- Bench pairs temperature and humidity with a trend, timer and equipment status.
+  Fermentation shows the difference from the target. Refrigeration shows the
+  limit and highlights a breach. Saved layouts keep their widget positions.
+  Save a copy before applying a new template to an existing layout.
+- Bind each measurement before
+  publication. Reading, trend, target and alert widgets use the device ID, name
+  of the measure and unit. Status uses the fleet list. Text shows a short note.
+  Targets and alerts are display settings. An alert compares the latest reading
+  strictly above or below the threshold. Equality, missing data and stale data
+  do not trigger it. The gateway retains its independent limits and fault rules.
+- The 480 × 480 canvas reserves the top 48 pixels for status. Drag widgets, resize
+  from eight handles or enter exact coordinates. The editor shares rulers, guides
+  and snapping with Menu Designer. Hold Space and drag to pan. Use the zoom
+  controls to inspect a widget or fit the full screen. Zoom leaves the published
+  coordinates unchanged. Alt suspends snapping. Arrows move one pixel,
+  or ten with Shift. Escape cancels a drag. Undo records one step per drag.
+- Local timers can run together. Tap to start, pause or resume. Browsers store
+  the deadline or paused duration. Guition saves timer transitions in flash
+  and waits for a valid clock after a restart. Expired timers show zero.
+- A missing device or changed unit never selects another source automatically.
+  Users can preview a bound sensor without samples. Publishing still requires a
+  matching device, property and unit. Overlaps, clipped text and incomplete
+  bindings prevent preview but permit draft saves.
+
+#### Guition preview
+
+**Preview** loads the [firmware renderer](../../../../services/shop-gateway/esphome/panel_ui.h)
+as WebAssembly. It draws a 480 × 480 RGB565 frame locally. At 100% zoom each
+screen pixel occupies one CSS pixel. The editor keeps its own selection handles
+and guides. Choose a paired screen to use its name and release number. A new
+release uses the next number. An unpaired draft uses the layout name and v1.
+Timers show their initial values. Preview does not read physical timer state.
+
+**Current data** uses the latest available samples and the firmware clock rules.
+A sample expires after five minutes. **Offline** and **Fault** affect the selected
+sensor. **Stale** expires its measurements. Other devices keep their own states.
+For an alert, choose **Within limit** or **Alert triggered**. A synthetic sample
+one unit on the selected side of the threshold updates every widget bound to
+that measurement. Only layouts with alert widgets offer these choices.
+Simulations stay in the browser and disable publishing. They cannot change
+gateway alarms, start timers or send commands to equipment.
+
+Run `bash scripts/shop-gateway/panel-shift.sh` after compiling the ESPHome
+panel. The native replay checks timer recovery, simulated storage failures
+and touch gestures. With the Portal development server on port 5399 and
+Playwright available, run
+`node scripts/shop-gateway/panel-parity.cjs http://127.0.0.1:5399`.
+Compare the browser and native frames in `output/guition/parity/`. Test
+actual touch accuracy, network loss and power recovery on the hardware.
+
+#### Pair and publish
+
+1. Start the [Guition firmware](../../../../services/shop-gateway/README.md#guition-bench-panel)
+   or open `/tv?panel` on a browser touchscreen at the Pantry origin. The player
+   requests a six-character code. It lasts ten minutes.
+2. In **Devices → Touchscreen designer → Touchscreens**, an admin or owner
+   enters the name and code. Pairing grants no access to other panels or drafts.
+3. Save and preview the draft. Select **Publish layout** beside the target and
+   confirm the name and version. The server checks the saved draft and target
+   revisions, dimensions, overlaps, source membership, measures and units.
+   For a Guition or an unidentified panel, the server runs the saved layout
+   through the same renderer as Preview. It uses the published labels if
+   another screen already has that version. A rejected layout leaves the draft
+   available for edits and preserves the previous release and local grants.
+   A panel that reports `Pantry browser/1` uses the browser player instead.
+4. **Pending** means that the server assigned the layout. **Applied** means the
+   panel acknowledged that exact revision after rendering it. It does not assert
+   that the panel is still online. Other screens keep their releases.
+5. Choose **Published versions** and **Load for review** to restore an earlier
+   snapshot. Save and publish it to the chosen panel. Pantry retains the latest
+   20 published drafts per layout. Each panel's release number increases even
+   when an earlier draft or a different layout replaces the current layout.
+6. **Unpair** invalidates the Pantry credential. An offline panel can retain the last
+   layout until it reconnects. The next authenticated read returns 401, and the
+   browser clears the layout and requests a fresh code.
+
+#### Identify and monitor a panel
+
+The panel list shows each name, the final six characters of the panel ID, the
+last contact with Pantry and the reported firmware. A valid feed request in
+the past minute means **Connected**. This describes contact with Pantry only.
+A missing firmware header shows **Firmware unknown**. The browser sends
+`X-Panel-Firmware: Pantry browser/1`. A hardware panel sends its version in the
+same header (up to 64 printable ASCII characters).
+
+An admin or owner can rename a panel without changing its release. **Identify**
+requests the current name and short ID in the header for up to 45 seconds.
+A panel picks up the request on its next feed read. The feed gives
+`identifyUntil` in Unix milliseconds or zero. An offline browser hides the
+identifier. Identification does not interrupt timers or acknowledge a layout.
+
+The Organisation Actor records contact in memory on each authenticated feed.
+It saves a checkpoint on first contact, on version changes and at most every
+15 minutes otherwise. A continuously connected panel with unchanged firmware
+adds at most 2,880 checkpoint writes in 30 days. A shop with no connected
+panels adds none. After an Actor restart the last known time may be up to
+15 minutes early until the next feed. The [lifecycle journey](../../../../scripts/frontend-foundation/panel-lifecycle-journey.js)
+captures Devices and the identified display in `output/playwright/panel-lifecycle/`.
+
+The [shared pairing store](../../../../foundation/control/worker/screen-pairing.ts)
+uses separate pairing ID prefixes for TVs and panels. Both use the same rate
+limits, single claim and secret-protected token collection. A panel token only
+reads its own published feed and acknowledges its revision. The Organisation
+Actor stores a hash of its secret, the latest layout and last acknowledged
+revision. It has no appliance command path.
+
+| Endpoint | Caller | Purpose |
+| --- | --- | --- |
+| `GET …/devices/panels?layout=ID` | Operator and above | Named draft, published versions, panel list and assignments. Add `&version=N` for a snapshot. |
+| `POST /v1/device-gateways/panels` | Enrolled gateway | Register private HTTPS address and certificate authority. Read local grants. |
+| `POST /v1/screens/panel-pairings` | New screen | Start pairing |
+| `GET /v1/screens/pairings/:pairingId` | Pairing secret | Collect the credential once |
+| `GET /v1/screens/panel` | Paired screen | Read its release and only the facts its widgets use |
+| `POST /v1/screens/panel` | Paired screen | Acknowledge the displayed revision |
+
+An open panel reads on reconnect and every 15 seconds, at most 172,800
+scheduled reads per continuously open panel in 30 days. It saves the layout
+without live readings. A network failure marks remote widgets offline. Devices
+refreshes the panel list with its existing fleet refresh while the editor is
+open. A shop with no open screens or editor adds no scheduled work.
+
+#### Optional shop network feed
+
+A Guition panel sends `X-Panel-LAN: 1` on its authenticated feed request. Pantry
+selects the first eligible sensor gateway in widget order that has advertised
+a private HTTPS endpoint. It returns that address, the certificate authority
+and a separate local bearer. The gateway receives only a verifier and the
+measure and unit allowed at each widget position. Unassigned positions are
+null. Grants name the panel and exact release. A gateway can serve only its
+own active sensor bindings. It cannot publish, change timers or command hardware.
+
+The [gateway setup](../../../../services/shop-gateway/README.md#local-readings-during-an-internet-outage)
+is opt-in. It refreshes grants every 30 seconds, up to 86,400 requests per
+enabled gateway in 30 days. A disconnected gateway cannot learn about new
+revocations. It can use its last grants for up to 24 hours. Removing a panel
+ends Pantry access immediately and takes effect locally at the next grant refresh
+or expiry. Disabled gateways add no work.
+
+A configured Guition polls that gateway about every five seconds between Pantry
+reads. During a Pantry outage it hides remote equipment states and measurements
+outside the local grant. A Wi-Fi outage hides all measurements. Browser panels
+require Pantry for readings. The device needs an accurate clock to establish
+HTTPS after a cold restart.
+
+The Guition client uses ESPHome and LVGL. It makes HTTPS requests on a separate
+task and keeps the token and layout in the device's nonvolatile storage.
+It validates the complete layout before replacing the current one. It acknowledges
+the revision after it saves the layout and timer state and requests an immediate
+display refresh. A failed timer write keeps the change pending. The panel retries
+after 15 seconds. A mismatched timer record cannot restore a different release.
+While the panel waits for time after a restart, it disables timer taps.
+After clock sync, a timer needs one valid deadline or one paused duration
+for its ID, duration and release. A missing, duplicate or ambiguous record
+shows **--:--** with **Reset**. Reset restores the initial duration without
+starting the timer. Other valid timers continue. Pantry receives no new
+acknowledgement until the panel saves the complete set. A previously applied
+release retains its historical acknowledgement.
+The acknowledgement cannot verify the physical LCD or touch controller.
+
+The [publication journey](../../../../scripts/frontend-foundation/panel-publish-journey.js)
+uses two browsers and a local Worker. Evidence is in `output/playwright/panel-publish/`.
+The [gateway journey](../../../../workers/platform/tests/e2e/device-touchscreen.test.ts)
+checks role boundaries, stale writes, scoped readings, token collection and revocation.
+
+Run [the panel browser journey](../../../../scripts/frontend-foundation/panel-designer-journey.js)
+with Playwright CLI on a fresh Portal dev session. It writes alignment, restored
+draft, offline, stale, fault and alert screenshots to `output/playwright/`.
+
 ### Enrollment
 
 1. An admin selects **Add gateway** and gives a name and a location. Pantry makes a

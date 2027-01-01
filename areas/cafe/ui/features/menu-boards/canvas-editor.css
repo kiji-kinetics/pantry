@@ -35,40 +35,6 @@
   pointer-events: none;
 }
 
-.menu-canvas-handle {
-  position: absolute;
-  box-sizing: border-box;
-  background: #f2ebdd;
-  border: 2px solid #f29e4c;
-  border-radius: 2px;
-}
-
-.menu-canvas-handle[data-handle="n"],
-.menu-canvas-handle[data-handle="s"] {
-  cursor: ns-resize;
-}
-
-.menu-canvas-handle[data-handle="e"],
-.menu-canvas-handle[data-handle="w"] {
-  cursor: ew-resize;
-}
-
-.menu-canvas-handle[data-handle="ne"],
-.menu-canvas-handle[data-handle="sw"] {
-  cursor: nesw-resize;
-}
-
-.menu-canvas-handle[data-handle="nw"],
-.menu-canvas-handle[data-handle="se"] {
-  cursor: nwse-resize;
-}
-
-.menu-canvas-guide {
-  position: absolute;
-  background: #e4572e;
-  pointer-events: none;
-}
-
 .menu-canvas-remote-selection {
   position: absolute;
   box-sizing: border-box;

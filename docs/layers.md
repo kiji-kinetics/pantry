@@ -93,7 +93,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/control/worker/card-page/`
   - `foundation/control/worker/routes/`
 - Packages: `foundation/control`
-- Tables (2): `control_oidc_state`, `control_support_role`
+- Tables (3): `control_oidc_state`, `control_support_role`, `screen_pairing`
 
 ## foundation/operations
 
@@ -288,7 +288,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/ui/features/shop-hours/`
   - `areas/cafe/ui/features/terminals/`
 - Packages: `areas/cafe`, `packages/cafe-control-api`, `packages/menu-board-crdt`, `packages/menu-draft-crdt`
-- Tables (7): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`, `shop_hours`, `shop_special_day`, `staff_person`, `staff_shift`
+- Tables (6): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `shop_hours`, `shop_special_day`, `staff_person`, `staff_shift`
 - Public files: `areas/cafe/ui/features/menu-boards/board-languages.ts`, `packages/cafe-control-api`
 
 ## areas/cafe/contract
@@ -351,7 +351,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/devices
 
-- Folders: 8
+- Folders: 9
+  - `areas/devices/`
   - `areas/devices/server/`
   - `areas/devices/server/actors/`
   - `areas/devices/server/agent-tools/devices/`
@@ -362,7 +363,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/devices/ui/features/devices/`
 - Packages: `areas/devices`
 - Tables (7): `device_alert`, `device_alert_setting`, `device_camera_policy`, `device_enrollment`, `device_event`, `device_gateway`, `device_snapshot`
-- Public files: `areas/devices/server/contract/`
+- Public files: `areas/devices/server/contract/`, `areas/devices/ui/features/devices/panel-timers.ts`
 
 ## areas/devices/contract
 

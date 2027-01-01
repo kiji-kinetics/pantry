@@ -73,7 +73,7 @@ const GLOBAL_DATABASE_FUNCTIONS: Readonly<Record<string, readonly string[]>> = {
     "prepareRecoveryRelocationStart",
   ],
   "areas/billing/server/wallet/ai-trial.ts": ["claimAiTrial"],
-  "areas/cafe/server/data/screen-pairing.ts": [
+  "foundation/control/worker/screen-pairing.ts": [
     "claimScreenPairing",
     "countOpenScreenPairings",
     "deleteCollectedScreenPairing",

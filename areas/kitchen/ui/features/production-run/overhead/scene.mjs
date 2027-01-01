@@ -20,7 +20,7 @@ import {
 import { ovenGlbSha256 } from "../../../../../../assets/bakery-mujoco/two-arm-workcell/setup.json";
 import { steel, studio, lightCell } from "./finishes.mjs";
 import { CableCarrier, dressTool } from "./hardware.mjs";
-import { makePie } from "./pie.mjs";
+import { makePie, makeTin } from "./pie.mjs";
 import { ParallelGripper } from "../../../../../../scripts/bakery-robots/gantry/gripper.mjs";
 import {
   easeStep,
@@ -31,6 +31,8 @@ import {
 } from "../../../../../../scripts/bakery-robots/gantry/transfer.mjs";
 import {
   cell,
+  hotTray,
+  unevenTray,
   stations,
   wallZ,
 } from "../../../../../../scripts/bakery-robots/gantry/exchange.mjs";
@@ -75,11 +77,13 @@ function followExchange(scene, time) {
     followGrip(scene, scene[scene.view]);
     return;
   }
-  if (time >= 12.95 && time < 14.55) {
+  const nextGrip = scene.retried ? 15.65 : 14.55;
+  const rackExit = scene.retried ? 23.7 : 22.5;
+  if (time >= 12.95 && time < nextGrip) {
     followGrip(scene, scene.unloader);
     return;
   }
-  if (time >= 14.55 && time < 16.55) {
+  if (time >= nextGrip && time < 16.55) {
     followGrip(scene, scene.loader);
     return;
   }
@@ -87,19 +91,19 @@ function followExchange(scene, time) {
     scene.latch.swivel.getWorldPosition(target);
     offset.set(-0.59, 0.25, 0.53);
   } else if (time >= 11.65 && time < 12.95) {
-    scene.baked[0].getWorldPosition(target);
+    scene.baked.carrier.getWorldPosition(target);
     target.y += 0.055;
     offset.set(0.31, 0.22, 1.14);
   } else if (time >= 16.55 && time < 19) {
     target.set(0, 1.34, 0.25);
     offset.set(0.22 - 0.44 * easeStep(time, 16.55, 19), 2.84, 3.18);
     fit = 1.73;
-  } else if (time >= 19 && time < 22.5) {
-    scene.baked[0].getWorldPosition(target);
+  } else if (time >= 19 && time < rackExit) {
+    scene.baked.carrier.getWorldPosition(target);
     target.y += 0.04;
     offset.set(0.62, 0.49, 0.69);
-  } else if (time >= 22.5 && time < 28) {
-    scene.fresh[0].getWorldPosition(target);
+  } else if (time >= rackExit && time < 28) {
+    scene.fresh.carrier.getWorldPosition(target);
     target.y += 0.06;
     offset.set(-0.53, 0.34, 1.04);
   } else {
@@ -228,8 +232,12 @@ function move(arm, loads, a, b, u) {
     finger.jaw.position.x = finger.side * (0.05 - stroke);
     const travel = THREE.MathUtils.lerp(a.compression[i], b.compression[i], u);
     finger.pad.scale.x = 1 - Math.max(0, travel) / gripInterface.padThickness;
+    finger.pad.position.y = THREE.MathUtils.lerp(a.shear[i], b.shear[i], u);
   }
-  for (const [i, body] of loads.entries()) {
+  for (const [i, end] of loads.ends.entries()) {
+    end.rotation.x = THREE.MathUtils.lerp(a.bend[i], b.bend[i], u);
+  }
+  for (const [i, body] of loads.bodies.entries()) {
     setMjPose(body, a.poses[i]);
     body.quaternion.normalize();
     if (u === 0) continue;
@@ -239,31 +247,50 @@ function move(arm, loads, a, b, u) {
     body.quaternion.slerp(nextPose.quaternion, u);
   }
 }
-function tray(parent, baked) {
+function traySection(parent, depth, z, material) {
+  block(parent, material, 0.4, 0.003, depth, 0, 0.0015, z, 0);
+  for (const side of [-1, 1]) {
+    block(parent, material, 0.004, 0.019, depth, side * 0.198, 0.0115, z, 0);
+  }
+}
+
+function tray(parent, baked, emptyRight, profile) {
   const carrier = group(parent, baked ? "Baked" : "Fresh");
+  const [front, centre, rear] = profile?.scales ?? [1, 1, 1];
+  carrier.scale.setScalar(centre);
+  const materials = [aluminium.clone(), aluminium.clone(), aluminium.clone()];
   const pan = group(carrier, "Tray");
   pan.rotation.x = Math.PI / 2;
-  block(pan, aluminium, 0.4, 0.003, 0.3, 0, 0.0015, 0);
-  for (const sign of [-1, 1]) {
-    block(pan, aluminium, 0.4, 0.019, 0.004, 0, 0.0115, sign * 0.148);
-    block(pan, aluminium, 0.004, 0.019, 0.292, sign * 0.198, 0.0115, 0);
-  }
-  block(pan, aluminium, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
-  gripper
-    .addGripTab(pan)
-    .position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
-  for (const side of [-1, 1]) {
-    const lip = cylinder(pan, steel, 0.0019, 0.396, 0, 0.019, side * 0.148);
+  traySection(pan, 0.11, 0, materials[1]);
+  const ends = [];
+  for (const side of [1, -1]) {
+    const pivot = group(pan, side === 1 ? "Front bend" : "Rear bend");
+    const material = side === 1 ? materials[0] : materials[2];
+    pivot.scale.setScalar((side === 1 ? front : rear) / centre);
+    pivot.position.set(0, 0.0015, side * 0.055);
+    ends.push(pivot);
+    const end = group(pivot, "Tray end");
+    end.position.copy(pivot.position).negate();
+    traySection(end, 0.095, side * 0.1025, material);
+    block(end, material, 0.4, 0.019, 0.004, 0, 0.0115, side * 0.148);
+    const lip = cylinder(end, steel, 0.0019, 0.396, 0, 0.019, side * 0.148);
     lip.rotation.z = Math.PI / 2;
+    if (side === 1) {
+      block(end, material, 0.114, 0.022, 0.006, 0, 0.012, 0.151);
+      gripper
+        .addGripTab(end)
+        .position.set(0, gripInterface.tabHeight, gripInterface.tabDistance);
+    }
   }
   const bodies = [carrier];
   for (let i = 0; i < 3; i++) {
-    const pie = makePie(baked, i);
-    pie.name = carrier.name + " pie " + (i + 1);
+    const empty = emptyRight && i === 2;
+    const pie = empty ? makeTin() : makePie(baked, i);
+    pie.name = carrier.name + (empty ? " empty tin" : " pie " + (i + 1));
     parent.add(pie);
     bodies.push(pie);
   }
-  return bodies;
+  return { carrier, bodies, ends, materials };
 }
 
 const nextPose = new THREE.Object3D();
@@ -333,6 +360,7 @@ export class OverheadScene extends SpannerStationScene {
   constructor(container, replay, site = null) {
     super(container, views, "overview", {
       fov: 35,
+      minHeight: 1,
       environment: "bakery",
       draw: () => this.post.render(),
       minDistance: 0.32,
@@ -366,14 +394,34 @@ export class OverheadScene extends SpannerStationScene {
     this.beam = rail(this.root, site?.height ?? 2.7, site);
     const loads = group(this.root, "Tray contact replay");
     loads.rotation.x = -Math.PI / 2;
-    this.fresh = tray(loads, false);
-    this.baked = tray(loads, true);
+    this.fresh = tray(loads, false, replay?.scenario === "off-centre", null);
+    let profile = null;
+    if (replay?.scenario === "hot-tray" || replay?.scenario === "hot-offset") {
+      profile = hotTray;
+    }
+    if (replay?.scenario === "uneven-heat") profile = unevenTray;
+    this.baked = tray(loads, true, false, profile);
     station(this.root, "Prep", stations.prep);
     station(this.root, "Oven base", stations.stand);
-    if (replay?.scenario !== "missing-rack")
-      station(this.root, "Cooling rack", stations.rack);
+    if (replay?.scenario !== "missing-rack") {
+      const rack = station(this.root, "Cooling rack", stations.rack);
+      if (replay?.scenario === "low-rack") rack.position.y -= 0.001;
+    }
     if (!site) this.setCameraPreset("overview");
   }
+  setHeatMap(enabled) {
+    for (const [i, material] of this.baked.materials.entries()) {
+      material.color.set(enabled ? this.heatZones[i].color : aluminium.color);
+      material.metalness = enabled ? 0.08 : aluminium.metalness;
+      material.roughness = enabled ? 0.68 : aluminium.roughness;
+    }
+    this.host.requestFrame();
+  }
+  heatZones = [
+    { color: "#6646b8", celsius: unevenTray.temperatures[0] },
+    { color: "#e3512b", celsius: unevenTray.temperatures[1] },
+    { color: "#ffb72c", celsius: unevenTray.temperatures[2] },
+  ];
   release() {
     this.loader?.chain?.dispose();
     this.unloader?.chain?.dispose();
@@ -428,6 +476,7 @@ export class OverheadScene extends SpannerStationScene {
     const cursor = THREE.MathUtils.clamp(frame.time * hz, 0, frames.length - 1);
     const index = Math.floor(cursor);
     const a = frames[index];
+    this.retried = a.recovery.kind !== "none";
     const b = frames[Math.min(index + 1, frames.length - 1)];
     const u = cursor - index;
     move(this.loader, this.fresh, a.loader, b.loader, u);

@@ -1,3 +1,7 @@
+import {
+  initialLayoutId,
+  type PanelWorkspace,
+} from "@kiji-kinetics/control-api/portal/touchscreen";
 import type {
   DeviceHistory,
   DeviceList,
@@ -14,6 +18,7 @@ import { DECK_OVEN, KITCHEN, type DemoShop } from "./shop";
 const TEXT = demoText(
   defineMessages({
     en: {
+      bench: "Bench",
       gateway: "Kitchen gateway",
       model: "Simulated model",
       moveTray: "Move a tray",
@@ -44,6 +49,7 @@ const TEXT = demoText(
       confirmed: "Confirmed by a person.",
     },
     ja: {
+      bench: "作業台",
       gateway: "厨房のゲートウェイ",
       model: "シミュレーションのモデル",
       moveTray: "トレイを運ぶ",
@@ -464,6 +470,15 @@ export const devicesArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path, shop } = request;
   if (path === "/devices") return { status: 200, body: devices(shop) };
+  if (path === "/devices/panels") {
+    const bench = { layoutId: initialLayoutId, name: TEXT.bench, revision: 0 };
+    const body: PanelWorkspace = {
+      layouts: [bench],
+      draft: { ...bench, widgets: [], versions: [] },
+      panels: [],
+    };
+    return { status: 200, body };
+  }
   if (path === "/devices/alert-settings")
     return ok({
       setting: {

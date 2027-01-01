@@ -1,16 +1,19 @@
-type Database = Pick<D1Database, "prepare">;
+import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+
+type Database = Pick<GlobalDatabase, "prepare">;
 
 export function readOpenScreenPairing(
   db: Database,
   code: string,
+  purpose: "pairing" | "panel",
   now: number,
 ): Promise<{ pairing_id: string; claimed_at: number | null } | null> {
   return db
     .prepare(
       `SELECT pairing_id, claimed_at FROM screen_pairing
-     WHERE code = ? AND expires_at > ?`,
+     WHERE code = ? AND expires_at > ? AND pairing_id GLOB ?`,
     )
-    .bind(code, now)
+    .bind(code, now, purpose + "_*")
     .first<{ pairing_id: string; claimed_at: number | null }>();
 }
 

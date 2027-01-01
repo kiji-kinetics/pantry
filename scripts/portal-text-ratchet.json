@@ -1,7 +1,6 @@
 {
   "files": {
     "areas/cafe/ui/features/content-studio/route.tsx": 1,
-    "areas/cafe/ui/features/menu-boards/board-viewport.tsx": 4,
     "areas/cafe/ui/features/menu-boards/boards-panel.tsx": 2,
     "areas/cafe/ui/features/menu-boards/canvas-agents.tsx": 1,
     "areas/cafe/ui/features/menu-boards/canvas-editor.tsx": 1,

@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 156 changes are operations. Each other change of Pantry still has its own
+definition. 162 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -212,7 +212,7 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 - **The names.** The ids do not hold the word "catalogue": the search would then give
   these reads for a question about the products of the shop.
 
-### The 156 changes
+### The 162 changes
 
 | Id                                    | Capability                                | Lowest role                | Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -287,6 +287,12 @@ gives, and how the person who asks can use it (`foundation/operations/catalogue.
 | `device.revoke`                       | `device.change`                           | Admin                      |     3 | Final                                 | `key`   | Devices (DEV-01)                                   |
 | `device.limits_set`                   | `device.change`                           | Operator; an admin decides |     3 | Final                                 | `key`   | Devices: Limits (DEV-01)                           |
 | `device_alert_settings.set`           | `device.change`                           | Admin                      |     2 | Final                                 | `value` | Devices: Alert times (DEV-01)                      |
+| `touchscreen.save`                  | None: `humanOnly`                 | Operator    |     2 | Final                               | `value` | Devices › Touchscreens (DEV-01)     |
+| `touchscreen.pair`                  | None: `humanOnly`                 | Admin       |     2 | Final                               | `value` | Devices › Touchscreens (DEV-01)     |
+| `touchscreen.publish`               | None: `humanOnly`                 | Admin       |     2 | Final                               | `value` | Devices › Touchscreens (DEV-01)     |
+| `touchscreen.remove`                | None: `humanOnly`                 | Admin       |     2 | Final                               | `value` | Devices › Touchscreens (DEV-01)     |
+| `touchscreen.rename`                | None: `humanOnly`                 | Admin       |     2 | Final                               | `value` | Devices › Touchscreens (DEV-01)     |
+| `touchscreen.identify`              | None: `humanOnly`                 | Admin       |     2 | Final                               | `key`   | Devices › Touchscreens (DEV-01)     |
 | `device_camera_policy.set`            | `device.change`                           | Admin                      |     3 | Final                                 | `value` | Devices: the camera (DEV-01)                       |
 | `device_snapshot.take`                | `device.camera.capture`                   | Operator                   |     2 | Final                                 | `key`   | Devices: the camera (DEV-01)                       |
 | `counter_sale.open`                   | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `value` | Register: Charge, Cash (CAFE-01)                   |

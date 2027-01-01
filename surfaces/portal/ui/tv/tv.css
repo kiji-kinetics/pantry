@@ -52,3 +52,28 @@ body,
 .tv-detail {
   font-size: 0.8em;
 }
+
+.tv-panel-identity {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  gap: 3vmin;
+  align-items: center;
+  height: 10vmin;
+  padding-inline: 3vmin;
+  font-size: 5vmin;
+  background: #ffbd85;
+  color: #191917;
+  pointer-events: none;
+}
+.tv-panel-identity strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tv-panel-identity code {
+  font-size: 6vmin;
+}

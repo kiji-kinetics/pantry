@@ -62,6 +62,8 @@ import {
   sampleName,
   type DeviceDay,
 } from "./status";
+import { PanelEditor } from "./panel-editor";
+import { PANEL_MESSAGES } from "./panel-messages";
 import "./devices.css";
 
 export type DevicePagePaths = Readonly<{
@@ -115,6 +117,8 @@ export function DevicesRoute(
   const [kind, setKind] = React.useState<DeviceKind | "all">("all");
   const [location, setLocation] = React.useState("all");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [designing, setDesigning] = React.useState(false);
+  const panelWords = useMessages(PANEL_MESSAGES);
   const [adding, setAdding] = React.useState(false);
   const [settings, setSettings] = React.useState(false);
   const [roleRequest, setRoleRequest] = React.useState<RoleRequest | null>(
@@ -193,6 +197,23 @@ export function DevicesRoute(
     );
 
   const { devices, unavailableKinds } = loaded.value;
+  if (designing && mayReadHistory)
+    return (
+      <PanelEditor
+        key={organisationId}
+        admin={role === "admin" || role === "owner"}
+        fleetReadAt={loaded.readAt}
+        organisationId={organisationId}
+        devices={devices}
+        history={history}
+        refresh={historyRead.kind === "ready" ? historyRead.readAt : 0}
+        stale={loaded.stale || loaded.oldSince !== null}
+        close={() => setDesigning(false)}
+      />
+    );
+  const designButton = mayReadHistory ? (
+    <Button onClick={() => setDesigning(true)}>{panelWords.title}</Button>
+  ) : null;
   const attention = devices.filter((device) => device.needsAttention).length;
   const needle = query.trim().toLowerCase();
   const shown = devices.filter(
@@ -285,6 +306,7 @@ export function DevicesRoute(
           description={words.page.emptyDescription}
           actions={
             <>
+              {designButton}
               {addButton}
               <ButtonLink to={pagePaths.menus}>
                 {words.page.openPage(
@@ -312,6 +334,7 @@ export function DevicesRoute(
               {words.alertTimes}
             </Button>
           ) : null}
+          {designButton}
           {addButton}
         </div>
       </div>

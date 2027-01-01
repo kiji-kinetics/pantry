@@ -23,13 +23,13 @@
 }
 
 .menu-board-workspace[data-canvas-chrome]
-  :is(.menu-board-toolbar, .menu-board-zoom)
+  :is(.menu-board-toolbar, .pantry-canvas-zoom)
   .menu-board-icon-button {
   min-height: 30px;
 }
 
 .menu-board-workspace[data-canvas-chrome]
-  :is(.menu-board-toolbar, .menu-board-zoom) {
+  :is(.menu-board-toolbar, .pantry-canvas-zoom) {
   box-sizing: border-box;
   height: var(--canvas-row);
   padding-block: 4px;

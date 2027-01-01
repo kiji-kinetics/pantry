@@ -1,7 +1,28 @@
 import type { PersistentPhysicsScene } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { OvenLiveFrame } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
-import type { OvenRecordings, RecordingArchive } from "@kiji-kinetics/production-simulation/runs/oven-recordings";
+import type {
+  OvenRecordings,
+  RecordingArchive,
+} from "@kiji-kinetics/production-simulation/runs/oven-recordings";
 import type { OvenSave } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+
+type PickupRecovery = import("./overhead/run").Frame["recovery"];
+declare const rawRecovery: unknown;
+declare const measuredCorrection: { shiftMm: [number, number] };
+// @ts-expect-error An open gripper has not measured a correction yet.
+export const earlyShift: PickupRecovery = {
+  ...measuredCorrection,
+  kind: "opening",
+};
+// @ts-expect-error A confirmed retry needs a measured two-axis correction.
+export const missingShift: PickupRecovery = { kind: "recovered" };
+// @ts-expect-error An alignment cannot use a correction without fresh observations.
+export const unobservedShift: PickupRecovery = {
+  ...measuredCorrection,
+  kind: "aligning",
+};
+// @ts-expect-error A raw solver response must pass the frame parser first.
+export const rawRetry: PickupRecovery = rawRecovery;
 
 declare const idle: Extract<OvenLiveFrame, { purpose: "idle" }>;
 declare const idleWithoutContacts: Omit<typeof idle, "contacts">;

@@ -169,7 +169,7 @@ img.menu-board-product-mark {
   font-size: 12px;
 }
 
-.menu-board-viewport[data-dropping="true"]::after {
+.pantry-canvas-viewport[data-dropping="true"]::after {
   content: "";
   position: absolute;
   inset: 0;

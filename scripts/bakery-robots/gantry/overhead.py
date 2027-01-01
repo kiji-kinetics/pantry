@@ -2,18 +2,33 @@
 
 import json
 import subprocess
+from collections import deque
 from pathlib import Path
 
 import mujoco as mj
 import numpy as np
 from kiji_reflex.bimanual.contracts import System0Config
 from kiji_reflex.bimanual.system0 import IndependentArmController
-from overhead_cell import ARMS, AXES, CENTRES, EFFORT, ROOT, SHELF, VELOCITY, build
+from overhead_cell import (
+    ARMS,
+    AXES,
+    CENTRES,
+    EFFORT,
+    ROOT,
+    SHELF,
+    VELOCITY,
+    build,
+    empty_tin,
+)
 
 OUTPUT = ROOT / "output/gantry/overhead.json"
 STEP_HZ = 4000
 FRAME_HZ = 100
+CONFIRM = 0.04
+RELAX = 0.09
 KINDS = ("fresh", "baked")
+SECTIONS = ("tray", "front", "rear")
+SOURCES = (("prep",), SHELF)
 SUPPORTS = (SHELF, ("rack",))
 DESTINATIONS = ("Oven", "Rack")
 
@@ -45,26 +60,69 @@ def grip_program(grip, hz, arm):
     else:
         (carry,) = holds.reshape(-1, 2)
     first, last = carry
-    return closing, first + 1, last
+    start = np.flatnonzero(grip[: first + 1] == 0)[-1]
+    return closing, first + 1, last, start
 
 
-def jaw_command(closed, gap, remaining, supported, contact_time):
+def jaw_command(closed, gap, seated_time, contact_time, squeeze):
     if not closed:
         return max(-90.0, min(0.0, 10000 * (gap - 0.076)))
-    if 0 < remaining <= 0.14 and supported:
-        return 12 + 83 * max(0.0, (remaining - 0.05) / 0.09)
+    if seated_time >= CONFIRM:
+        return squeeze - (squeeze - 12) * min(1.0, (seated_time - CONFIRM) / RELAX)
     approach = min(88, 16 + 6000 * max(0, gap - 0.044))
-    return max(approach, 95 * min(1.0, contact_time / 0.08))
+    return max(approach, squeeze * min(1.0, contact_time / 0.08))
+
+
+class GripSensor:
+    """Repeatable 500 Hz load and tab displacement samples for one gripper."""
+
+    def __init__(self, model, i):
+        self.pads = [model.geom(f"{ARMS[i]}_pad{side}").id for side in (-1, 1)]
+        self.tab = model.geom(f"{KINDS[i]}_tab_core").id
+        self.state = 191 + i
+        self.drift = 0.01 if i == 0 else -0.01
+        self.delay = deque([(0.0, 0.0)] * 5)
+        self.previous_drop = deque([0.0] * 5)
+        self.reading = self.drop = self.peak = 0.0
+
+    def sample(self, data, lift, carrying, tick):
+        # Sum three uniform draws, scaled to unit variance. The native and
+        # browser hosts consume the same draws regardless of batch size.
+        noise = 0.0
+        for _ in range(3):
+            self.state = (1664525 * self.state + 1013904223) & 0xFFFFFFFF
+            noise += self.state / 2147483648 - 1
+        sensed = lift + 1.2 * noise + self.drift * tick / 500
+        if not carrying:
+            self.reading = self.drop = self.peak = 0.0
+            return
+        left, right = self.pads
+        mid = (data.geom_xpos[left] + data.geom_xpos[right]) / 2
+        up = data.geom_xmat[left].reshape(3, 3)[:, 2]
+        offset = (mid - data.geom_xpos[self.tab]) @ up
+        self.delay.append((sensed, offset))
+        self.reading, self.drop = self.delay.popleft()
+        # Project the last 10 ms of downward motion across 10 ms of
+        # sensor latency and the 20 ms motor response.
+        change = self.drop - self.previous_drop.popleft()
+        self.previous_drop.append(self.drop)
+        self.peak = max(self.peak, self.drop + 3 * max(0, change))
+
+    def squeeze(self):
+        return 72 + 23 * min(1, max(0, (self.peak - 0.0001) / 0.00025))
 
 
 def contact_rules(names):
     allowed = set()
-    for arm, kind in zip(ARMS, KINDS, strict=True):
-        deck = kind + "_deck"
-        for i in range(len(CENTRES)):
-            allowed.add(frozenset((deck, f"{kind}_pie{i}_0")))
-        for seat in (*SHELF, "prep" if kind == "fresh" else "rack"):
-            allowed.add(frozenset((deck, seat)))
+    for arm, kind, sources, supports in zip(
+        ARMS, KINDS, SOURCES, SUPPORTS, strict=True
+    ):
+        for part in SECTIONS:
+            deck = f"{kind}_{part}_deck"
+            for i in range(len(CENTRES)):
+                allowed.add(frozenset((deck, f"{kind}_pie{i}_0")))
+            for seat in (*sources, *supports):
+                allowed.add(frozenset((deck, seat)))
         for name in names:
             if name.startswith(kind + "_tab_") or (
                 arm == "loader" and name.startswith("latch_tab")
@@ -84,8 +142,18 @@ class ContactAudit:
             for j, b in enumerate(self.names)
             if frozenset((a, b)) in allowed
         }
+        self.surfaces = {
+            frozenset((f"{kind}_{part}_deck", seat)): (i, destination)
+            for i, kind in enumerate(KINDS)
+            for part in SECTIONS
+            for destination, seats in ((False, SOURCES[i]), (True, SUPPORTS[i]))
+            for seat in seats
+        }
         self.supports = [
-            {frozenset((kind + "_deck", seat)) for seat in seats}
+            [
+                {frozenset((f"{kind}_{part}_deck", seat)) for part in SECTIONS}
+                for seat in seats
+            ]
             for kind, seats in zip(KINDS, SUPPORTS, strict=True)
         ]
         self.arm_geoms = [
@@ -102,9 +170,13 @@ class ContactAudit:
             for finger, side in enumerate((-1, 1))
         }
         self.pad_force = np.zeros((2, 2))
-        self.support_force = np.zeros(2)
+        self.source = np.zeros((2, 2))
+        self.source_steps = [0, 0]
+        self.support = np.zeros((2, 2))
+        self.roll_torque = np.zeros(2)
         self.lift = np.zeros(2)
         self.assist = np.zeros(2)
+        self.sensors = [GripSensor(model, i) for i in range(2)]
         self.touch = [0, 0]
         self.loaded = [0, 0]
         self.stable = [0, 0]
@@ -112,11 +184,13 @@ class ContactAudit:
         self.closest = None
         self.pairs_seen = set()
 
-    def measure(self, model, data, weights, tilt, trays, closing):
+    def measure(self, model, data, weights, tilt, trays, closing, carrying, tick):
         self.pad_force.fill(0)
-        self.support_force.fill(0)
+        self.source.fill(0)
+        self.support.fill(0)
+        self.roll_torque.fill(0)
         self.lift.fill(0)
-        loaded_seats = [set(), set()]
+        moment = np.empty(3)
         force = np.empty(6)
         for index, (a, b) in enumerate(data.contact.geom):
             pad = self.pad_ids.get(a) or self.pad_ids.get(b)
@@ -133,18 +207,24 @@ class ContactAudit:
                 self.pad_force[pad] += (2 * side - 1) * (axis @ world)
                 if not self.names[other].startswith("latch_tab"):
                     self.lift[i] -= world[2]
+                    tray = trays[i]
+                    lever = data.contact[index].pos - data.xpos[tray]
+                    mj.mju_cross(moment, lever, world)
+                    self.roll_torque[i] -= moment @ data.xmat[tray].reshape(3, 3)[:, 1]
                 continue
             pair = self.pairs[a, b]
-            for i, seats in enumerate(self.supports):
-                if pair not in seats:
-                    continue
-                mj.mj_contactForce(model, data, index, force)
-                up = data.contact[index].frame[2]
-                if model.geom_bodyid[a] != 0:
-                    up = -up
-                if up > 0 and force[0] > 0:
-                    self.support_force[i] += up * force[0]
-                    loaded_seats[i].add(pair)
+            surface = self.surfaces.get(pair)
+            if surface is None:
+                continue
+            i, destination = surface
+            mj.mj_contactForce(model, data, index, force)
+            up = data.contact[index].frame[2]
+            if model.geom_bodyid[a] != 0:
+                up = -up
+            if up > 0 and force[0] > 0:
+                side = int(data.contact[index].pos[0] > data.xpos[trays[i], 0])
+                surface_force = self.support if destination else self.source
+                surface_force[i, side] += up * force[0]
         for i in range(2):
             weakest = min(self.pad_force[i])
             if not closing[i]:
@@ -152,23 +232,44 @@ class ContactAudit:
             elif self.touch[i] or weakest >= 5:
                 self.touch[i] += 1
             dt = model.opt.timestep
+            sensor = self.sensors[i]
+            stride = round(0.002 / dt)
+            if tick % stride == 0:
+                sensor.sample(data, self.lift[i], carrying[i], tick // stride)
             weight = weights[i]
-            if self.support_force[i] >= 0.75 * weight and tilt[i] < 0.1 and weakest > 5:
+            left, right = self.support[i]
+            support = left + right
+            residual = support - weight
+            if (
+                carrying[i]
+                and support >= 0.88 * weight
+                and tilt[i] < 0.04
+                and weakest > 5
+            ):
                 # Once seated, relieve residual wrist pressure against the shelf.
-                self.assist[i] += dt * 55 * (self.support_force[i] - weight)
+                self.assist[i] += dt * 30 * residual
                 self.assist[i] = min(0.5 * weight, max(0, self.assist[i]))
             else:
-                measured = min(max(0, self.lift[i]), 1.25 * weight)
+                measured = min(max(0, sensor.reading), 1.25 * weight)
                 self.assist[i] += dt / (0.04 + dt) * (measured - self.assist[i])
             pinched = weakest >= 40
             self.loaded[i] = self.loaded[i] + 1 if pinched else 0
-            seated = (
-                loaded_seats[i] == self.supports[i]
-                and self.support_force[i] >= 0.75 * weights[i]
+            still = (
+                abs(self.lift[i]) < 0.1 * weight
                 and tilt[i] < 0.1
                 and abs(data.cvel[trays[i], 5]) < 0.005
             )
-            self.stable[i] = self.stable[i] + 1 if seated else 0
+            for counts, surface in (
+                (self.source_steps, self.source),
+                (self.stable, self.support),
+            ):
+                left, right = surface[i]
+                seated = (
+                    still
+                    and min(left, right) >= 0.1 * weight
+                    and abs(left + right - weight) < 0.1 * weight
+                )
+                counts[i] = counts[i] + 1 if seated else 0
 
     @staticmethod
     def check_grip(pairs, arm, tab, gap, hinge, t, supported):
@@ -209,23 +310,141 @@ class ContactAudit:
         return pairs
 
 
-def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
-    model = build(path, hz)
+def ease(u):
+    u = np.clip(u, 0, 1)
+    return u**3 * (10 + u * (-15 + 6 * u))
+
+
+def align_wrist(targets, hz, event, start, duration, gain, shift):
+    # Hold the correction through pickup or release and blend out on withdrawal.
+    times = np.arange(len(targets)) / hz
+    correction = np.array(gain) * shift[1]
+    correction[0] = shift[0]
+    blend = ease((times - start) / duration) - ease((times - event / hz - 0.5) / 0.8)
+    targets[:, 1] += blend[:, None] * correction
+
+
+class TabCamera:
+    """Delayed, quantized horizontal position estimates in the wrist frame."""
+
+    def __init__(self, hz, blocked):
+        self.period = hz // 50
+        self.blocked = blocked
+        self.observations = deque(maxlen=7)
+        self.seed = 417
+
+    def observe(self, tick, data, sensor, opening, gap):
+        if tick % self.period:
+            return
+        if opening and (self.blocked or gap < 0.075):
+            return
+        mid = data.geom_xpos[sensor.pads].mean(axis=0)
+        shift = data.geom_xpos[sensor.tab, :2] - mid[:2]
+        for axis in range(2):
+            self.seed = (1664525 * self.seed + 1013904223) & 0xFFFFFFFF
+            noise = (self.seed / 2147483648 - 1) * 0.00008
+            shift[axis] = round((shift[axis] + noise) / 0.00005) * 0.00005
+        self.observations.append((tick, shift))
+
+    def estimate(self, tick):
+        samples = [
+            offset
+            for at, offset in self.observations
+            if 2 * self.period <= tick - at < 7 * self.period
+        ]
+        if len(samples) < 3:
+            raise RuntimeError("Insufficient fresh tab observations")
+        spread = np.linalg.norm(np.ptp(samples, axis=0))
+        if spread > 0.00025:
+            raise RuntimeError("Inconsistent tab observations")
+        shift = np.mean(samples, axis=0)
+        if np.linalg.norm(shift) + 0.00015 > 0.003:
+            raise RuntimeError("unloader missed baked_tab")
+        return shift, len(samples), spread * 1000
+
+
+def simulate(path, hz=STEP_HZ, *, payload="exchange"):
+    profile = None
+    if payload in ("hot-tray", "hot-offset"):
+        profile = path["hot"]
+    elif payload == "uneven-heat":
+        profile = path["uneven"]
+    model = build(path, hz, profile=profile)
     data = mj.MjData(model)
-    if heavy_tray:
-        tray = model.body("fresh_tray")
-        tray.inertia[:] *= (tray.mass[0] + 0.75) / tray.mass[0]
-        tray.mass[0] += 0.75
+    if payload == "off-centre":
+        tin = model.body("fresh_pie2")
+        shell = empty_tin()
+        tin.mass[0] = shell["mass"]
+        tin.ipos[2] = shell["height"]
+        tin.inertia[:] = shell["inertia"]
+        lid = model.geom("fresh_pie2_1")
+        lid.contype[0] = 0
+        lid.conaffinity[0] = 0
+    elif payload in ("heavy-tray", "low-friction", "slipping-tray"):
+        if payload != "heavy-tray":
+            friction = 0.30 if payload == "low-friction" else 0.05
+            for i in range(model.ngeom):
+                if model.geom(i).name.startswith("fresh_tab_"):
+                    model.geom_friction[i, 0] = friction
+        sections = [model.body("fresh_" + part) for part in SECTIONS]
+        scale = 1 + 0.75 / sum(section.mass[0] for section in sections)
+        for section in sections:
+            section.inertia[:] *= scale
+            section.mass[:] *= scale
+    elif payload not in (
+        "exchange",
+        "hot-tray",
+        "hot-offset",
+        "uneven-heat",
+        "blocked-view",
+        "retry-pickup",
+        "missed-pickup",
+    ):
+        raise ValueError(f"Unknown tray payload: {payload}")
+    if payload in ("off-centre", "heavy-tray", "low-friction", "slipping-tray"):
         mj.mj_setConst(model, data)
         mj.mj_resetData(model, data)
+    offsets = {
+        "retry-pickup": (0, 0.002),
+        "hot-offset": (0.0008, 0.0015),
+        "uneven-heat": (0.0008, 0.0015),
+        "blocked-view": (0, 0.002),
+        "missed-pickup": (0, 0.006),
+    }
+    if payload in offsets:
+        for part in ("tray", "pie0", "pie1", "pie2"):
+            joint = model.body("baked_" + part).jntadr[0]
+            data.joint(joint).qpos[:2] += offsets[payload]
     rows = np.stack([resample(path[arm], path["hz"], hz) for arm in ARMS], axis=1)
     targets = rows[:, :, : len(AXES)]
-    velocity = np.gradient(targets, 1 / hz, axis=0)
     grips = rows[:, :, -1]
     schedules = [
         grip_program(grip, hz, arm) for arm, grip in zip(ARMS, grips.T, strict=True)
     ]
-    closing, pickup, release = zip(*schedules, strict=True)
+    closing, pickup, release, approach = map(list, zip(*schedules, strict=True))
+    entry = pickup[1]
+    recovery = {"kind": "none"}
+    camera = TabCamera(hz, payload == "blocked-view")
+    if profile is not None:
+        align_wrist(
+            targets,
+            hz,
+            entry,
+            entry / hz - 1.5,
+            0.8,
+            path["depth_gain"],
+            (0, profile["offset"]),
+        )
+        align_wrist(
+            targets,
+            hz,
+            release[1],
+            release[1] / hz - 1.7,
+            0.8,
+            path["rack_gain"],
+            (0, profile["offset"]),
+        )
+    velocity = np.gradient(targets, 1 / hz, axis=0)
     oven_joints = [model.joint(name).qposadr[0] for name in ("door", "latch", "swivel")]
     axes = [[f"{arm}_{axis}" for axis in AXES] for arm in ARMS]
     for names, initial in zip(axes, targets[0], strict=True):
@@ -243,12 +462,15 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
         [[model.joint(f"{arm}_jaw{side}").id for side in (-1, 1)] for arm in ARMS]
     )
     jaws = model.jnt_qposadr[jaw_joints]
-    inserts = np.array(
-        [
-            [model.joint(f"{arm}_compression{side}").qposadr[0] for side in (-1, 1)]
-            for arm in ARMS
-        ]
-    )
+    inserts, shear = [
+        np.array(
+            [
+                [model.joint(f"{arm}_{axis}{side}").qposadr[0] for side in (-1, 1)]
+                for arm in ARMS
+            ]
+        )
+        for axis in ("compression", "shear")
+    ]
     jaw_motors = np.array(
         [[model.actuator(f"{arm}_jaw{side}").id for side in (-1, 1)] for arm in ARMS]
     )
@@ -261,10 +483,19 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
             for kind in KINDS
         ]
     )
-    masses = model.body_mass[bodies].sum(axis=1)
-    mass_fractions = model.body_mass[bodies] / masses[:, None]
+    wings = np.array(
+        [
+            [model.body(f"{kind}_{part}").id for part in ("front", "rear")]
+            for kind in KINDS
+        ]
+    )
+    bend = model.jnt_qposadr[model.body_jntadr[wings]]
+    payloads = np.column_stack((bodies, wings))
+    masses = model.body_mass[payloads].sum(axis=1)
+    mass_fractions = model.body_mass[payloads] / masses[:, None]
     weights = masses * 9.81
-    confirm = round(0.04 * hz)
+    confirm = round(CONFIRM * hz)
+    release_steps = confirm + round(RELAX * hz)
     audit = ContactAudit(model)
     frames = []
     peak_tilt = np.zeros(2)
@@ -283,7 +514,7 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
         hinge, latch, _ = data.qpos[oven_joints]
         peak_open = max(peak_open, hinge)
         peak_latch = max(peak_latch, latch)
-        if pickup[1] <= tick < release[0] and hinge < np.deg2rad(95):
+        if entry <= tick < release[0] and hinge < np.deg2rad(95):
             raise RuntimeError(
                 f"Oven not open at {t:.4f} s: {np.degrees(hinge):.2f} degrees"
             )
@@ -302,8 +533,56 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
             peak_speed, np.max(abs(data.qvel[servo.dofs]) / VELOCITY, axis=1)
         )
         gaps = 0.076 - (data.qpos[jaws] - data.qpos[inserts]).sum(axis=1)
+        if entry - hz // 5 <= tick <= entry or recovery["kind"] == "opening":
+            camera.observe(tick, data, audit.sensors[1], tick > entry, gaps[1])
+        if (
+            recovery["kind"] in ("opening", "aligning", "regripping")
+            and min(audit.source[1]) <= 0
+        ):
+            raise RuntimeError("Lost rail support during retry")
+        if tick == entry and gaps[1] >= 0.045:
+            if audit.source_steps[1] < confirm:
+                raise RuntimeError(f"unloader missed baked_tab at {t:.4f} s")
+            camera.estimate(tick)
+            delay = round(0.7 * hz) + entry - approach[1]
+            rows[tick + delay :, 1] = rows[tick:-delay, 1].copy()
+            targets[tick : tick + delay, 1] = targets[tick, 1]
+            grips[tick : tick + delay, 1] = 0
+            pickup[1] += delay
+            release[1] += delay
+            approach[1] = tick + round(0.7 * hz)
+            closing[1][tick:] = False
+            closing[1][approach[1] : release[1]] = True
+            velocity[:, 1] = np.gradient(targets[:, 1], 1 / hz, axis=0)
+            recovery = {"kind": "opening"}
+        elif recovery["kind"] == "opening" and tick == entry + round(0.35 * hz):
+            if gaps[1] < 0.075 or audit.source_steps[1] < confirm:
+                raise RuntimeError("Retry needs open jaws and a supported tray")
+            shift, count, spread = camera.estimate(tick)
+            align_wrist(targets, hz, pickup[1], t, 0.35, path["depth_gain"], shift)
+            velocity[:, 1] = np.gradient(targets[:, 1], 1 / hz, axis=0)
+            recovery = {
+                "kind": "aligning",
+                "shiftMm": (shift * 1000).tolist(),
+                "samples": count,
+                "spreadMm": spread,
+            }
+        elif recovery["kind"] == "aligning" and tick == approach[1]:
+            if audit.source_steps[1] < confirm:
+                raise RuntimeError("Retry needs open jaws and a supported tray")
+            recovery = dict(recovery, kind="regripping")
+        elif recovery["kind"] == "regripping" and tick == pickup[1]:
+            if (
+                audit.source_steps[1] < confirm
+                or audit.loaded[1] < confirm
+                or not 0.043 < gaps[1] < 0.045
+            ):
+                raise RuntimeError("unloader missed baked_tab")
+            recovery = dict(recovery, kind="recovered")
         for i, arm in enumerate(ARMS):
-            supported = audit.supports[i].issubset(pairs)
+            if audit.sensors[i].drop >= 0.00065:
+                raise RuntimeError(f"{arm} tray slip limit at {t:.4f} s")
+            supported = all(not seat.isdisjoint(pairs) for seat in audit.supports[i])
             if grips[tick, i] == 1 and closing[i][tick]:
                 carrying = pickup[i] <= tick < release[i]
                 tab = KINDS[i] + "_tab" if carrying else "latch_tab"
@@ -312,10 +591,13 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
                 )
                 if grips[tick - 1, i] < 1 and audit.loaded[i] < confirm:
                     raise RuntimeError(f"{arm} grip force not established at {t:.4f} s")
-            if tick == release[i] and (not supported or audit.stable[i] < confirm):
+            if tick == release[i] and (
+                not supported or audit.stable[i] < release_steps
+            ):
                 raise RuntimeError(f"{arm} tray not supported at release at {t:.4f} s")
             if tick >= len(targets) - hz // 4 and (
                 not supported
+                or audit.stable[i] < confirm
                 or gaps[i] < 0.075
                 or np.linalg.norm(data.body(bodies[i, 0]).cvel[3:]) > 0.02
             ):
@@ -330,7 +612,10 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
             peak_shift = np.maximum(peak_shift, shift)
             if shift.max() > 0.01:
                 raise RuntimeError(f"Tin displaced at {t:.4f} s")
-            frame = {"oven": data.qpos[oven_joints].round(8).tolist()}
+            frame = {
+                "oven": data.qpos[oven_joints].round(8).tolist(),
+                "recovery": recovery,
+            }
             for i, arm in enumerate(ARMS):
                 rail, *angles = data.qpos[servo.qpos[i]].round(8).tolist()
                 frame[arm] = {
@@ -339,23 +624,31 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
                     "jaws": data.qpos[jaws[i]].round(8).tolist(),
                     "padForceN": audit.pad_force[i].tolist(),
                     "compression": data.qpos[inserts[i]].tolist(),
+                    "shear": data.qpos[shear[i]].tolist(),
+                    "bend": data.qpos[bend[i]].tolist(),
+                    "sensedLiftN": audit.sensors[i].reading,
+                    "tabDropMm": 1000 * audit.sensors[i].drop,
+                    "sourceForceN": float(audit.source[i].sum()),
                     "liftN": audit.lift[i],
                     "assistN": audit.assist[i],
-                    "supportForceN": audit.support_force[i],
+                    "supportN": audit.support[i].tolist(),
+                    "rollTorqueNm": audit.roll_torque[i],
                     "poses": poses[i].round(8).tolist(),
                     "tilt": round(float(tilt[i]), 3),
                 }
             frames.append(frame)
         if tick < len(targets) - 1:
-            centres = np.einsum("ij,ijk->ik", mass_fractions, data.xipos[bodies])
+            centres = np.einsum("ij,ijk->ik", mass_fractions, data.xipos[payloads])
             servo.drive(target, velocity[tick], audit.assist, centres)
             for i in range(2):
                 data.ctrl[jaw_motors[i]] = jaw_command(
                     closing[i][tick],
                     gaps[i],
-                    (release[i] - tick) / hz,
-                    audit.support_force[i] >= 0.6 * weights[i],
+                    audit.stable[i] / hz if pickup[i] <= tick < release[i] else 0,
                     audit.touch[i] / hz,
+                    audit.sensors[i].squeeze()
+                    if approach[i] <= tick < release[i]
+                    else 95,
                 )
             mj.mj_step2(model, data)
             audit.measure(
@@ -365,8 +658,10 @@ def simulate(path, hz=STEP_HZ, *, heavy_tray=False):
                 tilt,
                 bodies[:, 0],
                 (closing[0][tick], closing[1][tick]),
+                (pickup[0] <= tick < release[0], pickup[1] <= tick < release[1]),
+                tick,
             )
-            np.maximum(peak_support, audit.support_force, out=peak_support)
+            np.maximum(peak_support, audit.support.sum(axis=1), out=peak_support)
     if peak_latch < np.deg2rad(18):
         raise RuntimeError("Handle did not turn")
     if abs(hinge) > np.deg2rad(1) or abs(latch) > np.deg2rad(1):

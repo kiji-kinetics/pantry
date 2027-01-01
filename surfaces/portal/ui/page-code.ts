@@ -2,6 +2,11 @@ import type { BooksArchiveSlotProps } from "@kiji-kinetics/area-organisation-con
 import React from "react";
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 
+export const PanelDisplay = React.lazy(async () => ({
+  default: (
+    await import("@kiji-kinetics/area-devices/ui/features/devices/panel-display")
+  ).PanelDisplay,
+}));
 export const WorkflowSimulatorRoute = React.lazy(loadWorkflowSimulator);
 export const ChatPage = React.lazy(loadChatPage);
 export const MailInboxRoute = React.lazy(loadMailInboxRoute);

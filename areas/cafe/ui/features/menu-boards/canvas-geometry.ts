@@ -13,16 +13,12 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardElementPlacement } from "@kiji-kinetics/menu-board-crdt";
 
-const SNAP_DISTANCE = 8;
-const GRID = 8;
+export const menuLimits = {
+  minimum: { width: MENU_BOARD_MIN_SIDE, height: MENU_BOARD_MIN_SIDE },
+  normalize: normalizeRect,
+};
 
 type Size = Readonly<{ width: number; height: number }>;
-
-export type Guide = Readonly<{ axis: "x" | "y"; at: number }>;
-
-export type Handle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-
-export const HANDLES: readonly Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
 function canvasPlacement(element: MenuBoardElement): MenuBoardCanvasPlacement | null {
   return element.placement.frameId === "canvas" ? element.placement : null;
@@ -80,103 +76,6 @@ export function normalizeRect(rect: MenuBoardRect): MenuBoardRect {
     width: clampSide(rect.width),
     height: clampSide(rect.height),
   };
-}
-
-function targets(others: readonly MenuBoardRect[], board: Size): Readonly<{ x: number[]; y: number[] }> {
-  const x = [0, board.width / 2, board.width];
-  const y = [0, board.height / 2, board.height];
-  for (const rect of others) {
-    x.push(rect.x, rect.x + rect.width / 2, rect.x + rect.width);
-    y.push(rect.y, rect.y + rect.height / 2, rect.y + rect.height);
-  }
-  return { x, y };
-}
-
-function nearest(edges: readonly number[], lines: readonly number[]): Readonly<{ delta: number; at: number }> | null {
-  let best: { delta: number; at: number } | null = null;
-  for (const edge of edges)
-    for (const line of lines) {
-      const delta = line - edge;
-      if (Math.abs(delta) <= SNAP_DISTANCE && (best === null || Math.abs(delta) < Math.abs(best.delta)))
-        best = { delta, at: line };
-    }
-  return best;
-}
-
-function toGrid(value: number): number {
-  return Math.round(value / GRID) * GRID;
-}
-
-export function snapMove(
-  box: MenuBoardRect,
-  others: readonly MenuBoardRect[],
-  board: Size,
-  free: boolean,
-): Readonly<{ rect: MenuBoardRect; guides: readonly Guide[] }> {
-  if (free) return { rect: normalizeRect(box), guides: [] };
-  const lines = targets(others, board);
-  const snapX = nearest([box.x, box.x + box.width / 2, box.x + box.width], lines.x);
-  const snapY = nearest([box.y, box.y + box.height / 2, box.y + box.height], lines.y);
-  const guides: Guide[] = [];
-  if (snapX !== null) guides.push({ axis: "x", at: snapX.at });
-  if (snapY !== null) guides.push({ axis: "y", at: snapY.at });
-  return {
-    rect: normalizeRect({
-      ...box,
-      x: snapX === null ? toGrid(box.x) : box.x + snapX.delta,
-      y: snapY === null ? toGrid(box.y) : box.y + snapY.delta,
-    }),
-    guides,
-  };
-}
-
-export function resizeRect(
-  start: MenuBoardRect,
-  handle: Handle,
-  dx: number,
-  dy: number,
-  others: readonly MenuBoardRect[],
-  board: Size,
-  modifiers: Readonly<{ free: boolean; keepRatio: boolean }>,
-): Readonly<{ rect: MenuBoardRect; guides: readonly Guide[] }> {
-  let left = start.x;
-  let top = start.y;
-  let right = start.x + start.width;
-  let bottom = start.y + start.height;
-  if (handle.includes("w")) left += dx;
-  if (handle.includes("e")) right += dx;
-  if (handle.includes("n")) top += dy;
-  if (handle.includes("s")) bottom += dy;
-  const guides: Guide[] = [];
-  if (!modifiers.free) {
-    const lines = targets(others, board);
-    const snapEdge = (value: number, axis: "x" | "y"): number => {
-      const snap = nearest([value], axis === "x" ? lines.x : lines.y);
-      if (snap === null) return toGrid(value);
-      guides.push({ axis, at: snap.at });
-      return value + snap.delta;
-    };
-    if (handle.includes("w")) left = snapEdge(left, "x");
-    if (handle.includes("e")) right = snapEdge(right, "x");
-    if (handle.includes("n")) top = snapEdge(top, "y");
-    if (handle.includes("s")) bottom = snapEdge(bottom, "y");
-  }
-  if (right - left < MENU_BOARD_MIN_SIDE) {
-    if (handle.includes("w")) left = right - MENU_BOARD_MIN_SIDE;
-    else right = left + MENU_BOARD_MIN_SIDE;
-  }
-  if (bottom - top < MENU_BOARD_MIN_SIDE) {
-    if (handle.includes("n")) top = bottom - MENU_BOARD_MIN_SIDE;
-    else bottom = top + MENU_BOARD_MIN_SIDE;
-  }
-  if (modifiers.keepRatio && start.height > 0 && handle.length === 2) {
-    const ratio = start.width / start.height;
-    const width = right - left;
-    const height = Math.max(MENU_BOARD_MIN_SIDE, Math.round(width / ratio));
-    if (handle.includes("n")) top = bottom - height;
-    else bottom = top + height;
-  }
-  return { rect: normalizeRect({ x: left, y: top, width: right - left, height: bottom - top }), guides };
 }
 
 export type Alignment = "left" | "center" | "right" | "top" | "middle" | "bottom";

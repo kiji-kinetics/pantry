@@ -4,7 +4,7 @@
 .menu-canvas-agent-ghost,
 .menu-canvas-agent-draft,
 .menu-canvas-layer-agent,
-.menu-canvas-ruler-range,
+.pantry-canvas-ruler-range,
 .menu-presence-agent,
 .menu-presence-words {
   --agent: var(--pantry-agent-violet-line);

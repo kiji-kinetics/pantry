@@ -11,6 +11,7 @@ pub struct Sensors {
     sensors: Option<iot_sensors::Sensors>,
     found: bool,
     backlog: Backlog,
+    pub panels: Option<crate::panels::Panels>,
 }
 
 fn found_device(sensor: &SensorInfo) -> Value {
@@ -118,6 +119,9 @@ impl Sensors {
         ) else {
             return;
         };
+        if let Some(panels) = &self.panels {
+            panels.forget(sensor);
+        }
         match sensors.forget(sensor) {
             Ok(true) => {
                 self.backlog.forget(sensor);
@@ -169,7 +173,11 @@ impl Sensors {
         };
         let now = Instant::now();
         let mut update: Option<(String, Vec<Reading>)> = None;
-        for event in sensors.poll() {
+        let events = sensors.poll();
+        if let Some(panels) = &self.panels {
+            panels.observe(&events);
+        }
+        for event in events {
             match event {
                 Event::Found { sensor } => {
                     eprintln!(

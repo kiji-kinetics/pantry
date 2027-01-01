@@ -40,7 +40,7 @@ import {
   deleteExpiredScreenPairings,
   insertScreenPairing,
   readScreenPairingState,
-} from "../../data/screen-pairing";
+} from "@kiji-kinetics/control/worker/screen-pairing";
 
 const PAIRING_MS = 10 * 60_000;
 const OPEN_PAIRING_LIMIT = 5_000;
@@ -51,13 +51,21 @@ export async function handleMenuScreenRequest(
   env: Env,
 ): Promise<Response> {
   const pathname = new URL(request.url).pathname;
-  if (pathname === "/v1/screens/pairings")
+  if (
+    pathname === "/v1/screens/pairings" ||
+    pathname === "/v1/screens/panel-pairings"
+  )
     return request.method === "POST"
-      ? startPairing(request, env)
+      ? startPairing(
+          request,
+          env,
+          pathname.endsWith("/panel-pairings") ? "panel" : "pairing",
+        )
       : controlError("method_not_allowed", 405);
-  const pairing = /^\/v1\/screens\/pairings\/(pairing_[a-f0-9]{24})$/u.exec(
-    pathname,
-  );
+  const pairing =
+    /^\/v1\/screens\/pairings\/((?:pairing|panel)_[a-f0-9]{24})$/u.exec(
+      pathname,
+    );
   if (pairing !== null)
     return request.method === "GET"
       ? readPairing(request, env, pairing[1] ?? "")
@@ -122,7 +130,11 @@ async function readScreenMedia(
   });
 }
 
-async function startPairing(request: Request, env: Env): Promise<Response> {
+async function startPairing(
+  request: Request,
+  env: Env,
+  purpose: "pairing" | "panel",
+): Promise<Response> {
   const now = Date.now();
   const clientKey = await pairingClientKey(request);
   await deleteExpiredScreenPairings(env.DB, now);
@@ -135,7 +147,7 @@ async function startPairing(request: Request, env: Env): Promise<Response> {
   const secretHash = await sha256Hex(secret);
   const expiresAt = now + PAIRING_MS;
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    const pairingId = `pairing_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+    const pairingId = `${purpose}_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
     const code = pairingCode();
     const inserted = await insertScreenPairing(env.DB, {
       pairingId,

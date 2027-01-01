@@ -1,3 +1,8 @@
+import {
+  initialLayoutId,
+  isLayoutId,
+} from "@kiji-kinetics/control-api/portal/touchscreen";
+import { panelCommand } from "../../actors/touchscreens";
 import type {
   DeviceGatewayStart,
   DeviceList,
@@ -36,6 +41,7 @@ export type DeviceControlRoute = Readonly<{
   kind: "devices";
   organisationIdRaw: string;
   target:
+    | Readonly<{ kind: "panels" }>
     | Readonly<{ kind: "list" }>
     | Readonly<{ kind: "alert_settings" }>
     | Readonly<{ kind: "gateways" }>
@@ -53,7 +59,7 @@ export function matchDeviceControlRoute(
   pathname: string,
 ): DeviceControlRoute | null {
   const match = new RegExp(
-    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|history)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/(activity|snapshots))?$`,
+    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|history|panels)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/(activity|snapshots))?$`,
     "u",
   ).exec(pathname);
   if (match === null) return null;
@@ -68,6 +74,8 @@ export function matchDeviceControlRoute(
       organisationIdRaw,
       target: { kind: "snapshot_image", snapshotId },
     };
+  if (named === "panels")
+    return { kind: "devices", organisationIdRaw, target: { kind: "panels" } };
   if (named === "alert-settings")
     return {
       kind: "devices",
@@ -108,6 +116,36 @@ export async function handleDeviceControlRoute(
       mutation,
     );
   switch (target.kind) {
+    case "panels": {
+      if (request.method !== "GET")
+        return controlError("method_not_allowed", 405);
+      const auth = await authorize("operator", false);
+      if (!auth.ok) return auth.response;
+      const params = new URL(request.url).searchParams;
+      const layoutId = params.get("layout") ?? initialLayoutId;
+      if (!isLayoutId(layoutId)) return controlError("panel_invalid", 422);
+      if (params.has("version")) {
+        const draft = Number(params.get("version"));
+        if (!Number.isSafeInteger(draft) || draft < 1)
+          return controlError("panel_invalid", 422);
+        const version = await panelCommand(env, auth.organisationId, {
+          kind: "version",
+          layoutId,
+          draft,
+        });
+        return version.kind === "version"
+          ? controlJson(version.widgets)
+          : controlError("panel_missing", 404);
+      }
+      const result = await panelCommand(env, auth.organisationId, {
+        kind: "workspace",
+        layoutId,
+      });
+      if (result.kind === "refused") return controlError(result.code, 404);
+      return result.kind === "workspace"
+        ? controlJson(result.workspace)
+        : controlError("panel_unavailable", 503);
+    }
     case "list": {
       if (request.method !== "GET")
         return controlError("method_not_allowed", 405);

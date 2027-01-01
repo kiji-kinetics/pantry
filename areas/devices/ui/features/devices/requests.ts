@@ -1,4 +1,9 @@
 import {
+  parsePanelWorkspace,
+  parseLayout,
+  type Layout,
+} from "@kiji-kinetics/control-api/portal/touchscreen";
+import {
   DEVICE_COMMAND_OPERATIONS,
   parseDeviceActivity,
   parseDeviceAlertSetting,
@@ -210,4 +215,91 @@ export async function writeSnapshotsEnabled(
     ),
   );
   return response.ok;
+}
+
+export async function readPanelSamples(
+  organisationId: string,
+  ids: readonly string[],
+  signal: AbortSignal,
+) {
+  const replies = await Promise.allSettled(
+    ids.map((id) => readDeviceActivity(organisationId, id, signal)),
+  );
+  const results = new Map<string, DeviceActivity["samples"]>();
+  for (const [index, reply] of replies.entries()) {
+    const id = ids[index];
+    if (id !== undefined && reply.status === "fulfilled")
+      results.set(id, reply.value.samples);
+  }
+  return results;
+}
+
+function panelPath(organisationId: string, layoutId: string) {
+  return (
+    controlPath(organisationId, "devices/panels") +
+    "?layout=" +
+    encodeURIComponent(layoutId)
+  );
+}
+export async function readPanelVersion(
+  organisationId: string,
+  layoutId: string,
+  draft: number,
+  signal: AbortSignal,
+) {
+  const path =
+    panelPath(organisationId, layoutId) + "&version=" + String(draft);
+  const widgets = parseLayout(await controlRead(path, signal));
+  if (!widgets) throw new Error("Invalid published touchscreen layout");
+  return widgets;
+}
+export async function readPanels(
+  organisationId: string,
+  layoutId: string,
+  signal: AbortSignal,
+) {
+  const workspace = parsePanelWorkspace(
+    await controlRead(panelPath(organisationId, layoutId), signal),
+  );
+  if (!workspace) throw new Error("Invalid touchscreen workspace");
+  return workspace;
+}
+export type PanelChange =
+  | {
+      kind: "save";
+      layoutId: string;
+      name: string;
+      expected: number;
+      widgets: Layout;
+    }
+  | { kind: "pair"; code: string; name: string }
+  | {
+      kind: "publish";
+      id: string;
+      layoutId: string;
+      draft: number;
+      expected: number;
+    }
+  | { kind: "rename"; id: string; expectedName: string; name: string }
+  | { kind: "identify"; id: string }
+  | { kind: "remove"; id: string };
+
+export async function changePanel(
+  organisationId: string,
+  command: PanelChange,
+  key: string,
+) {
+  const { kind, ...input } = command;
+  const outcome = await requestOperation(
+    organisationId,
+    "touchscreen." + kind,
+    input,
+    key,
+  );
+  if (
+    typeof outcome.revision !== "number" ||
+    !Number.isSafeInteger(outcome.revision)
+  )
+    throw new Error("Invalid touchscreen revision");
+  return outcome.revision;
 }
