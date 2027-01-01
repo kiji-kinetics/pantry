@@ -16,6 +16,15 @@ export function openVoiceMicrophone(
   });
 }
 
+export async function microphoneIsAllowed(): Promise<boolean> {
+  try {
+    const { state } = await navigator.permissions.query({ name: "microphone" });
+    return state === "granted";
+  } catch {
+    return false;
+  }
+}
+
 export function newVoiceAudio(): AudioContext {
   return new AudioContext({
     sampleRate: VOICE_SAMPLE_RATE,

@@ -30,6 +30,8 @@ export const VOICE_MESSAGES = defineMessages({
     transcribing: "Transcribing…",
     otherTab: "Voice control is on in another tab",
     allowMicrophone: "Allow the microphone to use voice control",
+    silentMicrophone:
+      "The microphone gives no answer. Check it, then open voice to try again.",
     offForWorkspace: "Voice control is off for this workspace",
     failed: "Voice control stopped. Open it to try again.",
     onSay: (wakePhrase: string, key: string | null) =>
@@ -189,6 +191,8 @@ export const VOICE_MESSAGES = defineMessages({
     transcribing: "文字に起こしています…",
     otherTab: "別のタブで音声操作がオンになっています",
     allowMicrophone: "音声操作を使うには、マイクを許可してください",
+    silentMicrophone:
+      "マイクが応答しません。マイクを確認してから、音声操作を開いてもう一度お試しください。",
     offForWorkspace: "このワークスペースでは音声操作がオフです",
     failed: "音声操作が停止しました。開いてもう一度お試しください。",
     onSay: (wakePhrase, key) =>

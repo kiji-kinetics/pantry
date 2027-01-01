@@ -1,9 +1,9 @@
 # Plan 220 — Kitchen mode: one decision at a time on a wall screen
 
-Status: proposed, 30 December 2026. The owner saw the mocks and the prototype the same day
-and asked for this plan. Phases 1 to 4 and Undo are built (31 December 2026), and phases 5
-and 6 too (1 January 2027). Phases 1 and 2 are released since 31 December 2026. Where the
-build changed the design, the text says "Built:". The facts are from `dev` `bef0a4cc2`.
+Status: built and released, 1 January 2027. The owner saw the mocks and the prototype on
+30 December 2026 and asked for this plan. All six phases and Undo are in production. D3, a
+free spoken question on a shared screen, is not built. Where the build changed the design,
+the text says "Built:". The facts are from `dev` `bef0a4cc2`.
 
 Owner: the Portal surface (`surfaces/portal`) owns the screen. The foundation
 (`foundation/operations`, `foundation/ui`) owns the decision, its signal and the shared

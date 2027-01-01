@@ -40,6 +40,7 @@ const STATUSES: Readonly<Record<string, VoiceStatus>> = {
   tap: { kind: "needs_tap" },
   other_tab: { kind: "blocked", reason: "other_tab" },
   microphone: { kind: "blocked", reason: "microphone" },
+  silent: { kind: "blocked", reason: "microphone_silent" },
   failed: { kind: "blocked", reason: "failed" },
   disabled: { kind: "blocked", reason: "voice_disabled", asked: true },
 };

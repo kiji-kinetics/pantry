@@ -75,7 +75,10 @@ short token that lets one member's device call one Mac.
 
 The session status is `off`, `starting`, `listening`, `capturing`, `transcribing`,
 `needs_tap` or `blocked`. The reason of `blocked` is `other_tab`, `microphone`,
-`voice_disabled` or `failed`.
+`microphone_silent`, `voice_disabled` or `failed`. A browser that has the permission can
+still give no stream and no error. After 8 seconds the session then stops with
+`microphone_silent`, so that a person can try again. While the browser still asks for the
+permission, the session waits.
 
 ### Start a command
 
