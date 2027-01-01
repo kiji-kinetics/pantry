@@ -262,6 +262,9 @@ export const chatShare = defineOperation({
       signalChat(scope, { kind: "organisation" });
       return { kind: "done", outcome: { chatId, projectId, changed: true } };
     }
+    const now = await openShare(context, input);
+    if (now.kind === "open" && now.there)
+      return { kind: "done", outcome: { chatId, projectId, changed: false } };
     return isShareRefusal(shared.code)
       ? refused(shared.code)
       : { kind: "unavailable" };
